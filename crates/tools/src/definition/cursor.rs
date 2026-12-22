@@ -54,7 +54,7 @@ pub enum CursorGroup {
     /// Crop's own: its one cursor, the frame (decision 124).
     Crop,
     /// The other Adjust photo modes' cursors (decision 124), Rotate and perspective's
-    /// Straighten first.
+    /// Freehand rotation first.
     Geometry,
     Mask,
     Retouch,
@@ -140,29 +140,42 @@ pub struct ToolCursor {
     /// an Adjust photo mode that reads ([`AdjustDef::reads`]), its cursor in Pick, or
     /// another Adjust photo mode, its cursor in Crop or Geometry.
     pub mode: &'static str,
+    /// Whether the photo mode is not built yet, drawn disabled with a tooltip saying it
+    /// comes later (decision 107), as an [`End::Mode`]'s `unported`:
+    /// `mode` then names no photo mode of the tool, and the cursor is in Crop or Geometry.
+    pub unported: bool,
 }
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
-    /// id of its own, turns on one of the tool's photo modes, no one-shot picker
+    /// id of its own, turns on one of the tool's photo modes, or names one not built yet
+    /// ([`ToolCursor::unported`]), no one-shot picker
     /// ([`Picker::once`]), each with one cursor at most, a picker's and a reading Adjust
     /// photo mode's in Pick and another Adjust photo mode's in Crop or Geometry, declares no
     /// gestures, acts on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
         let mut modes = BTreeSet::new();
-        for ToolCursor { cursor, mode } in self.tool.cursors {
+        for ToolCursor {
+            cursor,
+            mode,
+            unported,
+        } in self.tool.cursors
+        {
             if !is_id(cursor.id) {
                 return Err(DefinitionError::Id(cursor.id));
             }
             if !ids.insert(cursor.id) {
                 return Err(DefinitionError::DuplicateCursor(cursor.id));
             }
-            let Some(declared) = self.photo_mode(mode) else {
+            // A photo mode not built yet has nothing to declare, its cursor drawn disabled
+            // until it is (decision 107); one built, its declaration.
+            let declared = self.photo_mode(mode);
+            if *unported == declared.is_some() {
                 return Err(DefinitionError::CursorPicker(cursor.id));
-            };
+            }
             // A one-shot picker is never left on, so no cursor is chosen while it is.
-            if let PhotoModeDef::Pick(Picker { once: Some(_), .. }) = declared {
+            if let Some(PhotoModeDef::Pick(Picker { once: Some(_), .. })) = declared {
                 return Err(DefinitionError::Once(mode));
             }
             if !modes.insert(*mode) {
@@ -171,10 +184,9 @@ impl ProcessingDefinition {
             let group = match declared {
                 // A mode that reads the photo under the pointer sits beside the pickers
                 // (decision 139).
-                PhotoModeDef::Pick(_) | PhotoModeDef::Adjust(AdjustDef { reads: Some(_), .. }) => {
-                    CursorGroup::Pick
-                }
-                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => {
+                Some(PhotoModeDef::Pick(_))
+                | Some(PhotoModeDef::Adjust(AdjustDef { reads: Some(_), .. })) => CursorGroup::Pick,
+                Some(PhotoModeDef::Adjust(AdjustDef { reads: None, .. })) | None => {
                     if matches!(cursor.group, CursorGroup::Crop | CursorGroup::Geometry) {
                         cursor.group
                     } else {

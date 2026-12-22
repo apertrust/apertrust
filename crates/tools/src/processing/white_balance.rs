@@ -468,6 +468,7 @@ const CURSOR: ToolCursor = ToolCursor {
         options: &[],
     },
     mode: PICKER.id,
+    unported: false,
 };
 
 /// A mean at or below which darktable takes a channel as giving 1.

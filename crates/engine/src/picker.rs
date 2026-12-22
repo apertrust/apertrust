@@ -167,7 +167,7 @@ pub struct PlaceReading {
 pub enum PhotoModeKind {
     /// A picker, measuring the photo.
     Pick,
-    /// A tool's controls on the photo, measuring nothing, as Straighten.
+    /// A tool's controls on the photo, measuring nothing, as Freehand rotation.
     Adjust,
 }
 

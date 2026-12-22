@@ -1882,9 +1882,9 @@ pub(super) fn near(a: [f32; 2], b: [f32; 2]) -> bool {
 }
 
 /// Rotate and perspective's Adjust photo mode (decision 124).
-pub(super) const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+pub(super) const FREEHAND_ROTATION: PhotoModeRef = PhotoModeRef::Tool {
     tool: "rotate_and_perspective",
-    mode: "straighten",
+    mode: "freehand_rotation",
 };
 
 /// The session tells the photo mode on, `on`, through every command sent so far.
@@ -1909,9 +1909,9 @@ pub(super) fn told_marks(
     harness.run();
 }
 
-/// [`told`] Straighten on.
+/// [`told`] Freehand rotation on.
 pub(super) fn told_on(harness: &mut Harness<'_, Bench>) {
-    told(harness, Some((STRAIGHTEN, PhotoModeKind::Adjust)));
+    told(harness, Some((FREEHAND_ROTATION, PhotoModeKind::Adjust)));
 }
 
 /// The photo mode commands sent since the last look.

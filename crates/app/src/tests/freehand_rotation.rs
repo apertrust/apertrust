@@ -14,15 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Straighten's photo mode turned on and off (decision 124): its button at Rotation's end
+//! Freehand rotation's photo mode turned on and off (decision 124): its button at Rotation's end
 //! and its cursor in the well's Geometry group.
 
 use super::*;
 
 /// Its cursor in the well.
-const STRAIGHTEN_CURSOR: cursors::Cursor = cursors::Cursor {
+const FREEHAND_ROTATION_CURSOR: cursors::Cursor = cursors::Cursor {
     owner: cursors::Owner::Tool("rotate_and_perspective"),
-    id: "straighten",
+    id: "freehand_rotation",
 };
 
 /// The bench with Rotate and perspective's section open in the Geometry tab, what the
@@ -37,10 +37,10 @@ fn geometry() -> Harness<'static, Bench> {
     harness
 }
 
-/// The `On` Straighten's button and cursor send: nothing of a picker's.
-fn straighten_on() -> PhotoModeCommand {
+/// The `On` Freehand rotation's button and cursor send: nothing of a picker's.
+fn freehand_rotation_on() -> PhotoModeCommand {
     PhotoModeCommand::On {
-        mode: STRAIGHTEN,
+        mode: FREEHAND_ROTATION,
         area: false,
         keys: PickKeys::default(),
         settings: Vec::new(),
@@ -48,37 +48,45 @@ fn straighten_on() -> PhotoModeCommand {
     }
 }
 
-/// Whether Straighten's button at Rotation's end is lit.
+/// Whether Freehand rotation's button at Rotation's end is lit.
 fn lit(harness: &Harness<'_, Bench>) -> bool {
-    let button = harness.get_by_role_and_label(Role::Button, "Straighten");
+    let button = harness.get_by_role_and_label(Role::Button, "Freehand rotation");
     button.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
 
-/// Whether Straighten's cursor is chosen, the well showing its face checked.
+/// Whether Freehand rotation's cursor is chosen, the well showing its face checked.
 fn chosen(harness: &Harness<'_, Bench>) -> bool {
-    let face = harness.query_by_role_and_label(Role::RadioButton, "Straighten");
+    let face = harness.query_by_role_and_label(Role::RadioButton, "Freehand rotation");
     let checked = face.is_some_and(|face| {
         face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
     });
-    let mode = harness.state().shell.cursors.mode.chosen() == STRAIGHTEN_CURSOR;
+    let mode = harness.state().shell.cursors.mode.chosen() == FREEHAND_ROTATION_CURSOR;
     assert_eq!(checked, mode, "the face checked as the cursor is chosen");
     mode
 }
 
-/// Straighten's button and its cursor are two doors to one state (decision 124): each
+/// Freehand rotation's button and its cursor are two doors to one state (decision 124): each
 /// sends one `On`, nothing of a picker's in it, lit and chosen at once, and pressed again,
 /// the button or the face it now shows, one `Off`, Select chosen again.
 #[test]
-fn straighten_s_button_and_cursor_each_send_one_on_and_off_pressed_again() {
+fn freehand_rotation_s_button_and_cursor_each_send_one_on_and_off_pressed_again() {
     let mut harness = geometry();
     assert!(!lit(&harness) && !chosen(&harness));
     for (role, door) in [(Role::Button, "button"), (Role::RadioButton, "cursor")] {
-        // The cursor is the Geometry group's one face, which has no list.
-        harness.get_by_role_and_label(role, "Straighten").click();
+        // The cursor is the Geometry group's face while it is active, as its first.
+        harness
+            .get_by_role_and_label(role, "Freehand rotation")
+            .click();
         harness.run();
-        assert_eq!(picker_commands(&mut harness), [straighten_on()], "{door}");
+        assert_eq!(
+            picker_commands(&mut harness),
+            [freehand_rotation_on()],
+            "{door}"
+        );
         assert!(lit(&harness) && chosen(&harness), "{door}");
-        harness.get_by_role_and_label(role, "Straighten").click();
+        harness
+            .get_by_role_and_label(role, "Freehand rotation")
+            .click();
         harness.run();
         assert_eq!(
             picker_commands(&mut harness),
@@ -92,25 +100,25 @@ fn straighten_s_button_and_cursor_each_send_one_on_and_off_pressed_again() {
 }
 
 /// The button is lit, and the cursor chosen, exactly while the `PhotoMode` fact shows
-/// Straighten on, whichever door turned it on: a script's `On`, which the app never
+/// Freehand rotation on, whichever door turned it on: a script's `On`, which the app never
 /// sent, said as it turns on; told off, both go; a picker told on in its place takes the
 /// well.
 #[test]
-fn straighten_is_lit_and_chosen_exactly_while_the_fact_shows_it_on() {
+fn freehand_rotation_is_lit_and_chosen_exactly_while_the_fact_shows_it_on() {
     let mut harness = geometry();
     told_on(&mut harness);
     assert!(lit(&harness) && chosen(&harness));
     let turned = harness.state().shell.cursors.mode.turned().to_owned();
-    assert_eq!(turned, "Straighten on");
+    assert_eq!(turned, "Freehand rotation on");
     told(&mut harness, None);
     assert!(!lit(&harness) && !chosen(&harness));
     assert_eq!(picker_commands(&mut harness), []);
     // Its button's `On`, answered.
     harness
-        .get_by_role_and_label(Role::Button, "Straighten")
+        .get_by_role_and_label(Role::Button, "Freehand rotation")
         .click();
     harness.run();
-    assert_eq!(picker_commands(&mut harness), [straighten_on()]);
+    assert_eq!(picker_commands(&mut harness), [freehand_rotation_on()]);
     told_on(&mut harness);
     assert!(lit(&harness) && chosen(&harness));
     // A script's picker in its place.
@@ -120,11 +128,11 @@ fn straighten_is_lit_and_chosen_exactly_while_the_fact_shows_it_on() {
     assert_eq!(picker_commands(&mut harness), []);
 }
 
-/// Esc turns Straighten off and chooses Select, with nothing focused and from a slider of
+/// Esc turns Freehand rotation off and chooses Select, with nothing focused and from a slider of
 /// its own tool; from a value being typed in, the first Esc is the field's, which puts the
-/// value back, the next Straighten's (`docs/cursors.md`, Keys).
+/// value back, the next Freehand rotation's (`docs/cursors.md`, Keys).
 #[test]
-fn esc_ends_straighten_but_not_while_a_field_is_being_typed_in() {
+fn esc_ends_freehand_rotation_but_not_while_a_field_is_being_typed_in() {
     let mut harness = geometry();
     told_on(&mut harness);
     harness.key_press(Key::Escape);
@@ -148,11 +156,11 @@ fn esc_ends_straighten_but_not_while_a_field_is_being_typed_in() {
     assert!(!lit(&harness) && !chosen(&harness));
 }
 
-/// Another cursor chosen turns Straighten off, Select with an `Off`; a picker turned on, by
-/// its key, sends only its own `On`, which replaces Straighten in the session, the well
+/// Another cursor chosen turns Freehand rotation off, Select with an `Off`; a picker turned on, by
+/// its key, sends only its own `On`, which replaces Freehand rotation in the session, the well
 /// showing the picker's cursor and the button unlit at once.
 #[test]
-fn another_cursor_or_a_picker_turns_straighten_off() {
+fn another_cursor_or_a_picker_turns_freehand_rotation_off() {
     let mut harness = geometry();
     told_on(&mut harness);
     harness
@@ -178,12 +186,12 @@ fn another_cursor_or_a_picker_turns_straighten_off() {
     assert!(!lit(&harness));
 }
 
-/// What else turns a picker off never ends Straighten (decision 124): its own section
+/// What else turns a picker off never ends Freehand rotation (decision 124): its own section
 /// collapsing and another photo opening each leave it on, no `Off` sent, its button lit
 /// and its cursor chosen.
 #[test]
-fn the_section_collapsing_and_another_photo_leave_straighten_on() {
-    let folder = crate::testing::settings::Folder::new("straighten-another-photo");
+fn the_section_collapsing_and_another_photo_leave_freehand_rotation_on() {
+    let folder = crate::testing::settings::Folder::new("freehand_rotation-another-photo");
     let raw = folder.0.join("B.CR3");
     std::fs::write(&raw, b"").expect("a raw");
     let mut harness = geometry();
@@ -223,11 +231,14 @@ fn the_section_collapsing_and_another_photo_leave_straighten_on() {
     assert!(lit(&harness) && chosen(&harness));
 }
 
-/// The well with Straighten chosen in its Geometry group, after the Crop group, in the theme
+/// The well with Freehand rotation chosen in its Geometry group, after the Crop group, in the theme
 /// `which`, drawn as the Toolbar draws it from the app's registry.
 fn photograph_the_well(which: Builtin, name: &str) {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
-    shell.cursors.mode.follow(Some(STRAIGHTEN), Some(1), None);
+    shell
+        .cursors
+        .mode
+        .follow(Some(FREEHAND_ROTATION), Some(1), None);
     let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(164.0, 48.0))
         .with_pixels_per_point(2.0)

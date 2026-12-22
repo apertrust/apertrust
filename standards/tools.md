@@ -58,7 +58,7 @@ Ids follow the interface's English words (decision 136).
 
 ## Right-click and menus
 
-- **A tool takes no right-click:** its presets come from its header's presets button, its own menu is its header's ⋯, and a control keeps its own gesture (a slider's fine control), as Rotate and perspective's cursors do on the photo, Straighten's right-drag drawing its line and the structure cursors' right-click resetting their lines, rather than opening the photo's menu (decisions 107 and 124, planned).
+- **A tool takes no right-click:** its presets come from its header's presets button, its own menu is its header's ⋯, and a control keeps its own gesture (a slider's fine control), as Rotate and perspective's cursors do on the photo, Freehand rotation's right-drag drawing its line and the structure cursors' right-click resetting their lines, rather than opening the photo's menu (decisions 107 and 124, planned).
 - **It adds items to menus and the toolbar only as data:** the photo's and a thumbnail's right-click menus and its ⋯ through `ToolDefinition::menus` (decision 93), actions for the toolbar through `ToolDefinition::toolbar` (decision 92; the Toolbar drawn from it planned). Each is one of its own actions, which the registry holds as `tool-<tool>-<action>`, or for a utility a registry action it names, as History's `reset`, or in a menu a submenu of them.
 - **The app builds every menu,** and every item is reachable without a right-click (decision 91, its first slice built; [docs/gui.md](../docs/gui.md), Context menus).
 

@@ -235,7 +235,7 @@ pub struct ProcessingDefinition {
     pub pickers: &'static [Picker],
     /// Its Adjust photo modes (decision 124): its controls on the photo, each naming the
     /// operation they are of and what the viewport shows while it is on, as Rotate and
-    /// perspective's Straighten, shown by an [`End::Mode`]. Their ids and its pickers' are
+    /// perspective's Freehand rotation, shown by an [`End::Mode`]. Their ids and its pickers' are
     /// one namespace ([`Self::photo_modes`]). View state: nothing is stored under them.
     pub adjust: &'static [AdjustDef],
     /// darktable's facts about the module the tool is, from its `description()` at the
@@ -517,7 +517,7 @@ impl AutoAdjust {
 }
 
 /// One of the tool's Adjust photo modes (decision 124; `docs/cursors.md`, Photo modes):
-/// a way of working on the photo that puts the tool's controls on it, as Straighten, and
+/// a way of working on the photo that puts the tool's controls on it, as Freehand rotation, and
 /// may read the photo under the pointer, as the Tone equalizer's Adjust on the photo
 /// (decision 139).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -539,20 +539,20 @@ pub struct AdjustDef {
     pub gestures: &'static [Gesture],
     /// The gestures a secondary press makes while it is on, the right press, Control and
     /// the press on the Mac or a long press on touch, which the photo's menu then leaves
-    /// to it: Straighten's line, a [`Gesture::Shape`]. None for one that takes no
+    /// to it: Freehand rotation's line, a [`Gesture::Shape`]. None for one that takes no
     /// secondary press, where it opens the photo's menu.
     pub secondary: &'static [Gesture],
     /// The tool's boolean setting that shows the Toolbar's guides inside its `Frame` mark
     /// while it is on, as Crop's Show guides, by its name in the tool's settings
     /// ([`crate::settings::setting`]): the guides go there, not over the whole photo, where
     /// that setting or the Toolbar's Guides are on. None for one that leaves the guides
-    /// over the whole photo, as Straighten.
+    /// over the whole photo, as Freehand rotation.
     pub guides: Option<&'static str>,
     /// The readout it reads at its places, the pointer's and the point a click fixes
     /// (decision 139): one its operation's manifest lists as taking places, by its id,
     /// which [`crate::check::accept`] holds it to, the Tone equalizer's `mask_at`. A mode
     /// that reads takes [`Gesture::Click`] alone as its fixed place, and no secondary
-    /// press ([`ProcessingDefinition::check`]); its cursor is in the Pick group. None for one that reads nothing, as Straighten and Crop's frame.
+    /// press ([`ProcessingDefinition::check`]); its cursor is in the Pick group. None for one that reads nothing, as Freehand rotation and Crop's frame.
     pub reads: Option<&'static str>,
     /// Whether it takes the scroll over the photo, and ↑ ↓ on its fixed place, as the
     /// gesture that raises or lowers what it reads there (decision 139): the Tone

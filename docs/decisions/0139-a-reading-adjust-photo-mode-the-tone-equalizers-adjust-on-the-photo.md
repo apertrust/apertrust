@@ -30,7 +30,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ### The declaration
 
-- `AdjustDef::reads: Option<&'static str>`: the id of a readout the mode's operation's manifest lists as taking places (below). It is not one of the tool's `ProcessingDefinition::readouts`, the whole-image readouts a client asks for by the tool and a compute reads every one of. `None` for a mode that reads nothing, as Straighten and Crop's frame.
+- `AdjustDef::reads: Option<&'static str>`: the id of a readout the mode's operation's manifest lists as taking places (below). It is not one of the tool's `ProcessingDefinition::readouts`, the whole-image readouts a client asks for by the tool and a compute reads every one of. `None` for a mode that reads nothing, as Freehand rotation and Crop's frame.
 - `AdjustDef::scroll: bool`: the mode takes the scroll over the photo, and ↑ ↓ on its fixed place ([Scroll and keys](#scroll-and-keys)). A mode that takes it reads, since a scroll acts on the reading at its place.
 - A reading mode's click is its fixed place, never a tool gesture. Its `gestures` list `Click` alone: a click fixes a point, sent as the pickers' `Point` ([The session](#the-session)), never as `Gesture`. A drag fixes nothing, so a drag on the photo is left free.
 - The checks hold the rest:

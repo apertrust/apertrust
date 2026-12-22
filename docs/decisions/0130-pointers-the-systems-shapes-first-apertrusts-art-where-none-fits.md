@@ -158,7 +158,7 @@ Measured by hand:
 
   Later pointers land with their features:
   - the section header's drag asks for `Hand { closed: true }`;
-  - Rotate and perspective's structure lines ask for `Cell` and its deselecting for `NotAllowed` (Straighten's line `Precise { badge: None }` from 130.2);
+  - Rotate and perspective's structure lines ask for `Cell` and its deselecting for `NotAllowed` (Freehand rotation's line `Precise { badge: None }` from 130.2);
   - Copy and apply ask for `Badged`;
   - thumbnail drags inside the app ask for the hands, `Badged` and `NoDrop`;
   - masks and retouch ask for `Brush`, `Pen` and `Target` with the overlay's circles;

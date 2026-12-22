@@ -654,11 +654,11 @@ fn a_pointer_is_refused_with_no_reading_mode_on() {
     let path = scratch("mode-reading-refused");
     let mut driven = Driven::new(ROTATING);
     driven.open(&path);
-    let straighten = PhotoModeRef::Tool {
+    let freehand_rotation = PhotoModeRef::Tool {
         tool: "rotate_and_perspective",
-        mode: "straighten",
+        mode: "freehand_rotation",
     };
-    for before in [None, Some(on(straighten))] {
+    for before in [None, Some(on(freehand_rotation))] {
         driven.run(before);
         let events = driven.run([pointer(Some([0.5, 0.5]))]);
         let refused = refusal(&events, driven.engine.applied);

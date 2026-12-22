@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Straighten on the photo, through the app's frame (decision 124; `docs/cursors.md`,
+//! Freehand rotation on the photo, through the app's frame (decision 124; `docs/cursors.md`,
 //! Photo modes): its presses sent as `Gesture` drags, the secondary press its own, and its
 //! marks drawn where the session's fact puts them.
 
@@ -25,8 +25,8 @@ use egui::{PointerButton, TouchPhase};
 
 use super::*;
 
-/// [`live`] with Straighten on, as the session tells it.
-fn straightening(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
+/// [`live`] with Freehand rotation on, as the session tells it.
+fn freehand_rotating(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
     let mut harness = live(os, mode);
     told_on(&mut harness);
     harness.state_mut().forget_sent();
@@ -48,14 +48,14 @@ fn rotated(degrees: f32, through: u64) -> Values {
     values
 }
 
-/// A drag on the photo is sent as Straighten's: a step at each move past the click's 6
+/// A drag on the photo is sent as Freehand rotation's: a step at each move past the click's 6
 /// points, `done: false`, each from the press to the pointer in the photo's coordinates,
 /// with a frame's grab zone, 30 points in them, then its release once, `done: true`; a
 /// press let go within them sends nothing.
 #[test]
 fn a_drag_sends_its_steps_then_one_release() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let from = photo.center();
     let to = from + egui::vec2(120.0, 40.0);
     drag(
@@ -114,7 +114,7 @@ fn a_drag_carries_the_keys_held_at_its_press() {
             Modifiers::MAC_CMD | Modifiers::COMMAND,
         ),
     ] {
-        let mut harness = straightening(os, Mode::Standard);
+        let mut harness = freehand_rotating(os, Mode::Standard);
         let from = photo.center();
         let press = |pos, pressed, modifiers| egui::Event::PointerButton {
             pos,
@@ -169,7 +169,7 @@ fn a_drag_carries_the_keys_held_at_its_press() {
 #[test]
 fn a_drag_keeps_its_press_while_its_steps_change_the_extent() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let from = photo.center() + egui::vec2(-60.0, 30.0);
     let press = |pressed| egui::Event::PointerButton {
         pos: from,
@@ -211,14 +211,14 @@ fn a_drag_keeps_its_press_while_its_steps_change_the_extent() {
     }
 }
 
-/// A drag held through a switch to another photo never reaches it: Straighten stays on,
+/// A drag held through a switch to another photo never reaches it: Freehand rotation stays on,
 /// but the press is let go as the open photo changes, so its moves and release send
 /// nothing.
 #[test]
 fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
     use crate::testing::mirror::photo;
     let photo_area = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let from = photo_area.center();
     let press = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -247,12 +247,12 @@ fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
     assert_eq!(gestures(&mut harness), []);
 }
 
-/// A drag in the Viewer round the photo is Straighten's too, its points past the photo's
+/// A drag in the Viewer round the photo is Freehand rotation's too, its points past the photo's
 /// edge.
 #[test]
 fn a_drag_round_the_photo_is_sent_past_its_edge() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let from = photo.left_center() - egui::vec2(10.0, 0.0);
     let to = from + egui::vec2(0.0, 80.0);
     drag(
@@ -269,7 +269,7 @@ fn a_drag_round_the_photo_is_sent_past_its_edge() {
     assert!(sent[0] < 0.0 && near(sent, share(photo, from)), "{sent:?}");
 }
 
-/// A right-drag, and Control-drag on the Mac, is the secondary drag, Straighten's line,
+/// A right-drag, and Control-drag on the Mac, is the secondary drag, Freehand rotation's line,
 /// and opens no menu, nor does a right-click, which sends nothing.
 #[test]
 fn a_right_drag_or_a_mac_s_control_drag_is_secondary_and_opens_no_menu() {
@@ -292,7 +292,7 @@ fn a_right_drag_or_a_mac_s_control_drag_is_secondary_and_opens_no_menu() {
             Modifiers::CTRL,
         ),
     ] {
-        let mut harness = straightening(os, Mode::Standard);
+        let mut harness = freehand_rotating(os, Mode::Standard);
         drag(&mut harness, button, modifiers, line, 3);
         let sent = gestures(&mut harness);
         assert_eq!(sent.len(), 4, "{os:?} {button:?}: {sent:?}");
@@ -319,7 +319,7 @@ fn a_right_drag_or_a_mac_s_control_drag_is_secondary_and_opens_no_menu() {
 #[test]
 fn a_line_under_25_points_is_let_go_as_a_drag_of_no_length() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let from = photo.center();
     for (long, kept) in [(20.0, false), (30.0, true)] {
         let to = from + egui::vec2(long, 0.0);
@@ -357,7 +357,7 @@ fn a_line_under_25_points_is_let_go_as_a_drag_of_no_length() {
 #[test]
 fn a_long_press_then_a_drag_is_the_secondary_drag_in_touch_mode() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Touch);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Touch);
     let from = photo.center();
     let to = from + egui::vec2(80.0, 0.0);
     long_press(&mut harness, from);
@@ -382,23 +382,23 @@ fn a_long_press_then_a_drag_is_the_secondary_drag_in_touch_mode() {
     assert!(!secondary, "{sent:?}");
 }
 
-/// The photo's menu, which a right-click opens with Select, does not open with Straighten
-/// on, its secondary press Straighten's (decision 91), nor round the photo.
+/// The photo's menu, which a right-click opens with Select, does not open with Freehand rotation
+/// on, its secondary press Freehand rotation's (decision 91), nor round the photo.
 #[test]
-fn a_right_click_opens_no_menu_while_straighten_is_on() {
+fn a_right_click_opens_no_menu_while_freehand_rotation_is_on() {
     let photo = photo_rect();
     let mut harness = live(OperatingSystem::Nix, Mode::Standard);
     right_click_at(&mut harness, photo.center());
     assert!(menu_open(&harness, "Photo"), "Select's menu");
     for at in [photo.center(), photo.left_center() - egui::vec2(10.0, 0.0)] {
-        let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+        let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
         right_click_at(&mut harness, at);
         assert!(harness.query_by_role(Role::Menu).is_none(), "{at:?}");
         assert_eq!(gestures(&mut harness), [], "{at:?}");
     }
 }
 
-/// The crop area `[left, top, right, bottom]` in the photo's coordinates, as Straighten's
+/// The crop area `[left, top, right, bottom]` in the photo's coordinates, as Freehand rotation's
 /// marks give it in Original format, a press grabbing it.
 fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
     Mark {
@@ -420,8 +420,8 @@ fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
 #[test]
 fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
+    let adjust = Some((FREEHAND_ROTATION, PhotoModeKind::Adjust));
     told_marks(&mut harness, adjust, vec![crop([0.25, 0.25, 0.75, 0.75])]);
     let on = |x: f32| photo.min + egui::vec2(x * photo.width(), 0.5 * photo.height());
     assert_eq!(pointer_at(&mut harness, on(0.3)), egui::CursorIcon::Move);
@@ -459,8 +459,8 @@ fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
 #[test]
 fn the_pointer_over_a_frame_is_what_a_press_grabs() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
+    let adjust = Some((FREEHAND_ROTATION, PhotoModeKind::Adjust));
     let [left, top, right, bottom] = [0.2, 0.2, 0.8, 0.8];
     let frame = Mark {
         shape: Shape::Outline(vec![
@@ -520,7 +520,7 @@ fn the_pointer_over_a_frame_is_what_a_press_grabs() {
 }
 
 /// A secondary drag from a frame's corner holds no handle, where a primary one holds the
-/// corner: a right-drag draws Straighten's line, it moves no corner.
+/// corner: a right-drag draws Freehand rotation's line, it moves no corner.
 #[test]
 fn a_secondary_drag_from_a_corner_holds_no_handle() {
     let photo = photo_rect();
@@ -539,8 +539,8 @@ fn a_secondary_drag_from_a_corner_holds_no_handle() {
         ),
         (PointerButton::Secondary, None),
     ] {
-        let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-        let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+        let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
+        let adjust = Some((FREEHAND_ROTATION, PhotoModeKind::Adjust));
         told_marks(&mut harness, adjust, vec![frame.clone()]);
         let from = at(0.2, 0.2) + egui::vec2(10.0, 10.0);
         harness.hover_at(from);
@@ -562,16 +562,16 @@ fn a_secondary_drag_from_a_corner_holds_no_handle() {
     }
 }
 
-/// Straighten's face in the well says its three gestures: a drag rotating, a drag inside
+/// Freehand rotation's face in the well says its three gestures: a drag rotating, a drag inside
 /// the crop area in Original format moving it, a right-drag drawing a line.
 #[test]
-fn straighten_s_face_says_its_three_gestures() {
-    let harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let face = harness.get_by_role_and_label(Role::RadioButton, "Straighten");
+fn freehand_rotation_s_face_says_its_three_gestures() {
+    let harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
+    let face = harness.get_by_role_and_label(Role::RadioButton, "Freehand rotation");
     let words = face.accesskit_node().description().unwrap_or_default();
     assert_eq!(
         words,
-        "Straighten — Drag to rotate, inside the crop area in Original format to move it, or \
+        "Freehand rotation — Drag to rotate, inside the crop area in Original format to move it, or \
          right-drag along a line that should be level or upright."
     );
 }
@@ -580,7 +580,7 @@ fn straighten_s_face_says_its_three_gestures() {
 /// percent of the photo.
 #[test]
 fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let line = Mark {
         shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
         style: Style::Normal,
@@ -591,7 +591,7 @@ fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
     let marks = vec![crop([0.25, 0.2, 0.75, 0.8]), line];
     told_marks(
         &mut harness,
-        Some((STRAIGHTEN, PhotoModeKind::Adjust)),
+        Some((FREEHAND_ROTATION, PhotoModeKind::Adjust)),
         marks,
     );
     for (name, at) in [
@@ -608,7 +608,7 @@ fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
 #[test]
 fn the_live_region_says_the_rotation_once_the_release_is_reported() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let rotated = |through: u64| {
         let mut values = photo_values(0.0, through);
         let ashift = values
@@ -647,12 +647,12 @@ fn the_live_region_says_the_rotation_once_the_release_is_reported() {
 }
 
 /// A drag's announcement compares against its own start, though a drag before it ended
-/// with the photo mode, its release never sent: Straighten turned off while the button is
+/// with the photo mode, its release never sent: Freehand rotation turned off while the button is
 /// held, then on again, the next drag back to 0° says "Rotation +0.00°".
 #[test]
 fn a_drag_after_one_the_photo_mode_ended_says_its_own_change() {
     let photo = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let rotated = |degrees, through| Event::Values(rotated(degrees, through));
     let at = photo.center();
     let to = at + egui::vec2(40.0, 0.0);
@@ -695,14 +695,14 @@ fn a_drag_after_one_the_photo_mode_ended_says_its_own_change() {
 }
 
 /// A drag's announcement compares against its own start, though a drag before it was let
-/// go with no release as the open photo changed, Straighten staying on: a drag on one photo
+/// go with no release as the open photo changed, Freehand rotation staying on: a drag on one photo
 /// held through a switch to one rotated 10°, then a drag there back to 0° says "Rotation
 /// +0.00°".
 #[test]
 fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
     use crate::testing::mirror::photo;
     let photo_area = photo_rect();
-    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut harness = freehand_rotating(OperatingSystem::Nix, Mode::Standard);
     let at = photo_area.center();
     let press = |pos, pressed| egui::Event::PointerButton {
         pos,

@@ -17,7 +17,7 @@
 
 //! Rotate and perspective (`docs/tools/rotate-and-perspective.md`): darktable's rotate and
 //! perspective as the user edits with it, in the first pass (decision 2), on one page in
-//! its own order, a deliberate departure from `gui_init`'s: Rotation with Straighten at
+//! its own order, a deliberate departure from `gui_init`'s: Rotation with Freehand rotation at
 //! its end, Automatic cropping, the Structure line, then Manual perspective, a collapsible
 //! group, its lens model's rows shown for the specific model alone.
 //!
@@ -38,10 +38,10 @@
 //!
 //! The lens shifts' labels swap while the photo is turned a quarter after the tool, as
 //! darktable's `isflipped` swaps them (`ashift.c:3452-3476`): the session says so with the
-//! tool's state (`ToolState::turned`). Straighten, an Adjust photo mode (decision 124),
+//! tool's state (`ToolState::turned`). Freehand rotation, an Adjust photo mode (decision 124),
 //! is turned on and off by its button at Rotation's end and its cursor in the well's
 //! Geometry group; its gestures and marks, which the session applies and sends, are in
-//! `straighten.rs`. The Structure line's Vertical, Horizontal, Rectangle and Auto are
+//! `freehand_rotation.rs`. The Structure line's Vertical, Horizontal, Rectangle and Auto are
 //! drawn disabled until their photo modes and Auto are built.
 
 use apertrust_color::perspective::{
@@ -72,8 +72,12 @@ const CROP_MODES: [&str; 3] = ["off", "largest_area", "original_format"];
 const OFF: u32 = 0;
 const LARGEST_AREA: u32 = 1;
 
-/// Straighten, its Adjust photo mode.
-pub const STRAIGHTEN: &str = "straighten";
+/// Freehand rotation, its Adjust photo mode.
+pub const FREEHAND_ROTATION: &str = "freehand_rotation";
+
+/// Straighten, the automatic straightening, which comes later: its cursor's id, naming no
+/// photo mode yet.
+const STRAIGHTEN: &str = "straighten";
 
 /// The lens model's specific option, of [`MODES`].
 const SPECIFIC: u32 = 1;
@@ -205,13 +209,13 @@ const fn mode(id: &'static str, icon: ButtonIcon) -> End {
 }
 
 static ROWS: [Row; 4] = [
-    // Straighten's button, darktable's horizon quad, turning its photo mode on and off: a
+    // Freehand rotation's button, darktable's horizon quad, turning its photo mode on and off: a
     // freehand rotation, so drawn with that icon.
     Row::Slider(
         Slider::new("rotation")
             .soft(-10.0, 10.0)
             .end(End::Mode(ModeEnd {
-                id: STRAIGHTEN,
+                id: FREEHAND_ROTATION,
                 icon: ButtonIcon::FreehandRotation,
                 unported: false,
             })),
@@ -243,11 +247,11 @@ static ROWS: [Row; 4] = [
     }),
 ];
 
-/// Straighten's cursor (decisions 104 and 124): its photo mode's second door, in the well's
+/// Freehand rotation's cursor (decisions 104 and 124): its photo mode's second door, in the well's
 /// Geometry group, with no key, as darktable's horizon quad has none.
-const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
+const FREEHAND_ROTATION_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
-        id: STRAIGHTEN,
+        id: FREEHAND_ROTATION,
         group: CursorGroup::Geometry,
         icon: "freehand-rotation",
         key: None,
@@ -256,12 +260,30 @@ const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
         surfaces: &[Surface::Viewer],
         options: &[],
     },
+    mode: FREEHAND_ROTATION,
+    unported: false,
+};
+
+/// Straighten's cursor (decision 161), after Freehand rotation's: drawn disabled until the
+/// automatic straightening is built, its tooltip saying it comes later.
+const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: STRAIGHTEN,
+        group: CursorGroup::Geometry,
+        icon: "straighten",
+        key: None,
+        order: 300,
+        gestures: &[],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
     mode: STRAIGHTEN,
+    unported: true,
 };
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        cursors: &[STRAIGHTEN_CURSOR],
+        cursors: &[FREEHAND_ROTATION_CURSOR, STRAIGHTEN_CURSOR],
         ..ToolDefinition::processing(
             ROTATE_AND_PERSPECTIVE,
             &[Tab {
@@ -293,11 +315,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
-    // Straighten (decision 124): the operation's margins full in the viewport while it is
+    // Freehand rotation (decision 124): the operation's margins full in the viewport while it is
     // on, the photo uncropped with its crop area; a drag rotating or moving the crop area,
-    // a secondary drag drawing a line (`straighten.rs`).
+    // a secondary drag drawing a line (`freehand_rotation.rs`).
     adjust: &[AdjustDef {
-        id: STRAIGHTEN,
+        id: FREEHAND_ROTATION,
         operation: ASHIFT,
         view: Some("uncropped"),
         gestures: &[Gesture::Area],
@@ -472,7 +494,7 @@ impl ProcessingTool for RotateAndPerspective {
         writes
     }
 
-    /// Straighten's gestures (`straighten.rs`).
+    /// Freehand rotation's gestures (`freehand_rotation.rs`).
     fn gesture(
         &self,
         mode: &str,
@@ -481,12 +503,12 @@ impl ProcessingTool for RotateAndPerspective {
         values: &Controls,
         image: &ImageContext,
     ) -> Option<Controls> {
-        (mode == STRAIGHTEN).then(|| {
+        (mode == FREEHAND_ROTATION).then(|| {
             freehand_rotation::gesture(gesture, stage, values, image.width, image.height)
         })?
     }
 
-    /// Straighten's crop area, and its line while drawn (`straighten.rs`).
+    /// Freehand rotation's crop area, and its line while drawn (`freehand_rotation.rs`).
     fn marks(
         &self,
         mode: &str,
@@ -495,7 +517,7 @@ impl ProcessingTool for RotateAndPerspective {
         _read: &[PlaceRead],
         _image: &ImageContext,
     ) -> Vec<Mark> {
-        if mode != STRAIGHTEN {
+        if mode != FREEHAND_ROTATION {
             return Vec::new();
         }
         freehand_rotation::marks(values, under_way)

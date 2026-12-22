@@ -97,6 +97,8 @@ pub struct Context<'a> {
     /// The photo open, which a reference measured on it names as this photo.
     pub photo: Option<&'a std::path::Path>,
     pub words: &'a Translator,
+    /// The platform, which says Cmd or Ctrl in a cursor's words ([`tool_how`]).
+    pub os: egui::os::OperatingSystem,
 }
 
 /// What every owner of cursors but a tool implements (`docs/cursors.md`, The API); a tool's
@@ -144,6 +146,9 @@ pub struct Entry {
     pub cursor: Cursor,
     pub def: &'static CursorDef,
     pub mode: Option<&'static str>,
+    /// Whether its photo mode is not built yet, so it is drawn disabled and never chosen
+    /// ([`ready`]).
+    pub unported: bool,
 }
 
 /// One group of the well and its cursors in their order. Its settings join it with the
@@ -190,6 +195,7 @@ impl Registry {
                     cursor,
                     def,
                     mode: None,
+                    unported: false,
                 });
             }
             for declared in owner.groups() {
@@ -209,6 +215,7 @@ impl Registry {
                     cursor,
                     def: &found.cursor,
                     mode: Some(found.mode),
+                    unported: found.unported,
                 });
             }
         }
@@ -784,6 +791,11 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
     let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
         return AppCursors.ready(entry.cursor.id, cx);
     };
+    // A photo mode not built yet says it comes later, what it will do as its promise.
+    if entry.unported {
+        let how = tool_how(cx.words, tool, entry.cursor.id, cx.os);
+        return Err(crate::tool_panel::line_rows::later(cx.words, &how));
+    }
     if let Some(why) = cx.why {
         return Err(why.to_owned());
     }
@@ -910,7 +922,7 @@ pub fn turned_words(
 }
 
 /// A tool's photo mode's name as screen readers hear it turn on and off: its cursor's,
-/// "White balance" or "Straighten", else a picker's tool's title and its own, as the
+/// "White balance" or "Freehand rotation", else a picker's tool's title and its own, as the
 /// viewer bar gives them; none for the Colour picker's, whose words come with its section.
 fn picker_name(
     words: &Translator,
@@ -1178,7 +1190,7 @@ fn words_of(
 /// becomes its name: in the Pick group, where its mode is a picker of `definition`, the
 /// label that picker shows on its area or point ([`pickers::label`]), "Colour balance ·
 /// Global hue", and where it is not, a photo mode of the tool's own, the tool's title;
-/// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Straighten's.
+/// any other group's cursor its own `tool-<tool>-cursor-<cursor>`, as Freehand rotation's.
 pub(crate) fn tool_name(
     words: &Translator,
     definition: Option<&ProcessingDefinition>,

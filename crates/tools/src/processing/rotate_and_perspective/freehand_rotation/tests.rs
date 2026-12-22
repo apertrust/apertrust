@@ -15,10 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! J11's rows the tool holds (`docs/tools/rotate-and-perspective.md`, Invariants): what
-//! each of Straighten's gestures writes, its points in `ashift`'s output; the session's
+//! each of Freehand rotation's gestures writes, its points in `ashift`'s output; the session's
 //! tests hold the mapping from the photo, Orientation turned and mirrored among it.
 
-use super::super::{RotateAndPerspective, STRAIGHTEN};
+use super::super::{FREEHAND_ROTATION, RotateAndPerspective};
 use super::*;
 use crate::ProcessingTool;
 use crate::photo_modes::Keys;
@@ -106,7 +106,7 @@ fn toward(from: [f32; 2], degrees: f32, length: f32) -> [f32; 2] {
 }
 
 fn gesture(gesture: &OperationGesture, values: &Controls) -> Option<Controls> {
-    RotateAndPerspective.gesture(STRAIGHTEN, gesture, STAGE, values, &photo())
+    RotateAndPerspective.gesture(FREEHAND_ROTATION, gesture, STAGE, values, &photo())
 }
 
 /// The value `writes` gives `control`, if any.
@@ -281,7 +281,7 @@ fn a_drag_back_at_its_press_writes_the_values_it_began_with() {
 fn its_marks_are_the_crop_area_and_the_line_drawn() {
     let image = photo();
     let marks = |values: Option<&Controls>, under_way: Option<&OperationGesture>| {
-        RotateAndPerspective.marks(STRAIGHTEN, values, under_way, &[], &image)
+        RotateAndPerspective.marks(FREEHAND_ROTATION, values, under_way, &[], &image)
     };
     for (cropmode, grabs) in [
         (ORIGINAL_FORMAT, true),

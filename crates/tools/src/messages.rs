@@ -753,6 +753,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     for crate::ToolCursor {
         cursor,
         mode: picker,
+        ..
     } in definition.tool.cursors
     {
         // A picker's cursor is named by its picker's label, which `picker_words` holds.

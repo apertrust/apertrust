@@ -935,9 +935,9 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
         tool: "white_balance",
         mode: "spot",
     };
-    let straighten = PhotoModeRef::Tool {
+    let freehand_rotation = PhotoModeRef::Tool {
         tool: "rotate_and_perspective",
-        mode: "straighten",
+        mode: "freehand_rotation",
     };
     let told = |through, on: Option<(PhotoModeRef, PhotoModeKind)>| Event::PhotoMode {
         through,
@@ -949,7 +949,7 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
         }),
     };
     let picker = Some((spot, PhotoModeKind::Pick));
-    let adjust = Some((straighten, PhotoModeKind::Adjust));
+    let adjust = Some((freehand_rotation, PhotoModeKind::Adjust));
     let mut m = mirror();
     m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
@@ -963,18 +963,18 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
     assert_eq!(m.photo_modes.active(), None);
     m.apply(Event::Opened(photo(3)));
     m.apply(Event::Values(report(0.0, 3)));
-    // Straighten, kept as another photo is asked for and as the photo closes.
+    // Freehand rotation, kept as another photo is asked for and as the photo closes.
     m.apply(told(4, adjust));
     m.opening(PathBuf::from("/photos/c.ARW"), 5, Instant::now());
-    assert_eq!(m.photo_modes.active(), Some(straighten));
+    assert_eq!(m.photo_modes.active(), Some(freehand_rotation));
     m.apply(Event::Opened(photo(5)));
     m.closing();
-    assert_eq!(m.photo_modes.active(), Some(straighten));
+    assert_eq!(m.photo_modes.active(), Some(freehand_rotation));
     m.apply(told(6, None));
     assert_eq!(m.photo_modes.active(), None);
     // A refused `On` stops showing.
     let on = PhotoModeCommand::On {
-        mode: straighten,
+        mode: freehand_rotation,
         area: false,
         keys: Default::default(),
         settings: Vec::new(),
@@ -982,7 +982,7 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
     };
     let tools = m.tools();
     m.photo_modes.sent(7, &on, tools);
-    assert_eq!(m.photo_modes.active(), Some(straighten));
+    assert_eq!(m.photo_modes.active(), Some(freehand_rotation));
     m.apply(refused(7, "no photo mode"));
     assert_eq!(m.photo_modes.active(), None);
 }

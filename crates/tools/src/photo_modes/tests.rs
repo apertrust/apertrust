@@ -118,12 +118,12 @@ fn a_scroll_is_taken_where_the_mode_takes_the_scroll() {
     );
 }
 
-/// A press's drag draws a line where its list holds a shape and no area, as Straighten's
+/// A press's drag draws a line where its list holds a shape and no area, as Freehand rotation's
 /// right-drag, which a client lets go under `LEAST_LINE` as a drag of no length; a drag
 /// that moves an area, or both, draws none.
 #[test]
 fn a_drag_draws_a_line_where_its_press_lists_a_shape_and_no_area() {
-    let straighten = AdjustDef {
+    let freehand_rotation = AdjustDef {
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Shape],
         ..NONE
@@ -134,7 +134,7 @@ fn a_drag_draws_a_line_where_its_press_lists_a_shape_and_no_area() {
     };
     for (mode, draws) in [
         (NONE, [false, false]),
-        (straighten, [false, true]),
+        (freehand_rotation, [false, true]),
         (both, [false, false]),
     ] {
         let found = [false, true].map(|secondary| mode.draws_line(secondary));

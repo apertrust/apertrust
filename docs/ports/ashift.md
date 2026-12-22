@@ -136,7 +136,7 @@ Over 20,000 random corrections and sizes, this order with the system's `sinf`, `
 - `orthocorr`: 0 in the generic model, else the parameter; `aspect`: 1 in the generic model, else the parameter;
 - the margins: full (0, 1, 0, 1) while the module has focus (`dt_iop_has_focus`) or any margin is NaN, else the parameters.
 
-**Apertrust has no focused tool.** The margins are full while an Adjust photo mode whose view is `uncropped` is on, Straighten in 0.1 (decision 124), in the viewport alone. The manifest lists `uncropped` in `photo_mode_views`, and `geometry` takes the margins full where `ImageContext::photo_mode_view("ashift")` gives it (`docs/engine.md`, Geometry, The interface). An export always crops. The NaN check becomes a check on finite values: a margin that is not finite gives full margins.
+**Apertrust has no focused tool.** The margins are full while an Adjust photo mode whose view is `uncropped` is on, Freehand rotation in 0.1 (decision 124), in the viewport alone. The manifest lists `uncropped` in `photo_mode_views`, and `geometry` takes the margins full where `ImageContext::photo_mode_view("ashift")` gives it (`docs/engine.md`, Geometry, The interface). An export always crops. The NaN check becomes a check on finite values: a margin that is not finite gives full margins.
 
 `prepare` then:
 
@@ -250,7 +250,7 @@ Built in 0.1, on the CPU (geometry from the controls and the photo's size, never
 
 **The crop drag** (`crop_adjust`, 2809-2939; original format only): a press on the photo while darktable's module has focus and no structure is drawn (4829-4850) moves the crop area's centre with the pointer. α is fixed at `atan2(ht, wd)`. The rectangle is the largest at that centre, by the same intersections as `crop_fitness` in output coordinates. A rectangle under 1% of `wd · ht` is refused (the margins stay). Released, it is one history step (5113-5121). Any later change of a control runs `do_crop` again, which starts at the centre.
 
-**In Apertrust** the crop fit and Nelder–Mead are restated in `apertrust_color::perspective` with the homography. The simplex is in f64 with the `libm` crate (already in `Cargo.lock`) and `crop_fitness` is in f32 as darktable's. The operation and the tool share it (decisions 65 and 125). The tool's `follow` calls it on every change of rotation, a lens shift, the shear, the lens model, the focal length, the crop factor, the aspect or the crop mode. It also calls it after the Straighten cursor's and Apply's writes, in the same change.
+**In Apertrust** the crop fit and Nelder–Mead are restated in `apertrust_color::perspective` with the homography. The simplex is in f64 with the `libm` crate (already in `Cargo.lock`) and `crop_fitness` is in f32 as darktable's. The operation and the tool share it (decisions 65 and 125). The tool's `follow` calls it on every change of rotation, a lens shift, the shear, the lens model, the focal length, the crop factor, the aspect or the crop mode. It also calls it after the Freehand rotation cursor's and Apply's writes, in the same change.
 
 ## Automatic mode and drawn lines (the 0.2 follow-up)
 
@@ -310,8 +310,8 @@ The structure cursors (the tool's page, On the photo): Vertical with two upright
 - **Stage sizes at the pipe's scale** from the planner's `Extent::scaled`, as orientation's, not darktable's `buf_in × roi_out->scale` truncated. Wherever the scale is not 1, the input region can move by a pixel: in the viewport, and in an export at a size without high quality. That export runs the warp at the export's scale (decision 16; measured against darktable-cli's export at the same size, [Golden results](#golden-results), At a size). An export at full size agrees with darktable.
 - **The automatic crop fitted on the operation's input scaled so its longer side is 1500 pixels,** never scaled up. The size is fixed and the same on every computer and in every pipe, near darktable's preview buffer, whose size depends on the window. `NMS_CROP_EPSILON` is an area in pixels, so at full resolution the simplex often takes all its iterations and the fit fails. Over rotations from −10° to 10° in steps of 0.01° (2001, generic model, Largest area), 37 fail at 6000 × 4000, 97 at 4000 × 6000 and 49 at 8256 × 5504. None fail at a longer side of 1500, and none in Original format at any size. At full size Automatic cropping would turn Off in the middle of a drag. darktable's own `do_crop` at 6000 × 4000 and at 1500 × 1000 gives margins up to 2.4e-3 apart on ten settings, most a few 1e-4. The settings are rotations of 1° to 10°, lens shifts up to 0.5 and both crop modes. So the fit's size moves the margins that much. darktable's own depend on its window. The crop fit and its simplex follow darktable's source order, unfused, around the build's homography. darktable's build compiles them with `-ffast-math` too. Its fit then takes other paths through the simplex, up to 1.7e-2 away on the crop tests' cases. Apertrust does not follow that order, since the edit stores the margins. The edit stores the margins, so darktable-cli and an Apertrust export of one edit agree. Only a fit in each app of the same controls differs.
 - **The crop mode's default is never remembered per computer:** darktable's new instance takes `plugins/darkroom/ashift/autocrop_value` (`reload_defaults` 5692), which `cropmode_callback` writes on every change; Apertrust's is Largest area on every new edit, darktable's configuration default (`autocrop_value` 1, `darktableconfig.xml.in` 4063), the mode stored in the edit (rule 13: session memory is not mirrored).
-- **Full margins while Straighten is on,** the Adjust photo mode's `uncropped` view, in the viewport alone, in place of darktable's focus (decision 124).
-- **The crop drag starts inside the crop area,** while Straighten is on, where darktable's press anywhere on the photo moves it in original format; **a drag outside it rotates the photo** about its centre, a gesture darktable's module does not have (decision 124).
+- **Full margins while Freehand rotation is on,** the Adjust photo mode's `uncropped` view, in the viewport alone, in place of darktable's focus (decision 124).
+- **The crop drag starts inside the crop area,** while Freehand rotation is on, where darktable's press anywhere on the photo moves it in original format; **a drag outside it rotates the photo** about its centre, a gesture darktable's module does not have (decision 124).
 - **The crop drag moves the crop centre by the pointer's move in the operation's output:** darktable takes the pointer's move back through ashift into its input (`mouse_moved` 4574-4579, `button_pressed` 4838-4843); Apertrust moves the centre by the move in ashift's output, where the margins are, so the crop area follows the pointer exactly.
 - **The page's order:** the structure first, the sliders it sets after (the tool's page), where `gui_init` puts the manual perspective section before the structure; and no Fit row, each structure cursor fitting its own direction.
 - **The structure cursors:** two lines per direction placed for the person at the thirds, as commercial raw editors do (darktable's fit needs two, `MINIMUM_FITLINES`). They replace darktable's free drawing of up to 50 lines and its rectangle at 0.2 and 0.8. Many found lines and their least-squares fit stay Auto's.
@@ -347,7 +347,7 @@ The Rotate and perspective tool owns every parameter but `orthocorr`, fixed at 1
 
 | Row | darktable's | When | Tooltip (darktable's) |
 | --- | --- | --- | --- |
-| Rotation, its end item Straighten | `rotation`, its right-drag on the photo | always | "rotate image / right-click and drag to define a horizontal or vertical line by drawing on the image" |
+| Rotation, its end item Freehand rotation | `rotation`, its right-drag on the photo | always | "rotate image / right-click and drag to define a horizontal or vertical line by drawing on the image" |
 | Automatic cropping | `cropmode` | always | "automatically crop to avoid black edges" |
 | Structure: Vertical, Horizontal, Rectangle, Auto | structure's lines, rectangle and auto; fit's vertical, horizontal and both | always, drawn disabled until the 0.2 follow-up | auto's "automatically analyse line structure in image / ctrl+click for an additional edge enhancement / shift+click for an additional detail enhancement / ctrl+shift+click for a combination of both methods"; rectangle's "manually define perspective rectangle"; the fits' (6089-6103) on Apply |
 | Manual perspective, a collapsible group, closed at first | `plugins/darkroom/ashift/expand_values`, false | always | |
@@ -370,7 +370,7 @@ Not shown: Lens dependence (`orthocorr`, never shown), darktable's "perspective"
 | --- | --- | --- | --- |
 | The Rotation slider | `tool-rotate_and_perspective-control-rotation` | `rotation`'s shortcuts (5966-5969): Alt+[ up, Alt+] down, Alt+R the slider's default effect | on the Mac Option+[, Option+] and Option+R, darktable's; on Windows and Linux Ctrl+[, Ctrl+] and Ctrl+R, where Alt with a letter opens the menus (decision 98, deviations 10 and 21; roadmap Phase 2, step 9) |
 | Every other control | `tool-rotate_and_perspective-control-<id>` | the module's sliders and comboboxes | none |
-| The Straighten cursor | `tool-rotate_and_perspective-cursor-straighten` | the right-drag on the photo | none |
+| The Freehand rotation cursor | `tool-rotate_and_perspective-cursor-freehand_rotation` | the right-drag on the photo | none |
 | The Vertical, Horizontal and Rectangle cursors | `tool-rotate_and_perspective-cursor-vertical`, `-horizontal`, `-rectangle` | structure's lines and rectangle (6139-6144) | none |
 | Apply, the chosen structure cursor's fit of its own direction | `tool-rotate_and_perspective-apply`; Ctrl `tool-rotate_and_perspective-apply_rotation`; Shift `tool-rotate_and_perspective-apply_lensshift`; Rectangle's Ctrl+Shift `tool-rotate_and_perspective-apply_rotation_lensshift` | fit's vertical, horizontal and both with their modifiers (6133-6138, 5323-5467) | Enter, while a structure cursor is chosen |
 | Auto, finding lines and fitting the current kind | `tool-rotate_and_perspective-auto`, with `_edges` (Ctrl), `_detail` (Shift) and `_edges_detail` (Ctrl+Shift) | structure's auto with its modifiers (5469-5537) | none |
@@ -382,11 +382,11 @@ None of the cursors has a default key; a person may assign one in Settings › S
 
 | darktable's | Apertrust's |
 | --- | --- |
-| Right-drag: "define/rotate horizon" | Straighten's right-drag |
+| Right-drag: "define/rotate horizon" | Freehand rotation's right-drag |
 | Left on a segment: "select segment"; right on a segment: "unselect segment" | none in 0.1: Auto's found lines are not shown ([Open questions](#open-questions), 6) |
 | Shift+left-drag: "select all segments from zone"; Shift+right-drag: "unselect all segments from zone" | the same |
-| Not listed: a left-drag of the crop area in original format | Straighten's drag inside the crop area, in Original format |
-| None | Straighten's drag outside the crop area, a rotation about the photo's centre (decision 124) |
+| Not listed: a left-drag of the crop area in original format | Freehand rotation's drag inside the crop area, in Original format |
+| None | Freehand rotation's drag outside the crop area, a rotation about the photo's centre (decision 124) |
 | Not listed: a drawn line's ends and middle dragged, a new line drawn, a right-click removing one | the structure cursors' ends and middles dragged; their right-click resets their lines (decision 107's exception to decision 91) |
 
 ## Actions
@@ -545,10 +545,10 @@ darktable's master changes the code this port reads, after the tag; none is foll
 
 ## Open questions
 
-1. [x] **The crop drag's cursor:** settled by decision 124, Straighten's drag inside the crop area, in Original format ([the tool's page](../tools/rotate-and-perspective.md#straighten)).
+1. [x] **The crop drag's cursor:** settled by decision 124, Freehand rotation's drag inside the crop area, in Original format ([the tool's page](../tools/rotate-and-perspective.md#freehand-rotation)).
 2. **How the structure cursors' lines are stored.** Proposed: Vertical's and Horizontal's in `last_drawn_lines`, told apart by darktable's angle rule, Rectangle's corners in `last_quad_lines`, all in the original image's coordinates. Still open: an imported darktable edit with more than two drawn lines of a kind (decision 51), and whether Auto's found lines are ever stored.
 3. **A line's drag and history.** darktable adds a history step on each release of a drawn line (`_draw_save_lines_to_params`). Is each drag of a line's end a step of its own, or does it merge into the Apply that follows?
-4. [x] **The uncorrected view's command:** settled by decision 124. Each structure cursor is an Adjust photo mode declaring the view `uncorrected`, which the manifest lists and `geometry` reads, through the same `PhotoModeCommand::On` as Straighten's `uncropped` ([Deliberate differences](#deliberate-differences)). Where the structure lines are kept for each photo is settled with the 0.2 follow-up.
+4. [x] **The uncorrected view's command:** settled by decision 124. Each structure cursor is an Adjust photo mode declaring the view `uncorrected`, which the manifest lists and `geometry` reads, through the same `PhotoModeCommand::On` as Freehand rotation's `uncropped` ([Deliberate differences](#deliberate-differences)). Where the structure lines are kept for each photo is settled with the 0.2 follow-up.
 5. **Loupe's home:** a row of the tool, as the wireframe draws it, or the Geometry group's settings in the well.
 6. **Auto's found lines:** shown on the photo and editable, as darktable's are, with darktable's segment selection (left and right clicks, Shift-drags) and Delete for a focused one, or not shown?
 7. **Apply with lines of both kinds.** The wireframe has Vertical's and Horizontal's Apply fit both directions, with all the lines, where the photo holds lines of both kinds: darktable's Fit both, shear included, or rotation and the lens shifts alone?

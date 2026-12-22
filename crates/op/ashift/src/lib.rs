@@ -103,7 +103,7 @@ pub static MANIFEST: Manifest = Manifest {
     radius: 0,
     // darktable's `reload_defaults`.
     default_enabled: false,
-    // Straighten's (decision 124): the margins full, the photo uncropped ([`geometry()`]).
+    // Freehand rotation's (decision 124): the margins full, the photo uncropped ([`geometry()`]).
     photo_mode_views: &[UNCROPPED],
     views: &[],
     readouts: &[],
@@ -246,7 +246,7 @@ pub fn interpolator(choice: WarpInterpolator) -> Interpolator {
     }
 }
 
-/// The view of an Adjust photo mode, Straighten's, under which the margins are full, the
+/// The view of an Adjust photo mode, Freehand rotation's, under which the margins are full, the
 /// photo uncropped (decision 124; [`Manifest::photo_mode_views`]).
 pub const UNCROPPED: &str = "uncropped";
 

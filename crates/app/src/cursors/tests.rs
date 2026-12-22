@@ -19,7 +19,7 @@ use super::*;
 /// The built-in registry: Select, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance's four hue pickers', in
 /// tone order, and the Tone equalizer's Adjust on the photo, which reads, then
-/// Crop with Crop's, and Geometry with Straighten's.
+/// Crop with Crop's, and Geometry with Freehand rotation's and Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
@@ -50,7 +50,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
             (CursorGroup::Crop, vec![tool("crop", "crop")]),
             (
                 CursorGroup::Geometry,
-                vec![tool("rotate_and_perspective", "straighten")]
+                vec![
+                    tool("rotate_and_perspective", "freehand_rotation"),
+                    tool("rotate_and_perspective", "straighten"),
+                ]
             ),
         ]
     );
@@ -203,9 +206,9 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
 #[test]
 fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
     let (pick, adjust) = (Some(PhotoModeKind::Pick), Some(PhotoModeKind::Adjust));
-    let straighten = Cursor {
+    let freehand_rotation = Cursor {
         owner: Owner::Tool("rotate_and_perspective"),
-        id: "straighten",
+        id: "freehand_rotation",
     };
     let cases = [
         (Cursor::SELECT, false, None, "pan"),
@@ -213,8 +216,8 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
         (Cursor::SELECT, false, pick, "picker"),
         (spot(), false, pick, "picker"),
         (spot(), true, pick, "pan"),
-        (straighten, false, adjust, "adjust"),
-        (straighten, true, adjust, "pan"),
+        (freehand_rotation, false, adjust, "adjust"),
+        (freehand_rotation, true, adjust, "pan"),
         (Cursor::SELECT, false, adjust, "adjust"),
     ];
     for (chosen, held, on, takes) in cases {
@@ -223,10 +226,10 @@ fn a_photo_mode_on_takes_the_photo_else_a_drag_pans() {
         if chosen == spot() {
             mode.follow(Some(SPOT_PICKER), Some(1), None);
         }
-        if chosen == straighten {
+        if chosen == freehand_rotation {
             let on = PhotoModeRef::Tool {
                 tool: "rotate_and_perspective",
-                mode: "straighten",
+                mode: "freehand_rotation",
             };
             mode.follow(Some(on), Some(1), None);
         }
@@ -257,6 +260,7 @@ fn a_picker_cursor_is_named_as_its_picker_is_on_the_photo() {
             settings: &settings,
             photo: None,
             words: &words,
+            os: egui::os::OperatingSystem::Nix,
         };
         let mut pickers_named = 0;
         for entry in registry().entries() {
@@ -296,6 +300,7 @@ fn a_picker_cursor_is_named_as_its_picker_is_on_the_photo() {
         settings: &settings,
         photo: None,
         words: &words,
+        os: egui::os::OperatingSystem::Nix,
     };
     let names: Vec<String> = (registry().groups().iter())
         .flat_map(|group| group.cursors.iter())
@@ -326,6 +331,7 @@ fn a_picker_cursor_is_named_as_its_picker_is_on_the_photo() {
         "Adjust on the photo"
     );
     // Rotate and perspective's and Crop's cursors keep their own messages.
+    assert!(names.iter().any(|name| name == "Freehand rotation"));
     assert!(names.iter().any(|name| name == "Straighten"));
     assert!(names.iter().any(|name| name == "Crop"));
     assert_eq!(
@@ -369,6 +375,7 @@ fn a_picker_cursor_says_why_it_cannot_act() {
         settings,
         photo: None,
         words: &words,
+        os: egui::os::OperatingSystem::Nix,
     };
     let entry = |id| *registry().entries().find(|e| e.cursor.id == id).unwrap();
     let (spot, exposure) = (entry("spot"), entry("exposure"));
@@ -444,9 +451,9 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
     mode: "exposure",
 };
-const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+const FREEHAND_ROTATION: PhotoModeRef = PhotoModeRef::Tool {
     tool: "rotate_and_perspective",
-    mode: "straighten",
+    mode: "freehand_rotation",
 };
 const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
@@ -636,41 +643,41 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     );
 }
 
-/// Straighten, an Adjust photo mode, said as it turns on, replacing a picker in one
+/// Freehand rotation, an Adjust photo mode, said as it turns on, replacing a picker in one
 /// announcement, and as a script's `Off` ends it: never with a picker's reasons, another
 /// photo, the photo closed or its tool turned off, which leave it on (decision 124).
 #[test]
-fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
+fn freehand_rotation_turning_on_and_off_is_said_without_a_picker_s_reasons() {
     let words = Translator::new(apertrust_ui::Locale::EnGb);
     let tools = apertrust_tools::TOOLS;
     let mut values = crate::testing::mirror::mirror().values;
     let on = Turned {
-        on: Some(STRAIGHTEN),
+        on: Some(FREEHAND_ROTATION),
         off: None,
     };
     let said = turned_words(&words, tools, &on, Some(1), &values);
-    assert_eq!(said, "Straighten on");
+    assert_eq!(said, "Freehand rotation on");
     let picker = Following {
         mode: SPOT_PICKER,
         cursor: Some(spot()),
         open: Some(1),
     };
     let replacing = Turned {
-        on: Some(STRAIGHTEN),
+        on: Some(FREEHAND_ROTATION),
         off: Some((picker, None)),
     };
     assert_eq!(
         turned_words(&words, tools, &replacing, Some(1), &values),
-        "White balance off. Straighten on"
+        "White balance off. Freehand rotation on"
     );
     let off = Turned {
         on: None,
         off: Some((
             Following {
-                mode: STRAIGHTEN,
+                mode: FREEHAND_ROTATION,
                 cursor: Some(Cursor {
                     owner: Owner::Tool("rotate_and_perspective"),
-                    id: "straighten",
+                    id: "freehand_rotation",
                 }),
                 open: Some(1),
             },
@@ -682,7 +689,7 @@ fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
     }
     for open in [Some(1), Some(2), None] {
         let said = turned_words(&words, tools, &off, open, &values);
-        assert_eq!(said, "Straighten off", "{open:?}");
+        assert_eq!(said, "Freehand rotation off", "{open:?}");
     }
 }
 
@@ -903,4 +910,33 @@ fn every_cursor_names_an_icon_the_design_system_has() {
             );
         }
     }
+}
+
+/// A cursor whose photo mode is not built yet, Straighten's, is never ready, whatever the
+/// photo and the tool's state: it says what it will do and that it comes in a later
+/// version, and a built one beside it is ready.
+#[test]
+fn a_cursor_of_a_photo_mode_not_built_yet_is_never_ready() {
+    let settings = ToolSettings::new();
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let cx = |why| Context {
+        why,
+        hidden: None,
+        refused: &[],
+        settings: &settings,
+        photo: None,
+        words: &words,
+        os: egui::os::OperatingSystem::Nix,
+    };
+    let entry = |id| {
+        let found = registry().entries().find(|e| e.cursor.id == id);
+        *found.expect(id)
+    };
+    let (freehand, straighten) = (entry("freehand_rotation"), entry("straighten"));
+    assert!(straighten.unported && !freehand.unported);
+    let later = "Straightens the photo automatically. Coming in a later version.";
+    for why in [None, Some("Opening IMG_2041…")] {
+        assert_eq!(ready(&straighten, &cx(why)), Err(later.to_owned()));
+    }
+    assert_eq!(ready(&freehand, &cx(None)), Ok(()));
 }

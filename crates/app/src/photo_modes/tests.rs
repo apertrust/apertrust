@@ -24,9 +24,9 @@ const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     tool: "white_balance",
     mode: "spot",
 };
-const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+const FREEHAND_ROTATION: PhotoModeRef = PhotoModeRef::Tool {
     tool: "rotate_and_perspective",
-    mode: "straighten",
+    mode: "freehand_rotation",
 };
 
 fn told(mode: PhotoModeRef, kind: PhotoModeKind) -> Option<PhotoModeOn> {
@@ -48,15 +48,15 @@ fn on(command: PhotoModeRef) -> PhotoModeCommand {
     }
 }
 
-/// A photo mode's kind is its tool's declaration's: Straighten an Adjust photo mode, a
+/// A photo mode's kind is its tool's declaration's: Freehand rotation an Adjust photo mode, a
 /// picker or anything the tools do not declare a picker.
 #[test]
 fn a_photo_mode_s_kind_is_its_declaration_s() {
     let tools = apertrust_tools::TOOLS;
-    assert_eq!(kind(tools, STRAIGHTEN), PhotoModeKind::Adjust);
+    assert_eq!(kind(tools, FREEHAND_ROTATION), PhotoModeKind::Adjust);
     assert_eq!(kind(tools, SPOT), PhotoModeKind::Pick);
     assert_eq!(kind(tools, PhotoModeRef::ColourPicker), PhotoModeKind::Pick);
-    assert!(adjusts(tools, STRAIGHTEN));
+    assert!(adjusts(tools, FREEHAND_ROTATION));
     assert!(!adjusts(tools, SPOT));
 }
 
@@ -67,22 +67,28 @@ fn what_the_app_asked_shows_until_the_session_answers() {
     let tools = apertrust_tools::TOOLS;
     let mut mirror = Mirror::default();
     assert_eq!(mirror.active(), None);
-    mirror.sent(3, &on(STRAIGHTEN), tools);
-    let straighten = On {
-        mode: STRAIGHTEN,
+    mirror.sent(3, &on(FREEHAND_ROTATION), tools);
+    let freehand_rotation = On {
+        mode: FREEHAND_ROTATION,
         kind: PhotoModeKind::Adjust,
     };
-    assert_eq!((mirror.on(), mirror.through()), (Some(straighten), Some(3)));
+    assert_eq!(
+        (mirror.on(), mirror.through()),
+        (Some(freehand_rotation), Some(3))
+    );
     // A fact through an earlier command leaves what was asked showing.
     mirror.apply(2, None);
-    assert_eq!(mirror.on(), Some(straighten));
-    mirror.apply(3, told(STRAIGHTEN, PhotoModeKind::Adjust));
-    assert_eq!((mirror.on(), mirror.through()), (Some(straighten), Some(3)));
+    assert_eq!(mirror.on(), Some(freehand_rotation));
+    mirror.apply(3, told(FREEHAND_ROTATION, PhotoModeKind::Adjust));
+    assert_eq!(
+        (mirror.on(), mirror.through()),
+        (Some(freehand_rotation), Some(3))
+    );
     // `Off` refused: the fact shows again.
     mirror.sent(4, &PhotoModeCommand::Off, tools);
     assert_eq!(mirror.active(), None);
     mirror.refused(4);
-    assert_eq!(mirror.active(), Some(STRAIGHTEN));
+    assert_eq!(mirror.active(), Some(FREEHAND_ROTATION));
     // A script's picker, then an older fact, dropped.
     mirror.apply(6, told(SPOT, PhotoModeKind::Pick));
     assert_eq!(mirror.active(), Some(SPOT));
@@ -105,12 +111,12 @@ fn leaving_the_photo_ends_a_picker_and_keeps_an_adjust_photo_mode() {
     mirror.sent(2, &on(SPOT), tools);
     mirror.left_photo();
     assert_eq!(mirror.active(), None);
-    mirror.apply(3, told(STRAIGHTEN, PhotoModeKind::Adjust));
+    mirror.apply(3, told(FREEHAND_ROTATION, PhotoModeKind::Adjust));
     mirror.left_photo();
-    assert_eq!(mirror.active(), Some(STRAIGHTEN));
-    mirror.sent(4, &on(STRAIGHTEN), tools);
+    assert_eq!(mirror.active(), Some(FREEHAND_ROTATION));
+    mirror.sent(4, &on(FREEHAND_ROTATION), tools);
     mirror.left_photo();
-    assert_eq!(mirror.active(), Some(STRAIGHTEN));
+    assert_eq!(mirror.active(), Some(FREEHAND_ROTATION));
 }
 
 /// The marks shown are the latest fact's, while it shows the photo mode the app shows on:
@@ -129,14 +135,14 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
     };
     let mut mirror = Mirror::default();
     let with = Some(PhotoModeOn {
-        mode: STRAIGHTEN,
+        mode: FREEHAND_ROTATION,
         kind: PhotoModeKind::Adjust,
         marks: vec![crop.clone()],
         reading: None,
     });
     mirror.apply(1, with.clone());
     assert_eq!(mirror.marks(), std::slice::from_ref(&crop));
-    mirror.sent(2, &on(STRAIGHTEN), tools);
+    mirror.sent(2, &on(FREEHAND_ROTATION), tools);
     assert_eq!(
         mirror.marks(),
         std::slice::from_ref(&crop),
@@ -152,7 +158,7 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
     assert_eq!(mirror.marks(), []);
 }
 
-/// Straighten's marks over a photo dark on the left and light on the right, in the theme
+/// Freehand rotation's marks over a photo dark on the left and light on the right, in the theme
 /// `which`: the crop area, the photo outside it dimmed, and a line being drawn across it.
 fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
     use apertrust_engine::session::photo_modes::{Mark, Shape, Style};
@@ -239,13 +245,16 @@ fn photograph(
 }
 
 #[test]
-fn straighten_s_marks_in_the_dark_theme() {
-    photograph_the_marks(apertrust_ui::Builtin::Dark, "straighten-marks-dark");
+fn freehand_rotation_s_marks_in_the_dark_theme() {
+    photograph_the_marks(apertrust_ui::Builtin::Dark, "freehand-rotation-marks-dark");
 }
 
 #[test]
-fn straighten_s_marks_in_the_light_theme() {
-    photograph_the_marks(apertrust_ui::Builtin::Light, "straighten-marks-light");
+fn freehand_rotation_s_marks_in_the_light_theme() {
+    photograph_the_marks(
+        apertrust_ui::Builtin::Light,
+        "freehand-rotation-marks-light",
+    );
 }
 
 /// Crop's frame at 3:2, 10 % in from each edge, as Crop's `marks` gives it: its handles,

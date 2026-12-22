@@ -135,13 +135,19 @@ fn its_page_is_in_the_tool_s_own_order() {
             ..
         }
     ));
-    // Straighten's button built, the Structure line's items drawn disabled until built;
+    // Freehand rotation's button built, the Structure line's items drawn disabled until built;
     // Auto one of the tool's actions.
     let ends: Vec<&End> = DEFINITION.rows().flat_map(Row::end).collect();
     let ids: Vec<&str> = ends.iter().map(|end| end.id()).collect();
     assert_eq!(
         ids,
-        ["straighten", "vertical", "horizontal", "rectangle", "auto"]
+        [
+            "freehand_rotation",
+            "vertical",
+            "horizontal",
+            "rectangle",
+            "auto"
+        ]
     );
     let unported: Vec<bool> = (ends.iter())
         .map(|end| match end {
@@ -151,24 +157,51 @@ fn its_page_is_in_the_tool_s_own_order() {
         })
         .collect();
     assert_eq!(unported, [false, true, true, true, true]);
-    // Straighten's cursor, in Geometry, with no key (decisions 104 and 124).
-    let [cursor] = DEFINITION.tool.cursors else {
-        panic!("one cursor: {:?}", DEFINITION.tool.cursors);
+    // Freehand rotation's cursor first, then Straighten's, which comes later, drawn disabled
+    // (decisions 104, 124 and 161); both in Geometry, with no key.
+    let [freehand, straighten] = DEFINITION.tool.cursors else {
+        panic!("two cursors: {:?}", DEFINITION.tool.cursors);
     };
     assert_eq!(
-        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
-        ("straighten", "straighten", CursorGroup::Geometry)
+        (freehand.cursor.id, freehand.mode, freehand.cursor.group),
+        (
+            "freehand_rotation",
+            "freehand_rotation",
+            CursorGroup::Geometry
+        )
     );
-    assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 200));
-    assert_eq!(cursor.cursor.icon, "freehand-rotation");
+    assert_eq!(
+        (
+            freehand.cursor.key,
+            freehand.cursor.order,
+            freehand.unported
+        ),
+        (None, 200, false)
+    );
+    assert_eq!(freehand.cursor.icon, "freehand-rotation");
+    assert_eq!(
+        (
+            straighten.cursor.id,
+            straighten.cursor.group,
+            straighten.unported
+        ),
+        ("straighten", CursorGroup::Geometry, true)
+    );
+    assert_eq!(
+        (straighten.cursor.key, straighten.cursor.order),
+        (None, 300)
+    );
+    assert_eq!(straighten.cursor.icon, "straighten");
+    // It names no photo mode: the automatic straightening is not built.
+    assert!(DEFINITION.photo_mode("straighten").is_none());
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
-    // Straighten's button names its Adjust photo mode, the operation's margins full in the
+    // Freehand rotation's button names its Adjust photo mode, the operation's margins full in the
     // viewport while it is on, taking a drag and a secondary drag (decision 124); the
     // Structure line's have none yet (#526).
     assert_eq!(
         DEFINITION.adjust,
         [AdjustDef {
-            id: "straighten",
+            id: "freehand_rotation",
             operation: "ashift",
             view: Some(ashift::UNCROPPED),
             gestures: &[Gesture::Area],
@@ -179,7 +212,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         }]
     );
     assert!(matches!(
-        DEFINITION.photo_mode("straighten"),
+        DEFINITION.photo_mode("freehand_rotation"),
         Some(PhotoModeDef::Adjust(_))
     ));
     for mode in ["vertical", "horizontal", "rectangle"] {
@@ -525,6 +558,8 @@ fn its_words_follow_from_its_ids() {
         "tool-rotate_and_perspective-control-left_edge-label",
         "tool-rotate_and_perspective-group-structure",
         "tool-rotate_and_perspective-collapsible-manual_perspective",
+        "tool-rotate_and_perspective-cursor-freehand_rotation",
+        "tool-rotate_and_perspective-cursor-freehand_rotation-how",
         "tool-rotate_and_perspective-cursor-straighten",
         "tool-rotate_and_perspective-cursor-straighten-how",
         "tool-rotate_and_perspective-cursor-rectangle",

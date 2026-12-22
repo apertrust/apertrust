@@ -551,7 +551,7 @@ darktable's packed lines as one line row, and the buttons at a row's end as a cl
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
 - [ ] 107.4 The rest with each tool's port:
   - computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto);
-  - Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors;
+  - Adjust photo modes (decision 124) and the Geometry group with Freehand rotation, Straighten and the structure cursors;
   - views (the `View` end item built with the tone equalizer's Show zones);
   - a tab strip's end items;
   - the colour kind of setting.

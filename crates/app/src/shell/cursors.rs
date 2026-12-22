@@ -79,6 +79,7 @@ impl Shell {
             settings: &self.tool_settings,
             photo: self.cursors.pick_photo.as_deref(),
             words: &words,
+            os: ctx.os(),
         };
         if cursors::registry()
             .entry(cursor)
@@ -116,6 +117,7 @@ impl Shell {
             settings: &self.tool_settings,
             photo: self.cursors.pick_photo.as_deref(),
             words: &words,
+            os: ctx.os(),
         };
         cursors::Well::new(
             &self.cursors.mode,

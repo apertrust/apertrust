@@ -768,7 +768,7 @@ tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
 
 ## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
 ## perspective, its labels and tooltips in British English. The margins, which no row
-## shows, and Straighten's and the structure cursors' words are Apertrust's.
+## shows, and the words of Freehand rotation, Straighten and the structure cursors, are Apertrust's.
 
 tool-rotate_and_perspective-title = Rotate and perspective
     .search = rotate and perspective|rotation|keystone|distortion|crop|reframe
@@ -777,8 +777,10 @@ tool-rotate_and_perspective-enable = Turn { tool-rotate_and_perspective-title } 
 tool-rotate_and_perspective-control-rotation-label = Rotation
 tool-rotate_and_perspective-control-rotation-full = Rotation
 tool-rotate_and_perspective-control-rotation-promise = Rotate image.
+tool-rotate_and_perspective-cursor-freehand_rotation = Freehand rotation
+tool-rotate_and_perspective-cursor-freehand_rotation-how = Drag to rotate, inside the crop area in Original format to move it, or right-drag along a line that should be level or upright.
 tool-rotate_and_perspective-cursor-straighten = Straighten
-tool-rotate_and_perspective-cursor-straighten-how = Drag to rotate, inside the crop area in Original format to move it, or right-drag along a line that should be level or upright.
+tool-rotate_and_perspective-cursor-straighten-how = Straightens the photo automatically.
 tool-rotate_and_perspective-control-automatic_cropping-label = Automatic cropping
 tool-rotate_and_perspective-control-automatic_cropping-full = Automatic cropping
 tool-rotate_and_perspective-control-automatic_cropping-promise = Automatically crop to avoid black edges.
