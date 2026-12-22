@@ -1849,7 +1849,7 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
   - `update::way` offers it where the list names a package of kind `app` for this architecture and `install::here` finds the running bundle can be replaced. Otherwise the alert offers the download page and says why (`Way::Blocked`).
   - The session's `Command::DownloadUpdate` downloads `Package::pinned`'s file into the staging folder beside the bundle.
   - `install::install` unpacks it with `/usr/bin/tar`, checks the bundle identifier and the package kind, and swaps it in, renaming back on an error.
-  - The app then quits through Quit's path, `restart::Restart::ask_launching` with `helper::launchers`, a `/bin/sh` that waits for the app to end, deletes the old bundle and opens the new one; after a declined quit, a plain Quit's helper opens nothing.
+  - The app then quits through Quit's path, `restart::Restart::ask_launching` with `helper::launchers`, a `/bin/sh` that waits for the app to end, deletes the old bundle and opens the new one; after a declined quit, a plain Quit's helper opens nothing, and a later check's alert tells the version installed with Restart and Later (`update::installed_request`).
 - Planned: the Windows installer's Update and Restart.
 
 #### Planned

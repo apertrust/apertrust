@@ -1511,6 +1511,9 @@ alert-update-way-blocked-owner = { app-name } nie może zaktualizować się sam,
 alert-update-install = Aktualizuj i uruchom ponownie
 alert-update-install-failed-title = Nie można zainstalować aktualizacji
 alert-update-install-failed = Nie udało się zainstalować { $app } { $version }: { $reason }
+alert-update-installed-title = Aktualizacja zainstalowana
+alert-update-installed = { $app } { $version } jest zainstalowany. Uruchom ponownie, aby go używać.
+alert-update-restart = Uruchom ponownie
 samples-no-alert = Pobieranie przykładowych zdjęć najpierw pyta, a tego pytania nie da się tu jeszcze pokazać.
 samples-no-pictures = Na tym komputerze nie ma folderu Obrazy, do którego można pobrać przykładowe zdjęcia.
 

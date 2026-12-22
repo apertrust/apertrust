@@ -24,7 +24,9 @@
 //!   its architecture. A later frame takes its answer ([`Check::looked`]).
 //! - **The answer** is an [`Outcome`], told in an alert ([`request`]): a newer version, with
 //!   a link to its notes and how to get it by package kind ([`way`]); the newest version;
-//!   or why the check could not be made ([`Failure`]).
+//!   or why the check could not be made ([`Failure`]). Once an update is in place and the
+//!   quit after it declined, a newer version is told as the one installed, with Restart
+//!   ([`installed_request`]).
 //! - **How to get a newer version** ([`way`]) is:
 //!   - Update and Restart on the macOS app, which installs the package itself
 //!     ([`installing`], [`install`]), where the list names a package for it and its bundle
@@ -195,6 +197,9 @@ pub struct Check {
     waiting: Option<(Update, Way)>,
     /// The version Later hid the button for.
     hidden: Option<String>,
+    /// The version Update and Restart put in place, while this process runs on from the
+    /// bundle it replaced, its quit declined.
+    installed: Option<String>,
 }
 
 impl Default for Check {
@@ -207,6 +212,7 @@ impl Default for Check {
             automatic: false,
             waiting: None,
             hidden: None,
+            installed: None,
         }
     }
 }
@@ -282,8 +288,12 @@ impl Check {
     }
 
     /// The newer version the Toolbar's Update button tells of: the one a check found, unless
-    /// Later hid the button for it.
+    /// Later hid the button for it. None while a version installed waits for the restart,
+    /// whose alert tells of that version, never of a newer one found since.
     pub fn button(&self) -> Option<&Update> {
+        if self.installed.is_some() {
+            return None;
+        }
         let (update, _) = self.waiting.as_ref()?;
         (self.hidden.as_deref() != Some(update.version.as_str())).then_some(update)
     }
@@ -302,6 +312,13 @@ impl Check {
             self.answer = None;
         }
         self.hidden = Some(version.to_owned());
+        self.installed = Some(version.to_owned());
+    }
+
+    /// The version Update and Restart put in place, while this process runs on from the
+    /// bundle it replaced.
+    pub fn installed_version(&self) -> Option<&str> {
+        self.installed.as_deref()
     }
 
     /// The waiting update as a check's answer, for the alert the button opens.
@@ -335,6 +352,20 @@ pub fn installs(way: &Way) -> Option<&Bundle> {
         Way::Install(bundle) => Some(bundle),
         Way::Page | Way::Blocked(_) | Way::Manager | Way::Script => None,
     }
+}
+
+/// The alert about a newer version once Update and Restart has put the version `installed`
+/// of the app named `app` in place and the quit after it was declined: that it is installed
+/// and a restart uses it, with Restart and Later, never Update and Restart again, which
+/// would install nothing and restart into the version installed.
+pub fn installed_request(ctx: &egui::Context, app: &str, installed: &str) -> Request {
+    let mut args = Args::new();
+    args.set("app", app);
+    args.set("version", installed);
+    let message = translator(ctx).text_with("alert-update-installed", Some(&args));
+    Request::new(tr(ctx, "alert-update-installed-title"), message)
+        .button(tr(ctx, "alert-update-restart"), Role::Default)
+        .button(tr(ctx, "alert-update-later"), Role::Cancel)
 }
 
 /// A link the alert about a newer version offers, as a button.
@@ -431,6 +462,20 @@ mod tests {
             download_page: page.into(),
             package: None,
         }
+    }
+
+    #[test]
+    fn no_button_tells_of_a_newer_version_while_an_install_waits_for_its_restart() {
+        let mut check = Check::default();
+        check.installed("0.0.0+400");
+        let mut newer = update("https://apertrust.org/download/", "");
+        newer.version = "0.0.0+500".into();
+        check.automatic = true;
+        check.found(Outcome::Newer {
+            update: newer,
+            way: Way::Page,
+        });
+        assert!(check.button().is_none());
     }
 
     #[test]
