@@ -183,7 +183,7 @@ pub fn replaceable(bundle: &Bundle) -> Result<(), Blocked> {
         .and_then(|meta| owner(&meta));
     let facts = Facts {
         translocated,
-        probe: probe(bundle),
+        probe: probe(&bundle.sibling(&format!(".probe-{}", std::process::id()))),
         owner,
     };
     let decided = decide(&facts);
@@ -193,19 +193,18 @@ pub fn replaceable(bundle: &Bundle) -> Result<(), Blocked> {
     decided
 }
 
-/// The trial file `.<name>.probe-<pid>` in the bundle's folder: made new, its owner read,
-/// and removed.
-fn probe(bundle: &Bundle) -> Result<Option<u32>, io::ErrorKind> {
-    let path = bundle.sibling(&format!(".probe-{}", std::process::id()));
-    let _ = fs::remove_file(&path);
+/// The trial file `path`, as `.<name>.probe-<pid>` in the bundle's folder: made new, its
+/// owner read, and removed. That it can be made says this user can write its folder.
+pub(crate) fn probe(path: &Path) -> Result<Option<u32>, io::ErrorKind> {
+    let _ = fs::remove_file(path);
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&path)
+        .open(path)
         .map_err(|error| error.kind())?;
     let me = file.metadata().ok().and_then(|meta| owner(&meta));
     drop(file);
-    let _ = fs::remove_file(&path);
+    let _ = fs::remove_file(path);
     Ok(me)
 }
 
@@ -448,25 +447,8 @@ pub fn clean(bundle: &Bundle) {
     }
 }
 
-/// [`clean`] beside the running bundle, on a thread of its own, where this install is the
-/// macOS app.
-pub fn clean_at_start() {
-    if package::kind() != Some(PackageKind::App) {
-        return;
-    }
-    let Some(bundle) = std::env::current_exe().ok().as_deref().and_then(Bundle::of) else {
-        return;
-    };
-    let started = std::thread::Builder::new()
-        .name("update leftovers".into())
-        .spawn(move || clean(&bundle));
-    if let Err(error) = started {
-        tracing::warn!(target: "control", "update: leftovers not looked for: no thread: {error}");
-    }
-}
-
 /// Removes the folder at `path` and all it holds, already gone or not.
-fn remove(path: &Path) -> Result<(), Error> {
+pub(crate) fn remove(path: &Path) -> Result<(), Error> {
     match fs::remove_dir_all(path) {
         Err(source) if source.kind() != io::ErrorKind::NotFound => Err(Error::File {
             path: path.to_owned(),

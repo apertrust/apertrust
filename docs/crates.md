@@ -1851,7 +1851,10 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
   - The session's `Command::DownloadUpdate` downloads `Package::pinned`'s file into the staging folder beside the bundle.
   - `install::install` unpacks it with `/usr/bin/tar`, checks the bundle identifier and the package kind, and swaps it in, renaming back on an error.
   - The app then quits through Quit's path, `restart::Restart::ask_launching` with `helper::launchers`, a `/bin/sh` that waits for the app to end, deletes the old bundle and opens the new one; after a declined quit, a plain Quit's helper opens nothing, and a later check's alert tells the version installed with Restart and Later (`update::installed_request`).
-- Planned: the Windows installer's Update and Restart.
+- Update and Restart, on the Windows installer (`apertrust`'s `update::installer` and `update::installing`; [packaging.md](packaging.md#the-windows-installers-updates)):
+  - `update::way` offers it where the list names a package of kind `nsis` for this architecture and `installer::here` finds this user can write the install's folder, as a per-user install's. Where the list names none, the alert offers the download page; where `installer::here` finds the folder cannot be written, as a per-machine install's, it offers the download page and says why.
+  - `Command::DownloadUpdate` downloads the installer into a staging folder in the temporary folder. Nothing is installed while the app runs.
+  - The app then quits through Quit's path, its restart `installer::launchers`: Windows PowerShell running a fixed script, every value in its environment (`restart::Environment`), that waits for the app to end, runs the installer passive with `/P /NS` into the app's own folder (`/D=`), deletes the staging folder and starts the app with the restart's arguments; after a declined quit, a plain Quit's helper runs the installer and starts nothing, and a later check's alert tells the version downloaded, to install at the restart, with Restart and Later.
 
 #### Planned
 

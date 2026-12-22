@@ -19,15 +19,16 @@
 //! - **The download** is the session's job, `DownloadUpdate`, with its progress and Cancel
 //!   in the jobs window, as Get Sample Photos…'s is; its number is kept ([`Installing::sent`])
 //!   and, while it runs, a second click brings the jobs window to the front ([`JOB`]).
-//! - **The install** runs on a thread of its own, never the interface's, once the package is
-//!   downloaded ([`Installing::downloaded`]): unpacked, checked and swapped in by
-//!   [`install::install`]. A later frame takes its end ([`Installing::looked`]).
-//! - **Its end** is the restart, through the app's own quit path, or an alert that says why
-//!   the update was not installed ([`Ended`]). Where that quit is declined, the app runs on
-//!   from the old bundle: a later check's alert tells the version installed, with Restart
-//!   (`update::installed_request`), which only restarts ([`Installing::installed`]), and
-//!   whatever else ends the run starts the helper that deletes the old bundle, opening
-//!   nothing.
+//! - **The macOS app's install** runs on a thread of its own, never the interface's, once
+//!   the package is downloaded ([`Installing::downloaded`]): unpacked, checked and swapped
+//!   in by [`install::install`]. A later frame takes its end ([`Installing::looked`]). The
+//!   Windows installer's needs no step here: its installer runs once the app has quit.
+//! - **Its end** is the restart, through the app's own quit path, its helper finishing the
+//!   update, or an alert that says why the update was not installed ([`Ended`]). Where that
+//!   quit is declined, the app runs on as it was: a later check's alert tells the version
+//!   ready, with Restart (`update::installed_request`), which downloads nothing again but
+//!   restarts, its helper finishing the update ([`Installing::installed`]), and whatever else ends the run starts the helper that
+//!   finishes the update, opening nothing.
 //!
 //! The app's side is `App::install_update` and the steps after it (`app/updates.rs`).
 
@@ -36,7 +37,8 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use apertrust_base::update::Update;
 use eframe::egui;
 
-use super::install::{self, Bundle};
+use super::Target;
+use super::install;
 
 /// The install's answer, from its thread: done, or why not.
 type Answer = Receiver<Result<(), String>>;
@@ -47,8 +49,9 @@ pub const JOB: &str = "update";
 /// How an Update and Restart ended, told once no modal dialog is up.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ended {
-    /// The update `version` is in place of `bundle`: the app quits and the helper opens it.
-    Installed { bundle: Bundle, version: String },
+    /// The update `version` is ready for `target`: in place of the macOS app's bundle, or the
+    /// Windows installer downloaded. The app quits and the helper finishes it and opens it.
+    Ready { target: Target, version: String },
     /// The update `version` was not installed, and why, the running app as it was.
     Failed { version: String, reason: String },
 }
@@ -56,26 +59,29 @@ pub enum Ended {
 /// Update and Restart between the click and the restart.
 #[derive(Default)]
 pub struct Installing {
-    /// The `DownloadUpdate` sent: its number, and the update and the bundle it is for.
-    sent: Option<(u64, Update, Bundle)>,
-    /// The install under way on its thread, with the update and the bundle it is for.
-    running: Option<(Answer, Update, Bundle)>,
+    /// The `DownloadUpdate` sent: its number, and the update and the install it is for.
+    sent: Option<(u64, Update, Target)>,
+    /// The macOS app's install under way on its thread, with the update and the install it
+    /// is for.
+    running: Option<(Answer, Update, Target)>,
     /// The end taken, waiting for no modal dialog to be up to be acted on.
     pub(crate) ended: Option<Ended>,
-    /// Whether an update is in place, this run's app the old one: another is never
-    /// installed over it, its old bundle the one this process runs from.
+    /// Whether an update is ready, this run's app the old one: another is never installed
+    /// over it, its old bundle the one this process runs from, or its installer waiting to
+    /// run.
     pub(crate) installed: bool,
 }
 
 impl Installing {
-    /// The `DownloadUpdate` numbered `number` sent, for `update` in place of `bundle`.
-    pub fn sent(&mut self, number: u64, update: Update, bundle: Bundle) {
-        self.sent = Some((number, update, bundle));
+    /// The `DownloadUpdate` numbered `number` sent, for `update` to update `target`.
+    pub fn sent(&mut self, number: u64, update: Update, target: Target) {
+        self.sent = Some((number, update, target));
     }
 
     /// The answer to the `DownloadUpdate` numbered `open`, where it is the one sent last:
-    /// the package downloaded, installed on a thread of its own, `ctx` asked for a frame
-    /// once it has ended; or why it was not downloaded.
+    /// the package downloaded, ready for the Windows installer, for the macOS app installed
+    /// on a thread of its own, `ctx` asked for a frame once it has ended; or why it was not
+    /// downloaded.
     pub fn downloaded(
         &mut self,
         open: u64,
@@ -89,7 +95,7 @@ impl Installing {
         {
             return;
         }
-        let Some((_, update, bundle)) = self.sent.take() else {
+        let Some((_, update, target)) = self.sent.take() else {
             return;
         };
         if let Err(reason) = result {
@@ -97,6 +103,11 @@ impl Installing {
             self.ended = Some(Ended::Failed { version, reason });
             return;
         }
+        let Target::Bundle(bundle) = &target else {
+            let version = update.version;
+            self.ended = Some(Ended::Ready { target, version });
+            return;
+        };
         let (answer, running) = mpsc::channel();
         let (installed, ctx) = (bundle.clone(), ctx.clone());
         let started = std::thread::Builder::new()
@@ -107,7 +118,7 @@ impl Installing {
                 ctx.request_repaint();
             });
         match started {
-            Ok(_) => self.running = Some((running, update, bundle)),
+            Ok(_) => self.running = Some((running, update, target)),
             Err(error) => {
                 let (version, reason) = (update.version, error.to_string());
                 self.ended = Some(Ended::Failed { version, reason });
@@ -128,10 +139,10 @@ impl Installing {
                 Ok(result) => result,
                 Err(TryRecvError::Disconnected) => Err("the install stopped".to_owned()),
             };
-            if let Some((_, update, bundle)) = self.running.take() {
+            if let Some((_, update, target)) = self.running.take() {
                 self.ended = Some(match result {
-                    Ok(()) => Ended::Installed {
-                        bundle,
+                    Ok(()) => Ended::Ready {
+                        target,
                         version: update.version,
                     },
                     Err(reason) => Ended::Failed {
@@ -148,14 +159,14 @@ impl Installing {
     /// so the next frame takes it.
     #[cfg(all(test, unix))]
     pub fn wait(&mut self) {
-        if let Some((running, update, bundle)) = self.running.take() {
+        if let Some((running, update, target)) = self.running.take() {
             let (answer, again) = mpsc::channel();
             if let Ok(result) = running.recv() {
                 let _ = answer.send(result);
             }
             // The thread's end, its sender dropped, comes after its ask.
             let _ = running.recv();
-            self.running = Some((again, update, bundle));
+            self.running = Some((again, update, target));
         }
     }
 }

@@ -279,6 +279,7 @@ dependencies = [
  "apertrust-plugin",
  "apertrust-tools",
  "apertrust-ui",
+ "base64",
  "blake3",
  "bytemuck",
  "chrono",

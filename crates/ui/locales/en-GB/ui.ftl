@@ -1919,6 +1919,7 @@ alert-update-failed-no-package = { app-name } wasn’t installed from a package,
 alert-update-failed-no-keys = This build of { app-name } has no key to check an update’s signature with, so it can’t check for updates.
 alert-update-failed-check = { app-name } couldn’t check for updates: { $reason }
 alert-update-way-install = Update and Restart downloads it, puts it in place of this app and opens it. Every edit is saved first.
+alert-update-way-installer = Update and Restart downloads it, quits, runs its installer and opens { $app } again. Every edit is saved first. The MCP server and the command-line tool are stopped too where they run.
 alert-update-way-blocked-bundle = { app-name } can’t update itself, because it isn’t running from its app bundle. Get it from { $page }.
 alert-update-way-blocked-translocated = { app-name } can’t update itself while macOS runs it from a temporary copy. Move it to your Applications folder and open it from there, or get it from { $page }.
 alert-update-way-blocked-read-only = { app-name } can’t update itself, because it runs from a disk that can’t be written to, such as its disk image. Get it from { $page }.
@@ -1929,6 +1930,8 @@ alert-update-install-failed-title = Can’t install the update
 alert-update-install-failed = { $app } { $version } couldn’t be installed: { $reason }
 alert-update-installed-title = Update installed
 alert-update-installed = { $app } { $version } is installed. Restart to use it.
+alert-update-downloaded-title = Update ready
+alert-update-downloaded = { $app } { $version } is downloaded. Restart to install it.
 alert-update-restart = Restart
 # Why Get Sample Photos… is disabled where the platform can't show its question yet, as
 # help-no-alert.

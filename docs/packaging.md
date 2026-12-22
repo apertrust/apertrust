@@ -13,7 +13,7 @@ One tool builds every package, [cargo-packager](https://github.com/crabnebula-de
 - **Every package ships the licences:** `LICENSE`, `CREDITS.md` and `licences/`. `tools/credits.sh` writes `licences/components.md` ([dependencies.md](dependencies.md#tracking-them)).
 - **File names follow one pattern,** `<name>-<version>-<os>-<arch>[-<kind>].<ext>`, in lower case but for `.AppImage`. `tools/package.sh` renames or names each file ([The packages](#the-packages)).
 - **Each package names its kind** in a file, `package-kind`, which `tools/package.sh` writes and Check for Updates… reads. The app never guesses its package from the folder it runs in ([The package's kind](#the-packages-kind)).
-- **The macOS app updates itself** with Update and Restart, from a package the signed version list pins. Where it cannot replace its bundle, it offers the download page and says why ([The macOS app's updates](#the-macos-apps-updates)).
+- **The macOS app and the Windows installer update themselves** with Update and Restart, from a package the signed version list pins. Where the app cannot update its install, it offers the download page and says why ([The macOS app's updates](#the-macos-apps-updates), [The Windows installer's updates](#the-windows-installers-updates)).
 - **A package's version is the release's three numbers and the count of commits,** `0.2.0+615`, since installers take numbers only (decision 44). An alpha or a beta keeps its stage on Linux as `~a` or `~b`. `tools/package.sh --check-versions` checks the mapping.
 - **Raws are offered in Open With and never taken over.** macOS lists Apertrust as an editor of the raw types at the Alternate rank. Windows never writes a raw extension's default value. The Linux desktop entry and every registration pass the files alone, and no package offers Apertrust as a folder's app ([Opening a raw from the system](#opening-a-raw-from-the-system)).
 - **The edit, `.apxmp`, is Apertrust's own type,** `org.apertrust.edit` on macOS and `application/x-apertrust-edit` on Linux. Apertrust Nightly never takes it from Apertrust where the system has a rank ([The metadata](#the-metadata)).
@@ -67,7 +67,6 @@ The full list, with each package's contents, is in [The packages](#the-packages)
   - Flatpak through Flathub;
   - releases of the snap to `stable` from CI;
   - a release workflow for version tags;
-  - the Windows installer's Update and Restart (decision 149);
   - the release notes' page on apertrust.org.
 - **Known gaps** ([Known gaps](#known-gaps)): the Windows packages are untested, macOS's dark and tinted icons need an asset catalog, and RHEL 9 is not supported.
 
@@ -311,7 +310,7 @@ The packaging files are given the identity `packaging/nightly-identity.txt` list
 
 ### The package's kind
 
-One binary goes into several packages, so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. The Linux binary goes into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip. Each package carries a file, `package-kind`, holding one word and a newline. `tools/package.sh` writes it for each format (`--snap-from` writes the snap's own, never the tarball's), and the app reads it (`crates/app/src/package.rs`, `PackageKind`). Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page. The macOS app's installer reads the new bundle's file too, and installs only a package whose word is `app` ([The macOS app's updates](#the-macos-apps-updates)). The Windows installer's will read it when it is built (decision 149).
+One binary goes into several packages, so the app cannot know at compile time which it came in, and never guesses from the folder it runs in. The Linux binary goes into the AppImage, the `.deb`, the `.rpm`, the tarball and, from the tarball, the snap; the Windows one into the installer and the zip. Each package carries a file, `package-kind`, holding one word and a newline. `tools/package.sh` writes it for each format (`--snap-from` writes the snap's own, never the tarball's), and the app reads it (`crates/app/src/package.rs`, `PackageKind`). Check for Updates… reads it to pick the package to offer and how to get it, and `offers_update_check` leaves a snap without the check, its setting and its page. The macOS app's installer reads the new bundle's file too, and installs only a package whose word is `app` ([The macOS app's updates](#the-macos-apps-updates)). The Windows installer's update runs the installer the list names for `nsis` ([The Windows installer's updates](#the-windows-installers-updates)).
 
 | Package | Word | Where the file is |
 | --- | --- | --- |
@@ -689,10 +688,10 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
   - The list holds:
     - the build's version as its binaries print it, `0.0.0+2899~g7aea981`;
     - the link to the release's page and `https://apertrust.org/download/`;
-    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package whose install is to update itself: the macOS app, which installs it, and the Windows installer, which the app does not install yet and sends to the download page.
+    - a `[packages.<kind>.<architecture>]` table, with the file's URL, size and SHA-256, for each package whose install is to update itself: the macOS app, which installs it, and the Windows installer, which the app runs once it has quit.
   - The version is read from a build, never computed a second time, so it cannot differ from what an install reports. The workflow unpacks the Linux x86_64 tarball into the runner's temporary folder and reads the first line of its CLI's `--version`. The CLI prints it before any setting is read or any GPU opened.
   - The packages with a table are:
-    - `nsis`, the Windows installers, `x86_64` and `aarch64`, which the app does not install itself yet;
+    - `nsis`, the Windows installers, `x86_64` and `aarch64`, which the app runs once it has quit;
     - `app`, a macOS `.app.tar.gz` for each chip, which the `macos` job builds beside each disk image.
   - `tools/update-list.sh` refuses a package whose name does not carry the list's three numbers.
   - Every other package, the disk images and the Linux packages among them, is not listed. An install of one is sent to the download page.
@@ -852,8 +851,24 @@ Decision 149. On the macOS app, the package kind `app`, a newer version's alert 
   Any other failure deletes the staging folder, leaves the running app as it was, and says why in an alert, "Can't install the update".
 - **The identifier** is read from `Contents/Info.plist` by a small reader of XML property lists, which the packages hold. It runs everywhere, so the installer's tests run on Linux CI too. `PlistBuddy` would read binary lists as well, but only on macOS.
 - **The restart** happens only on the person's click of Update and Restart. Once the new app is in place, the app quits through Quit's own path, which saves every edit and asks first where a job runs. Its restart is a helper, `/bin/sh` with the process id and the paths as its arguments, never written into its script. `launch::run` starts the helper as its last step. The helper waits for the app's process to end, deletes the old bundle, and opens the new one with `/usr/bin/open`, passing the restart's flags and what was open. Where the person cancels that quit, the app runs on from the old bundle, and the Update button and the update's alert are gone. A check after it, finding a newer version, tells the one installed, "Apertrust 0.0.0+400 is installed. Restart to use it.", with Restart and Later, never Update and Restart again (`update::installed_request`). Whatever ends it next still starts a helper (`Restart::ask_launching`): a Restart, Try again or that alert's Restart starts the one that opens the new app; a plain Quit starts one that deletes the old bundle and opens nothing.
-- **What an interrupted update left,** `.<name>.old` and `.<name>.update`, is removed at the next start, on a thread of its own (`install::clean_at_start`).
+- **What an interrupted update left,** `.<name>.old` and `.<name>.update`, is removed at the next start, on a thread of its own (`update::clean_at_start`).
 - **A hand check on a Mac** goes from one nightly to the next for: an app in `~/Applications`, an app in `/Applications` that another user owns, and the app run from its disk image. In `/Applications`, macOS's App Management may refuse an ad hoc signed app renaming its own bundle, which the write probe does not detect, so Update and Restart is checked there too.
+
+### The Windows installer's updates
+
+Decision 149. On the Windows installer, the package kind `nsis`, a newer version's alert offers **Update and Restart**. The app downloads the installer the signed version list names, quits, and a helper runs the installer and opens the app again. The code is `crates/app/src/update/installer.rs`, with `update/installing.rs` (the steps between the click and the restart) shared with the macOS app.
+
+- **The package** is `<package>-<version>-windows-<arch>-setup.exe`, the installer a person downloads. The list names it under `packages.nsis.<arch>`. Where the list names none, the alert offers the download page.
+- **Whether the app can update itself** is decided on the check's thread, before anything is downloaded (`installer::here`). The app makes a trial file in the folder of its own executable and removes it. A per-user install, in `%LOCALAPPDATA%\Programs`, can be written. Where the folder cannot, as a per-machine install's in Program Files, the installer would need an administrator's rights it cannot ask for quietly. The alert then offers the download page and says why (`NotWritable`).
+- **The download** is the session's job, `DownloadUpdate`, as on the Mac, into `setup.exe` in the staging folder `<temp>\<app name> update`, `Apertrust update` or `Apertrust Nightly update` in the user's temporary folder.
+- **Nothing is installed while the app runs.** Once the installer is downloaded, the app quits through Quit's own path, which saves every edit and asks first where a job runs. Its restart is the helper, which `launch::run` starts as its last step. The helper is Windows PowerShell, `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`, never one found on `PATH`, running a fixed script given as `-EncodedCommand`, with no window of its own. Every value it takes is in its environment, never in its script: the process to wait for, the installer and its arguments, the app, and the restart's arguments as one command line. So no path or argument is ever read as code. The helper:
+  1. waits for the app's process to end;
+  2. runs the installer with `/P /NS /D=<folder>`: passive, so it shows its progress and asks nothing, with no desktop shortcut made again, and into the folder the app runs from, never another its registry names. Like every update, it stops the install's own `apertrust-mcp.exe` and `apertrust-cli.exe` where they run ([Windows](#windows), A program running as it installs);
+  3. deletes the staging folder once the installer has ended;
+  4. starts the app with the restart's flags and what was open, its own variables cleared first. It starts the app whether the installer succeeded or not, so the person is never left with nothing open.
+- **Where the person cancels that quit,** the app runs on as it was, and the Update button and the update's alert are gone. A check after it, finding a newer version, tells the one downloaded, "Apertrust 0.0.0+400 is downloaded. Restart to install it.", with Restart and Later (`update::installed_request`). Whatever ends it next still starts a helper (`Restart::ask_launching`): a Restart, Try again or that alert's Restart starts the one that runs the installer and opens the app; a plain Quit starts one that runs the installer and opens nothing.
+- **What an interrupted update left,** the staging folder of a helper that never ran, is removed at the next start, on a thread of its own (`update::clean_at_start`).
+- **A hand check on Windows** goes from one nightly to the next for: a per-user install, with the MCP server running; a per-machine install, which offers the download page; and Cancel during the download.
 
 ### Signing and notarisation, planned
 

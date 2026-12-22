@@ -26,5 +26,6 @@ pub(crate) fn launcher() -> std::io::Result<Launcher> {
         program: PathBuf::from("apertrust"),
         first: Vec::new(),
         answers: false,
+        environment: None,
     })
 }

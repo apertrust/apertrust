@@ -215,8 +215,8 @@ pub struct Restart {
     /// Asked, with the app found to start, keeping `--safe-mode` where this run had it
     /// (Restart now) or not (Try again).
     asked: Option<(Launcher, bool)>,
-    /// The update's helpers, once Update and Restart has put the new app in place: one
-    /// starts whatever ends this run, whatever was declined.
+    /// The update's helpers, once Update and Restart has the update ready: one starts
+    /// whatever ends this run, whatever was declined.
     updated: Option<Updated>,
     /// How the app to start is found.
     find: fn() -> std::io::Result<Launcher>,
@@ -245,8 +245,8 @@ impl Restart {
     /// Asked for: by Restart now, `--safe-mode` kept where the graphics settings are as the
     /// run started; by Try again, which starts with the settings, never kept, whatever is
     /// asked after it. The app to start is found now, so a restart that could not start it
-    /// is refused, the error returned, before anything quits. Once an update is in place,
-    /// the app to start is its helper that opens the new app.
+    /// is refused, the error returned, before anything quits. Once an update is ready, the
+    /// app to start is its helper that finishes it and opens the app.
     pub fn ask(&mut self, keep_safe_mode: bool) -> std::io::Result<()> {
         let launcher = match &self.updated {
             Some(updated) => updated.opens.clone(),
@@ -257,11 +257,12 @@ impl Restart {
         Ok(())
     }
 
-    /// Asked for by Update and Restart (decision 149), once the new app is in place: the
-    /// update's helper (`update::helper`) that opens it starts once this one has ended,
+    /// Asked for by Update and Restart (decision 149), once the update is ready: the
+    /// update's helper that finishes it and opens the app (`update::helper` on the macOS
+    /// app, `update::installer` on the Windows installer) starts once this one has ended,
     /// with this run's flags, `--safe-mode` kept as Restart now keeps it, and what is open.
     /// Where the quit is declined, a later restart starts that one again, and any other end
-    /// the one that only deletes the old bundle, opening nothing.
+    /// the one that only finishes the update, opening nothing.
     pub fn ask_launching(&mut self, updated: Updated) {
         self.asked = Some((updated.opens.clone(), true));
         self.updated = Some(updated);
@@ -297,8 +298,9 @@ impl Restart {
     }
 }
 
-/// The update's helpers once the new app is in place (`update::helper`): the one a restart
-/// starts, which opens it, and the one any other end starts, which opens nothing.
+/// The update's helpers once the update is ready (`update::helper`, `update::installer`):
+/// the one a restart starts, which opens the app, and the one any other end starts, which
+/// opens nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Updated {
     pub opens: Launcher,
@@ -313,6 +315,19 @@ pub struct Launcher {
     /// Whether it answers at once, as `open` does, its exit status saying whether the app
     /// started.
     pub answers: bool,
+    /// Where it is a script that takes its values from its environment, as the Windows
+    /// installer's helper does, the app's own arguments among them; none means it takes the
+    /// app's arguments after `first`.
+    pub environment: Option<Environment>,
+}
+
+/// The values a [`Launcher`] takes from its environment: `values`, and the app's own
+/// arguments as one Windows command line ([`command_line`]) in the variable `arguments`.
+/// Nothing follows its own arguments, and on Windows it has no console window of its own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Environment {
+    pub values: Vec<(&'static str, OsString)>,
+    pub arguments: &'static str,
 }
 
 /// What [`Launcher::of`] finds the app by besides its executable.
@@ -362,6 +377,7 @@ impl Launcher {
             program: exe.to_owned(),
             first: Vec::new(),
             answers: false,
+            environment: None,
         };
         match os {
             OperatingSystem::Mac if !found.terminal => match bundle(exe) {
@@ -369,6 +385,7 @@ impl Launcher {
                     program: PathBuf::from("/usr/bin/open"),
                     first: vec!["-n".into(), "-a".into(), bundle.into(), "--args".into()],
                     answers: true,
+                    environment: None,
                 },
                 None => alone,
             },
@@ -408,12 +425,71 @@ pub(crate) fn bundle(exe: &Path) -> Option<PathBuf> {
 /// `-d`'s lines go on where they went where the executable is started itself.
 pub fn command(relaunch: &Relaunch) -> Command {
     let mut command = Command::new(&relaunch.launcher.program);
-    command
-        .args(&relaunch.launcher.first)
-        .args(&relaunch.arguments)
-        .stdin(Stdio::null());
+    command.args(&relaunch.launcher.first).stdin(Stdio::null());
+    match &relaunch.launcher.environment {
+        None => {
+            command.args(&relaunch.arguments);
+        }
+        Some(environment) => {
+            command
+                .envs(environment.values.iter().map(|(name, value)| (name, value)))
+                .env(environment.arguments, command_line(&relaunch.arguments));
+            no_window(&mut command);
+        }
+    }
     command
 }
+
+/// `arguments` as one Windows command line, each quoted where it must be as Windows'
+/// programs read their command line back: in quotes where it is empty or holds a space, a
+/// tab or a quote, a quote escaped with a backslash, as are the backslashes before a quote
+/// and before the closing one. A path that is not Unicode is read lossily.
+pub fn command_line(arguments: &[OsString]) -> OsString {
+    let mut line = String::new();
+    for argument in arguments {
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        let argument = argument.to_string_lossy();
+        if !argument.is_empty() && !argument.contains([' ', '\t', '\n', '"']) {
+            line.push_str(&argument);
+            continue;
+        }
+        line.push('"');
+        let mut backslashes = 0;
+        for c in argument.chars() {
+            match c {
+                '\\' => backslashes += 1,
+                '"' => {
+                    line.extend(std::iter::repeat_n('\\', backslashes * 2 + 1));
+                    line.push('"');
+                    backslashes = 0;
+                }
+                _ => {
+                    line.extend(std::iter::repeat_n('\\', backslashes));
+                    line.push(c);
+                    backslashes = 0;
+                }
+            }
+        }
+        line.extend(std::iter::repeat_n('\\', backslashes * 2));
+        line.push('"');
+    }
+    line.into()
+}
+
+/// The program started with no console window of its own, as a script the app starts on
+/// Windows would otherwise open.
+#[cfg(windows)]
+fn no_window(command: &mut Command) {
+    use std::os::windows::process::CommandExt as _;
+    /// `CREATE_NO_WINDOW`, of `CreateProcess`'s creation flags.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn no_window(_: &mut Command) {}
 
 /// Starts `relaunch`, not waiting for the app: `launch::run`'s last step, once this one has
 /// saved everything. Through the Mac's `open`, which answers at once, its answer is waited
@@ -658,5 +734,61 @@ mod tests {
         let command = command(&relaunch);
         let given: Vec<&OsStr> = command.get_args().collect();
         assert_eq!(given, ["-n", "-a", bundle, "--args", "-d", "gpu"]);
+    }
+
+    /// A launcher that takes its values from its environment gets the app's arguments there,
+    /// as one command line, and nothing after its own.
+    #[test]
+    fn a_script_launcher_takes_the_app_s_arguments_in_its_environment() {
+        let relaunch = Relaunch {
+            launcher: Launcher {
+                program: "powershell.exe".into(),
+                first: os(&["-EncodedCommand", "AAAA"]),
+                answers: false,
+                environment: Some(Environment {
+                    values: vec![("APERTRUST_UPDATE_PID", "42".into())],
+                    arguments: "APERTRUST_UPDATE_ARGUMENTS",
+                }),
+            },
+            arguments: os(&["--user-data-dir", r"C:\Users\Me\My data", "--reopen-last"]),
+        };
+        let command = command(&relaunch);
+        let given: Vec<&OsStr> = command.get_args().collect();
+        assert_eq!(given, ["-EncodedCommand", "AAAA"]);
+        let envs: Vec<(&OsStr, Option<&OsStr>)> = command.get_envs().collect();
+        let line = r#"--user-data-dir "C:\Users\Me\My data" --reopen-last"#;
+        assert!(envs.contains(&(OsStr::new("APERTRUST_UPDATE_PID"), Some(OsStr::new("42")))));
+        assert!(envs.contains(&(
+            OsStr::new("APERTRUST_UPDATE_ARGUMENTS"),
+            Some(OsStr::new(line))
+        )));
+    }
+
+    /// Each argument comes back whole as Windows' programs read a command line: quoted where
+    /// it holds a space or a tab or is empty, its quotes and the backslashes before a quote
+    /// or the closing one escaped, other backslashes as they are.
+    #[test]
+    fn a_command_line_quotes_each_argument_as_windows_reads_it_back() {
+        let cases = [
+            (&["photo.cr3"][..], "photo.cr3"),
+            (&[r"C:\a b\photo.cr3"], r#""C:\a b\photo.cr3""#),
+            (&[""], r#""""#),
+            (&[r"C:\dir\"], r"C:\dir\"),
+            (&[r"C:\my dir\"], r#""C:\my dir\\""#),
+            (&[r#"say "hi""#], r#""say \"hi\"""#),
+            (&[r#"a\"b"#], r#""a\\\"b""#),
+            (&["tab\there"], "\"tab\there\""),
+            (
+                &["--conf", "engine.memory_budget=1024"],
+                "--conf engine.memory_budget=1024",
+            ),
+        ];
+        for (arguments, expected) in cases {
+            assert_eq!(
+                command_line(&os(arguments)),
+                OsString::from(expected),
+                "{arguments:?}"
+            );
+        }
     }
 }

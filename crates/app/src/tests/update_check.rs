@@ -31,7 +31,7 @@ use apertrust_base::update::Update;
 
 use super::*;
 use crate::package::PackageKind;
-use crate::update::{self, Failure, Outcome, Way};
+use crate::update::{self, Failure, Outcome, Target, Way};
 
 const PAGE: &str = "https://apertrust.org/download/";
 const NOTES: &str = "https://github.com/apertrust/apertrust/releases/tag/nightly";
@@ -118,7 +118,6 @@ fn the_action_checks_where_the_app_menu_holds_it_too() {
 fn a_newer_version_says_how_to_get_it_by_package_kind() {
     use PackageKind::*;
     let kinds = [
-        (Installer, Way::Page),
         (Zip, Way::Page),
         (AppImage, Way::Page),
         (Apk, Way::Page),
@@ -127,7 +126,7 @@ fn a_newer_version_says_how_to_get_it_by_package_kind() {
         (Tarball, Way::Script),
     ];
     for (kind, way) in kinds {
-        let here = || unreachable!("only the macOS app looks at its bundle");
+        let here = || unreachable!("only the macOS app and the Windows installer look");
         assert_eq!(update::way(kind, true, here), way, "{kind:?}");
         let checks = Arc::new(AtomicUsize::new(0));
         let mut harness = checking(OperatingSystem::Nix, newer(way.clone()), &checks);
@@ -152,7 +151,7 @@ fn a_newer_version_says_how_to_get_it_by_package_kind() {
                 "Update it by running tools/install.sh.".to_owned(),
                 ["Release Notes", "Later", "Close"].as_slice(),
             ),
-            Way::Install(_) | Way::Blocked(_) => unreachable!("the macOS app's, below"),
+            Way::Install(_) | Way::Blocked(_) => unreachable!("the installers', below"),
         };
         assert!(request.message.ends_with(&how), "{}", request.message);
         assert_eq!(buttons(request), expected, "{kind:?}");
@@ -424,9 +423,9 @@ fn the_macos_app_offers_update_and_restart_where_it_can_replace_itself() {
     use crate::update::install::{self, Blocked, Facts, decide};
     let root = tempfile::tempdir().unwrap();
     let bundle = crate::testing::update::running(root.path());
-    let here = || install::replaceable(&bundle).map(|()| bundle.clone());
+    let here = || install::replaceable(&bundle).map(|()| Target::Bundle(bundle.clone()));
     let installs = update::way(PackageKind::App, true, here);
-    assert_eq!(installs, Way::Install(bundle.clone()));
+    assert_eq!(installs, Way::Install(Target::Bundle(bundle.clone())));
     // The disk image's volume is read-only: the trial file cannot be made.
     let image = Facts {
         translocated: false,
@@ -434,7 +433,7 @@ fn the_macos_app_offers_update_and_restart_where_it_can_replace_itself() {
         owner: Some(501),
     };
     let from_image = update::way(PackageKind::App, true, || {
-        decide(&image).map(|()| bundle.clone())
+        decide(&image).map(|()| Target::Bundle(bundle.clone()))
     });
     assert_eq!(from_image, Way::Blocked(Blocked::ReadOnly));
     let ways = [
@@ -470,7 +469,7 @@ fn update_and_restart_downloads_the_package_beside_the_bundle() {
     let root = tempfile::tempdir().unwrap();
     let bundle = crate::testing::update::running(root.path());
     let checks = Arc::new(AtomicUsize::new(0));
-    let outcome = newer_app(Way::Install(bundle.clone()));
+    let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
     let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
     update_and_restart(&mut harness);
     let sent = harness.state().record.sent();
@@ -513,7 +512,6 @@ fn update_and_restart(harness: &mut Harness<'_, Bench>) {
 }
 
 /// The number of the `DownloadUpdate` sent.
-#[cfg(unix)]
 fn download_number(harness: &Harness<'_, Bench>) -> u64 {
     let sent = harness.state().record.sent();
     let at = sent
@@ -525,7 +523,6 @@ fn download_number(harness: &Harness<'_, Bench>) -> u64 {
 
 /// The session's download job, as it runs the `DownloadUpdate` sent: added, its answer
 /// `result`, ended; and a frame to take them.
-#[cfg(unix)]
 fn downloaded(harness: &mut Harness<'_, Bench>, result: Result<std::path::PathBuf, String>) {
     use apertrust_engine::jobs::{Queue, State};
     let open = download_number(harness);
@@ -552,7 +549,7 @@ fn a_downloaded_package_is_installed_and_the_app_quits_to_open_it() {
     let bundle = running(root.path());
     nightly_package(&bundle, root.path());
     let checks = Arc::new(AtomicUsize::new(0));
-    let outcome = newer_app(Way::Install(bundle.clone()));
+    let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
     let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
     update_and_restart(&mut harness);
     downloaded(&mut harness, Ok(bundle.package()));
@@ -600,7 +597,7 @@ fn a_downloaded_package_is_installed_and_the_app_quits_to_open_it() {
         let release = crate::testing::update::RELEASE;
         crate::testing::update::fake_app(&source.join("Apertrust.app"), release, "app", "400");
         crate::testing::update::package(&bundle, &source, &["Apertrust.app"]);
-        let outcome = newer_app(Way::Install(bundle.clone()));
+        let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
         let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
         update_and_restart(&mut harness);
         let result = match refused {
@@ -642,7 +639,7 @@ fn a_declined_quit_after_an_install_shows_no_update_and_the_next_quit_only_delet
         let bundle = running(root.path());
         nightly_package(&bundle, root.path());
         let checks = Arc::new(AtomicUsize::new(0));
-        let outcome = newer_app(Way::Install(bundle.clone()));
+        let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
         let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
         update_and_restart(&mut harness);
         let export = crate::testing::jobs::ids(2)[1];
@@ -731,4 +728,148 @@ fn a_declined_quit_after_an_install_shows_no_update_and_the_next_quit_only_delet
             );
         }
     }
+}
+
+/// A newer Apertrust Nightly with its Windows installer, as the nightly's list names it.
+fn newer_installer(way: Way) -> Outcome {
+    let update = Update {
+        version: "0.0.0+400".into(),
+        notes: NOTES.into(),
+        download_page: PAGE.into(),
+        package: Some(apertrust_base::update::Package {
+            url: "https://github.com/apertrust/apertrust/releases/download/nightly/apertrust-nightly-0.0.0+400-windows-x64-setup.exe".into(),
+            size: 45_678_901,
+            sha256: "cd".repeat(32),
+        }),
+    };
+    Outcome::Newer { update, way }
+}
+
+/// The Windows installer offers Update and Restart where this user can write the install's
+/// folder, as a per-user install's; a per-machine install, which needs an administrator,
+/// gets the download page, saying why.
+#[test]
+fn the_windows_installer_offers_update_and_restart_where_it_can_write_its_folder() {
+    use crate::update::install::Blocked;
+    use crate::update::installer::Setup;
+    let exe = r"C:\Users\Me\AppData\Local\Programs\Apertrust\apertrust.exe";
+    let setup = Setup::of(exe.into(), std::path::Path::new(r"C:\Temp"));
+    let target = Target::Installer(setup);
+    let installs = update::way(PackageKind::Installer, true, || Ok(target.clone()));
+    assert_eq!(installs, Way::Install(target));
+    let per_machine = update::way(PackageKind::Installer, true, || Err(Blocked::NotWritable));
+    assert_eq!(per_machine, Way::Blocked(Blocked::NotWritable));
+    let ways = [
+        (
+            installs,
+            "Update and Restart downloads it, quits, runs its installer",
+            ["Update and Restart", "Release Notes", "Later", "Close"],
+        ),
+        (
+            per_machine,
+            "you can’t change the folder it is in",
+            ["Open Download Page", "Release Notes", "Later", "Close"],
+        ),
+    ];
+    for (way, says, expected) in ways {
+        let checks = Arc::new(AtomicUsize::new(0));
+        let mut harness = checking(OperatingSystem::Windows, newer_installer(way), &checks);
+        press_action(&mut harness, ActionId::CHECK_FOR_UPDATES);
+        answered(&mut harness);
+        let [request] = &told(&harness)[..] else {
+            panic!("one alert");
+        };
+        assert!(request.message.contains(says), "{}", request.message);
+        assert_eq!(buttons(request), expected);
+    }
+}
+
+/// Update and Restart on the Windows installer downloads the installer into its staging
+/// folder, then quits through Quit's path, its restart the helper that runs the installer
+/// and opens the app: nothing is installed while the app runs.
+#[test]
+fn update_and_restart_downloads_the_installer_and_quits_to_run_it() {
+    use crate::update::installer::Setup;
+    let root = tempfile::tempdir().unwrap();
+    let setup = Setup::of(root.path().join("apertrust.exe"), root.path());
+    let target = Target::Installer(setup.clone());
+    let checks = Arc::new(AtomicUsize::new(0));
+    let outcome = newer_installer(Way::Install(target.clone()));
+    let mut harness = checking(OperatingSystem::Windows, outcome, &checks);
+    update_and_restart(&mut harness);
+    let sent = harness.state().record.sent();
+    let destinations: Vec<_> = sent
+        .iter()
+        .filter_map(|command| match command {
+            Command::DownloadUpdate { destination, .. } => Some(destination),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(destinations, [&setup.package()]);
+    assert!(!closing(&harness), "the app stays while it downloads");
+
+    downloaded(&mut harness, Ok(setup.package()));
+    harness.step();
+    // The jobs window the download opened closes first, as Quit closes every dialog.
+    let host = harness.state().host.clone();
+    assert!(host.0.borrow().jobs_closing, "the jobs window closing");
+    host.0.borrow_mut().jobs = None;
+    harness.step();
+    assert!(closing(&harness), "the app quits");
+    assert!(harness.state().update_check.button().is_none());
+    harness
+        .state_mut()
+        .restart
+        .ended(crate::restart::Open::Nothing, false);
+    let relaunch = harness.state().relaunch.lock().unwrap().take();
+    let relaunch = relaunch.expect("the helper");
+    let helpers = target.helpers(std::process::id());
+    assert_eq!(
+        relaunch.launcher, helpers.opens,
+        "the helper that runs the installer"
+    );
+}
+
+/// The quit after Update and Restart on the Windows installer declined, where a job runs: the
+/// app runs on, the installer downloaded and waiting. A check after it tells the version
+/// downloaded, which a restart installs, with Restart and Later, never that it is installed.
+#[test]
+fn a_declined_quit_after_the_installer_is_downloaded_tells_a_restart_installs_it() {
+    use crate::update::installer::Setup;
+    use apertrust_engine::jobs::{Queue, State};
+    let root = tempfile::tempdir().unwrap();
+    let setup = Setup::of(root.path().join("apertrust.exe"), root.path());
+    let checks = Arc::new(AtomicUsize::new(0));
+    let outcome = newer_installer(Way::Install(Target::Installer(setup.clone())));
+    let mut harness = checking(OperatingSystem::Windows, outcome, &checks);
+    update_and_restart(&mut harness);
+    let export = crate::testing::jobs::ids(2)[1];
+    let added = crate::testing::jobs::added(export, Queue::UserForeground, None);
+    harness.state().queue(added);
+    downloaded(&mut harness, Ok(setup.package()));
+    harness.step();
+    let host = harness.state().host.clone();
+    host.0.borrow_mut().jobs = None;
+    harness.step();
+    // The quit alert, as the export runs, declined.
+    answer_alert(&host, dialog_host::Answer::Pressed(1));
+    harness.step();
+    harness.run();
+    assert!(!closing(&harness), "the app stays");
+    harness
+        .state()
+        .queue(crate::testing::jobs::ended(export, State::Finished, None));
+    harness.step();
+
+    press_action(&mut harness, ActionId::CHECK_FOR_UPDATES);
+    answered(&mut harness);
+    let asked = told(&harness);
+    let request = asked.last().expect("told");
+    assert_eq!(request.title, "Update ready");
+    let says = format!(
+        "{} 0.0.0+400 is downloaded. Restart to install it.",
+        crate::window::APP_NAME
+    );
+    assert_eq!(request.message, says);
+    assert_eq!(buttons(request), ["Restart", "Later"]);
 }
