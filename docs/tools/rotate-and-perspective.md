@@ -72,9 +72,9 @@ Each gesture is one change, its release one history step. A rotation merges with
 
 ### Where the code and tests are
 
-- `crates/tools/src/processing/rotate_and_perspective.rs`: the tool, its controls and rows. `rotate_and_perspective/straighten.rs` holds Straighten's gestures and marks.
+- `crates/tools/src/processing/rotate_and_perspective.rs`: the tool, its controls and rows. `rotate_and_perspective/freehand_rotation.rs` holds Straighten's gestures and marks.
 - `crates/tools/tests/rotate_and_perspective.rs` and `crates/tools/src/processing/rotate_and_perspective/tests.rs`: the rows J0 to J3, J6, J7, J9 and J13.
-- `crates/tools/src/processing/rotate_and_perspective/straighten/tests.rs`, `crates/engine/src/session/tests/photo_gestures.rs` and `crates/app/src/tests/straighten_gestures.rs`: row J11, with its 25-point threshold in the app's. `crates/engine/src/session/tests/values.rs` holds part of J10.
+- `crates/tools/src/processing/rotate_and_perspective/freehand_rotation/tests.rs`, `crates/engine/src/session/tests/photo_gestures.rs` and `crates/app/src/tests/freehand_rotation_gestures.rs`: row J11, with its 25-point threshold in the app's. `crates/engine/src/session/tests/values.rs` holds part of J10.
 - `crates/op/ashift`: the operation. `apertrust_color::perspective` (`crates/color/src/perspective.rs`) does the crop fit.
 
 ### Checking a change
@@ -112,7 +112,7 @@ To come: the angle beside the pointer while dragging, the echo and the viewer ba
   - J10 is the session's (`crates/engine/src/session/tests/values.rs`) and the panel's.
   - J4 is the golden cases' and the operation's.
   - J5 is the definition's.
-  - J11 is the tool's (`rotate_and_perspective/straighten/tests.rs`), the session's (`crates/engine/src/session/tests/photo_gestures.rs`) and the app's, its 25-point threshold among them (`crates/app/src/tests/straighten_gestures.rs`).
+  - J11 is the tool's (`rotate_and_perspective/freehand_rotation/tests.rs`), the session's (`crates/engine/src/session/tests/photo_gestures.rs`) and the app's, its 25-point threshold among them (`crates/app/src/tests/freehand_rotation_gestures.rs`).
   - J8 and J12 are with their sub-issues and the operation's tests.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).

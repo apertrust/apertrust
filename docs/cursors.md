@@ -649,7 +649,7 @@ No new crate.
 - **With Straighten** (built):
   - its button and its cursor each sending one `On`, and `Off` pressed again, lit and chosen exactly while the `PhotoMode` fact shows it on, a script's `On` included;
   - Esc ending it but for a typed field's first, another cursor or a picker ending it;
-  - another tool's control, its section collapsing and another photo leaving it on, with snapshots of the well's Geometry group, dark and light (`tests/straighten.rs`);
+  - another tool's control, its section collapsing and another photo leaving it on, with snapshots of the well's Geometry group, dark and light (`tests/freehand_rotation.rs`);
   - its turning on and off said without a picker's reasons (`cursors/tests.rs`).
 - **With decision 105** (planned): the cursors' Click and Area split at 6 points by distance alone, as [pickers.md](pickers.md#tests) lists the pickers' gestures.
 - **With decision 130** (the hands and the picker's precise pointer built; the rest planned): each cursor's pointer as the table above has it. It runs through the app's real frame under a Windows, a Wayland and a Mac environment, whatever the host:

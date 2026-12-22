@@ -481,8 +481,9 @@ impl ProcessingTool for RotateAndPerspective {
         values: &Controls,
         image: &ImageContext,
     ) -> Option<Controls> {
-        (mode == STRAIGHTEN)
-            .then(|| straighten::gesture(gesture, stage, values, image.width, image.height))?
+        (mode == STRAIGHTEN).then(|| {
+            freehand_rotation::gesture(gesture, stage, values, image.width, image.height)
+        })?
     }
 
     /// Straighten's crop area, and its line while drawn (`straighten.rs`).
@@ -497,11 +498,11 @@ impl ProcessingTool for RotateAndPerspective {
         if mode != STRAIGHTEN {
             return Vec::new();
         }
-        straighten::marks(values, under_way)
+        freehand_rotation::marks(values, under_way)
     }
 }
 
-mod straighten;
+mod freehand_rotation;
 
 #[cfg(test)]
 mod tests;
