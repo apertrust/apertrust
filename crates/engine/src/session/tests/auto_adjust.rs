@@ -1152,6 +1152,42 @@ fn a_reading_over_one_binding_is_told_too_large() {
     remove(&path);
 }
 
+/// White balance's auto adjust with White balance off, on a mosaic larger than one
+/// binding: ready, as its run turns the tool on, but its `chroma_grid` reading never
+/// comes, so the run leaves the tool as it was and says the photo is too large, never
+/// that it worked out nothing.
+#[test]
+fn a_white_balance_run_over_one_binding_says_the_photo_is_too_large() {
+    use apertrust_tools::processing::white_balance::AUTO_ADJUST_TOO_LARGE;
+    let path = scratch("auto-adjust-wb-run-too-large").with_file_name("grey.ARW");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.engine.load = loading(lit);
+    driven.engine.limits.binding = UNDER_THE_MOSAIC;
+    let events = driven.run([
+        Command::Open(path.clone()),
+        Command::Resize {
+            width: 40,
+            height: 40,
+        },
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.settle();
+    let events = driven.run([Command::Enable {
+        tool: "white_balance".to_owned(),
+        on: false,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let mut told = driven.run([auto_adjust(&["white_balance"])]);
+    told.extend(driven.computed());
+    assert!(failures(&told).is_empty(), "{told:?}");
+    assert_eq!(
+        skipped(&told, "white_balance"),
+        [AUTO_ADJUST_TOO_LARGE],
+        "{told:?}"
+    );
+    remove(&path);
+}
+
 /// C9: the light Colour calibration's auto adjust works out of a photo is the light As
 /// shot in camera takes from a camera that recorded the light the grey was lit by: on
 /// [`lit`]'s `grey-as-shot.ARW`, Light at As shot in camera and the auto adjust agree

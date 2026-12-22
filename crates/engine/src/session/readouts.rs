@@ -34,7 +34,7 @@
 use apertrust_plugin::{
     ImageContext, Operation, ParamValues, PlaceStats, ReadoutPlace, ReadoutValue,
 };
-use apertrust_tools::{OperationReadout, ProcessingTool};
+use apertrust_tools::{NoReading, OperationReadout, ProcessingTool};
 
 use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError, photo_mode, pickers};
 use crate::compute::ComputeError;
@@ -68,8 +68,9 @@ pub(super) enum Readings<'a> {
     Current(Vec<(&'static str, &'a ReadoutValue)>),
     /// One yet to be counted, or on its way.
     Pending,
-    /// One that never will be.
-    Absent,
+    /// One that never will be: each one's value where current, else why it cannot come, as
+    /// the client is told ([`ReadoutReading::reading`]).
+    Absent(Vec<(&'static str, Result<&'a ReadoutValue, NoReading>)>),
 }
 
 /// One readout a client asked for, resolved through its tool's definition.
@@ -249,14 +250,16 @@ impl Readout {
         pipeline.readout_key(self.operation, self.at?, self.readout)
     }
 
-    /// Whether `plan` holds the instance the plan last resolved counts it at with its
-    /// readouts left out, its input over one binding
-    /// ([`crate::pipeline::PlannedOperation::readouts_too_large`]), so it cannot be counted.
-    fn too_large(&self, plan: &Plan) -> bool {
-        self.at.is_some_and(|at| {
-            (plan.operations.iter())
-                .any(|op| (op.id, op.instance) == (self.operation, at) && op.readouts_too_large)
-        })
+    /// Whether it cannot be counted in `pipeline` for its input's size: it has no key there,
+    /// and the plan holds the instance the plan last resolved counts it at with its readouts
+    /// left out, its input over one binding
+    /// ([`crate::pipeline::PlannedOperation::readouts_too_large`]).
+    fn too_large(&self, pipeline: &Pipeline) -> bool {
+        self.key(pipeline).is_none()
+            && self.at.is_some_and(|at| {
+                (pipeline.plan().operations.iter())
+                    .any(|op| (op.id, op.instance) == (self.operation, at) && op.readouts_too_large)
+            })
     }
 
     /// Where `plan` counts it ([`counted_at`]); a count of another place, on its way or
@@ -425,8 +428,7 @@ impl Readouts {
         declared: &OperationReadout,
         pipeline: &Pipeline,
     ) -> Option<&ReadoutValue> {
-        let readout = (self.readouts.iter())
-            .find(|readout| readout.id.tool == tool && readout.id.readout == declared.id)?;
+        let readout = self.readout(tool, declared)?;
         let key = readout.key(pipeline)?;
         let arrived = (readout.readback.as_ref()).is_none_or(|readback| !readback.pending());
         if self.failed || !arrived || readout.key != Some(key) {
@@ -476,14 +478,31 @@ impl Readouts {
         pipeline: &Pipeline,
     ) -> Readings<'a> {
         let mut current = Vec::new();
-        for declared in declared {
-            match self.current(tool, declared, pipeline) {
-                Some(value) => current.push((declared.id, value)),
-                None if self.coming(tool, declared, pipeline) => return Readings::Pending,
-                None => return Readings::Absent,
+        for each in declared {
+            match self.current(tool, each, pipeline) {
+                Some(value) => current.push((each.id, value)),
+                None if self.coming(tool, each, pipeline) => return Readings::Pending,
+                None => return Readings::Absent(self.absent(tool, declared, pipeline)),
             }
         }
         Readings::Current(current)
+    }
+
+    /// The reading of each of `tool`'s `declared` readouts where one never will come: its
+    /// value where current, else why it cannot come ([`Self::no_reading`]), each its own.
+    fn absent<'a>(
+        &'a self,
+        tool: &str,
+        declared: &'static [OperationReadout],
+        pipeline: &Pipeline,
+    ) -> Vec<(&'static str, Result<&'a ReadoutValue, NoReading>)> {
+        (declared.iter())
+            .map(|declared| {
+                let reading = (self.current(tool, declared, pipeline))
+                    .ok_or_else(|| self.no_reading(tool, declared, pipeline));
+                (declared.id, reading)
+            })
+            .collect()
     }
 
     /// Whether a reading of `tool`'s readout `declared`, not current, may still become
@@ -494,15 +513,37 @@ impl Readouts {
         if self.failed {
             return false;
         }
+        self.readout(tool, declared).is_some_and(|readout| {
+            let Some(key) = readout.key(pipeline) else {
+                return false;
+            };
+            let on_its_way = (readout.readback.as_ref()).is_some_and(Readback::pending);
+            on_its_way || readout.key != Some(key) || readout.sent.is_none()
+        })
+    }
+
+    /// Why a reading of `tool`'s readout `declared` that will never come does not, as the
+    /// client is told: its operation's input is too large to count ([`Readout::too_large`]),
+    /// or else it is not planned.
+    fn no_reading(
+        &self,
+        tool: &str,
+        declared: &OperationReadout,
+        pipeline: &Pipeline,
+    ) -> NoReading {
+        let too_large =
+            (self.readout(tool, declared)).is_some_and(|readout| readout.too_large(pipeline));
+        if too_large {
+            NoReading::TooLarge
+        } else {
+            NoReading::NotPlanned
+        }
+    }
+
+    /// `tool`'s readout `declared`, where a client or a run asked for it.
+    fn readout(&self, tool: &str, declared: &OperationReadout) -> Option<&Readout> {
         (self.readouts.iter())
             .find(|readout| readout.id.tool == tool && readout.id.readout == declared.id)
-            .is_some_and(|readout| {
-                let Some(key) = readout.key(pipeline) else {
-                    return false;
-                };
-                let on_its_way = (readout.readback.as_ref()).is_some_and(Readback::pending);
-                on_its_way || readout.key != Some(key) || readout.sent.is_none()
-            })
     }
 
     /// The readouts a render counts, by operation and readout: those asked, the reading
@@ -810,7 +851,7 @@ impl Engine {
         for readout in (self.readouts.readouts.iter_mut()).filter(|readout| readout.wanted()) {
             let again = std::mem::take(&mut readout.again);
             let key = readout.key(pipeline);
-            let too_large = key.is_none() && readout.too_large(pipeline.plan());
+            let too_large = readout.too_large(pipeline);
             let value = match (key, &readout.sent) {
                 (None, Some(None)) if !again && readout.too_large == too_large => continue,
                 // Its operation left the plan: a count still on its way is of the plan before.
