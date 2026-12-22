@@ -114,13 +114,13 @@ impl Asking {
         held.map(|(_, summary)| &**summary)
     }
 
-    /// How long until the rows waiting show "…", while they wait; none once they do or
-    /// a summary is held.
     /// Whether the rows waiting show "…": [`BLANK`] has passed since it asked.
     pub fn dotted(&self) -> bool {
         self.since.is_some_and(|since| since.elapsed() >= BLANK)
     }
 
+    /// How long until the rows waiting show "…", while they wait; none once they do or
+    /// a summary is held.
     pub fn until_dotted(&self) -> Option<Duration> {
         let since = self.since.filter(|_| self.held.is_none())?;
         BLANK
