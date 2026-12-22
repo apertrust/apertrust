@@ -19,7 +19,7 @@ use super::*;
 /// The built-in registry: Select, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance's four hue pickers', in
 /// tone order, and the Tone equalizer's Adjust on the photo, which reads, then
-/// Geometry with Crop's and Straighten's.
+/// Crop with Crop's, and Geometry with Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
@@ -47,12 +47,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("tone_equalizer", "adjust_on_the_photo"),
                 ]
             ),
+            (CursorGroup::Crop, vec![tool("crop", "crop")]),
             (
                 CursorGroup::Geometry,
-                vec![
-                    tool("crop", "crop"),
-                    tool("rotate_and_perspective", "straighten")
-                ]
+                vec![tool("rotate_and_perspective", "straighten")]
             ),
         ]
     );

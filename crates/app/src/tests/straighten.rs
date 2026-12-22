@@ -54,8 +54,7 @@ fn lit(harness: &Harness<'_, Bench>) -> bool {
     button.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
 
-/// Whether Straighten's cursor is chosen, the well showing its face checked; Crop's is
-/// the Geometry group's face while neither is chosen.
+/// Whether Straighten's cursor is chosen, the well showing its face checked.
 fn chosen(harness: &Harness<'_, Bench>) -> bool {
     let face = harness.query_by_role_and_label(Role::RadioButton, "Straighten");
     let checked = face.is_some_and(|face| {
@@ -74,14 +73,8 @@ fn straighten_s_button_and_cursor_each_send_one_on_and_off_pressed_again() {
     let mut harness = geometry();
     assert!(!lit(&harness) && !chosen(&harness));
     for (role, door) in [(Role::Button, "button"), (Role::RadioButton, "cursor")] {
-        if role == Role::Button {
-            harness.get_by_role_and_label(role, "Straighten").click();
-        } else {
-            // In the Geometry group's list, after Crop, its face.
-            (harness.get_by_role_and_label(Role::Button, "Geometry cursors")).click();
-            harness.run();
-            (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Straighten")).click();
-        }
+        // The cursor is the Geometry group's one face, which has no list.
+        harness.get_by_role_and_label(role, "Straighten").click();
         harness.run();
         assert_eq!(picker_commands(&mut harness), [straighten_on()], "{door}");
         assert!(lit(&harness) && chosen(&harness), "{door}");
@@ -230,7 +223,7 @@ fn the_section_collapsing_and_another_photo_leave_straighten_on() {
     assert!(lit(&harness) && chosen(&harness));
 }
 
-/// The well with Straighten chosen in its Geometry group, after Pick's, in the theme
+/// The well with Straighten chosen in its Geometry group, after the Crop group, in the theme
 /// `which`, drawn as the Toolbar draws it from the app's registry.
 fn photograph_the_well(which: Builtin, name: &str) {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);

@@ -49,8 +49,10 @@ pub enum CursorGroup {
     /// The pickers' cursors, and those of the Adjust photo modes that read the photo under
     /// the pointer (decision 139), as the Tone equalizer's Adjust on the photo.
     Pick,
-    /// The other Adjust photo modes' cursors (decision 124), Crop's frame first, then
-    /// Rotate and perspective's Straighten.
+    /// Crop's own: its one cursor, the frame (decision 124).
+    Crop,
+    /// The other Adjust photo modes' cursors (decision 124), Rotate and perspective's
+    /// Straighten first.
     Geometry,
     Mask,
     Retouch,
@@ -98,7 +100,7 @@ pub struct ToolCursor {
     pub cursor: CursorDef,
     /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker or
     /// an Adjust photo mode that reads ([`AdjustDef::reads`]), its cursor in Pick, or
-    /// another Adjust photo mode, its cursor in Geometry.
+    /// another Adjust photo mode, its cursor in Crop or Geometry.
     pub mode: &'static str,
 }
 
@@ -106,7 +108,7 @@ impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
     /// id of its own, turns on one of the tool's photo modes, no one-shot picker
     /// ([`Picker::once`]), each with one cursor at most, a picker's and a reading Adjust
-    /// photo mode's in Pick and another Adjust photo mode's in Geometry, declares no
+    /// photo mode's in Pick and another Adjust photo mode's in Crop or Geometry, declares no
     /// gestures, acts on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
@@ -134,7 +136,13 @@ impl ProcessingDefinition {
                 PhotoModeDef::Pick(_) | PhotoModeDef::Adjust(AdjustDef { reads: Some(_), .. }) => {
                     CursorGroup::Pick
                 }
-                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => CursorGroup::Geometry,
+                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => {
+                    if matches!(cursor.group, CursorGroup::Crop | CursorGroup::Geometry) {
+                        cursor.group
+                    } else {
+                        CursorGroup::Geometry
+                    }
+                }
             };
             if cursor.group != group {
                 return Err(DefinitionError::CursorGroup(cursor.id));

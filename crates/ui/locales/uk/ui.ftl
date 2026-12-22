@@ -2165,6 +2165,7 @@ cursor-select = Вибір
 cursor-select-how = Клацніть позначку, щоб вибрати її, перетягніть, щоб посунути; перетягніть деінде, щоб зсунути збільшене фото
 cursor-group-select = Вибір
 cursor-group-pick = Піпетки
+cursor-group-crop = Кадрування
 cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор
 

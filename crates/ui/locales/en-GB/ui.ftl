@@ -2845,6 +2845,7 @@ cursor-select = Select
 cursor-select-how = Click a mark to select it, drag to move it; drag elsewhere to pan a zoomed photo
 cursor-group-select = Select
 cursor-group-pick = Pick
+cursor-group-crop = Crop
 cursor-group-geometry = Geometry
 # The well's tooltip while no photo is shown.
 cursor-well-no-photo = Open a photo to choose a cursor

@@ -241,11 +241,11 @@ static ROWS: [Row; 4] = [
 ];
 
 /// The Crop cursor (decisions 104 and 124): its photo mode's second door, the first of the
-/// well's Geometry group, on C, darktable's key for the module (`crop.c` 1450).
+/// well's Crop group, on C, darktable's key for the module (`crop.c` 1450).
 const CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: MODE,
-        group: CursorGroup::Geometry,
+        group: CursorGroup::Crop,
         icon: "crop",
         key: Some("C"),
         order: 100,

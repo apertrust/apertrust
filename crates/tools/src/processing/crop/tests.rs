@@ -79,7 +79,7 @@ fn off_its_frame_is_whole_at_its_terms() {
 }
 
 /// Its frame on the photo (decision 124): the photo mode `crop`, crop's `uncropped` view,
-/// a drag and a right-click, the guides by Show guides; its cursor first in Geometry on C;
+/// a drag and a right-click, the guides by Show guides; its cursor in the Crop group on C;
 /// its button after the flip at the Aspect row's end. The check accepts them.
 #[test]
 fn its_photo_mode_has_a_cursor_and_a_button() {
@@ -102,7 +102,7 @@ fn its_photo_mode_has_a_cursor_and_a_button() {
     };
     assert_eq!(
         (cursor.cursor.id, cursor.mode, cursor.cursor.group),
-        ("crop", "crop", CursorGroup::Geometry)
+        ("crop", "crop", CursorGroup::Crop)
     );
     assert_eq!((cursor.cursor.key, cursor.cursor.order), (Some("C"), 100));
     assert_eq!(cursor.cursor.icon, "crop");

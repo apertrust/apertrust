@@ -181,6 +181,11 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             DefinitionError::CursorGroup("level"),
         ),
         (
+            "the Crop group",
+            vec![with(|c| c.group = CursorGroup::Crop)],
+            DefinitionError::CursorGroup("level"),
+        ),
+        (
             "gestures",
             vec![with(|c| c.gestures = &[Gesture::Click, Gesture::Area])],
             DefinitionError::CursorGestures("level"),
@@ -207,7 +212,7 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
 }
 
 /// A tool's cursor may turn on an Adjust photo mode too (decision 124), with the same
-/// rules but for its group, Geometry alone.
+/// rules but for its group, Crop or Geometry.
 #[test]
 fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
     let tilt = ToolCursor {
@@ -220,6 +225,14 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
         mode: "tilt",
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, tilt]), Ok(()));
+    let framing = ToolCursor {
+        cursor: CursorDef {
+            group: CursorGroup::Crop,
+            ..tilt.cursor
+        },
+        ..tilt
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, framing]), Ok(()));
     for group in [CursorGroup::Pick, CursorGroup::Mask] {
         let elsewhere = ToolCursor {
             cursor: CursorDef {
@@ -271,7 +284,7 @@ fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
         mode: "read",
     };
     assert_eq!(with_cursors(&[LEVEL_CURSOR, read]), Ok(()));
-    for group in [CursorGroup::Geometry, CursorGroup::Mask] {
+    for group in [CursorGroup::Crop, CursorGroup::Geometry, CursorGroup::Mask] {
         let elsewhere = ToolCursor {
             cursor: CursorDef {
                 group,

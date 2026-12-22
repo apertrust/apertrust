@@ -42,7 +42,7 @@ The interface keeps "picker" for the Pick kind: the picker button, a picker curs
 
 - **Two doors, one state, for every kind:**
   - a photo mode's button on its tool's row, `End::Picker` for a picker and `End::Mode` for an Adjust photo mode ([0107](0107-packed-lines-one-line-row-with-end-items.md));
-  - its cursor in the well, `ToolCursor { cursor, mode }` naming either kind. It is in the Pick group for Pick and in Geometry for Adjust. An Adjust photo mode that reads the photo under the pointer is in Pick beside the pickers ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
+  - its cursor in the well, `ToolCursor { cursor, mode }` naming either kind. It is in the Pick group for Pick and in Crop or Geometry for Adjust. An Adjust photo mode that reads the photo under the pointer is in Pick beside the pickers ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
 
   Each sends `On`, or `Off` pressed again. A photo mode's cursor is chosen exactly while the fact shows it on, and the button lit. A photo mode with no cursor, an advanced one, leaves the well on the cursor the person chose, or Select where that was the cursor of the photo mode just ended.
 - **Esc ends the photo mode on** wherever the focus is. A field being typed in or an open list keeps the first Esc, and the well shows Select. During an Adjust photo mode's drag, Esc gives up the drag instead, and the mode stays on. **Another cursor chosen,** in the well or by a button, ends it. A held only pans, as the held action `pan`, and gives the photo back on release.

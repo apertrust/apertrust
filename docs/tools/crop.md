@@ -140,12 +140,12 @@ Orientation's four buttons move the frame with the photo, so it keeps the same p
 
 The frame is edited on the photo through Crop's Adjust photo mode `crop` (decision 124, [cursors.md](../cursors.md#photo-modes)). It has two doors:
 
-- its cursor, **Crop**, first in the Toolbar well's Geometry group and its default face, on C (darktable's key for the module);
+- its cursor, **Crop**, the one cursor of the Toolbar well's Crop group, its face, on C (darktable's key for the module);
 - its second door, the Crop button at the Aspect row's end, lit while it is on.
 
 Apertrust has no focused tool: this replaces darktable's module focus (`commit_params`, `crop.c:625-632`; `gui_focus`).
 
-- **Choosing it,** by its face, its list, C or the button, turns it on and reveals the tool: its tab chosen, its section opened.
+- **Choosing it,** by its face, C or the button, turns it on and reveals the tool: its tab chosen, its section opened.
 - **Leaving it** sends `Off`. These leave it:
   - its face or button again;
   - Esc with no drag under way (during one it gives the drag up and the mode stays on);

@@ -243,7 +243,7 @@ static ROWS: [Row; 4] = [
 ];
 
 /// Straighten's cursor (decisions 104 and 124): its photo mode's second door, in the well's
-/// Geometry group after Crop's, with no key, as darktable's horizon quad has none.
+/// Geometry group, with no key, as darktable's horizon quad has none.
 const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: STRAIGHTEN,
