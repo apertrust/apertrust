@@ -99,14 +99,17 @@ impl Chunking {
     /// The time a pass keeps from its last, `time`, where its dispatches change from
     /// `before` workgroups to `after`, as from one export tile to the next of another size
     /// at the photo's edge (decision 112): under [`Self::Measured`], `time` scaled by their
-    /// ratio, so that tile is chunked by estimate rather than a chunk a pass; otherwise
-    /// none until the pass runs again, the live frame then taking the time its size gives
-    /// it ([`untimed_ms`]).
+    /// ratio, so that tile is chunked by estimate rather than a chunk a pass, but no less
+    /// than the time its new size gives it ([`untimed_ms`]) or than `time` where that is
+    /// less: a pass's fixed cost does not shrink with its tile, so its time scaled down
+    /// alone would let a smaller tile's chunk run past the bound. Otherwise none until the
+    /// pass runs again, the live frame then taking the time its size gives it.
     pub(super) fn resized_time(self, time: Option<f64>, before: u64, after: u64) -> Option<f64> {
         match self {
-            Chunking::Measured(_) if before > 0 => {
-                time.map(|time| time * after as f64 / before as f64)
-            }
+            Chunking::Measured(_) if before > 0 => time.map(|time| {
+                let floor = untimed_ms(after).min(time);
+                (time * after as f64 / before as f64).max(floor)
+            }),
             Chunking::Whole | Chunking::Bounded(_) | Chunking::Measured(_) => None,
         }
     }

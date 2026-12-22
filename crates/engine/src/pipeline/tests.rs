@@ -406,8 +406,8 @@ fn a_resized_pass_keeps_its_time_scaled_only_under_measured() {
     let (before, after) = (64 * 64, 18 * 64);
     let measured = Chunking::Measured(CHUNK_BOUND);
     assert_eq!(
-        measured.resized_time(Some(0.5), before, after),
-        Some(0.140625)
+        measured.resized_time(Some(20.0), before, after),
+        Some(5.625)
     );
     assert_eq!(measured.resized_time(None, before, after), None);
     assert_eq!(measured.resized_time(Some(0.5), 0, after), None);
@@ -415,6 +415,28 @@ fn a_resized_pass_keeps_its_time_scaled_only_under_measured() {
         let time = chunking.resized_time(Some(0.5), before, after);
         assert_eq!(time, None, "{chunking:?}");
     }
+}
+
+/// A resized pass's time scaled down is floored at the time its new size gives it with no
+/// time ([`untimed_ms`]), as a pass's fixed cost does not shrink with its tile, so an edge
+/// tile's chunks are cut by no less; the floor never passes the time measured at the
+/// larger size, and a time scaled up, or scaled above the floor, keeps its scale
+/// (decision 112).
+#[test]
+fn a_resized_pass_s_time_is_floored_at_its_untimed_estimate() {
+    let measured = Chunking::Measured(CHUNK_BOUND);
+    let (whole, edge) = (64 * 64, 18 * 64);
+    let floor = untimed_ms(edge);
+    // 2 ms scaled to the edge is 0.5625, below the 1.18 its size gives it.
+    assert_eq!(measured.resized_time(Some(2.0), whole, edge), Some(floor));
+    // A pass faster than the estimate keeps no more than it took at the larger size.
+    assert_eq!(measured.resized_time(Some(0.5), whole, edge), Some(0.5));
+    // Above the floor, and scaled up, the time keeps its scale.
+    assert_eq!(measured.resized_time(Some(20.0), whole, edge), Some(5.625));
+    assert_eq!(
+        measured.resized_time(Some(0.5), edge, whole),
+        Some(0.5 * 64.0 / 18.0)
+    );
 }
 
 /// Where the timer has too few slots for every pass's strips, the passes are cut in order
