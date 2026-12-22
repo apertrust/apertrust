@@ -263,6 +263,7 @@ fn problem_line(problem: &ImportProblem, shown: &Shown) -> String {
             let why = match why {
                 Unwritable::NotAbsolute => "is no absolute folder".to_owned(),
                 Unwritable::NotConnected => "is on a disk not connected".to_owned(),
+                Unwritable::NotAnswering => "does not answer".to_owned(),
                 Unwritable::NotAFolder => "is no folder".to_owned(),
                 Unwritable::ReadOnly => "cannot be written".to_owned(),
                 Unwritable::Unreadable(kind) => format!("cannot be read: {kind}"),

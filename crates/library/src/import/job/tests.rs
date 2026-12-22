@@ -161,6 +161,7 @@ impl Setup {
             now: NOW,
             mount: &mount,
             free_space: &|_: &Path| None::<FreeSpace>,
+            mounts: &|| None,
         };
         let photo = AtomicUsize::new(0);
         let at = |index: usize| photo.store(index, Ordering::Relaxed);

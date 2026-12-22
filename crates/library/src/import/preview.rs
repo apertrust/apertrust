@@ -45,7 +45,7 @@ use crate::import::settings::ImportSettings;
 use crate::import::source::{self, Listed, SourceFile};
 use crate::index::READERS;
 use crate::listing::is_raw;
-use crate::volumes::FreeSpace;
+use crate::volumes::{FreeSpace, Mount};
 
 /// The photos an import takes: the source's folder listed, the card's `DCIM` or the folder,
 /// and the checked files by their paths relative to it, as the listing names them.
@@ -190,7 +190,8 @@ pub enum Problem {
     /// and so would lead out of Folder or replace it.
     OutsideFolder { subfolder: String },
     /// A destination folder that cannot be made or written, found at `at`, the deepest
-    /// folder of its path that is there, or the name in the way.
+    /// folder of its path that is there, or the name in the way; or Folder, where the
+    /// destination does not answer.
     Unwritable { at: PathBuf, why: Unwritable },
     /// A destination that is the source, lies inside it, or is anywhere on a card the
     /// source is on: `folder`, the destination folder.
@@ -211,6 +212,10 @@ pub enum Unwritable {
     NotAbsolute,
     /// Not even its volume's root is there: a disk not connected.
     NotConnected,
+    /// Its folders, on no mount known to be local, did not answer within 2 s, as on a share
+    /// that hangs, or an earlier preview's ask has hung past it: the folder the photos go
+    /// under, the rest not worked out.
+    NotAnswering,
     /// A file, or a link that leads nowhere, is where a folder is wanted.
     NotAFolder,
     /// The deepest folder there has no write permission for anyone.
@@ -247,12 +252,14 @@ pub enum Fix {
 }
 
 /// What the preview finds out about the world beside the files: the import's time, a
-/// folder's mount point (the card rule's, [`source::mount_point`]) and a path's free
-/// space ([`crate::volumes::free_space`]), a test's own in their place.
+/// folder's mount point (the card rule's, [`source::mount_point`]), a path's free space
+/// ([`crate::volumes::free_space`]) and the system's mounts, which tell a destination on a
+/// network mount ([`crate::volumes::mounts`]), a test's own in their place.
 pub(crate) struct World<'a> {
     pub now: DateTime,
     pub mount: &'a (dyn Fn(&Path) -> Option<PathBuf> + Sync),
     pub free_space: &'a (dyn Fn(&Path) -> Option<FreeSpace> + Sync),
+    pub mounts: &'a (dyn Fn() -> Option<Vec<Mount>> + Sync),
 }
 
 /// Previews the import of `photos` with `settings` for the command numbered `preview`, the
@@ -261,9 +268,11 @@ pub(crate) struct World<'a> {
 /// imported before (the check, its fingerprints through the session's memo), the size, the
 /// free space and the problems. A photo's EXIF is read only where a pattern reads its
 /// capture time or camera, [`READERS`] at a time, a cloud file not on the disk not at all;
-/// the destination's folders are listed on a thread of their own, waited for while `cancel`
-/// is asked. A blocking call, made by a job's body; once `cancel` answers true it returns
-/// and sends nothing. Nothing is written or made.
+/// the destination is first asked (`answers`), unless it is on a mount known to be local
+/// on a thread of its own for 2 s at most, one that does not answer told as Folder's
+/// problem and nothing else worked out; the destination's folders are listed on a thread
+/// of their own, waited for while `cancel` is asked. A blocking call, made by a job's body; once `cancel` answers true it returns and
+/// sends nothing. Nothing is written or made.
 pub fn preview_import(
     preview: u64,
     photos: &ImportPhotos,
@@ -277,6 +286,7 @@ pub fn preview_import(
         now,
         mount: &source::mount_point,
         free_space: &crate::volumes::free_space,
+        mounts: &crate::volumes::mounts,
     };
     let Some(found) = preview_in(photos, settings, &world, fingerprints, cancel) else {
         return Ended::Cancelled;
@@ -327,6 +337,24 @@ pub(crate) fn preview_in(
             });
         }
     };
+    if let Some(shot) = shots.first() {
+        let under = patterns.folder(world.now, shot);
+        if !answers(&under, &destinations, (world.mounts)().as_deref()) {
+            return Some(ImportPreview {
+                folder_uses,
+                subfolder_uses,
+                problems: vec![ImportProblem {
+                    row: Row::Folder,
+                    problem: Problem::Unwritable {
+                        at: under,
+                        why: Unwritable::NotAnswering,
+                    },
+                    fix: Some(Fix::ChooseFolder),
+                }],
+                ..ImportPreview::default()
+            });
+        }
+    }
     let mut preview = ImportPreview {
         folder_uses,
         subfolder_uses,
@@ -372,6 +400,26 @@ pub(crate) fn preview_in(
     preview.free = free(&preview.folders, world);
     preview.problems = problems(&photos.folder, &preview, world);
     Some(preview)
+}
+
+/// Whether the system tells the deepest folder there ([`destination::deepest_existing`]) of
+/// each of `folders`, each once, before anything else of the preview looks at the
+/// destination: all asked together for `under`, the folder the photos go under, among
+/// `mounts` ([`crate::volumes::ask_folder`]). Unless it lies on a mount known to be local,
+/// that is within the bound a network mount's space is asked in, on a thread of its own:
+/// a share that hangs holds that thread alone however often Subfolder changes, and a
+/// preview once it has hung past the bound is told so at once. On a local volume it is
+/// always true, however long the disk takes.
+fn answers(under: &Path, folders: &[PathBuf], mounts: Option<&[Mount]>) -> bool {
+    let mut folders = folders.to_vec();
+    folders.sort_unstable();
+    folders.dedup();
+    crate::volumes::ask_folder(under, mounts, move || {
+        for folder in &folders {
+            destination::deepest_existing(folder);
+        }
+    })
+    .is_some()
 }
 
 /// The free space of the one volume every folder of `folders` is on, asked at the deepest

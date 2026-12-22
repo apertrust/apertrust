@@ -4117,6 +4117,7 @@ Each is a warning button on its row, its tooltip saying what is wrong and its me
 | --- | --- | --- |
 | An unknown variable, "Unknown variable $(MONT). Did you mean $(MONTH)?" | Folder, Subfolder or File name | **Use $(MONTH)** |
 | A folder that cannot be made or written | Folder | Choose a folder… |
+| A destination on a share that does not answer within 2 s, as one that hangs, "Folder: can’t reach “~/Pictures/Apertrust”: it isn’t answering." | Folder | Choose a folder… |
 | A destination that is the source, lies inside it, or is anywhere on a card the source is on | Folder | Choose a folder… |
 | Not enough space, "Needs 6.2 GB; 4.1 GB is free on Macintosh HD." | Folder | Choose a folder… |
 | The dates mixed (20a2), in `warning`, not stopping the job | Subfolder | **Date the names by the day taken too** |

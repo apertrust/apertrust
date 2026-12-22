@@ -3528,6 +3528,7 @@ import-problem-too-deep = variables are nested more than { $depth } deep.
 import-problem-outside-folder = “{ $subfolder }” leads out of Folder.
 import-problem-not-absolute = not a full path.
 import-problem-not-connected = the disk isn’t connected.
+import-problem-not-answering = can’t reach “{ $folder }”: it isn’t answering.
 import-problem-not-a-folder = a file is in the way at “{ $folder }”.
 import-problem-read-only = “{ $folder }” is read-only.
 import-problem-unreadable = can’t write to “{ $folder }”: { $why }.

@@ -181,6 +181,7 @@ pub fn run_import(
         now,
         mount: &crate::import::source::mount_point,
         free_space: &|_| None,
+        mounts: &|| None,
     };
     let mut land = |source: &PhotoFiles, landing: &Landing<'_>, made: &mut Vec<PathBuf>| {
         copy::land(source, landing, Check::None, cancel, &mut |_| {}, made)
