@@ -301,18 +301,25 @@ impl App {
         self.shell.cursors.item_states = states;
     }
 
-    /// Runs an item of a cursor group's list (decision 161), through the path the tool's
-    /// panel or key takes: an option of a preset row as the row's choice does, an action as
-    /// its key does. It chooses no cursor and turns no photo mode on; as the same control
-    /// in the panel, it ends a picker or photo mode another tool has on.
-    pub(crate) fn well_item(&mut self, run: cursors::items::Run, ctx: &egui::Context) {
+    /// Answers a line or an item of a cursor group's list (decision 161): what it runs, by
+    /// the path the tool's panel or key takes (an option of a preset row as the row's choice
+    /// does, an action as its key does; the line checked writes nothing), then the cursor it
+    /// chooses, by the path the cursor's face takes (`Shell::choose_cursor`, so its photo
+    /// mode turns on as the face's press does). The option goes first, so the photo mode's
+    /// `On` is the last of the choice's commands, as the face's is; the option is one change,
+    /// one history step. An item with no cursor of its tool in its group chooses none. As
+    /// the same control in the panel, it ends a picker or photo mode another tool has on.
+    /// A disabled line never comes here, the list emitting none, and an item is disabled
+    /// wherever its cursor is not ready (`cursors::ready`), so an option is never written
+    /// while its cursor stays unchosen.
+    pub(crate) fn well_item(&mut self, pressed: cursors::items::Pressed, ctx: &egui::Context) {
         use crate::tool_panel::Change;
-        match run {
-            cursors::items::Run::Preset {
+        match pressed.run {
+            Some(cursors::items::Run::Preset {
                 tool,
                 preset,
                 option,
-            } => {
+            }) => {
                 let option = option.to_owned();
                 self.change(
                     Change::ApplyPreset {
@@ -323,7 +330,13 @@ impl App {
                     ctx,
                 );
             }
-            cursors::items::Run::Action { tool, action } => self.tool_action(tool, action, ctx),
+            Some(cursors::items::Run::Action { tool, action }) => {
+                self.tool_action(tool, action, ctx);
+            }
+            None => {}
+        }
+        if let Some(cursor) = pressed.cursor {
+            self.shell.choose_cursor(cursor, ctx);
         }
     }
 

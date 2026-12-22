@@ -613,6 +613,33 @@ const FREEHAND: [(&str, f32); 6] = [
     ("bottom", 10.0),
 ];
 
+/// Crop's cursor, the one its group's list chooses.
+const CROP_CURSOR: cursors::Cursor = cursors::Cursor {
+    owner: cursors::Owner::Tool(CROP),
+    id: "crop",
+};
+
+/// The `On` Crop's frame turns on with, as its face, C and the panel's button send it.
+fn frame_on() -> Command {
+    Command::PhotoMode(PhotoModeCommand::On {
+        mode: crate::crop::FRAME,
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: None,
+    })
+}
+
+/// The cursor chosen.
+fn chosen(harness: &Harness<'static, Bench>) -> cursors::Cursor {
+    harness.state().shell.cursors.mode.chosen()
+}
+
+/// `change`, then Crop's frame turned on: what the group's list sends for a choice.
+fn then_frame_on(change: &[Command]) -> Vec<Command> {
+    [change, &[frame_on()]].concat()
+}
+
 /// The Crop group's list, opened from its chevron.
 fn open_crop_list(harness: &mut Harness<'static, Bench>) {
     harness
@@ -701,8 +728,9 @@ fn the_crop_group_s_list_holds_the_ways_up_a_separator_and_the_aspects() {
 
 /// An aspect chosen in the well leaves what the same aspect chosen in the Aspect row does:
 /// the same command, so the same edit and the same history step, and the same aspect
-/// remembered; the one already checked sends nothing, in either; for each of the 22 aspects,
-/// on a landscape frame and a portrait one; in a window tall enough for the whole list.
+/// remembered; the one already checked sends nothing, in either; and the choice makes Crop
+/// the cursor chosen, its frame turned on after the change; for each of the 22 aspects, on
+/// a landscape frame and a portrait one; in a window tall enough for the whole list.
 #[test]
 fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
     let crop_bench = |set: &[(&str, f32)]| {
@@ -724,7 +752,9 @@ fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
             open_crop_list(&mut well);
             choose_in_list(&mut well, option);
             let sent = panel.state_mut().take_commands();
-            assert_eq!(well.state_mut().take_commands(), sent, "{frame} {option}");
+            let asked = well.state_mut().take_commands();
+            assert_eq!(asked, then_frame_on(&sent), "{frame} {option}");
+            assert_eq!(chosen(&well), CROP_CURSOR, "{frame} {option}");
             assert_eq!(remembered(&well), remembered(&panel), "{frame} {option}");
             assert!(
                 sent.len() <= 1,
@@ -742,7 +772,8 @@ fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
     choose_in_list(&mut well, "Square");
     let sent = panel.state_mut().take_commands();
     assert!(!sent.is_empty());
-    assert_eq!(well.state_mut().take_commands(), sent);
+    assert_eq!(well.state_mut().take_commands(), then_frame_on(&sent));
+    assert_eq!(chosen(&well), CROP_CURSOR);
     assert_eq!(remembered(&well), remembered(&panel));
 }
 
@@ -794,41 +825,81 @@ fn a_new_crop_s_list_checks_the_remembered_aspect() {
     well.state_mut().forget_sent();
     open_crop_list(&mut well);
     choose_in_list(&mut well, "Portrait orientation");
-    assert_eq!(well.state_mut().take_commands(), flipped);
+    assert_eq!(well.state_mut().take_commands(), then_frame_on(&flipped));
 }
 
-/// The other way up chosen in the well is X's change; the one checked sends nothing; and
-/// choosing either chooses no cursor.
+/// The other way up chosen in the well is X's change, then Crop's frame turned on and Crop
+/// the cursor chosen, as its face does; from a landscape frame and from a portrait one.
 #[test]
-fn the_way_up_chosen_in_the_well_is_x_s_change() {
-    let mut x = crop_bench(&AT_3_2);
-    press_in_frame(&mut x, Modifiers::NONE, Key::X);
-    x.run();
-    let flipped = x.state_mut().take_commands();
-    assert_eq!(flipped.len(), 1);
-    let mut harness = crop_bench(&AT_3_2);
-    open_crop_list(&mut harness);
-    choose_in_list(&mut harness, "Landscape orientation");
-    assert_eq!(harness.state().commands(), []);
-    open_crop_list(&mut harness);
-    choose_in_list(&mut harness, "Portrait orientation");
-    assert_eq!(harness.state_mut().take_commands(), flipped);
-    let mode = &harness.state().shell.cursors.mode;
-    assert_eq!(mode.chosen(), cursors::Cursor::SELECT);
-    // The same from a portrait frame, to landscape.
-    let mut x = crop_bench(&PORTRAIT);
-    press_in_frame(&mut x, Modifiers::NONE, Key::X);
-    x.run();
-    let flipped = x.state_mut().take_commands();
-    assert_eq!(flipped.len(), 1);
-    let mut harness = crop_bench(&PORTRAIT);
-    open_crop_list(&mut harness);
-    choose_in_list(&mut harness, "Landscape orientation");
-    assert_eq!(harness.state_mut().take_commands(), flipped);
+fn the_way_up_chosen_in_the_well_is_x_s_change_and_chooses_crop() {
+    for (frame, set, name) in [
+        ("landscape", AT_3_2, "Portrait orientation"),
+        ("portrait", PORTRAIT, "Landscape orientation"),
+    ] {
+        let mut x = crop_bench(&set);
+        press_in_frame(&mut x, Modifiers::NONE, Key::X);
+        x.run();
+        let flipped = x.state_mut().take_commands();
+        assert_eq!(flipped.len(), 1, "{frame}");
+        let mut harness = crop_bench(&set);
+        assert_eq!(chosen(&harness), cursors::Cursor::SELECT, "{frame}");
+        open_crop_list(&mut harness);
+        choose_in_list(&mut harness, name);
+        assert_eq!(
+            harness.state_mut().take_commands(),
+            then_frame_on(&flipped),
+            "{frame}"
+        );
+        assert_eq!(chosen(&harness), CROP_CURSOR, "{frame}");
+        assert_eq!(
+            harness.state().mirror.photo_modes.active(),
+            Some(crate::crop::FRAME),
+            "{frame}"
+        );
+    }
 }
 
-/// A disabled item writes nothing: the ways up in Freehand, with the reason; and every line
-/// while the photo is open for viewing only, with its notice.
+/// An option chosen while Crop's frame is on already sends only its change: the frame stays
+/// on, with no second `On`, and Crop stays the cursor chosen.
+#[test]
+fn an_option_chosen_with_the_frame_on_sends_only_its_change() {
+    let mut panel = crop_bench(&AT_3_2);
+    choose_aspect(&mut panel, "Square");
+    let change = panel.state_mut().take_commands();
+    assert!(!change.is_empty());
+    let mut well = crop_bench(&AT_3_2);
+    told(&mut well, Some((crate::crop::FRAME, PhotoModeKind::Adjust)));
+    well.state_mut().forget_sent();
+    assert_eq!(chosen(&well), CROP_CURSOR, "the frame on chooses Crop");
+    open_crop_list(&mut well);
+    choose_in_list(&mut well, "Square");
+    assert_eq!(well.state_mut().take_commands(), change);
+    assert_eq!(chosen(&well), CROP_CURSOR);
+}
+
+/// The line already checked, a way up or an aspect, writes nothing but still turns Crop's
+/// frame on and chooses Crop's cursor.
+#[test]
+fn the_line_checked_writes_nothing_and_chooses_crop() {
+    for (frame, set, names) in [
+        ("landscape", AT_3_2, ["Landscape orientation", "3:2, 35mm"]),
+        ("portrait", PORTRAIT, ["Portrait orientation", "3:2, 35mm"]),
+    ] {
+        for name in names {
+            let mut harness = crop_bench(&set);
+            open_crop_list(&mut harness);
+            assert!(list_line(&harness, name).0, "{frame} {name} is checked");
+            choose_in_list(&mut harness, name);
+            let sent = harness.state_mut().take_commands();
+            assert_eq!(sent, [frame_on()], "{frame} {name}");
+            assert_eq!(chosen(&harness), CROP_CURSOR, "{frame} {name}");
+        }
+    }
+}
+
+/// A disabled item does nothing at all, writes nothing and chooses no cursor: the ways up in
+/// Freehand, with the reason; and every line while the photo is open for viewing only, with
+/// its notice.
 #[test]
 fn a_disabled_item_writes_nothing_and_says_why() {
     let mut harness = crop_bench(&FREEHAND);
@@ -839,6 +910,7 @@ fn a_disabled_item_writes_nothing_and_says_why() {
         open_crop_list(&mut harness);
     }
     assert_eq!(harness.state().commands(), []);
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     // The aspects stay chosen from Freehand: the list takes them.
     assert!(!list_line(&harness, "Square").2);
     harness
@@ -865,6 +937,7 @@ fn a_disabled_item_writes_nothing_and_says_why() {
         open_crop_list(&mut harness);
     }
     assert_eq!(harness.state().commands(), []);
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
 
 /// The Crop group's list photographed open, in the dark and light themes.
