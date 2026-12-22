@@ -490,6 +490,9 @@ enum FromToolbar {
     Cursor(cursors::Cursor),
     /// The chosen cursor's face pressed again: a picker cursor's turns its picker off.
     CursorAgain(cursors::Cursor),
+    /// An item of a cursor group's list, which edits as the tool's panel or key does
+    /// (decision 161).
+    WellItem(cursors::items::Run),
     /// What was done to the Toolbar while it is customised (decision 92).
     Edit(ToolbarEdit),
 }
@@ -2015,6 +2018,7 @@ impl eframe::App for App {
             Some(FromToolbar::Update) => self.update_clicked(&ctx),
             Some(FromToolbar::Cursor(cursor)) => self.shell.choose_cursor(cursor, &ctx),
             Some(FromToolbar::CursorAgain(cursor)) => self.cursor_again(cursor, &ctx),
+            Some(FromToolbar::WellItem(run)) => self.well_item(run, &ctx),
             None => {}
         }
         run.extend(self.shell.toolbar_menu(&ctx, toolbar_asked, &drawn));

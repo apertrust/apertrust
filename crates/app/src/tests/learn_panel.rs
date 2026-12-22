@@ -88,7 +88,14 @@ fn a_dialog_opening_closes_learn_s_panel_and_leaves_it_the_keys() {
         mode: Mode::Touch,
         ..Settings::default()
     };
-    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    // Wide enough, in Touch mode's 44-point faces, for Learn to stay on the Toolbar beside
+    // the well's two chevrons more.
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &settings,
+        egui::vec2(1300.0, 600.0),
+        1.0,
+    );
     harness.run();
     harness.get_by_role_and_label(Role::Button, LEARN).focus();
     harness.run();

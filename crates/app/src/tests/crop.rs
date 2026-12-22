@@ -46,13 +46,27 @@ const AT_3_2: [(&str, f32); 6] = [
 /// The bench with Crop's section open, first in the Geometry tab, the photo open from its
 /// folder and live with Crop holding `set`, what the app sent so far looked at.
 fn crop_bench(set: &[(&str, f32)]) -> Harness<'static, Bench> {
-    let mut harness = bench(OperatingSystem::Nix);
+    crop_bench_of(photo_at(OPEN_PHOTO), set, &Settings::default(), SIZE)
+}
+
+/// The window's size, as the bench has it.
+const SIZE: egui::Vec2 = egui::vec2(1200.0, 600.0);
+
+/// [`crop_bench`] with `photo` open, the shell as `settings` leave it and a window `size`
+/// large.
+fn crop_bench_of(
+    photo: Photo,
+    set: &[(&str, f32)],
+    settings: &Settings,
+    size: egui::Vec2,
+) -> Harness<'static, Bench> {
+    let mut harness = bench_in(OperatingSystem::Nix, settings, size, 1.0);
     let bench = harness.state_mut();
     bench.shell.choose_tab(GEOMETRY);
     bench.shell.set_section_open(CROP, true);
     bench.open_folder_at("/photos", &["a.ARW"]);
     harness.run();
-    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
+    harness.state().queue(Event::Opened(photo));
     report(&mut harness, set);
     harness.state_mut().forget_sent();
     harness
@@ -574,4 +588,299 @@ fn a_refusal_ends_as_the_next_photo_opens() {
     harness.run();
     report(&mut harness, &AT_3_2);
     assert_eq!(harness.state().panels.refused(CROP, "aspect_ratio"), None);
+}
+
+/// Crop's group in the cursors' well, as its chevron names its list.
+const CROP_LIST: &str = "Crop settings";
+
+/// Crop's frame as a portrait one: 2400 × 3200 on the 6000 × 4000 photo, at 3:2 turned.
+const PORTRAIT: [(&str, f32); 6] = [
+    ("aspect_first_term", -3.0),
+    ("aspect_second_term", 2.0),
+    ("left", 30.0),
+    ("right", 30.0),
+    ("top", 10.0),
+    ("bottom", 10.0),
+];
+
+/// Crop's frame in Freehand, 10 % from each edge.
+const FREEHAND: [(&str, f32); 6] = [
+    ("aspect_first_term", 0.0),
+    ("aspect_second_term", 0.0),
+    ("left", 10.0),
+    ("right", 10.0),
+    ("top", 10.0),
+    ("bottom", 10.0),
+];
+
+/// The Crop group's list, opened from its chevron.
+fn open_crop_list(harness: &mut Harness<'static, Bench>) {
+    harness
+        .get_by_role_and_label(Role::Button, CROP_LIST)
+        .click();
+    harness.run();
+}
+
+/// The line `name` of the open list: whether it is checked, its key, whether it is disabled.
+fn list_line(harness: &Harness<'static, Bench>, name: &str) -> (bool, Option<String>, bool) {
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    let line = menu.get_by_role_and_label(Role::MenuItemRadio, name);
+    let node = line.accesskit_node();
+    let checked = node.toggled() == Some(egui::accesskit::Toggled::True);
+    let key = node.data().keyboard_shortcut().map(str::to_owned);
+    (checked, key, node.is_disabled())
+}
+
+/// `name` chosen in the open list.
+fn choose_in_list(harness: &mut Harness<'static, Bench>, name: &str) {
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    menu.get_by_role_and_label(Role::MenuItemRadio, name)
+        .click();
+    harness.run();
+}
+
+/// The Crop group's list holds the frame's two ways up, a separator and the 22 aspects, with
+/// no heading and no icon: the way up the frame has checked, X on the other, the aspect it
+/// is at checked, none for a typed ratio, Freehand for 0:0.
+#[test]
+fn the_crop_group_s_list_holds_the_ways_up_a_separator_and_the_aspects() {
+    let mut harness = crop_bench(&AT_3_2);
+    open_crop_list(&mut harness);
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    let lines: Vec<String> = (menu.query_all_by_role(Role::MenuItemRadio))
+        .map(|line| line.accesskit_node().label().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(lines.len(), 2 + 22);
+    assert_eq!(
+        lines[..3],
+        ["Landscape orientation", "Portrait orientation", "Freehand"]
+    );
+    assert_eq!(lines[3], "Original image");
+    assert_eq!(menu.query_all_by_role(Role::Splitter).count(), 1);
+    // The group's cursor stays one face; nothing of the list is a cursor or an action, and
+    // no heading stands over the lines.
+    assert_eq!(menu.query_all_by_role(Role::MenuItem).count(), 0);
+    assert_eq!(menu.query_all_by_role(Role::MenuItemCheckBox).count(), 0);
+    assert_eq!(menu.query_all_by_role(Role::Label).count(), 0);
+    let checked: Vec<&String> = lines
+        .iter()
+        .filter(|name| list_line(&harness, name).0)
+        .collect();
+    assert_eq!(checked, ["Landscape orientation", "3:2, 35mm"]);
+    assert_eq!(list_line(&harness, "Landscape orientation").1, None);
+    assert_eq!(
+        list_line(&harness, "Portrait orientation").1.as_deref(),
+        Some("X")
+    );
+    assert_eq!(list_line(&harness, "3:2, 35mm").1, None);
+
+    // A portrait frame checks the other way up and puts X on the first.
+    let mut harness = crop_bench(&PORTRAIT);
+    open_crop_list(&mut harness);
+    assert!(list_line(&harness, "Portrait orientation").0);
+    assert_eq!(list_line(&harness, "Portrait orientation").1, None);
+    assert_eq!(
+        list_line(&harness, "Landscape orientation").1.as_deref(),
+        Some("X")
+    );
+
+    // A typed ratio checks no aspect; Freehand at 0:0.
+    let mut set = AT_3_2;
+    (set[0], set[1]) = (("aspect_first_term", 173.0), ("aspect_second_term", 10.0));
+    let mut harness = crop_bench(&set);
+    open_crop_list(&mut harness);
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    let aspects = menu.query_all_by_role(Role::MenuItemRadio).skip(2);
+    let checked = aspects
+        .filter(|line| line.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True));
+    assert_eq!(checked.count(), 0);
+    let mut harness = crop_bench(&FREEHAND);
+    open_crop_list(&mut harness);
+    assert!(list_line(&harness, "Freehand").0);
+}
+
+/// An aspect chosen in the well leaves what the same aspect chosen in the Aspect row does:
+/// the same command, so the same edit and the same history step, and the same aspect
+/// remembered; the one already checked sends nothing, in either; for each of the 22 aspects,
+/// on a landscape frame and a portrait one; in a window tall enough for the whole list.
+#[test]
+fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
+    let crop_bench = |set: &[(&str, f32)]| {
+        let tall = egui::vec2(SIZE.x, 800.0);
+        crop_bench_of(photo_at(OPEN_PHOTO), set, &Settings::default(), tall)
+    };
+    let mut harness = crop_bench(&AT_3_2);
+    open_crop_list(&mut harness);
+    let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+    let options: Vec<String> = (menu.query_all_by_role(Role::MenuItemRadio).skip(2))
+        .map(|line| line.accesskit_node().label().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(options.len(), 22);
+    for (frame, set) in [("landscape", AT_3_2), ("portrait", PORTRAIT)] {
+        for option in &options {
+            let mut panel = crop_bench(&set);
+            choose_aspect(&mut panel, option);
+            let mut well = crop_bench(&set);
+            open_crop_list(&mut well);
+            choose_in_list(&mut well, option);
+            let sent = panel.state_mut().take_commands();
+            assert_eq!(well.state_mut().take_commands(), sent, "{frame} {option}");
+            assert_eq!(remembered(&well), remembered(&panel), "{frame} {option}");
+            assert!(
+                sent.len() <= 1,
+                "{frame} {option}: one change, one history step: {sent:?}"
+            );
+        }
+    }
+    // A new crop, off at -1:-1, writes the remembered terms first as the row does.
+    let mut panel = crop_bench(&AT_3_2);
+    report_new(&mut panel);
+    choose_aspect(&mut panel, "Square");
+    let mut well = crop_bench(&AT_3_2);
+    report_new(&mut well);
+    open_crop_list(&mut well);
+    choose_in_list(&mut well, "Square");
+    let sent = panel.state_mut().take_commands();
+    assert!(!sent.is_empty());
+    assert_eq!(well.state_mut().take_commands(), sent);
+    assert_eq!(remembered(&well), remembered(&panel));
+}
+
+/// A new crop, off at -1:-1, checks the aspect remembered and its frame's way up, Freehand
+/// where the last aspect is Freehand, as the Aspect row and the flip's button show them; and
+/// its other way up sends what X sends there.
+#[test]
+fn a_new_crop_s_list_checks_the_remembered_aspect() {
+    let remember = |harness: &mut Harness<'static, Bench>, terms: [f32; 2]| {
+        let ids = ["aspect_first_term", "aspect_second_term"];
+        for (term, value) in ids.into_iter().zip(terms) {
+            let value = ControlValue::Number(value);
+            (harness.state_mut().shell.tool_settings).set(CROP, term, value);
+        }
+    };
+    let cases: [([f32; 2], &[&str]); 2] = [
+        ([3.0, 2.0], &["Landscape orientation", "3:2, 35mm"]),
+        // The whole frame's way up stays checked, disabled, as the flip's button shows it.
+        ([0.0, 0.0], &["Landscape orientation", "Freehand"]),
+    ];
+    for (terms, expected) in cases {
+        let mut harness = crop_bench(&AT_3_2);
+        remember(&mut harness, terms);
+        report_new(&mut harness);
+        open_crop_list(&mut harness);
+        let menu = harness.get_by_role_and_label(Role::Menu, CROP_LIST);
+        let checked: Vec<String> = (menu.query_all_by_role(Role::MenuItemRadio))
+            .filter(|line| line.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+            .map(|line| line.accesskit_node().label().unwrap_or_default().to_owned())
+            .collect();
+        assert_eq!(checked, expected, "{terms:?}");
+        assert_eq!(
+            aspect_shown(&harness).as_deref(),
+            expected.last().copied(),
+            "{terms:?}"
+        );
+    }
+    let mut x = crop_bench(&AT_3_2);
+    remember(&mut x, [3.0, 2.0]);
+    report_new(&mut x);
+    x.state_mut().forget_sent();
+    press_in_frame(&mut x, Modifiers::NONE, Key::X);
+    x.run();
+    let flipped = x.state_mut().take_commands();
+    assert_eq!(flipped.len(), 1);
+    let mut well = crop_bench(&AT_3_2);
+    remember(&mut well, [3.0, 2.0]);
+    report_new(&mut well);
+    well.state_mut().forget_sent();
+    open_crop_list(&mut well);
+    choose_in_list(&mut well, "Portrait orientation");
+    assert_eq!(well.state_mut().take_commands(), flipped);
+}
+
+/// The other way up chosen in the well is X's change; the one checked sends nothing; and
+/// choosing either chooses no cursor.
+#[test]
+fn the_way_up_chosen_in_the_well_is_x_s_change() {
+    let mut x = crop_bench(&AT_3_2);
+    press_in_frame(&mut x, Modifiers::NONE, Key::X);
+    x.run();
+    let flipped = x.state_mut().take_commands();
+    assert_eq!(flipped.len(), 1);
+    let mut harness = crop_bench(&AT_3_2);
+    open_crop_list(&mut harness);
+    choose_in_list(&mut harness, "Landscape orientation");
+    assert_eq!(harness.state().commands(), []);
+    open_crop_list(&mut harness);
+    choose_in_list(&mut harness, "Portrait orientation");
+    assert_eq!(harness.state_mut().take_commands(), flipped);
+    let mode = &harness.state().shell.cursors.mode;
+    assert_eq!(mode.chosen(), cursors::Cursor::SELECT);
+    // The same from a portrait frame, to landscape.
+    let mut x = crop_bench(&PORTRAIT);
+    press_in_frame(&mut x, Modifiers::NONE, Key::X);
+    x.run();
+    let flipped = x.state_mut().take_commands();
+    assert_eq!(flipped.len(), 1);
+    let mut harness = crop_bench(&PORTRAIT);
+    open_crop_list(&mut harness);
+    choose_in_list(&mut harness, "Landscape orientation");
+    assert_eq!(harness.state_mut().take_commands(), flipped);
+}
+
+/// A disabled item writes nothing: the ways up in Freehand, with the reason; and every line
+/// while the photo is open for viewing only, with its notice.
+#[test]
+fn a_disabled_item_writes_nothing_and_says_why() {
+    let mut harness = crop_bench(&FREEHAND);
+    open_crop_list(&mut harness);
+    for name in ["Landscape orientation", "Portrait orientation"] {
+        assert!(list_line(&harness, name).2, "{name}");
+        choose_in_list(&mut harness, name);
+        open_crop_list(&mut harness);
+    }
+    assert_eq!(harness.state().commands(), []);
+    // The aspects stay chosen from Freehand: the list takes them.
+    assert!(!list_line(&harness, "Square").2);
+    harness
+        .get_by_role_and_label(Role::MenuItemRadio, "Portrait orientation")
+        .hover();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("Freehand has no orientation")
+            .is_some()
+    );
+
+    let viewing = viewed_only(photo_at(OPEN_PHOTO));
+    let mut harness = crop_bench_of(viewing, &AT_3_2, &Settings::default(), SIZE);
+    open_crop_list(&mut harness);
+    for name in [
+        "Landscape orientation",
+        "Portrait orientation",
+        "Square",
+        "16:9, HDTV",
+    ] {
+        assert!(list_line(&harness, name).2, "{name}");
+        choose_in_list(&mut harness, name);
+        open_crop_list(&mut harness);
+    }
+    assert_eq!(harness.state().commands(), []);
+}
+
+/// The Crop group's list photographed open, in the dark and light themes.
+#[test]
+fn the_crop_group_s_list_is_photographed() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (theme, name) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
+        let settings = Settings {
+            theme,
+            ..Settings::default()
+        };
+        // Tall enough for the whole list.
+        let size = egui::vec2(1200.0, 760.0);
+        let mut harness = crop_bench_of(photo_at(OPEN_PHOTO), &AT_3_2, &settings, size);
+        open_crop_list(&mut harness);
+        harness.snapshot(format!("crop-group-list-{name}"));
+        results.extend_harness(&mut harness);
+    }
 }

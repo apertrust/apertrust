@@ -1944,6 +1944,9 @@ tool-crop-action-flip-full = Crop orientation
 tool-crop-action-flip-promise = Flip crop orientation between horizontal and vertical.
 tool-crop-action-flip-first = Landscape: click for portrait (X)
 tool-crop-action-flip-second = Portrait: click for landscape (X)
+tool-crop-action-flip-first-name = Landscape orientation
+tool-crop-action-flip-second-name = Portrait orientation
+tool-crop-action-flip-unavailable = Freehand has no orientation: choose an aspect first
 tool-crop-size = Size
 # A Crop step in the History tab, after the tool's name: the window's width and height in pixels.
 tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }

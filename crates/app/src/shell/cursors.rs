@@ -21,6 +21,7 @@
 
 use std::path::PathBuf;
 
+use apertrust_engine::session::ToolState;
 use apertrust_ui::{Translator, translator};
 use eframe::egui;
 
@@ -45,6 +46,9 @@ pub(crate) struct CursorsView {
     /// The pickers their tools refuse on the values shown, with why, kept up to date as
     /// `pick_why` is ([`cursors::Context::refused`]).
     pub(crate) pick_refused: Vec<(&'static str, &'static str, String)>,
+    /// The states of the tools that declare items for a group's list, as their panels show
+    /// them, kept up to date as `pick_why` is (decision 161).
+    pub(crate) item_states: Vec<ToolState>,
 }
 
 impl Default for CursorsView {
@@ -56,6 +60,7 @@ impl Default for CursorsView {
             pick_photo: None,
             pick_hidden: None,
             pick_refused: Vec::new(),
+            item_states: Vec::new(),
         }
     }
 }
@@ -119,6 +124,7 @@ impl Shell {
             &self.keymap,
             ctx.os(),
             photo,
+            &self.cursors.item_states,
         )
     }
 }

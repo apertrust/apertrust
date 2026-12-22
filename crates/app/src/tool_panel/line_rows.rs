@@ -189,7 +189,7 @@ pub fn action_writes(
 
 /// An end item's promise followed by why it is drawn disabled: what it runs comes in a
 /// later version (decision 107).
-pub(super) fn later(words: &apertrust_ui::Translator, promise: &str) -> String {
+pub(crate) fn later(words: &apertrust_ui::Translator, promise: &str) -> String {
     let mut args = apertrust_ui::i18n::Args::new();
     args.set("promise", promise);
     words.text_with("end-item-later", Some(&args))
