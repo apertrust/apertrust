@@ -128,11 +128,15 @@ fn declared(id: &str) -> Option<bool> {
 impl View {
     /// The view as `store` holds it.
     pub fn read(store: &Store) -> View {
-        View {
+        // Normalised, as a file edited by hand may list the ids in another order, which
+        // would leave a view that shows as the defaults unequal to them.
+        let mut view = View {
             shown: store.get(&METADATA_SHOWN),
             hidden: store.get(&METADATA_HIDDEN),
             open: store.get(&METADATA_OPEN),
-        }
+        };
+        view.normalise();
+        view
     }
 
     /// Sets in `store` what differs from the view as it holds it.
