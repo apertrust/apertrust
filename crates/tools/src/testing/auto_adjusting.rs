@@ -27,7 +27,9 @@ use crate::definition::{
     Slider, Space, Tab, ToolDefinition, Unit,
 };
 use crate::pick::{PickKeys, Picked, Reading};
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, NoReading, Owned, ProcessingTool, Reason, Setting, ToolValues,
+};
 
 /// A tool on by default whose auto adjust picks, as Exposure's does: `brightness`, in EV,
 /// added to the photo's default exposure as [`Sample`]'s is (`exposure.exposure`), and
@@ -134,7 +136,7 @@ impl ProcessingTool for Lifting {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, Option<&ReadoutValue>)],
+        _: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
         match values.number("brightness") > 2.0 {
             true => Err(Reason(LIFTING_BRIGHT)),

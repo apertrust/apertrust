@@ -914,12 +914,14 @@ fn every_event() -> Vec<Event> {
                     value: -7.5,
                 }],
             })),
+            too_large: false,
         }),
         Event::Readout(ReadoutReading {
             tool: "tone_equalizer".to_owned(),
             readout: "mask_histogram".to_owned(),
             through: 10,
             value: None,
+            too_large: false,
         }),
         Event::Scopes(Reading {
             through: 9,

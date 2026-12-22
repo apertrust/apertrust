@@ -53,8 +53,8 @@
 //!   `light_from_photo` over `temperature`'s readout `chroma_grid`, the light the
 //!   estimator finds along the daylight locus ([`light_estimate`]) written as its
 //!   Temperature and Tint sliders write it, Light following as Custom; not ready where the
-//!   reading holds no grey, without a colour matrix and on a monochrome raw
-//!   ([`ProcessingTool::auto_adjust_ready`]). It excludes Colour calibration's, which sets
+//!   reading holds no grey or cannot come as the mosaic is too large for the graphics card,
+//!   without a colour matrix and on a monochrome raw ([`ProcessingTool::auto_adjust_ready`]). It excludes Colour calibration's, which sets
 //!   the light too, and in the handed-over state, where the compute is unavailable, it
 //!   hands the light back with its own writes: Colour calibration's Light set to From
 //!   White balance through that tool's own control. The picker is not read.
@@ -104,8 +104,8 @@ use crate::definition::{
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, PublishedValues, Reason,
-    Setting, ToolValues,
+    Base, ControlValue, Controls, Listed, Moment, NoReading, Owned, ProcessingTool,
+    PublishedValues, Reason, Setting, ToolValues,
 };
 use camera_presets::OPTIONS;
 
@@ -170,9 +170,11 @@ pub const LIGHT_FROM_PHOTO: &str = "light_from_photo";
 pub const CHROMA_GRID: &str = "chroma_grid";
 
 /// Why its auto adjust is not ready ([`ProcessingTool::auto_adjust_ready`]): the reading
-/// holds no grey to trust; and, in the words of the rows they disable, no colour matrix
-/// and a monochrome sensor.
+/// holds no grey to trust; it cannot come, the photo's mosaic larger than one storage
+/// binding of the graphics card; and, in the words of the rows they disable, no colour
+/// matrix and a monochrome sensor.
 pub const AUTO_ADJUST_NO_NEUTRAL: &str = "tool-white_balance-auto_adjust-no_neutral";
+pub const AUTO_ADJUST_TOO_LARGE: &str = "tool-white_balance-auto_adjust-too_large";
 const AUTO_ADJUST_NO_MATRIX: &str = "tool-white_balance-unavailable-no_matrix";
 const AUTO_ADJUST_MONOCHROME: &str = "tool-white_balance-unavailable-monochrome";
 
@@ -822,16 +824,22 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// The rule both tools' auto adjust share (`light_from_photo_ready`), the no-grey
-    /// reason [`AUTO_ADJUST_NO_NEUTRAL`]. A reading that cannot come is no reason: its run
-    /// turns the tool on, which plans `temperature`, so it comes then.
+    /// reason [`AUTO_ADJUST_NO_NEUTRAL`], and [`AUTO_ADJUST_TOO_LARGE`] where the reading
+    /// cannot come as the mosaic is over one binding. One that cannot come as `temperature`
+    /// is not planned is no reason: its run turns the tool on, which plans it, so it comes
+    /// then.
     fn auto_adjust_ready(
         &self,
         _: &Controls,
         image: &ImageContext,
         _: &[(&str, ControlValue)],
-        readings: &[(&str, Option<&ReadoutValue>)],
+        readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
-        light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL, None)
+        let no_reading = |why| match why {
+            NoReading::NotPlanned => None,
+            NoReading::TooLarge => Some(AUTO_ADJUST_TOO_LARGE),
+        };
+        light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL, no_reading)
     }
 
     /// Temperature and tint of the coefficients through the camera's matrix, darktable's
@@ -912,15 +920,15 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
 /// white balance, nor without the camera's colour matrix, whose locus the estimator
 /// searches, each in the words of White balance's rows they disable; nor where
 /// `readings`' `chroma_grid` cannot come, as while `temperature` is not planned or its
-/// input is over one binding, `no_reading` the tool's words for it where its run cannot
-/// make it come; nor where it holds no grey to trust, `no_neutral` the tool's words for it.
-/// Ready before the reading has come: the run reads it, and writes nothing where it holds
-/// no grey.
+/// input is over one binding, `no_reading` the tool's words for why where its run cannot
+/// make it come, none where it can; nor where it holds no grey to trust, `no_neutral` the
+/// tool's words for it. Ready before the reading has come: the run reads it, and writes
+/// nothing where it holds no grey.
 pub(crate) fn light_from_photo_ready(
     image: &ImageContext,
-    readings: &[(&str, Option<&ReadoutValue>)],
+    readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     no_neutral: &'static str,
-    no_reading: Option<&'static str>,
+    no_reading: impl Fn(NoReading) -> Option<&'static str>,
 ) -> Result<(), Reason> {
     if monochrome(image) {
         return Err(Reason(AUTO_ADJUST_MONOCHROME));
@@ -929,11 +937,13 @@ pub(crate) fn light_from_photo_ready(
         return Err(Reason(AUTO_ADJUST_NO_MATRIX));
     }
     let reading = readings.iter().find(|(id, _)| *id == CHROMA_GRID);
-    if let (Some((_, None)), Some(no_reading)) = (reading, no_reading) {
+    if let Some(&(_, Err(why))) = reading
+        && let Some(no_reading) = no_reading(why)
+    {
         return Err(Reason(no_reading));
     }
     let come: Vec<_> = (reading.into_iter())
-        .filter_map(|&(id, value)| Some((id, value?)))
+        .filter_map(|&(id, value)| Some((id, value.ok()?)))
         .collect();
     match estimated(&come, image) {
         Some(LightEstimate::NoEstimate) => Err(Reason(no_neutral)),

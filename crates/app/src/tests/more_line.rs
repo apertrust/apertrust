@@ -285,6 +285,7 @@ fn overflowing() -> Event {
                 .map(|(share, value)| Percentile { share, value })
                 .to_vec(),
         })),
+        too_large: false,
     })
 }
 

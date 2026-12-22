@@ -266,7 +266,7 @@ impl Engine {
                     let value = self
                         .readouts
                         .current(definition.tool.id, declared, pipeline)?;
-                    Some((declared.id, Some(value)))
+                    Some((declared.id, Ok(value)))
                 })
             })
             .collect();

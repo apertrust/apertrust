@@ -756,9 +756,9 @@ pub trait ProcessingTool: Send + Sync {
     /// decision 143), with its controls holding `values`, every control, the edit's over
     /// the defaults, on the photo `image`, its pickers' settings as the client keeps them,
     /// `settings`, and `readings`, the reading of each of its readouts it has, by id, none
-    /// for one not yet read, `None` for one the session said cannot come, its operation
-    /// not planned or its input over one binding (decision 156); where it cannot, why, as
-    /// Exposure's in Automatic mode and White balance's where its reading holds no grey. Pure, as
+    /// for one not yet read, and for one the session said cannot come why not
+    /// ([`NoReading`], decision 156); where it cannot, why, as Exposure's in Automatic mode
+    /// and White balance's where its reading holds no grey. Pure, as
     /// [`Self::bind`] is: a client draws the wand disabled with the reason's words as its
     /// tooltip, and the session skips the tool in `Command::AutoAdjust`. An auto adjust
     /// that picks is also not ready where its picker is not ([`Self::picker_ready`]).
@@ -768,7 +768,7 @@ pub trait ProcessingTool: Send + Sync {
         _values: &Controls,
         _image: &ImageContext,
         _settings: &[(&str, ControlValue)],
-        _readings: &[(&str, Option<&ReadoutValue>)],
+        _readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Result<(), Reason> {
         Ok(())
     }
@@ -908,6 +908,17 @@ pub fn switched_from(mut values: ToolValues, rendered: bool) -> ToolValues {
 /// as Exposure's in Automatic mode, "Automatic mode already sets the exposure".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reason(pub &'static str);
+
+/// Why the session says a readout's reading cannot come, as a tool's auto adjust reads it
+/// ([`ProcessingTool::auto_adjust_ready`], decision 156).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoReading {
+    /// Its operation is not planned, as while its tool is off.
+    NotPlanned,
+    /// Its operation's input is larger than one storage binding of the graphics card,
+    /// which the readout's pass binds whole (decision 14), as a 61 MP mosaic on lavapipe.
+    TooLarge,
+}
 
 /// When darktable's panel updates its memory of a tool ([`ProcessingTool::remember`],
 /// decision 27).

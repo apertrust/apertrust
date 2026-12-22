@@ -1028,9 +1028,9 @@ fn the_light_is_estimated_once_per_reading() {
     assert_eq!(estimated(&readings, &image), once);
     let ready = light_from_photo_ready(
         &image,
-        &[(CHROMA_GRID, Some(&first))],
+        &[(CHROMA_GRID, Ok(&first))],
         AUTO_ADJUST_NO_NEUTRAL,
-        None,
+        |_| None,
     );
     assert_eq!(ready.is_ok(), once != Some(LightEstimate::NoEstimate));
     assert_eq!(made(), 1);

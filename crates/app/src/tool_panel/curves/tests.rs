@@ -688,6 +688,7 @@ fn mask_reading(percentiles: [f32; 2]) -> ReadoutReading {
                 .map(|(share, value)| Percentile { share, value })
                 .to_vec(),
         })),
+        too_large: false,
     }
 }
 
@@ -785,6 +786,7 @@ fn agx_s_strip_draws_the_photo_s_light_behind_its_curve() {
             pixels: 900,
             percentiles: Vec::new(),
         })),
+        too_large: false,
     });
     harness.run();
     let strip = harness.get_by_label(STRIP).rect();
@@ -812,6 +814,7 @@ fn sigmoid_s_strip_draws_the_photo_s_light_behind_its_curve() {
             pixels: 900,
             percentiles: Vec::new(),
         })),
+        too_large: false,
     };
     (harness.state_mut().readouts).receive(reading(dynamic_range::INPUT_HISTOGRAM));
     harness.run();

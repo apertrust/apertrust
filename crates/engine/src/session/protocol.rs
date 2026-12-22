@@ -35,7 +35,9 @@ use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 use apertrust_plugin::{Checkerboard, ImageContext, ReadoutValue, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
 use apertrust_tools::processing::dynamic_range::Method;
-use apertrust_tools::{ControlValue, LabelValue, Listed, Mark, Range, Setting, ToolValues};
+use apertrust_tools::{
+    ControlValue, LabelValue, Listed, Mark, NoReading, Range, Setting, ToolValues,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -1097,14 +1099,31 @@ pub struct ReadoutId {
 
 /// A readout's reading ([`Event::Readout`]): its value decoded by its operation, `None`
 /// while the tool's operation is neither planned nor hosted where it would run, as while
-/// the tool is off; `through` names the frame it was counted for, as [`Frame::through`]
-/// does.
+/// the tool is off, or where its input is too large to read (`too_large`); `through` names
+/// the frame it was counted for, as [`Frame::through`] does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadoutReading {
     pub tool: String,
     pub readout: String,
     pub through: u64,
     pub value: Option<ReadoutValue>,
+    /// Whether `value` is `None` because its operation, planned, has an input larger than
+    /// one storage binding of the GPU, which the readout's pass binds whole (decision 14),
+    /// as a 61 MP mosaic on lavapipe: no reading can come on this photo.
+    #[serde(default)]
+    pub too_large: bool,
+}
+
+impl ReadoutReading {
+    /// Its value, or why none can come, as a tool's auto adjust reads it
+    /// (`ProcessingTool::auto_adjust_ready`, decision 156).
+    pub fn reading(&self) -> Result<&ReadoutValue, NoReading> {
+        match (&self.value, self.too_large) {
+            (Some(value), _) => Ok(value),
+            (None, true) => Err(NoReading::TooLarge),
+            (None, false) => Err(NoReading::NotPlanned),
+        }
+    }
 }
 
 /// What an event is about (decision 59, `docs/engine.md`, Events): a fact, the whole

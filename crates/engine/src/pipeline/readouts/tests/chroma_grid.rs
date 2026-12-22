@@ -439,8 +439,9 @@ fn chroma_grid_s_key_is_left_by_white_balance() {
     );
 }
 
-/// A mosaic larger than the GPU binds at once has no readout: its pass would bind it
-/// whole. temperature still runs, in row strips.
+/// A mosaic larger than the GPU binds at once has no readout, and the plan says why
+/// (`PlannedOperation::readouts_too_large`): its pass would bind it whole. temperature
+/// still runs, in row strips.
 #[test]
 fn chroma_grid_reads_nothing_over_one_binding() {
     let gpu = gpu();
@@ -460,10 +461,10 @@ fn chroma_grid_reads_nothing_over_one_binding() {
         let op = (plan.operations.iter())
             .find(|op| op.id == "temperature")
             .expect("planned");
-        op.readouts.len()
+        (op.readouts.len(), op.readouts_too_large)
     };
-    assert_eq!(readouts(input.buffer_size()), 1);
-    assert_eq!(readouts(input.buffer_size() - 4), 0);
+    assert_eq!(readouts(input.buffer_size()), (1, false));
+    assert_eq!(readouts(input.buffer_size() - 4), (0, true));
 }
 
 /// The raw.pixls.us corpus, where `tools/fetch-raw-corpus.sh` puts it or under

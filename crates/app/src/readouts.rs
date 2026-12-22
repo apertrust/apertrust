@@ -40,7 +40,7 @@
 
 use apertrust_engine::session::{Command, ReadoutId, ReadoutReading, ToolState, Values};
 use apertrust_plugin::{Histogram, ReadoutValue};
-use apertrust_tools::{AutoAdjust, Controls, ProcessingTool, Row, Tab, Widget};
+use apertrust_tools::{AutoAdjust, Controls, NoReading, ProcessingTool, Row, Tab, Widget};
 use apertrust_ui::components::ShownAs;
 use eframe::egui;
 
@@ -130,20 +130,21 @@ impl Readouts {
     }
 
     /// Every reading of `tool`'s readouts that has come, by readout, as its auto adjust's
-    /// readiness reads them (`ProcessingTool::auto_adjust_ready`): its value, `None` where
-    /// the session said it cannot come, as while its operation is not planned; only of the
+    /// readiness reads them (`ProcessingTool::auto_adjust_ready`): its value, or why the
+    /// session said it cannot come, its operation not planned or its input too large to
+    /// read ([`ReadoutReading::reading`]); only of the
     /// readouts asked for now and not stale, since one not asked for (its section closed)
     /// is not kept current, and a stale reading would veto a wand a current one allows.
     /// The graphs' accessors, [`Readouts::histogram`] among them, still hand out a stale
     /// one, until the session sends the reading again.
-    pub fn of(&self, tool: &str) -> Vec<(&str, Option<&ReadoutValue>)> {
+    pub fn of(&self, tool: &str) -> Vec<(&str, Result<&ReadoutValue, NoReading>)> {
         (self.readings.iter())
             .filter(|reading| reading.tool == tool)
             .filter(|reading| {
                 let is = |id: &&ReadoutId| id.tool == reading.tool && id.readout == reading.readout;
                 self.asked.iter().any(|id| is(&id)) && !self.stale.iter().any(|id| is(&id))
             })
-            .map(|reading| (reading.readout.as_str(), reading.value.as_ref()))
+            .map(|reading| (reading.readout.as_str(), reading.reading()))
             .collect()
     }
 
@@ -408,6 +409,7 @@ mod tests {
             readout: "chroma_grid".to_owned(),
             through: 1,
             value: Some(ReadoutValue::Places(Vec::new())),
+            too_large: false,
         });
         assert_eq!(readouts.of("white_balance").len(), 1);
         readouts.ask(vec![
@@ -426,15 +428,13 @@ mod tests {
     #[test]
     fn a_reading_kept_before_its_section_closed_is_not_handed_out_when_it_opens_again() {
         let reading = |through| ReadoutReading {
-            tool: "tone_equalizer".to_owned(),
-            readout: "mask_histogram".to_owned(),
-            through,
             value: Some(ReadoutValue::Histogram(Histogram {
                 range: [-8.0, 0.0],
                 channels: vec![vec![0; 256]],
                 pixels: through,
                 percentiles: Vec::new(),
             })),
+            ..reading(through)
         };
         let drawn = |readouts: &Readouts| {
             (readouts.histogram("tone_equalizer", "mask_histogram")).map(|h| h.pixels)
@@ -481,8 +481,9 @@ mod tests {
             readout: CHROMA_GRID.to_owned(),
             through: 1,
             value: Some(value.clone()),
+            too_large: false,
         });
-        assert_eq!(readouts.of("white_balance"), [(CHROMA_GRID, Some(&value))]);
+        assert_eq!(readouts.of("white_balance"), [(CHROMA_GRID, Ok(&value))]);
         assert!(readouts.of("exposure").is_empty());
     }
 
@@ -502,15 +503,13 @@ mod tests {
             Some(Command::Readouts(Vec::new()))
         );
         let reading = |pixels| ReadoutReading {
-            tool: "tone_equalizer".to_owned(),
-            readout: "mask_histogram".to_owned(),
-            through: 1,
             value: Some(ReadoutValue::Histogram(Histogram {
                 range: [-8.0, 0.0],
                 channels: vec![vec![0; 256]],
                 pixels,
                 percentiles: Vec::new(),
             })),
+            ..reading(1)
         };
         readouts.receive(reading(1));
         readouts.receive(reading(2));
@@ -526,6 +525,7 @@ mod tests {
             readout: "mask_histogram".to_owned(),
             through,
             value: None,
+            too_large: false,
         }
     }
 

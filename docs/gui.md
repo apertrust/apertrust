@@ -7882,7 +7882,8 @@ Compact rows, from the wireframe's ModulePanel board, with darktable's sliders t
       - Dynamic range's with a method other than AgX, "Only AgX can fit itself to the photo";
       - White balance's and Colour calibration's where their reading holds no grey, "No neutral area found in the photo; pick one with the picker";
       - Colour calibration's with its adaptation None, "Choose a method other than None to set the light";
-      - Colour calibration's where its reading cannot come, as with White balance off, "No light measured: White balance is off, or the photo is too large for the graphics card".
+      - Colour calibration's where its reading cannot come, as with White balance off, "No light measured: White balance is off, or the photo is too large for the graphics card";
+      - White balance's where its reading cannot come as the photo's mosaic is larger than one storage binding of the graphics card, "No light measured: the photo is too large for the graphics card". With White balance off it stays enabled, since its run turns the tool on.
     - Its action is `tool-<tool>-auto_adjust`, with no default key, also the Photo menu's Auto Adjust ▸ item, planned ([Photo](#photo)). To screen readers it is a button named "Auto adjust" with its tool's name.
     - It is disabled too where its picker cannot start, as its picker button is, but for the reason a hand-back ends (`HandBack`): White balance's wand stays enabled while Colour calibration holds the light, its ◎ disabled, and hands the light back first.
     - Exposure's, White balance's, Colour calibration's and Dynamic range's are the built-in tools' ([tools/exposure.md](tools/exposure.md#auto-adjust), [tools/white-balance.md](tools/white-balance.md#auto-adjust), [tools/colour-calibration.md](tools/colour-calibration.md#auto-adjust), [tools/agx.md](tools/agx.md#auto-adjust)).

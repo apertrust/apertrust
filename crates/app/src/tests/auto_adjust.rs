@@ -205,6 +205,19 @@ const COLOUR_CALIBRATION_WAND: &str = "Auto adjust Colour calibration";
 /// The bench with Colour calibration shown on a raw with a colour matrix, its adaptation
 /// `method`.
 fn colour_calibration_bench(method: u32) -> Harness<'static, Bench> {
+    light_bench("colour_calibration", |values| {
+        set_in(
+            values,
+            "colour_calibration",
+            "method",
+            ControlValue::Choice(method),
+        );
+    })
+}
+
+/// The bench with `tool`, White balance or Colour calibration, shown on a raw with a
+/// colour matrix, its values as `edit` sets them.
+fn light_bench(tool: &'static str, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().open_folder_at("/photos", &["a.ARW"]);
     harness.run();
@@ -214,19 +227,56 @@ fn colour_calibration_bench(method: u32) -> Harness<'static, Bench> {
     };
     harness.state().queue(Event::Opened(photo));
     let mut values = photo_values(0.0, harness.state().record.count());
-    set_in(
-        &mut values,
-        "colour_calibration",
-        "method",
-        ControlValue::Choice(method),
-    );
+    edit(&mut values);
     harness.state().queue(Event::Values(values));
     harness.run();
     let ctx = harness.ctx.clone();
-    harness.state_mut().shell.reveal("colour_calibration", &ctx);
+    harness.state_mut().shell.reveal(tool, &ctx);
     harness.run();
     harness.state_mut().forget_sent();
     harness
+}
+
+/// White balance's wand, by its name.
+const WHITE_BALANCE_WAND: &str = "Auto adjust White balance";
+
+/// White balance's wand is disabled, with why, where the session says its `chroma_grid`
+/// reading cannot come as the photo's mosaic is larger than one storage binding of the
+/// graphics card (decision 156), a click sending nothing; and ready where it cannot come
+/// as White balance is off, since its run turns it on.
+#[test]
+fn white_balance_s_wand_is_disabled_on_a_photo_too_large_to_measure() {
+    use apertrust_engine::session::ReadoutReading;
+    use apertrust_tools::processing::white_balance::CHROMA_GRID;
+    const SETS: &str = "Set the white balance from the photo";
+    const TOO_LARGE: &str = "No light measured: the photo is too large for the graphics card";
+    let mut harness = light_bench("white_balance", |_| {});
+    let wand = |harness: &Harness<'_, Bench>| wand_named(harness, WHITE_BALANCE_WAND);
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    let absent = |too_large| {
+        Event::Readout(ReadoutReading {
+            tool: "white_balance".to_owned(),
+            readout: CHROMA_GRID.to_owned(),
+            through: 1,
+            value: None,
+            too_large,
+        })
+    };
+    // White balance off: its operation not planned.
+    harness.state().queue(absent(false));
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (SETS.into(), true));
+    // Its mosaic over one binding.
+    harness.state().queue(absent(true));
+    harness.run();
+    harness.run();
+    assert_eq!(wand(&harness), (TOO_LARGE.into(), false));
+    harness
+        .get_by_role_and_label(Role::Button, WHITE_BALANCE_WAND)
+        .click();
+    harness.run();
+    assert!(auto_adjusts(&mut harness).is_empty());
 }
 
 /// Colour calibration's wand follows its `chroma_grid` reading, which the app asks for
@@ -295,6 +345,7 @@ fn colour_calibration_s_wand_is_disabled_where_its_reading_cannot_come() {
         readout: CHROMA_GRID.to_owned(),
         through: 1,
         value: None,
+        too_large: false,
     });
     harness.state().queue(absent);
     harness.run();

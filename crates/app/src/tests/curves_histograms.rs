@@ -77,6 +77,7 @@ fn reading() -> Event {
             pixels: 4000,
             percentiles: Vec::new(),
         })),
+        too_large: false,
     })
 }
 
@@ -150,6 +151,7 @@ fn a_reading_of_none_draws_no_histogram() {
         readout: curves::HISTOGRAM.to_owned(),
         through: 2,
         value: None,
+        too_large: false,
     }));
     harness.run();
     harness.run();

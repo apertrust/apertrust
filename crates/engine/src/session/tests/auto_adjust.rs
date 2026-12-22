@@ -1094,6 +1094,64 @@ fn c9_colour_calibration_s_auto_adjust_with_white_balance_off_writes_nothing() {
     remove(&path);
 }
 
+/// A binding under [`lit`]'s mosaic, 244 × 182 photosites of 4 bytes, and over the
+/// fitted viewport's images.
+const UNDER_THE_MOSAIC: u64 = 128 << 10;
+
+/// The session tells a client that White balance's `chroma_grid` reading cannot come as
+/// the mosaic is larger than one binding (decision 14), apart from one that cannot come as
+/// `temperature` is not planned, White balance off: each told as it starts, and told again
+/// where the client asks again.
+#[test]
+fn a_reading_over_one_binding_is_told_too_large() {
+    use apertrust_tools::processing::white_balance::CHROMA_GRID;
+    let path = scratch("auto-adjust-wb-too-large").with_file_name("grey.ARW");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.engine.load = loading(lit);
+    driven.engine.limits.binding = UNDER_THE_MOSAIC;
+    let events = driven.run([
+        Command::Open(path.clone()),
+        Command::Resize {
+            width: 40,
+            height: 40,
+        },
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.settle();
+    let told = |events: &[Event]| -> Vec<(bool, bool)> {
+        (events.iter())
+            .filter_map(|event| {
+                let Event::Readout(reading) = event else {
+                    return None;
+                };
+                Some((reading.value.is_some(), reading.too_large))
+            })
+            .collect()
+    };
+    let asked = |on: bool| {
+        let readouts = on.then(|| ReadoutId {
+            tool: "white_balance".to_owned(),
+            readout: CHROMA_GRID.to_owned(),
+        });
+        Command::Readouts(readouts.into_iter().collect())
+    };
+    let white_balance = |on| Command::Enable {
+        tool: "white_balance".to_owned(),
+        on,
+    };
+    let events = driven.run([asked(true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(told(&events), [(false, true)], "{events:?}");
+    let events = driven.run([white_balance(false)]);
+    assert_eq!(told(&events), [(false, false)], "{events:?}");
+    let events = driven.run([white_balance(true)]);
+    assert_eq!(told(&events), [(false, true)], "{events:?}");
+    driven.run([asked(false)]);
+    let events = driven.run([asked(true)]);
+    assert_eq!(told(&events), [(false, true)], "{events:?}");
+    remove(&path);
+}
+
 /// C9: the light Colour calibration's auto adjust works out of a photo is the light As
 /// shot in camera takes from a camera that recorded the light the grey was lit by: on
 /// [`lit`]'s `grey-as-shot.ARW`, Light at As shot in camera and the auto adjust agree
