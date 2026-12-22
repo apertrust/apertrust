@@ -48,7 +48,7 @@ pub use chunks::{
     CHUNK_BOUND, Chunking, MOST_STRIPS, UNTIMED_MS_PER_MPIXEL, chunks, strip_rows, untimed_ms,
 };
 use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
-pub(crate) use chunks::{Chunks, InFlight, Parts};
+pub(crate) use chunks::{Chunks, InFlight, Parts, PassTimes};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
 #[cfg(test)]
