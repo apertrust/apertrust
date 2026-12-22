@@ -379,3 +379,35 @@ fn a_network_mount_that_does_not_answer_holds_back_no_volume() {
     #[cfg(target_os = "linux")]
     assert!(told[0].total > 0 && told[0].id.is_some());
 }
+
+/// The free space of a folder on a network mount that does not answer is unknown once the
+/// wait is past, never waited for longer; it is told once the share answers.
+#[test]
+fn a_network_mount_that_does_not_answer_gives_no_free_space() {
+    let share = TempDir::new().unwrap();
+    let mounts = vec![mount("nas", &share.path().to_string_lossy(), "nfs4", false)];
+    let inside = share.path().join("Apertrust");
+    let wait = Duration::from_millis(200);
+    crate::listing::stall::hold(share.path());
+    let (sent, answer) = mpsc::channel();
+    {
+        let (inside, mounts) = (inside.clone(), mounts.clone());
+        thread::spawn(move || sent.send(free_space_among(&inside, &mounts, wait)));
+    }
+    let told = answer.recv_timeout(Duration::from_secs(2));
+    crate::listing::stall::release(share.path());
+    assert_eq!(told, Ok(None));
+    // Released, the share answers, once the thread still asking it from before has ended.
+    let freed = Instant::now();
+    let told = loop {
+        let told = free_space_among(&inside, &mounts, Duration::from_secs(5));
+        if told.is_some() || freed.elapsed() > Duration::from_secs(5) {
+            break told;
+        }
+        thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(
+        told.map(|free| free.volume),
+        Some(name(&mounts[0], System::THIS))
+    );
+}
