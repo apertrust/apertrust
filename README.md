@@ -96,6 +96,7 @@ To install a package yourself, the commands below assume the download is in `~/D
   - **The installer:** choose More info, then Run anyway.
   - **The portable zip:** unblock it before extracting, or each program in it warns again: right-click › Properties › Unblock.
   - **Smart App Control,** where Windows 11 has it on, blocks unsigned apps with no Run anyway.
+  - **Updates:** once installed with the installer, the app updates itself. Check for Updates…, or the Toolbar's Update button, offers Update and Restart, which downloads the new installer, quits, runs it and opens the app again. An install for all users, which needs an administrator, offers the download page instead, as the portable zip does.
 - **Linux** has no warning to pass.
   - **The .deb,** on Debian, Ubuntu and their derivatives: `sudo apt install ~/Downloads/apertrust*-linux-amd64.deb` (`-linux-arm64.deb` on Arm).
   - **The .rpm,** on Fedora, RHEL 10 and openSUSE: `sudo dnf install ~/Downloads/apertrust*-linux-x86_64.rpm`, or `sudo zypper install --allow-unsigned-rpm ~/Downloads/apertrust*-linux-x86_64.rpm` (`-linux-aarch64.rpm` on Arm).
