@@ -925,6 +925,16 @@ pub(crate) fn crop_photo() -> ImageContext {
     image
 }
 
+/// Crop's frame as a portrait one: 2400 × 3200 on the 6000 × 4000 photo, at 3:2 turned.
+pub(crate) const CROP_PORTRAIT: [(&str, f32); 6] = [
+    ("aspect_first_term", -3.0),
+    ("aspect_second_term", 2.0),
+    ("left", 30.0),
+    ("right", 30.0),
+    ("top", 10.0),
+    ("bottom", 10.0),
+];
+
 /// Crop's state as the session reports it on [`crop_photo`]: on, its controls `set`, each
 /// kept, then its ranges, Aspect's option or Custom, the flip's availability and state and
 /// Size worked out for them on that photo.

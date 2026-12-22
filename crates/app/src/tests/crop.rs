@@ -26,6 +26,7 @@ use apertrust_tools::Typed;
 use apertrust_tools::processing::crop::{CROP, Crop, FLIP, RATIO_D, RATIO_N};
 
 use super::*;
+use crate::testing::tool_panel::CROP_PORTRAIT as PORTRAIT;
 
 /// Crop's Aspect ratio row, as screen readers name it.
 const ASPECT_ROW: &str = "Aspect ratio";
@@ -592,16 +593,6 @@ fn a_refusal_ends_as_the_next_photo_opens() {
 
 /// Crop's group in the cursors' well, as its chevron names its list.
 const CROP_LIST: &str = "Crop settings";
-
-/// Crop's frame as a portrait one: 2400 × 3200 on the 6000 × 4000 photo, at 3:2 turned.
-const PORTRAIT: [(&str, f32); 6] = [
-    ("aspect_first_term", -3.0),
-    ("aspect_second_term", 2.0),
-    ("left", 30.0),
-    ("right", 30.0),
-    ("top", 10.0),
-    ("bottom", 10.0),
-];
 
 /// Crop's frame in Freehand, 10 % from each edge.
 const FREEHAND: [(&str, f32); 6] = [

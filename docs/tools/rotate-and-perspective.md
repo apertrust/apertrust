@@ -271,7 +271,7 @@ J4 is how the tool matches darktable; the golden cases check the operation again
 
 ### On the photo
 
-From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own: Crop (C, built) in the well's Crop group, and in its Geometry group Straighten, then Vertical, Horizontal and Rectangle (decisions 104 and 107). Their buttons on the tool's rows are second doors to them. None of the four has a default key.
+From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own: Crop (C, built) in the well's Crop group, and in its Geometry group Straighten, then Vertical, Horizontal and Rectangle (decisions 104 and 107). Their buttons on the tool's rows are second doors to them. None of the four has a default key. The Geometry group's list also holds Orientation's four turns after its cursors (decision 161).
 
 **The marks** are the on-photo overlays' one language:
 

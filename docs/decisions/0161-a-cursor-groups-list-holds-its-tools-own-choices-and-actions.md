@@ -33,5 +33,5 @@ A person framing a photo wants those choices where the cursor is: Crop's aspect 
 ## Consequences
 
 - `CursorGroup::Crop` joins the well's order, the Toolbar's fold widths and the well's snapshots change, and `check_cursors` takes Crop or Geometry for an Adjust photo mode's cursor.
-- Crop declares its way up and Aspect for Crop, and Orientation its four actions for Geometry. The app draws and runs them in later changes.
+- Crop declares its way up and Aspect for Crop, and Orientation its four actions for Geometry. The app draws and runs them from those declarations.
 - [0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md) says a group's list may hold such items; [cursors.md](../cursors.md) describes the API.
