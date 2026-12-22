@@ -2453,3 +2453,21 @@ fn a_summary_asked_for_after_the_batch_ended_drops_its_value() {
     let title = harness.get_by_label("Title").accesskit_node();
     assert_eq!(title.placeholder(), Some("Different"));
 }
+
+/// A `metadata.open` an edited file lists in another order is the defaults' view all the same,
+/// so Default settings stays checked.
+#[test]
+fn a_reordered_open_list_reads_as_the_defaults() {
+    use apertrust_base::settings::Store;
+    use apertrust_tools::settings::registry::{ALL, METADATA_OPEN};
+    let defaults = View::default();
+    let mut store = Store::nowhere(ALL);
+    let mut reversed = defaults.open.clone();
+    reversed.reverse();
+    assert_ne!(
+        reversed, defaults.open,
+        "the defaults open more than one group"
+    );
+    store.set(&METADATA_OPEN, reversed);
+    assert_eq!(View::read(&store), defaults);
+}
