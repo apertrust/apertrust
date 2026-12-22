@@ -24,7 +24,7 @@ The pseudo-locale (`en-XA`) has no folder: it is English, accented, 40% longer a
 
 ## Menu words
 
-An English menu item is in title case; the rest of the interface is in sentence case (`docs/gui.md`, The menu bar, Translation). A menu reads an action's `.menu` attribute first, then its message, so `en-GB` writes `.menu` only where the message differs: `action-copy-edit = Copy edit` with `.menu = Copy Edit`. A message only a menu shows is written in title case itself.
+An English menu item and a tool's title are in title case; the rest of the interface is in sentence case (`docs/gui.md`, The menu bar, Translation). A menu reads an action's `.menu` attribute first, then its message, so `en-GB` writes `.menu` only where the message differs: `action-copy-edit = Copy edit` with `.menu = Copy Edit`. A message only a menu shows is written in title case itself.
 
 - `en-US` writes `.menu` again with each message it overrides, since its message hides en-GB's attributes.
 - `uk` and `pl` write none, and their menus show their own messages in the sentence case their menus have; a menu never takes en-GB's `.menu`. A language that wants its own menu wording writes `.menu` in its own file.

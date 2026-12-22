@@ -22,6 +22,7 @@ How a tool is defined, named and bound to its operations. The design is in [docs
 Ids follow the interface's English words (decision 136).
 
 - A tool's, control's and option's id, and everything built from it (`--set TOOL.CONTROL`, `.apxmp`'s names, `tool-<tool>-…` action ids, Fluent message ids), is its English label in snake_case, British spelling.
+- A tool's title is a name, written in title case in English (Colour Calibration, Rotate and Perspective) and in sentence case in Ukrainian and Polish; its id is as before, and everything else the tool shows stays in sentence case, a tool's name inside it written as the title is (decision 162).
 - Until the first release a label change renames its id in the same change, with no migration; from it, a rename is a tool version with its migration.
 - Operations and their parameters keep darktable's names (`--param OP.PARAM`, `crates/op/<id>`).
 - Every tool's ids follow its labels, AgX's under the tool `dynamic_range` and the prefix `agx_` of its method (decision 142).
