@@ -749,7 +749,11 @@ impl Rated {
     fn of(cx: &Context<'_>) -> Rated {
         let mirror = cx.mirror();
         let open = mirror.rateable();
-        let shown = mirror.rating.as_ref().map(|state| state.rating);
+        // The told rating is the active photo's only; the previous photo's, until the
+        // session tells the new one's, would show as its stars.
+        let shown = (mirror.rating.as_ref())
+            .filter(|state| active_photo(mirror).is_some_and(|photo| photo.path == state.photo))
+            .map(|state| state.rating);
         let mut ratings: Vec<(Rating, usize)> = Vec::new();
         let mut photos = 0;
         let mut count = |rating: Rating| match ratings.iter_mut().find(|(kept, _)| *kept == rating)
