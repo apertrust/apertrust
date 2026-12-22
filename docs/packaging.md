@@ -324,7 +324,7 @@ One binary goes into several packages, so the app cannot know at compile time wh
 | snap | `snap` | `share/<name>/package-kind` of the snap |
 | Android APK | `apk` | the asset `package-kind` |
 
-`<name>` is the executable's own, `apertrust` or `apertrust-nightly`. On Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind, and such an install never checks for updates. The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet. A store's kind, if there is one, is written where that build is made.
+`<name>` is the executable's own, `apertrust` or `apertrust-nightly`. On Linux the file is where `../share/<name>` of the executable's folder is. A word the app does not know, or no file, as in a `cargo run` build, is no kind. Such an install still offers Check for Updates…, which answers that it cannot tell which version to look for, and its automatic check finds nothing; an Android app with no kind offers no check (`package::offers_update_check`). The architecture is not written: the app knows its own at compile time. The Android app reads its kind from its assets, which nothing does yet. A store's kind, if there is one, is written where that build is made.
 
 ### Opening a raw from the system
 
