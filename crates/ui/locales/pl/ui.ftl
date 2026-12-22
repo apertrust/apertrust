@@ -2858,6 +2858,7 @@ import-problem-too-deep = zmienne zagnieżdżono głębiej niż { $depth } pozio
 import-problem-outside-folder = „{ $subfolder }” wychodzi poza folder.
 import-problem-not-absolute = to nie jest pełna ścieżka.
 import-problem-not-connected = dysk nie jest podłączony.
+import-problem-not-answering = nie można dotrzeć do „{ $folder }”: nie odpowiada.
 import-problem-not-a-folder = w miejscu „{ $folder }” jest plik.
 import-problem-read-only = „{ $folder }” jest tylko do odczytu.
 import-problem-unreadable = nie można zapisać w „{ $folder }”: { $why }.

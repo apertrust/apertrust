@@ -2854,6 +2854,7 @@ import-problem-too-deep = змінні вкладено глибше ніж на
 import-problem-outside-folder = «{ $subfolder }» веде за межі теки.
 import-problem-not-absolute = це не повний шлях.
 import-problem-not-connected = диск не під’єднано.
+import-problem-not-answering = не вдається дістатися до «{ $folder }»: не відповідає.
 import-problem-not-a-folder = на місці «{ $folder }» файл.
 import-problem-read-only = «{ $folder }» лише для читання.
 import-problem-unreadable = не вдається записати в «{ $folder }»: { $why }.

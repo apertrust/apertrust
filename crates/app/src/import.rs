@@ -1093,6 +1093,7 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
             match why {
                 Unwritable::NotAbsolute => "import-problem-not-absolute",
                 Unwritable::NotConnected => "import-problem-not-connected",
+                Unwritable::NotAnswering => "import-problem-not-answering",
                 Unwritable::NotAFolder => "import-problem-not-a-folder",
                 Unwritable::ReadOnly => "import-problem-read-only",
                 Unwritable::Unreadable(kind) => {

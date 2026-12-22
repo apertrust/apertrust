@@ -39,7 +39,7 @@
 //! started again; another call's work still running for less, merely slow so far, holds
 //! no call back, so a read in progress never leaves another caller without the volumes.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc;
@@ -355,9 +355,9 @@ fn asked(mount: Mount) -> Mount {
     mount
 }
 
-/// The work [`bounded`] has running, each by its mount point and when it began: a share
-/// that does not answer holds one thread once it is past the wait, however often it is
-/// asked.
+/// The work [`bounded`] has running, each by its mount point, or the key it is asked by,
+/// and when it began: a share that does not answer holds one thread once it is past the
+/// wait, however often it is asked.
 static RUNNING: Mutex<Vec<(PathBuf, Instant)>> = Mutex::new(Vec::new());
 
 /// Whether `running` holds work for `point` that has run `wait` or longer, so is taken for
@@ -562,6 +562,43 @@ fn free_space_among(path: &Path, mounts: &[Mount], wait: Duration) -> Option<Fre
         available: mount.available,
         total: mount.total,
     })
+}
+
+/// The file systems of network mounts beside [`NETWORK`] that a destination's ask takes
+/// for one ([`ask_folder`]): macOS's SMB, AFP and WebDAV shares, which block as NFS does
+/// where their server does not answer. Only the destination's ask reads them; the volumes'
+/// read and free space keep to [`NETWORK`].
+const DESTINATION_NETWORK: &[&str] = &["smbfs", "afpfs", "webdav"];
+
+/// What `work` answers of `folder`, a destination, among `mounts`, the system's
+/// ([`mounts`]) or `None` where they could not be read in time. Where `folder` lies on a
+/// mount known to be local, one found among `mounts` ([`volume_for`]) whose file system is
+/// no network one ([`NETWORK`], [`DESTINATION_NETWORK`]), it is asked here and now, however
+/// long it takes, as a disk waking from sleep does. Anywhere else, on a network mount, on
+/// no mount found, as a Windows share the system may not list, or with the mounts unknown,
+/// it is asked as a network mount's space is: on a thread of its own (`bounded`) and
+/// waited for `NETWORK_WAIT` at most, `None` where it does not answer in time or an earlier
+/// ask has run past the wait without answering. Its key in [`RUNNING`] is `destination:`
+/// and the folder, a relative path, so never a mount point or the list's key.
+pub(crate) fn ask_folder<T: Send + 'static>(
+    folder: &Path,
+    mounts: Option<&[Mount]>,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let network = |mount: &Mount| {
+        is_network(mount) || DESTINATION_NETWORK.contains(&mount.file_system.as_str())
+    };
+    let local =
+        mounts.is_some_and(|mounts| volume_for(folder, mounts).is_some_and(|m| !network(m)));
+    if local {
+        return Some(work());
+    }
+    let mut key = OsString::from("destination:");
+    key.push(folder);
+    let work: Work<T> = Box::new(work);
+    bounded(vec![(PathBuf::from(key), work)], NETWORK_WAIT)
+        .pop()
+        .flatten()
 }
 
 #[cfg(test)]

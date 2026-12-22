@@ -116,8 +116,35 @@ impl Setup {
     }
 
     /// The preview of `files` with `settings`, the card's mount point the card's folder,
-    /// `free` bytes free.
+    /// `free` bytes free, every folder on a local disk.
     fn preview(&self, files: &[PathBuf], settings: &ImportSettings, free: u64) -> ImportPreview {
+        self.preview_on(files, settings, free, Some("apfs"))
+    }
+
+    /// [`Setup::preview`] with the whole tree on one mount of `file_system`, or on no mount
+    /// the system lists for `None`.
+    fn preview_on(
+        &self,
+        files: &[PathBuf],
+        settings: &ImportSettings,
+        free: u64,
+        file_system: Option<&str>,
+    ) -> ImportPreview {
+        let mounts = || {
+            Some(
+                (file_system.iter())
+                    .map(|file_system| Mount {
+                        name: "volume".to_owned(),
+                        mount_point: self.root.path().to_owned(),
+                        file_system: (*file_system).to_owned(),
+                        removable: false,
+                        available: free,
+                        total: free.saturating_mul(2),
+                        id: None,
+                    })
+                    .collect(),
+            )
+        };
         let card = self.root.path().join("card");
         let mount = move |path: &Path| path.starts_with(&card).then(|| card.clone());
         let free_space = move |_: &Path| {
@@ -131,6 +158,7 @@ impl Setup {
             now: NOW,
             mount: &mount,
             free_space: &free_space,
+            mounts: &mounts,
         };
         let photos = ImportPhotos {
             folder: self.dcim(),
@@ -450,6 +478,168 @@ fn a_folder_under_a_read_only_folder_is_a_problem() {
     );
 }
 
+/// A preview made while the destination folder is held, as on a share that hangs or a
+/// disk waking from sleep: the preview, how long it took, and whether it came while the
+/// folder was held.
+type HeldPreview = (ImportPreview, Duration, bool);
+
+/// `count` previews of `files` with `settings`, the tree on a mount of `file_system` or on
+/// none listed ([`Setup::preview_on`]), each
+/// on a thread of its own, `pause` apart, while `held` is held for `hold`, then released;
+/// in the order they come.
+fn previews_while_held(
+    setup: &Setup,
+    (files, settings, file_system): (&[PathBuf], &ImportSettings, Option<&str>),
+    held: &Path,
+    (count, pause, hold): (u32, Duration, Duration),
+) -> Vec<HeldPreview> {
+    crate::listing::stall::hold(held);
+    let released = std::time::Instant::now() + hold;
+    thread::scope(|scope| {
+        let (sent, answer) = mpsc::channel();
+        for at in 0..count {
+            let sent = sent.clone();
+            scope.spawn(move || {
+                thread::sleep(pause * at);
+                let started = std::time::Instant::now();
+                let preview = setup.preview_on(files, settings, u64::MAX, file_system);
+                let _ = sent.send((preview, started.elapsed()));
+            });
+        }
+        let mut answers = Vec::new();
+        while answers.len() < count as usize {
+            let left = released.saturating_duration_since(std::time::Instant::now());
+            match answer.recv_timeout(left) {
+                Ok((preview, took)) => answers.push((preview, took, true)),
+                Err(_) => break,
+            }
+        }
+        crate::listing::stall::release(held);
+        while answers.len() < count as usize {
+            let (preview, took) = (answer.recv_timeout(Duration::from_secs(10)))
+                .expect("a preview never came once the folder was released");
+            answers.push((preview, took, false));
+        }
+        answers
+    })
+}
+
+/// A destination folder on a network mount that does not answer, held as on a share that
+/// hangs, is told as Folder's problem within the bound, nothing else worked out; a preview
+/// once it has hung past the bound is told so at once, the folder not asked again.
+#[test]
+fn a_destination_that_does_not_answer_is_a_problem_within_the_bound() {
+    let setup = Setup::new();
+    let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
+    let settings = setup.settings("$(IMPORT.NAME)");
+    let held = setup.apertrust().join("Wedding");
+    // The second starts once the first has hung past the bound, 2 s.
+    let answers = previews_while_held(
+        &setup,
+        (&files, &settings, Some("nfs")),
+        &held,
+        (2, Duration::from_millis(2500), Duration::from_secs(10)),
+    );
+    let problem = ImportProblem {
+        row: Row::Folder,
+        problem: Problem::Unwritable {
+            at: setup.apertrust(),
+            why: Unwritable::NotAnswering,
+        },
+        fix: Some(Fix::ChooseFolder),
+    };
+    for (preview, _, while_held) in &answers {
+        assert!(while_held, "the preview waited on the folder");
+        assert_eq!(preview.problems, std::slice::from_ref(&problem));
+        assert!(preview.photos.is_empty() && preview.folders.is_empty());
+    }
+    let at_once = answers[1].1;
+    assert!(at_once < Duration::from_secs(1), "{at_once:?}");
+}
+
+/// A destination on a macOS share's file system (`smbfs`), or on no mount the system lists,
+/// as a Windows share may be, is taken for one that may hang: held past the bound, it is
+/// told as Folder's problem within it.
+#[test]
+fn a_destination_on_smbfs_or_on_no_mount_found_is_bounded() {
+    for file_system in [Some("smbfs"), None] {
+        let setup = Setup::new();
+        let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
+        let settings = setup.settings("$(IMPORT.NAME)");
+        let held = setup.apertrust().join("Wedding");
+        let answers = previews_while_held(
+            &setup,
+            (&files, &settings, file_system),
+            &held,
+            (1, Duration::ZERO, Duration::from_secs(10)),
+        );
+        let [(preview, _, while_held)] = answers.as_slice() else {
+            panic!("{file_system:?}: {answers:?}");
+        };
+        assert!(
+            while_held,
+            "{file_system:?}: the preview waited on the folder"
+        );
+        assert!(
+            matches!(
+                preview.problems.as_slice(),
+                [ImportProblem {
+                    problem: Problem::Unwritable {
+                        why: Unwritable::NotAnswering,
+                        ..
+                    },
+                    ..
+                }]
+            ),
+            "{file_system:?}: {:?}",
+            preview.problems
+        );
+    }
+}
+
+/// A preview made while the one before is still asking its destination on a network
+/// mount, for less than the bound, asks it again beside it and is never told it does not
+/// answer: both come once the folder answers, with no problem.
+#[test]
+fn a_preview_while_the_one_before_still_asks_is_not_told_it_does_not_answer() {
+    let setup = Setup::new();
+    let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
+    let settings = setup.settings("$(IMPORT.NAME)");
+    let held = setup.apertrust().join("Wedding");
+    // Released after 600 ms, within the bound of both.
+    let answers = previews_while_held(
+        &setup,
+        (&files, &settings, Some("nfs")),
+        &held,
+        (2, Duration::from_millis(200), Duration::from_millis(600)),
+    );
+    for (preview, _, while_held) in &answers {
+        assert!(!while_held, "{:?}", preview.problems);
+        assert!(preview.problems.is_empty(), "{:?}", preview.problems);
+    }
+}
+
+/// A destination on a local disk that is slow to answer, held past the bound as a disk
+/// waking from sleep can be, is waited for and never told it does not answer.
+#[test]
+fn a_local_destination_slow_to_answer_is_waited_for() {
+    let setup = Setup::new();
+    let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
+    let settings = setup.settings("$(IMPORT.NAME)");
+    let held = setup.apertrust().join("Wedding");
+    let answers = previews_while_held(
+        &setup,
+        (&files, &settings, Some("apfs")),
+        &held,
+        (1, Duration::ZERO, Duration::from_millis(2500)),
+    );
+    let [(preview, _, while_held)] = answers.as_slice() else {
+        panic!("{answers:?}");
+    };
+    assert!(!while_held, "{:?}", preview.problems);
+    assert!(preview.problems.is_empty(), "{:?}", preview.problems);
+}
+
 /// A destination that is the source, lies inside it, or is elsewhere on the card the source
 /// is on.
 #[test]
@@ -546,6 +736,7 @@ fn photos_going_to_two_volumes_are_not_held_to_one_s_space() {
         now: NOW,
         mount: &|_: &Path| None,
         free_space: &free_space,
+        mounts: &|| Some(Vec::new()),
     };
     let photos = ImportPhotos {
         folder: setup.dcim(),

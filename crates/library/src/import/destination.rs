@@ -274,8 +274,12 @@ pub fn taken(
 
 /// The deepest folder of `path` that is there, `path` itself where it is: what the preview
 /// asks whether it can be written and where its free space is read, since nothing is made
-/// before a photo lands. `None` where not even a root is there, a disk not connected.
+/// before a photo lands. `None` where not even a root is there, a disk not connected. A
+/// blocking call that does not return where `path` is on a share that does not answer: the
+/// preview asks it first, within a bound unless on a local disk (`preview::answers`).
 pub fn deepest_existing(path: &Path) -> Option<&Path> {
+    #[cfg(test)]
+    crate::listing::stall::wait(path);
     path.ancestors()
         .find(|folder| !folder.as_os_str().is_empty() && folder.is_dir())
 }
