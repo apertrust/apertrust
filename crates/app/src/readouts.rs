@@ -129,20 +129,21 @@ impl Readouts {
         }
     }
 
-    /// Every reading of `tool`'s readouts that has come with a value, by readout, as its
-    /// auto adjust's readiness reads them (`ProcessingTool::auto_adjust_ready`): only of
-    /// the readouts asked for now and not stale, since one not asked for (its section
-    /// closed) is not kept current, and a stale reading would veto a wand a current one
-    /// allows. The graphs' accessors, [`Readouts::histogram`] among them, still hand out a
-    /// stale one, until the session sends the reading again.
-    pub fn of(&self, tool: &str) -> Vec<(&str, &ReadoutValue)> {
+    /// Every reading of `tool`'s readouts that has come, by readout, as its auto adjust's
+    /// readiness reads them (`ProcessingTool::auto_adjust_ready`): its value, `None` where
+    /// the session said it cannot come, as while its operation is not planned; only of the
+    /// readouts asked for now and not stale, since one not asked for (its section closed)
+    /// is not kept current, and a stale reading would veto a wand a current one allows.
+    /// The graphs' accessors, [`Readouts::histogram`] among them, still hand out a stale
+    /// one, until the session sends the reading again.
+    pub fn of(&self, tool: &str) -> Vec<(&str, Option<&ReadoutValue>)> {
         (self.readings.iter())
             .filter(|reading| reading.tool == tool)
             .filter(|reading| {
                 let is = |id: &&ReadoutId| id.tool == reading.tool && id.readout == reading.readout;
                 self.asked.iter().any(|id| is(&id)) && !self.stale.iter().any(|id| is(&id))
             })
-            .filter_map(|reading| Some((reading.readout.as_str(), reading.value.as_ref()?)))
+            .map(|reading| (reading.readout.as_str(), reading.value.as_ref()))
             .collect()
     }
 
@@ -481,7 +482,7 @@ mod tests {
             through: 1,
             value: Some(value.clone()),
         });
-        assert_eq!(readouts.of("white_balance"), [(CHROMA_GRID, &value)]);
+        assert_eq!(readouts.of("white_balance"), [(CHROMA_GRID, Some(&value))]);
         assert!(readouts.of("exposure").is_empty());
     }
 

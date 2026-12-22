@@ -1617,7 +1617,8 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
                 ..image.clone()
             };
             let case = format!("{t} K, tint {tint}, White balance {at}");
-            let ready = ColourCalibration.auto_adjust_ready(&values, &image, &[], &readings);
+            let come = [(CHROMA_GRID, Some(&reading))];
+            let ready = ColourCalibration.auto_adjust_ready(&values, &image, &[], &come);
             assert_eq!(ready, Ok(()), "{case}");
             let writes = ColourCalibration.apply(LIGHT_FROM_PHOTO, &readings, &values, &image);
             let writes = writes.expect(&case);
@@ -1661,19 +1662,24 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
 
 /// C10: Colour calibration's auto adjust writes nothing, and is not ready with its reason,
 /// on a reading with no grey or too few cells, without a colour matrix, on a monochrome
-/// raw and with no adaptation; it is ready before a reading and toward every Target.
+/// raw and with no adaptation; not ready with its own reason where the reading cannot
+/// come, as with White balance off, which its run does not turn on; it is ready before a
+/// reading and toward every Target.
 #[test]
 fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
     use apertrust_color::white_balance::Matrices;
     use apertrust_tools::Reason;
     use apertrust_tools::processing::colour_calibration::{
-        AUTO_ADJUST_NO_ADAPTATION, AUTO_ADJUST_NO_NEUTRAL,
+        AUTO_ADJUST_NO_ADAPTATION, AUTO_ADJUST_NO_NEUTRAL, AUTO_ADJUST_NO_READING,
     };
     use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO};
     let (image, matrix) = c10_photo();
     let values = ColourCalibration.defaults(&image);
     let ready = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
-        ColourCalibration.auto_adjust_ready(values, image, &[], readings)
+        let come: Vec<_> = (readings.iter())
+            .map(|&(id, value)| (id, Some(value)))
+            .collect();
+        ColourCalibration.auto_adjust_ready(values, image, &[], &come)
     };
     let apply = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
         ColourCalibration.apply(LIGHT_FROM_PHOTO, readings, values, image)
@@ -1692,6 +1698,12 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
     // Before a reading: ready, and nothing to write yet.
     assert_eq!(ready(&values, &image, &[]), Ok(()));
     assert_eq!(apply(&values, &image, &[]), None);
+    // A reading that cannot come: not ready, with why.
+    let absent = [(CHROMA_GRID, None)];
+    assert_eq!(
+        ColourCalibration.auto_adjust_ready(&values, &image, &[], &absent),
+        Err(Reason(AUTO_ADJUST_NO_READING))
+    );
     // Ready toward every Target, Reference with none set too: it reads none.
     let reading = c10_grey(&matrix, 5000.0, 1.0);
     let readings = [(CHROMA_GRID, &reading)];
@@ -1709,7 +1721,8 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
         &reference,
         &[target(2)],
     ] {
-        let ready = ColourCalibration.auto_adjust_ready(&values, &image, settings, &readings);
+        let come = [(CHROMA_GRID, Some(&reading))];
+        let ready = ColourCalibration.auto_adjust_ready(&values, &image, settings, &come);
         assert_eq!(ready, Ok(()), "{settings:?}");
     }
     // With no adaptation, which ignores the light.
@@ -1731,7 +1744,11 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
         assert_eq!(apply(&values, &image, &readings), None, "{why}");
     }
     let known = apertrust_ui::i18n::message_ids();
-    for reason in [AUTO_ADJUST_NO_NEUTRAL, AUTO_ADJUST_NO_ADAPTATION] {
+    for reason in [
+        AUTO_ADJUST_NO_NEUTRAL,
+        AUTO_ADJUST_NO_ADAPTATION,
+        AUTO_ADJUST_NO_READING,
+    ] {
         assert!(known.iter().any(|id| id == reason), "{reason}");
     }
 }

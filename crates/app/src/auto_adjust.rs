@@ -51,7 +51,7 @@ pub fn unready(
     values: &Controls,
     image: &ImageContext,
     settings: &[(&'static str, ControlValue)],
-    readings: &[(&str, &ReadoutValue)],
+    readings: &[(&str, Option<&ReadoutValue>)],
 ) -> Option<Option<&'static str>> {
     let asked = catch_unwind(AssertUnwindSafe(|| {
         tool.auto_adjust_ready(values, image, settings, readings)
@@ -176,7 +176,7 @@ pub fn runs(
     state: &ToolState,
     image: &ImageContext,
     settings: &ToolSettings,
-    readings: &[(&str, &ReadoutValue)],
+    readings: &[(&str, Option<&ReadoutValue>)],
 ) -> bool {
     let Some(auto_adjust) = tool.definition().auto_adjust else {
         return false;

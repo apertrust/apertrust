@@ -134,7 +134,7 @@ impl ProcessingTool for Lifting {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, &ReadoutValue)],
+        _: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
         match values.number("brightness") > 2.0 {
             true => Err(Reason(LIFTING_BRIGHT)),

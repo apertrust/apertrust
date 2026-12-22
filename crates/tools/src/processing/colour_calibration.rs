@@ -44,8 +44,9 @@
 //!   balance's reads, the light the estimator finds along the daylight locus
 //!   (`white_balance::estimated`) written as As shot in camera takes the camera's own
 //!   light, then Daylight, Black body or Custom as `_check_if_close_to_daylight` describes
-//!   it; not ready where the reading holds no grey, without a colour matrix, on a
-//!   monochrome raw and with no adaptation ([`ProcessingTool::auto_adjust_ready`]). It
+//!   it; not ready where the reading cannot come, as with White balance off, or holds no
+//!   grey, without a colour matrix, on a monochrome raw and with no adaptation
+//!   ([`ProcessingTool::auto_adjust_ready`]). It
 //!   excludes White balance's, which sets the light too; it takes the light, so White
 //!   balance is handed over with nothing more. The picker is not read.
 //! - **Mixer,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six
@@ -96,7 +97,9 @@ const CHANNEL_MIXER: &str = "channelmixerrgb";
 
 /// Why its auto adjust is not ready ([`ProcessingTool::auto_adjust_ready`]), beside the
 /// reasons it shares with White balance's (`white_balance::light_from_photo_ready`): the
-/// reading holds no grey to trust; the adaptation is none, which ignores the light.
+/// reading cannot come, White balance off or the mosaic over one binding; the reading
+/// holds no grey to trust; the adaptation is none, which ignores the light.
+pub const AUTO_ADJUST_NO_READING: &str = "tool-colour_calibration-auto_adjust-no_reading";
 pub const AUTO_ADJUST_NO_NEUTRAL: &str = "tool-colour_calibration-auto_adjust-no_neutral";
 pub const AUTO_ADJUST_NO_ADAPTATION: &str = "tool-colour_calibration-auto_adjust-no_adaptation";
 
@@ -1293,7 +1296,9 @@ impl ProcessingTool for ColourCalibration {
     }
 
     /// White balance's rule (`white_balance::light_from_photo_ready`), the no-grey reason
-    /// this tool's own; and not with no adaptation, which ignores the light, as darktable's
+    /// this tool's own, and its own where the reading cannot come
+    /// ([`AUTO_ADJUST_NO_READING`]): its run turns on no White balance, so it never comes;
+    /// and not with no adaptation, which ignores the light, as darktable's
     /// `_update_illuminants` hides it then ([`AUTO_ADJUST_NO_ADAPTATION`]). It reads no
     /// Target.
     fn auto_adjust_ready(
@@ -1301,9 +1306,10 @@ impl ProcessingTool for ColourCalibration {
         values: &Controls,
         image: &ImageContext,
         _: &[(&str, ControlValue)],
-        readings: &[(&str, &ReadoutValue)],
+        readings: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
-        white_balance::light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL)?;
+        let no_reading = Some(AUTO_ADJUST_NO_READING);
+        white_balance::light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL, no_reading)?;
         if adapts(values) {
             Ok(())
         } else {

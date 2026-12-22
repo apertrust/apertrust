@@ -116,14 +116,15 @@ pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOP
 }
 
 /// darktable `ILLUM_X_MAX`: the custom light's hue runs from 0° to 360°
-/// (`channelmixerrgb.c:76`).
+/// (`channelmixerrgb.c:77` at the commit decision 27 names).
 const ILLUM_X_MAX: f32 = 360.0;
 
 /// The custom light at the hue `degrees` as Colour calibration's Hue row paints it
-/// (`_update_xy_color`, `channelmixerrgb.c:3330-3368`): CIE LCh(uv) at L 100 and chroma 50
-/// to x and y (`dt_Lch_to_xyY`, [`from_hue_chroma`]), then its swatch's colour
-/// (`illuminant_xy_to_RGB`): linear Rec709 divided by its largest channel, a negative one
-/// taken to 0, which darktable hands its slider as they are, so encoded sRGB here.
+/// (`_update_xy_color`, `channelmixerrgb.c:3669-3706` at the commit decision 27 names):
+/// CIE LCh(uv) at L 100 and chroma 50 to x and y (`dt_Lch_to_xyY`, [`from_hue_chroma`]),
+/// then its swatch's colour (`illuminant_xy_to_RGB`): linear Rec709 divided by its largest
+/// channel, a negative one taken to 0, which darktable hands its slider as they are, so
+/// encoded sRGB here.
 fn illuminant_at(degrees: f32) -> [f32; 3] {
     let [x, y] = from_hue_chroma([f64::from(degrees), 50.0]);
     illuminant_xy_to_rgb([x as f32, y as f32])

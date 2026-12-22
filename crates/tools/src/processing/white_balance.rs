@@ -818,15 +818,16 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// The rule both tools' auto adjust share (`light_from_photo_ready`), the no-grey
-    /// reason [`AUTO_ADJUST_NO_NEUTRAL`].
+    /// reason [`AUTO_ADJUST_NO_NEUTRAL`]. A reading that cannot come is no reason: its run
+    /// turns the tool on, which plans `temperature`, so it comes then.
     fn auto_adjust_ready(
         &self,
         _: &Controls,
         image: &ImageContext,
         _: &[(&str, ControlValue)],
-        readings: &[(&str, &ReadoutValue)],
+        readings: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
-        light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL)
+        light_from_photo_ready(image, readings, AUTO_ADJUST_NO_NEUTRAL, None)
     }
 
     /// Temperature and tint of the coefficients through the camera's matrix, darktable's
@@ -906,13 +907,16 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
 /// calibration's auto adjust share (decision 156): not on a monochrome raw, which takes no
 /// white balance, nor without the camera's colour matrix, whose locus the estimator
 /// searches, each in the words of White balance's rows they disable; nor where
-/// `readings`' `chroma_grid` holds no grey to trust, `no_neutral` the tool's words for it.
+/// `readings`' `chroma_grid` cannot come, as while `temperature` is not planned or its
+/// input is over one binding, `no_reading` the tool's words for it where its run cannot
+/// make it come; nor where it holds no grey to trust, `no_neutral` the tool's words for it.
 /// Ready before the reading has come: the run reads it, and writes nothing where it holds
 /// no grey.
 pub(crate) fn light_from_photo_ready(
     image: &ImageContext,
-    readings: &[(&str, &ReadoutValue)],
+    readings: &[(&str, Option<&ReadoutValue>)],
     no_neutral: &'static str,
+    no_reading: Option<&'static str>,
 ) -> Result<(), Reason> {
     if monochrome(image) {
         return Err(Reason(AUTO_ADJUST_MONOCHROME));
@@ -920,7 +924,14 @@ pub(crate) fn light_from_photo_ready(
     if matrix(image).is_none() {
         return Err(Reason(AUTO_ADJUST_NO_MATRIX));
     }
-    match estimated(readings, image) {
+    let reading = readings.iter().find(|(id, _)| *id == CHROMA_GRID);
+    if let (Some((_, None)), Some(no_reading)) = (reading, no_reading) {
+        return Err(Reason(no_reading));
+    }
+    let come: Vec<_> = (reading.into_iter())
+        .filter_map(|&(id, value)| Some((id, value?)))
+        .collect();
+    match estimated(&come, image) {
         Some(LightEstimate::NoEstimate) => Err(Reason(no_neutral)),
         Some(LightEstimate::Estimate(_)) | None => Ok(()),
     }

@@ -909,6 +909,7 @@ tool-colour_calibration-title = Kalibracja koloru
     .search = kalibracja koloru|mikser kanałów|balans bieli|monochromatyczność
 tool-colour_calibration-description = Ustala kolor światła, miesza kanały kolorów lub zamienia zdjęcie w czarno-białe jak film. Sięgnij po nią, by usunąć zafarb.
 tool-colour_calibration-auto_adjust = Ustaw światło na podstawie zdjęcia
+tool-colour_calibration-auto_adjust-no_reading = Nie zmierzono światła: Balans bieli jest wyłączony lub zdjęcie jest za duże dla karty graficznej
 tool-colour_calibration-auto_adjust-no_neutral = Na zdjęciu nie znaleziono neutralnego obszaru; wskaż go próbnikiem
 tool-colour_calibration-auto_adjust-no_adaptation = Aby ustawić światło, wybierz metodę inną niż Brak
 tool-colour_calibration-enable = Włącz lub wyłącz: { tool-colour_calibration-title }

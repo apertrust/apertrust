@@ -933,7 +933,7 @@ impl ProcessingTool for DynamicRange {
         values: &Controls,
         _: &ImageContext,
         _: &[(&str, ControlValue)],
-        _: &[(&str, &ReadoutValue)],
+        _: &[(&str, Option<&ReadoutValue>)],
     ) -> Result<(), Reason> {
         match chosen(Some(values.choice(METHOD))) {
             AGX => Ok(()),

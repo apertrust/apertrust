@@ -48,7 +48,8 @@ pub enum Track {
     /// darktable's ramp of the hues of color calibration's custom illuminant, over the
     /// control's whole range, 0° to 360°: the light at each hue in CIE LCh(uv), at L 100
     /// and chroma 50, as its swatch paints it (`_update_xy_color`,
-    /// `channelmixerrgb.c:3330-3368`). Painted by [`crate::painted`].
+    /// `channelmixerrgb.c:3669-3706` at the commit decision 27 names). Painted by
+    /// [`crate::painted`].
     IlluminantHue,
     /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
     /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
