@@ -22,7 +22,8 @@
 #   tools/update-key.sh retire CHANNEL PUBLIC_KEY      stop trusting a public key
 # CHANNEL is nightly or release. The public keys are data/update-keys.toml's, the secret
 # keys are made under ~/apertrust-keys and set as the secret UPDATE_SIGNING_KEY of the
-# GitHub environment of the channel's name, which `gh` must be signed in to reach.
+# GitHub environment of the channel's name, which deploys from main alone and which `gh`
+# must be signed in to reach.
 # Needs minisign 2.x: 0.x makes Ed25519 keys only, and the app trusts SLH-DSA keys.
 # APERTRUST_UPDATE_KEYS_FILE and APERTRUST_KEYS_DIR replace the two paths, for trying
 # the tool out.
@@ -134,7 +135,19 @@ use() {
   rm -rf "$scratch"
   listed "$channel" "$key" ||
     die "$secret is the key $key, which $file does not list for $channel: run new first, or give the channel's own key"
-  gh api -X PUT "repos/$repo/environments/$channel" > /dev/null
+  # The environment deploys from main alone, so no job on another branch can read the
+  # key; one that lets another branch deploy is refused, never changed.
+  printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+    gh api -X PUT "repos/$repo/environments/$channel" --input - > /dev/null
+  branches() {
+    gh api "repos/$repo/environments/$channel/deployment-branch-policies" \
+      --jq '[.branch_policies[] | "\(.type) \(.name)"] | sort | join(", ")'
+  }
+  [[ -n "$(branches)" ]] ||
+    gh api -X POST "repos/$repo/environments/$channel/deployment-branch-policies" \
+      -f name=main -f type=branch > /dev/null
+  [[ "$(branches)" == "branch main" ]] ||
+    die "the $channel environment deploys from $(branches): make it main alone first"
   gh secret set UPDATE_SIGNING_KEY --repo "$repo" --env "$channel" < "$secret"
   echo "Set UPDATE_SIGNING_KEY of the $channel environment to the key $key."
   echo "From the next signed list it signs; installs that trust $key accept it."
