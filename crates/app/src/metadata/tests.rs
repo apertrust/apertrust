@@ -1392,6 +1392,28 @@ fn the_rating_rows_read_their_value_and_wait_for_the_selection() {
     assert!(harness.query_by_label("Rating: ★★★☆☆").is_none());
 }
 
+/// The rating told for the previous photo is not the open photo's: its stars wait for the
+/// session to tell the open photo's own.
+#[test]
+fn another_photo_s_rating_is_not_drawn() {
+    use apertrust_engine::session::RatingState;
+    let rating = apertrust_engine::session::Rating {
+        stars: 3,
+        rejected: false,
+        labels: 0b100,
+    };
+    let mut state = scene(Some(photo()));
+    state.mirror.apply(Event::Rating(RatingState {
+        through: 0,
+        photo: PathBuf::from(format!("{FOLDER}/Elsewhere.DNG")),
+        rating,
+    }));
+    let mut harness = drawn(Builtin::Dark, 320.0, state);
+    harness.run();
+    assert!(harness.query_by_label("Rating: ★★★☆☆").is_none());
+    assert!(harness.query_by_label("Colour labels: Green").is_none());
+}
+
 /// The open photo rated three stars, green, as the Basic rows show it.
 #[test]
 fn a_rated_photo_is_photographed() {
