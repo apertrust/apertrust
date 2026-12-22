@@ -10,7 +10,7 @@ What Apertrust is, and what it will not do, is in [principles.md](principles.md)
 
 - **Phase 0's gate has passed.**
 - **Phase 1's exit test,** `apertrust-golden pipeline`, renders 27 of the 29 test raws as darktable does. Two wait for a fix in the raw decoder, Sony's two lossy ARWs, which need rawler's dither-seed fix.
-- **Phase 2 is well under way.** The desktop app opens and edits one photo with seventeen migrated tools, and opens a folder.
+- **Phase 2 is well under way.** The desktop app opens and edits one photo with the tools [migrated so far](#the-migrated-tools), and opens a folder.
 - **The migration from darktable** is planned to be complete at the end of Phase 3.
 
 ### How to read the lists
@@ -71,8 +71,6 @@ Each gate is a question the project answers before going on ([Go/no-go gates](#g
 
 ### Status
 
-As of 6 November 2026.
-
 What Apertrust is building, in the order it is building it, from the first commit on. It is written for anyone following the project: photographers curious about it, people who might contribute, and darktable's developers, whose colour science Apertrust starts from.
 
 **How to read it.**
@@ -89,7 +87,7 @@ flowchart LR
     p3 --> mobile["Mobile"]
 ```
 
-**Where things stand.** Phase 0's gate has passed. Phase 1's engine renders 27 of its 29 test raws as darktable does; two wait for a fix in the raw decoder. The desktop app's Phase 2 is well under way: it opens and edits one photo with seventeen migrated tools, and opens a folder. The migration from darktable is planned to be complete at the end of Phase 3.
+**Where things stand.** Phase 0's gate has passed. Phase 1's engine renders 27 of its 29 test raws as darktable does; two wait for a fix in the raw decoder. The desktop app's Phase 2 is well under way: it opens and edits one photo with the tools [migrated so far](#the-migrated-tools), and opens a folder. The migration from darktable is planned to be complete at the end of Phase 3.
 
 ### The plan at a glance
 
@@ -324,7 +322,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [x] The tool layer with bindings (`apertrust-tools`, decision 28) and `.apxmp` version 1.
 - [x] A tool panel drawn from each tool's definition (decisions 29 and 42): darktable's page, its tabs and collapsible groups, sliders that show values as darktable writes them, choices that list only what the photo allows.
 - [x] Edits save themselves after each change.
-- [x] Seventeen migrated tools, listed [below](#the-migrated-tools), each darktable's module with its parameters as controls (decision 2, [tools/README.md](tools/README.md)): White balance and Colour calibration with its Adaptation and Mixer tabs (decision 27); the Tone equalizer, its mask keyed apart from its band curve, with two rounds of export tiles (decision 15); Colour balance, run only while used (decision 32).
+- [x] The migrated tools listed [below](#the-migrated-tools), each darktable's module with its parameters as controls (decision 2, [tools/README.md](tools/README.md)): White balance and Colour calibration with its Adaptation and Mixer tabs (decision 27); the Tone equalizer, its mask keyed apart from its band curve, with two rounds of export tiles (decision 15); Colour balance, run only while used (decision 32).
 - [x] The Complete workspace's tabs by editing stage (decision 38; [gui.md](gui.md#the-tabs-by-editing-stage)): Photos, Adjust, Detail, Geometry, Effects, Raw and History, opening on Adjust.
   - [x] Each tab's list in editing order, Raw's in processing order, now `data/workspaces/complete.toml` (decision 96), and `panel-tab-7`; Scopes pinned over the five editing tabs.
   - [x] The tab ids `adjust`, `detail`, `geometry`, `effects` and `raw`, darktable's old ids read as unknown in the Complete workspace, and the labels in British and American English, Ukrainian and Polish.
@@ -333,7 +331,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] Phase 2's tools are darktable's. They are raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, Primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
   - [x] Input colour profile as a tool.
   - [x] Colour equalizer as a tool; its pickers' quads and mask displays to come.
-  - [ ] Rotate and perspective, ported.
+  - [x] Rotate and perspective, ported.
   - [ ] Denoise (profiled), ported, with darktable's noise profiles.
 - [x] Exposure's page as redesigned, a darktable tool with a page of Apertrust's own in the first pass (decision 131), its edits and renders unchanged (decision 88; [tools/exposure.md](tools/exposure.md#the-page-as-redesigned)), one pull request each:
   - [x] 1. The camera's rows: hidden where the photo gives them nothing to do, their labels with the camera's value.
@@ -1372,11 +1370,11 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | local contrast | [x] | [ ] | 3 |
 | colour equalizer | [x] | [x] | 2 |
 | bloom | [x] | [ ] | 3 |
-| sigmoid | [x] | [ ] | 3 |
+| sigmoid | [x] | [x] a method of Dynamic range | 3 |
 | filmic rgb | [x] | [ ] | 3 |
 | lens correction | [ ] | [ ] | 3 |
 | chromatic aberrations | [ ] | [ ] | 3 |
-| rotate and perspective | [ ] | [ ] | 2 |
+| rotate and perspective | [x] | [x] | 2 |
 | orientation | [x] | [x] | 2 |
 | crop | [x] | [x] | 3 |
 | denoise (profiled) | [ ] | [ ] | 2 |
