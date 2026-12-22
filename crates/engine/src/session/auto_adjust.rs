@@ -61,7 +61,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_plugin::ReadoutValue;
 use apertrust_tools::messages::{AUTO_ADJUST_NOTHING, AUTO_ADJUST_SKIPPED};
-use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool, Reason};
+use apertrust_tools::{AutoAdjust, ControlValue, NoReading, ProcessingTool, Reason};
 
 use crate::edit::{self, ToolState, panic_message};
 use crate::history::StepSource;
@@ -288,7 +288,7 @@ impl Engine {
         &self,
         tool: &dyn ProcessingTool,
         settings: &[(&'static str, ControlValue)],
-        readings: &[(&str, Option<&ReadoutValue>)],
+        readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> Option<Result<(), Reason>> {
         let open = self.open.as_ref()?;
         let asked = catch_unwind(AssertUnwindSafe(|| {
@@ -309,23 +309,15 @@ impl Engine {
     }
 
     /// Why a compute of `tool` that worked out nothing did, as the message id of its reason:
-    /// the one `tool` gives for the readings it had, `readings` where they came, or each
-    /// of its readouts absent where they never did; else [`AUTO_ADJUST_NOTHING`].
+    /// the one `tool` gives for the readings it had, `readings`, each of its readouts'
+    /// value or, where one never came, why it cannot come; else [`AUTO_ADJUST_NOTHING`].
     fn auto_adjust_why(
         &self,
         tool: &dyn ProcessingTool,
         settings: &[(&'static str, ControlValue)],
-        readings: Option<&[(&str, &ReadoutValue)]>,
+        readings: &[(&str, Result<&ReadoutValue, NoReading>)],
     ) -> &'static str {
-        let asked: Vec<(&str, Option<&ReadoutValue>)> = match readings {
-            Some(readings) => (readings.iter())
-                .map(|&(id, value)| (id, Some(value)))
-                .collect(),
-            None => (tool.definition().readouts.iter())
-                .map(|declared| (declared.id, None))
-                .collect(),
-        };
-        match self.auto_adjust_asked(tool, settings, &asked) {
+        match self.auto_adjust_asked(tool, settings, readings) {
             Some(Err(reason)) => reason.0,
             Some(Ok(())) | None => AUTO_ADJUST_NOTHING,
         }
@@ -439,12 +431,17 @@ impl Engine {
             let settings = &computing.settings;
             let (worked, why) = match self.readouts.readings(id, readouts, pipeline) {
                 Readings::Pending => return,
-                Readings::Absent => (None, Some(self.auto_adjust_why(tool, settings, None))),
+                Readings::Absent(readings) => {
+                    (None, Some(self.auto_adjust_why(tool, settings, &readings)))
+                }
                 Readings::Current(readings) => {
                     let worked = self.apply_compute(tool, compute, &readings);
-                    let why = worked
-                        .is_none()
-                        .then(|| self.auto_adjust_why(tool, settings, Some(&readings)));
+                    let why = worked.is_none().then(|| {
+                        let read: Vec<_> = (readings.iter())
+                            .map(|&(id, value)| (id, Ok(value)))
+                            .collect();
+                        self.auto_adjust_why(tool, settings, &read)
+                    });
                     (worked, why)
                 }
             };
