@@ -1169,37 +1169,6 @@ impl ProcessingTool for Keyed {
     }
 }
 
-/// A tool whose whole page is darktable's guides widget (`Row::Guides`), which no built-in
-/// tool uses now, for the tests that the app draws that row. It has no controls and owns
-/// nothing.
-pub struct Guided;
-
-static GUIDED: ProcessingDefinition = ProcessingDefinition {
-    tool: ToolDefinition::processing(
-        "guided",
-        &[Tab {
-            id: None,
-            rows: &[Row::Guides],
-        }],
-    ),
-    controls: &[],
-    ..FAULTY
-};
-
-impl ProcessingTool for Guided {
-    fn definition(&self) -> &'static ProcessingDefinition {
-        &GUIDED
-    }
-
-    fn owns(&self) -> &'static [Owned] {
-        &[]
-    }
-
-    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
-        Vec::new()
-    }
-}
-
 /// [`Keyed`] on Meta+E, a Mac's Control+E, a key that is one press with the app's Cmd+E off
 /// the Mac, for the tests that the registry refuses a key by each platform's own matching
 /// rules.

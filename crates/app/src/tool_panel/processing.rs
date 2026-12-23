@@ -32,8 +32,8 @@ use apertrust_tools::{
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, Choice, ChoiceAction, EndAction, IconButton, PickerAction, ReadoutRow, Scale,
-    SectionAction, Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+    self as parts, Choice, ChoiceAction, EndAction, PickerAction, ReadoutRow, Scale, SectionAction,
+    Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, translator};
@@ -801,7 +801,6 @@ impl Rows for Page<'_> {
                 readouts,
                 end,
             } => line_row(ui, self, start, readouts, end, changes),
-            Row::Guides => guides_row(ui, words),
             // The page drawer's own.
             Row::Group(_)
             | Row::When { .. }
@@ -814,31 +813,6 @@ impl Rows for Page<'_> {
             | Row::Field(_) => {}
         }
     }
-}
-
-/// darktable's guides widget: show guides with the global guide settings button at its
-/// end, drawn disabled, off, until the tool's guides come. It reports nothing.
-fn guides_row(ui: &mut egui::Ui, words: &Translator) {
-    let [label, full, promise, settings, settings_promise] =
-        messages::GUIDES.map(|id| words.text(id));
-    let settings = format!("{settings}. {settings_promise}");
-    let t = apertrust_ui::theme(ui.ctx());
-    ui.horizontal(|ui| {
-        // The row takes the width it is given, so the button's room, and the gap before it,
-        // are kept back first; the gap is the only space between them.
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let button = IconButton::in_row(apertrust_ui::Icon::Grid, &settings, &t).enabled(false);
-        let room = (ui.available_width() - button.side(ui) - t.spacing.xs).max(0.0);
-        ui.allocate_ui(egui::vec2(room, t.sizes.panel_line), |ui| {
-            let _ = ToggleRow::new(&label, false)
-                .name(&full)
-                .promise(&promise)
-                .enabled(false)
-                .show(ui);
-        });
-        ui.add_space(t.spacing.xs);
-        let _ = button.show(ui);
-    });
 }
 
 /// A computed value's row (`Row::Computed`, decision 87), the design system's readout

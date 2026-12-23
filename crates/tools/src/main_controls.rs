@@ -309,7 +309,6 @@ impl<'d> Lists<'d> {
             Row::Setting(setting) => {
                 crate::settings::setting(self.definition.tool.id, setting.id).is_some()
             }
-            Row::Guides => false,
             Row::Custom { .. }
             | Row::Preset { .. }
             | Row::Fields(_)

@@ -254,17 +254,6 @@ pub fn setting_option_promise(tool: &str, setting: &str, option: &str) -> String
     format!("tool-{tool}-setting-{setting}-option-{option}-promise")
 }
 
-/// darktable's guides widget's words ([`crate::Row::Guides`]), every tool's: show
-/// guides' label, full name and promise, then the global settings button's name and
-/// promise.
-pub const GUIDES: [&str; 5] = [
-    "guides-show-label",
-    "guides-show-full",
-    "guides-show-promise",
-    "guides-settings-full",
-    "guides-settings-promise",
-];
-
 /// A reference row's words ([`crate::Row::Reference`], decision 88), every tool's: its
 /// value, `$lightness` its L in the language's numbers, and for a reference of L, h and c
 /// its value with `$lightness`, `$hue` and `$chroma`; the photo it was measured on,
@@ -748,7 +737,6 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
             }
             Row::Computed(computed) => ids.extend(self::computed(tool, computed.id)),
             Row::Fields(fields) => ids.extend(line_of_fields(tool, fields)),
-            Row::Guides => ids.extend(GUIDES.map(str::to_owned)),
             Row::Reference { .. } => ids.extend(REFERENCE.map(str::to_owned)),
             Row::PickWarnings { picker } => {
                 ids.extend(PICK_WARNINGS.map(str::to_owned));

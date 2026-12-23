@@ -212,13 +212,6 @@ pub enum Row {
     PickWarnings {
         picker: &'static str,
     },
-    /// darktable's guides widget, which it adds to a module with
-    /// `IOP_FLAGS_GUIDES_WIDGET` (`dt_guides_init_module_widget`): its show guides
-    /// toggle, the overlay while the module has focus, kept in darktablerc and never in
-    /// an edit, and the global guide settings button at its end. Its words are shared
-    /// ([`crate::messages::GUIDES`]). Until the tool's guides come the panel draws it
-    /// disabled, off.
-    Guides,
     /// A read-only fact of a utility (decision 110), as the Metadata tool's rows: a label and
     /// its value, which the utility gives, with its words `tool-<tool>-fact-<id>-label`,
     /// `-tag` and `-none` ([`crate::messages::fact_words`]). It is no control and edits
@@ -743,7 +736,6 @@ impl Row {
             | Row::Computed(_)
             | Row::Reference { .. }
             | Row::PickWarnings { .. }
-            | Row::Guides
             | Row::Fact(_)
             | Row::Field(_) => &[],
             Row::Custom { controls, .. } => controls,

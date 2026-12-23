@@ -361,7 +361,6 @@ pub(super) fn draw_row(
             | Row::Computed(_)
             | Row::Reference { .. }
             | Row::PickWarnings { .. }
-            | Row::Guides
             | Row::Field(_)
     );
     let start = ui.cursor().top();
