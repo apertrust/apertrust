@@ -74,6 +74,7 @@ crates/app/src/update/**
 crates/app/src/testing/update.rs
 crates/app/src/reveal.rs
 crates/app/src/platform.rs
+crates/app/src/platform/**
 crates/app/src/recovery.rs
 crates/app/src/recovery/tests.rs
 crates/app/src/instance.rs

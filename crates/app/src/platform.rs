@@ -36,6 +36,10 @@ use crate::pointers::Sharp;
 use crate::window::{System, TitleBar, run_title_bar, screen};
 use crate::{dialogs, reveal};
 
+pub(crate) mod dialog_host;
+#[cfg(target_os = "macos")]
+pub(crate) mod macos;
+
 /// What the app's frame asks of its platform.
 pub(crate) trait Platform {
     /// Whether the open dialog is asking, between its ask and the person's answer.

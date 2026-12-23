@@ -35,8 +35,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, customise_workspace, declaration, dialog_host, export, find, help,
-    menus, pickers, tool_panel, workspaces, zoom,
+    Shell, actions, cursors, customise_workspace, declaration, export, find, help, menus, pickers,
+    platform, tool_panel, workspaces, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -1031,7 +1031,7 @@ impl Shell {
             found: self.found(ctx, definition.id),
             presets: (definition.presets)
                 .then(|| {
-                    let alerts = dialog_host::platform::shows_alerts(ctx.os());
+                    let alerts = platform::dialog_host::shows_alerts(ctx.os());
                     self.presets.menu(definition.id, alerts)
                 })
                 .flatten(),

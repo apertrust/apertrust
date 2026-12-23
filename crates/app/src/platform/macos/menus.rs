@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Mac's menu bar ([`NativeMenus`]): [`super::bar::MENUS`] built with muda once the
+//! The Mac's menu bar ([`NativeMenus`]): [`crate::menus::bar::MENUS`] built with muda once the
 //! window exists, updated each frame only where something changed, and its choices sent
 //! down a channel to run in `App::logic` (decision 39).
 
@@ -26,13 +26,13 @@ use eframe::egui::{self, Key, os::OperatingSystem};
 use muda::accelerator::{Key as Logical, KeyAccelerator, Modifiers as Held, NamedKey};
 use muda::{CheckMenuItem, IsMenuItem, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 
-use super::bar::{
+use crate::actions::{ActionId, Bound, Focus, Registry, Shortcut, State};
+use crate::menus::bar::{
     Entry, Listed, Lists, Role, Shown, Steps, System, groups, listed, lists, menus, names_a_step,
     runs, shown, words,
 };
-use crate::actions::{ActionId, Bound, Focus, Registry, Shortcut, State};
 
-/// The Mac's menu bar, built from [`super::bar::MENUS`] once the window exists, on the main
+/// The Mac's menu bar, built from [`crate::menus::bar::MENUS`] once the window exists, on the main
 /// thread, and handed to AppKit in place of winit's default menu.
 pub struct NativeMenus {
     /// Kept: dropping it would take the menu bar from AppKit.
@@ -106,7 +106,7 @@ impl ActionItem {
 /// A menu whose items follow what the app hands in, with what it shows now, none until
 /// it is first filled.
 struct Listing {
-    menu: &'static super::bar::Menu,
+    menu: &'static crate::menus::bar::Menu,
     submenu: Submenu,
     shown: Option<Vec<Listed>>,
     /// Its check items, each with whether it is checked now: muda toggles one as it is
@@ -219,7 +219,7 @@ impl NativeMenus {
     /// recorded for updates.
     fn submenu(
         &mut self,
-        menu: &'static super::bar::Menu,
+        menu: &'static crate::menus::bar::Menu,
         registry: &Registry,
         tr: &Translator,
     ) -> muda::Result<Submenu> {

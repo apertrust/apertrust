@@ -82,7 +82,7 @@ pub fn chosen(registry: &Registry, id: &str) -> Option<ActionId> {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::NativeMenus;
+pub use crate::platform::macos::menus::NativeMenus;
 
 /// No native menus off the Mac: Windows and Linux will draw [`MENUS`](bar::MENUS) in the
 /// Toolbar.
@@ -110,9 +110,6 @@ impl NativeMenus {
         match *self {}
     }
 }
-
-#[cfg(target_os = "macos")]
-mod mac;
 
 #[cfg(test)]
 mod tests;

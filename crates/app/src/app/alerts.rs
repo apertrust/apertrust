@@ -23,7 +23,7 @@ use eframe::egui;
 
 use crate::format::file_name;
 use crate::mirror::PhotoState;
-use crate::{App, alerts, dialog_host, unreadable};
+use crate::{App, alerts, dialog_host, platform, unreadable};
 
 impl App {
     /// Does what the answer to the alert asked for `purpose` says. Overwrite: a yes sends
@@ -123,7 +123,7 @@ impl App {
     /// be read goes too and nothing takes it back, naming its file so a copy can be kept
     /// first (decision 78). Where the platform shows no alert, only what asks nothing runs.
     pub(crate) fn discard_history(&mut self, ctx: &egui::Context) {
-        let alerts = dialog_host::platform::shows_alerts(ctx.os());
+        let alerts = platform::dialog_host::shows_alerts(ctx.os());
         let step = alerts::discard(self.discarded(), self.shell.discard, alerts);
         self.discard_step(step, ctx);
     }
@@ -184,7 +184,7 @@ impl App {
 
     /// Compress History, or up to the step `up_to`: what [`alerts::compress`] decides.
     fn compress_to(&mut self, up_to: Option<StepId>, ctx: &egui::Context) {
-        let alerts = dialog_host::platform::shows_alerts(ctx.os());
+        let alerts = platform::dialog_host::shows_alerts(ctx.os());
         let open = match &self.mirror.photo {
             PhotoState::Open(photo) => Some(photo.open),
             _ => None,

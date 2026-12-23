@@ -43,7 +43,7 @@ use apertrust_ui::pointer::{self, Pointer, Resize};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu;
 
-use crate::{dialog_host, instance, settings, start};
+use crate::{dialog_host, instance, platform, settings, start};
 
 /// The app's name, never translated: the window's title, Apertrust Nightly for a
 /// development build. On macOS the app menu's comes from `Info.plist`, which the build
@@ -792,10 +792,10 @@ pub(crate) fn under_modal(input: &mut egui::RawInput) {
 /// Whether a press on the main window, or its taking the focus, brings the window over it
 /// forward on `os` ([`dialog_host::Dialogs::raise`]): under a modal window (`modal`), but
 /// not while the system's alert asks (`alert`), which would lose the front to the dialog;
-/// an alert the host draws ([`dialog_host::platform::draws_alerts`]) is itself the window
+/// an alert the host draws ([`platform::dialog_host::draws_alerts`]) is itself the window
 /// brought forward.
 pub(crate) fn raises_under_modal(modal: bool, alert: bool, os: OperatingSystem) -> bool {
-    modal && (!alert || dialog_host::platform::draws_alerts(os))
+    modal && (!alert || platform::dialog_host::draws_alerts(os))
 }
 
 /// Whether `input` reaches for the main window under a modal dialog: a press of a pointer's

@@ -104,6 +104,7 @@ use egui_winit::winit::window::{Window, WindowButtons, WindowId};
 use crate::actions::Focus;
 use crate::jobs;
 use crate::log_window;
+use crate::platform::dialog_host as platform;
 use crate::settings::Position;
 use crate::settings_dialog;
 use crate::task;
@@ -113,7 +114,6 @@ mod alert_dialog;
 mod default_button;
 mod inside;
 pub use inside::jobs_layer;
-pub mod platform;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
 /// host. Each dialog's context has its own root viewport; this one names it to eframe's

@@ -20,7 +20,7 @@
 use eframe::egui::{self, os::OperatingSystem};
 use egui_winit::winit::raw_window_handle as rwh;
 
-use crate::{dialog_host, jobs, log_window, settings, settings_dialog};
+use crate::{dialog_host, jobs, log_window, platform, settings, settings_dialog};
 
 /// A dialog host the tests answer as a person would: what it shows, in the form its
 /// platform gives it where the test names one (`os`), else in the form it is given (a
@@ -105,7 +105,7 @@ impl Hosted {
         // As the platform gives it, where the test names the platform.
         let given = self
             .os
-            .map(|os| dialog_host::platform::form(dialog.form(os), os));
+            .map(|os| platform::dialog_host::form(dialog.form(os), os));
         let any = dialog.as_ref() as &dyn std::any::Any;
         if let Some(settings) = any.downcast_ref::<settings_dialog::Settings>() {
             self.settings.push((settings.clone(), place));

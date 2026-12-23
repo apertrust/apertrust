@@ -31,8 +31,8 @@ use crate::settings::Settings;
 use crate::tool_panel::utility::UtilityTool;
 use crate::tool_panel::{Change, Panels};
 use crate::{
-    App, Shell, alerts, collections, controls_opening, crop, dialog_host, export, find, history,
-    info, metadata, scopes, selection, styles, tool_panel, view_only_words, workspaces,
+    App, Shell, alerts, collections, controls_opening, crop, export, find, history, info, metadata,
+    platform, scopes, selection, styles, tool_panel, view_only_words, workspaces,
 };
 
 impl App {
@@ -172,7 +172,7 @@ impl App {
                 &words,
             ),
             titles: &titles,
-            alerts: dialog_host::platform::shows_alerts(ui.ctx().os()),
+            alerts: platform::dialog_host::shows_alerts(ui.ctx().os()),
             photos: styled.max(1),
             clearable: styles::tool::unavailable(photo_open, view_only, takes.0, &words).is_none(),
             custom: self.shell.presets.styles().is_some(),

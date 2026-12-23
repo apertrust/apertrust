@@ -33,7 +33,7 @@
 //!
 //! Under a modal dialog or a sheet the app keeps the main window's input from it on every
 //! platform (the app's `raw_input_hook`), and a click on the main window brings a modal
-//! window forward ([`super::Dialogs::raise`]). Still to build (decision 41; `docs/gui.md`,
+//! window forward ([`crate::dialog_host::Dialogs::raise`]). Still to build (decision 41; `docs/gui.md`,
 //! Still to build): X11's `WM_TRANSIENT_FOR` and `_NET_WM_STATE_MODAL`, which winit 0.30
 //! does not set (its parent window is a child confined to the parent, not a transient),
 //! `apertrust-display`'s.
@@ -42,7 +42,7 @@ use apertrust_ui::components::CaptionStyle;
 use eframe::egui::os::OperatingSystem;
 use egui_winit::winit::window::{Window, WindowAttributes};
 
-use super::Form;
+use crate::dialog_host::Form;
 
 /// The form a dialog that asks for `wanted` gets on `os`: a sheet only on the Mac, the one
 /// platform with sheets, and elsewhere what a sheet becomes ([`unsheeted`]); a modal or a
@@ -67,7 +67,7 @@ pub fn unsheeted(form: Form) -> Form {
 
 /// Whether the host can ask an alert on `os`: the Mac's `NSAlert`, the alert it draws
 /// itself where it does ([`draws_alerts`]), and on Android the card inside the main window
-/// (`inside`). Elsewhere an ask answers [`super::Ask::NoAlerts`], and a dialog leaves out
+/// (`inside`). Elsewhere an ask answers [`crate::dialog_host::Ask::NoAlerts`], and a dialog leaves out
 /// what would need one.
 pub fn shows_alerts(os: OperatingSystem) -> bool {
     matches!(os, OperatingSystem::Mac | OperatingSystem::Android) || draws_alerts(os)
@@ -94,7 +94,7 @@ pub fn shadowed(os: OperatingSystem, wayland: bool) -> bool {
 
 /// Whether the host draws a dialog window's frame on `os`: a strip at the window's top with
 /// its close button, in the main window's caption style, and the window's title but an
-/// alert's ([`super::draw`]). On Windows, where the main window's Toolbar is its title
+/// alert's ([`crate::dialog_host::draw`]). On Windows, where the main window's Toolbar is its title
 /// bar, so a dialog's frame matches it, with no icon and no system caption; on Linux,
 /// where GNOME on Wayland draws none and winit's fallback frame shows minimise and maximise
 /// as bare squares. Its window then has no decorations, on X11 too, so the frame is the
@@ -123,7 +123,7 @@ pub fn caption_style(os: OperatingSystem) -> CaptionStyle {
 /// modal one at creation, on Windows its owner, the main window, on X11 the dialog window
 /// type, which Wayland ignores. A modeless window takes nothing more there, nor the Mac's
 /// windows.
-pub(super) fn attributes(
+pub(crate) fn attributes(
     attributes: WindowAttributes,
     form: Form,
     main: &Window,
@@ -158,7 +158,7 @@ pub(super) fn attributes(
 /// (`apertrust_display::full_screen_auxiliary`), so it opens in the main window's Space in
 /// full screen, which AppKit decides as it orders the window in. Nothing elsewhere, nor for
 /// a modeless window or the Mac's sheet.
-pub(super) fn made(window: &Window, form: Form, parent: &Window) {
+pub(crate) fn made(window: &Window, form: Form, parent: &Window) {
     #[cfg(target_os = "linux")]
     if form.modal()
         && let Err(e) = apertrust_display::set_parent(parent, window)
@@ -186,7 +186,7 @@ pub fn disables_owner(form: Form, os: OperatingSystem) -> bool {
 /// about to show, or enables it again (`enabled`) before the dialog's window is destroyed,
 /// so the system gives `owner` the activation back, where [`disables_owner`]: winit's
 /// `EnableWindow`, with no `unsafe`. Nothing elsewhere, nor for a modeless window.
-pub(super) fn owner_enabled(owner: &Window, form: Form, enabled: bool) {
+pub(crate) fn owner_enabled(owner: &Window, form: Form, enabled: bool) {
     if !disables_owner(form, OperatingSystem::from_target_os()) {
         return;
     }
@@ -202,7 +202,7 @@ pub(super) fn owner_enabled(owner: &Window, form: Form, enabled: bool) {
 /// on the frame the host draws: on Linux the compositor's or window manager's. Nothing on
 /// Windows, where winit builds the menu itself with Minimise always enabled and Maximise
 /// for a window the person resizes, which a dialog has neither of.
-pub(super) fn window_menu(window: &Window, at: egui_winit::winit::dpi::PhysicalPosition<f64>) {
+pub(crate) fn window_menu(window: &Window, at: egui_winit::winit::dpi::PhysicalPosition<f64>) {
     #[cfg(not(target_os = "windows"))]
     window.show_window_menu(at);
     #[cfg(target_os = "windows")]
@@ -212,7 +212,7 @@ pub(super) fn window_menu(window: &Window, at: egui_winit::winit::dpi::PhysicalP
 /// Brings a hosted window forward when the user asks, with winit's focus call. On Wayland,
 /// where that call does nothing, the window asks the compositor to activate it instead,
 /// through xdg-activation; a compositor may only mark it as wanting attention.
-pub(super) fn activate(window: &Window) {
+pub(crate) fn activate(window: &Window) {
     window.focus_window();
     #[cfg(target_os = "linux")]
     if wayland(window) {
