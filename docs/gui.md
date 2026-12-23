@@ -5050,23 +5050,23 @@ With labels:
 
 | Step starts below | Mac, English | Linux, English, the app's icon | Linux, English, ☰ | Mac, Ukrainian | Mac, Polish |
 | --- | --- | --- | --- | --- | --- |
-| The fixed space narrows to 8 points | 1036 points | 1161 | 1150 | 1227 | 1199 |
-| The fixed space goes | 1028 | 1153 | 1142 | 1219 | 1191 |
-| Apply edit goes under » | 1022 | 1147 | 1136 | 1213 | 1185 |
-| Browser, the last before Undo and Redo, goes under » | 510 | 635 | 624 | 595 | 558 |
-| The status words fold | 451 | 576 | 565 | 534 | 476 |
-| Undo and Redo go under » | 393 | 518 | 507 | 450 | 403 |
+| The fixed space narrows to 8 points | 1032 points | 1157 | 1146 | 1223 | 1195 |
+| The fixed space goes | 1024 | 1149 | 1138 | 1215 | 1187 |
+| Apply edit goes under » | 1018 | 1143 | 1132 | 1209 | 1181 |
+| Browser, the last before Undo and Redo, goes under » | 506 | 631 | 620 | 591 | 554 |
+| The status words fold | 447 | 572 | 561 | 530 | 472 |
+| Undo and Redo go under » | 389 | 514 | 503 | 446 | 399 |
 
 Without labels:
 
 | Step starts below | Mac, English | Linux, English, the app's icon | Linux, English, ☰ | Mac, Ukrainian | Mac, Polish |
 | --- | --- | --- | --- | --- | --- |
-| The fixed space narrows to 8 points | 809 points | 934 | 923 | 836 | 824 |
-| The fixed space goes | 801 | 926 | 915 | 828 | 816 |
-| Apply edit goes under » | 795 | 920 | 909 | 822 | 810 |
-| Browser, the last before Undo and Redo, goes under » | 465 | 590 | 579 | 492 | 480 |
-| The status words fold | 431 | 556 | 545 | 458 | 446 |
-| Undo and Redo go under » | 373 | 498 | 487 | 373 | 373 |
+| The fixed space narrows to 8 points | 805 points | 930 | 919 | 832 | 820 |
+| The fixed space goes | 797 | 922 | 911 | 824 | 812 |
+| Apply edit goes under » | 791 | 916 | 905 | 818 | 806 |
+| Browser, the last before Undo and Redo, goes under » | 461 | 586 | 575 | 488 | 476 |
+| The status words fold | 427 | 552 | 541 | 454 | 442 |
+| Undo and Redo go under » | 369 | 494 | 483 | 369 | 369 |
 
 Linux needs 125 points more than the Mac, 114 with ☰. The sum is 49 + 146 − 70:
 
@@ -5074,7 +5074,7 @@ Linux needs 125 points more than the Mac, 114 with ☰. The sum is 49 + 146 − 
 - at the end, the caption buttons with the 16 points before them, 154, less the Mac's 8-point end margin they replace, 146;
 - less the 70 points by which the traffic lights' room, 78, is wider than the start's 8-point margin.
 
-Each step starts 87 points wider than it would without the cursors' well, which never folds. The well is 71 points for Phase 2's Select and Pick, and the 16 points before it.
+Each step starts 83 points wider than it would without the cursors' well, which never folds. The well is 67 points for Phase 2's Select and Pick, and the 16 points before it.
 
 The test (`the_toolbar_folds_where_gui_md_says`) holds these numbers, with labels and without, the jobs spinner's slot and the well counted as the app draws them. It checks at 500 points, in every language, as on the Mac and on Linux with either menu button. It checks that the default list, and one with every part and twelve more actions placed, fold no part and leave 24 points of empty panel.
 
@@ -5091,10 +5091,10 @@ Never folded: the menu button on Windows and Linux, the save warning's sign, an 
 
 | | Mac | Windows and Linux, the app's icon | Windows and Linux, ☰ |
 | --- | --- | --- | --- |
-| What never folds at 100% | 291 points | 408 | 397 |
-| At 300%, the largest interface size | 239 points | 408 | 397 |
+| What never folds at 100% | 287 points | 404 | 393 |
+| At 300%, the largest interface size | 235 points | 404 | 393 |
 | The window's minimum at 100% | 960 pixels | 960 | 960 |
-| At 300% | 960, the 717 fitting | 1224 | 1191 |
+| At 300% | 960, the 705 fitting | 1212 | 1179 |
 
 A test (`the_least_width_keeps_what_never_folds`) holds the widths at 300%, in every language, and checks that at them no part folds, nothing overlaps and 24 points stay empty.
 

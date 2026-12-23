@@ -77,7 +77,7 @@ pub(super) fn cursor_wells(ui: &mut Ui, t: &Theme, demo: &mut CursorsDemo) {
     });
     ui.label(
         RichText::new(
-            "Phase 2's well, 71 points: Select and Pick on a sunken track, the chosen \
+            "Phase 2's well, 67 points: Select and Pick on a sunken track, the chosen \
              cursor's icon in the accent and heavier, no plates; Pick's chevron lists its \
              cursors, then its setting.",
         )

@@ -219,10 +219,10 @@ const APPLY_LIST: &str = "Copy and apply settings";
 const CROP_LIST: &str = "Crop settings";
 
 #[test]
-fn phase_2_s_three_groups_are_101_points_and_a_fourth_adds_its_button() {
+fn phase_2_s_three_groups_are_93_points_and_a_fourth_adds_its_button() {
     let harness = well(State::default(), Builtin::Dark);
-    // Select 24, Pan 24, Pick 22 and 11, Copy and apply 22 and 11, 6 apart, 4 at each end.
-    assert_eq!(harness.state().width, 101.0 + 6.0 + 33.0);
+    // Select 24, Pan 24, Pick 22 and 11, Copy and apply 22 and 11, 2 apart, 4 at each end.
+    assert_eq!(harness.state().width, 93.0 + 2.0 + 33.0);
     let face = harness
         .get_by_role_and_label(Role::RadioButton, "Pan")
         .rect();

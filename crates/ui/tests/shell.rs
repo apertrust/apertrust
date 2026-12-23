@@ -1160,32 +1160,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [1036, 1028, 1022, 510, 451, 393],
-            [809, 801, 795, 465, 431, 373],
+            [1032, 1024, 1018, 506, 447, 389],
+            [805, 797, 791, 461, 427, 369],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1161, 1153, 1147, 635, 576, 518],
-            [934, 926, 920, 590, 556, 498],
+            [1157, 1149, 1143, 631, 572, 514],
+            [930, 922, 916, 586, 552, 494],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1150, 1142, 1136, 624, 565, 507],
-            [923, 915, 909, 579, 545, 487],
+            [1146, 1138, 1132, 620, 561, 503],
+            [919, 911, 905, 575, 541, 483],
         ),
         (
             Locale::Uk,
             None,
-            [1227, 1219, 1213, 595, 534, 450],
-            [836, 828, 822, 492, 458, 373],
+            [1223, 1215, 1209, 591, 530, 446],
+            [832, 824, 818, 488, 454, 369],
         ),
         (
             Locale::Pl,
             None,
-            [1199, 1191, 1185, 558, 476, 403],
-            [824, 816, 810, 480, 446, 373],
+            [1195, 1187, 1181, 554, 472, 399],
+            [820, 812, 806, 476, 442, 369],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1219,9 +1219,9 @@ const LARGEST_SCALE: f32 = 3.0;
 fn the_least_width_keeps_what_never_folds() {
     for locale in Locale::ALL {
         for (menu, expected) in [
-            (None, 239.0),
-            (Some(MenuButtonStyle::Icon), 408.0),
-            (Some(MenuButtonStyle::Menu), 397.0),
+            (None, 235.0),
+            (Some(MenuButtonStyle::Icon), 404.0),
+            (Some(MenuButtonStyle::Menu), 393.0),
         ] {
             let mut harness = every_part_bar(locale, menu, every_part, LARGEST_SCALE, 1400.0);
             harness.run();
@@ -1956,7 +1956,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
     let well = harness.get_by_role(Role::RadioGroup).rect();
     let redo = harness.get_by_label("Redo").rect();
     assert!(well.left() - redo.right() >= 16.0, "{redo:?}, {well:?}");
-    assert_eq!(well.size(), egui::vec2(71.0, 30.0));
+    assert_eq!(well.size(), egui::vec2(67.0, 30.0));
     harness.get_by_label("White balance picker, K").click();
     harness.run();
     assert_eq!(
