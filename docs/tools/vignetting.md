@@ -4,7 +4,7 @@
 
 Vignetting is the tool `vignetting`, version 2. It is darktable's vignetting in the first pass (decision 2). The person uses it to darken or lighten the photo towards its edges, as a lens does, to draw the eye to the centre. The tool works on layers, has no Auto and is switched (decision 32). Its page has no tabs and no collapsible groups. It holds darktable's controls in `gui_init`'s order under darktable's labels in British spelling, with a plain group, Position / form, before the centres (decision 29).
 
-The tool drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters. `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's. Its tab is the Complete workspace's Effects, first, before Grain (decision 38).
+The tool drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering's noise), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters. `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's. Its tab is the Complete workspace's Effects, first, before Grain (decision 38).
 
 ### The controls and what they own
 
@@ -44,7 +44,8 @@ Each control is one `vignette` parameter. The ranges are darktable's hard ranges
 
 - **Built:** the tool, its ten controls, its binding, its migration from version 1, its invariant rows and its panel.
 - **Planned:** the vignette's outline on the image, with handles for its radii and centre (gap 1, [Gaps](#gaps)), and the layer row V5 (Phase 4).
-- **Not ported:** Dithering's 8-bit and 16-bit noises, and with them the raised-cosine fall-off darktable's CPU path uses only with dithering ([Gaps](#gaps)).
+- **Not ported:** Dithering's 8-bit and 16-bit noises ([Gaps](#gaps)).
+- **The fall-off** is darktable's raised cosine for every vignette, smooth where the fade starts and ends: darktable's OpenCL path's, and its CPU path's with dithering on, where its CPU path without dithering is linear (`docs/ports/vignette.md`, Deliberate differences).
 
 ### Where the code and tests are
 
@@ -69,7 +70,7 @@ Its header's tooltip says what it is for (`tool-vignetting-description`, [gui.md
 
 It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo, built in. Its controls are in `gui_init`'s order under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
 
-It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters; `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's.
+It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering's noise), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters; `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's.
 
 **Status:** built, in `crates/tools/src/processing/vignetting.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Effects, first, before Grain, as [README.md](README.md) orders the tab (decision 38).
 
@@ -164,13 +165,13 @@ No control's unit is Apertrust's: every value is darktable's parameter as it is,
 | V1 | The first step | The tool on at darktable's defaults, brightness and saturation −0.5: a control written at its default | Frame, ΔE2000 against no edit | darktable's behaviour, darktable's new instance darkening and desaturating towards the corners | Measured and reported, without a bound (decision 22) | Ramp, sweep, the small raw; every corpus raw |
 | V2 | Each control, moved and reset | Brightness −0.5, a write at its default; fall-off start 40 % alone; saturation +0.3 with fall-off start 40 %; fall-off radius 100 % with brightness −1; the centre, the shape and a positive brightness; automatic ratio with saturation −0.43; every control at test 0045's values; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan; the frame | Each move changes the frame; reset control by control, the tool stays on and renders as V1's; the tool's reset turns it off and renders as no edit, the vignette leaving the plan | Exact | Sweep; the small raw through the viewport; 90D through the viewport and the export |
 | V3 | Two controls, in either order | Brightness −0.6 and fall-off start 40 %; saturation +0.3 and automatic ratio; brightness −0.81 and shape 3.7 | Frame | The same whichever was set first | Exact | Sweep; 90D through the viewport and the export |
-| V4 | Every control, the darktable match | The values of the golden cases `vignette` (test 0045, dithering off), `vignette-autoratio`, `vignette-narrow`, `vignette-star` and `vignette-white`: darktable's fields as they are | The parameters the tool binds, and the kernel's inputs through the operation's `prepare` | darktable's parameters, and the inputs the golden harness checks against darktable's render | Bit for bit, every parameter and every settings word; the gradient slots, which only the derivative entry points read and the harness chooses per case, apart | The cases' parameters, on the CPU |
+| V4 | Every control, the darktable match | The values of the golden cases `vignette` (test 0045), `vignette-autoratio`, `vignette-narrow`, `vignette-star` and `vignette-white`: darktable's fields as they are, but dithering, which the cases set to 16 bits for darktable's raised cosine and the tool keeps off | The parameters the tool binds, and the kernel's inputs through the operation's `prepare` | darktable's parameters, and the inputs the golden harness checks against darktable's render | Bit for bit, every parameter and every settings word; the gradient slots, which only the derivative entry points read and the harness chooses per case, apart | The cases' parameters, on the CPU |
 | V5 | Each control on a layer, Phase 4 | V2's moves on a full-mask layer at 100 % | Frame, inside the mask | As the same values on the background | As V2 | Sweep |
 | V6 | Width/height ratio, while automatic ratio is on | 0.5 and 1.6, with brightness −0.6 | Whether it is available (`ProcessingTool::available`); the frame's pixels | Unavailable, and the same frame whatever it holds; with automatic ratio off, available, and the frames differ | Exact, the pixels | Sweep; the panel, on the CPU |
 | V7 | On at darktable's defaults | Every control's default made explicit; the tool on at its defaults, and off | The parameters bound (`check::switched_defaults`); the plan | Its defaults bind the vignette's own exactly, `unbound` on among them; on at its defaults the vignette is planned with no parameter set, darktable's new instance; off, it is not planned | Exact | The CPU, a colour raw's context and an image that is not a raw |
 | V8 | Version 1's edits | Version 1 entries read from `.apxmp`: saturation +0.3 with fall-off start 40 %; brightness −0.5; test 0045's strengths and shape; and fall-off start 40 % with automatic ratio, both strengths at 0, and nothing | The tool's state; the vignette's parameters, resolved over its schema | Those with a strength off 0 read on and bind what version 1 bound, the other strength 0 and `unbound` on; the others read off, their values dropped, the vignette not planned | Exact | The CPU |
 
-V4 is how the tool matches darktable. The golden cases check the operation against darktable-cli at each case's settings, a ΔE2000 mean of 0.0000 and a max of 0.0002 at most (`docs/ports/vignette.md`, Results). V4 holds the tool's controls set to those settings to bind those parameters.
+V4 is how the tool matches darktable. The golden cases check the operation against darktable-cli at each case's settings, a ΔE2000 mean of 0.0010 and a max of 0.013 at most on the five cases V4 covers, darktable's 16-bit noise (`docs/ports/vignette.md`, Results). V4 holds the tool's controls set to those settings to bind those parameters.
 
 The sixth case, `vignette-clip`, clips (`unbound` off), which the tool never does, so it is out of the tool's reach; a test says so, and that the five are every other vignette case.
 
@@ -212,7 +213,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/vignetting.rs`. The synt
 What darktable's page has or does that the panel does not yet:
 
 1. **The vignette on the image.** darktable draws the vignette's outline over the image, with handles for its inner and outer radii and its centre that a drag moves, and Ctrl keeps the ratio (`gui_post_expose`, `mouse_moved`, `mouse_actions`). Apertrust's on-photo controls come later, their points mapped by the engine (decision 16).
-2. **Dithering's noises,** not ported, and with them the raised-cosine fall-off darktable's CPU path uses only with dithering (`docs/ports/vignette.md`, Dithering and Deliberate differences).
+2. **Dithering's noises,** not ported (`docs/ports/vignette.md`, Dithering).
 
 ### Design choices
 

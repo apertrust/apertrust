@@ -18,7 +18,7 @@ During the migration a port renders what darktable's export renders ([0061](0061
 **The agreed differences,** each listed in its spec or tool page:
 
 - grain: a seed stored in the edit, its default darktable's file-name hash, one stored value darktable does not have (planned; `docs/ports/grain.md`);
-- vignetting: the raised-cosine fall-off of darktable's GPU path, where darktable's CPU path is linear without dithering (planned; `docs/ports/vignette.md`);
+- vignetting: the raised-cosine fall-off of darktable's GPU path, where darktable's CPU path is linear without dithering (`docs/ports/vignette.md`). Its cases render darktable with 16-bit dithering, which takes the cosine and changes nothing else, its noise left out, so no setting keeps the linear fall-off; against darktable's export without dithering the difference is 0.24 to 1.09 mean ΔE2000, 2.7 to 14.1 at most;
 - AgX: Fit margin, darktable's dynamic range scaling, as the pickers' and Match Exposure's margin only, never writing into the range, and Curve gamma left alone by Keep S-shape (`docs/tools/agx.md`);
 - pickers: a picked value held at its parameter's `$MIN` or `$MAX` where the tool's own rule leaves it past them, and Colour Balance's picked hue wrapped onto 0° to 360° ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md); `docs/pickers.md`);
 - the tone equalizer: none yet.

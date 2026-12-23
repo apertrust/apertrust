@@ -91,11 +91,8 @@ const VIGNETTE_AUTORATIO: VignetteGradient = VignetteGradient {
     ],
 };
 
-/// A ratio below 1: the ratio, the shape, the centre's y and the inner radius. Not the
-/// centre's x: at shape 0.37 the vignette's sides are nearly straight columns, which a
-/// step of the centre's x moves by 0.18 of the synthetic sweep's pixels, so a whole
-/// column of the sweep often straddles the fall-off's kink, while the two sides'
-/// contributions cancel in the total (docs/ports/vignette.md, Gradients).
+/// A ratio below 1: the ratio, the shape, the centre's y and the inner radius. The
+/// centre's x is the automatic ratio's (docs/ports/vignette.md, Gradients).
 const VIGNETTE_NARROW: VignetteGradient = VignetteGradient {
     names: &["whratio", "shape", "center_y", "scale"],
     slots: [
@@ -156,8 +153,21 @@ pub(super) fn vignette_gradient(case: &Case) -> &'static VignetteGradient {
     }
 }
 
+/// A case's settings for the operation: its sidecar's, but for dithering. Every vignette
+/// case dithers at 16 bits, so that darktable's CPU path takes the raised-cosine fall-off
+/// the kernel always takes; the noise, at most 1/65536 a channel, is not ported, and the
+/// operation renders the case without it (docs/ports/vignette.md, Dithering). 8-bit
+/// dithering stays the operation's to refuse.
+pub(super) fn vignette_case_settings(case: &Case) -> Result<vignette::Settings> {
+    let mut settings = vignette_settings(case.xmp)?;
+    if settings.dithering == vignette::Dithering::Bits16 {
+        settings.dithering = vignette::Dithering::Off;
+    }
+    Ok(settings)
+}
+
 pub(super) fn vignette_prepare(case: &Case) -> Result<vignette::Prepared> {
-    let mut prepared = vignette::prepare(&vignette_settings(case.xmp)?)?;
+    let mut prepared = vignette::prepare(&vignette_case_settings(case)?)?;
     prepared.gradient = vignette_gradient(case).slots;
     Ok(prepared)
 }
@@ -189,13 +199,40 @@ mod tests {
                 autoratio: false,
                 whratio: 1.172,
                 shape: 1.49,
-                // Test 0045 dithers at 8 bits; the case has dithering off.
-                dithering: vignette::Dithering::Off,
+                // Test 0045 dithers at 8 bits; the case at 16, for darktable's raised
+                // cosine.
+                dithering: vignette::Dithering::Bits16,
                 unbound: true,
             }
         );
         let clip = vignette_settings(cases::find("vignette-clip").unwrap().xmp).unwrap();
         assert!(!clip.unbound && clip.brightness > 0.0);
+    }
+
+    #[test]
+    fn every_vignette_case_dithers_at_16_bits_and_renders_without_the_noise() {
+        for case in cases::CASES
+            .iter()
+            .filter(|case| case.operation == "vignette")
+        {
+            let stored = vignette_settings(case.xmp).unwrap();
+            assert_eq!(
+                stored.dithering,
+                vignette::Dithering::Bits16,
+                "{}",
+                case.name
+            );
+            let settings = vignette_case_settings(case).unwrap();
+            assert_eq!(
+                settings,
+                vignette::Settings {
+                    dithering: vignette::Dithering::Off,
+                    ..stored
+                },
+                "{}",
+                case.name
+            );
+        }
     }
 
     #[test]

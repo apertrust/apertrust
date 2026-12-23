@@ -150,7 +150,7 @@
       darktable:operation="vignette"
       darktable:enabled="1"
       darktable:modversion="4"
-      darktable:params="9a99bd419a99e04285eb11bfe17a943e7368913d643b9f3e00000000ae47213fa470bd3e0000000001000000"
+      darktable:params="9a99bd419a99e04285eb11bfe17a943e7368913d643b9f3e00000000ae47213fa470bd3e0200000001000000"
       darktable:multi_name=""
       darktable:multi_priority="0"
       darktable:blendop_version="10"

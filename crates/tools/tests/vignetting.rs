@@ -368,10 +368,10 @@ const CASES: [&str; 5] = [
 const SETTINGS_WORDS: usize = 12;
 
 /// V4: the tool's controls set to each golden case's values, darktable's fields as they
-/// are, bind darktable's parameters bit for bit, and, through the operation's `prepare`,
-/// the kernel inputs the golden harness checks against darktable's render. So the tool
-/// renders those values as the cases measure the port: a ΔE2000 mean of 0.0000, max
-/// 0.0002 (`docs/ports/vignette.md`, Results).
+/// are but dithering, bind darktable's parameters bit for bit, and, through the
+/// operation's `prepare`, the kernel inputs the golden harness checks against darktable's
+/// render. So the tool renders those values as the cases measure the port: a ΔE2000 mean
+/// of 0.0010, max 0.013 at most (`docs/ports/vignette.md`, Results).
 #[test]
 fn v4_the_golden_cases_values_bind_darktable_s_parameters_bit_for_bit() {
     let schema = Vignette.schema();
@@ -389,7 +389,11 @@ fn v4_the_golden_cases_values_bind_darktable_s_parameters_bit_for_bit() {
         let fields = words(&darktable.bytes);
         let float = |i: usize| f32::from_le_bytes(fields[i]);
         let flag = |i: usize| i32::from_le_bytes(fields[i]) != 0;
-        assert_eq!(i32::from_le_bytes(fields[9]), 0, "{name}: dithering off");
+        // The cases dither at 16 bits, so that darktable's CPU path takes the raised
+        // cosine the kernel always takes; the tool binds dithering off, whose noise is not
+        // ported, as the golden harness renders the cases (`docs/ports/vignette.md`,
+        // Dithering).
+        assert_eq!(i32::from_le_bytes(fields[9]), 2, "{name}: 16-bit dithering");
         assert!(flag(10), "{name}: unbound");
         let set: Vec<(&str, ControlValue)> = vec![
             ("fall_off_start", number(float(0))),
