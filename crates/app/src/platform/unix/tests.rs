@@ -17,7 +17,8 @@
 //! What only the Unix platforms (macOS, Linux and Android) do: the macOS app's installer,
 //! which needs `/usr/bin/tar` and a user id to own a file by, run on fake bundles in
 //! temporary folders with packages made in the test (`testing::update`); a command line
-//! whose bytes are not UTF-8; and hand-offs that never wait to join.
+//! whose bytes are not UTF-8; hand-offs that never wait to join, and the channel's name
+//! through a link.
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt as _;
@@ -26,7 +27,9 @@ use std::time::Duration;
 use std::{fs, io};
 
 use crate::instance::Join;
+use crate::instance::channel::hash;
 use crate::launch::arguments;
+use crate::testing::instance::Fixture;
 use crate::testing::update::{
     NIGHTLY, RELEASE, build, fake_app, nightly_package, package, running,
 };
@@ -207,4 +210,17 @@ fn a_conf_value_that_is_not_utf8_is_refused_naming_the_flag() {
 #[test]
 fn hand_offs_join_off_windows() {
     assert_eq!(Join::platform(), Duration::ZERO);
+}
+
+/// The channel's name is the same for the user data folder reached through a link: the
+/// hash is of the canonical path.
+#[test]
+fn the_hash_is_of_a_link_s_canonical_path() {
+    let fixture = Fixture::new("hash-link");
+    let link = fixture.root.join("link");
+    std::os::unix::fs::symlink(&fixture.user_data, &link).unwrap();
+    assert_eq!(
+        hash(&std::fs::canonicalize(link).unwrap()),
+        hash(&fixture.canonical())
+    );
 }

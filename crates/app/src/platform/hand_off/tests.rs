@@ -16,11 +16,13 @@
 
 //! What Windows and Linux share of the second start (decision 89): a second start, in a
 //! process of its own, hands its files to the instance through the channel, which refuses
-//! the flags for one run and another format, and gives up on an instance not answering.
+//! the flags for one run and another format, gives up on an instance not answering, and
+//! is the next instance's once released or killed.
 
 use std::time::Instant;
 
-use crate::instance::{Answer, HandOff, Start, channel, own_user};
+use crate::instance::{Answer, HandOff, Start, channel};
+use crate::platform::channel::own_user;
 use crate::testing::instance::{Fixture, end, line, photo, second, spawn};
 
 /// The first start is the instance; a second, in another process, hands it its
@@ -116,4 +118,21 @@ fn a_killed_instance_leaves_the_folder_to_the_next_start() {
     };
     assert!(matches!(second(&fixture, photo()), Start::Taken));
     drop(instance);
+}
+
+/// Restart now's release leaves the folder to the next start, which becomes the
+/// instance; until then a start on it is a second start, taken through the channel.
+#[test]
+fn a_released_instance_leaves_the_folder_to_the_next_start() {
+    let fixture = Fixture::new("release");
+    let Start::Instance(first) = second(&fixture, photo()) else {
+        panic!("not the instance");
+    };
+    let next = second(&fixture, photo());
+    assert!(matches!(next, Start::Taken));
+    first.release();
+    let Start::Instance(next) = second(&fixture, photo()) else {
+        panic!("not the instance");
+    };
+    drop(next);
 }

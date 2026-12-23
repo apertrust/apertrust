@@ -33,5 +33,11 @@ pub(crate) fn owner(meta: &fs::Metadata) -> Option<u32> {
     Some(meta.uid())
 }
 
+/// A name only Unix's text holds: bytes that are not UTF-8.
+#[cfg(test)]
+pub(crate) fn odd_name() -> std::ffi::OsString {
+    std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xff])
+}
+
 #[cfg(test)]
 mod tests;

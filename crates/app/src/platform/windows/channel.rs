@@ -19,31 +19,41 @@
 
 use std::fs::File;
 use std::io;
-use std::path::Path;
 
 use apertrust_display::instance::{PipeListener, connect_pipe, pipe_server_is_own};
 
+pub(crate) use crate::platform::hand_off::HANDS_OFF;
+
 pub type Stream = File;
 
-/// The pipe's name for the folder `canonical`: `\\.\pipe\apertrust-<hash>`.
-fn name(canonical: &Path) -> String {
-    format!(
-        r"\\.\pipe\apertrust-{}",
-        crate::instance::channel::hash(canonical)
-    )
+/// No user id: the pipe is the user's own account's alone, and its server is checked by
+/// its account ([`connect`]), not by a number.
+pub(crate) fn own_user() -> u32 {
+    0
 }
 
-/// Connects to the instance on `canonical` and checks that its server runs as this
+/// Waits until the second start has read the answer written to `stream`:
+/// `FlushFileBuffers`, std's `sync_all`.
+pub(crate) fn hold_until_read(stream: &Stream) {
+    let _ = stream.sync_all();
+}
+
+/// The pipe's name for the folder whose channel is `id`: `\\.\pipe\apertrust-<hash>`.
+fn name(id: &str) -> String {
+    format!(r"\\.\pipe\apertrust-{id}")
+}
+
+/// Connects to the instance whose channel is `id` and checks that its server runs as this
 /// process's user: None where it does not.
-pub fn connect(canonical: &Path, _user: u32) -> io::Result<Option<Stream>> {
-    let pipe = connect_pipe(&name(canonical))?;
+pub fn connect(id: &str, _user: u32) -> io::Result<Option<Stream>> {
+    let pipe = connect_pipe(&name(id))?;
     let (own, _) = pipe_server_is_own(&pipe)?;
     Ok(own.then_some(pipe))
 }
 
 /// Wakes the instance's thread waiting for a connection: whether it could be.
-pub fn wake(canonical: &Path, _user: u32) -> bool {
-    connect_pipe(&name(canonical)).is_ok()
+pub fn wake(id: &str, _user: u32) -> bool {
+    connect_pipe(&name(id)).is_ok()
 }
 
 /// The instance's end of the pipe.
@@ -51,8 +61,8 @@ pub struct Listener(PipeListener);
 
 impl Listener {
     /// Creates the pipe as the first instance of its name.
-    pub fn bind(canonical: &Path, _user: u32) -> io::Result<Listener> {
-        PipeListener::bind(&name(canonical)).map(Listener)
+    pub fn bind(id: &str, _user: u32) -> io::Result<Listener> {
+        PipeListener::bind(&name(id)).map(Listener)
     }
 
     /// Whether `error`, a bind's, says another process has the name: an instance of

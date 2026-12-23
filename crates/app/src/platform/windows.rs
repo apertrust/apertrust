@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Windows' part of the app's platform module: the Toolbar as the title bar with its own
-//! caption buttons, the shadow of the frameless window, and the dialogs' owner.
+//! caption buttons, the shadow of the frameless window, the dialogs' owner, and the second
+//! start's named pipe (`channel`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -171,6 +172,12 @@ pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
 /// Where the package kind's file is for the executable `exe`: beside it (`package`).
 pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
     Some(exe.parent()?.join(crate::package::FILE))
+}
+
+/// A name beyond ASCII, which Windows keeps as UTF-16.
+#[cfg(test)]
+pub(crate) fn odd_name() -> std::ffi::OsString {
+    "ä".into()
 }
 
 #[cfg(test)]

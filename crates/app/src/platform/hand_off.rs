@@ -17,5 +17,8 @@
 //! What Windows and Linux share of the second start (decision 89): it hands its files to
 //! the instance through a channel, each platform's own (`channel`).
 
+/// A second start hands its files to the instance.
+pub(crate) const HANDS_OFF: bool = true;
+
 #[cfg(test)]
 mod tests;

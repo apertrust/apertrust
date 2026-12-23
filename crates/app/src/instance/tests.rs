@@ -59,28 +59,6 @@ fn instance_process() {
     std::mem::forget(fixture);
 }
 
-/// Restart now's release leaves the folder to the next start, which becomes the
-/// instance; until then a start on it is a second start, taken where there is a
-/// channel, refused on macOS.
-#[test]
-fn a_released_instance_leaves_the_folder_to_the_next_start() {
-    let fixture = Fixture::new("release");
-    let Start::Instance(first) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    let next = second(&fixture, photo());
-    if cfg!(any(windows, target_os = "linux")) {
-        assert!(matches!(next, Start::Taken));
-    } else {
-        assert!(matches!(next, Start::Ended(_)));
-    }
-    first.release();
-    let Start::Instance(next) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    drop(next);
-}
-
 /// The lock file holds nothing, the channel's name included.
 #[test]
 fn the_lock_file_holds_nothing() {
@@ -97,7 +75,6 @@ fn the_lock_file_holds_nothing() {
 /// Windows' pipe, which has no timeouts: given up as unsent while nothing was being
 /// sent, its thread then sending nothing, or sent without an answer; a quick one gives
 /// its answer.
-#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn an_exchange_is_waited_for_no_later_than_its_deadline() {
     use channel::{Failed, within};
@@ -127,7 +104,6 @@ fn an_exchange_is_waited_for_no_later_than_its_deadline() {
 
 /// Release waits for the threads serving starts, for a while at most: those that end
 /// in time are joined, one that never would is left behind at the deadline.
-#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn release_waits_for_the_starts_served_for_a_while() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -154,19 +130,15 @@ fn release_waits_for_the_starts_served_for_a_while() {
     );
 }
 
-/// Every field of a hand-off comes through, a path that is not UTF-8 among them on
-/// Linux; another format is told by its first two fields alone.
-#[cfg(any(windows, target_os = "linux"))]
+/// Every field of a hand-off comes through, a path that is not UTF-8 among them on Unix;
+/// another format is told by its first two fields alone.
 #[test]
 fn a_hand_off_comes_through_whole() {
     use channel::{
         MOST_FIELDS, Request, answer_fields, answer_of, hand_off_of, read_frame, request_fields,
         write_frame,
     };
-    #[cfg(unix)]
-    let odd: OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xff]);
-    #[cfg(not(unix))]
-    let odd: OsString = "ä".into();
+    let odd = crate::platform::odd_name();
     let hand_off = HandOff {
         arguments: vec!["-d".into(), "gpu".into(), odd.clone(), "".into()],
         folder: PathBuf::from(odd),
@@ -267,8 +239,7 @@ fn the_flags_for_one_run_are_refused() {
 }
 
 /// The hash is BLAKE3's first 16 hex digits over the canonical path, the same for every
-/// way of writing the folder.
-#[cfg(any(windows, target_os = "linux"))]
+/// way of writing the folder; through a link too, which Unix's tests check.
 #[test]
 fn the_hash_is_of_the_canonical_path() {
     use channel::hash;
@@ -280,15 +251,6 @@ fn the_hash_is_of_the_canonical_path() {
     let roundabout = fixture.user_data.join("..").join("u");
     let canonical = std::fs::canonicalize(roundabout).unwrap();
     assert_eq!(hash(&canonical), hash(&fixture.canonical()));
-    #[cfg(unix)]
-    {
-        let link = fixture.root.join("link");
-        std::os::unix::fs::symlink(&fixture.user_data, &link).unwrap();
-        assert_eq!(
-            hash(&std::fs::canonicalize(link).unwrap()),
-            hash(&fixture.canonical())
-        );
-    }
 }
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {

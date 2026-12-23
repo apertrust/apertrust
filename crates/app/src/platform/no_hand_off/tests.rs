@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What macOS and Android share of the second start (decision 89): no channel, so a start
-//! that finds the instance running is refused.
+//! that finds the instance running is refused, until it is released.
 
 use crate::instance::Start;
 use crate::testing::instance::{Fixture, end, photo, second, spawn};
@@ -31,4 +31,21 @@ fn a_second_start_is_refused_on_macos() {
     };
     assert!(why.contains("already running"), "{why}");
     end(child);
+}
+
+/// Restart now's release leaves the folder to the next start, which becomes the
+/// instance; until then a start on it is a second start, refused, since there is no channel.
+#[test]
+fn a_released_instance_leaves_the_folder_to_the_next_start() {
+    let fixture = Fixture::new("release");
+    let Start::Instance(first) = second(&fixture, photo()) else {
+        panic!("not the instance");
+    };
+    let next = second(&fixture, photo());
+    assert!(matches!(next, Start::Ended(_)));
+    first.release();
+    let Start::Instance(next) = second(&fixture, photo()) else {
+        panic!("not the instance");
+    };
+    drop(next);
 }

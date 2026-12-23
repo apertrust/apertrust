@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Linux's part of the app's platform module: the Toolbar as the title bar with its own
-//! caption buttons, the system's browser, and the dialogs' X11 and Wayland parts.
+//! caption buttons, the system's browser, the dialogs' X11 and Wayland parts, and the
+//! second start's socket (`channel`).
 
 use std::path::{Path, PathBuf};
 
@@ -36,6 +37,8 @@ pub(crate) use super::desktop::{
     save_asked,
 };
 pub(crate) use super::drawn_menus::NativeMenus;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 
 /// The window is placed from the builder, by the window manager.

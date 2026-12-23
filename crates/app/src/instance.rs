@@ -29,7 +29,8 @@
 //!   may bind only names under its own prefix (decision 144). `<hash>` is the first 16 hex
 //!   digits of BLAKE3 over the canonical path. Each end checks that the other runs as its
 //!   own user: the instance drops another user's connection unanswered, and a second start
-//!   sends nothing to another user's server.
+//!   sends nothing to another user's server. The pipe and the socket are the app's
+//!   platform module's (`platform::channel`); the message and what each end does are here.
 //! - **A second start** sends a [`HandOff`]: the format, its arguments, its paths made
 //!   absolute, its working folder, its activation token and its flags for one run. The
 //!   answer is [`Answer::Taken`] or [`Answer::Refused`] with the reason; another format is
@@ -111,10 +112,6 @@ pub enum Start {
     /// app runs as it would with no instance, saying why.
     Alone(String),
     /// The instance took its hand-off: it exits.
-    #[cfg_attr(
-        not(any(windows, target_os = "linux")),
-        allow(dead_code, reason = "macOS hands nothing off")
-    )]
     Taken,
     /// The hand-off ended without being taken, or on macOS the start was refused, saying
     /// why: it exits with status 1.
@@ -125,22 +122,11 @@ pub enum Start {
 /// channel, its hand-offs answered by `handler`; or, where an instance holds it, hands it
 /// `request()` and says how that went, or on macOS that it runs.
 pub fn start(user_data: &Path, request: impl FnOnce() -> HandOff, handler: Handler) -> Start {
-    start_as(user_data, request, handler, own_user())
+    start_as(user_data, request, handler, channel::own_user())
 }
 
-/// The user the process runs as, whose instance alone a start hands off to on Linux.
-#[cfg(target_os = "linux")]
-pub(crate) fn own_user() -> u32 {
-    apertrust_display::instance::user_id()
-}
-
-#[cfg(not(target_os = "linux"))]
-pub(crate) fn own_user() -> u32 {
-    0
-}
-
-/// [`start`], handing off only to an instance running as `user` (on Linux).
-#[cfg(any(windows, target_os = "linux"))]
+/// [`start`], handing off only to an instance running as `user` (on Linux). Where the
+/// platform has no channel, as macOS, a start that finds the lock held is refused.
 pub(crate) fn start_as(
     user_data: &Path,
     request: impl FnOnce() -> HandOff,
@@ -163,6 +149,9 @@ pub(crate) fn start_as(
             }
             Lock::Held => {}
             Lock::Unusable(why) => return Start::Alone(why),
+        }
+        if !channel::HANDS_OFF {
+            return Start::Ended(running_words(&canonical));
         }
         let hand_off = hand_off.get_or_insert_with(|| (request.take().expect("asked once"))());
         match channel::attempt(&canonical, hand_off, channel::FORMAT, user, deadline) {
@@ -193,27 +182,7 @@ pub(crate) fn start_as(
     }
 }
 
-/// [`start`] on macOS, which has no channel: a start that finds the lock held is refused.
-#[cfg(not(any(windows, target_os = "linux")))]
-fn start_as(
-    user_data: &Path,
-    _request: impl FnOnce() -> HandOff,
-    handler: Handler,
-    user: u32,
-) -> Start {
-    let canonical = match std::fs::canonicalize(user_data) {
-        Ok(canonical) => canonical,
-        Err(e) => return Start::Alone(format!("{}: {e}", user_data.display())),
-    };
-    match try_lock(&canonical.join(LOCK)) {
-        Lock::Taken(lock) => Start::Instance(Instance::begin(lock, &canonical, handler, user)),
-        Lock::Held => Start::Ended(running_words(&canonical)),
-        Lock::Unusable(why) => Start::Alone(why),
-    }
-}
-
 /// What a start refused on macOS says on stderr: the app runs on the folder `folder`.
-#[cfg(not(any(windows, target_os = "linux")))]
 fn running_words(folder: &Path) -> String {
     format!(
         "Apertrust is already running with the user data folder {}",
@@ -225,29 +194,28 @@ fn running_words(folder: &Path) -> String {
 /// served, until it is released or dropped.
 pub struct Instance {
     lock: Option<File>,
-    #[cfg(any(windows, target_os = "linux"))]
     channel: Option<channel::Served>,
 }
 
 impl Instance {
-    /// The instance on `canonical` once its `lock` is taken, its channel served by `handler`
-    /// for `user`. A channel that cannot be made leaves the instance without one, with a
-    /// warning: a second start then finds it not answering.
+    /// The instance on `canonical` once its `lock` is taken, its channel, where the platform
+    /// has one, served by `handler` for `user`. A channel that cannot be made leaves the
+    /// instance without one, with a warning: a second start then finds it not answering.
     fn begin(lock: File, canonical: &Path, handler: Handler, user: u32) -> Instance {
-        #[cfg(any(windows, target_os = "linux"))]
-        let channel = match channel::Served::bind(canonical, handler, user) {
-            Ok(served) => Some(served),
-            Err(e) => {
-                let folder = canonical.display();
-                tracing::warn!(target: "control", "no channel for a second start on {folder}: {e}");
-                None
+        let channel = if channel::HANDS_OFF {
+            match channel::Served::bind(canonical, handler, user) {
+                Ok(served) => Some(served),
+                Err(e) => {
+                    let folder = canonical.display();
+                    tracing::warn!(target: "control", "no channel for a second start on {folder}: {e}");
+                    None
+                }
             }
+        } else {
+            None
         };
-        #[cfg(not(any(windows, target_os = "linux")))]
-        let _ = (canonical, handler, user);
         Instance {
             lock: Some(lock),
-            #[cfg(any(windows, target_os = "linux"))]
             channel,
         }
     }
@@ -259,7 +227,6 @@ impl Instance {
     }
 
     fn close(&mut self) {
-        #[cfg(any(windows, target_os = "linux"))]
         if let Some(channel) = self.channel.take() {
             channel.stop();
         }
@@ -544,8 +511,8 @@ impl Join {
 }
 
 /// The channel of Windows and Linux: the second start's side, the instance's, and the
-/// message between them.
-#[cfg(any(windows, target_os = "linux"))]
+/// message between them. The platform's channel, a socket or a pipe, is the platform
+/// module's, which says whether there is one (`HANDS_OFF`): none on macOS.
 pub(crate) mod channel {
     use std::ffi::OsString;
     use std::io::{self, Read, Write};
@@ -559,7 +526,9 @@ pub(crate) mod channel {
 
     use super::{Answer, HandOff, Handler, Token};
 
-    pub(crate) use crate::platform::channel::{Listener, Stream, connect, wake};
+    pub(crate) use crate::platform::channel::{
+        HANDS_OFF, Listener, Stream, connect, hold_until_read, own_user, wake,
+    };
 
     /// The message's format, which both ends must speak: raised whenever a message changes.
     pub const FORMAT: u32 = 1;
@@ -578,7 +547,7 @@ pub(crate) mod channel {
     const MOST_BYTES: usize = 16 << 20;
 
     /// The first 16 hex digits of BLAKE3 over `canonical`, the user data folder's canonical
-    /// path: the channel's name for that folder.
+    /// path: the channel's id for that folder, which the platform's channel names it by.
     pub fn hash(canonical: &Path) -> String {
         let digest = blake3::hash(canonical.as_os_str().as_encoded_bytes());
         digest.to_hex()[..16].to_owned()
@@ -607,11 +576,11 @@ pub(crate) mod channel {
         user: u32,
         deadline: Instant,
     ) -> Attempt {
-        let (canonical, hand_off) = (canonical.to_owned(), hand_off.clone());
+        let (id, hand_off) = (hash(canonical), hand_off.clone());
         // The connection inside the deadline too: on Linux a full queue of connections
         // waiting on an instance that does not accept them holds the connect.
         let exchanged = within(deadline, move |turn| {
-            let mut stream = match connect(&canonical, user) {
+            let mut stream = match connect(&id, user) {
                 Ok(Some(stream)) => stream,
                 Ok(None) => return Err(Failed::NotOwn),
                 Err(_) => return Err(Failed::Unsent),
@@ -728,8 +697,8 @@ pub(crate) mod channel {
     pub struct Served {
         stop: Arc<AtomicBool>,
         thread: JoinHandle<()>,
-        /// What a connection of its own goes to, to wake the thread for the stop.
-        canonical: PathBuf,
+        /// The channel a connection of its own goes to, to wake the thread for the stop.
+        id: String,
         user: u32,
         serving: Arc<Mutex<Vec<JoinHandle<()>>>>,
     }
@@ -740,8 +709,9 @@ pub(crate) mod channel {
         /// the instance before, as Restart now's, may not have let it go yet.
         pub fn bind(canonical: &Path, handler: Handler, user: u32) -> io::Result<Served> {
             let deadline = Instant::now() + RETRY;
+            let id = hash(canonical);
             let mut listener = loop {
-                match Listener::bind(canonical, user) {
+                match Listener::bind(&id, user) {
                     Ok(listener) => break listener,
                     Err(e) if Listener::taken(&e) && Instant::now() < deadline => {
                         std::thread::sleep(RETRY_STEP);
@@ -770,13 +740,9 @@ pub(crate) mod channel {
                             .name("instance start".into())
                             .spawn(move || {
                                 let served = serve(&mut stream, &handler);
-                                // Until the second start has read the answer.
-                                #[cfg(windows)]
                                 if served.is_ok() {
-                                    let _ = stream.sync_all();
+                                    hold_until_read(&stream);
                                 }
-                                #[cfg(not(windows))]
-                                let _ = served;
                             });
                         match served {
                             Ok(served) => {
@@ -794,7 +760,7 @@ pub(crate) mod channel {
             Ok(Served {
                 stop,
                 thread,
-                canonical: canonical.to_owned(),
+                id,
                 user,
                 serving,
             })
@@ -805,7 +771,7 @@ pub(crate) mod channel {
         /// next instance can bind it.
         pub fn stop(self) {
             self.stop.store(true, Ordering::Release);
-            if wake(&self.canonical, self.user) {
+            if wake(&self.id, self.user) {
                 let _ = self.thread.join();
             }
             if let Ok(mut serving) = self.serving.lock() {

@@ -35,6 +35,9 @@ use crate::instance::Token;
 use crate::pointers::Sharp;
 
 pub(crate) use super::drawn_menus::NativeMenus;
+pub(crate) use super::no_hand_off as channel;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use crate::android::{command_line_given as command_line, give_machine_id};
 

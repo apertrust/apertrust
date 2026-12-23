@@ -27,7 +27,10 @@
 //!
 //! Code for one platform lives here only (decision 164): `macos.rs`, `windows.rs`,
 //! `linux.rs` and `android.rs`, each giving the same constants and functions, and
-//! `desktop.rs`, `unix.rs` and `drawn_menus.rs` for what several share. This file holds
+//! `desktop.rs`, `unix.rs`, `drawn_menus.rs`, `hand_off.rs` (Windows and Linux, whose
+//! second start hands off through a channel) and `no_hand_off.rs` (macOS and Android, whose
+//! has none) for what several share. Each platform's `channel` is the second start's
+//! socket or pipe, whose message and logic stay in `instance`. This file holds
 //! the only cfg lines, choosing the file, and re-exports what the chosen one gives, so a
 //! caller has none. [`dialog_host`] holds the dialog host's choices per platform, which
 //! every platform's tests run.
@@ -55,7 +58,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(target_os = "macos", target_os = "android"))]
-mod no_hand_off;
+pub(crate) mod no_hand_off;
 #[cfg(unix)]
 mod unix;
 #[cfg(target_os = "windows")]

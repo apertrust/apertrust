@@ -26,7 +26,8 @@ use std::time::{Duration, Instant};
 
 use apertrust_base::folders::instance::{LOCK, Lock, try_lock};
 
-use crate::instance::{Answer, Handler, Start, channel, own_user, start_as};
+use super::own_user;
+use crate::instance::{Answer, Handler, Start, channel, start_as};
 use crate::testing::instance::{Fixture, photo, second, taking};
 
 /// A start whose channel's name is still taken, as by the instance before it while it
@@ -34,7 +35,7 @@ use crate::testing::instance::{Fixture, photo, second, taking};
 #[test]
 fn a_name_still_taken_is_tried_again() {
     let fixture = Fixture::new("taken-name");
-    let address = super::address(&fixture.canonical(), own_user()).unwrap();
+    let address = super::address(&channel::hash(&fixture.canonical()), own_user()).unwrap();
     let before = std::os::unix::net::UnixListener::bind_addr(&address).unwrap();
     let let_go = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(300));
@@ -61,7 +62,7 @@ fn fake_instance(
     let Lock::Taken(lock) = try_lock(&fixture.user_data.join(LOCK)) else {
         panic!("not locked");
     };
-    let address = super::address(&fixture.canonical(), user).unwrap();
+    let address = super::address(&channel::hash(&fixture.canonical()), user).unwrap();
     let listener = std::os::unix::net::UnixListener::bind_addr(&address).unwrap();
     let (served, each) = mpsc::channel();
     std::thread::spawn(move || {
@@ -163,7 +164,7 @@ fn the_instance_drops_another_user_s_connection() {
     let Start::Instance(instance) = start_as(&fixture.user_data, photo, handler, other) else {
         panic!("not the instance");
     };
-    let address = super::address(&fixture.canonical(), other).unwrap();
+    let address = super::address(&channel::hash(&fixture.canonical()), other).unwrap();
     let mut stream = std::os::unix::net::UnixStream::connect_addr(&address).unwrap();
     stream.set_read_timeout(Some(channel::RETRY)).unwrap();
     let mut greeting = Vec::new();
@@ -179,14 +180,14 @@ fn a_snap_instance_name_prefixes_the_socket_name() {
     use super::name;
     let path = Path::new("/home/ana/.config/apertrust");
     let plain = format!("apertrust-1000-{}", channel::hash(path));
-    assert_eq!(name(path, 1000, None), plain);
-    assert_eq!(name(path, 1000, Some("")), plain);
+    assert_eq!(name(&channel::hash(path), 1000, None), plain);
+    assert_eq!(name(&channel::hash(path), 1000, Some("")), plain);
     assert_eq!(
-        name(path, 1000, Some("apertrust")),
+        name(&channel::hash(path), 1000, Some("apertrust")),
         format!("snap.apertrust.{plain}")
     );
     assert_eq!(
-        name(path, 1000, Some("apertrust-nightly")),
+        name(&channel::hash(path), 1000, Some("apertrust-nightly")),
         format!("snap.apertrust-nightly.{plain}")
     );
 }

@@ -34,6 +34,9 @@ pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
     save_asked,
 };
+pub(crate) use super::no_hand_off as channel;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use menus::NativeMenus;
 
