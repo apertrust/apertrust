@@ -412,8 +412,10 @@ fn a_network_mount_that_does_not_answer_holds_back_no_volume() {
     };
     assert_eq!(told.len(), 2);
     assert_eq!(told[0].mount_point, share.path());
-    #[cfg(target_os = "linux")]
-    assert!(told[0].total > 0 && told[0].id.is_some());
+    // Linux alone asks a mount for its space and device.
+    if Platform::THIS == Platform::Linux {
+        assert!(told[0].total > 0 && told[0].id.is_some());
+    }
 }
 
 /// The free space of a folder on a network mount that does not answer is unknown once the

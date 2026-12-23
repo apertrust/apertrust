@@ -56,6 +56,9 @@ sha2 = { workspace = true, optional = true }
 apertrust-base = { workspace = true, features = ["codegen"] }
 
 [dev-dependencies]
+# Its `testing`: permission bits, links and names that are not text, made the same way on
+# every platform.
+apertrust-base = { workspace = true, features = ["testing"] }
 # The sample photos' tests' SHA-256 of the zips they make.
 sha2.workspace = true
 tempfile.workspace = true

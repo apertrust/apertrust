@@ -21,6 +21,7 @@
 
 use std::time::SystemTime;
 
+use apertrust_base::testing::{mode, set_mode};
 use apertrust_base::variables::Places;
 use chrono::TimeZone;
 use tempfile::TempDir;
@@ -455,16 +456,18 @@ fn a_subfolder_leading_out_of_the_folder_is_a_problem() {
 }
 
 /// A folder under a read-only folder cannot be made: Folder's problem, Choose a folder….
-#[cfg(unix)]
 #[test]
 fn a_folder_under_a_read_only_folder_is_a_problem() {
-    use std::os::unix::fs::PermissionsExt;
     let setup = Setup::new();
     let files = [setup.raw("IMG_0001.CR2", b"first", 14)];
     let locked = setup.root.path().join("Pictures");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    // The bits are what is read, so root's tests too; Windows keeps none.
+    set_mode(&locked, 0o555);
+    if mode(&locked).is_none() {
+        return;
+    }
     let preview = setup.preview(&files, &setup.settings("$(IMPORT.NAME)"), u64::MAX);
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&locked, 0o755);
     assert_eq!(
         preview.problems,
         [ImportProblem {
