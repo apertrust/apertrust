@@ -236,7 +236,7 @@ An empty path is File on disk's to refuse (`disk::Error::Empty`).
 `variables::list()` is darktable's list, which its path field offers after "$(" (`_default_path_compl_list`), in its order, each variable once. It is also the names the parser reads, each as listed. Each entry has:
 
 - what it inserts (`varname`: `SEQUENCE[4,1]`, `ROLL.NAME[]`, `CATEGORY[,]`);
-- darktable's description in English as its list shows it ("$(SEQUENCE[n,m]) - sequence number, n: number of digits, m: start number");
+- darktable's description in English, cut at its first " - " into the variable as it spells it (`spelled`, "$(SEQUENCE[n,m])") and the description after it ("sequence number, n: number of digits, m: start number"), each shown once in the path field's list;
 - why it has no value here, where it has none.
 
 darktable's own "darktable name" and "current darktable version" are listed as `APERTRUST.NAME`, "Apertrust name", and `APERTRUST.VERSION`, "current Apertrust version", and its "job code for import" as `IMPORT.NAME`. Apertrust's own `FOLDER.OPEN`, "folder open in the app", follows `FOLDER.DESKTOP`. `GPS.LOCATION`, `IMAGE.EXIF` and `IMAGE.FILENAME`, which `_get_base_value()` reads but its list does not offer, are listed after their kin, with descriptions of Apertrust's in darktable's style. The entries darktable lists twice are listed once: `GPS.LONGITUDE`, `GPS.LATITUDE` and `GPS.ELEVATION` without `LONGITUDE`, `LATITUDE` and `ELEVATION`, `IMAGE.ID` without `ID`, and `IMAGE.TAGS` without `TAGS`; `VERSION.NAME` stands for the metadata field `Xmp.darktable.version_name` too.

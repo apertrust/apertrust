@@ -28,18 +28,22 @@ use egui_kittest::kittest::Queryable as _;
 const VARIABLES: [Variable; 4] = [
     Variable {
         insert: "FILE.FOLDER",
+        spelled: "$(FILE.FOLDER)",
         description: "folder containing the input image",
     },
     Variable {
         insert: "FILE.NAME",
+        spelled: "$(FILE.NAME)",
         description: "basename of the input image",
     },
     Variable {
         insert: "SEQUENCE[4,1]",
+        spelled: "$(SEQUENCE[n,m])",
         description: "sequence number",
     },
     Variable {
         insert: "YEAR",
+        spelled: "$(YEAR)",
         description: "year",
     },
 ];

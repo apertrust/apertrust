@@ -262,7 +262,10 @@ pub struct Variable<'a> {
     /// What the list inserts after `$(`, before the closing `)`: the name with its
     /// parameters' brackets, such as `SEQUENCE[4,1]`.
     pub insert: &'a str,
-    /// Its description, translated or as the source gives it.
+    /// The name as the list shows it, with its parameters' placeholders, such as
+    /// `$(SEQUENCE[n,m])`.
+    pub spelled: &'a str,
+    /// Its description without the name, translated or as the source gives it.
     pub description: &'a str,
 }
 
@@ -551,8 +554,10 @@ fn insert(
     (new, at)
 }
 
-/// Draws the list under the field: a row each, the name and its description. Returns its
-/// rectangle and the variable the user clicked, by index among those offered.
+/// Draws the list under the field: a row each, the name spelled and its description, the
+/// names' column as wide as the list's longest name, at most half the row, so the
+/// descriptions have the rest. Returns its rectangle and the variable the user clicked, by
+/// index among those offered.
 fn list(
     ui: &mut Ui,
     t: &Theme,
@@ -569,6 +574,21 @@ fn list(
         .inner_margin(Margin::same(t.spacing.xxs as i8))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            let font = FontId::proportional(t.text.small);
+            let inset = field_inset(t);
+            // Measured over every variable, not those matching, so it holds still as the
+            // list narrows.
+            let longest = (variables.iter())
+                .map(|v| {
+                    let galley = (ui.painter()).layout_no_wrap(
+                        v.spelled.to_owned(),
+                        font.clone(),
+                        t.colors.text,
+                    );
+                    galley.size().x
+                })
+                .fold(0.0, f32::max);
+            let name_width = (inset + longest + t.spacing.l).min(ui.available_width() / 2.0);
             for (row_index, &which) in matches.iter().enumerate() {
                 let variable = variables[which];
                 let (row, _) =
@@ -583,11 +603,8 @@ fn list(
                     ui.painter()
                         .rect_filled(row, t.shape.radius_small, t.colors.hover);
                 }
-                let font = FontId::proportional(t.text.small);
-                let name_width = (row.width() * 0.4).max(80.0);
-                let inset = field_inset(t);
                 let name_galley = ui.painter().layout_job(truncated(
-                    variable.insert,
+                    variable.spelled,
                     font.clone(),
                     name_width - inset,
                     t.colors.text,
@@ -596,8 +613,8 @@ fn list(
                 ui.painter().galley(at, name_galley, t.colors.text);
                 let description = ui.painter().layout_job(truncated(
                     variable.description,
-                    font,
-                    row.width() - name_width - 2.0 * inset,
+                    font.clone(),
+                    row.width() - name_width - inset,
                     t.colors.text_secondary,
                 ));
                 let at = egui::pos2(
@@ -628,14 +645,17 @@ mod tests {
     const VARIABLES: [Variable; 3] = [
         Variable {
             insert: "FILE.FOLDER",
+            spelled: "$(FILE.FOLDER)",
             description: "folder containing the input image",
         },
         Variable {
             insert: "FILE.NAME",
+            spelled: "$(FILE.NAME)",
             description: "basename of the input image",
         },
         Variable {
             insert: "SEQUENCE[4,1]",
+            spelled: "$(SEQUENCE[n,m])",
             description: "sequence number",
         },
     ];

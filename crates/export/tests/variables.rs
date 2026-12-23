@@ -488,9 +488,10 @@ fn the_list_is_darktables_with_its_descriptions() {
     );
     let sequence = list.iter().find(|l| l.name() == "SEQUENCE").unwrap();
     assert_eq!(sequence.insert(), "SEQUENCE[4,1]");
+    assert_eq!(sequence.spelled(), "$(SEQUENCE[n,m])");
     assert_eq!(
         sequence.description(),
-        "$(SEQUENCE[n,m]) - sequence number, n: number of digits, m: start number"
+        "sequence number, n: number of digits, m: start number"
     );
     assert_eq!(sequence.not_here(), None);
     let stars = list.iter().find(|l| l.name() == "STARS").unwrap();
