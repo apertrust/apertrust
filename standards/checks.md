@@ -34,7 +34,7 @@ tools/credits.sh [--check]                 # CREDITS.md and licences/components.
 - **a kernel or a port:** its golden and gradient checks, where it has them, run locally, their results pasted in the pull request ([testing.md](testing.md#the-golden-image-harness)), and `tools/build-kernels.sh --check` ([gpu.md](gpu.md#commands));
 - **a decoder change:** the raw corpus ([testing.md](testing.md#the-raw-corpus));
 - **a UI change:** the snapshots, reviewed like golden images ([testing.md](testing.md#ui-snapshots));
-- **a file with a platform `cfg`:** its line in `.github/windows-paths.txt`, which `tools/check-windows-paths.sh` fails without;
+- **a file with a platform `cfg`:** its line in `.github/windows-paths.txt`, which `tools/check-windows-paths.sh` fails without; new platform code goes in a platform module ([code.md](code.md#platform-code));
 - **macOS** is tested locally on every change.
 
 ## The hooks
@@ -51,7 +51,7 @@ Failures send Claude back to fix them; changes made before the turn never trigge
 
 CI runs in three layers (decision 70).
 
-- **`ci.yml`,** on every pull request and push to main: every check of `.pre-commit-config.yaml` on every file (`pre-commit`: the quick checks, cargo-deny among them, and, but for a docs-only change, clippy for Linux, Windows, macOS and Android from the Linux runner and the API docs), and the tests on Linux (lavapipe) and macOS (Metal). Windows' tests (WARP) are off for now: they ran past two hours.
+- **`ci.yml`,** on every pull request and push to main: every check of `.pre-commit-config.yaml` on every file (`pre-commit`: the quick checks, cargo-deny among them, and, but for a docs-only change, clippy for Linux, Windows, macOS and Android from the Linux runner and the API docs), and the tests on Linux (lavapipe) and macOS (Metal). Planned: macOS only on main's pushes and on a pull request that changes a path in `.github/macos-paths.txt` or is labelled `full-ci` (decision 70). Windows' tests (WARP) are off for now: they ran past two hours.
 - **`full-ci`:** a pull request labelled `full-ci` runs every check even when it changes only docs; a label starts no run, so re-run the jobs after adding it.
 - **Docs only:** a pull request whose every file is in `.github/docs-only-paths.txt` skips clippy, the API docs, the tests and CodeQL, and `tools/check-docs-paths.sh` fails when code reads a file that list matches.
 - **`nightly-tests.yml`** runs the tests on Linux and macOS every night, opening an issue labelled `nightly-tests-failed` when they fail and closing it when they pass; both call `tests.yml`.

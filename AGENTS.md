@@ -31,7 +31,7 @@ These are the rules for every change, in short; each names the standard in [stan
 
 ## Code
 
-12. Code is organised for a person to read (decision 119): one concept to a module, tests beside what they test, a fixture other modules share in the crate's `testing` module. A brief names the module a new concept goes in. Before adding a module, a crate or a data file, read [standards/code.md](standards/code.md).
+12. Code is organised for a person to read (decision 119): one concept to a module, tests beside what they test, a fixture other modules share in the crate's `testing` module. A brief names the module a new concept goes in. Code for one platform lives only in `apertrust-display`, the base's `platform` module or the app's (decision 164). Before adding a module, a crate or a data file, read [standards/code.md](standards/code.md).
 13. A match classifying `Command`, `Intent`, `Output` or `Event` MUST list every variant, with no `_ =>` and no `#[cfg]` arm.
 14. A predicate, routing decision or helper written a second time SHOULD become one function before a third copy.
 15. A file over about 2,000 lines of code, a function over about 150 or a struct over about 30 fields MUST carry its reason (`#[expect(clippy::too_many_lines, reason = …)]`, or a line in `.github/code-size.toml`). Size prompts a look, never a cut: split along concepts, keep one concept whole.
