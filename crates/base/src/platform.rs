@@ -23,7 +23,9 @@
 //! mount table and a network mount's space, the system's machine id, and for `process`
 //! the file manager's command, a program's console window, an argument's length and a
 //! text's bytes as the system has them, and whether the file manager starts a program
-//! once per file.
+//! once per file; for `testing`, a file's mode set and read, a link, a name that is not
+//! text, a file hidden by the system's flag and the variable a home is found by; and for
+//! the base's own tests, what they expect of each platform.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
 //! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,

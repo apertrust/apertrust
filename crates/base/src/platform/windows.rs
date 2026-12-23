@@ -265,5 +265,91 @@ pub(crate) fn os_string(bytes: Vec<u8>) -> io::Result<std::ffi::OsString> {
 #[cfg(any(feature = "process", test))]
 pub(crate) const ONE_START_PER_FILE: bool = true;
 
+/// Unsupported: Windows keeps no permission bits, and its read-only attribute does not
+/// keep anyone from writing in a folder.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
+    let _ = (path, mode);
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// None for a file or folder that is there: Windows keeps no permission bits.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn mode(path: &Path) -> io::Result<Option<u32>> {
+    fs::metadata(path).map(|_| None)
+}
+
+/// A symbolic link to `original` at `link`, a folder's or a file's as `original` is one,
+/// which needs Developer Mode or an administrator's rights.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
+    use std::os::windows::fs::{symlink_dir, symlink_file};
+    // Its parts joined with `\`, as Windows writes a link's target.
+    let original: PathBuf = original.components().collect();
+    // A relative target is read from the link's folder, as the link reads it.
+    let target = (link.parent()).map_or_else(|| original.clone(), |folder| folder.join(&original));
+    if target.is_dir() {
+        symlink_dir(original, link)
+    } else {
+        symlink_file(original, link)
+    }
+}
+
+/// `before`, a lone surrogate, which no text holds, and `after`, in UTF-16 as Windows
+/// keeps names.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn not_text(before: &str, after: &str) -> std::ffi::OsString {
+    use std::os::windows::ffi::OsStringExt as _;
+    /// A high surrogate with no low one after it.
+    const LONE_SURROGATE: u16 = 0xd800;
+    let units: Vec<u16> = (before.encode_utf16())
+        .chain([LONE_SURROGATE])
+        .chain(after.encode_utf16())
+        .collect();
+    std::ffi::OsString::from_wide(&units)
+}
+
+/// Gives `path` the hidden attribute, which File Explorer hides by, with `attrib`.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn hide(path: &Path) -> io::Result<bool> {
+    let hidden = std::process::Command::new("attrib")
+        .arg("+h")
+        .arg(path)
+        .status()?;
+    if hidden.success() {
+        Ok(true)
+    } else {
+        Err(io::Error::other(format!("attrib +h: {hidden}")))
+    }
+}
+
+/// The variable that names a program's home folder, which `std::env::home_dir` reads.
+#[cfg(any(feature = "testing", test))]
+pub(crate) const HOME_VARIABLE: &str = "USERPROFILE";
+
+/// The person's folders, Pictures and the platform's folders for settings and caches, are
+/// the system's Known Folders, which no variable moves.
+#[cfg(any(feature = "testing", test))]
+pub(crate) const FOLDERS_FOLLOW_HOME: bool = false;
+
+/// Windows may refuse to rename over a file another thread has open, or to open one it
+/// removes, for as long as it is open, which is why a rename is tried again.
+#[cfg(test)]
+pub(crate) const BUSY_FILES_REFUSED: bool = true;
+
+/// The error std gives where a file system has no exclusive rename.
+#[cfg(test)]
+pub(crate) fn unsupported_error() -> io::Error {
+    io::ErrorKind::Unsupported.into()
+}
+
+/// A development build's platform folder, as `directories` names it here.
+#[cfg(test)]
+pub(crate) const NIGHTLY_FOLDER: &str = "Apertrust Nightly";
+
+/// The end of the stable build's cache folder, where `directories` puts it.
+#[cfg(test)]
+pub(crate) const CACHE_ENDS: &str = r"Apertrust\cache";
+
 #[cfg(test)]
 mod tests;

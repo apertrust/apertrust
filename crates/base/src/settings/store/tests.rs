@@ -1695,14 +1695,16 @@ fn a_group_s_settings_survive_being_joined_unchanged() {
     assert_eq!(table["scale"].as_integer(), Some(1));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_settings_file_that_is_a_link_stays_one() {
+    if !crate::testing::links_allowed() {
+        return;
+    }
     let folder = Folder::new("link");
     let dotfiles = folder.0.join("dotfiles");
     std::fs::create_dir_all(&dotfiles).expect("a folder");
     std::fs::write(dotfiles.join("apertrust.toml"), "version = 1\n").expect("written");
-    std::os::unix::fs::symlink("dotfiles/apertrust.toml", folder.settings()).expect("linked");
+    crate::testing::symlink("dotfiles/apertrust.toml", folder.settings()).expect("linked");
     let mut store = folder.open();
     store.set(&THEME, Theme::Light);
     store.flush();

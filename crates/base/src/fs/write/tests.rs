@@ -174,14 +174,16 @@ fn permission_cases_in_child() {
     assert_eq!(fs::read(&path).unwrap(), before);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_link_is_replaced_even_when_its_target_holds_the_same_bytes() {
+    if !crate::testing::links_allowed() {
+        return;
+    }
     let folder = tempfile::tempdir().unwrap();
     let target = folder.path().join("target");
     let link = folder.path().join("link");
     fs::write(&target, b"same").unwrap();
-    std::os::unix::fs::symlink(&target, &link).unwrap();
+    crate::testing::symlink(&target, &link).unwrap();
     assert_eq!(write(&link, b"same").unwrap(), Written::Replaced);
     assert!(fs::symlink_metadata(&link).unwrap().is_file());
     assert_eq!(fs::read(target).unwrap(), b"same");
@@ -291,10 +293,7 @@ fn a_file_changed_before_the_rename_is_not_replaced() {
 fn a_share_without_the_exclusive_rename_still_replaces_nothing() {
     let folder = tempfile::tempdir().expect("a folder");
     let path = folder.path().join("IMG.ARW");
-    #[cfg(unix)]
-    let refusal = || io::Error::from_raw_os_error(rustix::io::Errno::NOTSUP.raw_os_error());
-    #[cfg(not(unix))]
-    let refusal = || io::Error::from(io::ErrorKind::Unsupported);
+    let refusal = crate::platform::unsupported_error;
     let refused = |file, _: &Path| {
         Err(PersistError {
             error: refusal(),
@@ -412,7 +411,7 @@ fn no_retry_without_attempts_and_a_second_where_windows_asks_for_it() {
     assert_eq!(tries.get(), 1);
 
     let platform = Retry::platform();
-    if cfg!(windows) {
+    if crate::platform::BUSY_FILES_REFUSED {
         assert_eq!(platform.pause * platform.attempts, Duration::from_secs(1));
     } else {
         assert_eq!(platform, Retry::NONE);

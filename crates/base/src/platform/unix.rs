@@ -164,3 +164,48 @@ pub(crate) fn no_window(command: &mut std::process::Command) {
 /// The file manager starts a program once with every file it opens.
 #[cfg(any(feature = "process", test))]
 pub(crate) const ONE_START_PER_FILE: bool = false;
+
+/// Gives `path` the permission bits `mode`.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
+    fs::set_permissions(path, Permissions::from_mode(mode))
+}
+
+/// The read, write and execute bits of `path`, links followed.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn mode(path: &Path) -> io::Result<Option<u32>> {
+    Ok(Some(fs::metadata(path)?.permissions().mode() & 0o777))
+}
+
+/// A symbolic link to `original` at `link`, which needs no rights a test lacks.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(original, link)
+}
+
+/// `before`, the byte 0xFF, which no UTF-8 text holds, and `after`.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn not_text(before: &str, after: &str) -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt as _;
+    let bytes = [before.as_bytes(), &[0xff], after.as_bytes()].concat();
+    std::ffi::OsString::from_vec(bytes)
+}
+
+/// The variable that names a program's home folder, which `std::env::home_dir` reads.
+#[cfg(any(feature = "testing", test))]
+pub(crate) const HOME_VARIABLE: &str = "HOME";
+
+/// The person's folders, Pictures and the platform's folders for settings and caches, are
+/// found from `HOME` and the XDG variables.
+#[cfg(any(feature = "testing", test))]
+pub(crate) const FOLDERS_FOLLOW_HOME: bool = true;
+
+/// A file another thread has open or removes is renamed over and opened as ever.
+#[cfg(test)]
+pub(crate) const BUSY_FILES_REFUSED: bool = false;
+
+/// The error a file system that has no exclusive rename gives: `ENOTSUP`.
+#[cfg(test)]
+pub(crate) fn unsupported_error() -> io::Error {
+    io::Error::from_raw_os_error(rustix::io::Errno::NOTSUP.raw_os_error())
+}
