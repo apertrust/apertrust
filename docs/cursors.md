@@ -284,11 +284,11 @@ The well stands where the workspace's list places `cursors` (built), and is draw
 | Part | Measure |
 | --- | --- |
 | Track | `sunken`, 30 points high, `radius_large` (5), 2 points of padding above and below and 4 at each end (`spacing.xxs`, `spacing.xs`) |
-| Between groups | `spacing.s`, 6 points, the track showing through |
+| Between groups | `spacing.xxs`, 2 points, the track showing through |
 | A face | 22 by 26 points, the 16-point icon (`sizes.icon_large`) at its end, next to its chevron |
 | A chevron | 11 by 26 points, its 10-point chevron at its start, right against its face |
 | A group of one with no settings | One face 24 points wide, its icon centred, no chevron |
-| The well | Select and Pick, 71 points; 149 with Crop and Geometry, each a face with its list; 188 with the Colour picker as well; Phase 4's seven groups, Select, Pick, Colour picker, Crop, Geometry, Mask and Retouch, 266 |
+| The well | Select and Pick, 67 points; 137 with Crop and Geometry, each a face with its list; 172 with the Colour picker as well; Phase 4's seven groups, Select, Pick, Colour picker, Crop, Geometry, Mask and Retouch, 242 |
 | In Touch mode | The well 52 points high, each face and chevron 44 × 44, their icons centred, the lists' items 44 high (built, decision 94; [gui.md](gui.md#touch-modes-sizes)) |
 
 **States** of a face and a chevron, with no plate in any state (decision 81):

@@ -428,8 +428,8 @@ impl<'a> CursorWell<'a> {
         self
     }
 
-    /// The width it takes, in points: its groups' buttons `spacing.s` apart, in a track
-    /// with `spacing.xs` at each end. Select and Pick take 71, and 149 with Crop and Geometry,
+    /// The width it takes, in points: its groups' buttons `spacing.xxs` apart, in a track
+    /// with `spacing.xs` at each end. Select and Pick take 67, and 137 with Crop and Geometry,
     /// each a face with its list.
     pub fn width(&self, ui: &Ui) -> f32 {
         let t = theme(ui.ctx());
@@ -439,7 +439,7 @@ impl<'a> CursorWell<'a> {
                 face + chevron
             })
             .sum();
-        let gaps = self.groups.len().saturating_sub(1) as f32 * t.spacing.s;
+        let gaps = self.groups.len().saturating_sub(1) as f32 * t.spacing.xxs;
         buttons + gaps + 2.0 * t.spacing.xs
     }
 
@@ -493,7 +493,7 @@ impl<'a> CursorWell<'a> {
                 });
                 x += chevron;
             }
-            x += t.spacing.s;
+            x += t.spacing.xxs;
         }
         let stop = self.tab_stop(&ctx, &targets);
 
