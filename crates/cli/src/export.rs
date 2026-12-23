@@ -740,10 +740,11 @@ fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)>
         log_setting(store, &EXPORT_FORMAT, "");
         format_with_options(store, store.get(&EXPORT_FORMAT))
     };
-    // A pattern reads `/` only: a `\` would escape.
+    // A pattern reads `/` only: a `\` would escape, so where `\` separates a path's folders
+    // too, as on Windows, it becomes a `/`.
     let text = |path: &Path| {
         let text = path.to_string_lossy();
-        if cfg!(windows) {
+        if std::path::is_separator('\\') {
             text.replace('\\', "/")
         } else {
             text.into_owned()

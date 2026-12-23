@@ -19,10 +19,9 @@
 //! buffered and drop the cache's pages once the file is open, and its devices, which tell
 //! a volume's mount point.
 
-use std::fs::{self, OpenOptions, Permissions};
-#[cfg(any(feature = "fs", test))]
+use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::io;
-use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt as _, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 #[cfg(any(feature = "fs", test))]
@@ -57,6 +56,16 @@ pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
         }
     }
     Some(mount.to_owned())
+}
+
+/// Has `builder` make its folder for its owner alone: mode 0700.
+pub(crate) fn owner_only(builder: &mut DirBuilder) {
+    builder.mode(0o700);
+}
+
+/// A symbolic link to `original` at `link`.
+pub(crate) fn link_or_copy(original: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(original, link)
 }
 
 /// Has `options` create its file with the mode of `permissions`.

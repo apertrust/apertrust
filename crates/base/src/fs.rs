@@ -20,7 +20,8 @@
 //! nor do what the system's own flags say of a file or a folder
 //! ([`hidden_by_flag`], [`PACKAGE_EXTENSIONS`], [`file_flags`], [`file_attributes`]) and
 //! what it tells of the volume a file is on ([`device`], [`entry_device`],
-//! [`mount_point`]); the safe write (decision 53), with no `unsafe`, comes with the `fs`
+//! [`mount_point`]), and a file staged in a folder of a run's own ([`owner_only`],
+//! [`link_or_copy`]); the safe write (decision 53), with no `unsafe`, comes with the `fs`
 //! feature.
 #![cfg_attr(
     any(feature = "fs", test),
@@ -53,6 +54,7 @@ use std::path::Path;
 
 mod flags;
 mod home;
+mod staging;
 #[cfg(any(feature = "fs", test))]
 mod temporary;
 #[cfg(any(feature = "fs", test))]
@@ -63,6 +65,7 @@ mod write;
 
 pub use flags::{PACKAGE_EXTENSIONS, file_attributes, file_flags, hidden_by_flag};
 pub use home::home_dir;
+pub use staging::{link_or_copy, owner_only};
 #[cfg(any(feature = "fs", test))]
 pub use temporary::{STALE_AFTER, create, is_temporary_name, remove_if_stale};
 #[cfg(any(feature = "fs", test))]

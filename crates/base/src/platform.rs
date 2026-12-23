@@ -19,8 +19,8 @@
 //! for a moment, the read and the sync past the system's cache, the case of the platform
 //! folder's name, the flags that hide a folder or keep a file's data elsewhere, the Mac's
 //! packages, a file's device and its volume's mount point, whether volumes fold a name's
-//! case, the platform's name, Linux's mount table and a network mount's space, and the
-//! system's machine id.
+//! case, a folder for its owner alone, a link or a copy, the platform's name, Linux's
+//! mount table and a network mount's space, and the system's machine id.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
 //! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,

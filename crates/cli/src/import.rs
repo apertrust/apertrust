@@ -69,7 +69,7 @@ pub struct Args {
 pub fn run(args: Args, store: &Store, places: Places) -> Result<()> {
     let mut settings = ImportSettings::read(store, places);
     if let Some(folder) = args.folder {
-        settings.base_folder = folder_pattern(&folder, cfg!(windows));
+        settings.base_folder = folder_pattern(&folder, std::path::is_separator('\\'));
     }
     if let Some(subfolder) = args.subfolder {
         settings.subfolder = subfolder;

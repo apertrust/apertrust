@@ -20,8 +20,7 @@
 
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
-use std::fs::{self, OpenOptions, Permissions};
-#[cfg(any(feature = "fs", test))]
+use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::io;
 use std::os::windows::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
@@ -109,6 +108,16 @@ pub(crate) fn file_flags(metadata: &fs::Metadata) -> Option<u32> {
 /// The file's attributes, `dwFileAttributes`.
 pub(crate) fn file_attributes(metadata: &fs::Metadata) -> Option<u32> {
     Some(metadata.file_attributes())
+}
+
+/// Nothing: a new folder takes its parent's permissions.
+pub(crate) fn owner_only(builder: &mut DirBuilder) {
+    let _ = builder;
+}
+
+/// A copy of `original` at `link`: a symbolic link needs a privilege or developer mode.
+pub(crate) fn link_or_copy(original: &Path, link: &Path) -> io::Result<()> {
+    fs::copy(original, link).map(|_| ())
 }
 
 /// Nothing: Windows has no mode bits to create a file with.

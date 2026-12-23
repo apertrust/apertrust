@@ -539,10 +539,8 @@ pub(crate) fn run(path: &Path, options: Options, engine: engine::Options) -> Res
     let name = format!("apertrust-zoom-{}-{started}", std::process::id());
     let folder = std::env::temp_dir().join(name);
     // Its own, and on Unix its owner's alone, as it holds a copy of the edit.
-    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut made = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut made, 0o700);
+    apertrust_base::fs::owner_only(&mut made);
     made.create(&folder)
         .with_context(|| format!("{}", folder.display()))?;
     let staged = beside::linked(path, &folder).and_then(|photo| {
