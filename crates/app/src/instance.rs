@@ -130,18 +130,18 @@ pub fn start(user_data: &Path, request: impl FnOnce() -> HandOff, handler: Handl
 
 /// The user the process runs as, whose instance alone a start hands off to on Linux.
 #[cfg(target_os = "linux")]
-fn own_user() -> u32 {
+pub(crate) fn own_user() -> u32 {
     apertrust_display::instance::user_id()
 }
 
 #[cfg(not(target_os = "linux"))]
-fn own_user() -> u32 {
+pub(crate) fn own_user() -> u32 {
     0
 }
 
 /// [`start`], handing off only to an instance running as `user` (on Linux).
 #[cfg(any(windows, target_os = "linux"))]
-fn start_as(
+pub(crate) fn start_as(
     user_data: &Path,
     request: impl FnOnce() -> HandOff,
     handler: Handler,
@@ -541,7 +541,7 @@ impl Join {
 /// The channel of Windows and Linux: the second start's side, the instance's, and the
 /// message between them.
 #[cfg(any(windows, target_os = "linux"))]
-mod channel {
+pub(crate) mod channel {
     use std::ffi::{OsStr, OsString};
     use std::io::{self, Read, Write};
     use std::path::{Path, PathBuf};
@@ -552,11 +552,7 @@ mod channel {
 
     use super::{Answer, HandOff, Handler, Token};
 
-    #[cfg(target_os = "linux")]
-    pub use socket::{Listener, Stream, connect, wake};
-
-    #[cfg(windows)]
-    pub use pipe::{Listener, Stream, connect, wake};
+    pub(crate) use crate::platform::channel::{Listener, Stream, connect, wake};
 
     /// The message's format, which both ends must speak: raised whenever a message changes.
     pub const FORMAT: u32 = 1;
@@ -1030,137 +1026,6 @@ mod channel {
         }
         let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
         Ok(OsString::from_wide(&units))
-    }
-
-    /// Linux's channel: an abstract Unix socket, which has no file, each end checking the
-    /// other's user (`SO_PEERCRED`).
-    #[cfg(target_os = "linux")]
-    pub mod socket {
-        use std::io;
-        use std::os::linux::net::SocketAddrExt as _;
-        use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
-        use std::path::Path;
-
-        use apertrust_display::instance::peer_user;
-
-        use super::RETRY;
-
-        pub type Stream = UnixStream;
-
-        /// The socket's address for the folder `canonical` and `user`, in the abstract
-        /// namespace: `apertrust-<uid>-<hash>`, or inside a snap, which may bind only names
-        /// under its own prefix, `snap.<SNAP_INSTANCE_NAME>.apertrust-<uid>-<hash>`.
-        pub fn address(canonical: &Path, user: u32) -> io::Result<SocketAddr> {
-            let snap = std::env::var("SNAP_INSTANCE_NAME").ok();
-            SocketAddr::from_abstract_name(name(canonical, user, snap.as_deref()))
-        }
-
-        /// The abstract name for the folder `canonical` and `user`, in the snap `snap` names
-        /// when it is set and not empty.
-        pub fn name(canonical: &Path, user: u32, snap: Option<&str>) -> String {
-            let name = format!("apertrust-{user}-{}", super::hash(canonical));
-            match snap.filter(|snap| !snap.is_empty()) {
-                Some(snap) => format!("snap.{snap}.{name}"),
-                None => name,
-            }
-        }
-
-        /// Connects to the instance on `canonical` and checks that its server runs as
-        /// `user`, before anything is sent: None where it does not.
-        pub fn connect(canonical: &Path, user: u32) -> io::Result<Option<Stream>> {
-            let stream = UnixStream::connect_addr(&address(canonical, user)?)?;
-            Ok((peer_user(&stream)? == user).then_some(stream))
-        }
-
-        /// Wakes the instance's thread waiting for a connection: whether it could be.
-        pub fn wake(canonical: &Path, user: u32) -> bool {
-            address(canonical, user)
-                .and_then(|address| UnixStream::connect_addr(&address))
-                .is_ok()
-        }
-
-        /// The instance's end of the socket.
-        pub struct Listener {
-            listener: UnixListener,
-            user: u32,
-        }
-
-        impl Listener {
-            /// Binds the socket, failing where another process, of any user, has its name.
-            pub fn bind(canonical: &Path, user: u32) -> io::Result<Listener> {
-                let listener = UnixListener::bind_addr(&address(canonical, user)?)?;
-                Ok(Listener { listener, user })
-            }
-
-            /// Whether `error`, a bind's, says another process has the name.
-            pub fn taken(error: &io::Error) -> bool {
-                error.kind() == io::ErrorKind::AddrInUse
-            }
-
-            /// The next connection, from the user's own account, each read and write limited
-            /// to [`RETRY`]; another user's is dropped unanswered, an error.
-            pub fn accept(&mut self) -> io::Result<Stream> {
-                let (stream, _) = self.listener.accept()?;
-                if !peer_user(&stream).is_ok_and(|peer| peer == self.user) {
-                    return Err(io::ErrorKind::PermissionDenied.into());
-                }
-                stream.set_read_timeout(Some(RETRY))?;
-                stream.set_write_timeout(Some(RETRY))?;
-                Ok(stream)
-            }
-        }
-    }
-
-    /// Windows' channel: a named pipe, open to the user's own account alone, its server
-    /// checked to run as the same user (`apertrust-display`).
-    #[cfg(windows)]
-    mod pipe {
-        use std::fs::File;
-        use std::io;
-        use std::path::Path;
-
-        use apertrust_display::instance::{PipeListener, connect_pipe, pipe_server_is_own};
-
-        pub type Stream = File;
-
-        /// The pipe's name for the folder `canonical`: `\\.\pipe\apertrust-<hash>`.
-        fn name(canonical: &Path) -> String {
-            format!(r"\\.\pipe\apertrust-{}", super::hash(canonical))
-        }
-
-        /// Connects to the instance on `canonical` and checks that its server runs as this
-        /// process's user: None where it does not.
-        pub fn connect(canonical: &Path, _user: u32) -> io::Result<Option<Stream>> {
-            let pipe = connect_pipe(&name(canonical))?;
-            let (own, _) = pipe_server_is_own(&pipe)?;
-            Ok(own.then_some(pipe))
-        }
-
-        /// Wakes the instance's thread waiting for a connection: whether it could be.
-        pub fn wake(canonical: &Path, _user: u32) -> bool {
-            connect_pipe(&name(canonical)).is_ok()
-        }
-
-        /// The instance's end of the pipe.
-        pub struct Listener(PipeListener);
-
-        impl Listener {
-            /// Creates the pipe as the first instance of its name.
-            pub fn bind(canonical: &Path, _user: u32) -> io::Result<Listener> {
-                PipeListener::bind(&name(canonical)).map(Listener)
-            }
-
-            /// Whether `error`, a bind's, says another process has the name: an instance of
-            /// it there already (`ERROR_ACCESS_DENIED`), or all busy (`ERROR_PIPE_BUSY`).
-            pub fn taken(error: &io::Error) -> bool {
-                matches!(error.raw_os_error(), Some(5 | 231))
-            }
-
-            /// The next second start's end of the pipe.
-            pub fn accept(&mut self) -> io::Result<Stream> {
-                self.0.accept()
-            }
-        }
     }
 }
 

@@ -33,6 +33,8 @@ use crate::dialog_host::Form;
 use crate::instance::Token;
 use crate::pointers::Sharp;
 
+pub(crate) mod channel;
+
 pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
     save_asked,
