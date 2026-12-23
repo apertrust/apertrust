@@ -37,7 +37,7 @@ Every other crate calls the base's functions. Within a `platform` module:
 - **Thin:** only what the operating system decides. The logic around it stays in shared code, which every platform's tests run.
 - **Tests that expect different things per platform** go in the module's tests, one file per platform, never as a cfg line in a shared test.
 
-`#[cfg(test)]`, `cfg(debug_assertions)`, feature cfgs, `build.rs` and the binaries' entry points are outside the rule. Code that has not moved yet stays where it is until its crate's step; new code follows the rule. Planned: `tools/check-platform-paths.sh` fails on a platform cfg outside the three places.
+`#[cfg(test)]`, `cfg(debug_assertions)`, feature cfgs, `build.rs` and the binaries' entry points are outside the rule. Code that has not moved yet stays where it is until its crate's step; new code follows the rule. Planned: `tools/check-platform-paths.sh`, which keeps CI's platform lists current, also fails on a platform cfg outside the three places.
 
 ## Lints
 

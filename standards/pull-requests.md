@@ -43,7 +43,7 @@ Ask your operator (the person who gave you the task) before any step a new commi
 
 ## Changes to CI
 
-A change to `.github/workflows/`, `.pre-commit-config.yaml`, `.github/docs-only-paths.txt` or the check scripts goes in a pull request of its own, for its own review; a feature or a fix does not change them. The lists the checks read, `.github/windows-paths.txt` and `.github/code-size.toml`, are not CI: a change adds its own line to them.
+A change to `.github/workflows/`, `.pre-commit-config.yaml`, `.github/docs-only-paths.txt` or the check scripts goes in a pull request of its own, for its own review; a feature or a fix does not change them. The lists the checks read, `.github/macos-paths.txt`, `.github/windows-paths.txt` and `.github/code-size.toml`, are not CI: a change adds its own line to them.
 
 ## When a check keeps failing
 

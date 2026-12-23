@@ -1,0 +1,80 @@
+# The paths whose change runs a pull request's tests on macOS (decision 70): CI's
+# `platforms` job and tools/check-platform-paths.sh both read this file. Pushes to main and
+# the nightly run macOS whatever they change.
+#
+# One glob a line, matched as git's glob pathspecs, from the repository's root: `*` stays
+# within a folder, `**` crosses folders. A `#` starts a comment.
+#
+# tools/check-platform-paths.sh fails when a file with a cfg naming macOS, Apple, Unix or
+# Linux, or leaving Windows out, is not covered here.
+
+# The platform code's three places (decision 164).
+crates/display/**
+crates/gpu-memory/**
+crates/base/src/platform.rs
+crates/base/src/platform/**
+crates/app/src/platform.rs
+crates/app/src/platform/**
+
+# The GPU side: Metal runs every kernel through naga's translation to MSL. The generated
+# WGSL lives in these crates.
+crates/engine/**
+crates/op/**
+crates/plugin/**
+crates/color/**
+
+# The packages, and the update installer's macOS part.
+packaging/Packager.toml
+packaging/macos/**
+crates/app/src/update.rs
+crates/app/src/update/**
+crates/app/src/testing/update.rs
+crates/app/src/tests/update_check.rs
+
+# Other files with macOS code, until they move into a platform module (decision 164).
+crates/app/src/app/hand_offs.rs
+crates/app/src/dialog_host.rs
+crates/app/src/dialog_host/**
+crates/app/src/dropped/tests.rs
+crates/app/src/hardware.rs
+crates/app/src/instance.rs
+crates/app/src/instance/**
+crates/app/src/launch.rs
+crates/app/src/launch/**
+crates/app/src/menus.rs
+crates/app/src/package.rs
+crates/app/src/popups.rs
+crates/app/src/restart.rs
+crates/app/src/reveal.rs
+crates/app/src/window.rs
+crates/app/src/window/**
+crates/base/src/cache/**
+crates/base/src/folders.rs
+crates/base/src/folders/**
+crates/base/src/fs.rs
+crates/base/src/fs/**
+crates/base/src/settings/storage.rs
+crates/base/src/settings/store/tests.rs
+crates/cli/src/beside.rs
+crates/cli/src/zoom.rs
+crates/cli/tests/**
+crates/export/src/disk.rs
+crates/export/src/disk/**
+crates/export/tests/disk.rs
+crates/library/src/import.rs
+crates/library/src/import/**
+crates/library/src/listing.rs
+crates/library/src/ops/tests.rs
+crates/library/src/sidecar/tests.rs
+crates/library/src/volumes.rs
+crates/library/src/volumes/**
+crates/library/src/walk.rs
+crates/library/tests/**
+
+# Dependencies, the toolchain and CI.
+**/Cargo.toml
+Cargo.lock
+rust-toolchain.toml
+.github/macos-paths.txt
+.github/workflows/**
+kittest.toml
