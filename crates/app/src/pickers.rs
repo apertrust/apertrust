@@ -58,7 +58,7 @@ use apertrust_tools::{
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
-use apertrust_ui::pointer::{self, Badge, Pointer, Side};
+use apertrust_ui::pointer::{self, Pointer, Resize};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Icon, Mode, Translator};
 use eframe::egui::{
@@ -1102,6 +1102,9 @@ enum Drag {
     Area {
         held: [f32; 2],
         last: Option<([f32; 2], [f32; 2])>,
+        /// Whether it began on a corner of the area shown, which it resizes, and not
+        /// elsewhere, where it draws a new area.
+        corner: bool,
     },
 }
 
@@ -1156,8 +1159,8 @@ pub struct PhotoPicked {
 
 /// Draws the picker's marks over the photo and returns what the pointer and the keys did
 /// this frame. Its node takes the focus where asked ([`focus_photo`]); Esc's `Off` gives
-/// it back to the picker's button. The pointer over it is the crosshair, the move pointer
-/// while an area is dragged.
+/// it back to the picker's button. The pointer over it is the picker's icon, the crosshair
+/// while a new area is drawn, and the diagonal resize pointer over or on an area's corner.
 #[expect(
     clippy::too_many_lines,
     reason = "the picker's marks over the photo with their pointer and keys, in the order egui needs them"
@@ -1254,7 +1257,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
                 });
                 Drag::Point { last: to }
             }
-            Drag::Area { held, .. } => {
+            Drag::Area { held, corner, .. } => {
                 let to = at_least_a_pixel(held, to, pixel);
                 commands.push(PhotoModeCommand::Area {
                     from: held,
@@ -1265,6 +1268,7 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
                 Drag::Area {
                     held,
                     last: Some((held, to)),
+                    corner,
                 }
             }
         };
@@ -1306,26 +1310,23 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
     if reset {
         commands.push(PhotoModeCommand::Reset);
     }
-    // The precise pointer with its badge, the move pointer over a corner a press would take
-    // and while an area is dragged. In Touch mode a finger has no pointer to carry the
-    // badge, so the overlay draws it.
-    let corner = pos.is_some_and(|pos| on_corner(on, pos));
+    // The picker's own icon as the pointer, the corner's diagonal resize pointer over a corner
+    // a press would take and while it is dragged, and the crosshair while a new area is
+    // drawn. In Touch mode a finger has no pointer to carry the icon, so the overlay draws
+    // it.
     let area_dragged = drag.is_some_and(|press| matches!(press.drag, Drag::Area { .. }));
     let env = pointer::env(&ctx);
     let mut badge_in_pointer = false;
-    if area_dragged || (!on.panning && response.hovered() && corner) {
-        pointer::request(&ctx, Pointer::Move);
+    if let Some(resize) = resizing(on, drag, pos, response.hovered()) {
+        pointer::request(&ctx, Pointer::Resize(resize));
     } else if !on.panning && (response.hovered() || drag.is_some()) {
-        let side = pos.map_or_else(Side::default, |pos| {
-            env.badge_side(pos, on.area, ctx.pixels_per_point())
-        });
-        let badge = Badge {
-            icon: on.badge,
-            side,
+        let drawing = drag.is_some_and(|press| press.dragging && area_dragged);
+        let pointer = if touch || drawing {
+            Pointer::Precise { badge: None }
+        } else {
+            Pointer::Picker(on.badge)
         };
-        let badge = (!touch).then_some(badge);
-        let shown = pointer::request(&ctx, Pointer::Precise { badge });
-        badge_in_pointer = shown.badge_in_pointer;
+        badge_in_pointer = pointer::request(&ctx, pointer).badge_in_pointer;
     }
     // The keys and screen readers' actions, while the node has the focus.
     let (mut region, mut switched) = (on.region, on.switched);
@@ -1561,7 +1562,11 @@ fn pressed_on(
             if left < right { area[2] } else { area[0] },
             if top < bottom { area[3] } else { area[1] },
         ];
-        return Some(Drag::Area { held, last: None });
+        return Some(Drag::Area {
+            held,
+            last: None,
+            corner: true,
+        });
     }
     // As tall on screen as it is wide, as the session's one-shot pick makes it, and as
     // wide on screen as at Fit, where `scale` is exactly 1, so the area is `pressed`'s
@@ -1581,6 +1586,7 @@ fn pressed_on(
     Some(Drag::Area {
         held: at,
         last: Some((from, to)),
+        corner: false,
     })
 }
 
@@ -1593,6 +1599,48 @@ fn on_corner(on: &OnPhoto, pos: Pos2) -> bool {
     let rect = to_screen(on.photo, area);
     let near = |a: f32, b: f32, at: f32| (at - a).abs().min((at - b).abs()) < CORNER;
     near(rect.left(), rect.right(), pos.x) && near(rect.top(), rect.bottom(), pos.y)
+}
+
+/// The resize pointer of the corner the pointer is on or drags, if any: while a corner is
+/// dragged, the one that moves, the side of the held corner that it is on; else,
+/// where the pointer `hovered` the photo with no A held and no press under way over a corner
+/// a press would take, that corner of the area shown, as the quadrant of its centre the
+/// pointer is in.
+fn resizing(on: &OnPhoto, drag: Option<Press>, pos: Option<Pos2>, hovered: bool) -> Option<Resize> {
+    let at_photo = |at: [f32; 2]| to_screen(on.photo, [at[0], at[1], at[0], at[1]]).min;
+    if let Some(Press {
+        drag: Drag::Area {
+            held,
+            last,
+            corner: true,
+        },
+        ..
+    }) = drag
+    {
+        // Where the corner is: where it was sent last, kept inside the photo and off the
+        // held corner, else at the pointer.
+        let at = last.map(|(_, to)| at_photo(to)).or(pos)?;
+        let held = at_photo(held);
+        return Some(diagonal(at.x < held.x, at.y < held.y));
+    }
+    // A new area drawn has the pointer at its own corner: that is no corner to take.
+    let Region::Area(area) = on.region else {
+        return None;
+    };
+    let pos = pos.filter(|&pos| drag.is_none() && !on.panning && hovered && on_corner(on, pos))?;
+    let centre = to_screen(on.photo, area).center();
+    Some(diagonal(pos.x < centre.x, pos.y < centre.y))
+}
+
+/// The diagonal resize pointer of the corner on the west or the east side, the north or the
+/// south, as `west` and `north` say.
+fn diagonal(west: bool, north: bool) -> Resize {
+    match (north, west) {
+        (true, true) => Resize::NorthWest,
+        (true, false) => Resize::NorthEast,
+        (false, false) => Resize::SouthEast,
+        (false, true) => Resize::SouthWest,
+    }
 }
 
 /// The picker's place after `command`, at `region` with `switched` its other kind's, and

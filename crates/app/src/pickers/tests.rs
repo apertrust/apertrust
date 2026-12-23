@@ -1813,13 +1813,13 @@ fn the_crosshair_shows_and_a_held_gives_the_pointer_to_the_pan() {
     harness.drop_at(at + vec2(-40.0, 20.0));
     harness.run();
     assert_eq!(harness.state().1, []);
-    // An area: the move pointer over a corner a press would take.
+    // An area: the corner's diagonal resize pointer over a corner a press would take.
     harness.state_mut().0 = false;
     harness.state_mut().2 = Region::Area([0.25, 0.25, 0.75, 0.75]);
     let corner = PHOTO.min + PHOTO.size() * 0.25 + vec2(2.0, 2.0);
     harness.hover_at(corner);
     harness.run();
-    assert_eq!(pointer(&harness), CursorIcon::Move);
+    assert_eq!(pointer(&harness), CursorIcon::ResizeNorthWest);
     harness.hover_at(at);
     harness.run();
     assert_eq!(pointer(&harness), CursorIcon::Crosshair);

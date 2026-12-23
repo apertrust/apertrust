@@ -19,8 +19,8 @@
 //! boxes of 24, 32 and 48 pixels and at 1x and 2x, its hotspot marked; the precise
 //! crosshair alone and with its badge at those boxes, the pipette at each side and every
 //! picker's badge, at 1x on the page and at 1x and 2x in its snapshots, its open centre its
-//! own mark; and the six Geometry cursors' icons as pointers, at the 32-pixel box, their
-//! hotspots marked.
+//! own mark; the six Geometry cursors' icons as pointers, at the 32-pixel box, their
+//! hotspots marked; and the pickers' pipettes as pointers the same way.
 
 use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Rect, RichText, Sense, TextureOptions, Ui, pos2, vec2};
@@ -74,6 +74,21 @@ const CURSORS: [[Icon; 3]; 2] = [
     [Icon::RotateRight, Icon::FlipHorizontal, Icon::FlipVertical],
 ];
 
+/// The icons of the picker cursors, each drawn as its pointer, three to a row: the plain
+/// pipette, then each picker's own.
+const PICKERS: [Icon; 10] = [
+    Icon::Pick,
+    Icon::PickWhiteBalance,
+    Icon::PickExposure,
+    Icon::PickExposureReference,
+    Icon::PickColourCalibration,
+    Icon::PickArea,
+    Icon::PickColourBalanceGlobal,
+    Icon::PickColourBalanceShadows,
+    Icon::PickColourBalanceMidTones,
+    Icon::PickColourBalanceHighlights,
+];
+
 /// The gap between pointers in a precise row's tile, and before the first, in points.
 const GAP: f32 = 6.0;
 
@@ -84,6 +99,7 @@ pub(super) fn pointers(ui: &mut Ui, t: &Theme) {
     for (_, palette) in PALETTES {
         precise(ui, t, palette, &[1.0]);
         cursor_icons(ui, t, palette, &[1.0]);
+        picker_icons(ui, t, palette, &[1.0]);
     }
 }
 
@@ -226,6 +242,42 @@ pub(super) fn cursor_icons(ui: &mut Ui, t: &Theme, palette: Palette, scales: &[f
                     let top = rect.top() + index as f32 * half;
                     let row = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), half));
                     let row_of = icons.map(|icon| (Pointer::Cursor(icon), size));
+                    paint_row(ui, &ctx, row, &row_of, palette, scale);
+                }
+            }
+        });
+    }
+    ui.add_space(t.spacing.xs);
+}
+
+/// The pickers' pipettes as pointers in `palette` at each of `scales`, under the grounds'
+/// names, at the 32-pixel box, each with its hotspot's pixel ringed, just past the tip.
+pub(super) fn picker_icons(ui: &mut Ui, t: &Theme, palette: Palette, scales: &[f32]) {
+    let ctx = ui.ctx().clone();
+    let name = (PALETTES.iter())
+        .find(|(_, shown)| *shown == palette)
+        .map_or("A custom palette", |(name, _)| name);
+    grounds(ui, t);
+    let size = BOXES[1];
+    let half = size + 2.0 * GAP;
+    let rows = PICKERS.len().div_ceil(3);
+    for &scale in scales {
+        ui.label(
+            RichText::new(format!("{name}, each picker's pipette, {scale}x"))
+                .color(t.colors.text_secondary),
+        );
+        ui.horizontal(|ui| {
+            for ground in Ground::ALL {
+                let whole = vec2(OVERLAY_PHOTO.x, rows as f32 * half);
+                let (rect, _) = ui.allocate_exact_size(whole, Sense::hover());
+                let rect = rect.round_to_pixels(ui.pixels_per_point());
+                paint_ground(ui, &ctx, rect, ground);
+                for (index, icons) in PICKERS.chunks(3).enumerate() {
+                    let top = rect.top() + index as f32 * half;
+                    let row = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), half));
+                    let row_of: Vec<_> = (icons.iter())
+                        .map(|&icon| (Pointer::Picker(icon), size))
+                        .collect();
                     paint_row(ui, &ctx, row, &row_of, palette, scale);
                 }
             }

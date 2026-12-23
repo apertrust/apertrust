@@ -21,7 +21,7 @@ It is product scope darktable does not cover ([0002](0002-rewrite-darktable-firs
 - the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`;
 - the panning hands on Windows, the first art;
 - the system pointer's read;
-- the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer;
+- the pickers' own icons as their pointers, a pipette whose hotspot is just past its tip, and the precise crosshair for an area being drawn, on the Mac through its route, the overlay's badge their fallback sized from the system pointer;
 - the Geometry cursors' icons as their pointers, drawn the same way.
 
 The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
@@ -37,6 +37,7 @@ The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1
 | `Hand { closed }` | `Grab`, `Grabbing` | The API, 130.2; art on Windows |
 | `Precise { badge: Option<Badge> }` | `Crosshair` | The API, 130.2; art with 130.3 |
 | `Cursor(Icon)`, a Geometry cursor's own icon as the whole pointer | `Default` | Orientation's turns and Freehand rotation |
+| `Picker(Icon)`, a picker's own icon, a pipette, as the whole pointer | `Crosshair` | The pickers, 130.3 |
 | `Cell` | `Cell` | Rotate and Perspective's structure lines |
 | `Badged(Badge)`, the arrow with a badge | By its badge: `Default` for apply, `Copy` for copy, `NotAllowed` for cannot | Copy and apply (Phase 3) |
 | `Brush`, `Pen`, `Target` | `Crosshair` | Masks and retouch (Phase 4) |
@@ -54,9 +55,10 @@ The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1
 ### The art
 
 - **One set of shapes in two layers,** an outline and a fill, painted in the palette read from the system's own arrow (its fill, its outline, and on Windows whether it has a shadow). Else the platform's default applies: a black fill and a white outline on macOS and Linux, a white fill and a black outline on Windows. A file for one platform (`hand-open.windows.svg`) only where a palette is not enough.
-- **The precise crosshair** is drawn in code, whole-pixel rectangles, with invariants held at every size. Its hotspot pixel and the ring round it are empty. Its arms are an odd number of pixels wide and centred. So the pixel being picked is never covered.
+- **The precise crosshair** is drawn in code, whole-pixel rectangles, with invariants held at every size. Its hotspot pixel and the ring round it are empty. Its arms are an odd number of pixels wide and centred. So the pixel being picked is never covered. It is the pointer of an area being drawn, with no badge.
 - **The other bases** are SVG files in `crates/ui/assets/pointers/` on a 24-unit grid, as Lucide's icons, each naming its source and licence ([0064](0064-licences-gplv3-darktables-provenance-and-bundled-fonts.md)), rendered by resvg at the exact pixel size ([0036](0036-the-design-system.md)).
 - **A Geometry cursor's pointer** is its Toolbar icon, drawn as the whole pointer, with no crosshair and no arrow: the icon's own SVG strokes in two layers on the 24-unit box, an edge layer 5.4 wide in the palette's outline under a fill layer 3.0 wide in its fill, round caps and joins, the icon at 0.9 of the box. It is made from the icon's file at run time, so a new icon has its pointer with nothing more to draw. Its hotspot is the box's centre: a press acts on the whole photo, and a drag turns it about the photo's pivot, so no tip of the pointer is where it acts. The box is the system arrow's, the same as the precise pointer's. Where no art is drawn its fallback is the system's arrow, and the overlay's badge shows the icon.
+- **A picker's pointer** is its cursor's icon, a pipette with its mark (`pick-white-balance`, `pick-exposure`, …) or the plain pipette, drawn as a Geometry cursor's is, in the same two layers and the same palette and shadow, but smaller and up from the box's bottom left: `translate(0.55 2.2) scale(0.76)` on the 24-unit box, which keeps the whole icon, its mark included, inside the box. Its hotspot is (1, 22) of the box, scaled with it on a whole pixel: below the pipette tip, where the tip's outer edge ends about 1.5 units short of the hotspot pixel's centre, and where the pixel being picked is. The hotspot pixel and the ring round it are empty, as the crosshair's are, so the pointer never covers the pixel being picked, and the art itself keeps clear of that ring at every box from 24 pixels up, so clearing it takes none of the icon (only the shadow's faint tail); the hotspot is kept one pixel inside the image, as validation asks. It has no badge and no flip: with the hotspot at the bottom left, every edge of the photo can be reached. Where no art is drawn its fallback is the system's crosshair, and the overlay's badge shows the icon, flipped near the photo's edge.
 - **Badges** are the existing icons, stroked twice, in the palette's outline at a halo's width, then in its fill: told apart by glyph, never by hue.
 - **Windows' shadow:** Windows adds none to a custom pointer, so the art draws its own, where Windows' pointer shadow is on.
 
@@ -151,13 +153,13 @@ Measured by hand:
 
 ## Consequences
 
-- **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md):** a picker cursor's pointer over the photo is the precise pointer with the cursor's icon as its badge, the overlay drawing the badge only where no pointer image can be made; an Orientation turn's and Freehand rotation's is the cursor's own icon (`Pointer::Cursor`), the overlay drawing it as a badge by the system's arrow where no image can be made; `CursorOwner::pointer` lets an owner choose its cursor's pointer, with Copy and apply (Phase 3), and a cursor that cannot act shows its own pointer with the cannot badge once its art exists, else the not-allowed pointer.
-- **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md):** over the photo the precise pointer, its badge the picker's cursor icon; a picker's corner keeps darktable's move pointer in the first pass, a diagonal resize per corner left to the UX pass.
+- **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md):** a picker cursor's pointer over the photo is the picker's own icon (`Pointer::Picker`), a click's and a drag's alike, the overlay drawing the icon as a badge by the system's crosshair only where no pointer image can be made; while a new area is drawn it is the precise crosshair alone, over a corner of the area and while one is dragged the system's diagonal resize pointer for that corner, and with A held the hands; an Orientation turn's and Freehand rotation's is the cursor's own icon (`Pointer::Cursor`), the overlay drawing it as a badge by the system's arrow where no image can be made; `CursorOwner::pointer` lets an owner choose its cursor's pointer, with Copy and apply (Phase 3), and a cursor that cannot act shows its own pointer with the cannot badge once its art exists, else the not-allowed pointer.
+- **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md):** over the photo the picker's own icon as the pointer, the precise crosshair while an area is drawn, and over a picker's corner, and while one is dragged, that corner's diagonal resize pointer in place of darktable's move pointer.
 - **[0036](0036-the-design-system.md):** the design system holds pointer art beside the icons.
 - **The code,** step by step ([roadmap.md](../roadmap.md#pointers)):
   - 130.1: `apertrust_display::pointer`'s reads and the app's environment;
   - 130.2: `apertrust_ui::pointer` with every call site moved to it, the gate, `interface.system_pointers` in the settings schema, About's version line the arrow, and the panning hands on Windows, the first art;
-  - 130.3: the precise pointer with its badge on Windows and Linux, and the Mac's route;
+  - 130.3: the pickers' pointers on Windows and Linux, and the Mac's route;
   - a Geometry cursor's icon as its pointer, on the same routes.
 
   Later pointers land with their features:

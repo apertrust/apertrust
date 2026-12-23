@@ -221,7 +221,7 @@ fn crop_area([left, top, right, bottom]: [f32; 4]) -> Mark {
 
 /// What the pointer would be drawn as, the art of `pointer` in `harness`'s environment, made
 /// as the frame makes it, in a context of its own.
-fn drawn(harness: &Harness<'_, Bench>, pointer: Pointer) -> Option<api::PointerImage> {
+pub(super) fn drawn(harness: &Harness<'_, Bench>, pointer: Pointer) -> Option<api::PointerImage> {
     let ctx = egui::Context::default();
     api::set_env(&ctx, api::env(&harness.ctx));
     let mut image = None;
@@ -262,7 +262,7 @@ fn look(harness: &Harness<'_, Bench>, icon: (Icon, &str), at: egui::Pos2) -> Loo
 }
 
 /// Whether the overlay drew the icon named `icon` near `pointer` in the last frame.
-fn badge_near(harness: &Harness<'_, Bench>, icon: &str, pointer: egui::Pos2) -> bool {
+pub(super) fn badge_near(harness: &Harness<'_, Bench>, icon: &str, pointer: egui::Pos2) -> bool {
     let textures = harness.ctx.tex_manager();
     let textures = textures.read();
     let near = egui::Rect::from_center_size(pointer, egui::vec2(100.0, 100.0));
@@ -404,7 +404,7 @@ fn over_the_photo_each_geometry_cursor_s_pointer_is_its_icon() {
 }
 
 /// Each icon pointer is its own cursor's, so no two of the six are the same image, and the
-/// turns' pointers differ from the precise pointer a picker keeps.
+/// turns' pointers differ from the crosshair.
 #[test]
 fn the_six_icon_pointers_are_six_images() {
     let harness = geometry(&[]);

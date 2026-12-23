@@ -21,9 +21,9 @@
 //! outside this module.
 //!
 //! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none
-//! that fits: Apertrust's art, the hands on Windows, the precise crosshair with its badge
-//! and a Geometry cursor's own icon everywhere, is drawn from what [`PointerEnv`] holds (the `art` module) and handed to
-//! egui as the frame's custom pointer, the shape staying as its fallback; on the Mac it is
+//! that fits: Apertrust's art, the hands on Windows, the precise crosshair with its badge,
+//! a Geometry cursor's own icon and a picker's own icon everywhere, is drawn from what
+//! [`PointerEnv`] holds (the `art` module) and handed to egui as the frame's custom pointer, the shape staying as its fallback; on the Mac it is
 //! drawn at 1x and 2x and the app hands both to `apertrust-display` instead. Where no image
 //! carries a pointer's badge or icon, [`Shown::badge_in_pointer`] says so and the caller's overlay
 //! draws it, sized from the system pointer ([`PointerEnv::fallback_badge`]).
@@ -54,14 +54,20 @@ pub enum Pointer {
     /// The photo, or what is dragged, can move (`closed: false`) or is moving. The system's
     /// hands, art on Windows where the system has none.
     Hand { closed: bool },
-    /// A press picks or draws at one pixel: the open-centred crosshair, its badge in the
-    /// image, Apertrust's art.
+    /// A press draws at one pixel: the open-centred crosshair, its badge, if it has one, in
+    /// the image, Apertrust's art.
     Precise { badge: Option<Badge> },
     /// A press acts on the whole photo, not at a pixel: a Geometry cursor's own icon is the
     /// whole pointer, drawn in the system pointer's colours, its hotspot the icon's centre
     /// (`docs/gui.md`, Pointers). The system's arrow where no art is drawn, the caller's
     /// overlay then showing the icon as a badge.
     Cursor(Icon),
+    /// A press picks or draws at one pixel, and the picker's own icon, a pipette, is the
+    /// whole pointer: drawn as [`Pointer::Cursor`]'s is, its hotspot just past the pipette's
+    /// tip, so the pixel being picked is never covered (`docs/gui.md`, Pointers). The
+    /// system's crosshair where no art is drawn, the caller's overlay then showing the icon
+    /// as a badge.
+    Picker(Icon),
     /// None: the photo draws its own, as a reading photo mode's cursor, at the pointer
     /// (`docs/gui.md`, On-photo overlays).
     Hidden,
@@ -147,6 +153,7 @@ impl Pointer {
             Pointer::Hand { closed: true } => CursorIcon::Grabbing,
             Pointer::Precise { badge: _ } => CursorIcon::Crosshair,
             Pointer::Cursor(_) => CursorIcon::Default,
+            Pointer::Picker(_) => CursorIcon::Crosshair,
             Pointer::Hidden => CursorIcon::None,
         }
     }
@@ -323,9 +330,9 @@ pub fn env(ctx: &Context) -> PointerEnv {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Shown {
     /// Whether the pointer's image carries its badge, or is its icon, so the caller's overlay
-    /// need not draw it: true exactly where the pointer has a badge or is a cursor's icon
-    /// ([`Pointer::Cursor`]) and its art is made, false wherever it is the system's shape,
-    /// art is off or its image is refused.
+    /// need not draw it: true exactly where the pointer has a badge or is a cursor's or a
+    /// picker's icon ([`Pointer::Cursor`], [`Pointer::Picker`]) and its art is made, false
+    /// wherever it is the system's shape, art is off or its image is refused.
     pub badge_in_pointer: bool,
 }
 
@@ -359,7 +366,7 @@ pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
     ctx.set_cursor_icon(pointer.fallback());
     let badged = matches!(
         pointer,
-        Pointer::Precise { badge: Some(_) } | Pointer::Cursor(_)
+        Pointer::Precise { badge: Some(_) } | Pointer::Cursor(_) | Pointer::Picker(_)
     );
     Shown {
         badge_in_pointer: badged && images(ctx, pointer).is_some(),

@@ -812,7 +812,7 @@ One language for every mark drawn on the photo: pickers and their samples, masks
   Nothing else is coloured.
 - **The focus ring** is the only interface colour on the photo: the theme's ring round the mark that has the keyboard's focus, as on any control.
 - **Labels** on the photo, a guide's, a shape's or the active picker's area's naming its tool (decision 104; [pickers.md](pickers.md#on-the-photo)), keep to the same rule: white over the line's black, no interface colour.
-- **The pointer's badge** while a picker is on (decision 104): carried by the precise pointer itself (decision 130; [Pointers](#pointers)); the overlay's badge is the fallback, wherever no pointer image can be made ([The fallback](#the-pointers-fallback)): the picker's cursor icon beside the system crosshair, stroked as the line is, `Overlay::icon` ([pickers.md](pickers.md#on-the-photo)).
+- **The pointer's badge** while a picker is on (decision 104): the picker's own icon is the pointer itself (decision 130; [Pointers](#pointers)); the overlay's badge is the fallback, wherever no pointer image can be made ([The fallback](#the-pointers-fallback)): the picker's cursor icon beside the system crosshair, stroked as the line is, `Overlay::icon` ([pickers.md](pickers.md#on-the-photo)).
 - **Sizes are in points,** darktable's logical pixels (`darkroom.c:434`, `:795`, `:4375`), the same at every zoom, except where a mark measures the frame's own pixels in points, as a point picker's half-pixel does ([pickers.md](pickers.md#on-the-photo)). This is the one place the overlay's sizes are stated.
 - **At every zoom** (built): marks and guides are placed in the photo's coordinates, so they stay on the same part of the photo as it zooms and moves; their lines and handles keep their sizes in points, as above. The app clips them to the part of the photo shown, never drawing on the surround or the caption. A key that moves a focused mark out of the part shown moves the view just enough to show it again, the mark with its reach round it, as a focused control is scrolled into view (`PhotoPicked::reveal`, `zoom::revealed`).
 - **An Adjust photo mode's marks** (decision 124) by their style:
@@ -915,12 +915,13 @@ A **pointer** is the image that follows the mouse; a **cursor** is the Toolbar's
   - They are rendered with resvg at the box's pixel size in the environment's palette, with the shadow where the palette has one, validated and cached.
   - `finish` returns the image in `Resolved::image` and hands it to egui's `set_cursor_image` with the fallback icon kept.
   - The gallery's Pointers section shows both hands in both palettes.
-- The picker's precise pointer (130.3):
-  - the crosshair is drawn in code with tiny-skia, its badge composed into the image on its badged canvas by `Side`;
-  - `Shown::badge_in_pointer` is true exactly where the image carries it, and the overlay's badge shows only where it does not, sized from the system pointer (`PointerEnv::fallback_badge`, `PointerEnv::drawn` holding Windows' `CursorBaseSize` × the scale);
+- The precise crosshair (130.3), the pointer of a picker's area being drawn:
+  - the crosshair is drawn in code with tiny-skia, and can carry a badge composed into the image on its badged canvas by `Side`, which no cursor now asks for;
+  - `Shown::badge_in_pointer` is true exactly where the image carries a badge or is a cursor's or a picker's icon, and the overlay's badge shows only where it does not, sized from the system pointer (`PointerEnv::fallback_badge`, `PointerEnv::drawn` holding Windows' `CursorBaseSize` × the scale);
   - the gallery shows the crosshair alone and badged in both palettes;
   - on the Mac, through its route, the art is drawn at 1x and 2x in `Resolved`, egui is given none, and the app hands both to `apertrust_display::pointer::set_cursor` every frame it shows and calls `release` the frame it stops.
-- The Geometry cursors' icons as their pointers (decision 161): `Pointer::Cursor(icon)`, made at run time from the icon's own SVG in two layers (`pointer/art/cursor.rs`), on the same routes as the precise pointer, the Mac's included. Orientation's four turns ask for it over the photo where they can run, and Freehand rotation where a drag rotates. The gallery's Pointers section shows the six icons in both palettes.
+- The pickers' icons as their pointers (130.3): `Pointer::Picker(icon)`, made at run time from the icon's own SVG as a Geometry cursor's is, one art function placing it by `Fit::Pipette` (`pointer/art/cursor.rs`), on the same routes, the Mac's included. Every picker cursor asks for it over the photo before a press, a click's and a drag's alike. While a new area is drawn the pointer is `Precise { badge: None }`, and over a corner of the area and while one is dragged the corner's `Resize(..)`. The gallery's Pointers section shows the ten pipettes in both palettes.
+- The Geometry cursors' icons as their pointers (decision 161): `Pointer::Cursor(icon)`, made at run time from the icon's own SVG in two layers (`pointer/art/cursor.rs`), on the same routes as the other art, the Mac's included. Orientation's four turns ask for it over the photo where they can run, and Freehand rotation where a drag rotates. The gallery's Pointers section shows the six icons in both palettes.
 - `Hidden` (decision 139), asked for through `request` as every pointer is: the system's none, over a reading Adjust photo mode's cursor, which the overlay draws. Every other pointer is still the system's shape.
 - The system pointer read (130.1): `apertrust_display::pointer::system`, at the main window's first frame, as it gains the focus, as the scale changes and as Linux's settings portal answers. The environment's box, palette, shadow and `art` are made from it and logged under `-d settings`.
 
@@ -939,8 +940,9 @@ Planned ([roadmap.md](roadmap.md#pointers)): 130.4, a scale for custom pointers 
 | `NotAllowed` | A press here cannot act | `NotAllowed` | 130.2 |
 | `NoDrop` | A release here places nothing | `NoDrop` | 130.2 |
 | `Hand { closed }` | The photo can move, or is moving | `Grab`, `Grabbing` | 130.2 |
-| `Precise { badge: Option<Badge> }` | A press picks or draws at one pixel | `Crosshair` | 130.2, its art 130.3 |
+| `Precise { badge: Option<Badge> }` | A press draws at one pixel: the open-centred crosshair, its badge in the image if it has one | `Crosshair` | 130.2, its art 130.3 |
 | `Cursor(Icon)` | A press acts on the whole photo: the cursor's own icon is the whole pointer | `Default` | Orientation's turns and Freehand rotation |
+| `Picker(Icon)` | A press picks at one pixel: the picker's own icon, a pipette, is the whole pointer, its hotspot just past the tip | `Crosshair` | The pickers, 130.3 |
 | `Cell` | A press selects a line or a cell | `Cell` | Rotate and Perspective's structure lines |
 | `Badged(Badge)` | The arrow with what a press does as its badge: apply, copy, cannot | By its badge: `Default`, `Copy`, `NotAllowed` | Copy and apply (Phase 3) |
 | `Brush`, `Pen`, `Target` | A brush's centre, a path's pen, a clone's source | `Crosshair` | Masks and retouch (Phase 4) |
@@ -956,6 +958,7 @@ Planned ([roadmap.md](roadmap.md#pointers)): 130.4, a scale for custom pointers 
 | `Hand { closed }` | System | Art | System | System |
 | `Precise { badge }` | Art, through the Mac's route | Art | Art | System crosshair, the overlay's badge |
 | `Cursor(icon)` | Art, through the Mac's route | Art | Art | System arrow, the overlay's badge |
+| `Picker(icon)` | Art, through the Mac's route | Art | Art | System crosshair, the overlay's badge |
 | `Cell` | Art | Art | System | System |
 | `Badged(..)`, `Brush`, `Pen`, `Target` | Art | Art | Art | Their fallbacks, the overlay's badge |
 | The rest | System | System | System | System |
@@ -974,8 +977,9 @@ The inventory, by phase. "Art" is Apertrust's; the rest the system's.
 | About's version line | `Arrow`, its tooltip saying it copies | Phase 2, 130.2 |
 | The Toolbar's customise mode: over an item, dragging over the Toolbar, dragging off it | `Hand { closed: false }`, `Hand { closed: true }`, `NoDrop` | Phase 2, 130.2 |
 | Select, or A held: over a photo that can move, while dragging, at Fit | `Hand { closed: false }`, `Hand { closed: true }`, `Arrow`; art on Windows | Built |
-| A picker on, over the photo | `Precise { badge: Some(..) }`, the cursor's icon or the pipette as its badge; A held, the hands and no badge | Built, 130.3 |
-| A picker's corner a press would take, and while an area is dragged | `Move`, darktable's; a diagonal resize per corner is for the UX pass | Phase 2, 130.2 |
+| A picker on, over the photo, before a press | `Picker(icon)`, the cursor's icon or the pipette, for a click and a drag alike; A held, the hands and no badge | Built, 130.3 |
+| A picker's new area drawn: from the press past 6 points to the release | `Precise { badge: None }`, the label naming the picker | Built, 130.3 |
+| A picker's corner a press would take, and while it is dragged | `Resize(..)` of that corner, `NorthWest`, `NorthEast`, `SouthEast` or `SouthWest`, the one moving while it is dragged | Built, 130.3 |
 | Orientation's turns' cursors (decision 161), over the photo; where the turn cannot run; in Touch mode | `Cursor(icon)`, the turn's own icon; `NotAllowed`; the overlay's badge alone; A held, the hands and no badge | Built |
 | Freehand rotation: over a crop area that can move, while a line is drawn, elsewhere over the photo where a drag rotates; in Touch mode | `Move`, `Precise { badge: None }`, `Cursor(icon)`, its own icon; none | Built, the crosshair's art too |
 | Straighten, once it is built | `Cursor(icon)`, its own icon, with nothing more to build; its cursor cannot be chosen until then | With Straighten |
@@ -1012,6 +1016,12 @@ From the system, never Interface size or the theme:
   - **Two layers** on the 24-unit box, the icon transformed by `translate(1.2 1.2) scale(0.9)`: an edge layer, the icon's strokes 5.4 wide in the palette's outline, under a fill layer, the same strokes 3.0 wide in its fill, round caps and joins; the Toolbar draws them 2 wide. One width for all six icons: thicker closed up the rotations' arrowheads, Freehand rotation's arrows and the flips' dashed axis at actual size. The palette's shadow goes under it where it has one, as the hands'.
   - **The hotspot is the box's centre,** (12, 12) of the 24 units. A turn or flip acts on the whole photo, wherever the pointer is, and Freehand rotation's drag turns the photo about its pivot, the photo's centre, never about the pointer's tip. So the pointer has no tip to put the hotspot at, and the centre keeps the icon where the person aims. It is not moved to the top left as an arrow's is.
   - **Its fallback** is the system's arrow, with the overlay's badge showing the icon where no art is drawn (`interface.system_pointers`, `--safe-mode`) and in Touch mode.
+- **A picker's pointer** (`Pointer::Picker(icon)`) is the picker's cursor icon, a pipette with its mark (`pick-white-balance`, `pick-exposure`, …) or the plain pipette, as the whole pointer, with no crosshair, in the same box, the same two layers, palette and shadow as a Geometry cursor's, made by the same art function, which places it by its `Fit`:
+  - **Placed smaller, up from the bottom left:** `translate(0.55 2.2) scale(0.76)` on the 24-unit box. The whole icon, its mark included, lies inside the box, with the tip's outer edge ending at about y = 21 and the left edge of the icon at the box's edge.
+  - **The hotspot is just past the tip,** (1, 22) of the 24 units, scaled with the box on a whole pixel: (1, 29) at 32 pixels, (2, 33) at 36, (2, 44) at 48, (3, 59) at 64 and (4, 88) at 96. It is below the tip, about 1.5 units from the tip's outer edge to the hotspot pixel's centre. The pixel being picked is where the pointer points, with nothing over it. Validation wants the hotspot strictly inside, so a box under 24 pixels would keep it one pixel inside the last row.
+  - **The hotspot pixel and the ring round it hold nothing,** cleared last as the crosshair's are, the shadow included. The icon's own art, its edge and its antialiasing, already ends clear of the ring at every box from 24 pixels up, so the clearing takes only the shadow's faint tail, never any of the pipette.
+  - **No badge and no flip:** with the hotspot at the bottom left, every edge of the photo can be reached.
+  - **Its fallback** is the system's crosshair, with the overlay's badge showing the icon, flipped near the photo's end and bottom edges, where no art is drawn (`interface.system_pointers`, `--safe-mode`) and in Touch mode.
 - **The precise crosshair** is drawn in code, axis-aligned whole-pixel rectangles with antialiasing off. In a `B` × `B` square, its hotspot the centre pixel, `(B / 2, B / 2)` rounded down:
   - each arm `w = 2 × floor(B / 48) + 1` pixels wide, centred on the hotspot's row or column, in the palette's fill, edged all round in its outline, `o = max(1, round(B / 32))` pixels;
   - **its invariants,** at every size:
@@ -1054,7 +1064,7 @@ winit makes a custom pointer's `NSImage` as many points as the bitmap has pixels
 In `apertrust_ui::pointer` (`crates/ui/src/pointer.rs`):
 
 ```rust
-pub enum Pointer { Arrow, Text, Move, Resize(Resize), NotAllowed, NoDrop, Hand { closed: bool }, Precise { badge: Option<Badge> }, Cursor(Icon), Hidden }
+pub enum Pointer { Arrow, Text, Move, Resize(Resize), NotAllowed, NoDrop, Hand { closed: bool }, Precise { badge: Option<Badge> }, Cursor(Icon), Picker(Icon), Hidden }
 pub struct Badge { pub icon: Icon, pub side: Side }
 pub enum Side { BelowEnd, BelowStart, AboveEnd, AboveStart }
 
@@ -1135,23 +1145,25 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
   - the same `Arc` across frames and a new one after `set_env` changes;
   - the crosshair's invariants at every whole size from 16 to 256 and no badge pixel near the hotspot or on an arm, at each side;
   - on a Mac environment at scale 2, images of `B` and 2`B` pixels with the hotspot at the same point;
-  - each Geometry cursor's icon pointer in both palettes at boxes of 24 to 64, square, its hotspot the box's centre, drawn in the palette's fill over its edge; a flip's pointer its own mirror image; `badge_in_pointer` true exactly where the image is drawn and false where it falls back.
+  - each Geometry cursor's icon pointer in both palettes at boxes of 24 to 64, square, its hotspot the box's centre, drawn in the palette's fill over its edge; a flip's pointer its own mirror image; `badge_in_pointer` true exactly where the image is drawn and false where it falls back;
+  - each picker's pipette pointer in both palettes at boxes of 24 to 96: its hotspot (1, 22) scaled, the hotspot pixel and the ring round it empty of any alpha, the art clear of the ring before the ring is cleared, the hotspot just past the tip, and the whole icon, its mark included, inside the box.
 - **`apertrust-ui`, snapshots** (`crates/ui/tests/pointer.rs` and the gallery's Pointers section), in both palettes at 1x and 2x, over a light, a dark and a busy ground, at `kittest.toml`'s tolerance:
   - both hands;
   - the precise crosshair alone and with the pipette at boxes of 24, 32 and 48;
   - the crosshair with each picker's badge at 24;
   - the crosshair with the pipette at each side at 32;
-  - the six Geometry cursors' icons at 32, with their hotspots ringed (`pointer-cursors-black`, `pointer-cursors-white`).
+  - the six Geometry cursors' icons at 32, with their hotspots ringed (`pointer-cursors-black`, `pointer-cursors-white`);
+  - the ten pickers' pipettes at 32, with their hotspots ringed (`pointer-pickers-black`, `pointer-pickers-white`).
 
   Each badge at each side is checked by the unit tests.
 - **`apertrust-display`, unit tests** of the pure parts: `CursorBaseSize` at 96, 144 and 192 DPI to a box; `kcminputrc` with and without `cursorSize`; a portal reply; X11's order of sources; `sample` on synthetic arrows, black on white, white on black, with a soft shadow, and empty. A smoke test calls `system` with no window, which the Mac's and Windows' reads never take and with which Linux's reads as on Wayland. A second one, with an X11 window, is ignored and run with `--ignored` on an X display. On the Mac, the tests check that a 24-point crosshair's pointer is made at 1x and 2x and none from a wrong length, and that `set_cursor` is refused off the main thread, where the tests run.
 - **The app,** through its real frame (decision 120) with a Windows, a Wayland and a Mac `PointerEnv`, whatever the host:
   - the hands as images on Windows, the system's on the Mac;
   - with a picker on:
-    - an image over the photo, `Crosshair` as its icon and no overlay badge;
+    - the picker's icon pointer as the image over the photo, `Crosshair` as its icon and no overlay badge;
     - no image off the photo;
-    - `Move` and no image during an area's drag (`Move` over a corner in `pickers/tests.rs`);
-    - in Touch mode the overlay's badge, none in the image;
+    - the crosshair alone as the image while a new area is drawn, past the click's 6 points, and the system's diagonal resize pointer, no image, over each corner of the area and while one is dragged, the corner then moving even past the one held (`tests/picker_pointers.rs`, a table over the nine picker cursors; `pickers/tests.rs` for the corner and the crosshair alone);
+    - in Touch mode the overlay's badge, the crosshair alone as the image;
   - with `art: false`, under `--safe-mode` or `interface.system_pointers`: no image and the overlay's badge at the system pointer's size, whatever Interface size;
   - with each of the six Geometry cursors on, over the photo (`tests/geometry_pointers.rs`): its icon as the image, `Default` as its icon and no overlay badge; with the system's pointers alone, no image and the overlay's badge; `NotAllowed` where a turn cannot run; Freehand rotation's `Move` over a crop area and its crosshair during a right-drag; in Touch mode the turns' overlay badge and nothing of Freehand rotation's; and no icon pointer for Straighten, which cannot be chosen;
   - on the Mac, no image to egui and the images recorded by a stand-in for the display call;
@@ -1176,7 +1188,7 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
 - **The Mac's fallback badge and Pointer size:** the badge stays at the 24-point box, as no public API reads Pointer size; `com.apple.universalaccess`'s `mouseDriverCursorSize` is read only if a person asks.
 - **The upstream scale** for custom pointers, egui's and winit's: their links go here once filed.
 - **The brush's centre:** the Mask group's Crosshair, Dot or None and its outline toggle are settled with masks (Phase 4).
-- **A picker's corners:** darktable's move pointer in the first pass; a diagonal resize per corner tried in the UX pass.
+- **A picker's pointer at actual size:** whether picking a single pixel is as easy with the pipette's hotspot past its tip as with the crosshair, at Fit and at 100 % or more, is a hand check.
 
 ### Translation
 
@@ -9896,7 +9908,7 @@ The decisions this design rests on, by area; each decision record has the option
 | Window frame | The Toolbar from the window's top edge on every platform: the Mac's traffic lights in it, caption buttons drawn by the app on Windows and Linux, Windows' snap layouts flyout through native hit testing; the system's title bar as a setting there, off by default; a minimum width of 960 pixels, wider where the Toolbar needs it, and 500 points planned (decisions 39 and 92) |
 | Context menus | Only in named places, the photo, a thumbnail and a tool's ⋯ open to tools' items, the only places `apertrust-tools`' `Place` has, the surround and the rest the app's own; each item a registry action, a tool's own generated as `tool-<tool>-<action>`, declared as data (`MenuItem`: `ToolDefinition::menus`, the app's `APP_ITEMS`), at most two a tool on the photo and a thumbnail, a submenu of up to eight of its own actions one of them; the app building every menu, its items and the tools' sorted by `(section, order)`; no right-click on a tool; every item reachable without one; the first slice built, History's Reset and Orientation ▸ its items (decision 91; [Context menus](#context-menus)) |
 | Cursors | One cursor chosen at a time, deciding what a press on the photo does, in one sunken well on the Toolbar, one button per group, the chosen icon in the accent; a picker cursor a second door to its tool's picker, darktable's, sending the same `On` as its button and chosen exactly while that picker is on, the well back to Select, or to the cursor the person chose, as it turns off, every turn-off visible and announced; its section neither opened nor scrolled to, and, with no focused tool, the picker off as another tool's control changes, another cursor is chosen, an Adjust photo mode's among them, or its own section collapses, a picker turning on ending an Adjust photo mode, one photo mode on at a time (decision 124), the area labelled with its tool and the pointer badged with the picker's icon; `Once` left to scripts, the MCP and assistants (decision 104; [cursors.md](cursors.md); built, Select and Pick, the rest planned) |
-| Pointers | Built: every pointer asked for by its meaning through `apertrust_ui::pointer`, the gate and `interface.system_pointers`, the system pointer's read, and the art: the hands on Windows and the picker's precise pointer, its badge in the image, through the Mac's route on the Mac, the system's shape for every other pointer; planned: the rest of the art. Every pointer asked for through `apertrust_ui::pointer`, the system's shape where it has one, Apertrust's art where none fits, painted in the system arrow's palette at the system pointer's size, at most 512 pixels a side; the overlay's badge the fallback; on the Mac an `NSCursor` with 1x and 2x representations from `apertrust-display`; egui's cursor methods refused elsewhere by clippy (decision 130; [Pointers](#pointers)) |
+| Pointers | Built: every pointer asked for by its meaning through `apertrust_ui::pointer`, the gate and `interface.system_pointers`, the system pointer's read, and the art: the hands on Windows, the pickers' icons and the precise crosshair, the Geometry cursors' icons, through the Mac's route on the Mac, the system's shape for every other pointer; planned: the rest of the art. Every pointer asked for through `apertrust_ui::pointer`, the system's shape where it has one, Apertrust's art where none fits, painted in the system arrow's palette at the system pointer's size, at most 512 pixels a side; the overlay's badge the fallback; on the Mac an `NSCursor` with 1x and 2x representations from `apertrust-display`; egui's cursor methods refused elsewhere by clippy (decision 130; [Pointers](#pointers)) |
 | Toolbar | One a person customises, everything but the menu button, fixed at its start on Windows and Linux, the caption buttons and the traffic lights; one list of item ids per workspace, tools' actions offered in `ToolDefinition::toolbar` (decision 93); labels under the icons by default, Toolbar Labels app-wide; a right-click anywhere on it but the caption buttons opening the toolbar menu, but on the menu button where the Toolbar is the title bar, which opens the window's menu; arranged in the customise mode within the Toolbar, the rest of the window dimmed, or in the workspace's file (decisions 92 and 96; the list, the overflow, the labels, the toolbar menu and the minimum width built, the customise mode built; [The Toolbar](#the-toolbar)) |
 | Touch | One interface in two modes, Standard and Touch, Touch changing sizes, spacing and gestures, with three layout adaptations presenting the same parts (the portrait bottom sheet, Select mode from the browser bar in every tab, every dialog inside the main window; decision 114), the jobs window a card under its spinner; Interface in Settings › General and View › Touch Mode, Standard or Touch, Standard on the desktop, Touch on Android; targets of at least 44 points and the sizes in [Touch mode's sizes](#touch-modes-sizes); names always shown; a long press the place's menu, else the control's secondary gesture, else its tooltip, with a picker on resetting the area; a tap on a disabled control its tooltip; a double-tap with Select the zoom cycle; the slider popup staying open with its keypad; a picker's Done in both modes; no literal sizes, nothing only on hover, right-click, double-click or a modifier, sliders and pickers only through their components (decision 94); on Android, planned and experimental, eframe over GameActivity, Touch by default, phones refused at start, the system's pickers, Import's sources the volumes Android reports, the surface made again on return with the engine kept (decision 122) |
 | Popups | Native `NSMenu`s on the Mac for plain lists and context menus, from `apertrust-display`; drawn for what previews or holds controls, and on Windows and Linux; one popup service; the drawn ones on egui `Area`s, owning their plain keys while open through an egui plugin, drawn by `popup::show` once a frame (decision 40) |

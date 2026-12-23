@@ -45,7 +45,7 @@ use controls::{
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, tone_marks, view_marks};
-use pointers::{cursor_icons, hands, pointers, precise};
+use pointers::{cursor_icons, hands, picker_icons, pointers, precise};
 use rows::{
     Fold, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, line_rows, rails,
     setting_rows, settings_controls, tags,
@@ -165,6 +165,13 @@ impl Gallery {
     pub fn show_cursor_pointers(&mut self, ui: &mut Ui, palette: crate::pointer::Palette) {
         let t = theme::theme(ui.ctx());
         cursor_icons(ui, &t, palette, &[1.0, 2.0]);
+    }
+
+    /// Draws the Pointers section's pickers' pipettes in `palette` alone, at 1x and 2x, as the
+    /// snapshot tests photograph them.
+    pub fn show_picker_pointers(&mut self, ui: &mut Ui, palette: crate::pointer::Palette) {
+        let t = theme::theme(ui.ctx());
+        picker_icons(ui, &t, palette, &[1.0, 2.0]);
     }
 
     /// Draws the View marks section alone, as the snapshot tests photograph it.
