@@ -663,9 +663,9 @@ pub enum ButtonIcon {
     RotateLeft,
     /// Its mirror image, clockwise, >|.
     RotateRight,
-    /// darktable's two triangles mirrored across a vertical line (`dtgtk_cairo_paint_flip`).
+    /// Two triangles pointing away from a vertical axis, Lucide's `carets-from-axis-vertical`.
     FlipHorizontal,
-    /// The same across a horizontal line.
+    /// The same from a horizontal axis, Lucide's `carets-from-axis-horizontal`.
     FlipVertical,
     /// A list with a turning arrow: AgX's menu of primaries to start again from.
     PrimariesMenu,
