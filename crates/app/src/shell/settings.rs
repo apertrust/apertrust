@@ -60,6 +60,7 @@ impl Shell {
                 sections: self.workspace.sections.clone(),
                 groups: self.groups.clone(),
                 show_as_sliders: self.show_as_sliders.clone(),
+                temperature_scale: self.temperature_scale,
             },
             scopes: self.scopes,
             browser: settings::BrowserSettings {

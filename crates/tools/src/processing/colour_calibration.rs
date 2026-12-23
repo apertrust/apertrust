@@ -82,9 +82,9 @@ use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, ReadoutVal
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
-    End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
-    ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
-    Track, Unit, View,
+    Curve, End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
+    ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, TemperatureScale, ToolCursor,
+    ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
@@ -611,6 +611,7 @@ static CAT_TAB: [Row; 6] = [
                 is: &["daylight", "black_body"],
                 rows: &[Row::Slider(
                     Slider::new("temperature")
+                        .curve(Curve::Temperature)
                         .track(Track::Temperature)
                         .decimals(0)
                         .soft(3000.0, 7000.0)
@@ -852,7 +853,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Temperature Scale ▸, the one in use checked, for its Temperature's track.
+        menus: &[TemperatureScale::MENU],
         header: &[],
         toolbar: &[],
         cursors: &[CURSOR],

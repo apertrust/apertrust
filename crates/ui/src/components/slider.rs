@@ -52,9 +52,11 @@
 //!   darktable's `dt_bauhaus_slider_set_soft_min` resets its visible range. A drag and the
 //!   keys stay inside the span the track shows.
 //! - A value sits along the span on darktable's curve ([`SliderCurve`]), linear unless one
-//!   is given: the handle, the fill's end, the Match tick and a drag's or a click's value
-//!   follow it, the fill starting where 0 sits on a linear track, as darktable's; on the
+//!   is given: the handle, the fill's end, the Match tick, a drag's or a click's value and a
+//!   painted track's colours follow it, the fill starting where 0 sits on a linear track, as darktable's; on the
 //!   log curve a key's step is a ratio of the value, rounded to the decimals shown.
+//!   A curve may follow the span the track shows ([`SliderCurve::Spanned`]), as a temperature's
+//!   scale does: the span a value past the soft range widens is the one it is placed over.
 //! - A row given a reciprocal step ([`SliderRow::step_reciprocal`], darktable master's)
 //!   steps `1 / value` by it instead, rounded to the decimals shown: a temperature in kelvin
 //!   by 1 mired.
@@ -189,9 +191,10 @@ impl Track {
 
 /// darktable's slider curve (`dt_bauhaus_slider_set_curve`): where a value at a position
 /// in the span the track shows, 0 at its start to 1 at its end, sits along the track, 0 to
-/// 1, and back. The handle, a drag's and a click's value, the fill's end and the Match
-/// tick follow it; the value shown, typed and stored never changes. The design system's own,
-/// plain functions with no tool types: the app converts a tool definition's.
+/// 1, and back. The handle, a drag's and a click's value, the fill's end, the Match tick
+/// and a painted track's colours follow it; the value shown, typed and stored never
+/// changes. The design system's own, plain functions with no tool types: the app converts
+/// a tool definition's.
 #[derive(Clone, Copy, Debug, Default)]
 pub enum SliderCurve {
     /// The place is the position, darktable's `_default_linear_curve`.
@@ -205,6 +208,15 @@ pub enum SliderCurve {
     Custom {
         set: fn(f32) -> f32,
         get: fn(f32) -> f32,
+    },
+    /// A curve of the caller's own that follows the span the track shows, which a track
+    /// widened to a value past its soft range changes: `set` from a position in the span
+    /// `(low, high)` to a place, `get` back, as [`Self::Custom`]'s, each the other's inverse
+    /// on 0 to 1 for a span. A temperature's scale is one (`apertrust_tools::TemperatureScale`),
+    /// its place a function of the kelvin the span's ends are.
+    Spanned {
+        set: fn(f32, (f64, f64)) -> f32,
+        get: fn(f32, (f64, f64)) -> f32,
     },
 }
 
@@ -220,27 +232,41 @@ impl PartialEq for SliderCurve {
                     get: other_get,
                 },
             ) => std::ptr::fn_addr_eq(*set, *other_set) && std::ptr::fn_addr_eq(*get, *other_get),
-            (SliderCurve::Linear | SliderCurve::Log10 | SliderCurve::Custom { .. }, _) => false,
+            (
+                SliderCurve::Spanned { set, get },
+                SliderCurve::Spanned {
+                    set: other_set,
+                    get: other_get,
+                },
+            ) => std::ptr::fn_addr_eq(*set, *other_set) && std::ptr::fn_addr_eq(*get, *other_get),
+            (
+                SliderCurve::Linear
+                | SliderCurve::Log10
+                | SliderCurve::Custom { .. }
+                | SliderCurve::Spanned { .. },
+                _,
+            ) => false,
         }
     }
 }
 
 impl SliderCurve {
-    /// The place along the track of a value at `position` in its span, darktable's
+    /// The place along the track of a value at `position` in its span `span`, darktable's
     /// `curve(position, DT_BAUHAUS_SET)`, held to the track.
-    pub fn set(self, position: f32) -> f32 {
+    pub fn set(self, position: f32, span: (f64, f64)) -> f32 {
         let place = match self {
             SliderCurve::Linear => position,
             // `apertrust_tools::Curve::set` writes it too; neither crate may use the other.
             SliderCurve::Log10 => (position * 999.0 + 1.0).log10() / 3.0,
             SliderCurve::Custom { set, .. } => set(position),
+            SliderCurve::Spanned { set, .. } => set(position, span),
         };
         place.clamp(0.0, 1.0)
     }
 
-    /// The position in the span of a value at `place` along the track, darktable's
+    /// The position in the span `span` of a value at `place` along the track, darktable's
     /// `curve(place, DT_BAUHAUS_GET)`, held to the span.
-    pub fn get(self, place: f32) -> f32 {
+    pub fn get(self, place: f32, span: (f64, f64)) -> f32 {
         let position = match self {
             SliderCurve::Linear => place,
             // darktable's `expf(M_LN10 * inval * 3.0f)`, its exponent in double, as
@@ -249,6 +275,7 @@ impl SliderCurve {
                 (((std::f64::consts::LN_10 * f64::from(place) * 3.0) as f32).exp() - 1.0) / 999.0
             }
             SliderCurve::Custom { get, .. } => get(place),
+            SliderCurve::Spanned { get, .. } => get(place, span),
         };
         position.clamp(0.0, 1.0)
     }
@@ -263,7 +290,9 @@ impl SliderCurve {
                 let ratio = 0.97f32.powf(-(steps as f32)) - 1.0;
                 f64::from(value as f32 * ratio)
             }
-            SliderCurve::Linear | SliderCurve::Custom { .. } => steps * step,
+            SliderCurve::Linear | SliderCurve::Custom { .. } | SliderCurve::Spanned { .. } => {
+                steps * step
+            }
         }
     }
 }
@@ -654,8 +683,10 @@ impl<'a> SliderRow<'a> {
             let finger = ui.interact(row, id.with("finger"), Sense::DRAG);
             // The finger's travel moves the handle as far along the track, on its curve.
             let moved = |from: f64, by: f32| {
-                let place = self.curve.set(fraction_of(from, low, high));
-                let x = self.curve.get(place + by / travel.span().max(1.0));
+                let place = self.curve.set(fraction_of(from, low, high), (low, high));
+                let x = self
+                    .curve
+                    .get(place + by / travel.span().max(1.0), (low, high));
                 round(low + f64::from(x) * span).clamp(low, high)
             };
             if let Some((value, done)) = finger_drag(ui, &finger, self.value, moved) {
@@ -687,7 +718,7 @@ impl<'a> SliderRow<'a> {
                 } else if let Some(at) = pointer.interact_pointer_pos() {
                     let done = pointer.drag_stopped() || pointer.clicked();
                     if pointer.is_pointer_button_down_on() || done {
-                        let x = self.curve.get(fraction_at(travel, at.x));
+                        let x = self.curve.get(fraction_at(travel, at.x), (low, high));
                         dragged_to(round(low + f64::from(x) * span).clamp(low, high), done);
                     }
                 }
@@ -1012,7 +1043,12 @@ impl<'a> SliderRow<'a> {
         let painted = self.track.over(rest, (low, high));
         keep_span(ui, span_id, rest, (low, high), reset);
         // Where a value sits along the track, on its curve.
-        let x_of = |v: f64| x_at(travel, self.curve.set(fraction_of(v, low, high)));
+        let x_of = |v: f64| {
+            x_at(
+                travel,
+                self.curve.set(fraction_of(v, low, high), (low, high)),
+            )
+        };
 
         // The track, last in the row's focus order. Screen readers hear the value as the
         // row writes it, with its unit, and the key that opens its field.
@@ -1479,14 +1515,15 @@ pub(crate) fn paint_line(
         // A ramp is cut to the span before it is drawn (`Track::over`), so its stops are
         // fractions of it.
         Track::Gradient(stops) | Track::Ramp { stops, .. } => {
-            painter.add(gradient(line, stops, shape.enabled));
+            let stops = along_curve(stops, curve, (low, high));
+            painter.add(gradient(line, &stops, shape.enabled));
         }
     }
     if shape.fill {
         // From 0's place on a linear track, darktable's origin, to the value's on the
         // curve (`_draw_baseline`).
         let (origin, value) = fill_ends(low, high, shown);
-        let value = curve.set(value);
+        let value = curve.set(value, (low, high));
         // From the track's very end where 0 is held there, rounded as the track is:
         // the marker's travel stops short of the end, which would leave it unfilled.
         let r = (t.shape.track / 2.0).round() as u8;
@@ -1691,6 +1728,62 @@ fn zoom_step(low: f64, high: f64) -> f64 {
     if log - digits > 0.5 { step * 5.0 } else { step }
 }
 
+/// How many places along the track a band is sampled at where the slider's curve is not
+/// linear ([`along_curve`]).
+const CURVE_STOPS: usize = 48;
+
+/// The colour stops `stops`, fractions of the span `span` the track shows, as places along
+/// the track under `curve`: the colour at each place is the colour of the value there, so
+/// the band follows the curve as the handle does. A linear curve leaves them as they are;
+/// under another, the band is sampled at [`CURVE_STOPS`] places, as its colours between two
+/// stops no longer run evenly along the track, and at each stop's own place.
+fn along_curve(
+    stops: &[(f32, Color32)],
+    curve: SliderCurve,
+    span: (f64, f64),
+) -> Cow<'_, [(f32, Color32)]> {
+    if matches!(curve, SliderCurve::Linear) || stops.is_empty() {
+        return Cow::Borrowed(stops);
+    }
+    // Each stop at its own place, so its colour is exact there, and the rest sampled
+    // evenly along the track.
+    let at_stops = stops.iter().map(|&(at, _)| curve.set(at, span));
+    let even = (0..=CURVE_STOPS).map(|i| i as f32 / CURVE_STOPS as f32);
+    let mut places: Vec<f32> = at_stops.chain(even).collect();
+    places.sort_by(f32::total_cmp);
+    places.dedup();
+    Cow::Owned(
+        places
+            .into_iter()
+            .map(|place| (place, colour_at(stops, curve.get(place, span))))
+            .collect(),
+    )
+}
+
+/// The colour of the band `stops` at `at`, a fraction of the span: between two stops, as the
+/// band's mesh blends them; before the first and after the last, the end colours.
+fn colour_at(stops: &[(f32, Color32)], at: f32) -> Color32 {
+    let next = stops.iter().position(|&(place, _)| place >= at);
+    match next.and_then(|i| Some((stops.get(i.checked_sub(1)?)?, stops.get(i)?))) {
+        Some((&(from, before), &(to, after))) => {
+            let t = if to > from {
+                (at - from) / (to - from)
+            } else {
+                1.0
+            };
+            before.lerp_to_gamma(after, t)
+        }
+        None => match next {
+            Some(_) => stops
+                .first()
+                .map_or(Color32::TRANSPARENT, |&(_, colour)| colour),
+            None => stops
+                .last()
+                .map_or(Color32::TRANSPARENT, |&(_, colour)| colour),
+        },
+    }
+}
+
 /// A colour band across `rect`, dimmed when the row is disabled.
 fn gradient(rect: Rect, stops: &[(f32, Color32)], enabled: bool) -> Mesh {
     let mut mesh = Mesh::default();
@@ -1719,7 +1812,7 @@ mod tests {
 
     use egui::{Rangef, Rect, Shape, vec2};
 
-    use super::{SliderCurve, SliderRow, fill_ends, fraction_at, x_at};
+    use super::{SliderCurve, SliderRow, along_curve, colour_at, fill_ends, fraction_at, x_at};
     use crate::components::Marker;
     use crate::testing::harness;
     use crate::theme::Sizes;
@@ -1903,5 +1996,38 @@ mod tests {
         assert_eq!(SliderCurve::Log10.moved(0.0, 1.0, 0.5), 0.0);
         // Elsewhere the step given, whatever the value.
         assert_eq!(SliderCurve::Linear.moved(1000.0, -2.0, 0.5), -1.0);
+    }
+    /// Under a curve, a colour band gives each place along the track the colour of the value
+    /// there, as the handle's place is: a temperature's colour is under it whatever the
+    /// Temperature Scale. A linear curve leaves the band as it is.
+    #[test]
+    fn a_band_under_a_curve_gives_each_place_its_value_s_colour() {
+        use egui::Color32;
+        let stops = [
+            (0.0, Color32::from_rgb(0x5B, 0x7F, 0xD6)),
+            (0.4, Color32::from_rgb(0xE6, 0xE6, 0xDF)),
+            (1.0, Color32::from_rgb(0xE2, 0xC1, 0x4F)),
+        ];
+        let span = (1901.0, 25000.0);
+        let squared = SliderCurve::Spanned {
+            set: |position, _| position.sqrt(),
+            get: |place, _| place * place,
+        };
+        for curve in [SliderCurve::Log10, squared] {
+            let band = along_curve(&stops, curve, span);
+            for position in [0.0, 0.05, 0.13, 0.2, 0.4, 0.55, 0.8, 1.0] {
+                let place = curve.set(position, span);
+                let (shown, wanted) = (colour_at(&band, place), colour_at(&stops, position));
+                let off = (0..3)
+                    .map(|c| shown[c].abs_diff(wanted[c]))
+                    .max()
+                    .unwrap_or(0);
+                assert!(
+                    off <= 2,
+                    "{curve:?} at {position}: {shown:?} for {wanted:?}"
+                );
+            }
+        }
+        assert_eq!(*along_curve(&stops, SliderCurve::Linear, span), stops);
     }
 }

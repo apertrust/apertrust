@@ -44,6 +44,7 @@ impl Shell {
             editable: false,
             tool_actions: 0,
             shown_as_sliders: self.shown_as_bits(),
+            temperature_scale: self.temperature_scale,
             // The shell's own; the app adds the mirror's ([`App::shell_state`]).
             can: actions::ActionSet::of([
                 (ActionId::RESET, edited),
@@ -169,6 +170,7 @@ impl Shell {
             guide_flip: self.guide.flip,
             guide_type_given: self.guide_type_given,
             guide_flip_given: self.guide_flip_given,
+            temperature_scale_given: self.temperature_scale_given,
             escape_kept: self.workspace.escape_kept,
         }
     }

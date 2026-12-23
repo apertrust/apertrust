@@ -71,6 +71,9 @@ pub struct Head {
     /// Whether a processing tool's On rocker has its paddle in the accent, as
     /// `accent_colour_on_rockers` says.
     pub accent_rocker: bool,
+    /// Where a temperature sits along its slider's track, `edit.temperature_scale`, for a
+    /// processing tool's sliders that follow it ([`apertrust_tools::Curve::Temperature`]).
+    pub temperature_scale: apertrust_tools::TemperatureScale,
 }
 
 impl Head {

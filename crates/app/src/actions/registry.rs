@@ -97,6 +97,7 @@ impl Action {
                     .position(|shown| shown == tool)
                     .is_some_and(|at| state.shown_as_sliders & (1 << at) != 0),
             ),
+            Intent::TemperatureScale(scale) => Some(state.temperature_scale == scale),
             Intent::Browser => Some(state.browser.shown),
             Intent::BrowserGrid => Some(state.grid),
             // A bottom sheet is always shown, hidden or not before.
@@ -256,7 +257,7 @@ fn never(_: &State) -> bool {
 /// [`SET_BY_CONF`], Grid's too where `--conf` hides the Browser, the Tools panel's while
 /// it is a bottom sheet, and Reset Toolbar where it sets the workspace; Guides' types and
 /// flips where `--conf` sets them, its flips too while the guide type is one darktable never
-/// flips; Toolbar Labels in Touch mode, which always shows the labels. The message's id, or
+/// flips; the Temperature Scale's where `--conf` sets it; Toolbar Labels in Touch mode, which always shows the labels. The message's id, or
 /// none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if !files() && (READS_FILES.contains(&id) || ActionId::OPEN_RECENT.contains(&id)) {
@@ -297,6 +298,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         return Some(SET_BY_CONF);
     }
     if state.guide_type_given && ActionId::GUIDE_TYPES.contains(&id) {
+        return Some(SET_BY_CONF);
+    }
+    if state.temperature_scale_given && chooses_temperature_scale(id) {
         return Some(SET_BY_CONF);
     }
     if ActionId::GUIDE_FLIPS.contains(&id) {
@@ -2384,6 +2388,7 @@ impl Registry {
             .chain(enable_actions())
             .chain(auto_adjust_actions_of(apertrust_tools::TOOLS))
             .chain(show_as_actions())
+            .chain(temperature_scale_actions())
             .chain(cursor_actions())
             .chain(crate::workspaces::builtin_ids().map(made_for));
         for action in made {
@@ -2691,6 +2696,62 @@ fn show_as_actions() -> Vec<Action> {
             emits: Emit::Intent(Intent::ShowAs(tool)),
         })
         .collect()
+}
+
+/// The actions choosing the Temperature Scale in each tool with a temperature slider
+/// ([`ProcessingDefinition::has_temperature_scale`]), made once as the app starts:
+/// `tool-<tool>-<scale>`, `two_part`, `logarithmic` or `even`, its words the scale's name, no
+/// default keys, in the view's scope, while a photo is shown and no modal dialog is open: a
+/// view, which a photo open for viewing only has too. Each is checked while its scale is the
+/// one in use and runs as every other tool's does ([`Intent::TemperatureScale`]); the scale is
+/// one for every tool that has the choice. Where `--conf` sets it for this run, none can run.
+fn temperature_scale_actions() -> Vec<Action> {
+    use apertrust_base::settings::Choice as _;
+    let scales = |tool: &'static str| {
+        apertrust_tools::TemperatureScale::ALL.map(move |scale| Action {
+            id: tool_action(tool, scale.id()),
+            message: temperature_scale_words(scale),
+            keys: Cow::Borrowed(&[]),
+            scope: Scope::View(View::Edit),
+            trigger: Trigger::Press,
+            available: temperature_scale_available,
+            emits: Emit::Intent(Intent::TemperatureScale(scale)),
+        })
+    };
+    temperature_scale_tools().flat_map(scales).collect()
+}
+
+/// The ids of the tools with a temperature slider, which choose the Temperature Scale
+/// ([`ProcessingDefinition::has_temperature_scale`]).
+fn temperature_scale_tools() -> impl Iterator<Item = &'static str> {
+    (apertrust_tools::TOOLS.iter())
+        .map(|tool| tool.definition())
+        .filter(|definition| definition.has_temperature_scale())
+        .map(|definition| definition.tool.id)
+}
+
+/// Whether `id` chooses a Temperature Scale ([`temperature_scale_actions`]).
+fn chooses_temperature_scale(id: ActionId) -> bool {
+    use apertrust_base::settings::Choice as _;
+    temperature_scale_tools().any(|tool| {
+        (apertrust_tools::TemperatureScale::ALL.iter())
+            .any(|scale| tool_action(tool, scale.id()) == id)
+    })
+}
+
+/// Whether the Temperature Scale can change: as [`cursor_available`], unless `--conf` sets it
+/// for this run.
+fn temperature_scale_available(state: &State) -> bool {
+    cursor_available(state) && !state.temperature_scale_given
+}
+
+/// The message of a Temperature Scale's name, Two-part, Logarithmic or Even.
+fn temperature_scale_words(scale: apertrust_tools::TemperatureScale) -> &'static str {
+    match scale {
+        apertrust_tools::TemperatureScale::TwoPart => "temperature-scale-two-part",
+        apertrust_tools::TemperatureScale::Logarithmic => "temperature-scale-logarithmic",
+        apertrust_tools::TemperatureScale::Even => "temperature-scale-even",
+    }
 }
 
 /// The tools' picker cursors' actions (decision 104; `docs/cursors.md`, Actions and words),

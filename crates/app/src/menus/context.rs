@@ -442,7 +442,7 @@ pub(super) fn built(
                         && let Some(tip) = chosen(bound.registry, &item.id)
                             .and_then(|id| actions::options_tip(id, state))
                     {
-                        item.tip = Some(tr.text(tip));
+                        item.tip = Some(crate::menus::tip_words(tip, tr));
                     }
                 }
                 entries
@@ -466,7 +466,7 @@ pub(super) fn built(
         let item = action_item(id, bound, state, steps, os, tr)?;
         // In ⋯ an item says what it does, as a pull-down's items do (decision 93).
         Some(match actions::options_tip(id, state).filter(|_| options) {
-            Some(tip) => item.tip(tr.text(tip)),
+            Some(tip) => item.tip(crate::menus::tip_words(tip, tr)),
             None => item,
         })
     };

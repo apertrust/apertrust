@@ -1210,11 +1210,19 @@ pub(super) fn live_bench(
 /// The bench with `--conf`'s `given`, `KEY=VALUE` each, set for the run over the defaults,
 /// as the app reads them as it starts (decision 43).
 pub(super) fn bench_given(os: OperatingSystem, given: &[&str]) -> Harness<'static, Bench> {
+    bench_given_in(os, given, egui::vec2(1200.0, 600.0))
+}
+
+/// [`bench_given`] in a window `size` large.
+pub(super) fn bench_given_in(
+    os: OperatingSystem,
+    given: &[&str],
+    size: egui::Vec2,
+) -> Harness<'static, Bench> {
     let given: Vec<String> = given.iter().map(|&setting| setting.to_owned()).collect();
     let given = settings::overrides(&given).expect("settings for the run");
     let (_, settings) = Keeper::open_in(None, &given);
     let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let size = egui::vec2(1200.0, 600.0);
     let host = FakeHost::on(os);
     let settings = (&settings, &given, Recents::nowhere());
     bench_from(harness(), os, settings, size, 1.0, host, restart)

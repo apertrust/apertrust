@@ -142,6 +142,10 @@ more-line-changed = · zmieniono: { $changed }
 more-line-name = Więcej, ukrytych: { $count }
 more-line-name-changed = Więcej, ukrytych: { $count }, zmieniono: { $changed }
 menu-show-all-controls = Pokaż wszystkie elementy sterujące
+menu-temperature-scale = Skala temperatury
+temperature-scale-two-part = Dwuczęściowa
+temperature-scale-logarithmic = Logarytmiczna
+temperature-scale-even = Równomierna
 
 ## Wiersz ustawień wstępnych w narzędziu, jak Tryb balansu bieli
 

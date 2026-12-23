@@ -1793,6 +1793,7 @@ fn curve_name(curve: Curve) -> &'static str {
     match curve {
         Curve::Linear => "linear",
         Curve::Log10 => "logarithmic",
+        Curve::Temperature => "on the Temperature Scale",
         Curve::Custom { .. } => "on a curve of its own",
     }
 }

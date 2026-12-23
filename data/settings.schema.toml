@@ -538,6 +538,19 @@ of = "boolean"
 default = {}
 applies = "at-once"
 
+# Where a temperature in kelvin sits along its slider's track, White balance's and Colour
+# calibration's: two-part, even from 1901 to 7000 K over the left half and logarithmic from
+# 7000 to 25000 K over the right, the default; logarithmic; or even, darktable's. From ⋯ ›
+# Temperature Scale. It moves the place of a value along the track only: the range, the
+# values stored and the photo are the same under all three, never part of the edit
+# (docs/tools/white-balance.md, Design choices).
+[edit.temperature_scale]
+owner = "app"
+kind = "choice"
+type = "apertrust_tools::TemperatureScale"
+default = "two_part"
+applies = "at-once"
+
 # The collapsible groups the user opened or closed, by tool and group, the same for
 # every photo; the others start closed (decision 29), but Collections' Folders and Export's
 # Global options, open (decision 90).

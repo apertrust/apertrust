@@ -76,7 +76,9 @@ use std::collections::BTreeMap;
 
 use apertrust_color::colour_balance::{self, TRACK_STOPS};
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
-use apertrust_tools::{Controls, Curve, ProcessingTool, Tab, Track, Typed, messages};
+use apertrust_tools::{
+    Controls, Curve, ProcessingTool, Tab, TemperatureScale, Track, Typed, messages,
+};
 use apertrust_ui::Translator;
 use apertrust_ui::components::{self as parts, PickerAction};
 use eframe::egui;
@@ -524,12 +526,17 @@ fn track(
     }
 }
 
-/// The design system's curve along the track for a definition's, darktable's.
-fn curve(curve: Curve) -> parts::SliderCurve {
+/// The design system's curve along the track for a definition's, darktable's; a
+/// temperature's, the Temperature Scale `scale` over the span the track shows.
+fn curve(curve: Curve, scale: TemperatureScale) -> parts::SliderCurve {
     match curve {
         Curve::Linear => parts::SliderCurve::Linear,
         Curve::Log10 => parts::SliderCurve::Log10,
         Curve::Custom { set, get } => parts::SliderCurve::Custom { set, get },
+        Curve::Temperature => {
+            let (set, get) = scale.curve();
+            parts::SliderCurve::Spanned { set, get }
+        }
     }
 }
 

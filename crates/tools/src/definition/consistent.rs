@@ -26,8 +26,8 @@ use super::{
     AUTO_ADJUST, ActionEnd, AutoAdjust, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind,
     DefinitionError, End, Face, Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU,
     MOST_ON_TOOLBAR, ModeEnd, OpensIn, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
-    Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider, ToolDefinition, Track, Unit, View, ViewEnd,
-    Widget, check_menus, check_section, check_toolbar,
+    Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider, TemperatureScale, ToolDefinition, Track,
+    Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
@@ -425,7 +425,9 @@ impl ProcessingDefinition {
                     if !is_id(id) {
                         return Err(DefinitionError::Id(id));
                     }
-                    let reserved = *id == "tabs" || *id == AUTO_ADJUST;
+                    let reserved = *id == "tabs"
+                        || *id == AUTO_ADJUST
+                        || (TemperatureScale::IDS.contains(id) && self.has_temperature_scale());
                     if reserved || (*id == SHOW_AS_SLIDERS && !self.show_as.is_empty()) {
                         return Err(DefinitionError::ReservedAction(id));
                     }
@@ -950,6 +952,10 @@ impl ProcessingDefinition {
         }
         if !self.show_as.is_empty() {
             runnable.insert(SHOW_AS_SLIDERS);
+        }
+        // The Temperature Scale's three, for a tool with a temperature slider.
+        if self.has_temperature_scale() {
+            runnable.extend(TemperatureScale::IDS);
         }
         for item in self.tool.menus {
             let entry = item.entry.actions();
