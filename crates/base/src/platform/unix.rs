@@ -14,21 +14,45 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What macOS, Linux and Android share of the base's platform module.
+//! What macOS, Linux and Android share of the base's platform module: Unix's mode bits,
+//! its error codes, its paths, which reach any length as they are, and its reads, which
+//! are buffered and drop the cache's pages once the file is open.
 
-#[cfg(any(feature = "fs", test))]
-use std::fs;
+use std::fs::{self, OpenOptions, Permissions};
 #[cfg(any(feature = "fs", test))]
 use std::io;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 #[cfg(any(feature = "fs", test))]
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg(any(feature = "fs", test))]
-pub(crate) fn replacement_permissions(path: &Path) -> io::Result<Option<fs::Permissions>> {
-    use std::os::unix::fs::PermissionsExt;
+use crate::fs::Retry;
 
+/// Whether anyone may write the folder `metadata` describes: its write bits.
+pub(crate) fn writable(metadata: &fs::Metadata) -> bool {
+    metadata.permissions().mode() & 0o222 != 0
+}
+
+/// Has `options` create its file with the mode of `permissions`.
+pub(crate) fn create_mode(options: &mut OpenOptions, permissions: &Permissions) {
+    options.mode(permissions.mode() & 0o7777);
+}
+
+/// The permissions a temporary file is made with before the umask: 0o666, as a file made
+/// in the usual way, not `tempfile`'s 0600. The umask then takes its bits away, to 0o644
+/// under the usual 022, so no file is made writable by others unless the person's umask
+/// says so.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn new_file_permissions() -> Option<Permissions> {
+    Some(Permissions::from_mode(0o666)) // NOSONAR: before the umask, as `File::create` does
+}
+
+/// The read, write and execute bits of the regular file at `path`, which the file that
+/// replaces it keeps; none for a link, another kind of file or no file.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn replacement_permissions(path: &Path) -> io::Result<Option<Permissions>> {
     match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(Some(fs::Permissions::from_mode(
+        Ok(meta) if meta.is_file() => Ok(Some(Permissions::from_mode(
             meta.permissions().mode() & 0o777,
         ))),
         Ok(_) => Ok(None),
@@ -36,3 +60,39 @@ pub(crate) fn replacement_permissions(path: &Path) -> io::Result<Option<fs::Perm
         Err(error) => Err(error),
     }
 }
+
+/// The refusal of a file system that has no exclusive rename and no hard links: `ENOTSUP`
+/// or `EOPNOTSUPP`, which std gives no kind of its own.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn unsupported(error: &io::Error) -> bool {
+    use rustix::io::Errno;
+    let codes = [
+        Errno::NOTSUP.raw_os_error(),
+        Errno::OPNOTSUPP.raw_os_error(),
+    ];
+    error
+        .raw_os_error()
+        .is_some_and(|code| codes.contains(&code))
+}
+
+/// None: a Unix path reaches any length as it is.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn verbatim(path: &Path) -> Option<PathBuf> {
+    let _ = path;
+    None
+}
+
+/// A refused rename is final.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const RENAME_RETRY: Retry = Retry::NONE;
+
+/// Nothing: a Unix read past the cache opens the file as any read does, and drops the
+/// cache's pages once it is open (`uncache_reads`).
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn open_unbuffered(options: &mut OpenOptions) {
+    let _ = options;
+}
+
+/// A read shorter than asked is not yet the file's end: the next read says.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const SHORT_READ_ENDS: bool = false;

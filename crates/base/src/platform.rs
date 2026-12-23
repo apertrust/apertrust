@@ -14,18 +14,36 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The operating system's services as the base reaches them (decision 164).
+//! The operating system's services as the base reaches them (decision 164): a folder's
+//! write bits and a new file's mode, the long form of a path, the rename Windows refuses
+//! for a moment, the read and the sync past the system's cache, and the case of the
+//! platform folder's name.
 //!
-//! Code for one platform lives here only: `unix.rs` for what macOS, Linux and Android
-//! share and `windows.rs` for Windows. This file holds the only cfg lines, choosing the
-//! file, and re-exports what the chosen one gives, so a caller has none.
+//! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
+//! `android.rs`, each giving the same constants and functions, and `unix.rs` for what
+//! macOS, Linux and Android share. This file holds the only cfg lines, choosing the file,
+//! and re-exports what the chosen one gives, so a caller has none. Android's file
+//! re-exports Linux's. The steps around them, the safe write's and the uncached read's,
+//! stay in `fs`, which every platform's tests run.
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(unix)]
 mod unix;
-#[cfg(windows)]
+#[cfg(target_os = "windows")]
 mod windows;
 
-#[cfg(unix)]
-pub(crate) use unix::*;
-#[cfg(windows)]
-pub(crate) use windows::*;
+#[cfg(target_os = "android")]
+use android as native;
+#[cfg(target_os = "linux")]
+use linux as native;
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(target_os = "windows")]
+use windows as native;
+
+pub(crate) use native::*;

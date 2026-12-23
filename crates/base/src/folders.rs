@@ -414,7 +414,7 @@ struct System {
 /// Apertrust's, or a development build's, Apertrust Nightly's, beside it. Lower case on
 /// Linux, with a hyphen for the space, as the stable folder's `apertrust` is.
 fn platform_folder(dev: bool) -> &'static str {
-    let lower = !cfg!(any(target_os = "macos", target_os = "windows"));
+    let lower = crate::platform::FOLDER_IN_LOWER_CASE;
     match (dev, lower) {
         (false, false) => "Apertrust",
         (false, true) => "apertrust",

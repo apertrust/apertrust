@@ -73,16 +73,7 @@ pub fn file_name(path: &Path) -> Cow<'_, str> {
 /// Whether anyone may write the folder `metadata` describes: its write bits on Unix. On
 /// Windows a folder's read-only attribute means something else, so it is not asked.
 pub fn writable(metadata: &std::fs::Metadata) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o222 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = metadata;
-        true
-    }
+    crate::platform::writable(metadata)
 }
 
 /// `path` as `tempfile` must be given it to reach any length: on Windows absolute, with
@@ -91,9 +82,5 @@ pub fn writable(metadata: &std::fs::Metadata) -> bool {
 /// elsewhere, or where it cannot be made absolute, `path` as it is.
 #[cfg(any(feature = "fs", test))]
 pub(crate) fn long_path(path: &Path) -> Cow<'_, Path> {
-    #[cfg(windows)]
-    if let Some(verbatim) = crate::platform::verbatim(path) {
-        return Cow::Owned(verbatim);
-    }
-    Cow::Borrowed(path)
+    crate::platform::verbatim(path).map_or(Cow::Borrowed(path), Cow::Owned)
 }

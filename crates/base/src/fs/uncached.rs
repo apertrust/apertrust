@@ -34,6 +34,8 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
+use crate::platform;
+
 /// How the reads of [`read_uncached`] are aligned, and what their length is a multiple of:
 /// a page, and a multiple of every sector size in use, 512 bytes and 4 KiB.
 const ALIGN: usize = 4096;
@@ -41,11 +43,7 @@ const ALIGN: usize = 4096;
 /// Asks the system not to keep the pages of what is written through `file` (macOS's
 /// `F_NOCACHE`); nothing elsewhere, where [`read_uncached`] drops them or passes them.
 pub fn uncache_writes(file: &File) -> io::Result<()> {
-    #[cfg(target_vendor = "apple")]
-    rustix::fs::fcntl_nocache(file, true)?;
-    #[cfg(not(target_vendor = "apple"))]
-    let _ = file;
-    Ok(())
+    platform::uncache_writes(file)
 }
 
 /// Puts what was written through `file` on the disk: on macOS `F_FULLFSYNC`, which std's
@@ -53,14 +51,7 @@ pub fn uncache_writes(file: &File) -> io::Result<()> {
 /// SMB does; elsewhere `sync_all`. The pages stay in the system's cache; [`read_uncached`]
 /// passes them.
 pub fn sync(file: &File) -> io::Result<()> {
-    #[cfg(target_vendor = "apple")]
-    match rustix::fs::fcntl_fullfsync(file) {
-        Err(rustix::io::Errno::NOTSUP | rustix::io::Errno::INVAL) => rustix::fs::fsync(file)?,
-        done => done?,
-    }
-    #[cfg(not(target_vendor = "apple"))]
-    file.sync_all()?;
-    Ok(())
+    platform::sync(file)
 }
 
 /// Reads the file at `path` from start to end past the system's cache, handing `each` the
@@ -87,36 +78,23 @@ pub fn read_uncached(
         };
         each(&buffer[..read])?;
         total += read as u64;
-        // Unbuffered, a read shorter than asked is the file's end, and the position after
-        // it no longer whole sectors, which the next read would be refused for.
-        if cfg!(windows) && read < buffer.len() {
+        // Where the read is unbuffered, as on Windows, a read shorter than asked is the
+        // file's end, and the next one would be refused.
+        if platform::SHORT_READ_ENDS && read < buffer.len() {
             return Ok(total);
         }
     }
 }
 
+/// Opens the file at `path` to read past the system's cache: unbuffered where the system
+/// has such a read, then with the cache's pages for it dropped or passed where it has not.
 fn open_uncached(path: &Path) -> io::Result<File> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        /// `FILE_FLAG_NO_BUFFERING`, from `winbase.h`.
-        const NO_BUFFERING: u32 = 0x2000_0000;
-        File::options()
-            .read(true)
-            .custom_flags(NO_BUFFERING)
-            .open(path)
-    }
-    #[cfg(not(windows))]
-    {
-        let file = File::open(path)?;
-        #[cfg(target_vendor = "apple")]
-        rustix::fs::fcntl_nocache(&file, true)?;
-        // The file's pages, clean once [`sync`] has put them on the disk, dropped for every
-        // handle on it, so the reads below come from the disk; advice, so best effort.
-        #[cfg(any(target_os = "linux", target_os = "android"))]
-        let _ = rustix::fs::fadvise(&file, 0, None, rustix::fs::Advice::DontNeed);
-        Ok(file)
-    }
+    let mut options = File::options();
+    options.read(true);
+    platform::open_unbuffered(&mut options);
+    let file = options.open(path)?;
+    platform::uncache_reads(&file)?;
+    Ok(file)
 }
 
 #[cfg(test)]

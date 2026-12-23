@@ -72,10 +72,8 @@ pub(super) fn create_with_permissions(
     let mut builder = tempfile::Builder::new();
     let prefix = format!("{PREFIX}{}.", shortened(name));
     builder.prefix(&prefix).suffix(SUFFIX).rand_bytes(RANDOM);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        builder.permissions(fs::Permissions::from_mode(0o666));
+    if let Some(permissions) = crate::platform::new_file_permissions() {
+        builder.permissions(permissions);
     }
     if let Some(permissions) = permissions {
         builder.permissions(permissions);

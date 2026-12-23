@@ -1698,6 +1698,8 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none, and `fs::home_dir`, the person's home folder: `SNAP_REAL_HOME` inside a snap, where `$HOME` is the snap's own, else the platform's | |
 
+What the operating system decides for these parts is in the crate's private `platform` module (decision 164): the mode bits a file keeps and a folder's write bits, a Windows path's verbatim form, the renames Windows refuses for a moment, the read and the sync past the system's cache, and the case of the platform folder's name. It has one file per platform, `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`, and `unix.rs` for what macOS, Linux and Android share. The steps around them, the safe write's and the uncached read's among them, stay in `fs`, `folders` and `settings`.
+
 #### Logging
 
 `log` (decision 44):

@@ -523,8 +523,9 @@ fn white_balance(value: u16) -> &'static str {
 
 // glib's paths, as darktable cuts its image's path.
 
+/// A separator of the platform's paths: `/`, and on Windows `\` too, as glib's.
 fn is_separator(c: char) -> bool {
-    c == '/' || (cfg!(windows) && c == '\\')
+    std::path::is_separator(c)
 }
 
 /// `g_path_get_dirname`: the path to the last separator, without the separators before
