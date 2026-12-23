@@ -25,7 +25,8 @@ use crate::pointers::Sharp;
 
 mod menus;
 
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::desktop::{asked, save_asked};
+pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use menus::NativeMenus;
 
 /// The window is moved where it was once it exists (`window::place`), and only then

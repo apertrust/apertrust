@@ -16,6 +16,8 @@
 
 //! What macOS, Linux and Android share of the app's platform module.
 
+use std::fs;
+
 use egui_winit::winit::dpi::PhysicalPosition;
 use egui_winit::winit::window::Window;
 
@@ -24,3 +26,12 @@ use egui_winit::winit::window::Window;
 pub(crate) fn window_menu(window: &Window, at: PhysicalPosition<f64>) {
     window.show_window_menu(at);
 }
+
+/// The user id that owns the file `meta` describes.
+pub(crate) fn owner(meta: &fs::Metadata) -> Option<u32> {
+    use std::os::unix::fs::MetadataExt as _;
+    Some(meta.uid())
+}
+
+#[cfg(test)]
+mod tests;

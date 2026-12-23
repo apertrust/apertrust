@@ -27,10 +27,10 @@
 //!
 //! Code for one platform lives here only (decision 164): `macos.rs`, `windows.rs`,
 //! `linux.rs` and `android.rs`, each giving the same constants and functions, and
-//! `unix.rs` and `drawn_menus.rs` for what several share. This file holds the only cfg
-//! lines, choosing the file, and re-exports what the chosen one gives, so a caller has
-//! none. [`dialog_host`] holds the dialog host's choices per platform, which every
-//! platform's tests run.
+//! `desktop.rs`, `unix.rs` and `drawn_menus.rs` for what several share. This file holds
+//! the only cfg lines, choosing the file, and re-exports what the chosen one gives, so a
+//! caller has none. [`dialog_host`] holds the dialog host's choices per platform, which
+//! every platform's tests run.
 
 use std::path::PathBuf;
 
@@ -45,6 +45,7 @@ use crate::{dialogs, reveal};
 
 #[cfg(target_os = "android")]
 mod android;
+mod desktop;
 mod drawn_menus;
 #[cfg(target_os = "linux")]
 mod linux;

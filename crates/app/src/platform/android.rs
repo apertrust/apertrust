@@ -17,14 +17,18 @@
 //! Android's part of the app's platform module: one window, with the dialogs and alerts
 //! drawn inside it (decision 122).
 
+use std::path::{Path, PathBuf};
+
 use apertrust_ui::components::CaptionStyle;
+use eframe::egui;
 use egui_winit::winit::window::{Window, WindowAttributes};
 
-use crate::dialog_host::Form;
+use crate::dialog_host::{Form, Parent};
+use crate::dialogs::{Answer, Pick};
 use crate::pointers::Sharp;
 
 pub(crate) use super::drawn_menus::NativeMenus;
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::unix::{owner, window_menu};
 
 /// The window is placed from the builder.
 pub(crate) const PLACE_AFTER_CREATION: bool = false;
@@ -115,4 +119,21 @@ pub(crate) fn set_owner_enabled(owner: &Window, enabled: bool) {
 pub(crate) fn wayland(window: &Window) -> bool {
     let _ = window;
     false
+}
+
+/// The system's picker for `pick` on Android, which starts where it last was (decision
+/// 122).
+pub(crate) fn asked(
+    _: &dyn Parent,
+    _: &egui::Context,
+    pick: &Pick,
+    _: Option<&Path>,
+) -> Answer<Vec<PathBuf>> {
+    crate::android::documents::asked(pick)
+}
+
+/// No save dialog on Android: a cancel, the system's creating a document with no path to
+/// write to (decision 122).
+pub(crate) fn save_asked(_: &egui::Context, _: &str, _: Option<&Path>) -> Answer<PathBuf> {
+    Box::pin(std::future::ready(None))
 }

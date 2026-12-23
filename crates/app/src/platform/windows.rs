@@ -17,6 +17,8 @@
 //! Windows' part of the app's platform module: the Toolbar as the title bar with its own
 //! caption buttons, the shadow of the frameless window, and the dialogs' owner.
 
+use std::fs;
+
 use apertrust_ui::components::CaptionStyle;
 use egui_winit::winit::dpi::PhysicalPosition;
 use egui_winit::winit::platform::windows::{
@@ -28,6 +30,7 @@ use egui_winit::winit::window::{Window, WindowAttributes};
 use crate::dialog_host::Form;
 use crate::pointers::Sharp;
 
+pub(crate) use super::desktop::{asked, save_asked};
 pub(crate) use super::drawn_menus::NativeMenus;
 
 /// The window is moved where it was once it exists (`window::place`), and only then
@@ -137,4 +140,9 @@ pub(crate) fn window_menu(window: &Window, at: PhysicalPosition<f64>) {
 pub(crate) fn wayland(window: &Window) -> bool {
     let _ = window;
     false
+}
+
+/// No owner: Windows has no user id to compare.
+pub(crate) fn owner(_: &fs::Metadata) -> Option<u32> {
+    None
 }

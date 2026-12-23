@@ -50,6 +50,7 @@ use std::task::{Context, Poll, Wake, Waker};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
+use crate::platform;
 use crate::workspaces::Ticket;
 
 /// What a dialog asks for.
@@ -142,7 +143,7 @@ pub fn folder(
 }
 
 /// What a dialog answers, once it does: the paths chosen, or nothing for a cancel.
-type Answer<T> = Pin<Box<dyn Future<Output = Option<T>>>>;
+pub(crate) type Answer<T> = Pin<Box<dyn Future<Output = Option<T>>>>;
 
 /// The answer on its way from the platform's dialog, kept from frame to frame.
 pub struct Asking(Pick, Answer<Vec<PathBuf>>);
@@ -163,7 +164,7 @@ impl OpenDialog for Native<'_> {
     }
 
     fn ask(&mut self, pick: Pick, folder: Option<&Path>) {
-        let answer = asked(self.window, self.ctx, &pick, folder);
+        let answer = platform::asked(self.window, self.ctx, &pick, folder);
         // On macOS the sheet is up once this returns; elsewhere rfd's thread shows it.
         *self.asking = Some(Asking(pick, answer));
     }
@@ -181,91 +182,6 @@ impl OpenDialog for Native<'_> {
     }
 }
 
-/// rfd's dialog for `pick` over `window`, starting in `folder`, asked now.
-#[cfg(not(target_os = "android"))]
-fn asked(
-    window: &dyn Parent,
-    ctx: &egui::Context,
-    pick: &Pick,
-    folder: Option<&Path>,
-) -> Answer<Vec<PathBuf>> {
-    use apertrust_engine::session;
-    use apertrust_ui::tr;
-
-    let mut dialog = rfd::AsyncFileDialog::new().set_parent(window);
-    let answer: Pin<Box<dyn Future<Output = Option<Vec<rfd::FileHandle>>>>> = match pick {
-        Pick::Files => {
-            // The decoder's extensions are upper case; a portal's chooser may match case.
-            let extensions: Vec<String> = session::raw_extensions()
-                .iter()
-                .flat_map(|e| [e.to_string(), e.to_lowercase()])
-                .collect();
-            dialog = dialog
-                .set_title(tr(ctx, "open-title"))
-                .add_filter(tr(ctx, "open-filter"), &extensions);
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            Box::pin(dialog.pick_files())
-        }
-        Pick::ImportWorkspace(_) | Pick::ExportWorkspace { .. } => {
-            // Case matters to a portal's chooser, as for the raws.
-            let extensions = ["toml", "TOML"];
-            dialog = dialog.add_filter(tr(ctx, "customise-workspace-file-filter"), &extensions);
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            match pick {
-                Pick::ExportWorkspace { file, .. } => {
-                    let title = tr(ctx, "customise-workspace-export-title");
-                    let file = dialog.set_title(title).set_file_name(file).save_file();
-                    Box::pin(async move { file.await.map(|file| vec![file]) })
-                }
-                _ => {
-                    let title = tr(ctx, "customise-workspace-import-title");
-                    let file = dialog.set_title(title).pick_file();
-                    Box::pin(async move { file.await.map(|file| vec![file]) })
-                }
-            }
-        }
-        Pick::Folder | Pick::Locate(_) | Pick::Destination(_) | Pick::ImportFolder { .. } => {
-            let title = match pick {
-                Pick::Locate(_) => "collections-locate-title",
-                // rfd names no accept button, so `export-choose-folder-accept`, darktable's
-                // "select as output destination", waits for a platform it can reach.
-                Pick::Destination(_) => {
-                    dialog = dialog.set_can_create_directories(true);
-                    "export-choose-folder-title"
-                }
-                Pick::ImportFolder { place: true } => "import-add-place-title",
-                Pick::ImportFolder { place: false } => {
-                    dialog = dialog.set_can_create_directories(true);
-                    "import-choose-folder-title"
-                }
-                _ => "open-folder-title",
-            };
-            dialog = dialog.set_title(tr(ctx, title));
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            // Asked now, so the sheet is up as it is for the files.
-            let folder = dialog.pick_folder();
-            Box::pin(async move { folder.await.map(|folder| vec![folder]) })
-        }
-    };
-    Box::pin(async move {
-        let files = answer.await?;
-        Some(files.iter().map(|f| f.path().to_owned()).collect())
-    })
-}
-
-/// The system's picker for `pick` on Android, which starts where it last was (decision
-/// 122).
-#[cfg(target_os = "android")]
-fn asked(_: &dyn Parent, _: &egui::Context, pick: &Pick, _: Option<&Path>) -> Answer<Vec<PathBuf>> {
-    crate::android::documents::asked(pick)
-}
-
 /// The log window's Save to file… (`docs/gui.md`, The log window): the platform's save
 /// dialog, asynchronous as the open dialog is, with the text it is to write once the
 /// person chooses where.
@@ -280,7 +196,7 @@ impl Saving {
     pub fn ask(ctx: &egui::Context, text: String, name: &str, folder: Option<&Path>) -> Saving {
         Saving {
             text,
-            answer: save_asked(ctx, name, folder),
+            answer: platform::save_asked(ctx, name, folder),
         }
     }
 
@@ -295,26 +211,6 @@ impl Saving {
         let text = std::mem::take(&mut self.text);
         Some(file.map(|file| (file, text)))
     }
-}
-
-/// rfd's save dialog, offering `name` in `folder`, asked now.
-#[cfg(not(target_os = "android"))]
-fn save_asked(ctx: &egui::Context, name: &str, folder: Option<&Path>) -> Answer<PathBuf> {
-    let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title(apertrust_ui::tr(ctx, "log-save-title"))
-        .set_file_name(name);
-    if let Some(folder) = folder {
-        dialog = dialog.set_directory(folder);
-    }
-    let answer = dialog.save_file();
-    Box::pin(async move { answer.await.map(|file| file.path().to_owned()) })
-}
-
-/// No save dialog on Android: a cancel, the system's creating a document with no path to
-/// write to (decision 122).
-#[cfg(target_os = "android")]
-fn save_asked(_: &egui::Context, _: &str, _: Option<&Path>) -> Answer<PathBuf> {
-    Box::pin(std::future::ready(None))
 }
 
 /// Asks for a frame when the dialog's answer comes, so the app looks at it.

@@ -25,8 +25,9 @@ use egui_winit::winit::window::{Window, WindowAttributes};
 use crate::dialog_host::Form;
 use crate::pointers::Sharp;
 
+pub(crate) use super::desktop::{asked, save_asked};
 pub(crate) use super::drawn_menus::NativeMenus;
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::unix::{owner, window_menu};
 
 /// The window is placed from the builder, by the window manager.
 pub(crate) const PLACE_AFTER_CREATION: bool = false;
