@@ -300,7 +300,7 @@ fn a_utility_s_header_buttons_each_name_an_action_once_with_an_icon() {
 /// Every row that edits is refused, by what edits in it, inside a group too.
 #[test]
 fn a_row_that_edits_is_refused() {
-    let refused: [(&'static [Row], &str); 14] = [
+    let refused: [(&'static [Row], &str); 13] = [
         (&[Row::Slider(SLIDER)], "brightness"),
         (
             &[Row::Choice {
@@ -375,7 +375,6 @@ fn a_row_that_edits_is_refused() {
         ),
         (&[Row::PickWarnings { picker: "spot" }], "spot"),
         (&[Row::Computed(COMPUTED)], "level"),
-        (&[Row::Guides], "guides"),
         (
             &[Row::Group(Group {
                 id: "more",

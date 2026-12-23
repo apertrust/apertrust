@@ -531,7 +531,6 @@ fn described(main: &MainControls, lists: &Lists, rows: &'static [Row], out: &mut
             Row::Setting(setting) => setting.id.to_owned(),
             Row::Fields(fields) => fields.id.to_owned(),
             Row::Reference { .. } => "reference".to_owned(),
-            Row::Guides => "guides".to_owned(),
             _ => row.controls().join(" "),
         };
         out.push(text);

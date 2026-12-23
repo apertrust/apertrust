@@ -176,21 +176,6 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
 }
 
-/// darktable's guides widget (`Row::Guides`), which no built-in tool uses now: show guides
-/// with the global guide settings button at its end, both drawn disabled, and nothing
-/// reported.
-#[test]
-fn the_guides_row_is_drawn_disabled() {
-    use apertrust_tools::testing::Guided;
-    let mut harness = panel(&Guided, untouched(&Guided));
-    harness.run();
-    let guides = harness.get_by_label("Show guides");
-    assert!(guides.accesskit_node().is_disabled());
-    let settings = harness.get_by_label("Change global guide settings. These settings apply globally, to every tool that shows guide overlays.");
-    assert!(settings.accesskit_node().is_disabled());
-    assert!(harness.state().changes.is_empty());
-}
-
 /// Set from above's writes as the app sends them: every control it writes, in one
 /// `SetControls`, one change and one history step.
 #[test]

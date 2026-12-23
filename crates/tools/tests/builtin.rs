@@ -390,7 +390,6 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         Row::Computed(_) => "computed",
         Row::Reference { .. } => "reference",
         Row::PickWarnings { .. } => "pick_warnings",
-        Row::Guides => "guides",
         Row::Fact(_) => "fact",
         Row::Field(_) => "field",
     };

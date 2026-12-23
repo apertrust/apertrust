@@ -232,8 +232,8 @@ impl UtilityDefinition {
 /// What edits in `row`, if anything, for a utility, which edits nothing (decision 93): a
 /// control it names, a slider's, a choice's, a toggle's, the one rows follow, a line's at
 /// its start or a custom row's; a preset row, which writes controls; a picker's rows, a
-/// line with a picker or with no end item; a computed value, which an operation computes;
-/// and the guides, a processing tool's. None for a setting, a line of fields, a group,
+/// line with a picker or with no end item; and a computed value, which an
+/// operation computes. None for a setting, a line of fields, a group,
 /// rows following a setting, a line of actions alone, a custom row naming no control, a
 /// fact and a field, which writes library data, never the edit (decision 110).
 fn edits(row: &Row) -> Option<&'static str> {
@@ -254,7 +254,6 @@ fn edits(row: &Row) -> Option<&'static str> {
         }
         Row::Reference { picker, .. } | Row::PickWarnings { picker } => Some(picker),
         Row::Computed(computed) => Some(computed.id),
-        Row::Guides => Some("guides"),
         Row::Group(_)
         | Row::WhenSetting { .. }
         | Row::WhenTab { .. }
