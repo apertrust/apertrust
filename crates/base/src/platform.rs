@@ -20,16 +20,18 @@
 //! platform folder's name.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
-//! `android.rs`, each giving the same constants and functions, and `unix.rs` for what
-//! macOS, Linux and Android share. This file holds the only cfg lines, choosing the file,
-//! and re-exports what the chosen one gives, so a caller has none. Android's file
-//! re-exports Linux's. The steps around them, the safe write's and the uncached read's,
-//! stay in `fs`, which every platform's tests run.
+//! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,
+//! Linux and Android share, and `linux_kernel.rs` for what Linux and Android share, since
+//! Android's kernel is Linux's. This file holds the only cfg lines, choosing the file, and
+//! re-exports what the chosen one gives, so a caller has none. The steps around them, the
+//! safe write's and the uncached read's, stay in `fs`, which every platform's tests run.
 
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(target_os = "linux")]
 mod linux;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod linux_kernel;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(unix)]

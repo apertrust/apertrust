@@ -14,38 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Linux's part of the base's platform module: `posix_fadvise` for the read past the cache,
-//! and the platform folder's name.
+//! Linux's part of the base's platform module: what it shares with Android
+//! (`linux_kernel.rs`), and nothing of its own yet.
 
-#[cfg(any(feature = "fs", test))]
-use std::fs::File;
-#[cfg(any(feature = "fs", test))]
-use std::io;
-
-pub(crate) use super::unix::*;
-
-/// The platform folder's name is in lower case, with a hyphen for a space: `apertrust`.
-#[cfg(any(feature = "folders", test))]
-pub(crate) const FOLDER_IN_LOWER_CASE: bool = true;
-
-/// Nothing: the pages are dropped as the read-back opens the file (`uncache_reads`).
-#[cfg(any(feature = "fs", test))]
-pub(crate) fn uncache_writes(file: &File) -> io::Result<()> {
-    let _ = file;
-    Ok(())
-}
-
-/// Drops `file`'s pages, clean once `sync` has put them on the disk, for every handle on
-/// it, so the reads that follow come from the disk: `posix_fadvise(POSIX_FADV_DONTNEED)`,
-/// advice, so best effort.
-#[cfg(any(feature = "fs", test))]
-pub(crate) fn uncache_reads(file: &File) -> io::Result<()> {
-    let _ = rustix::fs::fadvise(file, 0, None, rustix::fs::Advice::DontNeed);
-    Ok(())
-}
-
-/// Puts what was written through `file` on the disk: `fsync`, std's `sync_all`.
-#[cfg(any(feature = "fs", test))]
-pub(crate) fn sync(file: &File) -> io::Result<()> {
-    file.sync_all()
-}
+pub(crate) use super::linux_kernel::*;

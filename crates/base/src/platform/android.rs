@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Android's part of the base's platform module: Linux's, since Android's kernel is
-//! Linux's and the base asks it nothing else.
+//! Android's part of the base's platform module: what it shares with Linux
+//! (`linux_kernel.rs`), since Android's kernel is Linux's, and nothing of its own yet.
 
-pub(crate) use super::linux::*;
+pub(crate) use super::linux_kernel::*;
