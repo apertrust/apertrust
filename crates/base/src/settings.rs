@@ -100,7 +100,7 @@ use std::ops::RangeInclusive;
 pub use migrations::MIGRATIONS;
 pub use overrides::{CONF_FLAG, OverrideError, Overrides};
 pub use storage::{FileStorage, Storage};
-pub use store::{DELAY, Migration, Store, VERSION};
+pub use store::{DELAY, Migration, Store, Unsaved, VERSION};
 pub use stored::{Declared, Stored};
 
 /// One setting as the schema declares it, typed by its value, `T`.

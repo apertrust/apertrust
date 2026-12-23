@@ -1406,6 +1406,12 @@ welcome-photos-own-button = Choose Folder…
 ## Settings
 
 settings-close = Close
+# A line in the warning colour at the top of the Settings dialog, above the page, while
+# settings.toml is from a newer Apertrust, which this one reads and never writes.
+settings-unsaved-newer = Changes won't be saved: settings.toml is from a newer Apertrust.
+# The same line while settings.toml cannot be written: read-only, or a write failed, as
+# on a full disk.
+settings-unsaved-unwritable = Changes won't be saved: settings.toml can't be written.
 # The field at the end of the Settings dialog's title bar row, where the app draws that row,
 # else in a row of its own above the toolbar: its placeholder and its name for screen readers;
 # it finds a setting by its label or its help.

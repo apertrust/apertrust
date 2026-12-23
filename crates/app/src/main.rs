@@ -425,6 +425,8 @@ struct App {
     storage_folders: storage::Folders,
     /// What Settings › Storage was last handed, so it is handed again only when it changes.
     storage_shown: storage::View,
+    /// Why `settings.toml` could not be written as Settings was last handed it.
+    unsaved_shown: Option<apertrust_base::settings::Unsaved>,
     /// What Settings › Processing's Hardware acceleration group is handed: the adapter in
     /// use, how to list the others, and the values this run started with.
     hardware: hardware::Running,
@@ -1346,6 +1348,7 @@ impl App {
             view_asked: None,
             storage_folders,
             storage_shown: storage::View::default(),
+            unsaved_shown: None,
             hardware,
             restart,
             notice,
@@ -2570,6 +2573,7 @@ impl App {
     /// in a dialog's own window, Quit among them.
     fn other_outputs(&mut self, taken: &mut Taken, ctx: &egui::Context) {
         self.show_storage();
+        self.show_unsaved();
         for action in std::mem::take(&mut taken.jobs) {
             self.jobs_action(action, ctx);
         }

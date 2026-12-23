@@ -376,6 +376,9 @@ pub enum Handed {
         running: crate::hardware::Running,
         changes: Vec<crate::settings_dialog::Change>,
     },
+    /// Why `settings.toml` cannot be written, None while it can, as it changes: Settings
+    /// says it in a line at its top.
+    Unsaved(Option<apertrust_base::settings::Unsaved>),
     /// What the main window changed of the settings Settings' rows show, as View › Touch
     /// Mode and View › Toolbar Labels do, each as the settings keep it now.
     Settings(Vec<crate::settings_dialog::Change>),

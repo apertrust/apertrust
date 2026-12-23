@@ -1459,6 +1459,82 @@ fn a_failed_write_is_tried_again_with_the_next_change() {
     );
 }
 
+/// What the Settings dialog says is not saved: a writable file nothing, a newer one or a
+/// file that cannot be written its reason, and a write that fails until one succeeds.
+#[test]
+fn a_store_says_why_its_changes_are_not_saved() {
+    let writable = Memory::default();
+    assert_eq!(writable.open().unsaved(), None);
+    assert_eq!(
+        Folder::holding("v1", "version = 1\n").open().unsaved(),
+        None
+    );
+    // Nowhere to keep anything, and a store that never writes, are meant so.
+    assert_eq!(Store::nowhere(ALL).unsaved(), None);
+    let folder = Folder::holding("v1-never-writes", "version = 1\n");
+    assert_eq!(
+        Store::read_only(folder.storage().as_ref(), ALL).unsaved(),
+        None
+    );
+
+    let folder = Folder::holding("newer-unsaved", "version = 3\n");
+    assert_eq!(folder.open().unsaved(), Some(Unsaved::Newer));
+
+    let unreadable = Memory {
+        unreadable: true,
+        ..Memory::default()
+    };
+    assert_eq!(unreadable.open().unsaved(), Some(Unsaved::Unwritable));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_file_is_unsaved_as_unwritable_also_when_made_so_since_it_was_read() {
+    let folder = Folder::holding("read-only-unsaved", "version = 1\n");
+    set_mode(&folder, 0o444);
+    assert_eq!(folder.open().unsaved(), Some(Unsaved::Unwritable));
+
+    let folder = Folder::holding("read-only-since-unsaved", "version = 1\n");
+    let mut store = folder.open();
+    assert_eq!(store.unsaved(), None);
+    set_mode(&folder, 0o444);
+    store.set(&SCALE, 2.0);
+    store.save();
+    assert_eq!(store.unsaved(), Some(Unsaved::Unwritable));
+}
+
+#[test]
+fn a_file_made_newer_since_it_was_read_is_unsaved_as_newer() {
+    let folder = Folder::holding("newer-since-unsaved", "version = 1\n");
+    let mut store = folder.open();
+    assert_eq!(store.unsaved(), None);
+    std::fs::write(folder.settings(), "version = 3\n").expect("newer");
+    store.set(&SCALE, 2.0);
+    store.save();
+    assert_eq!(store.unsaved(), Some(Unsaved::Newer));
+}
+
+#[test]
+fn a_failed_write_is_unsaved_until_a_write_succeeds() {
+    let memory = Memory::failing(1);
+    let mut store = memory.open();
+    assert_eq!(store.unsaved(), None);
+    let start = Instant::now();
+    store.set(&THEME, Theme::Light);
+    store.poll(start);
+    store.poll(start + DELAY);
+    // The writer fails on its thread, and the store says so after.
+    wait_for(|| store.unsaved().is_some());
+    assert_eq!(store.unsaved(), Some(Unsaved::Unwritable));
+    // The next change writes both, and the store is saved again.
+    store.set(&SCALE, 1.5);
+    store.poll(start + DELAY * 2);
+    store.poll(start + DELAY * 3);
+    wait_for(|| memory.writes() == 1);
+    wait_for(|| store.unsaved().is_none());
+    assert_eq!(memory.writes(), 1);
+}
+
 #[test]
 fn two_stores_on_one_file_merge_setting_by_setting() {
     let folder = Folder::new("two");
