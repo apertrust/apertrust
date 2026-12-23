@@ -1,11 +1,12 @@
 # The paths whose change runs a pull request's tests on Windows (decision 70): CI's
-# `platforms` job and tools/check-windows-paths.sh both read this file.
+# `platforms` job, once Windows' tests run again, and tools/check-platform-paths.sh both read
+# this file.
 #
 # One glob a line, matched as git's glob pathspecs, from the repository's root: `*` stays
 # within a folder, `**` crosses folders. A `#` starts a comment.
 #
 # Wider than the files with a platform cfg: Windows fails in code without one too, on
-# Unix paths in tests and on CR LF in fixtures. tools/check-windows-paths.sh fails when
+# Unix paths in tests and on CR LF in fixtures. tools/check-platform-paths.sh fails when
 # a file with a platform cfg is not covered here.
 
 # The window's platform code, and the packages.

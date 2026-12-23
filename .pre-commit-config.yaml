@@ -123,10 +123,11 @@ repos:
         language: system
         files: ^crates/(ui|app)/src/.*\.rs$
         exclude: ^crates/(ui/src/gallery(/.*)?|app/src/spike)\.rs$
-      # A change to .github/windows-paths.txt alone is checked with --all-files, as in CI.
-      - id: windows-paths
-        name: Windows paths
-        entry: tools/check-windows-paths.sh
+      # Both platforms' lists, .github/macos-paths.txt and .github/windows-paths.txt; a
+      # change to a list alone is checked with --all-files, as in CI.
+      - id: platform-paths
+        name: Platform paths
+        entry: tools/check-platform-paths.sh
         language: system
         files: \.(rs|toml)$
       # A build script's platform code chosen with cfg!(), so clippy compiles it on every

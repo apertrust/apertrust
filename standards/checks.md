@@ -19,8 +19,8 @@ pre-commit run --all-files                 # the quick checks of .pre-commit-con
 pre-commit run --hook-stage manual --all-files   # every check, tools/clippy.sh --all and the API docs too; never the tests
                                            # (install: pipx install pre-commit, or uv tool install pre-commit)
 pre-commit run ui-strings --all-files      # an English literal in interface code, tools/check-ui-strings.sh (CI)
-pre-commit run windows-paths --all-files   # a platform cfg missing from .github/windows-paths.txt (CI)
-tools/check-windows-paths.sh --changed REVS   # the files a diff changes that the list covers
+pre-commit run platform-paths --all-files  # a platform cfg missing from .github/macos-paths.txt or windows-paths.txt (CI)
+tools/check-platform-paths.sh --os macos --changed REVS   # the files a diff changes that the list covers
 pre-commit run build-script-cfgs --all-files   # a build script's platform #[cfg], unmarked, that clippy elsewhere never sees
 pre-commit run crate-deps --all-files      # a crate depending on one its layer does not allow, tools/check-crate-deps.py (CI)
 pre-commit run code-size --all-files       # a file, struct or inline test module past its prompt with no reason, tools/check-code-size.py (CI)
@@ -34,7 +34,7 @@ tools/credits.sh [--check]                 # CREDITS.md and licences/components.
 - **a kernel or a port:** its golden and gradient checks, where it has them, run locally, their results pasted in the pull request ([testing.md](testing.md#the-golden-image-harness)), and `tools/build-kernels.sh --check` ([gpu.md](gpu.md#commands));
 - **a decoder change:** the raw corpus ([testing.md](testing.md#the-raw-corpus));
 - **a UI change:** the snapshots, reviewed like golden images ([testing.md](testing.md#ui-snapshots));
-- **a file with a platform `cfg`:** its line in `.github/windows-paths.txt`, which `tools/check-windows-paths.sh` fails without; new platform code goes in a platform module ([code.md](code.md#platform-code));
+- **a file with a platform `cfg`:** its line in `.github/macos-paths.txt` and `.github/windows-paths.txt`, which `tools/check-platform-paths.sh` fails without; new platform code goes in a platform module ([code.md](code.md#platform-code));
 - **macOS** is tested locally on every change.
 
 ## The hooks
@@ -51,10 +51,10 @@ Failures send Claude back to fix them; changes made before the turn never trigge
 
 CI runs in three layers (decision 70).
 
-- **`ci.yml`,** on every pull request and push to main: every check of `.pre-commit-config.yaml` on every file (`pre-commit`: the quick checks, cargo-deny among them, and, but for a docs-only change, clippy for Linux, Windows, macOS and Android from the Linux runner and the API docs), and the tests on Linux (lavapipe) and macOS (Metal). Planned: macOS only on main's pushes and on a pull request that changes a path in `.github/macos-paths.txt` or is labelled `full-ci` (decision 70). Windows' tests (WARP) are off for now: they ran past two hours.
+- **`ci.yml`,** on every pull request and push to main: every check of `.pre-commit-config.yaml` on every file (`pre-commit`: the quick checks, cargo-deny among them, and, but for a docs-only change, clippy for Linux, Windows, macOS and Android from the Linux runner and the API docs), and the tests on Linux (lavapipe), and on macOS (Metal) for main's pushes and a pull request that changes a path in `.github/macos-paths.txt` or is labelled `full-ci` (decision 70). A push whose tests fail opens the `nightly-tests-failed` issue, so a break only macOS shows is fixed before the next pull request that runs macOS merges. Windows' tests (WARP) are off for now: they ran past two hours.
 - **`full-ci`:** a pull request labelled `full-ci` runs every check even when it changes only docs; a label starts no run, so re-run the jobs after adding it.
 - **Docs only:** a pull request whose every file is in `.github/docs-only-paths.txt` skips clippy, the API docs, the tests and CodeQL, and `tools/check-docs-paths.sh` fails when code reads a file that list matches.
-- **`nightly-tests.yml`** runs the tests on Linux and macOS every night, opening an issue labelled `nightly-tests-failed` when they fail and closing it when they pass; both call `tests.yml`.
+- **`nightly-tests.yml`** runs the tests on Linux and macOS every night, opening an issue labelled `nightly-tests-failed` when they fail and closing it when they pass, through `tools/report-tests.sh`, as main's pushes do; both call `tests.yml`.
 - **`timing.yml`,** run by hand, times a 61 MP export and exposure changes on lavapipe and WARP.
 - **`nightly-builds.yml`,** each night main has changed, builds Apertrust Nightly's packages on each platform and publishes them as the `nightly` pre-release, moving its tag ([docs/packaging.md](../docs/packaging.md#nightly-builds)).
 - **Every job has a timeout,** and a new push cancels a pull request's run in progress.

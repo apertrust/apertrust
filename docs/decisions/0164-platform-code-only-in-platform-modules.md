@@ -17,7 +17,7 @@ Apertrust runs on Windows, macOS, Linux and Android ([0006](0006-two-programs-on
 4. **Platform modules stay thin:** they hold only what the operating system decides, such as the system call, the native widget, or the platform's convention as a value. The logic around it (choosing, merging, ordering, what to show) stays in shared code, which every platform's tests run.
 5. **Tests that expect different things on different platforms** live in the platform module's tests, one file per platform, never as a cfg line inside a shared test.
 6. **Outside the rule:** `#[cfg(test)]`, `cfg(debug_assertions)`, feature cfgs, `build.rs`, which runs on the host and has its own check (`tools/check-build-script-cfgs.py`), and the binaries' entry points, such as the app's `android_main` ([0122](0122-apertrust-on-android.md)).
-7. **A guard keeps it,** planned: `tools/check-platform-paths.sh`, in pre-commit, fails on a platform cfg outside the three places and the exceptions.
+7. **A guard keeps it,** planned: `tools/check-platform-paths.sh`, in pre-commit, which keeps CI's platform lists current ([0070](0070-ci-in-three-layers.md)), also fails on a platform cfg outside the three places and the exceptions.
 
 The code moves into the three places a crate at a time, the app first, then the base, then the crates that call the base, then the tests. Each move is a commit of its own. Until the guard lands, the rule holds for new code by review.
 

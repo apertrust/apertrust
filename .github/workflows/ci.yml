@@ -3,9 +3,10 @@ name: CI
 # Three layers (decision 70). Every pull request and push to main: pre-commit's checks
 # (.pre-commit-config.yaml, CONTRIBUTING.md's Checks), which take in the formatting, the
 # repository's checks, cargo-deny and clippy for Linux, Windows, macOS and Android, and
-# the tests on Linux and macOS. nightly-tests.yml runs the tests on Linux and macOS every
-# night, and a pull request labelled `full-ci` runs everything even when it changes only
-# docs.
+# the tests on Linux, and on macOS for a push and for a pull request that changes a path in
+# .github/macos-paths.txt. nightly-tests.yml runs the tests on Linux and macOS every night,
+# and a pull request labelled `full-ci` runs everything even when it changes only docs. A
+# push whose tests fail opens the `nightly-tests-failed` issue, as a failed night does.
 # Windows' tests are off for now: on WARP they ran past two hours. A pull request that
 # changes only the documentation in .github/docs-only-paths.txt skips pre-commit's long
 # checks and the tests: they report as skipped, so the workflow still ends.
@@ -74,8 +75,10 @@ jobs:
 
   # Whether the code's checks run, and the runners the tests run on. The checks run on
   # main, and for a pull request that changes a file outside .github/docs-only-paths.txt
-  # or is labelled `full-ci`. The tests run on Linux and macOS. Windows' tests are off for
-  # now; .github/windows-paths.txt and its guard stay, for when they run again.
+  # or is labelled `full-ci`. The tests run on Linux, and on macOS for main and for a pull
+  # request that changes a path in .github/macos-paths.txt or is labelled `full-ci`, since
+  # GitHub's macOS runners are scarce. Windows' tests are off for now;
+  # .github/windows-paths.txt and its guard stay, for when they run again.
   platforms:
     name: Choose what runs
     runs-on: ubuntu-24.04
@@ -105,6 +108,7 @@ jobs:
           # The labels as they are now, not as the event saw them, so a re-run after adding
           # `full-ci` picks it up.
           code=true
+          macos=true
           if [ "$EVENT" = pull_request ]; then
             labels=$(gh pr view "$PR" --json labels --jq '.labels[].name')
             if ! grep -qx full-ci <<< "$labels"; then
@@ -112,11 +116,23 @@ jobs:
               if [ -z "$paths" ]; then
                 echo "Documentation only: pre-commit's long checks and the tests are skipped."
                 code=false
+              else
+                paths=$(tools/check-platform-paths.sh --os macos --changed "$BASE...$HEAD")
+                if [ -z "$paths" ]; then
+                  echo "No path in .github/macos-paths.txt: the tests run on Linux alone."
+                  macos=false
+                else
+                  printf 'macOS paths changed:\n%s\n' "$paths"
+                fi
               fi
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo 'os=["ubuntu-24.04", "macos-26"]' >> "$GITHUB_OUTPUT"
+          if [ "$macos" = true ]; then
+            echo 'os=["ubuntu-24.04", "macos-26"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+          fi
 
   test:
     name: Tests
@@ -125,6 +141,36 @@ jobs:
     uses: ./.github/workflows/tests.yml
     with:
       os: ${{ needs.platforms.outputs.os }}
+
+  # A push whose tests fail opens the `nightly-tests-failed` issue, or comments on the one
+  # open, so a break only macOS shows, merged from a pull request that ran Linux alone, is
+  # fixed before the next pull request that runs macOS merges (decision 70); a push that
+  # passes closes it.
+  report:
+    name: Report main's result
+    needs: test
+    if: github.event_name == 'push' && always() && (needs.test.result == 'success' || needs.test.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      ATTEMPT: ${{ github.run_attempt }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, comment on or close the issue
+        env:
+          RESULT: ${{ needs.test.result }}
+          SHA: ${{ github.sha }}
+        run: tools/report-tests.sh "$RESULT" "The tests of main at ${SHA:0:9}"
 
   # The one check of this workflow a ruleset requires: it passes when every job above
   # passed or was skipped, as on a pull request that changes only docs.
