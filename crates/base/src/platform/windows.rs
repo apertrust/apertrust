@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Windows' part of the base's platform module: its attributes, its verbatim paths, the
-//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING`, a volume's root and the
-//! platform folder's name.
+//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING`, a volume's root, the
+//! platform folder's name, and its processes: their text in UTF-16, `CreateProcess`'s
+//! command lines and flags, and File Explorer.
 
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
@@ -212,6 +213,57 @@ pub(crate) fn uncache_reads(file: &File) -> io::Result<()> {
 pub(crate) fn sync(file: &File) -> io::Result<()> {
     file.sync_all()
 }
+
+/// File Explorer: the folder opened with the file at `path` selected (`/select,`), or the
+/// folder at `path` itself.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn file_manager(path: &Path, select: bool) -> (&'static str, Vec<std::ffi::OsString>) {
+    let mut arg = std::ffi::OsString::from(if select { "/select," } else { "" });
+    arg.push(path);
+    ("explorer", vec![arg])
+}
+
+/// Has `command` start its program with no console window of its own: `CREATE_NO_WINDOW`.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn no_window(command: &mut std::process::Command) {
+    use std::os::windows::process::CommandExt as _;
+    /// `CREATE_NO_WINDOW`, of `CreateProcess`'s creation flags.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+/// `argument`'s UTF-16 units, as `CreateProcess` counts them.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn argument_length(argument: &std::ffi::OsStr) -> usize {
+    use std::os::windows::ffi::OsStrExt as _;
+    argument.encode_wide().count()
+}
+
+/// `text`'s UTF-16 units, each little-endian.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn os_bytes(text: &std::ffi::OsStr) -> Vec<u8> {
+    use std::os::windows::ffi::OsStrExt as _;
+    text.encode_wide().flat_map(u16::to_le_bytes).collect()
+}
+
+/// The text of `bytes`, UTF-16 units each little-endian: an error for an odd number.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn os_string(bytes: Vec<u8>) -> io::Result<std::ffi::OsString> {
+    use std::os::windows::ffi::OsStringExt as _;
+    let (units, rest) = bytes.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "an odd number of bytes".to_owned(),
+        ));
+    }
+    let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+    Ok(std::ffi::OsString::from_wide(&units))
+}
+
+/// Explorer starts a program once for each file it opens with it.
+#[cfg(any(feature = "process", test))]
+pub(crate) const ONE_START_PER_FILE: bool = true;
 
 #[cfg(test)]
 mod tests;

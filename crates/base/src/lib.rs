@@ -56,6 +56,10 @@
 //!   cache's kinds, a limited entry's write and read, the walk with each kind's sizes,
 //!   eviction to 90% of a limit and clearing a kind, on a folder its caller chose; and
 //!   `UnusedAfter`, a cache setting's choice, which the engine turns it on for.
+//! - `process`, behind the `process` feature, which the app turns on (decision 164): a
+//!   file shown in the platform's file manager, a program started with no console window,
+//!   an argument's length on a command line and a text's bytes as the platform keeps them,
+//!   for the app's Show in Finder, its restart and its second start.
 //! - [`settings`]: the settings schema's types, a setting and its kinds and [`Choice`]
 //!   (`settings::Choice`); the [`Store`] (`settings::Store`), which reads and writes
 //!   `settings.toml` through a [`Storage`] (`settings::Storage`); and, behind the `codegen`
@@ -87,6 +91,8 @@ pub mod log;
 #[cfg(any(feature = "machine", test))]
 pub mod machine;
 mod platform;
+#[cfg(any(feature = "process", test))]
+pub mod process;
 pub mod settings;
 #[cfg(feature = "testing")]
 pub mod testing;

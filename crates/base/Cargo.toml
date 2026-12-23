@@ -42,6 +42,10 @@ machine = ["dep:machine-uid"]
 # against its size and SHA-256, and a short answer read, over HTTPS with rustls on ring,
 # for the crates that download alone.
 download = ["fs", "dep:rustls", "dep:sha2", "dep:thiserror", "dep:ureq"]
+# Other programs as the system starts them (decision 164): a file shown in the file
+# manager, a program's console window, an argument's length and a text's bytes, for the
+# app's Show in Finder, its restart and its second start. No dependencies.
+process = []
 # The check for updates (decision 149): the channel's version list fetched through the
 # downloader, its minisign signature verified against the keys its caller trusts, its
 # version compared with the running one and this install's package picked, for the app.

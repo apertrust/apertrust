@@ -19,7 +19,7 @@
 
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS as _;
 use egui_winit::winit::window::{Window, WindowAttributes};
@@ -56,6 +56,9 @@ pub(crate) const CAPTION_BUTTONS: bool = false;
 
 /// The style of the caption buttons the app would draw ([`CAPTION_BUTTONS`]).
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Windows;
+
+/// The file manager is Finder.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Finder;
 
 /// Windows are placed in points, not pixels (`window::on_screen`).
 pub(crate) const PLACED_IN_POINTS: bool = true;

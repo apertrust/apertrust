@@ -15,14 +15,17 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What Linux and Android share of the base's platform module, since Android's kernel is
-//! Linux's: `posix_fadvise` for the read past the cache, the platform folder's name, and
-//! no flags of their own that hide a folder or keep a file's data elsewhere.
+//! Linux's: `posix_fadvise` for the read past the cache, the platform folder's name, no
+//! flags of their own that hide a folder or keep a file's data elsewhere, and the desktop's
+//! file manager.
 
 use std::fs;
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
 #[cfg(any(feature = "fs", test))]
 use std::io;
+#[cfg(any(feature = "process", test))]
+use std::path::Path;
 
 pub(crate) use super::unix::*;
 
@@ -74,4 +77,16 @@ pub(crate) fn uncache_reads(file: &File) -> io::Result<()> {
 #[cfg(any(feature = "fs", test))]
 pub(crate) fn sync(file: &File) -> io::Result<()> {
     file.sync_all()
+}
+
+/// The desktop's file manager, through `xdg-open`, which opens a folder: the folder at
+/// `path`, or where a file is to be selected, the folder it is in.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn file_manager(path: &Path, select: bool) -> (&'static str, Vec<std::ffi::OsString>) {
+    let folder = if select {
+        path.parent().unwrap_or(path)
+    } else {
+        path
+    };
+    ("xdg-open", vec![folder.into()])
 }

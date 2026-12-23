@@ -476,9 +476,14 @@ impl Join {
         join
     }
 
-    /// The interval of this platform's joins: [`JOIN`] on Windows, none elsewhere.
+    /// The interval of this platform's joins: [`JOIN`] where the file manager starts the
+    /// app once per file, as on Windows, none elsewhere.
     pub fn platform() -> Duration {
-        if cfg!(windows) { JOIN } else { Duration::ZERO }
+        if apertrust_base::process::ONE_START_PER_FILE {
+            JOIN
+        } else {
+            Duration::ZERO
+        }
     }
 
     /// A hand-off's `paths`, arrived `at`.
@@ -542,13 +547,15 @@ impl Join {
 /// message between them.
 #[cfg(any(windows, target_os = "linux"))]
 pub(crate) mod channel {
-    use std::ffi::{OsStr, OsString};
+    use std::ffi::OsString;
     use std::io::{self, Read, Write};
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
     use std::sync::{Arc, Mutex, mpsc};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
+
+    use apertrust_base::process::{os_bytes, os_string};
 
     use super::{Answer, HandOff, Handler, Token};
 
@@ -996,36 +1003,6 @@ pub(crate) mod channel {
             fields.push(field);
         }
         Ok(fields)
-    }
-
-    /// `text`'s bytes as the platform keeps them: Unix's bytes, Windows' UTF-16 units.
-    #[cfg(unix)]
-    fn os_bytes(text: &OsStr) -> Vec<u8> {
-        use std::os::unix::ffi::OsStrExt as _;
-        text.as_bytes().to_vec()
-    }
-
-    #[cfg(unix)]
-    fn os_string(bytes: Vec<u8>) -> io::Result<OsString> {
-        use std::os::unix::ffi::OsStringExt as _;
-        Ok(OsString::from_vec(bytes))
-    }
-
-    #[cfg(windows)]
-    fn os_bytes(text: &OsStr) -> Vec<u8> {
-        use std::os::windows::ffi::OsStrExt as _;
-        text.encode_wide().flat_map(u16::to_le_bytes).collect()
-    }
-
-    #[cfg(windows)]
-    fn os_string(bytes: Vec<u8>) -> io::Result<OsString> {
-        use std::os::windows::ffi::OsStringExt as _;
-        let (units, rest) = bytes.as_chunks::<2>();
-        if !rest.is_empty() {
-            return Err(garbled("an odd number of bytes"));
-        }
-        let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
-        Ok(OsString::from_wide(&units))
     }
 }
 

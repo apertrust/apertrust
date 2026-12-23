@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! macOS's part of the base's platform module: `F_NOCACHE` and `F_FULLFSYNC`, the file
-//! flags Finder reads, its packages, and the platform folder's name.
+//! flags Finder reads, its packages, the platform folder's name, and Finder's command.
 
 use std::fs;
 #[cfg(any(feature = "fs", test))]
@@ -23,6 +23,8 @@ use std::fs::File;
 #[cfg(any(feature = "fs", test))]
 use std::io;
 use std::os::macos::fs::MetadataExt as _;
+#[cfg(any(feature = "process", test))]
+use std::path::Path;
 
 pub(crate) use super::unix::*;
 #[cfg(any(feature = "fs", test))]
@@ -108,3 +110,18 @@ pub(crate) fn sync(file: &File) -> io::Result<()> {
     }
     Ok(())
 }
+
+/// Finder, through `open`: the folder opened with the file at `path` selected (`-R`), or
+/// the folder at `path` itself.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn file_manager(path: &Path, select: bool) -> (&'static str, Vec<std::ffi::OsString>) {
+    let mut args = Vec::new();
+    if select {
+        args.push("-R".into());
+    }
+    args.push(path.into());
+    ("open", args)
+}
+
+#[cfg(test)]
+mod tests;

@@ -19,7 +19,7 @@ directories.workspace = true
 eframe.workspace = true
 egui-winit.workspace = true
 egui_commonmark.workspace = true
-apertrust-base = { workspace = true, features = ["cache", "folders", "log", "update"] }
+apertrust-base = { workspace = true, features = ["cache", "folders", "log", "process", "update"] }
 # The display's transform from an ICC profile (decision 26).
 apertrust-color.workspace = true
 apertrust-display.workspace = true

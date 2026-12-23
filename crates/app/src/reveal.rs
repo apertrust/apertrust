@@ -16,52 +16,12 @@
 
 //! Showing a file or a folder in the platform's file manager: Finder, File Explorer or the
 //! desktop's, which the Jobs window, Collections and Settings › Storage ask for, and the words for it, "Show in Finder", "Show in Explorer" or "Show in Files".
-//! The file manager is started with [`start`], which `Platform::open_url` shares to start
-//! `xdg-open` for a link on Linux and the BSDs.
+//! The command is the base's ([`reveal_command`]); the file manager is started with
+//! [`start`], which `Platform::open_url` shares to start `xdg-open` for a link on Linux and
+//! the BSDs.
 
-use std::path::PathBuf;
-
+pub use apertrust_base::process::{Reveal, reveal_command};
 use apertrust_ui::components::FileManager;
-
-/// What Show in Finder reveals.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Reveal {
-    /// A file written, selected in its folder.
-    File(PathBuf),
-    /// A folder, opened.
-    Folder(PathBuf),
-}
-
-/// The program and arguments that show `what` in the platform's file manager.
-pub fn reveal_command(what: &Reveal) -> (&'static str, Vec<std::ffi::OsString>) {
-    let (file, path) = match what {
-        Reveal::File(path) => (true, path),
-        Reveal::Folder(path) => (false, path),
-    };
-    // Absolute, so a name that starts with `-` is never read as an option.
-    let path = &std::path::absolute(path).unwrap_or_else(|_| path.clone());
-    if cfg!(target_os = "macos") {
-        // Finder opens the folder with the file selected, or the folder itself.
-        let mut args = Vec::new();
-        if file {
-            args.push("-R".into());
-        }
-        args.push(path.into());
-        ("open", args)
-    } else if cfg!(target_os = "windows") {
-        let mut arg = std::ffi::OsString::from(if file { "/select," } else { "" });
-        arg.push(path);
-        ("explorer", vec![arg])
-    } else {
-        // The desktop's file manager opens a folder; a file shows by its folder.
-        let folder = if file {
-            path.parent().unwrap_or(path)
-        } else {
-            path
-        };
-        ("xdg-open", vec![folder.into()])
-    }
-}
 
 /// Shows `what` in the platform's file manager, started with [`start`].
 pub fn reveal(what: &Reveal) {
@@ -94,34 +54,4 @@ pub fn start(program: &'static str, args: Vec<std::ffi::OsString>) -> std::io::R
 }
 
 /// The platform's file manager, for the button's words.
-pub const FILE_MANAGER: FileManager = if cfg!(target_os = "macos") {
-    FileManager::Finder
-} else if cfg!(target_os = "windows") {
-    FileManager::Explorer
-} else {
-    FileManager::Files
-};
-
-#[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use std::path::Path;
-
-    use super::*;
-
-    #[test]
-    fn finder_selects_a_file_and_opens_a_folder() {
-        let file = Reveal::File(PathBuf::from("/out/a b.jpg"));
-        let (program, args) = reveal_command(&file);
-        assert_eq!(
-            (program, args),
-            ("open", vec!["-R".into(), "/out/a b.jpg".into()])
-        );
-        let folder = Reveal::Folder(PathBuf::from("/out"));
-        let (program, args) = reveal_command(&folder);
-        assert_eq!((program, args), ("open", vec!["/out".into()]));
-        // A relative name starting with a dash is made absolute, never read as an option.
-        let dashed = Reveal::Folder(PathBuf::from("-p"));
-        let (_, args) = reveal_command(&dashed);
-        assert!(Path::new(&args[0]).is_absolute(), "{args:?}");
-    }
-}
+pub const FILE_MANAGER: FileManager = crate::platform::FILE_MANAGER;

@@ -19,7 +19,7 @@
 
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
 use egui_winit::winit::raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
@@ -55,6 +55,9 @@ pub(crate) const CAPTION_BUTTONS: bool = true;
 
 /// libadwaita's round caption buttons, every desktop alike.
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Linux;
+
+/// The desktop's file manager, whatever it is, called Files.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Files;
 
 /// Windows are placed in pixels, kept on the monitor they overlap most.
 pub(crate) const PLACED_IN_POINTS: bool = false;

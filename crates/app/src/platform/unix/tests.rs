@@ -17,13 +17,15 @@
 //! What only the Unix platforms (macOS, Linux and Android) do: the macOS app's installer,
 //! which needs `/usr/bin/tar` and a user id to own a file by, run on fake bundles in
 //! temporary folders with packages made in the test (`testing::update`); a command line
-//! whose bytes are not UTF-8.
+//! whose bytes are not UTF-8; and hand-offs that never wait to join.
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt as _;
 use std::path::Path;
+use std::time::Duration;
 use std::{fs, io};
 
+use crate::instance::Join;
 use crate::launch::arguments;
 use crate::testing::update::{
     NIGHTLY, RELEASE, build, fake_app, nightly_package, package, running,
@@ -198,4 +200,11 @@ fn a_conf_value_that_is_not_utf8_is_refused_naming_the_flag() {
     assert_eq!(arguments([not_utf8(b"--conf=edit.tab=\xff")]), error);
     let apart = ["--conf".into(), not_utf8(b"edit.tab=\xff")];
     assert_eq!(arguments(apart), error);
+}
+
+/// Hand-offs join none once the window shows: the file manager starts the app once with
+/// all its files.
+#[test]
+fn hand_offs_join_off_windows() {
+    assert_eq!(Join::platform(), Duration::ZERO);
 }

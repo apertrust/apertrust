@@ -365,8 +365,8 @@ fn every_open_comes_however_many_arrive_at_once() {
     assert_eq!(windows.take(at(2300)), Some(hand_offs(&[&["c"]])));
 }
 
-/// Elsewhere each hand-off once the window shows opens at once, alone; an instance with
-/// nothing of its own to open waits for nothing.
+/// Off Windows each hand-off once the window shows opens at once, alone; an instance with
+/// nothing of its own to open waits for nothing. The platform's interval is its tests'.
 #[test]
 fn hand_offs_open_at_once_off_windows() {
     let started = Instant::now();
@@ -378,8 +378,4 @@ fn hand_offs_open_at_once_off_windows() {
     assert_eq!(join.take(at(100)), Some(hand_offs(&[&["a"]])));
     join.arrive(paths(&["b"]), at(150));
     assert_eq!(join.take(at(150)), Some(hand_offs(&[&["b"]])));
-    assert_eq!(
-        Join::platform(),
-        if cfg!(windows) { JOIN } else { Duration::ZERO }
-    );
 }
