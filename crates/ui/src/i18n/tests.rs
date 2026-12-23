@@ -170,7 +170,7 @@ fn crop_s_custom_terms_are_never_grouped() {
 
 /// `SIGNED` writes a number as `NUMBER` does with a `+` on a positive value, zero included
 /// as `format_number`'s `signed` does, a negative one with U+2212, in each language's
-/// decimal separator; the Tone equalizer's marks and readouts take it.
+/// decimal separator; the Tone Equalizer's marks and readouts take it.
 #[test]
 fn signed_numbers_in_messages_take_a_plus_in_each_language_s_numbers() {
     let mark = |locale, zone: f32| {
@@ -420,7 +420,7 @@ fn a_locale_s_own_menu_words_are_read() {
 fn american_english_spells_its_own_words_and_takes_british_english_s_others() {
     let us = Translator::new(Locale::EnUs);
     assert_eq!(us.text("tab-color"), "Color");
-    assert_eq!(us.text("tool-colour_balance-title"), "Color balance");
+    assert_eq!(us.text("tool-colour_balance-title"), "Color Balance");
     assert_eq!(
         us.text("tool-colour_balance-tab-colour_grading"),
         "Color grading"
@@ -610,7 +610,7 @@ fn every_message_formats_without_errors() {
             args.set("changed", 2);
             args.set("route", "more");
             args.set("section", "Exposure");
-            args.set("tool", "Tone equalizer");
+            args.set("tool", "Tone Equalizer");
             args.set("group", "Margins");
             args.set("control", "Contrast");
             args.set("value", "+0.42");
@@ -725,7 +725,7 @@ fn every_message_formats_without_errors() {
             args.set("lightness", 92.0);
             args.set("reference_lightness", 62.0);
             args.set("reference_photo", "IMG_2041");
-            // Colour calibration's: its Picker group's target and reference.
+            // Colour Calibration's: its Picker group's target and reference.
             args.set("target_lightness", 60.0);
             args.set("target_hue", 40.0);
             args.set("target_chroma", 20.0);

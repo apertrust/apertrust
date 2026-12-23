@@ -748,7 +748,7 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
     assert_eq!(options[PRESETS.len()..], CAMERA_PRESETS);
 }
 
-/// Prepare for Colour calibration acts on nothing while Light is Calibration reference,
+/// Prepare for Colour Calibration acts on nothing while Light is Calibration reference,
 /// whose coefficients are the camera's own at D65, and on every other light it does, a
 /// camera's preset and Custom included; no other control follows Light.
 #[test]
@@ -771,7 +771,7 @@ fn prepare_for_colour_calibration_is_unavailable_only_in_calibration_reference()
     }
 }
 
-/// Raw multipliers ends with Prepare for Colour calibration, its toggle, after the three
+/// Raw multipliers ends with Prepare for Colour Calibration, its toggle, after the three
 /// multipliers, and the control is on by default on a photo with a colour matrix.
 #[test]
 fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
@@ -794,13 +794,13 @@ fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
     assert!(defaults.flag("prepare_for_colour_calibration"));
 }
 
-/// While Colour calibration adapts from a light of its own, White balance hands the light
-/// over, as darktable 5.8's `_update_controls_lock`: Light reads From Colour calibration
+/// While Colour Calibration adapts from a light of its own, White Balance hands the light
+/// over, as darktable 5.8's `_update_controls_lock`: Light reads From Colour Calibration
 /// whatever it holds; Temperature, Tint, the coefficients and the picker can change
 /// nothing, saying why, and keep their values; the camera's presets give none, while As
-/// shot, Custom's memory and Calibration reference still do. Colour calibration following
-/// White balance, or adapting from nothing, hands nothing over. Over every light and
-/// Prepare for Colour calibration on and off.
+/// shot, Custom's memory and Calibration reference still do. Colour Calibration following
+/// White Balance, or adapting from nothing, hands nothing over. Over every light and
+/// Prepare for Colour Calibration on and off.
 #[test]
 fn colour_calibration_s_own_light_hands_the_light_over() {
     let image = crate::testing::image();
@@ -865,13 +865,13 @@ fn colour_calibration_s_own_light_hands_the_light_over() {
 }
 
 /// The doubled state (decision 27), as darktable 5.8's `wb_applied_twice` and
-/// `wb_unprepared` find it: White balance ran with coefficients off the camera's
+/// `wb_unprepared` find it: White Balance ran with coefficients off the camera's
 /// reference, neither prepared (the late correction) nor at the D65 ones. Then White
-/// balance is applied twice while Colour calibration adapts from a light of its own, and
-/// not prepared while it follows White balance outside Calibration reference; Fix runs only
-/// then, and checks Prepare for Colour calibration. Over Colour calibration's light, its
+/// balance is applied twice while Colour Calibration adapts from a light of its own, and
+/// not prepared while it follows White Balance outside Calibration reference; Fix runs only
+/// then, and checks Prepare for Colour Calibration. Over Colour Calibration's light, its
 /// own, following or none, Prepare on and off, Calibration reference or not, coefficients
-/// at the D65 ones or not, and White balance run or not.
+/// at the D65 ones or not, and White Balance run or not.
 #[test]
 fn prepare_unchecked_doubles_the_white_balance_as_darktable_finds_it() {
     let d65 = [2.0, 1.0, 1.5];
@@ -926,10 +926,10 @@ fn prepare_unchecked_doubles_the_white_balance_as_darktable_finds_it() {
 }
 
 /// Without the camera's colour matrix, Temperature and Tint can change nothing, saying
-/// so, while Light, the coefficients and Prepare for Colour calibration still can, Light
+/// so, while Light, the coefficients and Prepare for Colour Calibration still can, Light
 /// listing none of the camera's presets; on a monochrome raw nothing can, every row saying
 /// why, Light offering no option and none listed. A photo that is not a raw has no matrix either. Over every test photo, every
-/// light and whether Colour calibration sets the light.
+/// light and whether Colour Calibration sets the light.
 #[test]
 fn no_colour_matrix_and_a_monochrome_sensor_say_why_their_rows_are_unavailable() {
     let ids = [

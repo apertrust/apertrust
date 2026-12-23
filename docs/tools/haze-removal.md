@@ -1,8 +1,8 @@
-# Haze removal
+# Haze Removal
 
 ## In short
 
-Haze removal is the tool `haze_removal`, version 2. It is darktable's haze removal under darktable's labels (decision 2, rewrite first, improve later). The person uses it to remove haze and fog, bringing back contrast and colour in distant parts of the scene, for example on a landscape that looks washed out. A negative strength adds haze instead. The tool works on layers, has no Auto and is switched (decision 32). Its page has two sliders and no tabs, sections or presets.
+Haze Removal is the tool `haze_removal`, version 2. It is darktable's haze removal under darktable's labels (decision 2, rewrite first, improve later). The person uses it to remove haze and fog, bringing back contrast and colour in distant parts of the scene, for example on a landscape that looks washed out. A negative strength adds haze instead. The tool works on layers, has no Auto and is switched (decision 32). Its page has two sliders and no tabs, sections or presets.
 
 ### The two controls
 
@@ -34,13 +34,13 @@ Each control is one `hazeremoval` parameter as darktable shows it, with no facto
 
 - **The viewport estimates from the full resolution** (decision 15), with no change to this tool's controls or binding. A tiled viewport, as on lavapipe above 8.4 MP, still estimates at its own scale ([Gaps](#gaps)).
 - **Version 2** starts the strength at 0.2. A version 1 edit migrates on where its strength was off 0, with its values as they were. Its other values are dropped, since they rendered nothing (row Z8).
-- **The tool's tab** is the Complete workspace's Adjust (decision 38), after the Tone equalizer and before Levels.
+- **The tool's tab** is the Complete workspace's Adjust (decision 38), after the Tone Equalizer and before Levels.
 - **The panel** shows two sliders one under the other in darktable's order. Strength shows two decimals and a sign, Distance three ([In the panel](#in-the-panel)).
 
 ### Built and planned
 
 - **Built:** the tool, its two controls, its binding, its migration from version 1, its invariant rows and its panel, all as the [status](#status) lists.
-- **Planned:** Local contrast, in the Adjust tab before Haze removal.
+- **Planned:** Local contrast, in the Adjust tab before Haze Removal.
 - **Gaps:** the viewport still estimates at its own scale when tiled, and darktable's warning that the ambient light cannot be estimated reaches no panel ([Gaps](#gaps)).
 
 ### Where the code and tests are
@@ -70,13 +70,13 @@ It drives one operation, `hazeremoval` ([../ports/hazeremoval.md](../ports/hazer
 
 darktable's two flags, `compatibility_mode` and `adaptive`, which `gui_changed` sets off and on whenever a slider moves, have no widget and are no parameter of the port. It renders as a new instance does, compatibility mode off and adaptive windows on (rule 12 of [README.md](README.md); the port's Parameters).
 
-**Status:** built, in `crates/tools/src/processing/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust (decision 38): after the Tone equalizer and before Levels; Local contrast, before it, is planned.
+**Status:** built, in `crates/tools/src/processing/haze_removal.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust (decision 38): after the Tone Equalizer and before Levels; Local contrast, before it, is planned.
 
 - Its rows are tests in `crates/tools/tests/haze_removal.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). Haze removal is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. The tool keeps the values it holds and takes darktable's defaults for any control it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. So the binding sets each control off its default. On at its defaults, the operation runs at its own defaults, a strength and a distance of 0.2, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Haze Removal is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value. The tool keeps the values it holds and takes darktable's defaults for any control it holds none for. It stays on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. Resetting one control leaves it on. So the binding sets each control off its default. On at its defaults, the operation runs at its own defaults, a strength and a distance of 0.2, darktable's new instance.
 
 - **Version 2.** Version 1 started the strength at 0 and planned the operation only while it was off 0, writing it then. A version 1 edit migrates on where its strength was off 0, its values as they were; its values are otherwise dropped, since they rendered nothing (row Z8).
 

@@ -39,29 +39,29 @@ The names:
 
 | Tool | darktable | Apertrust |
 | --- | --- | --- |
-| Tone equalizer | Masking (tab) | Zones (rule 2) |
-| Tone equalizer | Display exposure mask | Show zones |
-| Tone equalizer | Mask exposure compensation, Mask contrast compensation, Mask quantisation | Zone shift, Zone spread, Zone steps |
-| Tone equalizer | The wands (auto-adjust exposure and contrast) | Fit zones, on the page of Apertrust's own design |
-| Tone equalizer | The "mask blending" presets | Named by their result, chosen when presets come |
-| Tone equalizer, its own page (rule 5) | Preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Preserve details: Off, Half, Full, Half, guided, Full, guided (an averaged filter is the geometric mean of no filter and the filter, so half its effect) |
-| Tone equalizer, its own page (rule 5) | Smoothing diameter, Edges refinement/feathering, Luminance estimator, Filter diffusion | Smoothing size, Follow edges, Brightness from (its options keep their names, each explained in its tooltip), Smoothing passes |
-| Colour balance RGB | Masks (tab) | Tonal ranges |
-| Colour balance RGB | Mask middle-grey fulcrum | Mid-tones centre |
-| Colour balance RGB | The show-mask buttons on the shadows, mid-tones and highlights weights | Show shadows, Show mid-tones, Show highlights |
-| Colour balance RGB (rule 5) | Luminance ranges, Threshold (sections) | Tonal ranges, White and pivot |
-| Colour balance RGB (rule 5) | White fulcrum, Contrast grey fulcrum | White point, Contrast pivot |
-| Colour balance RGB (rule 5) | Brilliance, in Global brilliance, the Perceptual brilliance grading section and its rows' full names | Brightness: it brightens or darkens each pixel, greys too, at constant saturation, "close to changing exposure" as darktable's manual says |
-| Colour balance RGB (rule 5) | Saturation formula: darktable UCS (2022) | UCS 22; JzAzBz (2021) keeps its name |
-| Colour balance RGB (rule 5) | The presets basic colorfulness: standard, natural skin, vibrant colors | Standard colour, Natural colour, Vibrant colour, the last two the names [0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)'s built-in styles give them |
-| Colour equalizer | The show-mask buttons on Saturation threshold and Effect radius | Show weighting, Show changes |
-| Colour equalizer (rule 5) | The tabs hue, saturation and brightness | Hue, Saturation, Lightness: HSL's three words, the ones photographers know for a range of colours; each node's full name follows its tab, as "Red lightness" |
-| Colour equalizer (rule 5) | Lavender (the seventh node) | Purple |
-| Colour equalizer (rule 5) | Node placement | Range shift |
-| Colour equalizer (rule 5) | White level | White point |
-| Colour equalizer (rule 5) | Hue curve | Curve smoothing, the Tone equalizer's word for the same job |
-| Colour equalizer (rule 5) | Use guided filter, Hue analysis radius, Contrast (the guided filter's) | Follow colour areas, Hue radius, Threshold sharpness; Saturation threshold and Effect radius keep their names |
-| Colour equalizer (rule 5) | The presets bleach bypass, Kodachrome 64 like, Kodak Portra 400 like, teal & orange | Bleach bypass, Kodachrome 64 look, Portra 400 look, Teal and orange, when presets come |
+| Tone Equalizer | Masking (tab) | Zones (rule 2) |
+| Tone Equalizer | Display exposure mask | Show zones |
+| Tone Equalizer | Mask exposure compensation, Mask contrast compensation, Mask quantisation | Zone shift, Zone spread, Zone steps |
+| Tone Equalizer | The wands (auto-adjust exposure and contrast) | Fit zones, on the page of Apertrust's own design |
+| Tone Equalizer | The "mask blending" presets | Named by their result, chosen when presets come |
+| Tone Equalizer, its own page (rule 5) | Preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Preserve details: Off, Half, Full, Half, guided, Full, guided (an averaged filter is the geometric mean of no filter and the filter, so half its effect) |
+| Tone Equalizer, its own page (rule 5) | Smoothing diameter, Edges refinement/feathering, Luminance estimator, Filter diffusion | Smoothing size, Follow edges, Brightness from (its options keep their names, each explained in its tooltip), Smoothing passes |
+| Colour Balance RGB | Masks (tab) | Tonal ranges |
+| Colour Balance RGB | Mask middle-grey fulcrum | Mid-tones centre |
+| Colour Balance RGB | The show-mask buttons on the shadows, mid-tones and highlights weights | Show shadows, Show mid-tones, Show highlights |
+| Colour Balance RGB (rule 5) | Luminance ranges, Threshold (sections) | Tonal ranges, White and pivot |
+| Colour Balance RGB (rule 5) | White fulcrum, Contrast grey fulcrum | White point, Contrast pivot |
+| Colour Balance RGB (rule 5) | Brilliance, in Global brilliance, the Perceptual brilliance grading section and its rows' full names | Brightness: it brightens or darkens each pixel, greys too, at constant saturation, "close to changing exposure" as darktable's manual says |
+| Colour Balance RGB (rule 5) | Saturation formula: darktable UCS (2022) | UCS 22; JzAzBz (2021) keeps its name |
+| Colour Balance RGB (rule 5) | The presets basic colorfulness: standard, natural skin, vibrant colors | Standard colour, Natural colour, Vibrant colour, the last two the names [0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)'s built-in styles give them |
+| Colour Equalizer | The show-mask buttons on Saturation threshold and Effect radius | Show weighting, Show changes |
+| Colour Equalizer (rule 5) | The tabs hue, saturation and brightness | Hue, Saturation, Lightness: HSL's three words, the ones photographers know for a range of colours; each node's full name follows its tab, as "Red lightness" |
+| Colour Equalizer (rule 5) | Lavender (the seventh node) | Purple |
+| Colour Equalizer (rule 5) | Node placement | Range shift |
+| Colour Equalizer (rule 5) | White level | White point |
+| Colour Equalizer (rule 5) | Hue curve | Curve smoothing, the Tone Equalizer's word for the same job |
+| Colour Equalizer (rule 5) | Use guided filter, Hue analysis radius, Contrast (the guided filter's) | Follow colour areas, Hue radius, Threshold sharpness; Saturation threshold and Effect radius keep their names |
+| Colour Equalizer (rule 5) | The presets bleach bypass, Kodachrome 64 like, Kodak Portra 400 like, teal & orange | Bleach bypass, Kodachrome 64 look, Portra 400 look, Teal and orange, when presets come |
 | AgX (rule 5) | The tabs settings and primaries | Tones, Colours |
 | AgX (rule 5) | Auto tune levels; read exposure | Fit to photo; Match Exposure, in ⋯ |
 | AgX (rule 5) | White relative exposure, Black relative exposure | White point, Black point |
@@ -71,7 +71,7 @@ The names:
 | AgX (rule 5) | Shoulder start, Toe start | Highlights start, Shadows start |
 | AgX (rule 5) | Target white, Target black | Output white, Output black |
 | AgX (rule 5) | Keep the pivot on the diagonal, Curve y gamma | Keep S-shape, Curve gamma |
-| AgX (rule 5) | Dynamic range scaling | Fit margin |
+| AgX (rule 5) | Dynamic Range scaling | Fit margin |
 | AgX (rule 5) | Saturation, Preserve hue | Saturation, Keep hues |
 | AgX (rule 5) | Reset primaries | Colour style |
 | AgX (rule 5) | Disable adjustments | Colour adjustments, drawn inverted: on by default, its stored value darktable's |
@@ -80,13 +80,13 @@ The names:
 | AgX (rule 5) | Red purity boost, Red reverse rotation | Red restore, Red hue back (green and blue alike) |
 | AgX (rule 5) | Master purity boost, Master rotation reversal | Restore all, Hue back all |
 | AgX (rule 5) | Reverse all, Set from above | Reverse all, Copy from before |
-| Highlight reconstruction | The show-mask buttons on Clipping threshold, Combine, Candidating and Strength | Show clipping, Show segments, Show candidates, Show added detail |
+| Highlight Reconstruction | The show-mask buttons on Clipping threshold, Combine, Candidating and Strength | Show clipping, Show segments, Show candidates, Show added detail |
 | Demosaic | The show-mask buttons on Dual threshold, Contrast sensitivity and Corner boost | Show demosaic split, Show sharpened areas, Show radius |
 | Filmic RGB | Display highlight reconstruction mask | Show reconstructed areas |
 | Lens correction | Show applied optical vignette correction mask | Show vignette correction |
 | Diffuse or sharpen | Luminance masking threshold | Luminance threshold |
 
-Tooltips, header tooltips and the band graph's warnings follow the same rule. The tone equalizer's bands act on "the tones in the −3 EV zone", not "in the mask". Colour balance rgb's header says each tonal range is picked out by its zone, not "by a soft mask".
+Tooltips, header tooltips and the band graph's warnings follow the same rule. The tone equalizer's bands act on "the tones in the −3 EV zone", not "in the mask". Colour Balance rgb's header says each tonal range is picked out by its zone, not "by a soft mask".
 
 **What does not change:**
 - stored values and the operations' parameters;
@@ -94,7 +94,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule. Th
 - darktable's label paths in its shortcut files, mapped to the ids through each port's table;
 - the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's words are built, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)): its tabs, nodes and options in Hue, Saturation and Lightness, Purple, Range shift and the rest of the table. They are in en-GB, en-US, Ukrainian and Polish, each tooltip giving the effect, then darktable's word. Its presets' names wait for the presets. AgX's words are built, with its page ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and their ids, in en-GB, en-US, Ukrainian and Polish. The `View` end items are named so as they are built.
+**Built:** the tone equalizer's words, with its page. Colour Balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's words are built, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)): its tabs, nodes and options in Hue, Saturation and Lightness, Purple, Range shift and the rest of the table. They are in en-GB, en-US, Ukrainian and Polish, each tooltip giving the effect, then darktable's word. Its presets' names wait for the presets. AgX's words are built, with its page ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and their ids, in en-GB, en-US, Ukrainian and Polish. The `View` end items are named so as they are built.
 
 ## Options considered
 

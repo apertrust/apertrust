@@ -40,7 +40,7 @@ pub(crate) fn photo(open: u64) -> Photo {
         format: "ARW".to_owned(),
         file_size: 0,
         sensor: [0, 0],
-        // A colour raw with a colour matrix, as the session opens one, so White balance's
+        // A colour raw with a colour matrix, as the session opens one, so White Balance's
         // auto adjust can search its light (decision 156).
         image: Box::new(apertrust_tools::testing::image()),
     }

@@ -16,23 +16,23 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 
 ## Tools
 
-- [Raw black/white point (`raw_black_white_point`) — darktable's rawprepare](#raw-blackwhite-point-raw_black_white_point--darktables-rawprepare)
-- [Highlight reconstruction (`highlight_reconstruction`) — darktable's highlights](#highlight-reconstruction-highlight_reconstruction--darktables-highlights)
+- [Raw Black/White Point (`raw_black_white_point`) — darktable's rawprepare](#raw-blackwhite-point-raw_black_white_point--darktables-rawprepare)
+- [Highlight Reconstruction (`highlight_reconstruction`) — darktable's highlights](#highlight-reconstruction-highlight_reconstruction--darktables-highlights)
 - [Demosaic (`demosaic`) — darktable's demosaic](#demosaic-demosaic--darktables-demosaic)
-- [Input colour profile (`input_colour_profile`) — darktable's colorin](#input-colour-profile-input_colour_profile--darktables-colorin)
-- [Dynamic range (`dynamic_range`) — darktable's agx, sigmoid](#dynamic-range-dynamic_range--darktables-agx-sigmoid)
-- [Output colour profile (`output_colour_profile`) — darktable's colorout](#output-colour-profile-output_colour_profile--darktables-colorout)
-- [White balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
-- [Rotate and perspective (`rotate_and_perspective`) — darktable's ashift](#rotate-and-perspective-rotate_and_perspective--darktables-ashift)
+- [Input Colour Profile (`input_colour_profile`) — darktable's colorin](#input-colour-profile-input_colour_profile--darktables-colorin)
+- [Dynamic Range (`dynamic_range`) — darktable's agx, sigmoid](#dynamic-range-dynamic_range--darktables-agx-sigmoid)
+- [Output Colour Profile (`output_colour_profile`) — darktable's colorout](#output-colour-profile-output_colour_profile--darktables-colorout)
+- [White Balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
+- [Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift](#rotate-and-perspective-rotate_and_perspective--darktables-ashift)
 - [Orientation (`orientation`) — darktable's flip](#orientation-orientation--darktables-flip)
 - [Exposure (`exposure`) — darktable's exposure](#exposure-exposure--darktables-exposure)
-- [Colour calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
-- [Tone equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
-- [Colour balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
-- [Colour equalizer (`colour_equalizer`) — darktable's colorequal](#colour-equalizer-colour_equalizer--darktables-colorequal)
+- [Colour Calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
+- [Tone Equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
+- [Colour Balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
+- [Colour Equalizer (`colour_equalizer`) — darktable's colorequal](#colour-equalizer-colour_equalizer--darktables-colorequal)
 - [Curves (`curves`) — darktable's rgbcurve](#curves-curves--darktables-rgbcurve)
 - [Levels (`levels`) — darktable's rgblevels](#levels-levels--darktables-rgblevels)
-- [Haze removal (`haze_removal`) — darktable's hazeremoval](#haze-removal-haze_removal--darktables-hazeremoval)
+- [Haze Removal (`haze_removal`) — darktable's hazeremoval](#haze-removal-haze_removal--darktables-hazeremoval)
 - [Primaries (`primaries`) — darktable's primaries](#primaries-primaries--darktables-primaries)
 - [Grain (`grain`) — darktable's grain](#grain-grain--darktables-grain)
 - [Soften (`soften`) — darktable's soften](#soften-soften--darktables-soften)
@@ -40,7 +40,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Crop (`crop`) — darktable's crop](#crop-crop--darktables-crop)
 - [Tones (`tones`) — no darktable module](#tones-tones--no-darktable-module)
 
-### Raw black/white point (`raw_black_white_point`) — darktable's rawprepare
+### Raw Black/White Point (`raw_black_white_point`) — darktable's rawprepare
 
 Operations: `rawprepare`.
 
@@ -58,7 +58,7 @@ Fixed: `rawprepare.left`, `rawprepare.top`, `rawprepare.right`, `rawprepare.bott
 
 Owned, moved by no control probed alone: `rawprepare.flat_field`.
 
-### Highlight reconstruction (`highlight_reconstruction`) — darktable's highlights
+### Highlight Reconstruction (`highlight_reconstruction`) — darktable's highlights
 
 Operations: `highlights`.
 
@@ -99,7 +99,7 @@ Only their default ported: Dual threshold (`dual_threshold`), Edge threshold (`e
 
 Owned, moved by no control probed alone: `demosaic.green_eq`, `demosaic.median_thrs`, `demosaic.color_smoothing`, `demosaic.lmmse_refine`, `demosaic.dual_thrs`, `demosaic.cs_radius`, `demosaic.cs_thrs`, `demosaic.cs_boost`, `demosaic.cs_iter`, `demosaic.cs_center`, `demosaic.cs_enabled`.
 
-### Input colour profile (`input_colour_profile`) — darktable's colorin
+### Input Colour Profile (`input_colour_profile`) — darktable's colorin
 
 Operations: `colorin`.
 
@@ -136,7 +136,7 @@ Fixed: `colorin.intent`, `colorin.blue_mapping`.
 
 Owned, moved by no control probed alone: `colorin.type_work`.
 
-### Dynamic range (`dynamic_range`) — darktable's agx, sigmoid
+### Dynamic Range (`dynamic_range`) — darktable's agx, sigmoid
 
 Operations: `agx`, `sigmoid`.
 
@@ -209,7 +209,7 @@ Operations: `agx`, `sigmoid`.
 
 Moving no operation parameter when set alone: Method (`method`), Fit margin (`agx_fit_margin`).
 
-### Output colour profile (`output_colour_profile`) — darktable's colorout
+### Output Colour Profile (`output_colour_profile`) — darktable's colorout
 
 Operations: `colorout`.
 
@@ -222,7 +222,7 @@ Fixed: `colorout.intent`.
 
 Owned, moved by no control probed alone: `colorout.type`.
 
-### White balance (`white_balance`) — darktable's temperature
+### White Balance (`white_balance`) — darktable's temperature
 
 Operations: `temperature`.
 
@@ -238,7 +238,7 @@ Operations: `temperature`.
 | ↳ Calibration reference (`calibration_reference`) | | `d65` |
 | ↳ Unknown (`unknown`) | | not ported |
 | ↳ the camera's presets (darktable's `wb_presets.json`, by the photo's camera) | | `camera`, with the preset's coefficients in `red`, `green`, `blue` |
-| Prepare for Colour calibration (`prepare_for_colour_calibration`) | `temperature.late_correction` | same value |
+| Prepare for Colour Calibration (`prepare_for_colour_calibration`) | `temperature.late_correction` | same value |
 
 Views, stored as the controls above: Temperature, Tint (over `red`, `green`, `blue`).
 
@@ -246,7 +246,7 @@ Only their default ported: Emerald (`emerald`).
 
 Owned, moved by no control probed alone: `temperature.various`.
 
-### Rotate and perspective (`rotate_and_perspective`) — darktable's ashift
+### Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift
 
 Operations: `ashift`.
 
@@ -304,7 +304,7 @@ Operations: `exposure`.
 | Place at (`place_at`) | `exposure.deflicker_target_level` | same value |
 | Black level correction (`black_level_correction`) | `exposure.black` | -0.6 → -0.600244; 0.6 → 0.599756 |
 
-### Colour calibration (`colour_calibration`) — darktable's channelmixerrgb
+### Colour Calibration (`colour_calibration`) — darktable's channelmixerrgb
 
 Operations: `channelmixerrgb`.
 
@@ -326,7 +326,7 @@ Operations: `channelmixerrgb`.
 | ↳ Black body (`black_body`) | | `bb` |
 | ↳ Custom (`custom`) | | `custom` |
 | ↳ As shot (`as_shot`) | | `camera` |
-| ↳ From White balance (`from_white_balance`) | | `from_wb` |
+| ↳ From White Balance (`from_white_balance`) | | `from_wb` |
 | Fluorescent type (`fluorescent_type`) | `channelmixerrgb.illum_fluo` | one of: |
 | ↳ F1 (Daylight 6430 K) – medium CRI (`f1`) | | `f1` |
 | ↳ F2 (Cool White 4230 K) – medium CRI (`f2`) | | `f2` |
@@ -384,7 +384,7 @@ Views, stored as the controls above: Hue, Chroma (over `x`, `y`).
 
 Fixed: `channelmixerrgb.version`, `channelmixerrgb.checker_box_set`, `channelmixerrgb.checker_box_0`, `channelmixerrgb.checker_box_1`, `channelmixerrgb.checker_box_2`, `channelmixerrgb.checker_box_3`, `channelmixerrgb.checker_box_4`, `channelmixerrgb.checker_box_5`, `channelmixerrgb.checker_box_6`, `channelmixerrgb.checker_box_7`.
 
-### Tone equalizer (`tone_equalizer`) — darktable's toneequal
+### Tone Equalizer (`tone_equalizer`) — darktable's toneequal
 
 Operations: `toneequal`.
 
@@ -421,7 +421,7 @@ Operations: `toneequal`.
 | Follow edges (`follow_edges`) | `toneequal.feathering` | same value |
 | Zone steps (`zone_steps`) | `toneequal.quantization` | same value |
 
-### Colour balance (`colour_balance`) — darktable's colorbalancergb
+### Colour Balance (`colour_balance`) — darktable's colorbalancergb
 
 Operations: `colorbalancergb`.
 
@@ -463,7 +463,7 @@ Operations: `colorbalancergb`.
 | White point (`white_point`) | `colorbalancergb.white_fulcrum` | same value |
 | Contrast pivot (`contrast_pivot`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 
-### Colour equalizer (`colour_equalizer`) — darktable's colorequal
+### Colour Equalizer (`colour_equalizer`) — darktable's colorequal
 
 Operations: `colorequal`.
 
@@ -614,7 +614,7 @@ Moving no operation parameter when set alone: Works on (`works_on`).
 
 Owned, moved by no control probed alone: `rgblevels.autoscale`, `rgblevels.levels_1_black`, `rgblevels.levels_1_grey`, `rgblevels.levels_1_white`, `rgblevels.levels_2_black`, `rgblevels.levels_2_grey`, `rgblevels.levels_2_white`, `rgblevels.preserve_colors` of instance 1.
 
-### Haze removal (`haze_removal`) — darktable's hazeremoval
+### Haze Removal (`haze_removal`) — darktable's hazeremoval
 
 Operations: `hazeremoval`.
 

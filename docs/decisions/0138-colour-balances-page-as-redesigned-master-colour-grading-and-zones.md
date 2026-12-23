@@ -1,14 +1,14 @@
-# 0138. Colour balance's page as redesigned: Master, Colour grading and Tonal ranges
+# 0138. Colour Balance's page as redesigned: Master, Colour grading and Tonal ranges
 
 ## Context
 
 darktable's color balance rgb page has three tabs. Master holds a hue shift, vibrance and contrast. It then has three sections of four sliders each, global and per tonal range, for chroma, saturation and brilliance. 4 ways holds the four grading wheels as twelve sliders, in darktable's order: global offset, shadows lift, highlights gain, power. Masks holds the saturation formula, the luminance ranges with their graph and show-mask quads, and the thresholds. So the rows most edits need sit beside the per-range rows few edits touch. The wheels photographers expect are drawn as sliders. The labels name darktable's maths: fulcrums, brilliance, masks.
 
-The tool is named Colour balance ([0135](0135-colour-balance-and-filmic-named-without-rgb.md)), its tonal map is Zones and its labels speak photographers' words ([0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md)), and its ids follow its labels ([0136](0136-ids-follow-the-interfaces-english-words.md)). The wireframe's board for Colour balance draws the page those decisions lead to. Taking it gives Colour balance a page of Apertrust's own in the first pass, as Exposure's and the Tone equalizer's ([0088](0088-exposures-page-as-redesigned.md), [0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)), in place of darktable's ([0029](0029-a-tool-is-darktables-page.md)). Its processing, its parameters and every stored value stay darktable's, so imported darktable edits render as now and the migration's comparisons are untouched.
+The tool is named Colour Balance ([0135](0135-colour-balance-and-filmic-named-without-rgb.md)), its tonal map is Zones and its labels speak photographers' words ([0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md)), and its ids follow its labels ([0136](0136-ids-follow-the-interfaces-english-words.md)). The wireframe's board for Colour Balance draws the page those decisions lead to. Taking it gives Colour Balance a page of Apertrust's own in the first pass, as Exposure's and the Tone Equalizer's ([0088](0088-exposures-page-as-redesigned.md), [0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)), in place of darktable's ([0029](0029-a-tool-is-darktables-page.md)). Its processing, its parameters and every stored value stay darktable's, so imported darktable edits render as now and the migration's comparisons are untouched.
 
 ## Decision
 
-**Colour balance's page is the board's: two tabs, Master and Colour grading.** Under both sits an options group, Tonal ranges, in place of darktable's master, 4 ways and masks. Colour balance is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `colorbalancergb` stays darktable's. So do its parameters (their ranges, defaults and bindings) and its processing. No operation, edit's values or golden case changes. Only the page is Apertrust's:
+**Colour Balance's page is the board's: two tabs, Master and Colour grading.** Under both sits an options group, Tonal ranges, in place of darktable's master, 4 ways and masks. Colour Balance is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `colorbalancergb` stays darktable's. So do its parameters (their ranges, defaults and bindings) and its processing. No operation, edit's values or golden case changes. Only the page is Apertrust's:
 
 - names
 - tabs
@@ -20,7 +20,7 @@ The tool is named Colour balance ([0135](0135-colour-balance-and-filmic-named-wi
 - the tonal ranges' graph
 - Fit white point
 
-**The mental model:** Master sets the photo's colour as a whole; Colour grading tints each tonal range; Tonal ranges decides which tones each range covers. Master is what most edits need, four sliders with the per-range rows and the rarer controls in closed groups. Colour grading is the colour wheels photographers expect, exact values on rows under them. Tonal ranges is set-up, not an edit ([0100](0100-groups-plain-and-collapsible-one-parent.md)): how the tool computes, the saturation formula, the ranges' fall-offs and centre, the white point and the contrast pivot, which the tool works without changing. Both other tabs act through it, Master's By tone rows and Colour grading's three tonal wheels, so it shows under both, as the Colour equalizer's Options does, and changing the ranges needs no change of tab.
+**The mental model:** Master sets the photo's colour as a whole; Colour grading tints each tonal range; Tonal ranges decides which tones each range covers. Master is what most edits need, four sliders with the per-range rows and the rarer controls in closed groups. Colour grading is the colour wheels photographers expect, exact values on rows under them. Tonal ranges is set-up, not an edit ([0100](0100-groups-plain-and-collapsible-one-parent.md)): how the tool computes, the saturation formula, the ranges' fall-offs and centre, the white point and the contrast pivot, which the tool works without changing. Both other tabs act through it, Master's By tone rows and Colour grading's three tonal wheels, so it shows under both, as the Colour Equalizer's Options does, and changing the ranges needs no change of tab.
 
 **Master,** top to bottom:
 
@@ -42,12 +42,12 @@ The tool is named Colour balance ([0135](0135-colour-balance-and-filmic-named-wi
 **Tonal ranges,** an options group (`GroupKind::Options`) in the definition's `after`, last under both tabs, closed at first, with the cog. On its header, **Fit white point,** a wand: darktable's white fulcrum picker read over the whole photo, one history step, working with the group closed. Its rows, top to bottom:
 
 1. **Saturation formula:** JzAzBz (2021) and UCS 22.
-2. **The graph:** darktable's read-only graph of the three zones' weights over brightness, dark to light, with a grey ramp under it and the Mid-tones centre marked, drawn as the Tone equalizer's zones strip is. Then Shadows fall-off, Mid-tones centre and Highlights fall-off, each with its eye, Show shadows, Show mid-tones and Show highlights.
+2. **The graph:** darktable's read-only graph of the three zones' weights over brightness, dark to light, with a grey ramp under it and the Mid-tones centre marked, drawn as the Tone Equalizer's zones strip is. Then Shadows fall-off, Mid-tones centre and Highlights fall-off, each with its eye, Show shadows, Show mid-tones and Show highlights.
 3. **White and pivot,** a plain group: White point and Contrast pivot, each with its picker.
 
-Fit white point writes White point alone, a row of the group, so a wand on the group's header fits the group's rows, as the Tone equalizer's Fit zones does ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)).
+Fit white point writes White point alone, a row of the group, so a wand on the group's header fits the group's rows, as the Tone Equalizer's Fit zones does ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)).
 
-**The Show as switch** sits at the tab strip's end on every tab, Sliders or Wheels. On Master, which has one view, it stays in place, disabled. The tool's ⋯ gains Show as Sliders, a checked item, the action `show_as_sliders`. Colour balance is the switch's first tool that opens in its second view: `ProcessingDefinition::show_as` gains, for each tab it lists, the view the tab opens in, and the view preference ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)), a tool absent from it, opens in that view.
+**The Show as switch** sits at the tab strip's end on every tab, Sliders or Wheels. On Master, which has one view, it stays in place, disabled. The tool's ⋯ gains Show as Sliders, a checked item, the action `show_as_sliders`. Colour Balance is the switch's first tool that opens in its second view: `ProcessingDefinition::show_as` gains, for each tab it lists, the view the tab opens in, and the view preference ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)), a tool absent from it, opens in that view.
 
 **The wheels** are one custom row, `Widget::ColourWheels`, naming the twelve controls: the identity view of [0031](0031-views-and-curves-of-the-same-stored-values.md), as the tone equalizer's graph is, which `ProcessingDefinition::check` allows as a second row of those controls. A drag of the point writes the wheel's Hue and Chroma, a drag of an arc its Chroma or its Luminance, each by `SetControl` and its release one `Step { source: You }`, so a drag is one history step. In the Wheels view the page shows the selected wheel's plain group alone under the wheels; the app keeps the selection.
 
@@ -63,7 +63,7 @@ Fit white point writes White point alone, a row of the group, so a wand on the g
 
 | darktable | Apertrust |
 | --- | --- |
-| color balance rgb | Colour balance ([0135](0135-colour-balance-and-filmic-named-without-rgb.md)) |
+| color balance rgb | Colour Balance ([0135](0135-colour-balance-and-filmic-named-without-rgb.md)) |
 | master, 4 ways (tabs), masks (tab) | Master, Colour grading (tabs), Tonal ranges (options group) |
 | global vibrance, global chroma, global saturation, global brilliance | Vibrance, Chroma, Saturation, Brightness |
 | linear chroma grading, perceptual saturation grading, perceptual brilliance grading (sections) | By tone: Chroma, Saturation, Brightness |
@@ -109,7 +109,7 @@ The steps are one pull request each, each reviewed before the next and each leav
 
    - the tabs
    - the rows moved, renamed, grouped and ordered as above, with the Colour grading tab as sliders
-   - the ids renamed, the tool's title Colour balance among them, and the source, tests and page renamed after it
+   - the ids renamed, the tool's title Colour Balance among them, and the source, tests and page renamed after it
    - the words in British English, American English, Ukrainian and Polish, with no "mask", "fulcrum" or "brilliance" in a label
    - the frame and definition tests, every control in one place
 3. Fit white point: the one-shot picker and its button.
@@ -123,15 +123,15 @@ The steps are one pull request each, each reviewed before the next and each leav
 
 - **darktable's page as it is:** the rows most edits need among per-range rows few touch, the grading wheels drawn as twelve sliders, labels naming fulcrums, brilliance and masks.
 - **Zones as a third tab:** the rows are set-up, which an options group says by its mark and its place last. A tab hides the ranges that By tone and the wheels act through, so changing them means changing tabs.
-- **Fit white point at Master's top, on a line of its own:** it writes White point, a row of the Tonal ranges group. So the wand belongs on that group's header, where it also works with the group closed, as the Tone equalizer's Fit zones does.
+- **Fit white point at Master's top, on a line of its own:** it writes White point, a row of the Tonal ranges group. So the wand belongs on that group's header, where it also works with the group closed, as the Tone Equalizer's Fit zones does.
 - **darktable's three tabs, renamed:** keeps 4 ways in darktable's order, power after highlights gain, and the per-range rows on Master open, a long first tab.
-- **The wheels alone, no Sliders view:** exact values and keyboard steps need the rows; the switch already exists for the Tone equalizer.
+- **The wheels alone, no Sliders view:** exact values and keyboard steps need the rows; the switch already exists for the Tone Equalizer.
 - **The selected wheel's rows under each wheel:** four sets of three rows under the wheels is the Sliders view again.
 - **Fit white point as a `Compute`:** the operation would compute a maximum the White point picker already reads, and the tool restate its pick's arithmetic; [0107](0107-packed-lines-one-line-row-with-end-items.md)'s rule 4 makes what a picker can do a picker, as RGB levels' Auto.
 - **The tonal ranges' graph from a readout of the operation:** the graph draws the controls' curves, not the photo, so it needs no GPU reading; computed from the values, it follows a drag at once.
 - **Show eyes as darktable's checkerboard colour and size settings:** [0107](0107-packed-lines-one-line-row-with-end-items.md)'s rule 10 fixes it from the theme.
 - **Chroma's ramp over the whole range, as darktable's:** Global's soft range is 0 % to 1 %, so its track shows only the first hundredth of the ramp, nearly white, and never the hue its Hue sets.
-- **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's and the Tone equalizer's pages.
+- **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's and the Tone Equalizer's pages.
 
 ## Consequences
 

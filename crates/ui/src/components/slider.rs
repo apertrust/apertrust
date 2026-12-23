@@ -1773,7 +1773,7 @@ mod tests {
 
     #[test]
     fn a_default_other_than_0_places_no_fill() {
-        // Colour calibration's gamut compression, 0 to 5, default 1: from 0 at its default,
+        // Colour Calibration's gamut compression, 0 to 5, default 1: from 0 at its default,
         // and from 0 moved either side of it, as darktable's.
         assert_eq!(fill_ends(0.0, 5.0, 1.0), (0.0, 0.2));
         assert_eq!(fill_ends(0.0, 5.0, 0.5), (0.0, 0.1));

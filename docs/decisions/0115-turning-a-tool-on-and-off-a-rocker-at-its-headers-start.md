@@ -44,17 +44,17 @@ It comes in the steps under [Consequences](#consequences). Built:
 
 | Kind | darktable | Tools | Rocker | `Enable` |
 | --- | --- | --- | --- | --- |
-| **Always on** | `hide_enable_button`: no on/off button | Raw black/white point, Demosaic, Input colour profile, Output colour profile | Fixed, I; no button | Refused (`AlwaysOn`) |
-| **On by default** | `default_enabled`, or its workflow's auto-applied preset, with a button | White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration, the tone mapper (AgX) | On at first; Off once turned off | Turns it on or off |
-| **Off by default** (switched, [0032](0032-tools-off-until-first-touched.md)) | Neither | Every other: Curves, Tone equalizer, Colour balance, Colour equalizer, Primaries, Haze removal, Vignetting, Soften, Grain | Off at first; On once touched | Turns it on or off |
+| **Always on** | `hide_enable_button`: no on/off button | Raw Black/White Point, Demosaic, Input Colour Profile, Output Colour Profile | Fixed, I; no button | Refused (`AlwaysOn`) |
+| **On by default** | `default_enabled`, or its workflow's auto-applied preset, with a button | White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration, the tone mapper (AgX) | On at first; Off once turned off | Turns it on or off |
+| **Off by default** (switched, [0032](0032-tools-off-until-first-touched.md)) | Neither | Every other: Curves, Tone Equalizer, Colour Balance, Colour Equalizer, Primaries, Haze Removal, Vignetting, Soften, Grain | Off at first; On once touched | Turns it on or off |
 
 - **The definition** says it in two flags, as darktable's two: `ProcessingDefinition::switched`, as now, darktable's `default_enabled` false with no auto-applied preset; and `ProcessingDefinition::always_on`, new, darktable's `hide_enable_button`. A tool with neither is on by default. `check::accept` refuses a tool both switched and always on. A test holds `always_on` to the four modules darktable sets `hide_enable_button` on for a colour raw, `switched` to the modules it leaves off, and the rest to the six it has on by default or its workflow applies.
 - **The photo's kind sets them,** as darktable's flags are set per image ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)). On an image that is not a raw:
-  - White balance, Highlight reconstruction, Exposure, Colour calibration and the tone mapper are switched.
-  - Raw black/white point and Demosaic, always on, are unavailable and not run. Their rocker is Off with no button, as darktable draws a module with `hide_enable_button` and `default_enabled` false (`dt_iop_gui_set_enable_button_icon`, `imageop.c:1259`).
+  - White Balance, Highlight Reconstruction, Exposure, Colour Calibration and the tone mapper are switched.
+  - Raw Black/White Point and Demosaic, always on, are unavailable and not run. Their rocker is Off with no button, as darktable draws a module with `hide_enable_button` and `default_enabled` false (`dt_iop_gui_set_enable_button_icon`, `imageop.c:1259`).
 
   darktable's exceptions for a monochrome raw, temperature's and highlights' button hidden, come with monochrome raws.
-- **A tool on by default that is off skips its operations,** as darktable's pipe skips a module that is off: `edit::instances` leaves out each operation it owns a parameter of, as it does for a tool the history leaves not applied (0078), never running it at its defaults. It keeps its values. So it adds nothing of its own whatever it holds (0032), the photo rendering as the default pipeline without its operations. White balance off is a plain skip too, coefficients 1 and no late correction, as darktable's master's disabled `temperature` is ([0027](0027-both-of-darktables-white-balances.md)).
+- **A tool on by default that is off skips its operations,** as darktable's pipe skips a module that is off: `edit::instances` leaves out each operation it owns a parameter of, as it does for a tool the history leaves not applied (0078), never running it at its defaults. It keeps its values. So it adds nothing of its own whatever it holds (0032), the photo rendering as the default pipeline without its operations. White Balance off is a plain skip too, coefficients 1 and no late correction, as darktable's master's disabled `temperature` is ([0027](0027-both-of-darktables-white-balances.md)).
 - **Its reset turns it back on,** as darktable's does: `ResetTool`, its ↺, clears its values and marks and turns it on; `Reset` turns every tool on by default on. A switched tool's reset still turns it off (0032).
 
 ### The slot
@@ -99,9 +99,9 @@ The paddle's side and the mark carry the state, never colour or brightness alone
 | On at its defaults | On, I | Disabled |
 | On, edited | On, I | Enabled |
 | Turned off, holding the person's changes | Off, O | Enabled |
-| A tool on by default the history leaves not applied: Exposure, Colour calibration or the tone mapper, with no step up to the end ([0078](0078-undo-redo-and-the-edits-history.md)) | Off, O; a click turns it on | As its values say |
+| A tool on by default the history leaves not applied: Exposure, Colour Calibration or the tone mapper, with no step up to the end ([0078](0078-undo-redo-and-the-edits-history.md)) | Off, O; a click turns it on | As its values say |
 | An always-on tool | Fixed, I | As its values say |
-| An always-on tool the photo does not run: Raw black/white point and Demosaic on an image that is not a raw (0111) | Off, O, no button | Disabled |
+| An always-on tool the photo does not run: Raw Black/White Point and Demosaic on an image that is not a raw (0111) | Off, O, no button | Disabled |
 
 **↺ is enabled exactly while the tool holds the person's changes,** a control off its default for the photo, whether the tool is on or off (`ToolState::edited`, below). It is disabled on:
 
@@ -204,7 +204,7 @@ What ↺ does:
 - **A dimmed title, or a dimmed or shaded section:** dimmed reads as disabled, as if the tool could not be used now.
 - **A change bar at the header's start edge,** decision 32 kept, the comparison in ⋯ and on holds. It has no switch, which is what the tester asked for. A leading bar reads as selection or focus, and the latched view is two clicks deep.
 - **Decision 32 kept whole,** no tool off with its values: a tool's effect cannot be compared without losing its values.
-- **Two kinds, every tool that is not switched fixed.** These tools could not be turned off: Exposure, White balance, Colour calibration, the tone mapper, Highlight reconstruction and Orientation. darktable's button turns each off, and its users compare the photo without the tone mapper or the scene-referred exposure.
+- **Two kinds, every tool that is not switched fixed.** These tools could not be turned off: Exposure, White Balance, Colour Calibration, the tone mapper, Highlight Reconstruction and Orientation. darktable's button turns each off, and its users compare the photo without the tone mapper or the scene-referred exposure.
 - **Every tool switchable, the four always-on ones too:** darktable gives rawprepare, demosaic, colorin and colorout no button, and a photo without its demosaic or its colour profiles is no image an edit means.
 - **A tool on by default that is off running at its defaults:** not darktable's off, which skips the module; Exposure at its defaults still adds the scene-referred +0.7 EV, so off would look on.
 - **One enum in place of `switched`** (always on, on by default, off by default): there is no flag pair to refuse. But every definition and every read of `switched` changes, where darktable's own model is two flags and `always_on` adds one field.
@@ -228,7 +228,7 @@ What ↺ does:
 - Other decisions change with this one:
   - **[0032](0032-tools-off-until-first-touched.md)** states the three kinds, a tool off with its values kept, `Enable`, `ToolState::always_on` and `edited` as above, and the rocker in place of "the panel shows nothing more". A switched tool's reset still turns it off and clears it.
   - **[0028](0028-tools-bound-to-operations.md)** lists `Enable` among the commands.
-  - **[0078](0078-undo-redo-and-the-edits-history.md)** gains an `Enable`'s step and its merge, and the History tab's rocker sending `Enable` in place of `Hide`. A default step is a step like any other, as darktable's. A change with the end among the default steps drops it, leaving Exposure, Colour calibration or the tone mapper not applied (step 9.10).
+  - **[0078](0078-undo-redo-and-the-edits-history.md)** gains an `Enable`'s step and its merge, and the History tab's rocker sending `Enable` in place of `Hide`. A default step is a step like any other, as darktable's. A change with the end among the default steps drops it, leaving Exposure, Colour Calibration or the tone mapper not applied (step 9.10).
   - **[0093](0093-one-tool-model-processing-tools-and-utility-tools.md)** gains the header's slot and `UtilityDefinition::icon`.
   - **[0098](0098-actions-and-shortcuts-after-darktable.md)** gains `tool-<tool>-enable` in place of deviation 11.
   - **[0048](0048-the-apxmp-format.md)** and **[0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)** gain `enabled="false"`.
@@ -238,8 +238,8 @@ What ↺ does:
   1. **115.1, the engine** (built): the off-with-values state in the edit, `Enable`, `NotSwitched`, `ToolState::switched` and `edited`, the sidecar's `false`, the step and its merge. Tests: off with values kept renders as off and keeps them; on again restores them; toggles in a row one step, one ending where it began none; the sidecar round-trips and an old sidecar reads as today; `Enable` in a `Step`, refused on a tool not switched.
   2. **115.2, the design system** (built): a `Rocker` component, its three forms, hover, focus and Touch size, and the section header's leading slot in place of the chevron (`Section::show_header`), with its own response; the gallery and snapshots in each theme.
   3. **115.5, the three kinds, in the engine and the tools** (built), before the rest of 115.3:
-     - `ProcessingDefinition::always_on` on Raw black/white point, Demosaic, Input colour profile and Output colour profile, `check::accept` refusing it with `switched`, and the test holding the kinds to darktable's.
-     - A tool on by default off with its values kept, its operations left out of the plan, White balance's with no late correction since the move from darktable's master (0027). Its reset and `Reset` turn it on.
+     - `ProcessingDefinition::always_on` on Raw Black/White Point, Demosaic, Input Colour Profile and Output Colour Profile, `check::accept` refusing it with `switched`, and the test holding the kinds to darktable's.
+     - A tool on by default off with its values kept, its operations left out of the plan, White Balance's with no late correction since the move from darktable's master (0027). Its reset and `Reset` turn it on.
      - `EditError::NotSwitched` renamed `AlwaysOn` and refused for always-on tools alone.
      - `ToolState::switched` replaced by `always_on`, and `ToolState::off`, the edit's own on state apart from the history, which Copy Edit, Create a Style…, Save as Preset… and the presets' match read.
      - `Values::edited`.
@@ -255,7 +255,7 @@ What ↺ does:
      - `enabled="false"` round-trips at its defaults and with values, and a file without it reads as on.
      - `Enable` is refused on the four always-on tools alone.
      - `Enable` on a tool the history leaves not applied.
-     - Six golden pipeline cases, one per tool on by default turned off: White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX. Each is compared with darktable-cli's render with that module disabled in its history, within the whole pipeline's tolerance ([testing.md](../testing.md#tools-on-by-default-turned-off)). White balance's reference is the exception: `temperature` on at coefficients 1, user modified, with no late correction, which is what darktable's master applies with it off.
+     - Six golden pipeline cases, one per tool on by default turned off: White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and AgX. Each is compared with darktable-cli's render with that module disabled in its history, within the whole pipeline's tolerance ([testing.md](../testing.md#tools-on-by-default-turned-off)). White Balance's reference is the exception: `temperature` on at coefficients 1, user modified, with no late correction, which is what darktable's master applies with it off.
   4. **115.3, the app** (built):
      - processing tools' rockers and utilities' icons in `tools::Head`;
      - a click as `Enable`, ↺ following `edited`, and `tool-<tool>-enable`;

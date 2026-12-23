@@ -48,7 +48,7 @@ pub fn profile() -> &'static WorkingProfile {
 }
 
 /// A reading of `temperature`'s `chroma_grid` (decision 156) of `cells` cells, all of their
-/// weight in the bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`: White balance's and Colour
+/// weight in the bin holding `(u, v)`, `ln(G/R)` and `ln(G/B)`: White Balance's and Colour
 /// calibration's auto adjust read it.
 pub fn chroma_grid_at(u: f64, v: f64, cells: u64) -> apertrust_plugin::ReadoutValue {
     let (bins, low, step) = (128, -1.0, 1.0 / 32.0);
@@ -226,7 +226,7 @@ pub fn small_raw(bias: f32) -> (Vec<u16>, ImageContext) {
 }
 
 /// Operations a synthetic image, already demosaiced and in the working space, skips.
-/// Colour calibration it runs, adapting from D50 ([`Bench::keep`]).
+/// Colour Calibration it runs, adapting from D50 ([`Bench::keep`]).
 pub const BEFORE_THE_WORKING_SPACE: [&str; 5] = [
     "rawprepare",
     "temperature",

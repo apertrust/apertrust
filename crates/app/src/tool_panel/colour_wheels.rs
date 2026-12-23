@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance's colour wheels (`Widget::ColourWheels`, decision 138): the row drawn
+//! Colour Balance's colour wheels (`Widget::ColourWheels`, decision 138): the row drawn
 //! from the values shown, a change pending included, each wheel's chroma and luminance
 //! placed over its slider's span and painted as its slider's track; a drag sent as
 //! `SetControl` gestures whose release is one history step; a double-click's reset of a

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Input colour profile's invariants (`docs/tools/input-colour-profile.md`,
+//! Input Colour Profile's invariants (`docs/tools/input-colour-profile.md`,
 //! Invariants), one test per row, each named after its row: I0, I1, I3, I5 and I6. The small
 //! raws run on CI's software GPUs; the raw.pixls.us corpus runs locally, with
 //! `APERTRUST_RAW_CORPUS` naming it:
@@ -132,7 +132,7 @@ fn option(options: &[&str], name: &str) -> ControlValue {
     ControlValue::Choice(index as u32)
 }
 
-/// The built-in tools without Input colour profile: the pipeline as it was before the
+/// The built-in tools without Input Colour Profile: the pipeline as it was before the
 /// tool, which no tool wrote colorin's parameters in.
 fn without_the_tool() -> Vec<&'static dyn ProcessingTool> {
     TOOLS

@@ -52,11 +52,11 @@ pub struct CursorDef {
 pub enum CursorGroup {
     Select,
     /// The pickers' cursors, and those of the Adjust photo modes that read the photo under
-    /// the pointer (decision 139), as the Tone equalizer's Adjust on the photo.
+    /// the pointer (decision 139), as the Tone Equalizer's Adjust on the photo.
     Pick,
     /// Crop's own: its one cursor, the frame (decision 124).
     Crop,
-    /// The other Adjust photo modes' cursors (decision 124), Rotate and perspective's
+    /// The other Adjust photo modes' cursors (decision 124), Rotate and Perspective's
     /// Freehand rotation first, and Orientation's turns, which run an action on a click
     /// (decision 161).
     Geometry,

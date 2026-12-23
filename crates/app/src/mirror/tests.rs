@@ -1065,7 +1065,7 @@ fn with_no_photo_every_tool_is_untouched_and_takes_no_edit() {
             assert_eq!(shown.value, control.default(), "{}", control.id);
         }
     }
-    // A lossless view's coordinates are there to draw, as White balance's temperature
+    // A lossless view's coordinates are there to draw, as White Balance's temperature
     // and tint are.
     let temperature = m.values.tools.iter().find(|s| s.tool == "white_balance");
     assert!(temperature.is_some_and(|state| !state.views.is_empty()));

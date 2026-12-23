@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Colour equalizer's invariants (`docs/tools/colour-equalizer.md`, Invariants), one
+//! The Colour Equalizer's invariants (`docs/tools/colour-equalizer.md`, Invariants), one
 //! test per row, each named after its row: a switched tool's (decision 32), H0 off, H1
 //! the first step, on at darktable's defaults, H2 moved and reset, H3 the order, H4 the
 //! darktable match and H6 on at darktable's defaults on the CPU; H5, on a layer, waits for

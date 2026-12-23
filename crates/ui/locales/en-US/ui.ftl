@@ -86,7 +86,7 @@ menu-minimise = Minimize
 
 ## The scopes
 
-action-clipping-gamut-tip = Colors the export’s profile can’t hold: too saturated, though not too bright or too dark. Dynamic range’s color rows, Color balance’s saturation or Color calibration’s gamut compression bring them in.
+action-clipping-gamut-tip = Colors the export’s profile can’t hold: too saturated, though not too bright or too dark. Dynamic Range’s color rows, Color Balance’s saturation or Color Calibration’s gamut compression bring them in.
 
 scope-vectorscope-tip = Colors by hue, the angle, and by saturation, the distance from the center.
 
@@ -101,7 +101,7 @@ export-jpeg-subsample-tip = Chroma subsampling for the JPEG encoder. Auto: from 
 ## Global options
 
 export-size-cm = Size in centimeters
-export-profile-tip = Image settings: the photo's own, in Raw › Output color profile, as the view shows it. Another profile applies to this export alone.
+export-profile-tip = Image settings: the photo's own, in Raw › Output Color Profile, as the view shows it. Another profile applies to this export alone.
 
 ## The Metadata tool.
 
@@ -129,4 +129,4 @@ sigmoid-curve-tip = The curve Sigmoid applies, from −8 EV on the left to +8 EV
 
 ## Settings › Editing
 
-setting-tools-panel-two-views-open-in-help = How tools with sliders and a graph or color wheels open. Graphs includes Color balance's wheels.
+setting-tools-panel-two-views-open-in-help = How tools with sliders and a graph or color wheels open. Graphs includes Color Balance's wheels.

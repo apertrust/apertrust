@@ -10,7 +10,7 @@ The zoomed view renders the visible region in a detail pipeline beside the fitte
 
 The session renders the fitted frame and answers the `View` with the refusal, and the app goes back to Fit. On a software GPU the whole-image rounds meet the export's refusals ([0007](0007-a-software-gpu-instead-of-a-cpu-path.md)).
 
-On the Radeon 780M, with the default budget of 2 GB, a 61 MP photo with the Colour equalizer's guided filter on is refused at 100% and at 74%. The zoom jumps back to Fit as soon as the person lets go (#771).
+On the Radeon 780M, with the default budget of 2 GB, a 61 MP photo with the Colour Equalizer's guided filter on is refused at 100% and at 74%. The zoom jumps back to Fit as soon as the person lets go (#771).
 
 Zooming in is how a person checks focus, noise and edges, and at 100% the screen shows what the export will be (principle 2). A view that cannot be zoomed loses where the person was looking and tells them nothing they can act on. The question: what the zoomed view shows when the detail cannot render, and what such a case is.
 
@@ -41,4 +41,4 @@ Zooming in is how a person checks focus, noise and edges, and at 100% the screen
   - No `View` is refused.
   - A detail that cannot render gives the fitted frame at the zoom's place, marked with its cause, and the next change tries the detail again.
   - The Viewer keeps the zoom, its zoom value marked ⚠ with the reason in its tooltip.
-- The faults left, each an issue: the round of the Colour equalizer's guided filter fitting no budget on a 61 MP photo (#771) and a lost GPU ending the app (#840). The budget is taken from the GPU (#832, decision 117), and every submission is bounded, the live frame's, a round's and an export's (#833, decision 112).
+- The faults left, each an issue: the round of the Colour Equalizer's guided filter fitting no budget on a 61 MP photo (#771) and a lost GPU ending the app (#840). The budget is taken from the GPU (#832, decision 117), and every submission is bounded, the live frame's, a round's and an export's (#833, decision 112).

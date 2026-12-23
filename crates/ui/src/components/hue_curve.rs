@@ -92,7 +92,7 @@ pub struct HueCurve<'a> {
 }
 
 impl<'a> HueCurve<'a> {
-    /// `name` is the graph's full, translated name ("Colour equalizer, curve"): what screen
+    /// `name` is the graph's full, translated name ("Colour Equalizer, curve"): what screen
     /// readers say, and with the first node's its id. `nodes` are their values, the first
     /// first, each named by `names`, its node's full name; `range` is what each can take,
     /// the graph's height, its ground in the middle.

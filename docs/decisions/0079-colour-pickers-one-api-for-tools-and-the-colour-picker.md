@@ -2,7 +2,7 @@
 
 ## Context
 
-darktable's modules pick values from the photo: Exposure, White balance, Colour calibration, Colour balance RGB, AgX, RGB curve and RGB levels in the first pass, Filmic RGB, the colour equalizer and blending later. Its color picker utility shows the colour under a point or an area and keeps samples to compare. Apertrust's definitions already hold the pickers' quads, drawn nowhere ([0029](0029-a-tool-is-darktables-page.md)), and [0019](0019-scopes-and-readouts-counted-on-the-gpu.md) left a readout over an area open. How are pickers turned on and moved, where and how is the photo measured, what does a tool do with a reading, and how do the button, the marks on the photo and the utility look?
+darktable's modules pick values from the photo: Exposure, White Balance, Colour Calibration, Colour Balance RGB, AgX, RGB curve and RGB levels in the first pass, Filmic RGB, the colour equalizer and blending later. Its color picker utility shows the colour under a point or an area and keeps samples to compare. Apertrust's definitions already hold the pickers' quads, drawn nowhere ([0029](0029-a-tool-is-darktables-page.md)), and [0019](0019-scopes-and-readouts-counted-on-the-gpu.md) left a readout over an area open. How are pickers turned on and moved, where and how is the photo measured, what does a tool do with a reading, and how do the button, the marks on the photo and the utility look?
 
 darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), does four things:
 
@@ -20,15 +20,15 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
 Built:
 
 - 79.1: the Colour picker's own picker through the session. It has `Command::PhotoMode` with `On`, `Point`, `Area`, `Switch`, `Reset` and `Off`, and `Event::Picker` with its frame part. Its region is kept through the geometry, measured on the frame by the engine's reduction and read back through the staging pair the scopes share.
-- 79.2: `apertrust-tools`'s side. It has `ProcessingDefinition::pickers` with their checks, a slider's picker, a line of pickers (`End::Picker(id)`, [0107](0107-packed-lines-one-line-row-with-end-items.md)) and `ProcessingTool::pick`. Exposure's, Colour balance's and AgX's sliders name their pickers.
+- 79.2: `apertrust-tools`'s side. It has `ProcessingDefinition::pickers` with their checks, a slider's picker, a line of pickers (`End::Picker(id)`, [0107](0107-packed-lines-one-line-row-with-end-items.md)) and `ProcessingTool::pick`. Exposure's, Colour Balance's and AgX's sliders name their pickers.
 - 79.3: the engine's side of tool pickers. It has the reduction at an operation's input and output in the render's encoder or a sample-only render, the mosaic per CFA colour and denoise, and a reading applied through the tool's `pick`. A drag is one change, within the moved area's budgets on the M4.
 - 79.4: the design system's on-photo overlay primitives.
 - 79.5: `PickerButton` and the picker's marks.
 - 79.6: the app's side. It draws the quads and rows of pickers with their state, the marks over the photo, the viewer bar's words, the keys and focus.
 - 79.7: Exposure's picker, with its settings in the settings schema.
-- 79.8: White balance's, turned on by Light's ◎ and Pick an area….
-- 79.9: Colour calibration's, on its readout row, with a reference picker beside it and its Picker group (decision 27).
-- 79.10: Colour balance's six, on its hues and fulcrums.
+- 79.8: White Balance's, turned on by Light's ◎ and Pick an area….
+- 79.9: Colour Calibration's, on its readout row, with a reference picker beside it and its Picker group (decision 27).
+- 79.10: Colour Balance's six, on its hues and fulcrums.
 - 79.11 to 79.13: AgX's, Curves' and Levels' pickers. Levels' has its Fit to photo, a one-shot pick, read at the place its operation would run where it plans none.
 - 79.17's engine side: the one-shot pick, `PhotoModeCommand::Once` and `Region::pressed`.
 
@@ -107,13 +107,13 @@ The rest is planned, in Phase 2: stored samples, the scopes restricted to the se
 - **Pickers as operations' readouts** ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): the same reduction copied into every operation crate, planned in every plan, and keyed with no region; one engine kernel serves them all, the frame and the colour checker too.
 - **Reading the image back to the CPU,** as darktable's OpenCL path copies the box: a host round trip against the GPU-resident pipeline ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgpu.md)).
 - **Measuring the zoomed view's region:** an area outside the visible part would measure nothing, and a pick would change with the zoom.
-- **A downscaled mosaic for White balance,** as darktable's preview: a pipe Apertrust does not have, against [0063](0063-departures-from-darktable-and-views-below-full-scale.md).
+- **A downscaled mosaic for White Balance,** as darktable's preview: a pipe Apertrust does not have, against [0063](0063-departures-from-darktable-and-views-below-full-scale.md).
 - **Regions in the frame's pixels, or in the original image's coordinates on the wire:** the first changes with the zoom and the window; the second needs every client to map through the geometry.
 - **Floating-point atomics:** not portable in WGSL, and their order would change the mean from run to run.
 - **Applying every reading, darktable's feedback aside:** an output picker would chase its own write.
 - **A one-shot pick as a sequence of the other commands,** `On`, an `Area` and `Off`: `On` applies a reading at the picker's last place first, a step of its own; `Off` drops the reading still on its way, so the client must wait for it between them; the picker's kept place moves, and its marks, focus and viewer bar words flash on and off. Two or three steps where one is wanted.
 - **Flags on `On`,** a region and "once": one command with two lives, every rule of `On`'s to be read twice; a variant of its own states its own.
-- **A one-shot click read at the point alone,** one pixel, for an area picker. On the mosaic a pixel holds one CFA colour, so White balance would read nothing for the other two, and Exposure would read one pixel's noise. darktable's own press makes an area there.
+- **A one-shot click read at the point alone,** one pixel, for an area picker. On the mosaic a pixel holds one CFA colour, so White Balance would read nothing for the other two, and Exposure would read one pixel's noise. darktable's own press makes an area there.
 - **A one-shot pick taking a point alone,** as a menu item at the pointer would send: a client could not pick an area it names.
 - **The client making a click's area:** every client would need darktable's rule to pick where the app does; the session, which knows the photo's size, makes it from the point, with the function the app's press uses.
 - **Merging quick one-shots by their picker,** as a drag's picks merge: each is one deliberate press, with an Undo of its own.

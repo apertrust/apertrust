@@ -34,14 +34,14 @@ fn freehand_rotating(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench>
 }
 
 /// The values the session reports through command `through`, every tool untouched but
-/// Rotate and perspective's rotation, `degrees`.
+/// Rotate and Perspective's rotation, `degrees`.
 fn rotated(degrees: f32, through: u64) -> Values {
     let mut values = photo_values(0.0, through);
     let ashift = values
         .tools
         .iter_mut()
         .find(|t| t.tool == "rotate_and_perspective");
-    let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
+    let rotation = (ashift.expect("Rotate and Perspective").controls.iter_mut())
         .find(|c| c.control == "rotation")
         .expect("its rotation");
     rotation.value = ControlValue::Number(degrees);
@@ -615,7 +615,7 @@ fn the_live_region_says_the_rotation_once_the_release_is_reported() {
             .tools
             .iter_mut()
             .find(|t| t.tool == "rotate_and_perspective");
-        let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
+        let rotation = (ashift.expect("Rotate and Perspective").controls.iter_mut())
             .find(|c| c.control == "rotation")
             .expect("its rotation");
         rotation.value = ControlValue::Number(3.4);

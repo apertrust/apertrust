@@ -256,7 +256,7 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
     assert_eq!(wrong, Some(Step::Set("sum", 111.0)));
 }
 
-/// White balance's temperature and tint read the camera's matrix (decision 27): a
+/// White Balance's temperature and tint read the camera's matrix (decision 27): a
 /// drag shows the coefficients the session will write, through the image context the
 /// session's `Photo` carries, not the sRGB matrix a photo's size alone would give.
 #[test]
@@ -292,7 +292,7 @@ fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
     }));
     assert_eq!(photo.image(), image);
 
-    // White balance at its defaults, as the session reports it.
+    // White Balance at its defaults, as the session reports it.
     let definition = WhiteBalance.definition();
     let defaults = WhiteBalance.defaults(&image);
     let view = &definition.views[0];

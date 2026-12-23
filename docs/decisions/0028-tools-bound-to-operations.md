@@ -50,7 +50,7 @@ Others are dropped with a warning on reading. The session saves after each compl
 1. Edits save themselves after each completed change; there is no Save command.
 2. Setting a control keeps it, and the marker releases it, keeping its value.
 3. Kept and Auto marks are saved with the edit.
-4. A tool that is not switched adds an optional operation only once it leaves its defaults, and a switched one once it is on ([0032](0032-tools-off-until-first-touched.md)). Where the operation at its defaults is not an identity (colour balance rgb's gamut mapping), that first step can change pixels slightly, as darktable's first step does; each such tool's invariants measure it (Colour balance's B1).
+4. A tool that is not switched adds an optional operation only once it leaves its defaults, and a switched one once it is on ([0032](0032-tools-off-until-first-touched.md)). Where the operation at its defaults is not an identity (colour balance rgb's gamut mapping), that first step can change pixels slightly, as darktable's first step does; each such tool's invariants measure it (Colour Balance's B1).
 5. A control whose unit has no natural zero (temperature in kelvin) has its default, as shot, as its untouched value.
 6. The zero invariant, and a switched tool's off invariant, are byte-exact, not within a tolerance.
 7. Version 0 edits lose their owned parameters on opening, with a warning.

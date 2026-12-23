@@ -16,7 +16,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Sigmoid's rows of `docs/tools/sigmoid.md`, each test named by its row, S0 to S8, on
-//! Dynamic range with Sigmoid chosen.
+//! Dynamic Range with Sigmoid chosen.
 
 use std::collections::BTreeSet;
 
@@ -37,7 +37,7 @@ fn sigmoid_chosen() -> ControlValue {
     ControlValue::Choice(index as u32)
 }
 
-/// Dynamic range with Sigmoid chosen whatever its values hold: darktable's values hold no
+/// Dynamic Range with Sigmoid chosen whatever its values hold: darktable's values hold no
 /// method, the import choosing it from them being planned (decision 142), so their round
 /// trip and the sweeps of Sigmoid's controls choose it here.
 struct OnSigmoid;
@@ -716,7 +716,7 @@ fn s6_the_per_colour_tracks_are_agx_s_purity_and_hue_ramps() {
     assert_eq!(soft, [Some((0.0, 50.0)); 3]);
 }
 
-/// Every message Dynamic range's definition implies, Sigmoid's among them, is in the four
+/// Every message Dynamic Range's definition implies, Sigmoid's among them, is in the four
 /// languages' files.
 #[test]
 fn every_message_its_definition_implies_is_translated() {
@@ -728,7 +728,7 @@ fn every_message_its_definition_implies_is_translated() {
     assert!(missing.is_empty(), "{missing:?}");
 }
 
-/// Dynamic range's values with Sigmoid chosen and `set` written, every other control at
+/// Dynamic Range's values with Sigmoid chosen and `set` written, every other control at
 /// its default.
 fn chosen_with(set: &[(&'static str, ControlValue)]) -> Controls {
     let mut values = DEFINITION.defaults();

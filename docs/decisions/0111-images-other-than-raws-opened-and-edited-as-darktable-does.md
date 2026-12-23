@@ -59,7 +59,7 @@ darktable's alpha is dropped, as its loaders drop it.
   - floats as they are.
 
   The plan starts there, at the image demosaic would have written: no raw stage. The unpack runs in row strips where the image is larger than one binding ([0014](0014-row-strips-for-images-over-one-binding.md)). The viewport's downscale and the full-resolution cache point follow it as they follow demosaic.
-- **darktable's v5.0 JPEG order** (`v50_jpg_order`, which `dt_dev_auto_apply_presets` gives an image that is not a raw): the operations darktable places between demosaic and colorin, which expect linear RGB, run after colorin, in that list's order, before colour calibration. Haze removal, orientation, exposure and the tone equalizer are among them today. Each such operation's slot gains its number in that order, between colorin's 28 and 28.5 (`Slot::non_raw`, planned). The planner sorts a non-raw's instances by it. `crates/operations/order.md` gains the column, and `tests/order.rs` holds it to the list ([0022](0022-pipeline-order-and-the-default-pipeline.md)).
+- **darktable's v5.0 JPEG order** (`v50_jpg_order`, which `dt_dev_auto_apply_presets` gives an image that is not a raw): the operations darktable places between demosaic and colorin, which expect linear RGB, run after colorin, in that list's order, before colour calibration. Haze Removal, orientation, exposure and the tone equalizer are among them today. Each such operation's slot gains its number in that order, between colorin's 28 and 28.5 (`Slot::non_raw`, planned). The planner sorts a non-raw's instances by it. `crates/operations/order.md` gains the column, and `tests/order.rs` holds it to the list ([0022](0022-pipeline-order-and-the-default-pipeline.md)).
 - **colorin's input profile, by darktable's `reload_defaults` chain,** the first that applies:
   1. the embedded ICC profile (PNG's cICP before it, AVIF's and HEIF's after it);
   2. for an LDR image, EXIF's colour space (sRGB for 1, Adobe RGB for 2, and for 0xFFFF Adobe RGB where the interoperability index is R03, sRGB where it is R98);
@@ -82,9 +82,9 @@ darktable's alpha is dropped, as its loaders drop it.
 
   An unedited JPEG runs the unpack, colorin, orientation and colorout.
 - **The tools on a non-raw,** each spec saying what darktable's page shows:
-  - Raw black/white point and Demosaic are unavailable, drawn disabled, where darktable shows "not applicable" ([0030](0030-controls-as-darktables.md));
-  - White balance and Highlight reconstruction run on the image's RGB at darktable's places, as darktable's do on a non-raw, off until touched, highlights with clip highlights alone, by RGB passes of their operations;
-  - a tool over an operation every raw runs but a non-raw does not, Exposure, Colour calibration and the tone mapper among them, is switched on a non-raw. It is off until a control is written, then on at darktable's defaults ([0032](0032-tools-off-until-first-touched.md), [0033](0033-one-tone-mapper-per-edit.md)). Its default step is absent from a new non-raw's history ([0078](0078-undo-redo-and-the-edits-history.md));
+  - Raw Black/White Point and Demosaic are unavailable, drawn disabled, where darktable shows "not applicable" ([0030](0030-controls-as-darktables.md));
+  - White Balance and Highlight Reconstruction run on the image's RGB at darktable's places, as darktable's do on a non-raw, off until touched, highlights with clip highlights alone, by RGB passes of their operations;
+  - a tool over an operation every raw runs but a non-raw does not, Exposure, Colour Calibration and the tone mapper among them, is switched on a non-raw. It is off until a control is written, then on at darktable's defaults ([0032](0032-tools-off-until-first-touched.md), [0033](0033-one-tone-mapper-per-edit.md)). Its default step is absent from a new non-raw's history ([0078](0078-undo-redo-and-the-edits-history.md));
   - Exposure's Mode lists Manual alone, as built ([0088](0088-exposures-page-as-redesigned.md)).
 - **Opening in stages** ([0077](0077-a-photo-opens-in-stages.md)): the first picture is the cached render, else the image itself decoded at the Viewer's size; its values come from the file's header and sidecar before the decode; the live frame after it.
 

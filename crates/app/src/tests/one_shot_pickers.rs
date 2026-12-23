@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A one-shot picker's button through the app's frame (decision 120; `docs/pickers.md`,
-//! A one-shot pick): Colour balance's Fit white point, a wand on the Tonal ranges group's
+//! A one-shot pick): Colour Balance's Fit white point, a wand on the Tonal ranges group's
 //! header, sends `PhotoModeCommand::Once` over the whole photo, never `On`, and shows no
 //! picker on, the group closed or open.
 
@@ -31,7 +31,7 @@ const TONAL_RANGES: &str = "tonal_ranges";
 /// Fit white point's button, by its name.
 const FIT_WHITE_POINT: &str = "Fit white point";
 
-/// The bench with the photo open and live and Colour balance shown, on Master with Tonal
+/// The bench with the photo open and live and Colour Balance shown, on Master with Tonal
 /// ranges closed, what the app sent so far looked at.
 fn fit_bench() -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);

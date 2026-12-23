@@ -412,7 +412,7 @@ fn a_tool_s_tabs_shown_as_a_graph_are_kept_in_settings_and_read_back() {
     );
     let mut shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Nix);
     assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Graph);
-    // The Colour equalizer's tabs open in their graph, kept for no tool but their own.
+    // The Colour Equalizer's tabs open in their graph, kept for no tool but their own.
     assert_eq!(shell.shown_as("colour_equalizer"), ShownAs::Graph);
     shell.toggle_shown_as("tone_equalizer");
     assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Sliders);
@@ -438,7 +438,7 @@ fn colour_balance_opens_in_its_wheels_until_the_person_chooses_the_sliders() {
 }
 
 /// Each choice of Settings › Editing › Tools with two views open in opens the Tone
-/// equalizer and Colour balance in the view the wireframe's table gives: each tool's own
+/// equalizer and Colour Balance in the view the wireframe's table gives: each tool's own
 /// (sliders, wheels), sliders for both, graph and wheels for both.
 #[test]
 fn tools_with_two_views_open_in_the_view_settings_gives() {

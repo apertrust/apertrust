@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The colour wheels: four wheels two by two, each a tonal range's hue, chroma and
-//! luminance, as the wireframe's Colour balance board draws them (decision 138), its sizes
+//! luminance, as the wireframe's Colour Balance board draws them (decision 138), its sizes
 //! scaled to the width the row has.
 //!
 //! - **A wheel:** its name over it, underlined in the accent while it is selected; its hue
@@ -219,7 +219,7 @@ impl Drag {
 }
 
 impl<'a> ColourWheels<'a> {
-    /// `name` is the wheels' full, translated name, unique in its tool ("Colour balance,
+    /// `name` is the wheels' full, translated name, unique in its tool ("Colour Balance,
     /// colour wheels"): what screen readers say, and its id. `wheels` are drawn two by two
     /// in their order, `selected` the one underlined.
     pub fn new(name: &'a str, wheels: &'a [ColourWheel<'a>; 4], selected: usize) -> Self {

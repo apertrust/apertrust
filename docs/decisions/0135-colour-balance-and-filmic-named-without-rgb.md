@@ -1,4 +1,4 @@
-# 0135. Colour balance, Filmic, Primaries, Curves and Levels, named without RGB
+# 0135. Colour Balance, Filmic, Primaries, Curves and Levels, named without RGB
 
 ## Context
 
@@ -6,21 +6,21 @@ A tool takes its darktable module's name in British spelling (`docs/tools/README
 
 ## Decision
 
-**Colour balance RGB is named Colour balance, Filmic RGB is named Filmic, RGB primaries is named Primaries, RGB curve is named Curves, and RGB levels is named Levels,** wherever the interface names it. That covers:
+**Colour Balance RGB is named Colour Balance, Filmic RGB is named Filmic, RGB primaries is named Primaries, RGB curve is named Curves, and RGB levels is named Levels,** wherever the interface names it. That covers:
 - a tool's header;
-- Filmic's segment of Dynamic range's Method row ([0142](0142-dynamic-range-one-tool-with-a-method-row.md));
+- Filmic's segment of Dynamic Range's Method row ([0142](0142-dynamic-range-one-tool-with-a-method-row.md));
 - its message ids' text;
 - the Tools panel's lists, menus, history items and the workspace editor.
 
 - **Rule 1's exception:** "RGB" is dropped from a darktable module's name when it only tells that module from an older one Apertrust does not include. Primaries drops it because "primaries" alone says what the tool moves, the red, green and blue primaries, as its header's tooltip says. Curves drops it and takes the plural because its five tabs, Luma, RGB, Red, Green and Blue, apply at once, each one of darktable's rgb curve setups ([curves.md](../tools/curves.md)); "RGB" names one of its tabs. Levels drops it because its four tabs, Luma, Red, Green and Blue, apply at once, Luma on luminance rather than the three channels ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)).
 - **The ids follow the names** ([0136](0136-ids-follow-the-interfaces-english-words.md)): the tools `colour_balance`, `primaries` (its id is already so), `curves` and `levels`, and Filmic the method `filmic` of `dynamic_range`, with its page's ids under the prefix `filmic_` ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)). Their message ids, action ids and the sidecar's names change with them. **What does not change:** the operations' names (`colorbalancergb`, `filmicrgb`, `primaries`, `rgbcurve`, `rgblevels`), and darktable's module names in port specs and provenance.
 - **Search still finds them by darktable's words:** the Tools panel's search matches darktable's module name and aliases (`docs/gui.md`, Matching and order), so "color balance rgb", "color grading", "filmic rgb", "rgb curve" or "rgb levels" finds the tool.
-- **Built:** Colour balance, with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), and Primaries: `tool-colour_balance-title` reads "Colour balance" and `tool-primaries-title` reads "Primaries" in `crates/ui/locales/*/tools.ftl`. Filmic is named so when it is built as Dynamic range's method (Phase 3). Curves too: `tool-curves-title` reads "Curves". Levels too: `tool-levels-title` reads "Levels" ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)).
+- **Built:** Colour Balance, with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), and Primaries: `tool-colour_balance-title` reads "Colour Balance" and `tool-primaries-title` reads "Primaries" in `crates/ui/locales/*/tools.ftl`. Filmic is named so when it is built as Dynamic Range's method (Phase 3). Curves too: `tool-curves-title` reads "Curves". Levels too: `tool-levels-title` reads "Levels" ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)).
 
 ## Options considered
 
 - **Keep darktable's names.** They match darktable, but the suffix names a difference Apertrust never shows, and search already serves darktable's words.
-- **Colour grading for Colour balance.** The word photographers use, and darktable's own alias, but the tool does more than grade (vibrance, chroma, saturation, brilliance, contrast): the name would describe only its 4 ways tab.
+- **Colour grading for Colour Balance.** The word photographers use, and darktable's own alias, but the tool does more than grade (vibrance, chroma, saturation, brilliance, contrast): the name would describe only its 4 ways tab.
 - **Keep RGB curve.** It names one curve in one setup, while Curves applies five curves at once and has a tab named RGB.
 - **Keep RGB levels.** It says what darktable's module acts on, the three channels, while Levels' first tab acts on luminance.
 - **Keep RGB primaries.** It matches darktable, but "primaries" says what the tool moves without the prefix, and search still finds the tool by "rgb primaries".

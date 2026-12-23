@@ -25,7 +25,7 @@ const FREEHAND_ROTATION_CURSOR: cursors::Cursor = cursors::Cursor {
     id: "freehand_rotation",
 };
 
-/// The bench with Rotate and perspective's section open in the Geometry tab, what the
+/// The bench with Rotate and Perspective's section open in the Geometry tab, what the
 /// app sent so far looked at.
 fn geometry() -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Mac);
@@ -198,7 +198,7 @@ fn the_section_collapsing_and_another_photo_leave_freehand_rotation_on() {
     told_on(&mut harness);
     // Its section collapsing, then opened again to show the button.
     harness
-        .get_by_role_and_label(Role::Button, "Rotate and perspective")
+        .get_by_role_and_label(Role::Button, "Rotate and Perspective")
         .click();
     harness.run();
     assert!(

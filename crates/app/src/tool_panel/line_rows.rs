@@ -798,7 +798,7 @@ pub(crate) fn shown_warning(state: &ToolState, ids: &[&'static str]) -> Option<&
 }
 
 /// The words of each warning line on in `states` (decision 27), each said once though
-/// several tools show it, as White balance and Colour calibration both say White balance
+/// several tools show it, as White Balance and Colour Calibration both say White Balance
 /// is applied twice: what screen readers hear as the photo opens.
 pub(crate) fn warnings_said(
     tools: &[&dyn ProcessingTool],

@@ -1148,7 +1148,7 @@ impl Shell {
 
     /// How `tool`'s tabs with two views show now: as the user left it, at first in the
     /// view Settings › Editing says, else the one the tool's definition opens them in,
-    /// Colour balance's Colour grading in its wheels, the Colour equalizer's tabs in
+    /// Colour Balance's Colour grading in its wheels, the Colour Equalizer's tabs in
     /// their graphs and the others in their sliders (`docs/gui.md`, Show as).
     pub(crate) fn shown_as(&self, tool: &str) -> components::ShownAs {
         let sliders = self.show_as_sliders.get(tool).copied().unwrap_or_else(|| {

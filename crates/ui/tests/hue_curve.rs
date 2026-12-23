@@ -16,7 +16,7 @@
 
 //! Interaction tests for the hue curve, the colour equalizer's graph of a curve's nodes,
 //! driven as a person or a screen reader would and found through AccessKit (`docs/gui.md`,
-//! Testing). The Colour equalizer's own tests drive it on the tool.
+//! Testing). The Colour Equalizer's own tests drive it on the tool.
 
 use apertrust_ui::components::{HueCurve, HueCurveAction, Wheel, set_wheel_scrolls_panel};
 use apertrust_ui::testing::harness;

@@ -1,18 +1,18 @@
-# 0142. Dynamic range: one tool with a Method row
+# 0142. Dynamic Range: one tool with a Method row
 
 ## Context
 
 darktable's AgX, sigmoid and filmic rgb do one job: each turns the light the camera caught into a picture a screen or a print can show. One runs per edit ([0033](0033-one-tone-mapper-per-edit.md)). As tools of their own they would need four headers named for one job, Tone mapping (Spektrafilm) at 26 characters the panel's longest title, and a rule across four tools that only one is used. The wireframe's board draws them as one tool whose first row chooses the method.
 
-The tool needs a name that people find. "Tone mapping" is darktable's and colour science's term. But people coming from commercial raw editors have no tool by that name. There the step hides in the camera profile, and they look for dynamic range and for recovering highlights. Beside it, Tones and the Tone equalizer would make three tools whose names start with "Tone".
+The tool needs a name that people find. "Tone mapping" is darktable's and colour science's term. But people coming from commercial raw editors have no tool by that name. There the step hides in the camera profile, and they look for dynamic range and for recovering highlights. Beside it, Tones and the Tone Equalizer would make three tools whose names start with "Tone".
 
 AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operations are ported; Spektrafilm comes after the reference release. Nothing is released, so ids can still change with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 
 ## Decision
 
-**One tool, Dynamic range, named for its job, with the tone mappers as its methods.** It is built as `dynamic_range`, with Sigmoid and AgX its methods, and takes AgX's place. It is on by default ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)), background only until layers, in the Adjust tab after Exposure ([0038](0038-the-side-panels-tabs-by-editing-stage.md)). Filmic and Spektrafilm each join as a method when ported.
+**One tool, Dynamic Range, named for its job, with the tone mappers as its methods.** It is built as `dynamic_range`, with Sigmoid and AgX its methods, and takes AgX's place. It is on by default ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)), background only until layers, in the Adjust tab after Exposure ([0038](0038-the-side-panels-tabs-by-editing-stage.md)). Filmic and Spektrafilm each join as a method when ported.
 
-**The name, Dynamic range:** the job is fitting the scene's light into what a screen or a print can show, and the methods' rows are about that range: AgX's Fit to photo, White point and Black point in EV, its strip, Contrast and the roll-offs; Sigmoid's Contrast and Output white and black. Photographers know the term, and it sets the tool apart from Tones and the Tone equalizer.
+**The name, Dynamic Range:** the job is fitting the scene's light into what a screen or a print can show, and the methods' rows are about that range: AgX's Fit to photo, White point and Black point in EV, its strip, Contrast and the roll-offs; Sigmoid's Contrast and Output white and black. Photographers know the term, and it sets the tool apart from Tones and the Tone Equalizer.
 
 - **Its header's tooltip** says it is the photo's base rendering, how the scene's light fits the screen, the part of a camera profile it takes.
 - **Find Tool…'s aliases** keep the earlier and darktable's words and add those of people from commercial raw editors: tone mapping, tone mapper, filmic, AgX, sigmoid, profile, look, film, highlight recovery.
@@ -37,17 +37,17 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 
 **Switching method:**
 
-- one change of `method`, one history step, its line "Dynamic range" and its tooltip "Method, AgX to Sigmoid";
+- one change of `method`, one history step, its line "Dynamic Range" and its tooltip "Method, AgX to Sigmoid";
 - each method keeps its own values, so a switch back restores them;
 - presets listed under their method's heading in the presets pull-down. A method's preset sets `method` and that method's controls, and leaves the other methods' values as they are, so it too keeps each method's own. A person's preset holding several methods' values sets each it holds.
 
-**darktable's edits** (planned): darktable's `agx` imports onto Dynamic range with the method AgX once the `agx` operation decodes darktable's parameters ([0051](0051-importing-darktables-edits.md)). Whichever tone mapper the edit has on, the first unblended one in pipe order ([0051](0051-importing-darktables-edits.md)), becomes the method. Any other is left out, as decision 51 reports it: `ToneMapper`, or `Blend` for a blended one. This comes with the import's gate, roadmap step 51.7.
+**darktable's edits** (planned): darktable's `agx` imports onto Dynamic Range with the method AgX once the `agx` operation decodes darktable's parameters ([0051](0051-importing-darktables-edits.md)). Whichever tone mapper the edit has on, the first unblended one in pipe order ([0051](0051-importing-darktables-edits.md)), becomes the method. Any other is left out, as decision 51 reports it: `ToneMapper`, or `Blend` for a blended one. This comes with the import's gate, roadmap step 51.7.
 
 **Layers** (planned with layers, [0033](0033-one-tone-mapper-per-edit.md)): a layer choosing its own tone mapper chooses its Method.
 
 **The Default tone mapper setting,** Settings › Processing › New edits › Default tone mapper, `engine.tone_mapper`, built.
 
-- **What it sets:** the method a photo with no edit starts on, Sigmoid by default. darktable's reference release ships its workflow preference at scene-referred (sigmoid), so a new photo's base look is darktable's default one. Sigmoid's is the simpler page. A new photo's default steps record it, Dynamic range's holding `method` except for AgX. So the edit its first change writes keeps it whatever the setting says later. An edit already made keeps its method, and one holding none stays AgX's. So does a darktable edit. The Toolbar's Auto adjust leaves Dynamic range as it is on Sigmoid ([0146](0146-sigmoids-page-tones-and-colours.md)), where a new photo now starts.
+- **What it sets:** the method a photo with no edit starts on, Sigmoid by default. darktable's reference release ships its workflow preference at scene-referred (sigmoid), so a new photo's base look is darktable's default one. Sigmoid's is the simpler page. A new photo's default steps record it, Dynamic Range's holding `method` except for AgX. So the edit its first change writes keeps it whatever the setting says later. An edit already made keeps its method, and one holding none stays AgX's. So does a darktable edit. The Toolbar's Auto adjust leaves Dynamic Range as it is on Sigmoid ([0146](0146-sigmoids-page-tones-and-colours.md)), where a new photo now starts.
 - **Its options:** the methods ported, in the Method row's order, Sigmoid then AgX; Spektrafilm dimmed until its data is downloaded (planned with its port).
 - **Who reads it:** the binaries, as decision 43 has engine settings. The app hands it to its session as it starts and at each change (`Command::ToneMapper`), for the next photo with no edit. The CLI's `export`, `preview` and `edit` read it, `--conf engine.tone_mapper=sigmoid` among them. The golden harness reads no setting, so its renders and every golden case stay as they are.
 - **darktable's equivalent** is its workflow preference, auto-apply pixel workflow defaults. Its display-referred (legacy) and none are left out: the legacy tone tools are not included (`docs/tools/README.md`, rule 9), and none would leave the scene's light unmapped on screen.
@@ -64,7 +64,7 @@ The tool's version stays 1: before the first release its ids change with no migr
 ## Options considered
 
 - **Each tone mapper a tool of its own, as darktable has them:** four titles for one job, the longest 26 characters. A rule across four tools that only one is used. A setting that decides which tool the Adjust tab shows.
-- **The name Tone mapping:** exact for darktable users, jargon to people from commercial raw editors, and the third tool named "Tone" beside Tones and the Tone equalizer.
+- **The name Tone mapping:** exact for darktable users, jargon to people from commercial raw editors, and the third tool named "Tone" beside Tones and the Tone Equalizer.
 - **Base look:** close to a camera profile's idea of a starting rendering, and the Method row reads well as a choice of look. But the rows are about range, not a look, and "look" already names styles, AgX's Look group and colour grading.
 - **Rendering:** plain but vague, saying nothing of what the rows do.
 - **Contrast and range:** names what Essentials shows but not the methods' colour rows, AgX's Colours tab and Sigmoid's hue rows.
@@ -77,7 +77,7 @@ The tool's version stays 1: before the first release its ids change with no migr
 
 ## Consequences
 
-- **Decisions 2, 33, 135, 136 and 141** say the tone mappers are one tool's methods, Filmic a method, and the ids `dynamic_range` and `agx_…`; [tools/README.md](../tools/README.md) lists Dynamic range in AgX's row and states its rules; [tools/agx.md](../tools/agx.md) is the AgX method's page; [engine.md](../engine.md) (The tone mapper) and [roadmap.md](../roadmap.md) give the plan.
+- **Decisions 2, 33, 135, 136 and 141** say the tone mappers are one tool's methods, Filmic a method, and the ids `dynamic_range` and `agx_…`; [tools/README.md](../tools/README.md) lists Dynamic Range in AgX's row and states its rules; [tools/agx.md](../tools/agx.md) is the AgX method's page; [engine.md](../engine.md) (The tone mapper) and [roadmap.md](../roadmap.md) give the plan.
 - **The steps,** one pull request each, a commit per piece, each reviewed before the next:
   1. This record and the docs.
   2. Built: the tool in place of `agx`. It has these parts:
@@ -92,5 +92,5 @@ The tool's version stays 1: before the first release its ids change with no migr
      Then every doc that describes the built tool by its ids changes: `docs/crates.md`, `docs/gui.md`, `docs/history.md`, `docs/pickers.md`, `docs/testing.md` and `docs/session-protocol.md`.
   3. With Sigmoid, the second method: switching, the plan leaving out the methods not chosen, each method's page with the two tabs Tones and Colours, and presets under method headings, built; the segments' narrow fallback planned.
   4. Built: the Default tone mapper setting. Planned: darktable's other tone mappers imported as the method, in roadmap step 51.7, the import's gate.
-  5. Built: the name Dynamic range, `dynamic_range`, its words and Find Tool…'s aliases, and every doc and id that names the tool.
+  5. Built: the name Dynamic Range, `dynamic_range`, its words and Find Tool…'s aliases, and every doc and id that names the tool.
 - **Unchanged:** the `agx` operation, its parameters, every golden case and every render.

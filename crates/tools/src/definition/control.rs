@@ -134,7 +134,7 @@ pub struct Slider {
     /// darktable's does. `None` where darktable sets none: the track spans the whole range.
     pub soft: Option<(f32, f32)>,
     /// darktable's hard range, `(min, max)` in the control's units, inside its range, where
-    /// darktable's parameters hold more than its slider takes, as White balance's
+    /// darktable's parameters hold more than its slider takes, as White Balance's
     /// coefficients hold what temperature and tint give past the sliders' 8: what a drag,
     /// a key or a typed value reaches, while the control's range stays what a value may
     /// hold. A value beyond it shows as itself, the handle at the track's end, where
@@ -160,7 +160,7 @@ pub struct Slider {
     /// (`dt_bauhaus_slider_set_curve`): linear unless darktable gives the slider another.
     pub curve: Curve,
     /// Whether the tooltip ends with the photo's own value, the control's default for it, as
-    /// White balance's "As shot: 5139 K": the words
+    /// White Balance's "As shot: 5139 K": the words
     /// `tool-<tool>-control-<control>-default-note` ([`crate::messages::default_note`]),
     /// `$value` the default written as the row writes its value, unit included.
     pub default_noted: bool,

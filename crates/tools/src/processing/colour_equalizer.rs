@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour equalizer (`docs/tools/colour-equalizer.md`): darktable's color equalizer as
+//! Colour Equalizer (`docs/tools/colour-equalizer.md`): darktable's color equalizer as
 //! the user edits with it, in the first pass (decision 2): darktable's page in its
 //! default layout, each curve's nodes on its graph, its controls in `gui_init`'s order
 //! under its labels.

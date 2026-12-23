@@ -40,7 +40,7 @@ pub struct ToolDefinition {
     /// One untitled tab draws no tab strip ([`Self::strip`]).
     pub tabs: &'static [Tab],
     /// Rows outside every tab, shown whichever tab is open: these above the tab strip, as
-    /// Dynamic range's Method row (decision 142), or before a lone tab's rows.
+    /// Dynamic Range's Method row (decision 142), or before a lone tab's rows.
     pub before: &'static [Row],
     /// And these after them.
     pub after: &'static [Row],
@@ -188,12 +188,12 @@ pub struct ProcessingDefinition {
     /// itself from the photo in one click, writing its controls as its own picker or wand
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
     /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
-    /// Exposure's, White balance's, Colour calibration's and Dynamic range's.
+    /// Exposure's, White Balance's, Colour Calibration's and Dynamic Range's.
     /// [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`, and an
     /// [`AutoAdjust::Compute`] to a tool with readouts and an id that is not the wand's own.
     pub auto_adjust: Option<AutoAdjust>,
-    /// The tools whose auto adjust excludes its own (decision 143), as White balance and
-    /// Colour calibration exclude each other, both setting the photo's light: the
+    /// The tools whose auto adjust excludes its own (decision 143), as White Balance and
+    /// Colour Calibration exclude each other, both setting the photo's light: the
     /// Toolbar's Auto adjust list checks one of them at most. Each may hand something back
     /// first ([`Excluded::hand_back`]). [`Self::check`] holds each to another tool's id,
     /// once, and the tool to an auto adjust; [`crate::check::accept`] holds each to the
@@ -207,7 +207,7 @@ pub struct ProcessingDefinition {
     /// operations' own ([`crate::check::switched_defaults`]).
     pub switched: bool,
     /// Whether the tool is always on (decision 115): one darktable gives no on/off button
-    /// (`hide_enable_button`), as Raw black/white point, Demosaic and the colour
+    /// (`hide_enable_button`), as Raw Black/White Point, Demosaic and the colour
     /// profiles, never turned off. A tool neither switched nor always on is on by default
     /// ([`Self::on_by_default`]). [`crate::check::accept`] refuses one that is both.
     pub always_on: bool,
@@ -220,7 +220,7 @@ pub struct ProcessingDefinition {
     pub reads_stage: bool,
     pub controls: &'static [Control],
     /// The preset rows its [`Row::Preset`]s draw (decision 2): options that each write
-    /// several of its controls, as White balance's Mode. Nothing is stored under them.
+    /// several of its controls, as White Balance's Mode. Nothing is stored under them.
     pub preset_rows: &'static [PresetRow],
     /// Its lossless views (decision 2): second views of some of its controls, as White
     /// balance shows its light as temperature and tint, and as hue and chroma. Nothing is
@@ -229,7 +229,7 @@ pub struct ProcessingDefinition {
     /// Its colour pickers (decision 79), each darktable's `dt_color_picker_new` call, shown
     /// by a slider's end item ([`End::Picker`]), a line's ([`Row::Line`]), a reference row
     /// ([`Row::Reference`]) or a preset row's option that turns it on
-    /// ([`PresetRow::pickers`]), as White balance's Light's Pick an area….
+    /// ([`PresetRow::pickers`]), as White Balance's Light's Pick an area….
     /// Nothing is stored under them: the session measures the photo and the tool's
     /// [`crate::ProcessingTool::pick`] writes its controls.
     pub pickers: &'static [Picker],
@@ -261,7 +261,7 @@ pub struct ProcessingDefinition {
     /// [`crate::check::sweep`] holds to some value making `follow` write it, and a choice
     /// with a fallback, and a control a follow write may rewrite to any value; none for a
     /// tool whose follow writes go to controls with rows and rewrite none, as Colour
-    /// calibration's. Rotate and perspective lists its margins and `cropmode`, Crop its
+    /// calibration's. Rotate and Perspective lists its margins and `cropmode`, Crop its
     /// margins.
     pub followed: &'static [Followed],
     /// The controls kept with no row (decision 126): a darktable value the render reads
@@ -292,14 +292,14 @@ pub struct ProcessingDefinition {
     /// the view does not name in both; the colour wheels show the selected wheel's plain
     /// group beside them. [`Self::check`] proves each control of the view has its slider on
     /// the tab, and each wheel its plain group. The tool then has the action
-    /// [`SHOW_AS_SLIDERS`] for its menus to name. The Tone equalizer's Tones, opening in
-    /// its sliders, and Colour balance's Colour grading, opening in its wheels.
+    /// [`SHOW_AS_SLIDERS`] for its menus to name. The Tone Equalizer's Tones, opening in
+    /// its sliders, and Colour Balance's Colour grading, opening in its wheels.
     pub show_as: &'static [ShowAsTab],
     /// What its operations measure of the photo for its page (decision 19; `docs/engine.md`,
     /// Readouts), each a readout of one of its operations, its id unique: a client asks
     /// for it by the tool, while a row drawing it shows, and the session resolves it to the
     /// instance the tool's binding plans. [`crate::check::accept`] holds each to its
-    /// operation's manifest. The Tone equalizer's `mask_histogram` and Dynamic range's
+    /// operation's manifest. The Tone Equalizer's `mask_histogram` and Dynamic Range's
     /// `input_histogram`; none for every other tool.
     pub readouts: &'static [OperationReadout],
 }
@@ -342,9 +342,9 @@ impl ShowAsTab {
 /// ([`crate::Row::WhenView`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpensIn {
-    /// Its sliders, as the Tone equalizer's Tones.
+    /// Its sliders, as the Tone Equalizer's Tones.
     Sliders,
-    /// Its view of the tool's own, as Colour balance's Colour grading opens in its wheels
+    /// Its view of the tool's own, as Colour Balance's Colour grading opens in its wheels
     /// (decision 138).
     Second,
 }
@@ -440,7 +440,7 @@ pub struct Picker {
     pub words_by: Option<&'static str>,
     /// For a picker declared one-shot, its button's face, an icon or its label as a text,
     /// as an action's (decision 107): a press reads the whole photo once and applies its
-    /// pick (`PhotoModeCommand::Once`), the picker never left on, as Colour balance's Fit
+    /// pick (`PhotoModeCommand::Once`), the picker never left on, as Colour Balance's Fit
     /// white point. On a line's end or a collapsible or options group's header alone, with no
     /// cursor. `None` for a picker its button turns on and off.
     pub once: Option<Face>,
@@ -482,9 +482,9 @@ pub struct Excluded {
     /// The other tool, by id.
     pub tool: &'static str,
     /// What the tool's auto adjust first sets of the other tool, where it must take
-    /// something back from it before it writes: White balance's, Colour calibration's
-    /// Light set to From White balance in the handed-over state. None for one that takes
-    /// nothing back, as Colour calibration's, which takes the light itself.
+    /// something back from it before it writes: White Balance's, Colour Calibration's
+    /// Light set to From White Balance in the handed-over state. None for one that takes
+    /// nothing back, as Colour Calibration's, which takes the light itself.
     pub hand_back: Option<HandBack>,
 }
 
@@ -518,7 +518,7 @@ impl AutoAdjust {
 
 /// One of the tool's Adjust photo modes (decision 124; `docs/cursors.md`, Photo modes):
 /// a way of working on the photo that puts the tool's controls on it, as Freehand rotation, and
-/// may read the photo under the pointer, as the Tone equalizer's Adjust on the photo
+/// may read the photo under the pointer, as the Tone Equalizer's Adjust on the photo
 /// (decision 139).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdjustDef {
@@ -550,7 +550,7 @@ pub struct AdjustDef {
     pub guides: Option<&'static str>,
     /// The readout it reads at its places, the pointer's and the point a click fixes
     /// (decision 139): one its operation's manifest lists as taking places, by its id,
-    /// which [`crate::check::accept`] holds it to, the Tone equalizer's `mask_at`. A mode
+    /// which [`crate::check::accept`] holds it to, the Tone Equalizer's `mask_at`. A mode
     /// that reads takes [`Gesture::Click`] alone as its fixed place, and no secondary
     /// press ([`ProcessingDefinition::check`]); its cursor is in the Pick group. None for one that reads nothing, as Freehand rotation and Crop's frame.
     pub reads: Option<&'static str>,
@@ -831,7 +831,7 @@ impl ProcessingDefinition {
 
     /// Whether a slider of its page reads other words while the photo is turned a quarter
     /// after the tool ([`super::Slider::turned`]): the one tool whose state says whether it
-    /// is (`ToolState::turned`), as Rotate and perspective's lens shifts.
+    /// is (`ToolState::turned`), as Rotate and Perspective's lens shifts.
     pub fn follows_turn(&self) -> bool {
         self.rows()
             .any(|row| matches!(row, Row::Slider(slider) if slider.turned))

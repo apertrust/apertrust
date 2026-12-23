@@ -1100,7 +1100,7 @@ fn the_processing_page_shows_the_warp_interpolator_under_warps() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "How Rotate and perspective and Lens correction resample pixels: Bilinear is \
+        "How Rotate and Perspective and Lens correction resample pixels: Bilinear is \
          softest, Lanczos2 and Lanczos3 sharpest, and Lanczos3 can leave halos at hard \
          edges.",
     );
@@ -1207,7 +1207,7 @@ fn the_processing_page_shows_the_default_tone_mapper_under_new_edits() {
     harness.get_by_role_and_label(Role::Label, ROW).hover();
     harness.run_steps(30);
     harness.get_by_label(
-        "The method Dynamic range starts on in a photo with no edit. Photos with an edit \
+        "The method Dynamic Range starts on in a photo with no edit. Photos with an edit \
          keep their own method.",
     );
     harness.event(Event::PointerGone);

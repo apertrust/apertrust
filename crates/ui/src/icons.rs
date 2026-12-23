@@ -87,7 +87,7 @@ pub enum Icon {
     Select,
     /// A hand, for panning; no cursor of the app's uses it.
     Pan,
-    /// White balance's picker cursor: the pipette with a thermometer at its right,
+    /// White Balance's picker cursor: the pipette with a thermometer at its right,
     /// its bottom level with the pipette's tip, no mark lower (decision 104). This icon's mark and those of
     /// the next eight reach past its square's end edge ([`Icon::overhang`]).
     PickWhiteBalance,
@@ -95,22 +95,22 @@ pub enum Icon {
     PickExposure,
     /// Exposure's reference picker cursor: the pipette with a triangle (decision 104).
     PickExposureReference,
-    /// Colour calibration's picker cursor: the pipette with two horizontal bars (decision
+    /// Colour Calibration's picker cursor: the pipette with two horizontal bars (decision
     /// 104).
     PickColourCalibration,
-    /// Colour balance's Global hue picker cursor: the pipette with a ring and a dot at its
+    /// Colour Balance's Global hue picker cursor: the pipette with a ring and a dot at its
     /// centre (decision 104).
     PickColourBalanceGlobal,
-    /// Colour balance's Shadows hue picker cursor: the pipette with a filled disc (decision
+    /// Colour Balance's Shadows hue picker cursor: the pipette with a filled disc (decision
     /// 104).
     PickColourBalanceShadows,
-    /// Colour balance's Mid-tones hue picker cursor: the pipette with a ring holding its left
+    /// Colour Balance's Mid-tones hue picker cursor: the pipette with a ring holding its left
     /// half filled (decision 104).
     PickColourBalanceMidTones,
-    /// Colour balance's Highlights hue picker cursor: the pipette with an empty ring (decision
+    /// Colour Balance's Highlights hue picker cursor: the pipette with an empty ring (decision
     /// 104).
     PickColourBalanceHighlights,
-    /// The Tone equalizer's Adjust on the photo, its cursor and its button: the pipette with
+    /// The Tone Equalizer's Adjust on the photo, its cursor and its button: the pipette with
     /// an up-down arrow (decisions 104 and 139).
     PickToneEqualizer,
     /// A picker that reads an area, Curves' Area and Levels' Fit to an area: the pipette with
@@ -209,7 +209,7 @@ pub enum Icon {
     /// darktable's camera: AgX's Read exposure, which reads the exposure the camera and
     /// the Exposure tool give.
     Camera,
-    /// Rotate and perspective's cursors (decision 107): Freehand rotation, Lucide's
+    /// Rotate and Perspective's cursors (decision 107): Freehand rotation, Lucide's
     /// `rotate-cw-square` with the same arrow at the opposite corner; Straighten, the same
     /// with a level line across its middle; Vertical, two converging uprights; Horizontal,
     /// two converging levels; Rectangle, a grid's four lines.
@@ -225,10 +225,10 @@ pub enum Icon {
     Crop,
     /// A graph of values, a line over its axes: the second view of Show as (`ShowAs`).
     Graph,
-    /// A colour wheel with its point off the centre: Colour balance's second view of Show
+    /// A colour wheel with its point off the centre: Colour Balance's second view of Show
     /// as, its colour wheels (decision 138).
     Wheels,
-    /// An eye: a view of the tool's own shown on the photo, as the Tone equalizer's Show
+    /// An eye: a view of the tool's own shown on the photo, as the Tone Equalizer's Show
     /// zones.
     Eye,
     /// A swatch book: the mark of each style applied to the active photo, in the Styles

@@ -296,12 +296,12 @@ fn the_clipping_overlay_marks_nothing_while_a_view_shows() {
         marked.0 > unmarked.0 + 5_000 && marked.1 > unmarked.1 + 5_000,
         "{unmarked:?} then {marked:?}"
     );
-    // The session reports the Tone equalizer's zones on, then off.
+    // The session reports the Tone Equalizer's zones on, then off.
     let report = |harness: &mut Harness<'_, Bench>, view| {
         let mut values = photo_values(0.0, harness.state().record.count());
         values.extent = [3000, 2000];
         let at = values.tools.iter().position(|t| t.tool == "tone_equalizer");
-        values.tools[at.expect("the Tone equalizer among the tools")].view = view;
+        values.tools[at.expect("the Tone Equalizer among the tools")].view = view;
         harness.state().queue(Event::Values(values));
         harness.run();
     };

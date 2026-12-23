@@ -1976,7 +1976,7 @@ fn size_line(
     (changed, new_dpi)
 }
 
-/// darktable's twelve export profiles in its order, by the Output colour profile tool's
+/// darktable's twelve export profiles in its order, by the Output Colour Profile tool's
 /// messages for them.
 const PROFILES: [&str; 12] = [
     "tool-output_colour_profile-control-export_profile-option-srgb",

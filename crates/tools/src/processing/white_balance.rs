@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! White balance (`docs/tools/white-balance.md`): darktable's white balance module
+//! White Balance (`docs/tools/white-balance.md`): darktable's white balance module
 //! as its page has it, over the raw-stage `temperature` operation (decision 27), on one
 //! untitled tab:
 //!
@@ -54,10 +54,10 @@
 //!   estimator finds along the daylight locus ([`light_estimate`]) written as its
 //!   Temperature and Tint sliders write it, Light following as Custom; not ready where the
 //!   reading holds no grey or cannot come as the mosaic is too large for the graphics card,
-//!   without a colour matrix and on a monochrome raw ([`ProcessingTool::auto_adjust_ready`]). It excludes Colour calibration's, which sets
+//!   without a colour matrix and on a monochrome raw ([`ProcessingTool::auto_adjust_ready`]). It excludes Colour Calibration's, which sets
 //!   the light too, and in the handed-over state, where the compute is unavailable, it
-//!   hands the light back with its own writes: Colour calibration's Light set to From
-//!   White balance through that tool's own control. The picker is not read.
+//!   hands the light back with its own writes: Colour Calibration's Light set to From
+//!   White Balance through that tool's own control. The picker is not read.
 //! - **Temperature and Tint,** under Light, with no label of their own: darktable's model of
 //!   the coefficients through the camera's colour matrix
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
@@ -67,7 +67,7 @@
 //!   blue to amber and Tint's green to magenta, and their tooltips end with the photo's
 //!   as-shot value.
 //! - **Raw multipliers,** darktable's channel coefficients, a collapsible group, closed
-//!   at first: Red, Green and Blue, then Prepare for Colour calibration, the toggle of
+//!   at first: Red, Green and Blue, then Prepare for Colour Calibration, the toggle of
 //!   `prepare_for_colour_calibration` (darktable's "prepare data for color calibration",
 //!   `late_correction`), disabled while Light is Calibration reference, which needs no
 //!   preparation (decision 27).
@@ -141,7 +141,7 @@ const PRESETS: [&str; 5] = [
 /// for darktable's positions 5 on at version 5, which applies its stored coefficients.
 const OPERATION_CAMERA: u32 = 5;
 
-/// Light's own options: From Colour calibration, listed only while Colour calibration
+/// Light's own options: From Colour Calibration, listed only while Colour Calibration
 /// sets the light (decision 27), then the settings by their values.
 const LIGHT: [&str; 5] = [
     FROM_COLOUR_CALIBRATION,
@@ -151,12 +151,12 @@ const LIGHT: [&str; 5] = [
     "calibration_reference",
 ];
 
-/// Light's option naming the handed-over state ([`handed_over`]): Colour calibration sets
+/// Light's option naming the handed-over state ([`handed_over`]): Colour Calibration sets
 /// the light. A state the list shows, never applied.
 const FROM_COLOUR_CALIBRATION: &str = "from_colour_calibration";
 
 /// Why a row can change nothing ([`ProcessingTool::unavailable`]): a monochrome sensor
-/// takes no white balance; Colour calibration sets the light; temperature and tint need
+/// takes no white balance; Colour Calibration sets the light; temperature and tint need
 /// the camera's colour matrix; Calibration reference needs no preparation.
 const MONOCHROME: &str = "monochrome";
 const HANDED_OVER: &str = "handed_over";
@@ -178,13 +178,13 @@ pub const AUTO_ADJUST_TOO_LARGE: &str = "tool-white_balance-auto_adjust-too_larg
 const AUTO_ADJUST_NO_MATRIX: &str = "tool-white_balance-unavailable-no_matrix";
 const AUTO_ADJUST_MONOCHROME: &str = "tool-white_balance-unavailable-monochrome";
 
-/// The doubled state's warnings (decision 27): White balance applied twice, while Colour
-/// calibration adapts from a light of its own; not prepared for Colour calibration, while
-/// it follows White balance ([`doubled`]).
+/// The doubled state's warnings (decision 27): White Balance applied twice, while Colour
+/// calibration adapts from a light of its own; not prepared for Colour Calibration, while
+/// it follows White Balance ([`doubled`]).
 pub const APPLIED_TWICE: &str = "white_balance_applied_twice";
 pub const NOT_PREPARED: &str = "not_prepared_for_colour_calibration";
 
-/// The warning line's Fix, which checks Prepare for Colour calibration.
+/// The warning line's Fix, which checks Prepare for Colour Calibration.
 const FIX: &str = "fix";
 
 /// The preset row and the view.
@@ -295,7 +295,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: SETTINGS_ROW,
                     style: ChoiceStyle::List,
-                    // The picker ◎ at the end of Light, as Colour calibration's readout row
+                    // The picker ◎ at the end of Light, as Colour Calibration's readout row
                     // ends in its own; Pick an area… in the list is a second door to it.
                     end: &[End::Picker(PICKER.id)],
                 },
@@ -357,12 +357,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         lives: crate::Lives::ToolsPanel,
     },
     // 2: darktable's version 5 (decision 27), with no migration: an edit's entry under the
-    // tool id `temperature` is not read as White balance.
+    // tool id `temperature` is not read as White Balance.
     version: 2,
     // Background only, as the raw stage.
     layers: false,
     auto_adjust: Some(AutoAdjust::Compute(LIGHT_FROM_PHOTO)),
-    // Colour calibration sets the light too; in the handed-over state its Light hands the
+    // Colour Calibration sets the light too; in the handed-over state its Light hands the
     // light back with the compute's writes (decisions 143 and 156).
     auto_adjust_excludes: &[Excluded {
         tool: "colour_calibration",
@@ -393,7 +393,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         typed: &[],
         custom: false,
         // The camera's presets, before Custom; Calibration reference set apart; From
-        // Colour calibration first, while it holds.
+        // Colour Calibration first, while it holds.
         listed: true,
         layout: PresetLayout {
             listed_before: Some("custom"),
@@ -427,7 +427,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 
 /// `temperature`'s `chroma_grid`, the photo's raw chromaticities its auto adjust reads,
-/// and Colour calibration's too, both reading one count (decision 156).
+/// and Colour Calibration's too, both reading one count (decision 156).
 pub(crate) const LIGHT_READOUT: OperationReadout = OperationReadout {
     id: CHROMA_GRID,
     operation: OPERATION,
@@ -586,7 +586,7 @@ impl ProcessingTool for WhiteBalance {
         doubled(image) == Some(id)
     }
 
-    /// Fix, which checks Prepare for Colour calibration: the light then applied once, the
+    /// Fix, which checks Prepare for Colour Calibration: the light then applied once, the
     /// photo's colours changing.
     fn action(
         &self,
@@ -605,12 +605,12 @@ impl ProcessingTool for WhiteBalance {
     /// Everything on a monochrome raw (`monochrome`), which darktable gives no white
     /// balance (`reload_defaults`, `hide_enable_button`). darktable 5.8's lock,
     /// `_update_controls_lock` (`temperature.c:1239-1261` at the commit decision 27
-    /// names): while Colour calibration sets the light (`handed_over`), Temperature,
+    /// names): while Colour Calibration sets the light (`handed_over`), Temperature,
     /// Tint, the coefficients, the picker and its auto adjust's compute, which hands the
     /// light back (decision 156); the coefficients keep their numbers, which only prepare
     /// the raw for demosaic. Temperature and Tint without the camera's colour
     /// matrix, which they read the coefficients through (decision 30); the coefficients
-    /// still can change. And Prepare for Colour calibration while Light is Calibration
+    /// still can change. And Prepare for Colour Calibration while Light is Calibration
     /// reference, whose coefficients are the camera's own at D65.
     fn unavailable(
         &self,
@@ -638,11 +638,11 @@ impl ProcessingTool for WhiteBalance {
     /// (`_update_preset`); camera reference, the camera's D65 ones
     /// (`_calculate_bogus_daylight_wb`), leaving the late correction, which it ignores; a
     /// camera preset, its own coefficients, leaving the late correction too, but none
-    /// while Colour calibration sets the light, as darktable 5.8 makes them insensitive
+    /// while Colour Calibration sets the light, as darktable 5.8 makes them insensitive
     /// then. darktable offers as shot and camera reference on every photo, so does the
     /// row. From image area is never applied: it turns the picker on
     /// (`PresetRow::pickers`), whose pick writes the values; user modified writes the
-    /// session's memory ([`ProcessingTool::recall`]); From Colour calibration names a
+    /// session's memory ([`ProcessingTool::recall`]); From Colour Calibration names a
     /// state and writes nothing. None on a monochrome raw (`monochrome`).
     fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
         if preset != SETTINGS_ROW || monochrome(image) {
@@ -659,8 +659,8 @@ impl ProcessingTool for WhiteBalance {
         Some(values)
     }
 
-    /// From Colour calibration while Colour calibration sets the light (`handed_over`,
-    /// decision 27), whatever `light` holds, which White balance keeps; From image area
+    /// From Colour Calibration while Colour Calibration sets the light (`handed_over`,
+    /// decision 27), whatever `light` holds, which White Balance keeps; From image area
     /// while `light` holds it, as darktable's combobox shows it right after a pick
     /// (`temperature.c:2062` at the commit decision 27 names); otherwise master's
     /// `gui_update` label: a camera preset `light` holds where the coefficients are one of
@@ -916,10 +916,10 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
     Some(values)
 }
 
-/// Whether the light can be found from the photo now, the rule White balance's and Colour
+/// Whether the light can be found from the photo now, the rule White Balance's and Colour
 /// calibration's auto adjust share (decision 156): not on a monochrome raw, which takes no
 /// white balance, nor without the camera's colour matrix, whose locus the estimator
-/// searches, each in the words of White balance's rows they disable; nor where
+/// searches, each in the words of White Balance's rows they disable; nor where
 /// `readings`' `chroma_grid` cannot come, as while `temperature` is not planned or its
 /// input is over one binding, `no_reading` the tool's words for why where its run cannot
 /// make it come, none where it can; nor where it holds no grey to trust, `no_neutral` the
@@ -990,7 +990,7 @@ pub(crate) fn estimated(
 thread_local! {
     /// The last light [`estimated`] found on this thread, with the grid and the matrix it
     /// was found from: a reading changes only when the session counts it anew, and White
-    /// balance's and Colour calibration's are of the same input.
+    /// balance's and Colour Calibration's are of the same input.
     static LAST_ESTIMATE: RefCell<Option<(Grid, Mat3, LightEstimate)>> =
         const { RefCell::new(None) };
 }
@@ -1001,20 +1001,20 @@ thread_local! {
     static ESTIMATES_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// Whether Colour calibration adapts from a light of its own, so White balance no longer
+/// Whether Colour Calibration adapts from a light of its own, so White Balance no longer
 /// sets the light: darktable 5.8's `dt_dev_cat_overrides_wb`, from the image context the
 /// session hands the tools ([`ImageContext::cat_source`], decision 27).
 fn handed_over(image: &ImageContext) -> bool {
     image.cat_source == CatSource::OwnLight
 }
 
-/// The doubled state's warning on `image`, if any (decision 27): while White balance ran
+/// The doubled state's warning on `image`, if any (decision 27): while White Balance ran
 /// with coefficients that are not the camera's reference (darktable's
 /// `_dev_is_D65_chroma`, [`AppliedWhiteBalance::at_reference`]), [`APPLIED_TWICE`] where
-/// Colour calibration adapts from a light of its own, and [`NOT_PREPARED`] where it follows
-/// White balance outside Calibration reference: darktable 5.8's `wb_applied_twice` and
+/// Colour Calibration adapts from a light of its own, and [`NOT_PREPARED`] where it follows
+/// White Balance outside Calibration reference: darktable 5.8's `wb_applied_twice` and
 /// `wb_unprepared` (`channelmixerrgb.c`, `_set_trouble_messages`, at the commit decision 27
-/// names). Colour calibration shows the first too.
+/// names). Colour Calibration shows the first too.
 ///
 /// [`AppliedWhiteBalance::at_reference`]: apertrust_plugin::AppliedWhiteBalance::at_reference
 pub fn doubled(image: &ImageContext) -> Option<&'static str> {
@@ -1030,7 +1030,7 @@ pub fn doubled(image: &ImageContext) -> Option<&'static str> {
 }
 
 /// The late correction Light's as shot and user modified write, and the photo's
-/// default: on for a colour raw with a colour matrix, where Colour calibration adapts
+/// default: on for a colour raw with a colour matrix, where Colour Calibration adapts
 /// after colorin's late correction, as darktable's `reload_defaults` and
 /// `_update_preset` (`dt_dev_cat_is_active`) give it; off without one, where darktable's
 /// `reload_defaults` finds the coefficients alone.
@@ -1106,11 +1106,11 @@ fn monochrome(image: &ImageContext) -> bool {
 /// The four coefficients, `emerald` the fourth, as `_temp_params_from_array` writes them.
 const FOUR: [&str; 4] = ["red", "green", "blue", "emerald"];
 
-/// In White balance's memory, that its coefficients are set: darktable's `mod_temp` other
+/// In White Balance's memory, that its coefficients are set: darktable's `mod_temp` other
 /// than `-FLT_MAX`.
 const SET: &str = "set";
 
-/// The four coefficients `values` holds, as White balance's memory keeps them, set or not.
+/// The four coefficients `values` holds, as White Balance's memory keeps them, set or not.
 fn four(values: &Controls, set: bool) -> Controls {
     let mut memory = Controls::new();
     for control in FOUR {

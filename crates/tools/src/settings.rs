@@ -195,7 +195,7 @@ mod tests {
     }
 
     /// Every setting a tool's built pick reads is kept: Exposure's, Picker target,
-    /// Lightness and the reference, and Colour calibration's Picker group's; and
+    /// Lightness and the reference, and Colour Calibration's Picker group's; and
     /// Crop's, its last aspect and Show guides.
     #[test]
     fn the_pickers_settings_are_kept() {

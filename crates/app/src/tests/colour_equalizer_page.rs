@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Colour equalizer's page through the app's frame: its Options group is one group
+//! The Colour Equalizer's page through the app's frame: its Options group is one group
 //! under every tab, and its Curve smoothing row shows in it on the Hue tab alone, as darktable's
 //! `gui_changed` shows it (`docs/tools/colour-equalizer.md`).
 
@@ -86,10 +86,10 @@ fn its_options_group_is_marked_and_a_press_on_it_opens_the_group() {
     harness.get_by_role_and_label(Role::Slider, "White point");
 }
 
-/// The Colour equalizer's graph, named for a screen reader as the page names it.
-const GRAPH: &str = "Colour equalizer, curve";
+/// The Colour Equalizer's graph, named for a screen reader as the page names it.
+const GRAPH: &str = "Colour Equalizer, curve";
 
-/// The app with the Colour equalizer opened, in a window tall enough to show its page, and
+/// The app with the Colour Equalizer opened, in a window tall enough to show its page, and
 /// `tab` chosen.
 fn opened(tab: &str) -> Harness<'static, Bench> {
     let size = egui::vec2(1200.0, 3000.0);

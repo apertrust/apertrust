@@ -473,9 +473,9 @@ fn an_always_on_tool_has_a_fixed_rocker_that_takes_no_click() {
     harness.state_mut().open = false;
     harness.run();
     let (name, rocker, reset) = (
-        "Input colour profile",
-        "Apply Input colour profile",
-        "Reset Input colour profile",
+        "Input Colour Profile",
+        "Apply Input Colour Profile",
+        "Reset Input Colour Profile",
     );
     assert!(harness.query_by_label(rocker).is_none());
     assert!(header_said(&harness, name).starts_with("Always applied\n"));

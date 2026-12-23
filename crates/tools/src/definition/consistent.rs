@@ -791,7 +791,7 @@ impl ProcessingDefinition {
                 .enumerate()
                 .all(|(i, a)| rows[i + 1..].iter().all(|b| a.apart(b)));
             // A control in no row of its own shows through the views covering it, or
-            // through a preset row that writes it, as White balance's `light` does
+            // through a preset row that writes it, as White Balance's `light` does
             // through Settings (decision 27).
             let viewed = || {
                 self.views
@@ -1147,7 +1147,7 @@ impl ProcessingDefinition {
 
     /// Whether a view holds together: number controls of the tool, each once, and a
     /// coordinate for each, so it can be an invertible change of their coordinates, or
-    /// fewer, where the tool's model drops a scale of them, as White balance's
+    /// fewer, where the tool's model drops a scale of them, as White Balance's
     /// temperature and tint drop the coefficients' (decision 27).
     fn check_view(&self, view: &View) -> Result<(), DefinitionError> {
         let controls: BTreeSet<_> = view.controls.iter().collect();
@@ -1320,7 +1320,7 @@ impl Where {
 
     /// Whether a row here is on a tab other than `other`'s and shows whenever its own tab
     /// is open, outside any group or mode: a control that rows on another tab may follow,
-    /// as the Tone equalizer shows Zone spread only for some of the filters chosen with
+    /// as the Tone Equalizer shows Zone spread only for some of the filters chosen with
     /// Preserve details, which it places below it.
     fn shows_on_another_tab(&self, other: &Where) -> bool {
         self.tab.is_some()

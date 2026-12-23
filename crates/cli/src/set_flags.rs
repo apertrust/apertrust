@@ -125,7 +125,7 @@ pub(crate) fn set_controls(
 /// Says on stderr each control a change's follow writes set to its declared fallback, which
 /// the session tells as a notice (decision 126), with the value it was set to, as `edit`
 /// shows values: `apertrust-cli: rotate_and_perspective.automatic_cropping fell back to
-/// off`, where Rotate and perspective's crop fit fails.
+/// off`, where Rotate and Perspective's crop fit fails.
 pub(crate) fn tell_fell_back(edit: &Edit, tool: &dyn ProcessingTool, fell: &[&str]) {
     let definition = tool.definition();
     let id = definition.tool.id;

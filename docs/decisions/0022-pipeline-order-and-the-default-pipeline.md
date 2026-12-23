@@ -43,11 +43,11 @@ Every other operation runs only while a tool sets it ([0028](0028-tools-bound-to
 
 ## Options considered
 
-- The tone equalizer after colour calibration, so its mask sees the same space on every camera: a departure from darktable's render, and a White balance drag would rerun its mask.
+- The tone equalizer after colour calibration, so its mask sees the same space on every camera: a departure from darktable's render, and a White Balance drag would rerun its mask.
 - rgb curve and rgb levels only after the tone mapper: the same settings would render unlike darktable's. Their second place beside darktable's is [0151](0151-curves-and-levels-work-on-captured-light-or-final-tones.md)'s.
 - darktable's numbers kept under a later stage: the planner would order them, but the number would misstate the order.
 - User reordering, as darktable allows: excluded by the principles ([0001](0001-what-apertrust-is-the-principles.md)).
-- Colour balance rgb on every photo: a pass on every photo and a gamut mapping darktable's unedited render lacks.
+- Colour Balance rgb on every photo: a pass on every photo and a gamut mapping darktable's unedited render lacks.
 
 ## Consequences
 

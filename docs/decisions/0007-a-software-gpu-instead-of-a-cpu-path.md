@@ -19,7 +19,7 @@ Every operation runs on the GPU ([0008](0008-a-gpu-resident-fp32-pipeline-on-wgp
 | A raw whose highlight masks exceed one binding | 300 MP | darktable's read past the dilated mask wraps to its first rows, so the masks stay whole |
 | A viewport image | 8.4 MP of RGBA | No tile helps a viewport larger than one binding |
 | Any raw, on lavapipe and WARP | 536 MP | Its float mosaic exceeds the 2 GiB buffers they make |
-| Haze removal | 8 MP | Its whole-image copy, 16 bytes a pixel, which no tile makes smaller |
+| Haze Removal | 8 MP | Its whole-image copy, 16 bytes a pixel, which no tile makes smaller |
 | The tone equalizer's grid | Smoothing typed below about 0.1 % of the image (16.7 MP at a radius of 1, 67 MP at 2, 151 MP at 3); any smoothing above 268 MP | The grid's line passes walk whole lines and cannot run in strips |
 | A spatial operation whose reach leaves no tile | 8.4 MP, with a reach above about 1,400 px | Non-local means near the top of its soft range |
 | Bloom, and soften | 33.5 MP | Column passes walk whole columns in darktable's order |

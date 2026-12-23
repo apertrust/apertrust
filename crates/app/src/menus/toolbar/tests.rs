@@ -209,7 +209,7 @@ fn out_of_gamut_is_listed_after_shadows_with_its_tip() {
     let words = |locale| Translator::new(locale).text("action-clipping-gamut-tip");
     assert!(words(Locale::EnGb).contains("Colours the export’s profile can’t hold"));
     assert!(words(Locale::EnUs).contains("Colors the export’s profile can’t hold"));
-    assert!(words(Locale::EnUs).contains("Color calibration’s gamut compression"));
+    assert!(words(Locale::EnUs).contains("Color Calibration’s gamut compression"));
 }
 
 /// The ids of `entries`, a line `-`, a submenu its own id.

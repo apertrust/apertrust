@@ -45,7 +45,7 @@ fn bar_says(harness: &Harness<'_, Bench>, words: &str) -> bool {
         .is_some()
 }
 
-/// The viewer bar says how to use White balance's area picker in a finger's words in
+/// The viewer bar says how to use White Balance's area picker in a finger's words in
 /// Touch mode, tap, long-press and Done (decision 105), and in a pointer's otherwise.
 #[test]
 fn the_viewer_bar_says_a_picker_s_words_for_the_mode() {

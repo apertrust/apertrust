@@ -102,7 +102,7 @@ fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
     harness.run();
 }
 
-/// Colour balance's Show eyes, `View` end items on its Tonal ranges' three sliders, drawn
+/// Colour Balance's Show eyes, `View` end items on its Tonal ranges' three sliders, drawn
 /// as their quads (decision 138): disabled while the tool is off, each pressed asking for
 /// its view, and pressed again while on for none; on a photo open for viewing only too,
 /// since a view edits nothing.
@@ -211,7 +211,7 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     );
 }
 
-/// White balance's coefficients hold what temperature and tint give past their sliders'
+/// White Balance's coefficients hold what temperature and tint give past their sliders'
 /// 0 to 8, as darktable's parameters do: such a red shows as itself, the handle at the
 /// track's end, while a drag, a typed value and screen readers keep to darktable's 0 to 8
 /// (`Slider::hard`).
@@ -517,7 +517,7 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     assert!(top(Role::Slider, "Exposure") < top(Role::Slider, "Black level correction"));
     assert!(top(Role::Slider, "Black level correction") < top(Role::ComboBox, "Picker target"));
     // Automatic's rows, which manual hides, and Contrast and its pivot, which left
-    // Exposure for Colour balance (decision 2).
+    // Exposure for Colour Balance (decision 2).
     for hidden in ["Meter at", "Place at", "Contrast", "Contrast pivot"] {
         assert!(harness.query_by_label(hidden).is_none(), "{hidden}");
     }
@@ -1287,7 +1287,7 @@ fn values_matching_no_option_show_custom() {
     assert!(harness.query_by_label("Custom").is_none());
 }
 
-/// White balance's Light and its Pick an area…, by their words.
+/// White Balance's Light and its Pick an area…, by their words.
 const WHITE_BALANCE_SETTINGS: &str = "Light";
 
 const PICK_AN_AREA: &str = "Pick an area…";
@@ -1297,7 +1297,7 @@ const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     mode: "spot",
 };
 
-/// What choosing Pick an area… in White balance's Light sends, with the picker
+/// What choosing Pick an area… in White Balance's Light sends, with the picker
 /// `on` and the pickers pressable unless `why` says why not, which its tooltip says.
 fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
@@ -1318,7 +1318,7 @@ fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Chan
     harness.state().changes.clone()
 }
 
-/// White balance's Custom is offered and sent as any option is: the session
+/// White Balance's Custom is offered and sent as any option is: the session
 /// writes back the coefficients it remembers (decision 27).
 #[test]
 fn custom_is_offered_and_applied() {
@@ -1348,7 +1348,7 @@ fn custom_is_offered_and_applied() {
     );
 }
 
-/// Light's Pick an area… turns White balance's picker on as an area, as darktable's
+/// Light's Pick an area… turns White Balance's picker on as an area, as darktable's
 /// `_preset_tune_callback` presses its button (`temperature.c:1921-1924` at the commit
 /// decision 27 names), never applying the option; again while the picker is on, nothing,
 /// as darktable presses it only when it is not active; and it is disabled where the
@@ -1372,7 +1372,7 @@ fn pick_an_area_turns_white_balance_s_picker_on() {
     assert_eq!(pick_an_area(None, Some("Open for viewing only")), []);
 }
 
-/// White balance's Tint track is painted and runs the row's full width, as Temperature's
+/// White Balance's Tint track is painted and runs the row's full width, as Temperature's
 /// does: no letters at its ends take any of it.
 #[test]
 fn white_balance_s_tint_track_runs_as_wide_as_temperature_s() {
@@ -1651,7 +1651,7 @@ fn twin_viewed(state: &ToolState, view: &str) -> [f32; 2] {
 fn a_coordinate_moves_another_view_of_the_same_controls_at_once() {
     // Twin's mix, u = x + 2y, stepped twice by a key: x and y are its inverse's, and
     // its own coordinates stay exactly as stepped, while the pair, a second view of x
-    // and y as hue and chroma are of White balance's light, shows its view of them.
+    // and y as hue and chroma are of White Balance's light, shows its view of them.
     let mut harness = panel(&Twin, untouched(&Twin));
     harness.run();
     assert_eq!(
@@ -2520,7 +2520,7 @@ fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
     assert!(stored.rect().top() > last);
 }
 
-/// Output colour profile's page as darktable's `gui_init` draws it: Export profile
+/// Output Colour Profile's page as darktable's `gui_init` draws it: Export profile
 /// alone, by its full name, at sRGB (web-safe), with no tab strip. It is drawn
 /// disabled, as sRGB is the only profile an edit can choose until the display path
 /// converts from the edit's profile (decision 26).
@@ -2549,7 +2549,7 @@ fn output_colour_profile_draws_export_profile_at_srgb_disabled() {
     assert!(harness.state().changes.is_empty());
 }
 
-/// Input colour profile's page as darktable's `gui_init` draws it: Input profile,
+/// Input Colour Profile's page as darktable's `gui_init` draws it: Input profile,
 /// Working profile and Gamut clipping, by their full names, with no tab strip, on a
 /// colour raw at the standard colour matrix. Working profile, porting its default
 /// alone, is drawn disabled; Input profile's list holds the photo's matrix and
@@ -2637,7 +2637,7 @@ fn input_colour_profile_draws_darktable_s_three_lists() {
     assert_eq!(harness.state().changes, [chosen, clipped]);
 }
 
-/// Input colour profile's page, then its Input profile list open, in the dark theme.
+/// Input Colour Profile's page, then its Input profile list open, in the dark theme.
 #[test]
 fn input_colour_profile_in_the_dark_theme() {
     let mut results = egui_kittest::SnapshotResults::new();
@@ -3018,7 +3018,7 @@ fn drawn(harness: &Harness<'_, Panel>, name: &str) -> bool {
         .is_some()
 }
 
-/// Opens the Tone equalizer's Zones group, closed at first.
+/// Opens the Tone Equalizer's Zones group, closed at first.
 fn open_zones(harness: &mut Harness<'_, Panel>) {
     // Tall enough for the whole page with the group open.
     harness.set_size(egui::vec2(400.0, 900.0));
@@ -3445,7 +3445,7 @@ fn painted(rgb: [f32; 3]) -> egui::Color32 {
     egui::Color32::from_rgb(r, g, b)
 }
 
-/// Colour balance's wheels paint Luminance's greys over the parameters' whole ranges, as
+/// Colour Balance's wheels paint Luminance's greys over the parameters' whole ranges, as
 /// darktable's do, the part over each soft range drawn: black to white over Shadows'
 /// whole range and middle greys over Global's ±5 %. Every Chroma runs from white to its
 /// wheel's full hue over its slider's span, Global's 0 to 1 % as Shadows' 0 to 50 %. A
@@ -3504,7 +3504,7 @@ fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
     assert_eq!(track_colours(&harness, "Highlights chroma"), highlights);
 }
 
-/// Colour balance's four Hue rows paint darktable's hue track (`paint_hue_sliders`), its 20
+/// Colour Balance's four Hue rows paint darktable's hue track (`paint_hue_sliders`), its 20
 /// stops evenly over 0° to 360°, not an even sRGB hue circle: each stop is `hue_track`'s,
 /// its ends the one red, and all four rows paint the same.
 #[test]
@@ -3546,7 +3546,7 @@ fn colour_balance_paints_its_hue_rows_on_darktable_s_hue_track() {
     }
 }
 
-/// Colour calibration's Hue row, shown while Light is Custom, paints darktable's track of
+/// Colour Calibration's Hue row, shown while Light is Custom, paints darktable's track of
 /// the illuminant's hue (`_update_xy_color`), its 20 stops evenly over 0° to 360°, not an
 /// even sRGB hue circle: each stop is `painted::stops`', and the row shows its first,
 /// middle and last.
@@ -3580,7 +3580,7 @@ fn colour_calibration_paints_its_hue_row_on_darktable_s_illuminant_track() {
     assert!(colours.contains(&painted(want[TRACK_STOPS / 2])));
 }
 
-/// A value past a soft range widens the track and the colours follow: Colour balance's
+/// A value past a soft range widens the track and the colours follow: Colour Balance's
 /// Global Luminance, typed to 50 %, runs on from darktable's grey at +5 % to the grey of
 /// 50 % at its end, and Global Chroma, typed to 100 %, shows the wheel's full hue there, its
 /// ramp from white held over the first 1 % of the track's 100 %.
@@ -3755,7 +3755,7 @@ fn shadow_roll_off_s_warning_follows_a_pending_change() {
     }
 }
 
-/// Rotate and perspective's section twice, as the Tools panel at its narrowest draws it:
+/// Rotate and Perspective's section twice, as the Tools panel at its narrowest draws it:
 /// Manual perspective closed on the generic model, then open on the specific one, in
 /// `which` and `locale`.
 fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &str) {
@@ -3893,7 +3893,7 @@ fn crop_in_each_theme_at_rest_and_with_margins_open() {
     }
 }
 
-/// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
+/// Rotate and Perspective's page in its own order: Rotation, Automatic cropping, the
 /// Structure line, then Manual perspective, closed at first, its lens model's rows only
 /// for the specific model. The Structure line's Vertical, Horizontal, Rectangle and Auto
 /// are drawn disabled, each saying why, and a press on one sends nothing; Freehand rotation's
@@ -4002,7 +4002,7 @@ fn rotate_and_perspective_draws_freehand_rotation_built_and_its_structure_line_d
     assert!(tops[2] < model && model < tops[3]);
 }
 
-/// Rotate and perspective's lens shifts read each other's labels while the session reports
+/// Rotate and Perspective's lens shifts read each other's labels while the session reports
 /// the photo turned a quarter after the tool, as darktable's `isflipped` swaps them; the
 /// controls they set stay theirs.
 #[test]

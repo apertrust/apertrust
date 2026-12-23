@@ -18,7 +18,7 @@
 //! `tool:<id>` (`data/settings.schema.toml`), as typed statics in `OUT_DIR/settings.rs`,
 //! which `src/settings.rs` includes as its `registry` (decisions 29 and 43). The generator
 //! embeds the schema, so a change to it reruns this script; one it refuses fails the
-//! build, naming the line. Exposure's and Colour calibration's pickers read settings, the
+//! build, naming the line. Exposure's and Colour Calibration's pickers read settings, the
 //! Metadata tool keeps its view (decision 110) and Crop its last aspect and Show guides;
 //! the next tool's settings join them here.
 

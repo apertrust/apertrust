@@ -126,7 +126,7 @@ pub fn section(
         .map(|tab| words.text(&messages::tab(id, tab)))
         .collect();
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
-    // Each tab's tooltip where the tool gives one, as Dynamic range's say what each holds.
+    // Each tab's tooltip where the tool gives one, as Dynamic Range's say what each holds.
     let tab_tips: Vec<String> = tabs_drawn()
         .filter_map(|tab| tab.id)
         .map(|tab| messages::tab_promise(id, tab))
@@ -351,7 +351,7 @@ fn more_line(
 /// the pickers off, with why; else the tool's own reason, `unready`
 /// ([`crate::auto_adjust::unready`]), in its words; else, for one that picks, what stops
 /// its picker, but for the reason it hands back ([`crate::auto_adjust::hands_back`]), as
-/// White balance's in the handed-over state. Where nothing stops it, or nothing words why, its tooltip says what it
+/// White Balance's in the handed-over state. Where nothing stops it, or nothing words why, its tooltip says what it
 /// sets (`tool-<tool>-auto_adjust`).
 fn wand(
     page: &Page,
@@ -441,7 +441,7 @@ impl Page<'_> {
 
     /// Why the control, coordinate or picker `id` can change nothing, in the tool's words,
     /// where it is not `available` on a photo that takes edits and the session reports the
-    /// tool's reason (`ToolState::unavailable`): White balance's Temperature while Colour
+    /// tool's reason (`ToolState::unavailable`): White Balance's Temperature while Colour
     /// calibration sets the light (decision 27). A photo open for viewing only refuses
     /// every control for its own reason.
     pub(super) fn why_unavailable(&self, id: &str, available: bool) -> Option<String> {
@@ -454,7 +454,7 @@ impl Page<'_> {
     }
 
     /// Why a preset row writing `controls` can change nothing, where it is not `enabled`:
-    /// the tool's reason for the first of them it gives one for, as White balance's Light
+    /// the tool's reason for the first of them it gives one for, as White Balance's Light
     /// says on a monochrome raw.
     fn why_row_unavailable(&self, controls: &[&str], enabled: bool) -> Option<String> {
         (controls.iter()).find_map(|control| self.why_unavailable(control, enabled))
@@ -876,7 +876,7 @@ fn picker_of(row: &PresetRow, option: &str) -> Option<&'static str> {
 /// that gives one of its own. `order[i]` is what the list's option `i` is among `options`, the
 /// row's own, and the photo's listed ones after them. An option that turns a picker on is
 /// disabled as its button is, with the reason the button gives ([`Page::picker_blocked`]):
-/// the pickers off, or the tool refusing the picker, as White balance's while Colour
+/// the pickers off, or the tool refusing the picker, as White Balance's while Colour
 /// calibration sets the light. The positions are the first list, the reasons the second;
 /// the others disabled say "Not available for this photo".
 fn disabled_options(
@@ -906,8 +906,8 @@ fn disabled_options(
                 None if !shown.available.contains(option) => unavailable.push(i),
                 None => {}
             },
-            // A listed one the photo cannot have now, as White balance's camera presets
-            // while Colour calibration sets the light.
+            // A listed one the photo cannot have now, as White Balance's camera presets
+            // while Colour Calibration sets the light.
             None => {
                 let listed = &shown.listed[at - own];
                 if !page.editable || shown.listed_unavailable.contains(&listed.id) {
@@ -928,7 +928,7 @@ fn disabled_options(
 /// for them. Choosing one applies it. It stores nothing, so it has no marker and no reset
 /// of its own.
 ///
-/// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
+/// An option that turns a picker on (`PresetRow::pickers`), White Balance's From image
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
 /// that picker is on, as darktable presses the button only when it is not active
 /// (`temperature.c:1921-1924` at the commit decision 27 names); it is disabled where its
@@ -948,7 +948,7 @@ fn preset_row(
     };
     let [label, full, promise] = messages::preset(tool, id).map(|message| words.text(&message));
     // The row's own options, one listed only while the values match it among them only
-    // then: White balance's From Colour calibration (decision 27).
+    // then: White Balance's From Colour Calibration (decision 27).
     let layout = row.layout;
     let options: Vec<&'static str> = (row.options.iter().copied())
         .filter(|&option| {
@@ -1254,7 +1254,7 @@ pub(super) fn slider_row(
     let unit = shown.unit.map(messages::unit_value);
     // Why the tool refuses it, where it says, in place of its promise.
     let promise = page.why_unavailable(id, shown.available).unwrap_or(promise);
-    // The photo's value, as White balance's "As shot: 5139 K", ends the tooltip.
+    // The photo's value, as White Balance's "As shot: 5139 K", ends the tooltip.
     let promise = if slider.default_noted {
         let note = default_note(words, tool, id, &shown, slider.decimals);
         format!("{promise}\n{note}")

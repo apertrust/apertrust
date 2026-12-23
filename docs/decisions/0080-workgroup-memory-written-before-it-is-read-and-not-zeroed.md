@@ -4,7 +4,7 @@
 
 WebGPU zeroes a kernel's workgroup memory before it runs, so no kernel reads what another left there. wgpu does it by default by adding code at the kernel's start (`zero_initialize_workgroup_memory`).
 
-On Direct3D 12 that code goes through naga's HLSL and FXC ([0010](0010-fxc-on-direct3d-12-and-no-writes-at-run-time-indices.md)). FXC takes seconds over it, beside the barriers of a reduction over shared arrays. Highlight reconstruction's `opposed_sums` and `opposed_chroma` are each a tree over 256 `float4` and 256 `uint4` entries. They took 16 to 18 s and 8 to 9 s to compile, on any GPU on Direct3D 12, every time a device compiled them. On Vulkan on the RTX 5060 they took about 40 ms.
+On Direct3D 12 that code goes through naga's HLSL and FXC ([0010](0010-fxc-on-direct3d-12-and-no-writes-at-run-time-indices.md)). FXC takes seconds over it, beside the barriers of a reduction over shared arrays. Highlight Reconstruction's `opposed_sums` and `opposed_chroma` are each a tree over 256 `float4` and 256 `uint4` entries. They took 16 to 18 s and 8 to 9 s to compile, on any GPU on Direct3D 12, every time a device compiled them. On Vulkan on the RTX 5060 they took about 40 ms.
 
 On WARP the zeroing also ran at every dispatch: `opposed_sums` took 6.6 s on a 61 MP raw.
 

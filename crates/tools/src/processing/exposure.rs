@@ -48,7 +48,7 @@
 //!   ([`ProcessingTool::auto_adjust_ready`]), nor where the picker is not.
 //!
 //! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast,
-//! its pivot and the mid-tones' brightness are the Colour balance tool's `contrast`,
+//! its pivot and the mid-tones' brightness are the Colour Balance tool's `contrast`,
 //! `contrast_pivot` and `mid_tones_luminance` (decision 2).
 
 use apertrust_base::settings::Choice;

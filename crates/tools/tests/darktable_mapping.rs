@@ -117,7 +117,7 @@ fn values_of(control: &Control) -> Vec<ControlValue> {
 }
 
 /// What `tool`'s binding sets with `control` alone at a value, as the session binds it:
-/// the tool on, only controls off their defaults, and a Dynamic range control's method
+/// the tool on, only controls off their defaults, and a Dynamic Range control's method
 /// chosen, which its binding binds alone (decision 142).
 fn bound(
     tool: &dyn ProcessingTool,

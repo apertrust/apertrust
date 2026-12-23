@@ -269,8 +269,8 @@ mod tests {
     #[test]
     fn the_best_come_first() {
         let colour = found(Locale::EnGb, "colour");
-        // Colour calibration, Colour equalizer and Colour balance start with it, in
-        // pipeline order; Input and Output colour profile have a word starting with it.
+        // Colour Calibration, Colour Equalizer and Colour Balance start with it, in
+        // pipeline order; Input and Output Colour Profile have a word starting with it.
         assert_eq!(
             colour,
             [
@@ -281,7 +281,7 @@ mod tests {
                 "output_colour_profile"
             ]
         );
-        // White balance by its name, Colour calibration by darktable's alias after it.
+        // White Balance by its name, Colour Calibration by darktable's alias after it.
         assert_eq!(
             found(Locale::EnGb, "white balance"),
             ["white_balance", "colour_calibration"]

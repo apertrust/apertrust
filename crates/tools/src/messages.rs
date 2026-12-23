@@ -72,7 +72,7 @@ pub fn auto_adjust(tool: &str) -> String {
 /// The notice an auto adjust's run tells of a tool it left as it was (decision 143), with
 /// the tool's id as its `tool` and, as its `why`, the id of the message giving the reason:
 /// the tool's own (`ProcessingTool::auto_adjust_ready`), or [`AUTO_ADJUST_NOTHING`]. The
-/// client words both: "Colour calibration was not adjusted. No light measured: …".
+/// client words both: "Colour Calibration was not adjusted. No light measured: …".
 pub const AUTO_ADJUST_SKIPPED: &str = "auto-adjust-skipped";
 
 /// The reason of a tool whose auto adjust was ready to start but worked out nothing, the
@@ -135,7 +135,7 @@ pub fn label_value(tool: &str, control: &str) -> String {
 
 /// The photo's default a slider's tooltip ends with ([`crate::Slider::default_noted`]),
 /// `$value` the default with its unit: `tool-<tool>-control-<control>-default-note`, as
-/// White balance's "As shot: 5139 K".
+/// White Balance's "As shot: 5139 K".
 pub fn default_note(tool: &str, control: &str) -> String {
     format!("tool-{tool}-control-{control}-default-note")
 }
@@ -146,7 +146,7 @@ pub fn option(tool: &str, control: &str, option: &str) -> String {
 }
 
 /// A segmented choice's option's own tooltip, where its words have one, in place of the
-/// control's promise: what the option is for, as each of Dynamic range's methods says
+/// control's promise: what the option is for, as each of Dynamic Range's methods says
 /// (decision 142); a listed choice's, shown in its list where every option has one, as
 /// Curves' Works on's (decision 151).
 pub fn option_promise(tool: &str, control: &str, option: &str) -> String {
@@ -173,7 +173,7 @@ pub fn fallback(tool: &str, control: &str) -> String {
 
 /// What a row's tooltip says while it is drawn disabled, in place of its promise, where
 /// the tool gives a reason ([`crate::ProcessingTool::unavailable`]):
-/// `tool-<tool>-unavailable-<reason>`, as White balance's Prepare for Colour calibration's
+/// `tool-<tool>-unavailable-<reason>`, as White Balance's Prepare for Colour Calibration's
 /// "Calibration reference needs no preparation." The definition does not imply it: which
 /// rows are unavailable when, and why, is the tool's code, so the tool's tests ask for the
 /// ones it gives.
@@ -547,16 +547,16 @@ pub fn enable(tool: &str) -> String {
 }
 
 /// A tool's cursor's own name (decision 104; `docs/cursors.md`, Actions and words):
-/// `tool-<tool>-cursor-<cursor>`, as the Tone equalizer's "Adjust on the photo", which its
+/// `tool-<tool>-cursor-<cursor>`, as the Tone Equalizer's "Adjust on the photo", which its
 /// page's button shows. A picker's cursor has none. The well names a picker-group cursor
 /// by `cursors::tool_name` instead: as its picker is on the photo, or a cursor that is not
-/// a picker, the Tone equalizer's, by its tool's title.
+/// a picker, the Tone Equalizer's, by its tool's title.
 pub fn cursor(tool: &str, cursor: &str) -> String {
     format!("tool-{tool}-cursor-{cursor}")
 }
 
 /// How to use a tool's cursor, its tooltip after its name and key:
-/// `tool-<tool>-cursor-<cursor>-how`, as White balance's "Click a neutral area, or drag
+/// `tool-<tool>-cursor-<cursor>-how`, as White Balance's "Click a neutral area, or drag
 /// one". A cursor whose picker's words follow a setting ([`crate::Picker::words_by`]) has
 /// none, its picker's promise for the setting's option saying it.
 pub fn cursor_how(tool: &str, cursor: &str) -> String {

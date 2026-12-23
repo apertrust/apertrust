@@ -29,7 +29,7 @@ How do they run on the GPU with no readback, in tiled exports, and in a viewport
 
 **Lengths follow the scale** from their full-resolution values: darktable's radius at full resolution times the scale. Where an integer is needed the scaled radius rounds to the nearest, and a size darktable derives from it keeps darktable's derivation and rounding (the tone equalizer's grid radius `radius < 4 ? 1 : (int)(radius / 4.0f)`). A branch darktable takes on a length scaled to the pipe follows the full-resolution length, so every smaller view does the export's processing at its scale ([0063](0063-departures-from-darktable-and-views-below-full-scale.md)). At scale 1 (an export, its tiles, the 100% view) the result is darktable's exactly.
 
-The zoomed view's detail pipeline takes its whole-image results from a first round over the whole image at its scale, as an export's. The round is held in its scratch under the untiled plan's key with no region. Haze removal's full-resolution part is borrowed from the fitted viewport by key.
+The zoomed view's detail pipeline takes its whole-image results from a first round over the whole image at its scale, as an export's. The round is held in its scratch under the untiled plan's key with no region. Haze Removal's full-resolution part is borrowed from the fitted viewport by key.
 
 - At 100%, where the fitted viewport, tiled or with geometry, estimates at its own scale, the detail computes the estimate in its own round at full resolution.
 - Below 100%, upright, with an estimate to borrow: the detail borrows it alone, and its round runs `plane_downscale` to the detail's scale.
@@ -67,12 +67,12 @@ Without high quality, an export's resample comes after the last such operation p
 - darktable's preview branches below scale 1: a different processing from the export's.
 - Everything up to a whole-image operation run whole for good: exceeds the budget at 61 MP and lavapipe's binding at 8.4 MP.
 - The operation's input assembled whole between the rounds: 16 bytes a pixel, beyond lavapipe's and WARP's largest buffer at 150 MP.
-- Haze removal before the downscale, or its gap accepted: a pass at full resolution on every drag, or a viewport far from the export.
+- Haze Removal before the downscale, or its gap accepted: a pass at full resolution on every drag, or a viewport far from the export.
 
 ## Consequences
 
 - An export with the tone equalizer pays the stretch from demosaic to it twice, about 270 ms at 61 MP on the M4.
 - An upstream change reruns haze removal's estimate at full resolution, about 72 ms at 10 MP on the M4; a resize of a 61 MP viewport runs 8 passes, not 31.
 - Planned before Phase 3's exit: image-shaped scratch bound in windows on a software GPU, lifting [0007](0007-a-software-gpu-instead-of-a-cpu-path.md)'s refusals of local contrast, bloom, soften, the colour equalizer, filmic rgb and haze removal.
-- The zoomed view's round is built. The detail takes each operation's whole-image result from a first round over the whole image at the detail's scale: an export's tiles at 1 and detail tiles below it, held under the untiled plan's key. Haze removal's is borrowed from the fitted viewport or estimated in the detail's own round, below 100% as decision 99 gives its three cases ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)). An upstream drag past Fit reruns it. At 100% on the M4 at 61 MP that takes about 63 ms of GPU time for the tone equalizer, 90 ms for the whole frame, and about 275 ms for local contrast, which runs whole (`docs/engine.md`, The zoomed view).
+- The zoomed view's round is built. The detail takes each operation's whole-image result from a first round over the whole image at the detail's scale: an export's tiles at 1 and detail tiles below it, held under the untiled plan's key. Haze Removal's is borrowed from the fitted viewport or estimated in the detail's own round, below 100% as decision 99 gives its three cases ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)). An upstream drag past Fit reruns it. At 100% on the M4 at 61 MP that takes about 63 ms of GPU time for the tone equalizer, 90 ms for the whole frame, and about 275 ms for local contrast, which runs whole (`docs/engine.md`, The zoomed view).
 - Planned: operations between demosaic and haze removal reaching the fitted viewport's estimate through a round at scale 1; the rename; local contrast restructured to tile.

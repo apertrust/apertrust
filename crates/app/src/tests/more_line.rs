@@ -16,7 +16,7 @@
 
 //! More and Less in the Tools panel (decision 152, `docs/gui.md`, Main controls first),
 //! through the app's frame: the line at a tool's foot, ⋯'s Show All Controls, the open
-//! state kept, the changed count, the tabs behind More, the Tone equalizer's warning and
+//! state kept, the changed count, the tabs behind More, the Tone Equalizer's warning and
 //! a workspace that shows every control.
 
 use super::*;
@@ -237,7 +237,7 @@ fn a_workspace_showing_every_control_has_no_more() {
     );
 }
 
-/// AgX's Colours tab is behind More while it is closed, so Dynamic range draws its Tones
+/// AgX's Colours tab is behind More while it is closed, so Dynamic Range draws its Tones
 /// alone, with no tab strip; open, both tabs are drawn and the choice made on Colours is
 /// kept through Less, which draws Tones meanwhile.
 #[test]
@@ -270,7 +270,7 @@ fn a_tab_behind_more_is_drawn_only_while_more_is_open() {
     assert!(slider(&harness, "Red fade"));
 }
 
-/// The mask histogram of the Tone equalizer as the session reads it, its shadows
+/// The mask histogram of the Tone Equalizer as the session reads it, its shadows
 /// overflowing the bands.
 fn overflowing() -> Event {
     Event::Readout(ReadoutReading {
@@ -289,7 +289,7 @@ fn overflowing() -> Event {
     })
 }
 
-/// The Tone equalizer's warning names where Fit zones is: More › Zones while the Zones group
+/// The Tone Equalizer's warning names where Fit zones is: More › Zones while the Zones group
 /// is behind More, Zones once More is open.
 #[test]
 fn the_equalizer_warning_points_to_more_while_zones_is_hidden() {
@@ -302,7 +302,7 @@ fn the_equalizer_warning_points_to_more_while_zones_is_hidden() {
     harness.run();
     harness.run();
     let said = |harness: &Harness<'_, Bench>| {
-        let graph = harness.get_by_role_and_label(Role::Group, "Tone equalizer, curve");
+        let graph = harness.get_by_role_and_label(Role::Group, "Tone Equalizer, curve");
         graph.accesskit_node().description().unwrap_or_default()
     };
     assert!(

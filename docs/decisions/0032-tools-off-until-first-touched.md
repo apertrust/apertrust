@@ -13,11 +13,11 @@ The first pass mirrors darktable ([0002](0002-rewrite-darktable-first-then-apert
 
 **A tool darktable leaves off on a new photo is switched** (`ProcessingDefinition::switched`). It is off until a command writes one of its controls or turns it on. Then it is on with darktable's defaults for every control not set. The person turns it off with `Enable` ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md), which the rocker at its header's start sends), keeping its values, or its reset turns it off and clears them. **A tool that is off is a no-op**, whatever values it holds, covered by an invariant test. It adds nothing of its own. `check::accept` refuses a switched tool over an operation an unedited photo runs.
 
-**The other two kinds are darktable's too** ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). A tool darktable has on by default or its workflow turns on, with an on/off button, is **on by default**. Such tools are White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and the tone mapper. A tool on by default is untouched at its defaults ([0028](0028-tools-bound-to-operations.md)). `Enable` turns it off with its values kept, its operations then skipped as darktable's pipe skips a module off. Its reset turns it back on, as darktable's reset does.
+**The other two kinds are darktable's too** ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). A tool darktable has on by default or its workflow turns on, with an on/off button, is **on by default**. Such tools are White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and the tone mapper. A tool on by default is untouched at its defaults ([0028](0028-tools-bound-to-operations.md)). `Enable` turns it off with its values kept, its operations then skipped as darktable's pipe skips a module off. Its reset turns it back on, as darktable's reset does.
 
-A tool darktable gives no on/off button is **always on** (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). Such tools are Raw black/white point, Demosaic, Input colour profile and Output colour profile. An always-on tool is untouched at its defaults and never off.
+A tool darktable gives no on/off button is **always on** (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). Such tools are Raw Black/White Point, Demosaic, Input Colour Profile and Output Colour Profile. An always-on tool is untouched at its defaults and never off.
 
-**On an image that is not a raw** (planned, [0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)), a tool over an operation every raw runs but darktable leaves off there is switched. Such tools are Exposure, Colour calibration, White balance, Highlight reconstruction and the tone mapper. A tool's kind follows the photo's, as darktable's `default_enabled`, `hide_enable_button` and its auto-applied presets follow it.
+**On an image that is not a raw** (planned, [0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)), a tool over an operation every raw runs but darktable leaves off there is switched. Such tools are Exposure, Colour Calibration, White Balance, Highlight Reconstruction and the tone mapper. A tool's kind follows the photo's, as darktable's `default_enabled`, `hide_enable_button` and its auto-applied presets follow it.
 
 **From darktable:**
 
@@ -80,8 +80,8 @@ No row at zero. A tool on by default's table has the rows every table has and it
 ## Consequences
 
 - Built:
-  - Grain, Soften, Vignetting and Haze removal at darktable's defaults, each version 2 with its migration;
-  - Colour balance, Primaries and the Tone equalizer switched at the defaults they have, version 2 too;
+  - Grain, Soften, Vignetting and Haze Removal at darktable's defaults, each version 2 with its migration;
+  - Colour Balance, Primaries and the Tone Equalizer switched at the defaults they have, version 2 too;
   - the panel's reset and description;
   - a test holding the switched tools to those darktable leaves off, every tool over optional operations.
 - Built with 0115:
@@ -93,4 +93,4 @@ No row at zero. A tool on by default's table has the rows every table has and it
   - Curves switched from its first version, as darktable leaves rgbcurve off on a new photo (no `default_enabled`, no auto-applied preset);
   - `apertrust-cli edit --reset TOOL`;
   - `edit --enable` and `--disable`.
-- Colour balance rgb, as in darktable, runs only while its tool is on, so an unedited photo has no gamut mapping darktable's lacks; its first step brings that mapping, measured and reported.
+- Colour Balance rgb, as in darktable, runs only while its tool is on, so an unedited photo has no gamut mapping darktable's lacks; its first step brings that mapping, measured and reported.

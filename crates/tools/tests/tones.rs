@@ -550,7 +550,7 @@ fn l7_exposure_commutes() {
     }
 }
 
-/// L7 on the 90D, through the export, with Colour calibration off: on the 90D's saturated
+/// L7 on the 90D, through the export, with Colour Calibration off: on the 90D's saturated
 /// colours it is not scale-invariant, its output under Exposure's +2 EV up to 1.4 % of a
 /// pixel's largest channel off the factor times the one before, so with it on the scene
 /// Tones reads is not Exposure's factor times the one before.

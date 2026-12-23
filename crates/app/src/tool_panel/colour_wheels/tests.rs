@@ -28,7 +28,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 /// The wheels' name for screen readers.
-const WHEELS: &str = "Colour balance, colour wheels";
+const WHEELS: &str = "Colour Balance, colour wheels";
 /// The board's frame, and each wheel's centre on it, as the component draws them.
 const WIDTH: f32 = 296.0;
 const CENTRES: [(f32, f32); 4] = [(74.0, 76.0), (222.0, 76.0), (74.0, 208.0), (222.0, 208.0)];
@@ -36,7 +36,7 @@ const CENTRES: [(f32, f32); 4] = [(74.0, 76.0), (222.0, 76.0), (74.0, 208.0), (2
 const ARC: f32 = 47.0;
 const ARC_HEIGHT: f32 = 2.0 * ARC * 0.819_152;
 
-/// Colour balance's section open on Colour grading, shown as the app opens it: its wheels.
+/// Colour Balance's section open on Colour grading, shown as the app opens it: its wheels.
 fn grading() -> Harness<'static, Panel> {
     grading_with(&[])
 }

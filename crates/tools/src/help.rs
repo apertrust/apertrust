@@ -88,7 +88,7 @@ const UTILITY: &str = "tools/utility";
 
 impl ProcessingDefinition {
     /// Its page of the Guide, from its kind and its id with nothing declared (decision 97):
-    /// `tools/processing/<id>`, as White balance's `tools/processing/white_balance`.
+    /// `tools/processing/<id>`, as White Balance's `tools/processing/white_balance`.
     pub fn topic(&self) -> Topic {
         Topic::under(PROCESSING, self.tool.id)
     }

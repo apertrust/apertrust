@@ -12,7 +12,7 @@ The planner made the whole stage where only turns and mirrors came before the re
 
 | Geometry | Answer | Why |
 | --- | --- | --- |
-| Rotate and perspective | Yes, but with darktable's insane data | A warp: it clamps its positions to its bounds and mirrors its taps at them, as in every tile. With insane data it runs no pass, its output its input. |
+| Rotate and Perspective | Yes, but with darktable's insane data | A warp: it clamps its positions to its bounds and mirrors its taps at them, as in every tile. With insane data it runs no pass, its output its input. |
 | Crop | No | Its window is a translation with no pass: its output is its input region moved. |
 | Orientation | No | Its output is exactly the pixels it reads, turned. The planner hands a turn the whole stage after it (`Geometry::whole_pixels`). |
 

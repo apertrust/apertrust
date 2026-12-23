@@ -24,8 +24,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `more`, `toolbar-more` | Lucide's `chevrons-right`, from Feather: the Tools panel's » at 14 points, the Toolbar's at 16 |
 | `update` | Lucide's `circle-arrow-down`: the Toolbar's Update button (decision 149) |
 | `pick`, `pick-filled` | Lucide's `pipette` |
-| `pick-white-balance`, `pick-exposure`, `pick-exposure-reference`, `pick-colour-calibration`, `pick-tone-equalizer`, `pick-area` | Lucide's `pipette` unchanged, with a line mark at its right, centred at (19.6, 15.1), the tallest 14 units high and none lower than the pipette's tip, a gap as wide as the line cut out of the pipette round it: White balance's picker cursor a thermometer, Exposure's a star of three lines and its reference's a triangle, Colour calibration's two horizontal bars, the Tone equalizer's Adjust on the photo an up-down arrow (decisions 104 and 139), and the area pickers', Curves' Area and Levels' Fit to an area, a frame's four corners, the gap cut round the whole frame so the pipette inside it is hidden |
-| `pick-colour-balance-global`, `pick-colour-balance-shadows`, `pick-colour-balance-mid-tones`, `pick-colour-balance-highlights` | Lucide's `pipette` unchanged, with a disc mark at its right, a ring of radius 5.5 centred at (19.6, 15.1), a gap as wide as the line cut out of the pipette round it: Colour balance's four hue picker cursors (decision 104), one each, the disc's fill saying the tones: Global a ring with a dot at its centre, Shadows a filled disc, Mid-tones a ring holding its left half filled, not touching the ring, Highlights an empty ring |
+| `pick-white-balance`, `pick-exposure`, `pick-exposure-reference`, `pick-colour-calibration`, `pick-tone-equalizer`, `pick-area` | Lucide's `pipette` unchanged, with a line mark at its right, centred at (19.6, 15.1), the tallest 14 units high and none lower than the pipette's tip, a gap as wide as the line cut out of the pipette round it: White Balance's picker cursor a thermometer, Exposure's a star of three lines and its reference's a triangle, Colour Calibration's two horizontal bars, the Tone Equalizer's Adjust on the photo an up-down arrow (decisions 104 and 139), and the area pickers', Curves' Area and Levels' Fit to an area, a frame's four corners, the gap cut round the whole frame so the pipette inside it is hidden |
+| `pick-colour-balance-global`, `pick-colour-balance-shadows`, `pick-colour-balance-mid-tones`, `pick-colour-balance-highlights` | Lucide's `pipette` unchanged, with a disc mark at its right, a ring of radius 5.5 centred at (19.6, 15.1), a gap as wide as the line cut out of the pipette round it: Colour Balance's four hue picker cursors (decision 104), one each, the disc's fill saying the tones: Global a ring with a dot at its centre, Shadows a filled disc, Mid-tones a ring holding its left half filled, not touching the ring, Highlights an empty ring |
 | `select` | Lucide's `mouse-pointer-2`: the Select cursor (decision 104) |
 | `pan` | Lucide's `hand`: panning; no cursor of the app's uses it |
 | `line`, `line-filled` | Drawn for Apertrust |
@@ -61,13 +61,13 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `label` | Lucide's `circle`, from Feather: a colour label |
 | `flash`, `flash-off` | Lucide's `zap` and `zap-off`: the Info tool's flash, fired or not |
 | `rotate-left`, `rotate-right` | Lucide's `rotate-cw-square`, its arrow pointing at a bar: mirrored for Rotate 90° anticlockwise, \|<, and as it is for Rotate 90° clockwise, >\| |
-| `freehand-rotation`, `straighten` | Lucide's `rotate-cw-square` with the same arrow at the opposite corner: Rotate and perspective's Freehand rotation, and Straighten with a level line across its middle |
+| `freehand-rotation`, `straighten` | Lucide's `rotate-cw-square` with the same arrow at the opposite corner: Rotate and Perspective's Freehand rotation, and Straighten with a level line across its middle |
 | `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: the menu button of a line's action (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107) |
 | `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
-| `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's structure cursors (decision 107), two converging uprights, two converging levels and a grid's four lines |
+| `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and Perspective's structure cursors (decision 107), two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
 | `history` | Lucide's `rotate-ccw-clock`: the History tab |
 | `folder` | Lucide's `folder` |
@@ -77,8 +77,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `works-on` | Lucide's `sun` |
 | `measures` | Lucide's `chart-column` |
 | `graph` | Lucide's `chart-spline`: Show as's second view, a graph |
-| `wheels` | Drawn for Apertrust: Show as's second view for Colour balance, a colour wheel with its point off the centre |
-| `eye` | Lucide's `eye`: a tool's view on the photo, the Tone equalizer's Show zones |
+| `wheels` | Drawn for Apertrust: Show as's second view for Colour Balance, a colour wheel with its point off the centre |
+| `eye` | Lucide's `eye`: a tool's view on the photo, the Tone Equalizer's Show zones |
 | `input` | Lucide's `arrow-right-to-line` |
 | `process` | Lucide's `circle-dot` |
 | `output` | Lucide's `arrow-right-from-line` |

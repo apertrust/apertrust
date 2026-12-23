@@ -1,13 +1,13 @@
-# Highlight reconstruction
+# Highlight Reconstruction
 
 ## In short
 
-The Highlight reconstruction is the tool `highlight_reconstruction`, version 1. It is darktable's highlight reconstruction in the first pass (decision 2). The person uses it to keep clipped highlights from turning magenta and to try to recover their colour, when the brightest areas look flat or tinted. The tool works on the background only, as the whole raw stage does, and has no Auto. It is on by default, so its table has off rows (decision 115).
+The Highlight Reconstruction is the tool `highlight_reconstruction`, version 1. It is darktable's highlight reconstruction in the first pass (decision 2). The person uses it to keep clipped highlights from turning magenta and to try to recover their colour, when the brightest areas look flat or tinted. The tool works on the background only, as the whole raw stage does, and has no Auto. It is on by default, so its table has off rows (decision 115).
 
 ### The page
 
 - **No tabs, sections or presets:** every control is in darktable's `gui_init` order under darktable's labels, each shown for the methods darktable shows it for (decision 29). darktable's `highlights.c` has no presets.
-- **The tab** is the Complete workspace's Raw, after Raw black/white point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
+- **The tab** is the Complete workspace's Raw, after Raw Black/White Point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
 - **No first step.** The tool drives `highlights` (raw 4, [../ports/highlights.md](../ports/highlights.md)), which every raw runs, with inpaint opposed its one method ported. So it adds no operation, and at its defaults it sets nothing and leaves the plan as it was.
 - **A change runs demosaic again,** as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 - **On a photo that is not a colour raw,** every control is unavailable, drawn disabled.
@@ -49,7 +49,7 @@ The tool owns every parameter of the operation: the method and the clipping thre
 
 ### Where the code and tests are
 
-- `crates/tools/src/processing/highlight_reconstruction.rs`: the definition and the binding, in `TOOLS` after Raw black/white point. Its test `its_sliders_are_darktable_s` is in `crates/tools/src/processing/highlight_reconstruction/tests.rs`.
+- `crates/tools/src/processing/highlight_reconstruction.rs`: the definition and the binding, in `TOOLS` after Raw Black/White Point. Its test `its_sliders_are_darktable_s` is in `crates/tools/src/processing/highlight_reconstruction/tests.rs`.
 - `crates/tools/tests/highlight_reconstruction.rs`: every invariant row, as the tests `k0_…` to `k3_…` and `off_…`.
 - The operation: `crates/op/highlights`, specified in [../ports/highlights.md](../ports/highlights.md).
 - The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
@@ -68,11 +68,11 @@ Tool `highlight_reconstruction`, version 1. It works on the background only, as 
 
 Its header's tooltip says what it is for (`tool-highlight_reconstruction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Keeps clipped highlights from turning magenta and tries to recover their colour. Reach for it when the brightest areas look flat or tinted."
 
-It is darktable's highlight reconstruction in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. Every control is in `gui_init`'s order under darktable's labels, each shown for the methods darktable shows it for (decision 29). Its tab is the Complete workspace's Raw, after Raw black/white point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
+It is darktable's highlight reconstruction in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. Every control is in `gui_init`'s order under darktable's labels, each shown for the methods darktable shows it for (decision 29). Its tab is the Complete workspace's Raw, after Raw Black/White Point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
 
 It drives one operation, `highlights` (raw 4, [../ports/highlights.md](../ports/highlights.md)), which every raw runs, with inpaint opposed its one method ported. So it adds no operation: it has no first step, and at its defaults it sets nothing and leaves the plan as it was. It owns every parameter of the operation, the method and the clipping threshold. A change runs demosaic again, as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 
-**Status:** built, in `crates/tools/src/processing/highlight_reconstruction.rs`, in `TOOLS` after Raw black/white point. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Complete workspace's Raw tab (decision 38).
+**Status:** built, in `crates/tools/src/processing/highlight_reconstruction.rs`, in `TOOLS` after Raw Black/White Point. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions) in the Complete workspace's Raw tab (decision 38).
 
 - Its rows are tests in `crates/tools/tests/highlight_reconstruction.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own match, so none has a proposed tolerance.
@@ -191,7 +191,7 @@ The rows every first-pass table has (decision 22; [README.md](README.md), Rows e
 | --- | --- | --- | --- | --- | --- | --- |
 | K0 | None: every control at its default for the photo, written at it or kept there | | The tool's defaults against the operation's for the photo; `bind`; the plan's instances and cache keys; the frame, on one pipeline that the threshold one step off its default passes through first | Every default is the operation's; `bind` returns nothing; instances, keys and frames as with no edit | Exact | The small raw through the export and the viewport; every corpus raw (defaults, instances and keys) |
 | K1 | Clipping threshold, moved and reset | From the photo's default: one step down and one up, down by 0.5, where far more photosites count as clipped, and up by 1, to 2, where none does; each reset by `ResetControl` and by the header's reset (`ResetTool`) | The plan's operations and cache keys; the frame | Each move changes the frame; each reset as K0 | Exact | The small raw through the export and the viewport; 90D through the viewport and the export |
-| K2 | Order | Clipping threshold down 0.05 with Raw black/white point's White point down 100, either first; and the threshold set through a value 0.3 above first | Frame | The same whichever came first, and whatever the threshold held before | Exact | The small raw through the export; 90D through the viewport and the export |
+| K2 | Order | Clipping threshold down 0.05 with Raw Black/White Point's White point down 100, either first; and the threshold set through a value 0.3 above first | Frame | The same whichever came first, and whatever the threshold held before | Exact | The small raw through the export; 90D through the viewport and the export |
 | K3 | Clipping threshold, the darktable match | 0, 0.5, 0.9, 0.987, 1, 1.3 and 2, on a photo with no linear response limit and one whose limit is 0.9 | The default; the parameters the edit renders; the history entry `apertrust-golden raw-run` writes for them; the kernel's clipping levels through the operation's `prepare` | darktable's default, parameters and clipping levels, bit for bit (below) | Exact | The values, on the CPU; every corpus raw, for the default |
 
 K3 must hold:
@@ -254,7 +254,7 @@ What darktable's page has or does that the panel does not yet:
 
    The image context has to tell a linear raw from a monochrome one first.
 3. **The other methods,** and their controls with them, wait for their ports (decision 51): reconstruct in LCh, clip highlights, segmentation based and guided laplacians.
-4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs highlight reconstruction's statistic and demosaic at full resolution, as Raw black/white point's do (`docs/tools/raw-black-white-point.md`, Gaps).
+4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs highlight reconstruction's statistic and demosaic at full resolution, as Raw Black/White Point's do (`docs/tools/raw-black-white-point.md`, Gaps).
 
 ### Design choices
 
@@ -262,11 +262,11 @@ What darktable's page has or does that the panel does not yet:
 - **The method's options:** darktable's list for a Bayer raw, in its order, on every photo for now, until each photo lists darktable's own through `ProcessingTool::options` (decision 30; [Controls](#controls)). Reconstruct colour is left out, as darktable lists it for no sensor.
 - **The other methods' controls:** controls not ported, at darktable's defaults, in rows following their method as `gui_changed` shows them, owning no parameter until their methods come, as the `tool-bindings` skill's rule 6 allows.
 - **Noise level:** one control in two rows, one under each method that shows it, never shown at once, with the control's own words, as the `tool-bindings` skill's rule 3 and `docs/engine.md`'s tool layer allow. One row under a condition of both methods is something `Row::When` cannot say.
-- **The default threshold:** the operation's for the photo, restated in the tool from the image context, as Raw black/white point restates its levels, with tests holding the restatement to the operation's own.
+- **The default threshold:** the operation's for the photo, restated in the tool from the image context, as Raw Black/White Point restates its levels, with tests holding the restatement to the operation's own.
 - **Method's availability:** enabled on a colour raw, as darktable's combobox is, though only inpaint opposed can be chosen, as Exposure's Mode.
 - **A photo that is not a colour raw:** every control unavailable, drawn disabled, where darktable shows "not applicable" for a monochrome raw and a list of clip highlights alone for an image that is not a raw.
 - **The showmask buttons:** left out until the renderer draws such a quad.
-- **Order in `TOOLS`:** after Raw black/white point.
+- **Order in `TOOLS`:** after Raw Black/White Point.
 - **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, a tooltip's lines joined, with British spelling ("colour", "favour", "power lines"); Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised. The Polish draft corrects darktable's `pl.po` where it is wrong:
   - "wiąż się" to "wiąże się";
   - Combine's tooltip without its second sentence, about a mask button, which translates an older msgid;

@@ -101,7 +101,7 @@ fn undo_and_redo_name_the_steps_as_history_does() {
     assert_eq!(undo(1, 1).as_deref(), Some("Exposure"));
     // A batch: its first tool and how many more; the part `GoTo` left of one alike.
     assert_eq!(undo(2, 3).as_deref(), Some("Exposure and 2 more"));
-    assert_eq!(undo(3, 2).as_deref(), Some("Colour balance and 1 more"));
+    assert_eq!(undo(3, 2).as_deref(), Some("Colour Balance and 1 more"));
     assert_eq!(undo(5, 1).as_deref(), Some("Reset"));
     // A batch with a note: its note.
     assert_eq!(undo(6, 2).as_deref(), Some("Style"));
@@ -149,7 +149,7 @@ fn redo_names_the_steps_it_puts_back_from_outside_the_log() {
         words(Some(&history), Locale::EnGb).redo
     };
     let one = vec![step(2, &["colour_balance"], None)];
-    assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour balance"));
+    assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour Balance"));
     let style = || Some(Note::Text("Warm film".to_owned()));
     let batch = batched(
         9,
@@ -452,16 +452,16 @@ fn the_default_steps_are_the_defaults_group_numbered_from_1() {
     assert_eq!(
         shown,
         [
-            (Some(10), "Dynamic range", None),
-            (Some(9), "Colour calibration", None),
+            (Some(10), "Dynamic Range", None),
+            (Some(9), "Colour Calibration", None),
             (Some(8), "Exposure", None),
             (Some(7), "Orientation", None),
-            (Some(6), "Highlight reconstruction", None),
-            (Some(5), "White balance", None),
-            (Some(4), "Output colour profile", None),
-            (Some(3), "Input colour profile", None),
+            (Some(6), "Highlight Reconstruction", None),
+            (Some(5), "White Balance", None),
+            (Some(4), "Output Colour Profile", None),
+            (Some(3), "Input Colour Profile", None),
             (Some(2), "Demosaic", None),
-            (Some(1), "Raw black/white point", None),
+            (Some(1), "Raw Black/White Point", None),
         ]
     );
     assert_eq!(lines[0].tool, Some("dynamic_range"));
@@ -766,7 +766,7 @@ fn a_value_reads_as_its_row_writes_it_and_a_tool_this_build_lacks_by_its_name() 
     assert_eq!(line_name(&bare, apertrust_tools::TOOLS, &tr), "Auto");
 }
 
-/// A switch of Dynamic range's method is one step of the tool, its line "Dynamic range,
+/// A switch of Dynamic Range's method is one step of the tool, its line "Dynamic Range,
 /// Method", its tooltip Method from AgX to Sigmoid (decision 142).
 #[test]
 fn a_switch_of_method_reads_dynamic_range_agx_to_sigmoid() {
@@ -785,7 +785,7 @@ fn a_switch_of_method_reads_dynamic_range_agx_to_sigmoid() {
     );
     assert_eq!(
         line_name(&switch, apertrust_tools::TOOLS, &tr),
-        "Dynamic range"
+        "Dynamic Range"
     );
     assert_eq!(
         tip(&switch, apertrust_tools::TOOLS, &tr).said(&tr),
@@ -1449,7 +1449,7 @@ fn the_rocker_is_on_a_step_of_a_tool_not_always_on_alone() {
     for name in [
         "Steps 13 to 15: Warm film",
         "Steps 1 to 10: Defaults",
-        "Step 1: Raw black/white point",
+        "Step 1: Raw Black/White Point",
     ] {
         item(&harness, name).hover();
         harness.run();
@@ -1469,11 +1469,11 @@ fn a_click_on_the_defaults_goes_to_their_last_step() {
     );
     harness.run();
     let group = "Steps 1 to 10: Defaults";
-    assert!(!shows(&harness, "Step 1: Raw black/white point"));
+    assert!(!shows(&harness, "Step 1: Raw Black/White Point"));
     item(&harness, group).click();
     harness.run();
     chevron(&mut harness, group);
-    item(&harness, "Step 1: Raw black/white point").click();
+    item(&harness, "Step 1: Raw Black/White Point").click();
     harness.run();
     item(&harness, "Step 2: Demosaic").click_modifiers(egui::Modifiers::SHIFT);
     harness.run();
@@ -1931,14 +1931,14 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(shows(&harness, "Step 10: Dynamic range"));
+    assert!(shows(&harness, "Step 10: Dynamic Range"));
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(focused(&harness, "Step 10: Dynamic range"));
+    assert!(focused(&harness, "Step 10: Dynamic Range"));
     harness.key_press(egui::Key::ArrowDown);
     harness.run();
-    assert!(focused(&harness, "Step 9: Colour calibration"));
+    assert!(focused(&harness, "Step 9: Colour Calibration"));
     // Shift+Enter opens the line's tool.
     harness.state_mut().actions.clear();
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
@@ -1952,7 +1952,7 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowLeft);
     harness.run();
-    assert!(!shows(&harness, "Step 10: Dynamic range"));
+    assert!(!shows(&harness, "Step 10: Dynamic Range"));
     assert!(focused(&harness, group));
 }
 
@@ -2508,7 +2508,7 @@ fn the_rail_and_the_undone_mark_show_where_the_edit_stands() {
     };
     assert_eq!(node_of(&closed, "Defaults"), group(false, true));
     let defaults = HashSet::from([GroupKey::Defaults]);
-    assert_eq!(node_of(&defaults, "Dynamic range"), RailNode::Undone);
+    assert_eq!(node_of(&defaults, "Dynamic Range"), RailNode::Undone);
     assert_eq!(node_of(&defaults, "Original"), RailNode::End);
     assert_eq!(at_0.undone, n + 5);
     let mut harness = photo_scene(3);
@@ -2561,7 +2561,7 @@ fn dated(
 }
 
 /// A photo's history over two days, the end at `end`: yesterday Exposure and Grain;
-/// today a style, Warm film, on Colour balance, Grain and Vignetting, one batch,
+/// today a style, Warm film, on Colour Balance, Grain and Vignetting, one batch,
 /// steps 3 to 5, then Exposure again.
 fn styled(end: usize) -> History {
     let one =
@@ -2661,7 +2661,7 @@ fn a_batch_is_one_closed_group_of_its_steps() {
     assert_eq!(line.numbers(&tr).as_deref(), Some("3\u{2013}5"));
     assert_eq!(
         line.change.as_deref(),
-        Some("Colour balance, Grain, Vignetting")
+        Some("Colour Balance, Grain, Vignetting")
     );
     assert_eq!(line.tag.as_deref(), Some("Style"));
     assert_eq!(
@@ -2684,7 +2684,7 @@ fn a_batch_is_one_closed_group_of_its_steps() {
         .collect();
     assert_eq!(
         headings,
-        [Some("Colour balance"), Some("Grain"), Some("Vignetting")]
+        [Some("Colour Balance"), Some("Grain"), Some("Vignetting")]
     );
     assert_eq!(by[..2], ["Warm film".to_owned(), "Style".to_owned()]);
     // A batch without a note: how many tools, in each language.
@@ -2931,7 +2931,7 @@ fn each_line_says_where_it_is_among_its_level_s() {
     assert_eq!(group.accesskit_node().data().size_of_set(), Some(3));
     assert_eq!(group.children().count(), 3);
     assert_eq!(position("Step 5: Vignetting"), Some(0));
-    assert_eq!(position("Step 3: Colour balance"), Some(2));
+    assert_eq!(position("Step 3: Colour Balance"), Some(2));
 }
 
 /// A heading over each day's steps: Today, Yesterday with its date, then the date
@@ -3005,7 +3005,7 @@ fn the_groups_and_the_days_are_photographed() {
         Some(with_defaults(styled(6), 5)),
     );
     harness.run();
-    // Open of itself, the end inside it, at White balance.
+    // Open of itself, the end inside it, at White Balance.
     harness.remove_cursor();
     harness.run();
     harness.snapshot("history-tab-defaults");

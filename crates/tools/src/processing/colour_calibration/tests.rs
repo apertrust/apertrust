@@ -108,7 +108,7 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
 #[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     ColourCalibration.definition().check().unwrap();
-    // After White balance, whose `chroma_grid` its auto adjust reads (decision 156).
+    // After White Balance, whose `chroma_grid` its auto adjust reads (decision 156).
     let tools: [&dyn ProcessingTool; 2] = [&white_balance::WhiteBalance, &ColourCalibration];
     let (accepted, rejected) = check::accept(&tools, OPERATIONS);
     assert!(rejected.is_empty(), "{rejected:?}");
@@ -297,8 +297,8 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
                 .as_ref()
                 .map(|c| (&c.white_balance, c.cfa.is_some()))
         );
-        // From White balance, the light White balance's defaults give, which the tool
-        // reads from what White balance applied, as the session hands it, as the operation
+        // From White Balance, the light White Balance's defaults give, which the tool
+        // reads from what White Balance applied, as the session hands it, as the operation
         // does.
         let mut applied = image.clone();
         let temperature = apertrust_operations::temperature::Temperature;
@@ -323,7 +323,7 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
         assert_eq!(rendered.unwrap_or(shot.xy), light);
     }
     // On a colour raw with a white balance, the camera's own light in `x` and `y`, from
-    // White balance: on the Canon EOS 40D of darktable's test 0174 at 3927.06 K, as
+    // White Balance: on the Canon EOS 40D of darktable's test 0174 at 3927.06 K, as
     // darktable's defaults stored it there.
     for image in &images()[1..3] {
         assert_eq!(Some(as_shot(image).xy), as_shot_light(image));
@@ -395,7 +395,7 @@ fn it_owns_every_parameter_of_the_operation() {
 }
 
 /// Version 1's values are version 2's, as darktable's `legacy_params` from version 3
-/// copies them: From White balance comes after every option an older edit holds, so
+/// copies them: From White Balance comes after every option an older edit holds, so
 /// each keeps its index, and the colour checker's frame, which no control writes, is left
 /// to its default.
 #[test]
@@ -419,7 +419,7 @@ fn version_1_migrates_as_darktable_s_legacy_params() {
 #[test]
 fn version_1_keeps_a_moved_light_without_an_illuminant_as_custom() {
     // A temperature, hue or chroma moved at version 1's As shot stored `x` and `y` with no
-    // illuminant: version 2's As shot, From White balance, would ignore them.
+    // illuminant: version 2's As shot, From White Balance, would ignore them.
     let custom = DEFINITION
         .control("light")
         .unwrap()
@@ -1001,10 +1001,10 @@ fn the_view_reaches_darktable_s_chroma_of_300_inside_x_and_y_s_ranges() {
     assert!(range("y").0 < y.0 && y.1 < range("y").1);
 }
 
-/// The doubled state's warning under Light (decision 27): White balance applied twice
-/// exactly where White balance says so, while this tool adapts from a light of its own and
-/// White balance is not prepared; never "not prepared", which is White balance's alone.
-/// Over the light's source and Prepare for Colour calibration on and off.
+/// The doubled state's warning under Light (decision 27): White Balance applied twice
+/// exactly where White Balance says so, while this tool adapts from a light of its own and
+/// White Balance is not prepared; never "not prepared", which is White Balance's alone.
+/// Over the light's source and Prepare for Colour Calibration on and off.
 #[test]
 fn white_balance_applied_twice_shows_where_white_balance_shows_it() {
     let image = crate::testing::image();

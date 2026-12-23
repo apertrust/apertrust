@@ -7,7 +7,7 @@ Crop is the tool `crop`, version 1, switched. It is darktable's crop in the firs
 ### The page
 
 - **In darktable's order:** the Aspect list with the frame's way up as its end item; Size, Apertrust's own; Show guides; and the Margins group, closed at first, as darktable's `plugins/darkroom/crop/expand_margins` is (`gui_init`, `crop.c:1252-1451`).
-- **The tab** is Geometry in both built-in workspaces, after Rotate and perspective and before Orientation (decisions 38 and 96).
+- **The tab** is Geometry in both built-in workspaces, after Rotate and Perspective and before Orientation (decisions 38 and 96).
 - **On the photo,** the Crop photo mode edits the frame directly: a drag of a corner, an edge or the inside. The Crop button at the Aspect row's end and C turn it on ([On the photo](#on-the-photo), decision 124).
 - **Crop's input** is the developed image after Orientation's turn. The tool's pure functions read it (`ProcessingDefinition::reads_stage`, `ImageContext::stage`), as darktable's GUI reads `dt_dev_get_processed_size`.
 
@@ -68,7 +68,7 @@ Tool `crop`, version 1, switched. It works on the background only and has no Aut
 
 Its header's tooltip says what it is for (`tool-crop-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the framing: keeps the part of the photo you choose, at an aspect or freehand."
 
-It is darktable's crop in the first pass (decision 2), its page in darktable's order: the Aspect list, its end the frame's way up; Size, Apertrust's own; Show guides; and the Margins group, closed at first, as darktable's `plugins/darkroom/crop/expand_margins` is (`gui_init`, `crop.c:1252-1451`). Its tab is Geometry in both built-in workspaces, after Rotate and perspective and before Orientation, in the one order they share (decisions 38 and 96).
+It is darktable's crop in the first pass (decision 2), its page in darktable's order: the Aspect list, its end the frame's way up; Size, Apertrust's own; Show guides; and the Margins group, closed at first, as darktable's `plugins/darkroom/crop/expand_margins` is (`gui_init`, `crop.c:1252-1451`). Its tab is Geometry in both built-in workspaces, after Rotate and Perspective and before Orientation, in the one order they share (decisions 38 and 96).
 
 It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/crop.md)), off on a new photo as darktable's module is (decision 32), and owns its six parameters. Its pure functions read crop's input, the developed image after Orientation's turn (`ProcessingDefinition::reads_stage`, `ImageContext::stage`), as darktable's GUI reads `dt_dev_get_processed_size`.
 

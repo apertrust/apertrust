@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance's invariants (`docs/tools/colour-balance.md`, Invariants),
+//! Colour Balance's invariants (`docs/tools/colour-balance.md`, Invariants),
 //! one test per row, each named after its row: a switched tool's (decision 32), B0
 //! off, B1 the first step, on at darktable's defaults, B2 moved and reset, B3 the order,
 //! B4 the darktable match, B6 on at darktable's defaults on the CPU, B7 version 1's

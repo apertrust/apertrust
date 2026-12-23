@@ -129,14 +129,14 @@ Decision 131. An operation with no darktable module behind it, Tones' `tones` th
 
 #### Estimators of Apertrust's own
 
-Decision 156: its readout and estimator built with their tests, both tools' use built with their invariant rows, and the measurement. An estimate of Apertrust's own inside a ported tool, White balance's and Colour calibration's auto adjust the first, writes ordinary values, so no render of it needs a baseline. It is held instead by:
+Decision 156: its readout and estimator built with their tests, both tools' use built with their invariant rows, and the measurement. An estimate of Apertrust's own inside a ported tool, White Balance's and Colour Calibration's auto adjust the first, writes ordinary values, so no render of it needs a baseline. It is held instead by:
 
 - its readout against the readout's CPU reference;
 - the estimator's tests on synthetic grids;
 - its tools' invariant rows;
 - a measurement against a public set with measured lights, recorded in the tool pages. The angular error between the estimated light and the measured one in camera RGB is given as its median, mean and worst quarter, beside the camera's as-shot coefficients and grey-world.
 
-The set is Cube++ (Canon 550D and 600D raws with a SpyderCube's two lights each in `gt.csv`, CC BY 4.0, credited in [White balance](tools/white-balance.md#auto-adjust-on-cube)); NUS 8-camera once its terms are confirmed. A retune changes no edit, auto adjust's values being the edit's own.
+The set is Cube++ (Canon 550D and 600D raws with a SpyderCube's two lights each in `gt.csv`, CC BY 4.0, credited in [White Balance](tools/white-balance.md#auto-adjust-on-cube)); NUS 8-camera once its terms are confirmed. A retune changes no edit, auto adjust's values being the edit's own.
 
 - **The subset:** 459 raws, about 12 GB of the set's 205 GB. `tools/fetch-cube-plus-plus.py` reads them out of the set's Zenodo archives by HTTP ranges, each checked by its archive's CRC-32 and size, into the git-ignored `test-images/cube-plus-plus`. They are never committed. All are photos the set gives one light (its `mean` columns), spread over both cameras and its indoor, outdoor and night scenes; `tools/cube-plus-plus/README.md` lists how.
 - **The method,** `apertrust-golden white-balance-measure`:
@@ -144,7 +144,7 @@ The set is Cube++ (Canon 550D and 600D raws with a SpyderCube's two lights each 
   - `chroma_grid` is counted by its CPU reference with the SpyderCube's corner masked as the set's SimpleCube++ masks it, the bottom-right 2000 × 1400 photosites of the declared image;
   - four lights are each judged against the photo's measured light by their angle in camera RGB:
     - the as-shot coefficients;
-    - grey-world as built, White balance's picker over its default area, the corner left out;
+    - grey-world as built, White Balance's picker over its default area, the corner left out;
     - the estimator, a photo it finds no grey on counted at the as-shot light it leaves, and how many reported apart;
     - the neutral area found and picked: the photo in 24 × 16 regions, the largest rectangle of those mostly grey under the estimator's light, and the picker over it;
   - it prints each photo, then the median, mean and best and worst quarter of each light, overall, per camera and per scene;
@@ -171,7 +171,7 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - Each case declares its reference, `Reference::Release` or `Reference::Master`. The harness checks its version, refusing either darktable-cli as the other, and hashes it into the case's cache key, so its references never mix with the reference release's.
   - Every render gets a configuration folder of its own, so master's library schema never meets the release's.
   - `raw-run --reference master` renders darktable's side of the raw stage with it, `temperature` written at version 5 and highlight reconstruction off on both sides, its own changes on master not ported.
-  - `--white-balance` sets White balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
+  - `--white-balance` sets White Balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
   - Every other check, the exit test included, stays on the reference release, darktable's side given the moved operations' parameters as the reference release's equivalents (decision 62).
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
 - **Where it runs:** locally, with renders cached in `target/`, because hosted CI cannot install the pinned darktable.
@@ -210,23 +210,23 @@ After the migration only the decode stays against darktable-cli.
 
 ### Tools on by default turned off
 
-Decision 115, built with its step 115.5 (`apertrust-golden pipeline --off TOOL`). Six whole-pipeline cases, one per tool on by default turned off: White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and Dynamic range. Each case renders a raw.pixls.us sample as `pipeline` does, and passes within the whole pipeline's tolerance (decision 62): a mean ΔE2000 of at most 0.01, at most 0.01% of pixels over 2.3.
+Decision 115, built with its step 115.5 (`apertrust-golden pipeline --off TOOL`). Six whole-pipeline cases, one per tool on by default turned off: White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and Dynamic Range. Each case renders a raw.pixls.us sample as `pipeline` does, and passes within the whole pipeline's tolerance (decision 62): a mean ΔE2000 of at most 0.01, at most 0.01% of pixels over 2.3.
 
 - The tool is turned off on Apertrust's side.
-- Its module (`temperature`, `highlights`, `flip`, `exposure`, `channelmixerrgb`, `agx`) is disabled in darktable-cli's history on darktable's. White balance's is the exception: it is written as `temperature` on at coefficients 1, user modified, what darktable's master applies with it off, since the reference release's disabled module still hands colorin the late correction (decision 27).
+- Its module (`temperature`, `highlights`, `flip`, `exposure`, `channelmixerrgb`, `agx`) is disabled in darktable-cli's history on darktable's. White Balance's is the exception: it is written as `temperature` on at coefficients 1, user modified, what darktable's master applies with it off, since the reference release's disabled module still hands colorin the late correction (decision 27).
 
-Each case names a sample the module acts on: a photo its camera recorded turned for Orientation, one with clipped highlights for Highlight reconstruction. Each line also says how far turning the tool off moves Apertrust's own render.
+Each case names a sample the module acts on: a photo its camera recorded turned for Orientation, one with clipped highlights for Highlight Reconstruction. Each line also says how far turning the tool off moves Apertrust's own render.
 
 | Tool off | Sample | ΔE2000 mean, max, share over 2.3 | Off moves Apertrust's render | Result |
 | --- | --- | --- | --- | --- |
-| White balance | Canon EOS 90D | 0.001, 3.92, 0% | mean 20.2, every pixel over 2.3 | Passes, a plain skip as darktable's master's: nothing applied and no late correction (decision 27), written to the reference release as `temperature` at coefficients 1, user modified, without it |
-| Highlight reconstruction | Panasonic DC-S5M2, `P1126458_mechanical.RW2` | 0.001, 0.77, 0% | mean 0.044, 0.69% over 2.3 | Passes |
+| White Balance | Canon EOS 90D | 0.001, 3.92, 0% | mean 20.2, every pixel over 2.3 | Passes, a plain skip as darktable's master's: nothing applied and no late correction (decision 27), written to the reference release as `temperature` at coefficients 1, user modified, without it |
+| Highlight Reconstruction | Panasonic DC-S5M2, `P1126458_mechanical.RW2` | 0.001, 0.77, 0% | mean 0.044, 0.69% over 2.3 | Passes |
 | Orientation | Fujifilm X100VI, `DSCF0074.RAF`, turned 270° | 0.001, 13.68, 0.0004% | not turned: 7728×5152 | Passes |
 | Exposure | Canon EOS 90D | 0.001, 0.78, 0% | mean 21.9, 99.95% over 2.3 | Passes |
-| Colour calibration | Canon EOS 90D | 0.001, 0.57, 0% | mean 1.96, 35% over 2.3 | Passes |
-| Dynamic range | Canon EOS 90D | 0.001, 0.91, 0% | mean 3.23, 64% over 2.3 | Passes |
+| Colour Calibration | Canon EOS 90D | 0.001, 0.57, 0% | mean 1.96, 35% over 2.3 | Passes |
+| Dynamic Range | Canon EOS 90D | 0.001, 0.91, 0% | mean 3.23, 64% over 2.3 | Passes |
 
-Measured on Linux against darktable-cli at the reference release. Of nine other samples tried for Highlight reconstruction, only the DC-S5M2's clips where the module acts.
+Measured on Linux against darktable-cli at the reference release. Of nine other samples tried for Highlight Reconstruction, only the DC-S5M2's clips where the module acts.
 
 ### darktable's edits from Play Raw
 
@@ -249,7 +249,7 @@ Decision 63, a rule of the migration. After it, a processing change is a baselin
 - darktable's behaviour then stays behind a setting only the harness reaches, never in a schema, an edit or a tool, So the golden cases still check everything else against darktable, and an invariant test checks the departure. The spec and the decision record state its size, measured, and the published results name it.
 - The agreed differences are listed in their specs: grain's seed and vignetting's raised-cosine fall-off (both planned), and AgX's Fit margin (darktable's dynamic range scaling) and Curve gamma. The tone equalizer has none and renders darktable's curve (decision 22).
 - How smaller views compute an operation follows principle 2, the same processing at their scale measured against Apertrust's own export, not darktable's preview pipe, so it is not a departure in this sense. So does a window. darktable's demosaic, asked for a crop's window alone, interpolates its edge without neighbours and, with RCD from an odd column, changes the whole window. Apertrust renders a window as the whole photo's pixels there, and crop's golden cases and exit test compare it with darktable's render without crop, cut to the window (decision 128). A branch darktable takes on a length scaled to the pipe is taken from the full-resolution length, as darktable-cli's export takes it at any size.
-- A default can differ too: it is not processing, so the comparison gives darktable Apertrust's value and needs no setting of its own. None differs today; an unedited photo's illuminant is darktable master's own, From White balance, which the exit test writes to darktable 5.6.2 as a custom light at the coordinates it resolves to (decision 27). Colour balance rgb is not such a default: it runs only while its tool is used, as in darktable (decision 32).
+- A default can differ too: it is not processing, so the comparison gives darktable Apertrust's value and needs no setting of its own. None differs today; an unedited photo's illuminant is darktable master's own, From White Balance, which the exit test writes to darktable 5.6.2 as a custom light at the coordinates it resolves to (decision 27). Colour Balance rgb is not such a default: it runs only while its tool is used, as in darktable (decision 32).
 - Two kinds of difference are not departures in this sense. Their specs record them.
   - Differences within a case's tolerance (fp32 redesigns, guards, the order of arithmetic).
   - Choices where darktable's own result is not reproducible (it depends on how its binary rounds, or its solve fails).

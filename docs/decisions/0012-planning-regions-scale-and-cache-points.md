@@ -49,5 +49,5 @@ Raw-stage regions align to the colour pattern: 2×2 for Bayer, 6×6 for X-Trans.
 ## Consequences
 
 - An exposure change at 2400×1600 costs about 5.5 ms of GPU time on the M4, at any raw size; a render restarting from any cache point equals a full render bit for bit.
-- A White balance drag restarts at the mosaic and reruns demosaic ([0027](0027-both-of-darktables-white-balances.md)).
+- A White Balance drag restarts at the mosaic and reruns demosaic ([0027](0027-both-of-darktables-white-balances.md)).
 - With several photos (planned), kernels live for the session and one budget covers the live photo and the stills ([0037](0037-one-view-the-photos-tab.md)).

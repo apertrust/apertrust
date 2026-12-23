@@ -113,7 +113,7 @@ fn a_section_starts_as_declared_and_a_kept_state_wins_both_ways() {
     assert_eq!(shell.workspace.sections.get("collections"), Some(&false));
 }
 
-/// Whether White balance, Exposure, Grain and Scopes are open, in that order.
+/// Whether White Balance, Exposure, Grain and Scopes are open, in that order.
 fn four_open(shell: &Shell) -> [bool; 4] {
     let tools = [
         processing("white_balance"),
@@ -161,8 +161,8 @@ fn one_tool_at_a_time_closes_the_tab_s_other_processing_tools_and_shift_inverts_
     assert_eq!(shell.workspace.sections.get("dynamic_range"), None);
 }
 
-/// White balance's picker on, opening Exposure with Open one processing tool at a time
-/// on closes White balance and turns its picker off, as its own close would; with the
+/// White Balance's picker on, opening Exposure with Open one processing tool at a time
+/// on closes White Balance and turns its picker off, as its own close would; with the
 /// setting off, or another tool's picker on, it stays (decision 104).
 #[test]
 fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
@@ -674,7 +674,7 @@ fn a_copy_draft_is_dropped_as_its_photo_leaves() {
     assert_eq!(renames_sent(&mut harness), []);
 }
 
-/// Colour calibration through the app's frame, in the Tools panel as it draws it: two
+/// Colour Calibration through the app's frame, in the Tools panel as it draws it: two
 /// tabs, Adaptation and Mixer; on Mixer the six groups, closed at first; and Red opened, a
 /// slider of it writing its control as it did on darktable's own tab.
 #[test]
@@ -732,7 +732,7 @@ fn colour_calibration_s_mixer_tab_holds_six_closed_groups_and_a_red_slider_write
     assert!(written, "{:?}", harness.state().commands());
 }
 
-/// A middle-click on the Tone equalizer's band graph shows Sliders, the change the switch
+/// A middle-click on the Tone Equalizer's band graph shows Sliders, the change the switch
 /// makes, as darktable's middle-click switches its two layouts; a primary click on it shows
 /// the graph still.
 #[test]
@@ -770,7 +770,7 @@ fn a_middle_click_on_the_tone_equalizer_s_graph_shows_sliders() {
     harness.get_by_role_and_label(Role::Slider, "−8 EV, blacks");
 }
 
-/// The Tone equalizer through the app's frame: one page with no tab, the Show as switch alone
+/// The Tone Equalizer through the app's frame: one page with no tab, the Show as switch alone
 /// on the strip's row and never disabled, turning the bands to their graph and the shell
 /// keeping it with the Zones group opened or closed.
 #[test]
@@ -831,7 +831,7 @@ fn fit_zones_values(through: u64) -> Values {
     let mut values = photo_values(0.0, through);
     let state = (values.tools.iter_mut())
         .find(|state| state.tool == "tone_equalizer")
-        .expect("the Tone equalizer among the tools");
+        .expect("the Tone Equalizer among the tools");
     state.enabled = true;
     state.off = false;
     for action in &mut state.actions {
@@ -864,7 +864,7 @@ fn wand_disabled(harness: &Harness<'_, Bench>) -> bool {
     wand.accesskit_node().is_disabled()
 }
 
-/// The bench with the Tone equalizer on and its reading in, Fit zones pressed once: the
+/// The bench with the Tone Equalizer on and its reading in, Fit zones pressed once: the
 /// command's number, and the number of commands the reading and the values counted before.
 /// With `typed`, a value of the tool's was set just before the press, still shown over the
 /// session's report.
@@ -980,7 +980,7 @@ fn a_fit_zones_that_changed_nothing_enables_the_wand_again() {
     harness.run();
     assert!(wand_disabled(&harness), "values that do not include it");
     let state = (before.tools.iter_mut()).find(|state| state.tool == "tone_equalizer");
-    let state = state.expect("the Tone equalizer among the tools");
+    let state = state.expect("the Tone Equalizer among the tools");
     state.enabled = false;
     before.through = pressed;
     harness.state().queue(Event::Values(before));
@@ -997,7 +997,7 @@ fn a_fit_zones_that_changed_nothing_enables_the_wand_again() {
     );
 }
 
-/// The Tone equalizer's Zones group closed: Fit zones, the wand on its header, sends the
+/// The Tone Equalizer's Zones group closed: Fit zones, the wand on its header, sends the
 /// session's compute once the zones' reading has come, and Show zones, the eye beside it,
 /// turns the zones view on; neither opens the group, which stays as it was (decisions 100
 /// and 107).
@@ -1020,7 +1020,7 @@ fn the_zones_header_s_wand_and_eye_work_with_the_group_closed() {
         let mut values = photo_values(0.0, through);
         let state = (values.tools.iter_mut())
             .find(|state| state.tool == "tone_equalizer")
-            .expect("the Tone equalizer among the tools");
+            .expect("the Tone Equalizer among the tools");
         state.enabled = true;
         state.off = false;
         state.view = view;

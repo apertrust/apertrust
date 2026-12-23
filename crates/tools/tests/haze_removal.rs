@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Haze removal's invariants (`docs/tools/haze-removal.md`, Invariants), one test per
+//! Haze Removal's invariants (`docs/tools/haze-removal.md`, Invariants), one test per
 //! row, each named after its row: a switched tool's (decision 32), Z0 off, Z1 the
 //! first step, on at darktable's defaults, Z2 moved and reset, Z3 the order, Z4 the
 //! darktable match, Z7 on at darktable's defaults on the CPU and Z8 version 1's edits; Z5,

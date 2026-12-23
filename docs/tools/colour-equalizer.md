@@ -1,8 +1,8 @@
-# Colour equalizer
+# Colour Equalizer
 
 ## In short
 
-The Colour equalizer is the tool `colour_equalizer`, version 1. It is darktable's color equalizer in the first pass (decision 2). The person uses it to change the hue, saturation and lightness of each range of hues on its own: turn greens towards yellow, deepen blues or brighten skin. The tool works on layers, has no Auto and is switched (decision 32). Its page is darktable's, in its default layout, under labels in photographers' words (decision 134). The words and the page are in [Status](#status) and [The page](#the-page).
+The Colour Equalizer is the tool `colour_equalizer`, version 1. It is darktable's color equalizer in the first pass (decision 2). The person uses it to change the hue, saturation and lightness of each range of hues on its own: turn greens towards yellow, deepen blues or brighten skin. The tool works on layers, has no Auto and is switched (decision 32). Its page is darktable's, in its default layout, under labels in photographers' words (decision 134). The words and the page are in [Status](#status) and [The page](#the-page).
 
 ### The page and its words
 
@@ -100,12 +100,12 @@ It is darktable's color equalizer in the first pass (decision 2): darktable's pa
 
 It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/colorequal.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where color equalizer is off until the user turns it on (decision 32). The tool owns all 32 of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Colour balance and before Primaries (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Complete workspace's Adjust, after Colour Balance and before Primaries (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_equalizer.rs`; [Results](#results) gives what they measured.
 - To come: Range shift's picker, which marks the picked hue on the graph; the show-mask quads ([To come](#to-come)).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). The Colour equalizer is off on a new photo, as darktable's color equalizer is, and renders nothing.
+**Switched** (decision 32; [README.md](README.md), rule 4). The Colour Equalizer is off on a new photo, as darktable's color equalizer is, and renders nothing.
 
 No value of its is an identity. At darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from. Without the filter the curves still ripple between their nodes, and the gamut mapping compresses saturations past 0.8 of the boundary (`docs/ports/colorequal.md`, Tool binding notes).
 
@@ -143,7 +143,7 @@ The track is painted as darktable paints it (`_init_sliders`, `_draw_sliders_sat
 | Saturation | Grey to the node's hue, at the sliders' brightness |
 | Lightness | Dark to light in the node's hue, at the graph's saturation, its brightness from 0.001 to 1 |
 
-The track is `Track::Node { channel, node, shift }` (`crates/tools/src/definition/widget.rs`), which follows the control `shift`, Range shift, as Colour balance's chroma follows its hue (`Track::Chroma`); `apertrust_tools::painted::stops` gives its colours, which the app lays over the row's range (`tool_panel::track`). The definition's check holds `shift` to a number in degrees. `a_colour_equalizer_node_s_track_is_darktable_s_and_follows_range_shift` (`painted.rs`) holds the colours to darktable's arithmetic at the green node with Range shift 0° and 12°.
+The track is `Track::Node { channel, node, shift }` (`crates/tools/src/definition/widget.rs`), which follows the control `shift`, Range shift, as Colour Balance's chroma follows its hue (`Track::Chroma`); `apertrust_tools::painted::stops` gives its colours, which the app lays over the row's range (`tool_panel::track`). The definition's check holds `shift` to a number in degrees. `a_colour_equalizer_node_s_track_is_darktable_s_and_follows_range_shift` (`painted.rs`) holds the colours to darktable's arithmetic at the green node with Range shift 0° and 12°.
 
 ### Controls
 

@@ -4,7 +4,7 @@
 
 Decision [0112](0112-the-live-render-in-bounded-submissions.md)'s A keeps the window at its rate while a slow render runs, but the photo still follows a drag at the render's own rate. Its B, a lower resolution while a slow drag lasts, left four things to design: the trigger and its budget, the scale, what the scopes and pickers read meanwhile, and how the drag settles.
 
-The slowest slider known is the Colour equalizer with its guided filter: 72 to 78 ms a render at Fit on the M4 and the Radeon 780M at 1424×1899 (#702). On the Sony 7R V's 61 MP raw at 2400×1600, its drag through the session at Fit takes 119 ms a step to the frame on the M4 at the median, 133 ms at the 95th percentile.
+The slowest slider known is the Colour Equalizer with its guided filter: 72 to 78 ms a render at Fit on the M4 and the Radeon 780M at 1424×1899 (#702). On the Sony 7R V's 61 MP raw at 2400×1600, its drag through the session at Fit takes 119 ms a step to the frame on the M4 at the median, 133 ms at the 95th percentile.
 
 How its cost falls with the scale decides what a lower scale can buy. The drag measured through the viewport pipe at five sizes, on the M4 (Metal), the 7R V, one release run each, 10 steps of `colorequal.sat_red` from 1 to 1.5:
 
@@ -62,7 +62,7 @@ stateDiagram-v2
 - **The steps,** `DRAG_SCALES`: 1/√2, 1/2, 1/(2√2) and 1/4 of the fitted scale, each half the pixels of the one before.
 - **The model:** a step at linear scale `f` costs `full + scaled × f²`: the passes at full resolution keep their cost, the rest scale with their pixels.
 - **The choice,** `drag_scale(cost) -> Option<f64>`, a pure function: the largest step whose predicted cost is within `DRAG_TARGET`, `CHUNK_BOUND`'s 12 ms, so a lowered step is about one chunk and leaves the window its frame; else 1/4.
-- **Only where it helps:** where even 1/4 would not halve the step, `full + scaled / 16 > (full + scaled) / 2`, the gesture stays at the fitted scale. Its cost is in passes at full resolution that no scale shortens, as a White balance drag's raw stage and demosaic, about 240 ms at 61 MP on the M4.
+- **Only where it helps:** where even 1/4 would not halve the step, `full + scaled / 16 > (full + scaled) / 2`, the gesture stays at the fitted scale. Its cost is in passes at full resolution that no scale shortens, as a White Balance drag's raw stage and demosaic, about 240 ms at 61 MP on the M4.
 - **The minimum, 1/4:** a 600×400 frame at 2400×1600, enlarged four times, still shows tone and colour for judging the edit, and the colour equalizer, the slowest drag known, gains nothing below about 0.35 (the table).
 - **The model under-predicts latency-bound passes**, the line passes above, which scale nearer the side. The target, below the budget, absorbs part of it; what is left is reported as the drag's remaining fixed cost, the colour equalizer's line passes and setup (#702). On the M4 the colour equalizer's 113 to 121 ms step predicts 1/4, which measures 26 ms of GPU time and about 35 ms to the frame.
 - **Held for the gesture:** chosen once, never changed while it lasts, so the photo's sharpness and place stay steady. A step of another gesture, with no release between, decides afresh.
@@ -117,9 +117,9 @@ stateDiagram-v2
 
 | Drag | | To the frame, median | 95th percentile | GPU, median | Scale | The release |
 | --- | --- | --- | --- | --- | --- | --- |
-| Colour equalizer, `preview --change colorequal.sat_red=1:1.5` | before | 121.4 to 187.5 ms | 124.0 to 211.3 ms | 122.4 to 188.4 ms | fitted | 10.4 to 13.8 ms |
+| Colour Equalizer, `preview --change colorequal.sat_red=1:1.5` | before | 121.4 to 187.5 ms | 124.0 to 211.3 ms | 122.4 to 188.4 ms | fitted | 10.4 to 13.8 ms |
 | | after | 22.1 to 31.0 ms | 30.8 to 35.2 ms | 17.3 to 21.1 ms | 1/4 | 137.3 to 153.4 ms |
-| Colour equalizer through the session, `preview --zoom 0.1 --change colorequal.white_level=0:1` | before | 160.3 to 186.9 ms | 195.9 to 208.6 ms | 158.7 to 177.4 ms | fitted | nothing rendered |
+| Colour Equalizer through the session, `preview --zoom 0.1 --change colorequal.white_level=0:1` | before | 160.3 to 186.9 ms | 195.9 to 208.6 ms | 158.7 to 177.4 ms | fitted | nothing rendered |
 | | after | 33.2 to 38.8 ms | 38.0 to 46.0 ms | 20.2 to 24.1 ms | 1/4 | 160.8 to 172.6 ms |
 | Exposure, `preview --change exposure.exposure=0.7:1.7` | before | 9.1 to 11.2 ms | 10.4 to 12.9 ms | 8.2 to 10.2 ms | fitted | 7.7 to 8.8 ms |
 | | after | 10.8 to 11.6 ms | 11.5 to 12.3 ms | 9.3 to 10.3 ms | fitted | 8.0 to 12.0 ms |
@@ -132,19 +132,19 @@ The colour equalizer's cost by the start's times, 118 to 145 ms, all at the view
 
 | Drag | | To the frame, median | 95th percentile | GPU, median | Scale | The release |
 | --- | --- | --- | --- | --- | --- | --- |
-| Colour equalizer, 7R V, `preview --change colorequal.sat_red=1:1.5` | before | 119.5 to 146.8 ms | 120.9 to 150.3 ms | 112.6 to 140.4 ms | fitted | 11.9 to 12.2 ms |
+| Colour Equalizer, 7R V, `preview --change colorequal.sat_red=1:1.5` | before | 119.5 to 146.8 ms | 120.9 to 150.3 ms | 112.6 to 140.4 ms | fitted | 11.9 to 12.2 ms |
 | | after | 22.5 to 25.3 ms | 27.1 to 28.4 ms | 13.5 to 14.5 ms | 1/4 | 138.6 to 139.8 ms |
-| Colour equalizer through the session, 7R V, `preview --zoom 0.1 --change colorequal.white_level=0:1` | before | 124.6 to 129.3 ms | 127.4 to 132.5 ms | 112.8 to 118.9 ms | fitted | nothing rendered |
+| Colour Equalizer through the session, 7R V, `preview --zoom 0.1 --change colorequal.white_level=0:1` | before | 124.6 to 129.3 ms | 127.4 to 132.5 ms | 112.8 to 118.9 ms | fitted | nothing rendered |
 | | after | 33.8 to 34.6 ms | 37.4 to 37.7 ms | 19.2 to 20.2 ms | 1/4 | 147.9 to 154.3 ms |
 | Exposure, 7R V, `preview --change exposure.exposure=0.7:1.7` | before | 9.1 to 9.2 ms | 9.2 to 9.6 ms | 8.2 to 8.3 ms | fitted | 9.1 ms |
 | | after | 9.1 to 9.5 ms | 9.2 to 9.8 ms | 8.2 to 8.4 ms | fitted | 9.1 to 9.2 ms |
-| Colour equalizer, `mire1.cr2` at 1424×1899, `preview --change colorequal.sat_red=1:1.5` | before | 55.2 to 55.8 ms | 57.4 to 57.9 ms | 49.2 to 50.0 ms | fitted | 7.1 to 7.2 ms |
+| Colour Equalizer, `mire1.cr2` at 1424×1899, `preview --change colorequal.sat_red=1:1.5` | before | 55.2 to 55.8 ms | 57.4 to 57.9 ms | 49.2 to 50.0 ms | fitted | 7.1 to 7.2 ms |
 | | after | 25.5 to 26.1 ms | 28.0 to 28.4 ms | 15.8 to 16.3 ms | 1/(2√2) | 68.3 to 69.2 ms |
-| Colour equalizer through the session, `mire1.cr2` at 1424×1899 | before | 59.7 to 60.7 ms | 61.2 to 62.7 ms | 49.8 to 50.5 ms | fitted | nothing rendered |
+| Colour Equalizer through the session, `mire1.cr2` at 1424×1899 | before | 59.7 to 60.7 ms | 61.2 to 62.7 ms | 49.8 to 50.5 ms | fitted | nothing rendered |
 | | after | 26.5 to 37.3 ms | 27.9 to 41.6 ms | 16.4 to 24.1 ms | 1/(2√2) | 72.8 to 85.6 ms |
-| Colour equalizer, `mire1.cr2` at 1899×1424, `preview --change colorequal.sat_red=1:1.5` | before | 84.0 to 85.1 ms | 86.0 to 88.5 ms | 77.8 to 78.7 ms | fitted | 8.5 to 9.4 ms |
+| Colour Equalizer, `mire1.cr2` at 1899×1424, `preview --change colorequal.sat_red=1:1.5` | before | 84.0 to 85.1 ms | 86.0 to 88.5 ms | 77.8 to 78.7 ms | fitted | 8.5 to 9.4 ms |
 | | after | 22.5 to 25.9 ms | 27.3 to 29.5 ms | 13.5 to 15.5 ms | 1/4 | 96.0 to 97.5 ms |
-| Colour equalizer through the session, `mire1.cr2` at 1899×1424 | before | 88.9 to 89.4 ms | 90.7 to 91.1 ms | 78.7 to 79.2 ms | fitted | nothing rendered |
+| Colour Equalizer through the session, `mire1.cr2` at 1899×1424 | before | 88.9 to 89.4 ms | 90.7 to 91.1 ms | 78.7 to 79.2 ms | fitted | nothing rendered |
 | | after | 33.7 to 37.8 ms | 39.6 to 41.2 ms | 19.3 to 23.5 ms | 1/4 | 119.4 to 122.8 ms |
 
 Every colour equalizer drag is lowered. The 7R V's cost by the start's times, 142 to 144 ms, predicts 8.9 to 9.0 ms at 1/4. `mire1.cr2`'s 81 to 82 ms at 1424×1899 gives 1/(2√2), predicting 10.1 to 10.2 ms. Under `preview --change` a lowered step is within the 16.7 ms budget on the GPU, 13.5 to 16.3 ms at the median.
@@ -229,7 +229,7 @@ The app sends a value at each display frame, so a value waits for the step befor
        - 0 + 40 ms, 1/2;
        - 0 + 20 ms, 1/√2;
        - 5 + 30 ms, 1/(2√2);
-       - White balance's 230 + 10 ms, the fitted scale;
+       - White Balance's 230 + 10 ms, the fitted scale;
        - a pass with no time, undecided;
      - `drag_cost` summing from the tool's first operation and splitting at the downscale, and `None` on a rebuilt pipeline.
 

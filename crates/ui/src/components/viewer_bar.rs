@@ -221,7 +221,7 @@ impl<'a> ViewerBar<'a> {
         self
     }
 
-    /// While a colour picker is on: its name ("Colour calibration · Illuminant") and how to
+    /// While a colour picker is on: its name ("Colour Calibration · Illuminant") and how to
     /// use it ("Click for a small area, or drag one. Drag a corner to resize. Right-click
     /// resets the area. Esc ends."), each translated (`docs/pickers.md`, On the photo).
     /// They follow the layer's buttons and the status, as Rendering… while a zoomed view

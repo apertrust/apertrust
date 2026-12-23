@@ -2,7 +2,7 @@
 
 ## Context
 
-The window and the engine share one wgpu device and its one queue ([0017](0017-threads-and-the-engines-session.md)), and a queue runs its work in order. A live frame is one submission ([0018](0018-one-submit-gate-for-the-engine-and-the-window.md)), so while a slow render runs the window's own frames wait behind it. egui-wgpu's `get_current_texture` blocks on the UI thread until the frames queued behind the render have run. The window, a slider's knob with it, moves at the render's rate. A Colour equalizer drag with its guided filter renders for 78 ms on the Radeon 780M, 72 ms on the M4 and 39 ms on the RTX 5060 at 1424×1899.
+The window and the engine share one wgpu device and its one queue ([0017](0017-threads-and-the-engines-session.md)), and a queue runs its work in order. A live frame is one submission ([0018](0018-one-submit-gate-for-the-engine-and-the-window.md)), so while a slow render runs the window's own frames wait behind it. egui-wgpu's `get_current_texture` blocks on the UI thread until the frames queued behind the render have run. The window, a slider's knob with it, moves at the render's rate. A Colour Equalizer drag with its guided filter renders for 78 ms on the Radeon 780M, 72 ms on the M4 and 39 ms on the RTX 5060 at 1424×1899.
 
 A second cause sits beside it: `Gated` holds the submit gate round every eframe callback, the acquire's wait for its surface image included, both behind queued GPU work and for vsync. So each submission of the engine's waits up to a display frame for the gate, longer during a resize, whose reconfigure holds the gate while the GPU finishes the work already submitted.
 

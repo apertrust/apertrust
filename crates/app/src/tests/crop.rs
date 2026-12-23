@@ -178,7 +178,7 @@ fn choose_aspect(harness: &mut Harness<'static, Bench>, option: &str) {
     harness.run();
 }
 
-/// The tool follows Rotate and perspective in the Complete workspace's Geometry tab, after
+/// The tool follows Rotate and Perspective in the Complete workspace's Geometry tab, after
 /// Scopes, which every tab pins, its page drawn there.
 #[test]
 fn crop_follows_rotate_and_perspective_in_the_geometry_tab() {

@@ -36,7 +36,7 @@
 //!   caller says ([`Equalizer::settle`]), which keeps them within ±2 EV as darktable's
 //!   `pixel_correction` does; without a settle each band is kept within ±2 EV itself. A
 //!   caller that holds the rule hands it over whole instead ([`Equalizer::raise`]), as the
-//!   app hands it the rule the Tone equalizer's scroll on the photo follows. The
+//!   app hands it the rule the Tone Equalizer's scroll on the photo follows. The
 //!   pointer leaving the graph ends the drag, as the release does. Under the pointer a ring
 //!   on the curve, of radius σ/√2, shows how far a drag reaches, and the node in reach of
 //!   it is drawn larger. A double-click resets every band, as the tooltip says.
@@ -173,7 +173,7 @@ pub struct Equalizer<'a> {
 }
 
 impl<'a> Equalizer<'a> {
-    /// `name` is the graph's full, translated name, unique in its tool ("Tone equalizer,
+    /// `name` is the graph's full, translated name, unique in its tool ("Tone Equalizer,
     /// curve"): what screen readers say, and its id. `bands` are their corrections in EV,
     /// the darkest first, each a node named by `names`, its band's full name.
     pub fn new(name: &'a str, bands: &'a [f32], names: &'a [&'a str]) -> Self {

@@ -37,7 +37,7 @@ use crate::{
 
 impl App {
     /// Has screen readers hear each warning line on (decision 27), once a photo, as its
-    /// live values arrive: White balance's doubled state, which has no dismiss button.
+    /// live values arrive: White Balance's doubled state, which has no dismiss button.
     pub(crate) fn say_warnings(&mut self, ctx: &egui::Context) {
         let PhotoState::Open(photo) = &self.mirror.photo else {
             return;

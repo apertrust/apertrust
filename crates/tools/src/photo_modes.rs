@@ -67,7 +67,7 @@ pub enum PhotoGesture {
 }
 
 /// How far one notch of a scroll on the photo moves, as the client's modifiers say (decision
-/// 139): each tool that takes the scroll gives each size its own step, the Tone equalizer's
+/// 139): each tool that takes the scroll gives each size its own step, the Tone Equalizer's
 /// darktable's 0.25, 1 and 0.1 EV. A client maps its own keys onto it, so no tool reads a
 /// platform's keys.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

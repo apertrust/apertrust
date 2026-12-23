@@ -259,7 +259,7 @@ impl Keeper {
         self.store.get(&engine::registry::ENGINE_LOWER_SLOW_DRAGS)
     }
 
-    /// The method Dynamic range starts on in a photo with no edit, as `engine.tone_mapper`
+    /// The method Dynamic Range starts on in a photo with no edit, as `engine.tone_mapper`
     /// gives it now, which the session takes as it starts and again each time it changes
     /// (decisions 33 and 142).
     pub fn tone_mapper(&self) -> apertrust_tools::processing::dynamic_range::Method {

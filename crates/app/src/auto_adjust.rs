@@ -156,7 +156,7 @@ pub fn settled(mut skipped: Vec<String>, tools: &[&'static dyn ProcessingTool]) 
 
 /// Whether `tool`'s auto adjust hands back what stops its `picker` in `state`, the
 /// reason the session reports the picker unavailable for (`ToolState::unavailable`): there
-/// that reason does not stop it (`ProcessingDefinition::hand_back`), as White balance's in
+/// that reason does not stop it (`ProcessingDefinition::hand_back`), as White Balance's in
 /// the handed-over state.
 pub fn hands_back(tool: &dyn ProcessingTool, state: &ToolState, picker: &str) -> bool {
     let why = (state.unavailable.iter()).find(|reported| reported.id == picker);

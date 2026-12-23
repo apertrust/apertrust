@@ -79,7 +79,7 @@ fn an_item_s_icon_is_its_image_and_its_list_stays_native() {
         vec![
             Item::new("grid", "Grid").icon(Icon::Grid).into(),
             Item::new("names", "Show names").checked(true).into(),
-            Item::new("white_balance", "White balance picker")
+            Item::new("white_balance", "White Balance picker")
                 .icon(Icon::PickWhiteBalance)
                 .into(),
         ],

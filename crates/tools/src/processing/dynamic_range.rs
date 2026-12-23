@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Dynamic range (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
+//! Dynamic Range (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
 //! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
 //! ([`METHOD`], a control of the tool alone): AgX, the method of an edit holding none,
 //! and Sigmoid ([`sigmoid`], decision 146), a new photo starting on the Default tone
@@ -361,7 +361,7 @@ impl Choice for Method {
 }
 
 impl Method {
-    /// What Dynamic range holds in a new edit on this method, so the edit records it and a
+    /// What Dynamic Range holds in a new edit on this method, so the edit records it and a
     /// later change of the setting changes no edit: nothing for AgX, the default, which an
     /// edit holding no method is; else the method.
     pub fn values(self) -> ToolValues {

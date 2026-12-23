@@ -21,7 +21,7 @@ use super::*;
 /// The cursors' well on the Toolbar (decision 104; `docs/cursors.md`): Select chosen at
 /// start; each cursor chosen from its face, its group's list and its key, which the
 /// well shows checked, a picker cursor as its picker turns on; Esc back to Select; K
-/// White balance's; A held panning over the picker and giving it the photo back on release.
+/// White Balance's; A held panning over the picker and giving it the photo back on release.
 #[test]
 fn the_cursors_are_chosen_from_the_well_and_their_keys() {
     let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
@@ -50,11 +50,11 @@ fn the_cursors_are_chosen_from_the_well_and_their_keys() {
         harness.run();
         assert_eq!(chosen(&harness), exposure, "{os:?}");
         assert!(checked(&harness, "Exposure"));
-        // Its key chooses White balance's, which the face shows from now on.
+        // Its key chooses White Balance's, which the face shows from now on.
         harness.key_press(Key::K);
         harness.run();
         assert_eq!(chosen(&harness), SPOT, "{os:?}");
-        assert!(checked(&harness, "White balance, K"));
+        assert!(checked(&harness, "White Balance, K"));
         assert_eq!(
             harness
                 .state()
@@ -121,13 +121,13 @@ fn with_no_cursors_listed_every_cursor_s_key_still_chooses_it() {
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
 }
 
-/// The Tone equalizer's View `zones` on, so that Esc choosing Select shows as the view it
+/// The Tone Equalizer's View `zones` on, so that Esc choosing Select shows as the view it
 /// turns off (decision 107): Select is the one cursor Esc chooses, chosen already while no
 /// photo mode is on. What the app sent so far looked at.
 fn zones_on(harness: &mut Harness<'_, Bench>) {
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values.tools.iter().position(|t| t.tool == "tone_equalizer");
-    values.tools[at.expect("the Tone equalizer among the tools")].view = Some("zones");
+    values.tools[at.expect("the Tone Equalizer among the tools")].view = Some("zones");
     harness.state().queue(Event::Values(values));
     harness.run();
     harness.state_mut().forget_sent();
@@ -212,7 +212,7 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
 }
 
 /// The well follows the picker on whichever door turned it on (decision 104;
-/// `docs/cursors.md`, A cursor): White balance's cursor chosen while its picker is on,
+/// `docs/cursors.md`, A cursor): White Balance's cursor chosen while its picker is on,
 /// said politely; Select in the same frame as it turns off, its button pressed again or
 /// its face; the reason said where the person did not ask; Pan chosen in the well
 /// ending it and staying; neither its tool's section opened nor scrolled to.
@@ -230,8 +230,8 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     let sections = harness.state().shell.workspace.sections.clone();
     spot_on(&mut harness);
     assert_eq!(chosen(&harness), SPOT);
-    assert!(checked(&harness, "White balance, K"));
-    assert_eq!(turned(&harness), "White balance on");
+    assert!(checked(&harness, "White Balance, K"));
+    assert_eq!(turned(&harness), "White Balance on");
     assert_eq!(harness.state().shell.workspace.reveal, None);
     assert_eq!(harness.state().shell.workspace.sections, sections);
     // Its button pressed again: `Off`, which says nothing more.
@@ -250,7 +250,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     // Its face pressed again.
     spot_on(&mut harness);
     offs(&mut harness);
-    (harness.get_by_role_and_label(Role::RadioButton, "White balance, K")).click();
+    (harness.get_by_role_and_label(Role::RadioButton, "White Balance, K")).click();
     harness.run();
     assert_eq!(offs(&mut harness), 1);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
@@ -261,7 +261,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     harness.state_mut().mirror.photo_modes.apply(300, None);
     harness.run();
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
-    assert_eq!(turned(&harness), "White balance off: history changed");
+    assert_eq!(turned(&harness), "White Balance off: history changed");
     // Select chosen in the well ends it.
     spot_on(&mut harness);
     offs(&mut harness);
@@ -276,7 +276,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
 }
 
 /// The well follows the `PhotoMode` fact for what is on, whatever door turned it on, a
-/// script's `On` among them (decision 124): White balance's picker told on chooses its
+/// script's `On` among them (decision 124): White Balance's picker told on chooses its
 /// cursor, said politely, and told off gives Select back.
 #[test]
 fn the_well_follows_the_photo_mode_fact() {
@@ -296,7 +296,7 @@ fn the_well_follows_the_photo_mode_fact() {
     harness.run();
     assert_eq!(chosen(&harness), SPOT);
     let turned = harness.state().shell.cursors.mode.turned().to_owned();
-    assert_eq!(turned, "White balance on");
+    assert_eq!(turned, "White Balance on");
     let on = None;
     harness.state().queue(Event::PhotoMode { through, on });
     harness.run();
@@ -304,7 +304,7 @@ fn the_well_follows_the_photo_mode_fact() {
     assert!(harness.state().commands().is_empty());
 }
 
-/// Colour balance's pickers in the well (decision 104; `docs/cursors.md`, A cursor):
+/// Colour Balance's pickers in the well (decision 104; `docs/cursors.md`, A cursor):
 /// a hue picker turned on by its quad makes the well show that picker's cursor, named
 /// for it; the white point's and the contrast pivot's, advanced pickers with no cursor, leaves the well as it was,
 /// Select or the cursor the person chose.
@@ -338,7 +338,7 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_the_white_point_s
         id: "mid_tones_hue",
     };
     assert_eq!(chosen(&harness), mid_tones);
-    assert!(checked(&harness, "Colour balance · Mid-tones hue"));
+    assert!(checked(&harness, "Colour Balance · Mid-tones hue"));
     on(&mut harness, None);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     // The white point's picker: Select stays.
@@ -432,7 +432,7 @@ fn a_picker_cursor_that_cannot_act_is_never_chosen() {
     );
     assert_eq!(harness.state().mirror.pickers.active(), None);
     assert!(harness.state().commands().is_empty());
-    let face = harness.get_by_role_and_label(Role::RadioButton, "White balance, K");
+    let face = harness.get_by_role_and_label(Role::RadioButton, "White Balance, K");
     assert!(face.accesskit_node().is_disabled());
     assert_eq!(
         face.accesskit_node().description().as_deref(),
@@ -455,7 +455,7 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
         settings: harness.state().shell.tool_settings.of("white_balance"),
         channel: None,
     };
-    let face = "White balance, K";
+    let face = "White Balance, K";
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
     // Its key.
@@ -483,7 +483,7 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
     harness.run();
     assert_eq!(picker_commands(&mut harness), [on(&harness)]);
     assert_eq!(chosen(&harness), SPOT);
-    // Pick's list: Exposure's, whose `On` turns White balance's off in the session.
+    // Pick's list: Exposure's, whose `On` turns White Balance's off in the session.
     harness
         .get_by_role_and_label(Role::Button, "Pick cursors")
         .click();
@@ -502,13 +502,13 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
         "{sent:?}"
     );
     assert_eq!(chosen(&harness).id, "exposure");
-    // Then White balance's from the list.
+    // Then White Balance's from the list.
     harness
         .get_by_role_and_label(Role::Button, "Pick cursors")
         .click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::MenuItemCheckBox, "White balance")
+        .get_by_role_and_label(Role::MenuItemCheckBox, "White Balance")
         .click();
     harness.run();
     assert_eq!(picker_commands(&mut harness), [on(&harness)]);
@@ -565,10 +565,10 @@ fn exposure_s_reference_cursor_turns_its_picker_on() {
 fn each_face_says_its_key_and_what_it_does() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
-    let face = harness.get_by_role_and_label(Role::RadioButton, "White balance, K");
+    let face = harness.get_by_role_and_label(Role::RadioButton, "White Balance, K");
     assert_eq!(
         face.accesskit_node().description().as_deref(),
-        Some("White balance · K — Click a neutral area, or drag one")
+        Some("White Balance · K — Click a neutral area, or drag one")
     );
     harness
         .get_by_role_and_label(Role::Button, "Pick cursors")

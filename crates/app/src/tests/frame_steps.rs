@@ -45,7 +45,7 @@ fn the_picker_on_is_followed_before_the_drain_and_again_after_it() {
     harness.step();
     let mode = &harness.state().shell.cursors.mode;
     assert_eq!(mode.chosen(), cursors::Cursor::SELECT);
-    assert_eq!(mode.turned(), "White balance off");
+    assert_eq!(mode.turned(), "White Balance off");
 }
 
 /// Rule 2: a job a task window started, its `Added` reported in the same frame, is noted
@@ -315,7 +315,7 @@ fn the_dialog_is_asked_at_the_frame_s_end() {
 }
 
 /// The keys' owner for the next Escape noted last, after the frame's actions: Find Tool…
-/// opened by its keys over White balance's picker on takes the next Escape, which closes
+/// opened by its keys over White Balance's picker on takes the next Escape, which closes
 /// its search and leaves the picker on.
 #[test]
 fn the_keys_owner_for_the_next_escape_is_noted_last() {

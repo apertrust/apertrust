@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Dynamic range's Sigmoid method through the app's frame (decisions 142 and 146,
+//! Dynamic Range's Sigmoid method through the app's frame (decisions 142 and 146,
 //! `docs/tools/sigmoid.md`): its segment on the Method row chooses it, one change of
 //! `method`, and the page shows its Tones and Colours alone, the tab selected kept across
 //! a switch; AgX's values wait for a switch back; Keep colour leaves Bright colours alone
@@ -29,7 +29,7 @@ const DYNAMIC_RANGE: &str = "dynamic_range";
 const SIGMOID: u32 = 0;
 const AGX: u32 = 1;
 
-/// Dynamic range shown with `method` at `method` and its other values as `edit` leaves
+/// Dynamic Range shown with `method` at `method` and its other values as `edit` leaves
 /// them.
 fn on_method(method: u32, edit: impl FnOnce(&mut Values)) -> Harness<'static, Bench> {
     revealed(DYNAMIC_RANGE, |values| {
@@ -48,7 +48,7 @@ fn drawn(harness: &Harness<'_, Bench>, role: Role, label: &str) -> bool {
     harness.query_by_role_and_label(role, label).is_some()
 }
 
-/// Dynamic range's control changes the app sent, each with its value.
+/// Dynamic Range's control changes the app sent, each with its value.
 fn sent(harness: &mut Harness<'_, Bench>) -> Vec<(String, ControlValue)> {
     (harness.state_mut().take_commands().into_iter())
         .filter_map(|command| match command {
@@ -167,7 +167,7 @@ fn a_reset_keeps_showing_sigmoid_s_page() {
     });
     harness.state_mut().forget_sent();
     harness
-        .get_by_role_and_label(Role::Button, "Reset Dynamic range")
+        .get_by_role_and_label(Role::Button, "Reset Dynamic Range")
         .click();
     harness.run();
     harness.run();
@@ -220,7 +220,7 @@ fn keep_colour_leaves_bright_colours_alone_on_colours() {
     assert!(drawn(&keep, Role::Button, "Output"));
 }
 
-/// darktable's Sigmoid presets are listed under the Sigmoid heading of Dynamic range's
+/// darktable's Sigmoid presets are listed under the Sigmoid heading of Dynamic Range's
 /// pull-down. One chosen with AgX on and its White point moved is one step setting the
 /// whole tool: `method` at Sigmoid, every Sigmoid control at the preset's value, and
 /// AgX's White point kept, so a switch back to AgX finds it where it was (decision 142).
@@ -241,7 +241,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
         .expect("a folder");
     harness.state_mut().shell.presets = crate::presets::Presets::new(Some(folders));
     harness.run();
-    (harness.get_by_role_and_label(Role::Button, "Dynamic range presets")).click();
+    (harness.get_by_role_and_label(Role::Button, "Dynamic Range presets")).click();
     harness.run();
     assert!(drawn(&harness, Role::Heading, "Sigmoid"));
     (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Sigmoid, Smooth")).click();
@@ -288,7 +288,7 @@ fn a_sigmoid_preset_applies_from_the_pull_down_keeping_agx_s_values() {
 }
 
 /// What screen readers call the strip.
-const STRIP: &str = "Dynamic range, graph of the tone curve";
+const STRIP: &str = "Dynamic Range, graph of the tone curve";
 
 /// The strip is the page's first row, above Contrast, with Keep colour too; it draws the
 /// curve of the values shown, another with Contrast or Output white moved, and the same

@@ -1,4 +1,4 @@
-# Cube++: the subset White balance's light estimate is measured on
+# Cube++: the subset White Balance's light estimate is measured on
 
 [Cube++](https://github.com/Visillect/CubePlusPlus) (Ershov et al., "The Cube++ Illumination Estimation Dataset", IEEE Access 8, 2020), [Zenodo record 4153431](https://zenodo.org/records/4153431), is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its raws are Canon EOS 550D and 600D CR2s, three bodies of one sensor, each with a SpyderCube in the photo's bottom-right corner and the light its grey faces measured in `gt.csv`, in camera RGB, `r + g + b = 1`.
 

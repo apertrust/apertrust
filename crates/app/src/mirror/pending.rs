@@ -150,7 +150,7 @@ impl Pending {
             }
             Pending::Cancelled { ref before, .. } => state.clone_from(before),
             Pending::ResetTool { .. } => {
-                // A control the reset keeps keeps its value, as Dynamic range's method.
+                // A control the reset keeps keeps its value, as Dynamic Range's method.
                 for shown in &mut state.controls {
                     if !tool.reset_keeps().contains(&shown.control) {
                         shown.value = shown.default.clone();

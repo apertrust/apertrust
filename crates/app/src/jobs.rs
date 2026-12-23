@@ -593,7 +593,7 @@ pub(crate) fn job_message(message: &Message, words: &Translator) -> JobMessage {
 
 /// A session notice's words (`Event::Notice`): its message in `words`, but for the one an
 /// auto adjust tells of a tool it left as it was (decision 143), whose `tool` and `why` are
-/// ids the client words first, the tool's title and the reason: "Colour calibration was not
+/// ids the client words first, the tool's title and the reason: "Colour Calibration was not
 /// adjusted. No light measured: …". A pseudo-locale's brackets and length come once, from
 /// the sentence.
 pub(crate) fn notice_words(message: &Message, words: &Translator) -> String {

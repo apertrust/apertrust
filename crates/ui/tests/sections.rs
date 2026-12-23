@@ -992,7 +992,7 @@ fn tab_rects<State>(
     (tabs, harness.get_by_role(Role::TabList).rect())
 }
 
-/// Colour calibration's two tabs in `locale`, Adaptation first.
+/// Colour Calibration's two tabs in `locale`, Adaptation first.
 fn calibration_tabs(locale: Locale) -> Vec<String> {
     let words = apertrust_ui::Translator::new(locale);
     ["adaptation", "mixer"]
@@ -1020,7 +1020,7 @@ fn crowded_tabs(locale: Locale) -> Vec<String> {
     }
 }
 
-/// Colour calibration's two tabs, Adaptation and Mixer, are whole with their padding at the
+/// Colour Calibration's two tabs, Adaptation and Mixer, are whole with their padding at the
 /// Tools panel's narrowest, 240 points, in every language.
 #[test]
 fn colour_calibration_s_two_tabs_fit_whole_at_the_narrowest_tools_panel() {
@@ -1890,7 +1890,7 @@ fn tab_names_that_fit_keep_the_theme_s_size() {
     }
 }
 
-/// The longest Ukrainian tool title, Highlight reconstruction's, in a section at the Tools
+/// The longest Ukrainian tool title, Highlight Reconstruction's, in a section at the Tools
 /// panel's narrowest, 240 points, with every button a header has: cut at its end before the
 /// buttons, and whole in its tooltip and to screen readers.
 #[test]

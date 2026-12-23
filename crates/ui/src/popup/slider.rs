@@ -146,7 +146,7 @@ fn line_through(geometry: &Geometry, opened: f32, grid: f32, scale: f32, height:
 /// curve's step each, never less than the last decimal shown (darktable's `min_visible`, so
 /// a tenth of a step still moves), on the log curve rounded to the decimals, held to the
 /// span shown, as the row's own keys do, but for a row with a reciprocal step.
-// shortcut: `Spec` carries no reciprocal step, so such a row (White balance's Temperature) steps
+// shortcut: `Spec` carries no reciprocal step, so such a row (White Balance's Temperature) steps
 // linearly here, unlike the row's own keys; upgrade when `Spec` gains the step.
 pub fn stepped(spec: &Spec, value: f64, steps: f64) -> f64 {
     let resolution = 10f64.powi(-(spec.decimals as i32));

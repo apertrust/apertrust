@@ -85,7 +85,7 @@ impl App {
 }
 
 /// The checkerboard a view lays the photo over where what it shows does not reach, as
-/// Colour balance's Show eyes do (decision 138): the theme's two colours and its squares'
+/// Colour Balance's Show eyes do (decision 138): the theme's two colours and its squares'
 /// side in points made the screen's pixels, as darktable's `DT_PIXEL_APPLY_DPI` makes its
 /// setting's, fixed with no settings (decision 107, rule 10).
 pub fn checkerboard(ctx: &egui::Context) -> Checkerboard {

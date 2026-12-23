@@ -99,7 +99,7 @@ fn a_plain_group_inside_an_options_group_is_allowed() {
 
 #[test]
 fn a_plain_group_inside_a_collapsible_one_is_allowed() {
-    // As Colour calibration's Target in its area colour mapping.
+    // As Colour Calibration's Target in its area colour mapping.
     let plain = group("target", GroupKind::Plain, CONTRAST);
     let outer = group(
         "mapping",

@@ -132,7 +132,7 @@ fn a_tool_s_section_at_the_largest_font_size() {
     harness.snapshot("font-size-200-tool-section");
 }
 
-/// Colour calibration's section in Touch mode, 360 points wide as on a tablet, its type at
+/// Colour Calibration's section in Touch mode, 360 points wide as on a tablet, its type at
 /// 200%, photographed with its Method and Light rows: its two tabs, Adaptation and Mixer,
 /// whole with their padding.
 #[test]

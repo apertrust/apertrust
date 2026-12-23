@@ -864,7 +864,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     println!("A9: Subject brightness's grey within {off:.1e} of its output before");
 }
 
-/// A13: Dynamic range's auto adjust (decision 143) is `AutoAdjust::Pick` of Fit to photo's
+/// A13: Dynamic Range's auto adjust (decision 143) is `AutoAdjust::Pick` of Fit to photo's
 /// picker, which writes White point, Black point and the subject kept within them, and
 /// excludes no tool's. It is ready with AgX the method, at the defaults and with every
 /// control moved, and not ready with any other method, the reason the message of its
