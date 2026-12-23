@@ -72,7 +72,7 @@ const FAILED_ENTRIES: usize = 16;
 /// set), however it is spelled, with `.` or `..` parts among them. Any other drive's root
 /// or volume, a card's or a backup disk's, is a tree as any folder is.
 pub fn tree_root(pattern: &str, places: &Places) -> Option<PathBuf> {
-    let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+    let system_drive = crate::volumes::system_drive();
     tree_root_as(pattern, places, cfg!(windows), &system_drive)
 }
 

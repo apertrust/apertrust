@@ -20,8 +20,9 @@
 //!
 //! The mounts come from `sysinfo`'s disk part ([`mounts`]); what is told of them is pure
 //! and tested on every system against the mounts each system reports ([`shown`], [`name`],
-//! [`volume_for`]): the system's own volumes, the boot volume's system parts, recovery,
-//! snapshots and virtual file systems, are left out. A card is the card rule's
+//! [`volume_for`]): the system's own volumes, the boot volume and its system parts,
+//! recovery, snapshots and virtual file systems, are left out. The boot volume's folders
+//! are Pictures and Home in Import's Places. A card is the card rule's
 //! ([`crate::import::source::card_at`]); which cards came in or went between two reads is
 //! [`card_changes`]'s, pure too. Nothing is written on any volume.
 //!
@@ -115,6 +116,20 @@ impl System {
     } else {
         System::Linux
     };
+
+    /// The mount point of the volume the system starts from, never a drive Import lists:
+    /// `/` on macOS and Linux, and on Windows the top of its [`system_drive`].
+    pub fn boot(self) -> PathBuf {
+        match self {
+            System::MacOs | System::Linux => PathBuf::from("/"),
+            System::Windows => PathBuf::from(format!("{}\\", system_drive())),
+        }
+    }
+}
+
+/// The drive that holds Windows, `%SystemDrive%`, `C:` where it is not set.
+pub fn system_drive() -> String {
+    std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned())
 }
 
 /// File systems that hold no one's files: the kernel's own, memory, snapshots and the
@@ -168,29 +183,36 @@ const LINUX_SYSTEM: &[&str] = &[
     "usr", "var",
 ];
 
-/// Whether a person would import from `mount` on `system`: not a virtual file system,
-/// and on macOS the boot volume or one under `/Volumes`, a Time Machine snapshot left
-/// out; on Linux the root or one outside the system's own folders, removable media under
-/// `/run/media` and `/media` among them; on Windows a drive or a volume mounted in a
-/// folder.
-pub fn shown(mount: &Mount, system: System) -> bool {
+/// Whether a person would import from `mount` on `system`, whose boot volume is mounted
+/// at `boot` ([`System::boot`]): not a virtual file system nor the boot volume, and on
+/// macOS one under `/Volumes`, a Time Machine snapshot left out; on Linux one outside the
+/// system's own folders, removable media under `/run/media` and `/media` among them; on
+/// Windows a drive or a volume mounted in a folder.
+pub fn shown(mount: &Mount, system: System, boot: &Path) -> bool {
     if VIRTUAL.contains(&mount.file_system.as_str()) {
         return false;
     }
     let point = &mount.mount_point;
+    let is_boot = match system {
+        // A drive's letter is either case.
+        System::Windows => point.as_os_str().eq_ignore_ascii_case(boot),
+        System::MacOs | System::Linux => point == boot,
+    };
+    if is_boot {
+        return false;
+    }
     match system {
         System::MacOs => {
-            let in_volumes = point.parent() == Some(Path::new("/Volumes"))
+            point.parent() == Some(Path::new("/Volumes"))
                 && !(point.file_name()).is_some_and(|name| {
                     name.to_string_lossy().starts_with("com.apple.")
                         || name.to_string_lossy().starts_with(".timemachine")
-                });
-            point == Path::new("/") || in_volumes
+                })
         }
         System::Linux => {
             let mut parts = point.components().skip(1).map(Component::as_os_str);
             match parts.next() {
-                None => point == Path::new("/"),
+                None => false,
                 Some(top) if top == OsStr::new("run") => {
                     parts.next() == Some(OsStr::new("media")) && parts.next().is_some()
                 }
@@ -437,7 +459,10 @@ pub fn volumes(mounts: &[Mount], system: System) -> Vec<Volume> {
 
 /// [`volumes`], waiting `wait` for the network mounts.
 fn volumes_waiting(mounts: &[Mount], system: System, wait: Duration) -> Vec<Volume> {
-    let shown: Vec<&Mount> = mounts.iter().filter(|mount| shown(mount, system)).collect();
+    let boot = system.boot();
+    let shown: Vec<&Mount> = (mounts.iter())
+        .filter(|mount| shown(mount, system, &boot))
+        .collect();
     let local: Vec<Option<Volume>> = (shown.iter())
         .map(|mount| {
             if is_network(mount) {
