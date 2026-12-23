@@ -25,6 +25,25 @@ use std::io;
 use std::os::macos::fs::MetadataExt as _;
 
 pub(crate) use super::unix::*;
+#[cfg(any(feature = "fs", test))]
+use crate::fs::MountFacts;
+use crate::settings::Platform;
+
+/// macOS.
+pub(crate) const PLATFORM: Platform = Platform::Mac;
+
+/// None: the system's list of disks holds every mount.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn mount_table() -> Option<io::Result<String>> {
+    None
+}
+
+/// Nothing: the system's list of disks has asked every mount it gives.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
+    let _ = point;
+    MountFacts::default()
+}
 
 /// The extensions of the Mac's packages, folders Finder shows as one file.
 pub(crate) const PACKAGE_EXTENSIONS: &[&str] =

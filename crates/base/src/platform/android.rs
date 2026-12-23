@@ -15,6 +15,29 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Android's part of the base's platform module: what it shares with Linux
-//! (`linux_kernel.rs`), since Android's kernel is Linux's, and nothing of its own yet.
+//! (`linux_kernel.rs`), since Android's kernel is Linux's, its name, and its mounts, whose
+//! table is not read.
+
+#[cfg(any(feature = "fs", test))]
+use std::io;
 
 pub(crate) use super::linux_kernel::*;
+#[cfg(any(feature = "fs", test))]
+use crate::fs::MountFacts;
+use crate::settings::Platform;
+
+/// Android.
+pub(crate) const PLATFORM: Platform = Platform::Android;
+
+/// None: the volumes the system lists are taken as they are.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn mount_table() -> Option<io::Result<String>> {
+    None
+}
+
+/// Nothing: no mount is read from a table to ask.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
+    let _ = point;
+    MountFacts::default()
+}

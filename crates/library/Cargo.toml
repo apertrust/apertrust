@@ -19,7 +19,8 @@ testing = ["dep:sha2"]
 # thumbnail; no GPU or engine (decision 54).
 apertrust-raw.workspace = true
 # Its `fs` part: removes the temporaries of writes that never ended from a folder it lists
-# (decision 53); its `variables`, darktable's variables and `Places`, which Import's
+# (decision 53), and reads and asks the network mounts Linux's list of disks leaves out
+# (decision 85); its `variables`, darktable's variables and `Places`, which Import's
 # folder patterns expand (decision 85); and its settings part, for the types of Import's
 # generated statics and the store a client reads them from (decision 43); and its
 # `download`, the downloader the sample photos come through (decision 129).
@@ -52,11 +53,6 @@ sha2 = { workspace = true, optional = true }
 # The system's machine id, which the machine id hashes with the user (decision 47);
 # Android, which it does not cover, gives a command-line program none.
 machine-uid.workspace = true
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# A network mount's free space (`statvfs`), which `sysinfo` asks of a local mount alone
-# (decision 85); the call is safe, so the library keeps no `unsafe`.
-rustix.workspace = true
 
 [build-dependencies]
 # The settings generator, which writes Import's settings' statics from the schema.

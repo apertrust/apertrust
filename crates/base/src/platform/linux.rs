@@ -15,6 +15,38 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Linux's part of the base's platform module: what it shares with Android
-//! (`linux_kernel.rs`), and nothing of its own yet.
+//! (`linux_kernel.rs`), its name, and the network mounts of its mount table, asked with
+//! `statvfs`.
+
+#[cfg(any(feature = "fs", test))]
+use std::fs;
+#[cfg(any(feature = "fs", test))]
+use std::io;
 
 pub(crate) use super::linux_kernel::*;
+#[cfg(any(feature = "fs", test))]
+use crate::fs::{MountFacts, Space};
+use crate::settings::Platform;
+
+/// Linux.
+pub(crate) const PLATFORM: Platform = Platform::Linux;
+
+/// `/proc/self/mountinfo`, read: the network mounts `sysinfo`'s list leaves out.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn mount_table() -> Option<io::Result<String>> {
+    Some(fs::read_to_string("/proc/self/mountinfo"))
+}
+
+/// `statvfs` of `point`, its fragment size times its blocks and its blocks free to anyone,
+/// and its device, each where it can be read.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
+    let space = rustix::fs::statvfs(point).ok().map(|stat| Space {
+        total: stat.f_frsize.saturating_mul(stat.f_blocks),
+        available: stat.f_frsize.saturating_mul(stat.f_bavail),
+    });
+    MountFacts {
+        space,
+        device: device(point),
+    }
+}

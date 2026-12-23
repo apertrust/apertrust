@@ -29,7 +29,24 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[cfg(any(feature = "fs", test))]
-use crate::fs::Retry;
+use crate::fs::{MountFacts, Retry};
+use crate::settings::Platform;
+
+/// Windows.
+pub(crate) const PLATFORM: Platform = Platform::Windows;
+
+/// None: the system's list of disks holds every mount.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn mount_table() -> Option<io::Result<String>> {
+    None
+}
+
+/// Nothing: the system's list of disks has asked every mount it gives.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
+    let _ = point;
+    MountFacts::default()
+}
 
 /// Always: a folder's read-only attribute means something else on Windows, so it is not
 /// asked.

@@ -66,6 +66,8 @@ pub use home::home_dir;
 pub use temporary::{STALE_AFTER, create, is_temporary_name, remove_if_stale};
 #[cfg(any(feature = "fs", test))]
 pub use uncached::{read_uncached, sync, uncache_writes};
+#[cfg(any(feature = "fs", test))]
+pub use volumes::{MountFacts, Space, ask_mount, mount_table};
 pub use volumes::{device, entry_device, mount_point};
 #[cfg(any(feature = "fs", test))]
 pub use write::{Retry, Written, persist_noclobber, persist_retrying, write, write_if};
