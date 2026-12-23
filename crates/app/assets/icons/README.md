@@ -62,7 +62,7 @@ Every file below is rendered from the SVGs by `tools/build-icons.sh` (the app's 
 
 ## In the app
 
-- **The window's icon** is compiled into the binary (`src/window.rs`):
+- **The window's icon** is compiled into the binary (`src/platform/`, `icon_png` in each platform's file):
   - on a Mac, the macOS iconset's 512 px plate, which eframe makes the Dock icon of an unbundled run;
   - on Windows, the Windows icon at 256 px;
   - elsewhere, the Linux icon at 256 px;

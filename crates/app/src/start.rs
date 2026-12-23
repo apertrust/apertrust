@@ -472,14 +472,14 @@ fn end_strip(ui: &mut egui::Ui, strip: Rect, close: bool, asked: &mut Vec<Asked>
             .max_rect(strip)
             .layout(Layout::right_to_left(Align::Center)),
     );
-    end.add_space(crate::window::CAPTION_STYLE.end_margin());
+    end.add_space(crate::platform::CAPTION_STYLE.end_margin());
     let name = tr(&ctx, "window-close");
     let button = caption_button(
         &mut end,
         Icon::Close,
         &name,
         true,
-        crate::window::CAPTION_STYLE,
+        crate::platform::CAPTION_STYLE,
         &t,
     );
     if button.clicked() {

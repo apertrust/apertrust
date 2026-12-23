@@ -886,13 +886,17 @@ fn apertrust_nightly_packages_take_its_own_icons() {
 
     let build = read("crates/app/build.rs");
     assert!(build.contains(r#""assets/icons/apertrust-nightly.ico""#));
-    let window = read("crates/app/src/window.rs");
-    for png in [
-        "macos/AppIcon-Nightly.iconset/icon_512x512.png",
-        "windows/apertrust-nightly-256.png",
-        "linux/hicolor/256x256/apps/org.apertrust.Apertrust.Nightly.png",
+    // Each platform's file names its own icon (`platform::icon_png`).
+    for (file, png) in [
+        ("macos", "macos/AppIcon-Nightly.iconset/icon_512x512.png"),
+        ("windows", "windows/apertrust-nightly-256.png"),
+        (
+            "linux",
+            "linux/hicolor/256x256/apps/org.apertrust.Apertrust.Nightly.png",
+        ),
     ] {
-        assert!(window.contains(png), "{png}");
+        let platform = read(&format!("crates/app/src/platform/{file}.rs"));
+        assert!(platform.contains(png), "{png}");
         exists(&format!("crates/app/assets/icons/png/{png}"));
     }
     exists("crates/app/assets/icons/android-nightly/mipmap-xxxhdpi/ic_launcher_foreground.png");

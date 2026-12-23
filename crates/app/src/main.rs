@@ -178,6 +178,9 @@ use mirror::{Mirror, PhotoState};
 use opening::{Remembered, Reopening, answered, dropped_opens, reopen};
 use parts::Parts;
 use platform::Platform;
+use platform::{
+    CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, frame_shadow, linux_desktop,
+};
 use recents::Recents;
 use session_link::SessionLink;
 use settings::{Keeper, Settings};
@@ -186,9 +189,9 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use view_sync::ViewSync;
 use window::{
-    CAPTION_BUTTONS, CAPTION_STYLE, CaptionPointer, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin,
-    frame_shadow, linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
-    release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal,
+    CaptionPointer, TitleBar, WindowMin, place, present_mode, raises_under_modal,
+    reaches_under_modal, release_after_drag, reshape, resize_hover, resize_press, start_placement,
+    under_modal,
 };
 
 /// What the banner and `--version` list the app as built with.

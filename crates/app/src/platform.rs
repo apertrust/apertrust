@@ -24,6 +24,13 @@
 //! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
 //! tag, the window's buttons and shadow, the surface, the start window's reshape) does
 //! nothing without a window, as the tests' frame has none.
+//!
+//! Code for one platform lives here only (decision 164): `macos.rs`, `windows.rs`,
+//! `linux.rs` and `android.rs`, each giving the same constants and functions, and
+//! `unix.rs` and `drawn_menus.rs` for what several share. This file holds the only cfg
+//! lines, choosing the file, and re-exports what the chosen one gives, so a caller has
+//! none. [`dialog_host`] holds the dialog host's choices per platform, which every
+//! platform's tests run.
 
 use std::path::PathBuf;
 
@@ -36,9 +43,30 @@ use crate::pointers::Sharp;
 use crate::window::{System, TitleBar, run_title_bar, screen};
 use crate::{dialogs, reveal};
 
-pub(crate) mod dialog_host;
+#[cfg(target_os = "android")]
+mod android;
+mod drawn_menus;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
-pub(crate) mod macos;
+mod macos;
+#[cfg(unix)]
+mod unix;
+#[cfg(target_os = "windows")]
+mod windows;
+
+#[cfg(target_os = "android")]
+use android as native;
+#[cfg(target_os = "linux")]
+use linux as native;
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(target_os = "windows")]
+use windows as native;
+
+pub(crate) mod dialog_host;
+
+pub(crate) use native::*;
 
 /// What the app's frame asks of its platform.
 pub(crate) trait Platform {
@@ -170,10 +198,10 @@ impl Platform for Desktop {
         apertrust_display::reduce_motion
     }
 
-    /// Through `xdg-open` on Linux and the BSDs ([`url_command`]), elsewhere through egui's
+    /// Through `xdg-open` on Linux ([`url_command`]), elsewhere through egui's
     /// `open_url`, which eframe hands to the system's browser at the end of the frame.
     fn open_url(&mut self, url: &str, ctx: &egui::Context) {
-        if let Some((program, args)) = url_command(url) {
+        if let Some((program, args)) = native::url_command(url) {
             match reveal::start(program, args) {
                 Ok(()) => return,
                 // No `xdg-open` to start: egui's way may still find a browser.
@@ -202,51 +230,6 @@ impl Platform for Desktop {
     }
 
     fn sharp_pointer(&mut self, frame: &eframe::Frame, sharp: &Sharp) {
-        #[cfg(target_os = "macos")]
-        {
-            use apertrust_display::pointer::{Rep, release, set_cursor};
-            let done = match sharp {
-                Sharp::Set { one, two } => {
-                    let reps = [one, two].map(|image| Rep {
-                        rgba: &image.rgba,
-                        size: image.size.map(u32::from),
-                    });
-                    let points = one.size.map(f64::from);
-                    let hotspot = one.hotspot.map(f64::from);
-                    set_cursor(&one.rgba, points, hotspot, &reps)
-                }
-                Sharp::Release => release(frame),
-            };
-            if let Err(e) = done {
-                tracing::debug!(target: "settings", "pointer art not handed to the system: {e}");
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (frame, sharp);
-    }
-}
-
-/// The program and arguments that open `url` in the system's browser on Linux and the BSDs,
-/// `xdg-open` with the URL as one argument, None on macOS, Windows and Android, where egui's
-/// `open_url` opens it. egui's reaches the `webbrowser` crate, which on Linux splits the
-/// browser's desktop entry's `Exec` line on spaces without its quoting rules, so a quoted
-/// argument there, as in Vivaldi's snap, reaches the browser as a URL; `xdg-open` follows
-/// the desktop's own.
-fn url_command(url: &str) -> Option<(&'static str, Vec<std::ffi::OsString>)> {
-    let desktop = cfg!(all(
-        unix,
-        not(any(target_os = "macos", target_os = "android"))
-    ));
-    desktop.then(|| ("xdg-open", vec![url.into()]))
-}
-
-#[cfg(all(test, target_os = "linux"))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn xdg_open_takes_the_url_as_one_argument() {
-        let url = "https://guide.apertrust.org/1.0/en/browser/?a=1&b=two words";
-        assert_eq!(url_command(url), Some(("xdg-open", vec![url.into()])));
+        native::sharp_pointer(frame, sharp);
     }
 }

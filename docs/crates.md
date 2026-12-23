@@ -797,6 +797,7 @@ flowchart LR
 
 - eframe runs on the app's own winit event loop, with the engine's submit gate held round its callbacks (`Gated` in `src/launch.rs`, with the app's start, `launch::run`, which `main` runs, the command line and the hand-off; decision 18).
 - The main window's size and place on its monitors, its frame, the title bar the Toolbar is and the resize bands are in `src/window.rs` (decision 39).
+- The menus', popups', window's and dialog host's code for one platform is in `src/platform.rs` and `src/platform/` (decision 164): `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`, each giving the same constants and functions (the window's frame and placement, the icon, the browser's command, the pointer's art, the popup service, the dialogs' window attributes and owner), and `unix.rs` and `drawn_menus.rs` for what several share. `platform.rs` holds the only cfg lines, choosing the file. The Mac's menu bar is `platform/macos/menus.rs`, and `platform/dialog_host.rs` holds the dialog host's choices that every platform's tests run.
 - A start that fails is returned as an error; uncaptured GPU errors are logged once each.
 - While the window resizes, the photo's new size waits until the window has kept its size for 150 ms, and the last frame is drawn scaled meanwhile (`Bounds` in `src/window.rs`).
 - One raw is shown in the Viewer, rendered by the engine's session through every ported operation and drawn by a paint callback (decision 17).

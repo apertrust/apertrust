@@ -40,9 +40,11 @@
 
 use apertrust_ui::components::CaptionStyle;
 use eframe::egui::os::OperatingSystem;
-use egui_winit::winit::window::{Window, WindowAttributes};
+use egui_winit::winit::window::{UserAttentionType, Window, WindowAttributes};
 
 use crate::dialog_host::Form;
+
+pub(crate) use super::{made, wayland, window_menu};
 
 /// The form a dialog that asks for `wanted` gets on `os`: a sheet only on the Mac, the one
 /// platform with sheets, and elsewhere what a sheet becomes ([`unsheeted`]); a modal or a
@@ -128,50 +130,11 @@ pub(crate) fn attributes(
     form: Form,
     main: &Window,
 ) -> WindowAttributes {
-    #[cfg(target_os = "linux")]
-    let attributes = attributes.with_decorations(false);
-    #[cfg(target_os = "windows")]
-    let attributes = {
-        use egui_winit::winit::platform::windows::WindowAttributesExtWindows as _;
-        attributes
-            .with_decorations(false)
-            .with_undecorated_shadow(true)
-    };
+    let attributes = super::frameless(attributes);
     if !form.modal() {
         return attributes;
     }
-    #[cfg(target_os = "windows")]
-    let attributes = owned(attributes, main);
-    #[cfg(target_os = "linux")]
-    let attributes = {
-        use egui_winit::winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
-        attributes.with_x11_window_type(vec![WindowType::Dialog])
-    };
-    let _ = main;
-    attributes
-}
-
-/// What the platform gives the window of a dialog shown as `form` over `parent` once it is
-/// made, where winit cannot, before it first shows: on Wayland a modal one's parent,
-/// `xdg_toplevel.set_parent` (`apertrust_display::set_parent`), its modality kept by the
-/// app; on the Mac a modal window, a task's, made a full-screen auxiliary window
-/// (`apertrust_display::full_screen_auxiliary`), so it opens in the main window's Space in
-/// full screen, which AppKit decides as it orders the window in. Nothing elsewhere, nor for
-/// a modeless window or the Mac's sheet.
-pub(crate) fn made(window: &Window, form: Form, parent: &Window) {
-    #[cfg(target_os = "linux")]
-    if form.modal()
-        && let Err(e) = apertrust_display::set_parent(parent, window)
-    {
-        tracing::warn!(target: "gpu", "Wayland dialog parent not set: {e}");
-    }
-    #[cfg(target_os = "macos")]
-    if form == Form::Modal
-        && let Err(e) = apertrust_display::full_screen_auxiliary(window)
-    {
-        tracing::warn!(target: "gpu", "dialog may open on another Space: {e}");
-    }
-    let _ = (window, form, parent);
+    super::as_modal(attributes, main)
 }
 
 /// Whether a window shown as `form` disables its owner while it is open on `os`: a modal
@@ -184,29 +147,12 @@ pub fn disables_owner(form: Form, os: OperatingSystem) -> bool {
 
 /// Disables `owner`, the window a dialog shown as `form` was made over, as the dialog is
 /// about to show, or enables it again (`enabled`) before the dialog's window is destroyed,
-/// so the system gives `owner` the activation back, where [`disables_owner`]: winit's
-/// `EnableWindow`, with no `unsafe`. Nothing elsewhere, nor for a modeless window.
+/// so the system gives `owner` the activation back, where [`disables_owner`]. Nothing
+/// elsewhere, nor for a modeless window.
 pub(crate) fn owner_enabled(owner: &Window, form: Form, enabled: bool) {
-    if !disables_owner(form, OperatingSystem::from_target_os()) {
-        return;
+    if disables_owner(form, OperatingSystem::from_target_os()) {
+        super::set_owner_enabled(owner, enabled);
     }
-    #[cfg(target_os = "windows")]
-    {
-        use egui_winit::winit::platform::windows::WindowExtWindows as _;
-        owner.set_enable(enabled);
-    }
-    let _ = (owner, enabled);
-}
-
-/// Opens a hosted window's window menu at `at`, in the window's pixels, for a right-click
-/// on the frame the host draws: on Linux the compositor's or window manager's. Nothing on
-/// Windows, where winit builds the menu itself with Minimise always enabled and Maximise
-/// for a window the person resizes, which a dialog has neither of.
-pub(crate) fn window_menu(window: &Window, at: egui_winit::winit::dpi::PhysicalPosition<f64>) {
-    #[cfg(not(target_os = "windows"))]
-    window.show_window_menu(at);
-    #[cfg(target_os = "windows")]
-    let _ = (window, at);
 }
 
 /// Brings a hosted window forward when the user asks, with winit's focus call. On Wayland,
@@ -214,46 +160,8 @@ pub(crate) fn window_menu(window: &Window, at: egui_winit::winit::dpi::PhysicalP
 /// through xdg-activation; a compositor may only mark it as wanting attention.
 pub(crate) fn activate(window: &Window) {
     window.focus_window();
-    #[cfg(target_os = "linux")]
     if wayland(window) {
-        use egui_winit::winit::window::UserAttentionType;
         window.request_user_attention(Some(UserAttentionType::Critical));
-    }
-}
-
-/// Whether `window` is on Wayland rather than X11, known only once a window is up: where
-/// winit's `focus_window` does nothing ([`activate`]) and dialogs are shadowed
-/// ([`shadowed`]). Never off Linux.
-pub(crate) fn wayland(window: &Window) -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        use egui_winit::winit::raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
-        matches!(
-            window.display_handle().map(|handle| handle.as_raw()),
-            Ok(RawDisplayHandle::Wayland(_))
-        )
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = window;
-        false
-    }
-}
-
-/// `attributes` owned by `main` (Windows): the window stays above it, is minimised with it
-/// and has no taskbar button of its own, and the system gives `main` the activation back
-/// as it is destroyed. winit takes the owner's handle as a number, with no `unsafe`.
-#[cfg(target_os = "windows")]
-fn owned(attributes: WindowAttributes, main: &Window) -> WindowAttributes {
-    use egui_winit::winit::platform::windows::WindowAttributesExtWindows as _;
-    use egui_winit::winit::raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
-    match main.window_handle().map(|handle| handle.as_raw()) {
-        Ok(RawWindowHandle::Win32(handle)) => attributes.with_owner_window(handle.hwnd.get()),
-        Ok(_) => attributes,
-        Err(e) => {
-            tracing::warn!(target: "gpu", "dialog not owned by the main window: {e}");
-            attributes
-        }
     }
 }
 

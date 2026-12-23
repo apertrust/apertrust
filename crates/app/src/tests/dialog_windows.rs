@@ -841,7 +841,7 @@ fn turning_it_on_sends_decorations_once() {
     };
     for system_title_bar in [true, false] {
         let built = window(&placement, false, APP_NAME, system_title_bar);
-        let decorations = CAPTION_BUTTONS.then_some(system_title_bar);
+        let decorations = crate::platform::CAPTION_BUTTONS.then_some(system_title_bar);
         assert_eq!(built.decorations, decorations);
     }
 }

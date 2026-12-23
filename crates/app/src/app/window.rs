@@ -43,7 +43,7 @@ impl App {
     /// start, and no title bar where the system draws it ([`Shell::title_bar`]).
     ///
     /// [`Shell::caption_buttons`]: crate::Shell::caption_buttons
-    /// [`CAPTION_BUTTONS`]: crate::window::CAPTION_BUTTONS
+    /// [`CAPTION_BUTTONS`]: crate::platform::CAPTION_BUTTONS
     /// [`Shell::title_bar`]: crate::Shell::title_bar
     pub(crate) fn window_buttons(
         &mut self,
