@@ -21,11 +21,11 @@
 //! outside this module.
 //!
 //! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none
-//! that fits: Apertrust's art, the hands on Windows and the precise crosshair with its badge
-//! everywhere, is drawn from what [`PointerEnv`] holds (the `art` module) and handed to
+//! that fits: Apertrust's art, the hands on Windows, the precise crosshair with its badge
+//! and a Geometry cursor's own icon everywhere, is drawn from what [`PointerEnv`] holds (the `art` module) and handed to
 //! egui as the frame's custom pointer, the shape staying as its fallback; on the Mac it is
 //! drawn at 1x and 2x and the app hands both to `apertrust-display` instead. Where no image
-//! carries a pointer's badge, [`Shown::badge_in_pointer`] says so and the caller's overlay
+//! carries a pointer's badge or icon, [`Shown::badge_in_pointer`] says so and the caller's overlay
 //! draws it, sized from the system pointer ([`PointerEnv::fallback_badge`]).
 
 use egui::{Color32, Context, CursorIcon, CustomCursorImage, Id, Pos2, Rect};
@@ -57,6 +57,11 @@ pub enum Pointer {
     /// A press picks or draws at one pixel: the open-centred crosshair, its badge in the
     /// image, Apertrust's art.
     Precise { badge: Option<Badge> },
+    /// A press acts on the whole photo, not at a pixel: a Geometry cursor's own icon is the
+    /// whole pointer, drawn in the system pointer's colours, its hotspot the icon's centre
+    /// (`docs/gui.md`, Pointers). The system's arrow where no art is drawn, the caller's
+    /// overlay then showing the icon as a badge.
+    Cursor(Icon),
     /// None: the photo draws its own, as a reading photo mode's cursor, at the pointer
     /// (`docs/gui.md`, On-photo overlays).
     Hidden,
@@ -141,6 +146,7 @@ impl Pointer {
             Pointer::Hand { closed: false } => CursorIcon::Grab,
             Pointer::Hand { closed: true } => CursorIcon::Grabbing,
             Pointer::Precise { badge: _ } => CursorIcon::Crosshair,
+            Pointer::Cursor(_) => CursorIcon::Default,
             Pointer::Hidden => CursorIcon::None,
         }
     }
@@ -316,9 +322,10 @@ pub fn env(ctx: &Context) -> PointerEnv {
 /// What [`request`] tells its caller.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Shown {
-    /// Whether the pointer's image carries its badge, so the caller's overlay need not draw
-    /// it: true exactly where the pointer has a badge and its art is made, false wherever
-    /// it is the system's shape, art is off or its image is refused.
+    /// Whether the pointer's image carries its badge, or is its icon, so the caller's overlay
+    /// need not draw it: true exactly where the pointer has a badge or is a cursor's icon
+    /// ([`Pointer::Cursor`]) and its art is made, false wherever it is the system's shape,
+    /// art is off or its image is refused.
     pub badge_in_pointer: bool,
 }
 
@@ -350,7 +357,10 @@ pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
         reason = "the one place egui's cursor is set (decision 130)"
     )]
     ctx.set_cursor_icon(pointer.fallback());
-    let badged = matches!(pointer, Pointer::Precise { badge: Some(_) });
+    let badged = matches!(
+        pointer,
+        Pointer::Precise { badge: Some(_) } | Pointer::Cursor(_)
+    );
     Shown {
         badge_in_pointer: badged && images(ctx, pointer).is_some(),
     }

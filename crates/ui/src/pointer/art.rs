@@ -18,7 +18,9 @@
 //! own and not the system's, its image. The hands are SVG in `assets/pointers/` on a 24-unit
 //! grid, in two layers, an outline filled `#00FFFF` and a fill filled `#FF00FF`, which are
 //! replaced with the palette's colours as the image is rendered, as the icons'
-//! `currentColor` is; the precise crosshair is drawn in code with its badge (`precise`).
+//! `currentColor` is; the precise crosshair is drawn in code with its badge (`precise`), and
+//! a Geometry cursor's pointer is made from its icon's own SVG at run time in the same two
+//! layers (`cursor`).
 //! The resolver ([`source`]) chooses by the platform; [`image`] renders one at the exact
 //! pixel size, validates it and keeps it, one `Arc` frame after frame, which egui-winit keys
 //! its one custom pointer on.
@@ -32,6 +34,7 @@ use resvg::{tiny_skia, usvg};
 use super::{Alpha, Palette, Platform, Pointer, PointerEnv};
 use crate::icons;
 
+mod cursor;
 mod precise;
 
 /// The outline layer's placeholder colour in the art's files.
@@ -79,13 +82,13 @@ pub enum Source {
 }
 
 /// The source of `pointer` in `env`: the hands are Apertrust's art on Windows, which has
-/// none of its own, and the system's elsewhere; the precise crosshair is art wherever the
-/// resolver draws, the Mac's through its own route; every other pointer is the system's,
-/// and so is every one where art is not allowed.
+/// none of its own, and the system's elsewhere; the precise crosshair and a cursor's icon
+/// are art wherever the resolver draws, the Mac's through its own route; every other
+/// pointer is the system's, and so is every one where art is not allowed.
 pub fn source(pointer: Pointer, env: &PointerEnv) -> Source {
     let drawn = match pointer {
         Pointer::Hand { closed: _ } => env.platform == Platform::Windows,
-        Pointer::Precise { badge: _ } => matches!(
+        Pointer::Precise { badge: _ } | Pointer::Cursor(_) => matches!(
             env.platform,
             Platform::Mac | Platform::Windows | Platform::Wayland | Platform::X11
         ),
@@ -290,6 +293,7 @@ fn blur(values: &[f32], side: usize, radius: usize, down: bool) -> Vec<f32> {
 fn draw(pointer: Pointer, pixels: u32, palette: Palette) -> Option<(tiny_skia::Pixmap, [u32; 2])> {
     let art = match pointer {
         Pointer::Precise { badge } => return precise::draw(pixels, badge, palette, CAP),
+        Pointer::Cursor(icon) => return cursor::draw(icon, pixels, palette),
         Pointer::Hand { closed: true } => &HAND_CLOSED,
         Pointer::Hand { closed: false } => &HAND_OPEN,
         Pointer::Arrow

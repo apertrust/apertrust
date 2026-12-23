@@ -506,9 +506,10 @@ fn badge_near(harness: &Harness<'_, Bench>, icon: &str, pointer: egui::Pos2) -> 
     })
 }
 
-/// Over the photo, a turn's pointer carries its icon, here the overlay's badge beside the
-/// system crosshair, with no pointer art; where it cannot act, the not-allowed pointer and
-/// no badge.
+/// Over the photo, a turn's pointer is its icon, here, with the system's pointers alone and
+/// no pointer art, the overlay's badge beside the system's arrow; where it cannot act, the
+/// not-allowed pointer and no badge. The icon drawn as the pointer is in
+/// `geometry_pointers.rs`.
 #[test]
 fn over_the_photo_a_turn_s_pointer_carries_its_icon() {
     let given = ["interface.system_pointers=true"];
@@ -519,10 +520,10 @@ fn over_the_photo_a_turn_s_pointer_carries_its_icon() {
         CROPS[0].1,
         |_| {},
     );
-    assert_ne!(pointer_at(&mut harness, at), egui::CursorIcon::Crosshair);
+    assert_eq!(pointer_at(&mut harness, at), egui::CursorIcon::Default);
     assert!(!badge_near(&harness, "rotate-right", at));
     choose(&mut harness, turn("rotate_90_clockwise"));
-    assert_eq!(pointer_at(&mut harness, at), egui::CursorIcon::Crosshair);
+    assert_eq!(pointer_at(&mut harness, at), egui::CursorIcon::Default);
     assert!(badge_near(&harness, "rotate-right", at));
     let mut hidden = turning_on(
         bench_given(OperatingSystem::Nix, &given),

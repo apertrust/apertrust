@@ -19,7 +19,7 @@ use std::sync::Arc;
 use egui::{Color32, Context};
 
 use super::{CACHE_LIMIT, CAP, PointerImage, Source, check, clear, image, render, source};
-use crate::pointer::{Alpha, Platform, Pointer, PointerEnv, Resize};
+use crate::pointer::{Alpha, Palette, Platform, Pointer, PointerEnv, Resize};
 
 const HANDS: [Pointer; 2] = [
     Pointer::Hand { closed: false },
@@ -34,7 +34,8 @@ fn windows(scale: f32, size: f32) -> PointerEnv {
     }
 }
 
-/// The hands are art on Windows alone, the precise crosshair on Windows, Wayland and X11;
+/// The hands are art on Windows alone, the precise crosshair and a cursor's icon on Windows,
+/// Wayland and X11;
 /// nothing else is, anywhere, and no art where it is off.
 #[test]
 fn the_source_follows_the_platform() {
@@ -47,6 +48,7 @@ fn the_source_follows_the_platform() {
             }),
         },
     ];
+    let precise = precise.into_iter().chain(GEOMETRY.map(Pointer::Cursor));
     let others = [
         Pointer::Arrow,
         Pointer::Text,
@@ -80,7 +82,7 @@ fn the_source_follows_the_platform() {
                     "{pointer:?} {platform:?} {art}"
                 );
             }
-            for pointer in precise {
+            for pointer in precise.clone() {
                 let expected = drawn(platform != Platform::None);
                 assert_eq!(
                     source(pointer, &env),
@@ -122,6 +124,105 @@ fn the_size_and_the_hotspot_follow_the_box() {
     }
 }
 
+/// The six Geometry cursors' icons: Freehand rotation's, Straighten's and the four turns'.
+const GEOMETRY: [crate::Icon; 6] = [
+    crate::Icon::FreehandRotation,
+    crate::Icon::Straighten,
+    crate::Icon::RotateLeft,
+    crate::Icon::RotateRight,
+    crate::Icon::FlipHorizontal,
+    crate::Icon::FlipVertical,
+];
+
+/// The palettes the art is painted in: the Mac's and Linux's, and Windows' with its shadow.
+fn palettes() -> [Palette; 2] {
+    [
+        Palette {
+            fill: Color32::BLACK,
+            outline: Color32::WHITE,
+            shadow: false,
+        },
+        Palette {
+            fill: Color32::WHITE,
+            outline: Color32::BLACK,
+            shadow: true,
+        },
+    ]
+}
+
+/// Each Geometry cursor's icon is an image in both palettes at every box, square, its
+/// hotspot the box's centre, painted in the palette's fill over its edge, each present and
+/// the edge's pixels all round the fill's, and nothing past the box.
+#[test]
+fn each_icon_pointer_is_drawn_in_both_palettes_with_its_hotspot_at_the_centre() {
+    let ctx = Context::default();
+    for palette in palettes() {
+        for size in [24.0, 32.0, 48.0, 64.0] {
+            let env = PointerEnv {
+                palette,
+                ..windows(1.0, size)
+            };
+            clear(&ctx);
+            for icon in GEOMETRY {
+                let pointer = Pointer::Cursor(icon);
+                let case = format!("{icon:?} {size} {}", palette.fill.r());
+                let made = image(&ctx, pointer, &env).expect("an image");
+                let pixels = size as u16;
+                assert_eq!(made.size, [pixels, pixels], "{case}");
+                assert_eq!(made.hotspot, [pixels / 2, pixels / 2], "{case}");
+                let side = usize::from(pixels);
+                let mut ink = [0, 0];
+                for y in 0..side {
+                    for x in 0..side {
+                        let p = pixel(&made, x, y);
+                        if p[3] < 250 {
+                            continue;
+                        }
+                        // Black and white, whatever the antialiasing leaves of a pixel.
+                        let near = |colour: Color32| {
+                            (0..3).all(|c| p[c].abs_diff(colour.to_array()[c]) < 64)
+                        };
+                        ink[0] += usize::from(near(palette.fill));
+                        ink[1] += usize::from(near(palette.outline));
+                    }
+                }
+                assert!(ink[0] > 10 && ink[1] > 10, "{case}: fill, edge {ink:?}");
+            }
+        }
+    }
+}
+
+/// The icon is centred in the box, so a flip's pointer, whose icon is symmetric about its
+/// axis, is its own mirror image about the box's centre line.
+#[test]
+fn a_flip_s_pointer_is_its_own_mirror_image() {
+    let ctx = Context::default();
+    let env = windows(1.0, 48.0);
+    let horizontal = image(&ctx, Pointer::Cursor(crate::Icon::FlipHorizontal), &env).unwrap();
+    let vertical = image(&ctx, Pointer::Cursor(crate::Icon::FlipVertical), &env).unwrap();
+    let side = 48;
+    for along in 0..side {
+        for across in 0..side / 2 {
+            let mirror = side - 1 - across;
+            // The horizontal flip's triangles face each other across the vertical axis.
+            let (a, b) = (
+                pixel(&horizontal, across, along),
+                pixel(&horizontal, mirror, along),
+            );
+            assert!(
+                a[3].abs_diff(b[3]) < 32,
+                "horizontal {across},{along}: {a:?} {b:?}"
+            );
+            // The vertical flip's, across the horizontal one.
+            let (a, b) = (
+                pixel(&vertical, along, across),
+                pixel(&vertical, along, mirror),
+            );
+            assert!(a[3].abs_diff(b[3]) < 32, "vertical {along},{across}");
+        }
+    }
+}
+
 /// A pointer with no art, or where art is off, has no image.
 #[test]
 fn a_system_pointer_has_no_image() {
@@ -132,6 +233,7 @@ fn a_system_pointer_has_no_image() {
         ..windows(1.0, 32.0)
     };
     assert!(image(&ctx, HANDS[0], &off).is_none());
+    assert!(image(&ctx, Pointer::Cursor(crate::Icon::RotateLeft), &off).is_none());
     let mac = PointerEnv::new(Platform::Mac, 2.0, true);
     assert!(image(&ctx, HANDS[0], &mac).is_none());
 }

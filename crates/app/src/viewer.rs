@@ -690,19 +690,25 @@ impl App {
         );
         let marks = crop::shown_marks(&self.mirror, &self.shell.tool_settings);
         let marks = &*marks;
+        let painter = ui.painter_at(area);
+        let zoom = photo.width() / pixels[0].max(1) as f32;
+        let overlay = Overlay::new(&painter, photo, zoom);
         let on = adjust::Adjusting {
             adjust,
             photo,
             marks,
             panning,
+            rotates: self.rotating_icon().map(|icon| adjust::Rotates {
+                icon,
+                overlay: &overlay,
+                area,
+            }),
         };
         // Esc gives up a drag under way, the photo mode staying on; Enter, or a
         // double-click inside a frame, leaves it.
         let gave_up = adjust::gives_up(ui);
         let left = adjust::leaves(ui, response, &on, self.shell.workspace.enter_kept);
         let gestures = adjust::gestures(ui, response, &on);
-        let painter = ui.painter_at(area);
-        let zoom = photo.width() / pixels[0].max(1) as f32;
         let held = adjust::held(ui.ctx());
         let words = translator(ui.ctx());
         if self.guides_in_frame() == Some(true)
@@ -716,7 +722,6 @@ impl App {
             let guide = self.shell.guide;
             apertrust_ui::guides::draw(&painter, frame, guide.kind, guide.flip);
         }
-        let overlay = Overlay::new(&painter, photo, zoom);
         adjust::paint(&overlay, marks, held, &words, area);
         adjust::name_marks(ui, area, photo, marks);
         // The arrows on the focused frame, each one gesture.

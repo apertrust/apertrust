@@ -19,7 +19,8 @@
 //! boxes of 24, 32 and 48 pixels and at 1x and 2x, its hotspot marked; the precise
 //! crosshair alone and with its badge at those boxes, the pipette at each side and every
 //! picker's badge, at 1x on the page and at 1x and 2x in its snapshots, its open centre its
-//! own mark.
+//! own mark; and the six Geometry cursors' icons as pointers, at the 32-pixel box, their
+//! hotspots marked.
 
 use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Rect, RichText, Sense, TextureOptions, Ui, pos2, vec2};
@@ -67,6 +68,12 @@ const BADGES: [Icon; 4] = [
     Icon::PickColourCalibration,
 ];
 
+/// The icons of the six Geometry cursors, each drawn as its pointer, in three and three.
+const CURSORS: [[Icon; 3]; 2] = [
+    [Icon::FreehandRotation, Icon::Straighten, Icon::RotateLeft],
+    [Icon::RotateRight, Icon::FlipHorizontal, Icon::FlipVertical],
+];
+
 /// The gap between pointers in a precise row's tile, and before the first, in points.
 const GAP: f32 = 6.0;
 
@@ -76,6 +83,7 @@ pub(super) fn pointers(ui: &mut Ui, t: &Theme) {
     hands(ui, t);
     for (_, palette) in PALETTES {
         precise(ui, t, palette, &[1.0]);
+        cursor_icons(ui, t, palette, &[1.0]);
     }
 }
 
@@ -186,6 +194,39 @@ pub(super) fn precise(ui: &mut Ui, t: &Theme, palette: Palette, scales: &[f32]) 
                     let top = rect.top() + index as f32 * half;
                     let row = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), half));
                     paint_precise(ui, &ctx, row, pair, palette, scale);
+                }
+            }
+        });
+    }
+    ui.add_space(t.spacing.xs);
+}
+
+/// The six Geometry cursors' icons as pointers in `palette` at each of `scales`, under the
+/// grounds' names, at the 32-pixel box, each with its hotspot's pixel ringed.
+pub(super) fn cursor_icons(ui: &mut Ui, t: &Theme, palette: Palette, scales: &[f32]) {
+    let ctx = ui.ctx().clone();
+    let name = (PALETTES.iter())
+        .find(|(_, shown)| *shown == palette)
+        .map_or("A custom palette", |(name, _)| name);
+    grounds(ui, t);
+    let size = BOXES[1];
+    let half = size + 2.0 * GAP;
+    for &scale in scales {
+        ui.label(
+            RichText::new(format!("{name}, each Geometry cursor's icon, {scale}x"))
+                .color(t.colors.text_secondary),
+        );
+        ui.horizontal(|ui| {
+            for ground in Ground::ALL {
+                let whole = vec2(OVERLAY_PHOTO.x, 2.0 * half);
+                let (rect, _) = ui.allocate_exact_size(whole, Sense::hover());
+                let rect = rect.round_to_pixels(ui.pixels_per_point());
+                paint_ground(ui, &ctx, rect, ground);
+                for (index, icons) in CURSORS.iter().enumerate() {
+                    let top = rect.top() + index as f32 * half;
+                    let row = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), half));
+                    let row_of = icons.map(|icon| (Pointer::Cursor(icon), size));
+                    paint_row(ui, &ctx, row, &row_of, palette, scale);
                 }
             }
         });

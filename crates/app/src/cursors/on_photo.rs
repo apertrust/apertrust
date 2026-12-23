@@ -18,12 +18,11 @@
 //! Orientation's turns are: its click, a primary press on the photo let go within the
 //! pickers' click threshold (decision 105), which runs its action once, a drag past it
 //! running nothing and panning a zoomed photo as Select's does; and the pointer over the
-//! photo, which carries the cursor's icon as a picker's carries its badge (decision 130),
-//! or says it cannot act.
+//! photo, which is the cursor's own icon (decision 130), or says it cannot act.
 
 use apertrust_ui::Icon;
 use apertrust_ui::overlay::Overlay;
-use apertrust_ui::pointer::{self, Badge, Pointer};
+use apertrust_ui::pointer::{self, Pointer};
 use eframe::egui::{self, Pos2, Rect};
 
 use crate::pickers;
@@ -92,10 +91,11 @@ pub fn pressing(ctx: &egui::Context) -> bool {
 }
 
 /// The pointer at `pos` over `area`, the part of the photo on screen that `overlay` draws
-/// on: the precise pointer with `icon` as its badge, the overlay's badge where the
-/// pointer's image cannot carry it, and in Touch mode, `touch`, the overlay's alone, a
-/// finger having no pointer to carry it (`docs/gui.md`, Pointers). Where the cursor cannot
-/// act, `ready` false, the not-allowed pointer and no badge.
+/// on: `icon`, the cursor's own, the whole pointer, since a click acts on the whole photo
+/// and not at a pixel; the overlay's badge where the pointer's image cannot carry it, and
+/// in Touch mode, `touch`, the overlay's alone, a finger having no pointer to carry it
+/// (`docs/gui.md`, Pointers). Where the cursor cannot act, `ready` false, the not-allowed
+/// pointer and no badge.
 pub fn pointer(
     ctx: &egui::Context,
     overlay: &Overlay,
@@ -109,12 +109,14 @@ pub fn pointer(
         pointer::request(ctx, Pointer::NotAllowed);
         return;
     }
-    let env = pointer::env(ctx);
-    let side = env.badge_side(pos, area, ctx.pixels_per_point());
-    let badge = (!touch).then_some(Badge { icon, side });
-    let shown = pointer::request(ctx, Pointer::Precise { badge });
+    let pointer = if touch {
+        Pointer::Precise { badge: None }
+    } else {
+        Pointer::Cursor(icon)
+    };
+    let shown = pointer::request(ctx, pointer);
     if !shown.badge_in_pointer {
-        let size = env.fallback_badge(ctx.pixels_per_point());
+        let size = pointer::env(ctx).fallback_badge(ctx.pixels_per_point());
         overlay.badge(icon, pos, area, size, size);
     }
 }

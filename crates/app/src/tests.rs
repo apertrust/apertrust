@@ -120,6 +120,7 @@ mod find_tool;
 mod frame_steps;
 mod freehand_rotation;
 mod freehand_rotation_gestures;
+mod geometry_pointers;
 mod graph_histograms;
 mod grid_edge_drag;
 mod guide_layout;

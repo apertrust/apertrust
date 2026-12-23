@@ -920,6 +920,7 @@ A **pointer** is the image that follows the mouse; a **cursor** is the Toolbar's
   - `Shown::badge_in_pointer` is true exactly where the image carries it, and the overlay's badge shows only where it does not, sized from the system pointer (`PointerEnv::fallback_badge`, `PointerEnv::drawn` holding Windows' `CursorBaseSize` × the scale);
   - the gallery shows the crosshair alone and badged in both palettes;
   - on the Mac, through its route, the art is drawn at 1x and 2x in `Resolved`, egui is given none, and the app hands both to `apertrust_display::pointer::set_cursor` every frame it shows and calls `release` the frame it stops.
+- The Geometry cursors' icons as their pointers (decision 161): `Pointer::Cursor(icon)`, made at run time from the icon's own SVG in two layers (`pointer/art/cursor.rs`), on the same routes as the precise pointer, the Mac's included. Orientation's four turns ask for it over the photo where they can run, and Freehand rotation where a drag rotates. The gallery's Pointers section shows the six icons in both palettes.
 - `Hidden` (decision 139), asked for through `request` as every pointer is: the system's none, over a reading Adjust photo mode's cursor, which the overlay draws. Every other pointer is still the system's shape.
 - The system pointer read (130.1): `apertrust_display::pointer::system`, at the main window's first frame, as it gains the focus, as the scale changes and as Linux's settings portal answers. The environment's box, palette, shadow and `art` are made from it and logged under `-d settings`.
 
@@ -939,6 +940,7 @@ Planned ([roadmap.md](roadmap.md#pointers)): 130.4, a scale for custom pointers 
 | `NoDrop` | A release here places nothing | `NoDrop` | 130.2 |
 | `Hand { closed }` | The photo can move, or is moving | `Grab`, `Grabbing` | 130.2 |
 | `Precise { badge: Option<Badge> }` | A press picks or draws at one pixel | `Crosshair` | 130.2, its art 130.3 |
+| `Cursor(Icon)` | A press acts on the whole photo: the cursor's own icon is the whole pointer | `Default` | Orientation's turns and Freehand rotation |
 | `Cell` | A press selects a line or a cell | `Cell` | Rotate and Perspective's structure lines |
 | `Badged(Badge)` | The arrow with what a press does as its badge: apply, copy, cannot | By its badge: `Default`, `Copy`, `NotAllowed` | Copy and apply (Phase 3) |
 | `Brush`, `Pen`, `Target` | A brush's centre, a path's pen, a clone's source | `Crosshair` | Masks and retouch (Phase 4) |
@@ -953,6 +955,7 @@ Planned ([roadmap.md](roadmap.md#pointers)): 130.4, a scale for custom pointers 
 | --- | --- | --- | --- | --- |
 | `Hand { closed }` | System | Art | System | System |
 | `Precise { badge }` | Art, through the Mac's route | Art | Art | System crosshair, the overlay's badge |
+| `Cursor(icon)` | Art, through the Mac's route | Art | Art | System arrow, the overlay's badge |
 | `Cell` | Art | Art | System | System |
 | `Badged(..)`, `Brush`, `Pen`, `Target` | Art | Art | Art | Their fallbacks, the overlay's badge |
 | The rest | System | System | System | System |
@@ -973,8 +976,9 @@ The inventory, by phase. "Art" is Apertrust's; the rest the system's.
 | Select, or A held: over a photo that can move, while dragging, at Fit | `Hand { closed: false }`, `Hand { closed: true }`, `Arrow`; art on Windows | Built |
 | A picker on, over the photo | `Precise { badge: Some(..) }`, the cursor's icon or the pipette as its badge; A held, the hands and no badge | Built, 130.3 |
 | A picker's corner a press would take, and while an area is dragged | `Move`, darktable's; a diagonal resize per corner is for the UX pass | Phase 2, 130.2 |
-| Orientation's turns' cursors (decision 161), over the photo; where the turn cannot run | `Precise { badge: Some(..) }`, the turn's icon as its badge; `NotAllowed`; A held, the hands and no badge | Built |
-| Freehand rotation: over a crop area that can move, while a line is drawn, elsewhere | `Move`, `Precise { badge: None }`, `Arrow` | Built, the crosshair's art too |
+| Orientation's turns' cursors (decision 161), over the photo; where the turn cannot run; in Touch mode | `Cursor(icon)`, the turn's own icon; `NotAllowed`; the overlay's badge alone; A held, the hands and no badge | Built |
+| Freehand rotation: over a crop area that can move, while a line is drawn, elsewhere over the photo where a drag rotates; in Touch mode | `Move`, `Precise { badge: None }`, `Cursor(icon)`, its own icon; none | Built, the crosshair's art too |
+| Straighten, once it is built | `Cursor(icon)`, its own icon, with nothing more to build; its cursor cannot be chosen until then | With Straighten |
 | The Tone Equalizer's Adjust on the photo (decision 139): where the cursor is drawn at the pointer, elsewhere | `Hidden`, `Arrow` | Built |
 | Crop's frame: a corner or an edge, inside, outside | `Resize(..)`, `Move`, `Arrow`, from `frame_grab` | Phase 2, 130.2 |
 | A section header dragged (decision 83) | `Hand { closed: true }` | Phase 2, with the drag |
@@ -993,7 +997,7 @@ From the system, never Interface size or the theme:
   - **Windows:** the system pointer's size is `CursorBaseSize` (32 + 16 × (step − 1)) × the display's scale. `LoadImageW`, `GetCursorInfo` and `SM_CXCURSOR` report step 1's size × the scale whatever the step, so none of them reads it. Windows enlarges a custom pointer by the step itself, by about `CursorBaseSize` / 32, so the art's `B` is step 1's box, 32 × the scale; the overlay's fallback badge is sized from `CursorBaseSize` × the scale.
   - **Linux:** `XCURSOR_SIZE`; else the settings portal's `cursor-size`, read on a thread of its own with a 500 ms timeout; else `kcminputrc`'s `cursorSize`; else 24; logical, × the scale on Wayland. On X11, `XCURSOR_SIZE`, `Xcursor.size`, `Xft.dpi` × 16 / 72, then the screen's smaller side / 48, as x11rb orders them; physical.
   - **The Mac:** the system crosshair's size, 24 points; macOS scales a custom pointer by Pointer size itself.
-- **The canvas:** round(1.5 × `B`) square for a badged pointer. The base's `B` square is in one corner and the badge's round(0.5 × `B`) in the diagonal one, by `Side`, below and to the end by default, flipped where the canvas would leave the part of the photo shown; `B` for an unbadged pointer.
+- **The canvas:** round(1.5 × `B`) square for a badged pointer. The base's `B` square is in one corner and the badge's round(0.5 × `B`) in the diagonal one, by `Side`, below and to the end by default, flipped where the canvas would leave the part of the photo shown; `B` for an unbadged pointer, a Geometry cursor's icon pointer included.
 - **The hotspot** on a whole pixel.
 - **Read** at start, as the window gains the focus, as the native scale changes and as Linux's settings portal answers; a change logged once under `-d settings`, by the main window.
 
@@ -1003,6 +1007,11 @@ From the system, never Interface size or the theme:
 - **The palette** is read from the system's own arrow: its fill, its outline, and on Windows its shadow (`SPI_GETCURSORSHADOW`). Where it cannot be read, the platform's default: a black fill and a white outline on macOS and Linux, a white fill and a black outline on Windows. macOS's colour keys are read only if a person asks.
 - **A per-platform file** (`hand-open.windows.svg`) only where a palette swap is not enough, chosen by the art table, never by the caller. None now.
 - **The bases** are SVG files in `crates/ui/assets/pointers/` on a 24-unit grid. The first line of each names its source and licence (decision 64). The hotspot in grid units is given beside each in the art table. The hands, `hand-open.svg` and `hand-closed.svg`, have their hotspot at the palm's centre, (12, 12), as macOS's open hand.
+- **A Geometry cursor's pointer** (`Pointer::Cursor(icon)`) is the cursor's Toolbar icon as the whole pointer, with no crosshair and no arrow, in the `B` box of the system's arrow, 24 points at 1x on the Mac:
+  - **Made at run time** from the icon's own SVG, `crates/ui/assets/icons/<icon>.svg`, so a new icon has its pointer with nothing more to draw. No file of its own in `assets/pointers/`.
+  - **Two layers** on the 24-unit box, the icon transformed by `translate(1.2 1.2) scale(0.9)`: an edge layer, the icon's strokes 5.4 wide in the palette's outline, under a fill layer, the same strokes 3.0 wide in its fill, round caps and joins; the Toolbar draws them 2 wide. One width for all six icons: thicker closed up the rotations' arrowheads, Freehand rotation's arrows and the flips' dashed axis at actual size. The palette's shadow goes under it where it has one, as the hands'.
+  - **The hotspot is the box's centre,** (12, 12) of the 24 units. A turn or flip acts on the whole photo, wherever the pointer is, and Freehand rotation's drag turns the photo about its pivot, the photo's centre, never about the pointer's tip. So the pointer has no tip to put the hotspot at, and the centre keeps the icon where the person aims. It is not moved to the top left as an arrow's is.
+  - **Its fallback** is the system's arrow, with the overlay's badge showing the icon where no art is drawn (`interface.system_pointers`, `--safe-mode`) and in Touch mode.
 - **The precise crosshair** is drawn in code, axis-aligned whole-pixel rectangles with antialiasing off. In a `B` × `B` square, its hotspot the centre pixel, `(B / 2, B / 2)` rounded down:
   - each arm `w = 2 × floor(B / 48) + 1` pixels wide, centred on the hotspot's row or column, in the palette's fill, edged all round in its outline, `o = max(1, round(B / 32))` pixels;
   - **its invariants,** at every size:
@@ -1045,7 +1054,7 @@ winit makes a custom pointer's `NSImage` as many points as the bitmap has pixels
 In `apertrust_ui::pointer` (`crates/ui/src/pointer.rs`):
 
 ```rust
-pub enum Pointer { Arrow, Text, Move, Resize(Resize), NotAllowed, NoDrop, Hand { closed: bool }, Precise { badge: Option<Badge> } }
+pub enum Pointer { Arrow, Text, Move, Resize(Resize), NotAllowed, NoDrop, Hand { closed: bool }, Precise { badge: Option<Badge> }, Cursor(Icon), Hidden }
 pub struct Badge { pub icon: Icon, pub side: Side }
 pub enum Side { BelowEnd, BelowStart, AboveEnd, AboveStart }
 
@@ -1125,12 +1134,14 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
   - straight and premultiplied output;
   - the same `Arc` across frames and a new one after `set_env` changes;
   - the crosshair's invariants at every whole size from 16 to 256 and no badge pixel near the hotspot or on an arm, at each side;
-  - on a Mac environment at scale 2, images of `B` and 2`B` pixels with the hotspot at the same point.
+  - on a Mac environment at scale 2, images of `B` and 2`B` pixels with the hotspot at the same point;
+  - each Geometry cursor's icon pointer in both palettes at boxes of 24 to 64, square, its hotspot the box's centre, drawn in the palette's fill over its edge; a flip's pointer its own mirror image; `badge_in_pointer` true exactly where the image is drawn and false where it falls back.
 - **`apertrust-ui`, snapshots** (`crates/ui/tests/pointer.rs` and the gallery's Pointers section), in both palettes at 1x and 2x, over a light, a dark and a busy ground, at `kittest.toml`'s tolerance:
   - both hands;
   - the precise crosshair alone and with the pipette at boxes of 24, 32 and 48;
   - the crosshair with each picker's badge at 24;
-  - the crosshair with the pipette at each side at 32.
+  - the crosshair with the pipette at each side at 32;
+  - the six Geometry cursors' icons at 32, with their hotspots ringed (`pointer-cursors-black`, `pointer-cursors-white`).
 
   Each badge at each side is checked by the unit tests.
 - **`apertrust-display`, unit tests** of the pure parts: `CursorBaseSize` at 96, 144 and 192 DPI to a box; `kcminputrc` with and without `cursorSize`; a portal reply; X11's order of sources; `sample` on synthetic arrows, black on white, white on black, with a soft shadow, and empty. A smoke test calls `system` with no window, which the Mac's and Windows' reads never take and with which Linux's reads as on Wayland. A second one, with an X11 window, is ignored and run with `--ignored` on an X display. On the Mac, the tests check that a 24-point crosshair's pointer is made at 1x and 2x and none from a wrong length, and that `set_cursor` is refused off the main thread, where the tests run.
@@ -1142,6 +1153,7 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
     - `Move` and no image during an area's drag (`Move` over a corner in `pickers/tests.rs`);
     - in Touch mode the overlay's badge, none in the image;
   - with `art: false`, under `--safe-mode` or `interface.system_pointers`: no image and the overlay's badge at the system pointer's size, whatever Interface size;
+  - with each of the six Geometry cursors on, over the photo (`tests/geometry_pointers.rs`): its icon as the image, `Default` as its icon and no overlay badge; with the system's pointers alone, no image and the overlay's badge; `NotAllowed` where a turn cannot run; Freehand rotation's `Move` over a crop area and its crosshair during a right-drag; in Touch mode the turns' overlay badge and nothing of Freehand rotation's; and no icon pointer for Straighten, which cannot be chosen;
   - on the Mac, no image to egui and the images recorded by a stand-in for the display call;
   - About's line `Default`;
   - a new environment on a change of scale and on focus.

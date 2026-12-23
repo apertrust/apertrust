@@ -18,7 +18,8 @@
 //! in the palette of macOS and Linux and in Windows', at boxes of 24, 32 and 48 pixels and
 //! at 1x and 2x, over a light, a dark and a busy ground, its hotspot marked; and the precise
 //! crosshair in each palette, alone and with the pipette at those boxes, with each picker's
-//! badge, and with the pipette at each side, at 1x and 2x, over the same grounds. Accepted
+//! badge, and with the pipette at each side, at 1x and 2x, over the same grounds; and the six
+//! Geometry cursors' icons as pointers in each palette at 1x and 2x. Accepted
 //! with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test pointer`, reviewed like a
 //! golden image.
 
@@ -63,4 +64,33 @@ fn the_precise_pointer_white_on_black_with_a_shadow_as_on_windows() {
         gallery.show_precise_pointers(ui, palette);
     };
     common::photograph_section(Builtin::Dark, PRECISE, "pointer-precise-white", show);
+}
+
+/// The size of the Geometry cursors' pointers' photograph, in points.
+const CURSORS: egui::Vec2 = egui::vec2(600.0, 290.0);
+
+#[test]
+fn the_geometry_cursors_icons_black_on_white_as_on_macos_and_linux() {
+    let show = |gallery: &mut Gallery, ui: &mut egui::Ui| {
+        let palette = Palette {
+            fill: Color32::BLACK,
+            outline: Color32::WHITE,
+            shadow: false,
+        };
+        gallery.show_cursor_pointers(ui, palette);
+    };
+    common::photograph_section(Builtin::Dark, CURSORS, "pointer-cursors-black", show);
+}
+
+#[test]
+fn the_geometry_cursors_icons_white_on_black_with_a_shadow_as_on_windows() {
+    let show = |gallery: &mut Gallery, ui: &mut egui::Ui| {
+        let palette = Palette {
+            fill: Color32::WHITE,
+            outline: Color32::BLACK,
+            shadow: true,
+        };
+        gallery.show_cursor_pointers(ui, palette);
+    };
+    common::photograph_section(Builtin::Dark, CURSORS, "pointer-cursors-white", show);
 }

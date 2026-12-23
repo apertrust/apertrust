@@ -52,7 +52,7 @@ The page holds these controls in this order. The full table, with soft ranges, s
 Freehand rotation is a `Mode` at the end of the Rotation row and a cursor of the Geometry group, two doors to its Adjust photo mode (decisions 104, 107 and 124). Its three gestures are in [Freehand rotation](#freehand-rotation):
 
 - **A drag inside the crop area** moves it, in Original format alone.
-- **A drag elsewhere** rotates the photo about its centre by the angle the pointer sweeps.
+- **A drag elsewhere** rotates the photo about its centre by the angle the pointer sweeps. The pointer there is the cursor's own icon, drawn as the whole pointer with its hotspot at the icon's centre, since the drag turns the photo about its centre and not about the pointer's tip.
 - **A right-drag** along a line that should be level or upright sets Rotation, as darktable's does. A drag under 25 points changes nothing.
 
 Each gesture is one change, its release one history step. A rotation merges with the change before it as Rotation's slider does, and a drag of the crop area, writing four margins, never merges. Esc with no drag under way, a second press of the button, another cursor or a picker ends it.

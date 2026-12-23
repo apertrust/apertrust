@@ -26,6 +26,7 @@ use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
 };
+use apertrust_tools::processing::rotate_and_perspective::FREEHAND_ROTATION;
 use apertrust_tools::{AdjustDef, messages};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::pointer::{self, Pointer};
@@ -103,6 +104,18 @@ impl App {
             .then(|| photo_modes::adjust(self.mirror.tools(), on.mode))
             .flatten()
             .filter(|adjust| adjust::takes_any(adjust) || adjust.reads.is_some())
+    }
+
+    /// The icon of the cursor of the Adjust photo mode on where a drag over the photo
+    /// rotates it, Freehand rotation's: its pointer there (decision 130).
+    pub(crate) fn rotating_icon(&self) -> Option<apertrust_ui::Icon> {
+        let adjust = self
+            .adjusting()
+            .filter(|adjust| adjust.id == FREEHAND_ROTATION)?;
+        let cursor = cursors::cursor_of(self.mirror.photo_modes.on()?.mode)?;
+        let entry = cursors::registry().entry(cursor)?;
+        debug_assert_eq!(entry.mode, Some(adjust.id));
+        Some(cursors::icon(entry.def.icon))
     }
 
     /// The Adjust photo mode on where it reads (decision 139), whose presses fix a place
@@ -348,7 +361,7 @@ impl App {
     /// panel does ([`App::tool_action`]), a press `down_on` the photo's slot alone, nothing
     /// else over it taking the click and no popup closing on it; a drag past the click's
     /// threshold runs nothing. Where it cannot act now, a click does nothing. The pointer
-    /// over the photo carries its icon, or says it cannot act, while the press is still a
+    /// over the photo is its icon, or says it cannot act, while the press is still a
     /// click.
     pub(crate) fn action_cursor_on_photo(
         &mut self,
