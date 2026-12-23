@@ -458,10 +458,12 @@ unit-millimetres-value = { $value } мм
 toolbar = Смуга інструментів
 toolbar-menu = Меню
 toolbar-more = Інші дії
-# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
-# $version are the app's name and the newer version.
+# The Toolbar's button while an update waits, its word and the lines of its tooltip under the
+# logo (decision 149): the version running and the newer one, $version, which the tooltip draws
+# apart from the label.
 toolbar-update = Оновити
-toolbar-update-tip = Доступна версія { $app } { $version }
+toolbar-update-installed = Встановлено: { $version }
+toolbar-update-available = Доступно: { $version }
 action-toolbar-labels = Підписи на смузі інструментів
 action-customise-toolbar = Налаштувати смугу інструментів…
 action-reset-toolbar = Скинути смугу інструментів

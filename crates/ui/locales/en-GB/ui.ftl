@@ -580,10 +580,12 @@ toolbar = Toolbar
 toolbar-menu = Menu
 # », holding the actions a narrow Toolbar has no room for.
 toolbar-more = More actions
-# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
-# $version are the app's name and the newer version.
+# The Toolbar's button while an update waits, its word and the lines of its tooltip under the
+# logo (decision 149): the version running and the newer one, $version, which the tooltip draws
+# apart from the label, in a column after it, so $version comes last.
 toolbar-update = Update
-toolbar-update-tip = { $app } { $version } is available
+toolbar-update-installed = Installed: { $version }
+toolbar-update-available = Available: { $version }
 # The toolbar menu, on a right-click anywhere on the Toolbar, and View › Panels (decision
 # 92): the words under the icons on or off, the customise mode, and Reset Toolbar, which
 # puts the workspace's Toolbar back to the default list.

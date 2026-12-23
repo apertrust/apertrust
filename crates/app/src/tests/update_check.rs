@@ -283,13 +283,209 @@ fn a_newer_version_found_on_its_own_shows_the_button_once_and_opens_no_alert() {
     assert_eq!(checks.load(Ordering::SeqCst), 1, "once at the start");
 }
 
+/// The version the running build is taken to be, so a test reads it by its words.
+const RUNNING: &str = "0.1.0";
+/// The version found, and where a release build's notes are.
+const FOUND: &str = "0.2.0";
+const RELEASE_NOTES: &str = "https://apertrust.org/release-notes/0.2.0/";
+
+/// The bench in `theme` of a build, a development one where `dev`, whose automatic check
+/// found the release `FOUND` with its notes at `notes`, the Update button showing.
+fn updating(dev: bool, theme: Builtin, notes: &str) -> Harness<'static, Bench> {
+    let settings = Settings {
+        theme,
+        ..Settings::default()
+    };
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let size = egui::vec2(1200.0, 600.0);
+    let mut harness = bench_on(
+        OperatingSystem::Nix,
+        &settings,
+        size,
+        1.0,
+        with_drawn_alerts(),
+        restart,
+    );
+    harness.run();
+    let update = Update {
+        version: FOUND.into(),
+        notes: notes.into(),
+        download_page: PAGE.into(),
+        package: None,
+    };
+    let outcome = Outcome::Newer {
+        update,
+        way: Way::Page,
+    };
+    let check = &mut harness.state_mut().update_check;
+    check.source = Arc::new(move || outcome.clone());
+    check.program.dev = dev;
+    check.program.version = RUNNING;
+    automatic(&mut harness);
+    harness.run();
+    answered(&mut harness);
+    harness.run();
+    harness
+}
+
+/// The pointer on the Update button, its tooltip drawn.
+fn hover_update(harness: &mut Harness<'_, Bench>) {
+    update_button(harness).expect("the button").hover();
+    harness.run();
+}
+
+/// Where the top of the tooltip's `label` is, if it is shown.
+fn tip_top(harness: &Harness<'_, Bench>, role: Role, label: &str) -> Option<f32> {
+    harness
+        .query_by_role_and_label(role, label)
+        .map(|node| node.rect().top())
+}
+
+/// The names of the textures drawn at the logo's size, 120 points.
+fn logos(harness: &Harness<'_, Bench>) -> Vec<String> {
+    let textures = harness.ctx.tex_manager();
+    let textures = textures.read();
+    let mut names: Vec<String> = (textures.allocated())
+        .map(|(_, meta)| meta.name.clone())
+        .filter(|name| name.starts_with("picture apertrust-logo") && name.ends_with(" 120px"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Hovering the button shows the small logo, then the version installed, then the one
+/// found, from the top down, and a release build's Release Notes after them.
 #[test]
-fn the_button_says_what_it_tells_of_in_its_tooltip() {
-    let checks = Arc::new(AtomicUsize::new(0));
-    let harness = checked_automatically(newer(Way::Page), &checks);
-    let button = harness.state().app.update_button(&harness.ctx);
-    let tip = format!("{} 0.0.0+400 is available", crate::window::APP_NAME);
-    assert!(button.is_some_and(|button| format!("{button:?}").contains(&tip)));
+fn the_tooltip_shows_the_logo_then_both_versions_then_the_notes() {
+    let mut harness = updating(false, Builtin::Dark, RELEASE_NOTES);
+    assert!(
+        tip_top(&harness, Role::Label, "Installed:").is_none(),
+        "not hovered"
+    );
+    hover_update(&mut harness);
+    let logo = tip_top(&harness, Role::Image, "Apertrust").expect("the logo");
+    let installed = tip_top(&harness, Role::Label, "Installed:").expect("its label");
+    let found = tip_top(&harness, Role::Label, "Available:").expect("its label");
+    let notes = tip_top(&harness, Role::Link, "Release Notes").expect("the link");
+    assert!(logo < installed && installed < found && found < notes);
+    // The versions, beside their labels, in a column of their own.
+    let version = |text| harness.get_by_role_and_label(Role::Label, text).rect();
+    let (running, newer) = (version(RUNNING), version(FOUND));
+    assert!((running.top() - installed).abs() < 3.0, "beside Installed:");
+    assert!((newer.top() - found).abs() < 3.0, "beside Available:");
+    assert_eq!(running.left(), newer.left(), "aligned");
+    let installed_label = harness
+        .get_by_role_and_label(Role::Label, "Installed:")
+        .rect();
+    assert!(installed_label.right() < running.left());
+}
+
+/// Screen readers hear one sentence for the button, as the alert words it.
+#[test]
+fn the_button_s_description_is_the_one_sentence() {
+    for (dev, app) in [(false, "Apertrust"), (true, "Apertrust Nightly")] {
+        let mut harness = updating(dev, Builtin::Dark, RELEASE_NOTES);
+        hover_update(&mut harness);
+        let button = update_button(&harness).expect("the button");
+        let said = format!("{app} {FOUND} is available. You have {RUNNING}.");
+        assert_eq!(
+            button.accesskit_node().data().description(),
+            Some(said.as_str())
+        );
+    }
+}
+
+/// A development build says Nightly after the logo and has no notes link; a release build
+/// has the link and no Nightly; each theme draws its own logo, at 120 points.
+#[test]
+fn the_tooltip_follows_the_build_and_the_theme() {
+    let cases = [
+        (false, Builtin::Dark, "picture apertrust-logo-dark 120px"),
+        (false, Builtin::Light, "picture apertrust-logo 120px"),
+        (true, Builtin::Dark, "picture apertrust-logo-dark 120px"),
+        (true, Builtin::Light, "picture apertrust-logo 120px"),
+    ];
+    for (dev, theme, logo) in cases {
+        let case = format!("dev {dev}, {theme:?}");
+        let mut harness = updating(dev, theme, RELEASE_NOTES);
+        assert!(
+            logos(&harness).is_empty(),
+            "{case}: nothing before the hover"
+        );
+        hover_update(&mut harness);
+        assert_eq!(logos(&harness), [logo], "{case}");
+        let nightly = tip_top(&harness, Role::Label, "Nightly");
+        let notes = tip_top(&harness, Role::Link, "Release Notes");
+        assert_eq!(nightly.is_some(), dev, "{case}: Nightly");
+        assert_eq!(notes.is_none(), dev, "{case}: Release Notes");
+        if let (Some(nightly), Some(logo)) = (nightly, tip_top(&harness, Role::Image, "Apertrust"))
+        {
+            assert!((nightly - logo).abs() < 40.0, "{case}: on the logo's line");
+        }
+    }
+}
+
+/// Only an address of https is linked, as the alert opens only those.
+#[test]
+fn the_tooltip_links_no_notes_that_are_not_https() {
+    let mut harness = updating(
+        false,
+        Builtin::Dark,
+        "http://apertrust.org/release-notes/0.2.0/",
+    );
+    hover_update(&mut harness);
+    assert!(tip_top(&harness, Role::Label, "Installed:").is_some());
+    assert!(tip_top(&harness, Role::Link, "Release Notes").is_none());
+}
+
+/// The pointer moving from the button onto the tooltip keeps it open, and pressing Release
+/// Notes opens the update's notes, once, through the app's opener; the tooltip closes once
+/// the pointer has left both.
+#[test]
+fn the_pointer_can_move_onto_the_tooltip_and_press_release_notes() {
+    let mut harness = updating(false, Builtin::Dark, RELEASE_NOTES);
+    hover_update(&mut harness);
+    let link = harness
+        .get_by_role_and_label(Role::Link, "Release Notes")
+        .rect();
+    harness.hover_at(link.center());
+    harness.run();
+    assert!(
+        tip_top(&harness, Role::Link, "Release Notes").is_some(),
+        "still open"
+    );
+    assert!(
+        harness.state().stand.urls().is_empty(),
+        "nothing pressed yet"
+    );
+    harness
+        .get_by_role_and_label(Role::Link, "Release Notes")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().stand.urls(), [RELEASE_NOTES]);
+    assert!(
+        told(&harness).is_empty(),
+        "no alert: the button was not pressed"
+    );
+    // Away from both, it closes.
+    harness.hover_at(egui::pos2(600.0, 500.0));
+    harness.run();
+    assert!(
+        tip_top(&harness, Role::Label, "Installed:").is_none(),
+        "closed"
+    );
+}
+
+/// Pressing the button itself still opens the alert, whose Release Notes is the way
+/// without a pointer, and opens no link.
+#[test]
+fn pressing_the_button_opens_the_alert_and_no_link() {
+    let mut harness = updating(false, Builtin::Dark, RELEASE_NOTES);
+    hover_update(&mut harness);
+    update_button(&harness).expect("the button").click();
+    harness.run();
+    assert_eq!(told(&harness).len(), 1);
+    assert!(harness.state().stand.urls().is_empty());
 }
 
 #[test]
