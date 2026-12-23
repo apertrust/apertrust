@@ -38,10 +38,7 @@ fn mount(name: &str, point: &str, file_system: &str, removable: bool) -> Mount {
 fn reported(system: System) -> Vec<(Mount, Option<&'static str>)> {
     match system {
         System::MacOs => vec![
-            (
-                mount("Macintosh HD", "/", "apfs", false),
-                Some("Macintosh HD"),
-            ),
+            (mount("Macintosh HD", "/", "apfs", false), None),
             (mount("Data", "/System/Volumes/Data", "apfs", false), None),
             (
                 mount("Preboot", "/System/Volumes/Preboot", "apfs", false),
@@ -87,7 +84,7 @@ fn reported(system: System) -> Vec<(Mount, Option<&'static str>)> {
             ),
         ],
         System::Linux => vec![
-            (mount("/dev/nvme0n1p2", "/", "ext4", false), Some("/")),
+            (mount("/dev/nvme0n1p2", "/", "ext4", false), None),
             (mount("/dev/nvme0n1p1", "/boot/efi", "vfat", false), None),
             (mount("/dev/nvme0n1p3", "/home", "ext4", false), None),
             (
@@ -120,7 +117,7 @@ fn reported(system: System) -> Vec<(Mount, Option<&'static str>)> {
             (mount("/dev/sda2", "/var", "ext4", false), None),
         ],
         System::Windows => vec![
-            (mount("Windows", "C:\\", "NTFS", false), Some("Windows")),
+            (mount("Windows", "C:\\", "NTFS", false), None),
             (
                 mount("EOS_DIGITAL", "E:\\", "exFAT", true),
                 Some("EOS_DIGITAL"),
@@ -131,16 +128,50 @@ fn reported(system: System) -> Vec<(Mount, Option<&'static str>)> {
     }
 }
 
-/// Each system's own volumes are left out, and the rest are named as its file manager
-/// names them.
+/// The boot volume each system's table starts from: the root, and Windows on `C:`.
+fn boot(system: System) -> PathBuf {
+    match system {
+        System::MacOs | System::Linux => PathBuf::from("/"),
+        System::Windows => PathBuf::from("C:\\"),
+    }
+}
+
+/// Each system's own volumes, the boot volume among them, are left out, and the rest are
+/// named as its file manager names them.
 #[test]
 fn the_system_s_own_volumes_are_left_out_and_the_rest_named() {
     for system in [System::MacOs, System::Linux, System::Windows] {
         for (mount, expected) in reported(system) {
-            let told = shown(&mount, system).then(|| name(&mount, system));
+            let told = shown(&mount, system, &boot(system)).then(|| name(&mount, system));
             assert_eq!(told.as_deref(), expected, "{system:?}: {mount:?}");
         }
     }
+}
+
+/// Windows started from another drive leaves that one out, its letter in either case, and
+/// lists `C:` as any other drive.
+#[test]
+fn windows_leaves_out_the_drive_it_started_from_whatever_its_letter() {
+    let windows = mount("Windows", "D:\\", "NTFS", false);
+    let other = mount("Old", "C:\\", "NTFS", false);
+    for boot in ["D:\\", "d:\\"] {
+        let boot = Path::new(boot);
+        assert!(!shown(&windows, System::Windows, boot), "{boot:?}");
+        assert!(shown(&other, System::Windows, boot), "{boot:?}");
+    }
+}
+
+/// Each system's boot volume is the root, and Windows' a drive's top.
+#[test]
+fn the_boot_volume_is_the_root_or_a_drive_s_top() {
+    assert_eq!(System::MacOs.boot(), Path::new("/"));
+    assert_eq!(System::Linux.boot(), Path::new("/"));
+    let windows = System::Windows.boot().display().to_string();
+    let letter = windows.strip_suffix(":\\").unwrap_or_default();
+    assert!(
+        letter.len() == 1 && letter.chars().all(|c| c.is_ascii_alphabetic()),
+        "{windows}"
+    );
 }
 
 /// A path's volume is the mount whose mount point is its longest prefix, by whole parts.
