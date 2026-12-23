@@ -1121,6 +1121,8 @@ welcome-photos-own-button = Wybierz folder…
 ## Ustawienia
 
 settings-close = Zamknij
+settings-unsaved-newer = Zmiany nie zostaną zapisane: settings.toml pochodzi z nowszej wersji Apertrust.
+settings-unsaved-unwritable = Zmiany nie zostaną zapisane: nie można zapisać settings.toml.
 settings-find = Znajdź ustawienie
 settings-find-count =
     { $count ->

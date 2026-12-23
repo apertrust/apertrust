@@ -21,7 +21,7 @@ use std::any::{Any, TypeId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map};
 use std::io;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -121,6 +121,18 @@ pub struct Store {
     /// None where nothing may be written: a newer version's file, one that cannot be read,
     /// or no storage at all.
     writer: Option<Writer>,
+    /// Why changes are not saved, None while they are; the writer's thread sets it too.
+    unsaved: Arc<Mutex<Option<Unsaved>>>,
+}
+
+/// Why a store cannot save its changes, which Settings says (`docs/settings.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    /// The file is from a newer Apertrust: read, never written.
+    Newer,
+    /// The file cannot be written: read-only, one that cannot be read or set aside, or a
+    /// write that failed (a full disk), until the next one succeeds.
+    Unwritable,
 }
 
 /// One setting in the store.
@@ -148,7 +160,15 @@ impl Store {
         }
         let loaded = load(storage.as_mut(), registry);
         report(&location, &loaded, true);
-        let writer = loaded.writable.then(|| Writer::start(storage, loaded.base));
+        let unsaved = match (loaded.writable, loaded.newer) {
+            (true, _) => None,
+            (false, true) => Some(Unsaved::Newer),
+            (false, false) => Some(Unsaved::Unwritable),
+        };
+        let unsaved = Arc::new(Mutex::new(unsaved));
+        let writer = loaded
+            .writable
+            .then(|| Writer::start(storage, loaded.base, Arc::clone(&unsaved)));
         Store {
             entries: loaded.entries,
             location: Some(location),
@@ -157,6 +177,7 @@ impl Store {
             dirty: false,
             changed: None,
             writer,
+            unsaved,
         }
     }
 
@@ -184,6 +205,7 @@ impl Store {
             dirty: false,
             changed: None,
             writer: None,
+            unsaved: Arc::default(),
         }
     }
 
@@ -198,6 +220,7 @@ impl Store {
             dirty: false,
             changed: None,
             writer: None,
+            unsaved: Arc::default(),
         }
     }
 
@@ -210,6 +233,13 @@ impl Store {
     /// first.
     pub fn warnings(&self) -> &[String] {
         &self.warnings
+    }
+
+    /// Why changes are not saved, None while they are, or where nothing is meant to be
+    /// written ([`nowhere`](Store::nowhere), [`read_only`](Store::read_only)): a newer
+    /// file, one that cannot be written, or a write that failed since, until one succeeds.
+    pub fn unsaved(&self) -> Option<Unsaved> {
+        *self.unsaved.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Holds `overrides`, `--conf`'s values, over what the store read, for this run alone:
@@ -649,6 +679,8 @@ struct Loaded {
     /// Whether the storage may be written: not when it holds a newer version, nor when it
     /// could not be read.
     writable: bool,
+    /// Whether it holds a newer version, which is why it is not writable.
+    newer: bool,
 }
 
 impl Loaded {
@@ -664,6 +696,7 @@ impl Loaded {
             unknown: Vec::new(),
             found: false,
             writable,
+            newer: false,
         }
     }
 }
@@ -749,6 +782,7 @@ fn look(
         warnings,
         found: true,
         writable,
+        newer: version > VERSION,
     })
 }
 
@@ -983,14 +1017,18 @@ enum Wrote {
     /// Try again with the next changes, and on exit.
     Failed,
     /// The storage now holds a newer version, or a damaged file that could not be set
-    /// aside: write nothing more.
-    Stop,
+    /// aside, or is read-only: write nothing more, for this reason.
+    Stop(Unsaved),
 }
 
 impl Writer {
     /// Starts writing to `storage`; `base` is the file as it was read, and then as last
     /// written, for a file damaged since, so a damage keeps this run's earlier writes.
-    fn start(mut storage: Box<dyn Storage>, mut base: Table) -> Writer {
+    fn start(
+        mut storage: Box<dyn Storage>,
+        mut base: Table,
+        unsaved: Arc<Mutex<Option<Unsaved>>>,
+    ) -> Writer {
         let (asks, received) = mpsc::channel::<Ask>();
         let thread = std::thread::Builder::new()
             .name("settings writer".to_owned())
@@ -1014,10 +1052,21 @@ impl Writer {
                         }
                     }
                     if let Some(job) = pending.take() {
-                        match write(storage.as_mut(), &base, &job) {
-                            Wrote::Written(table) => base = table,
-                            Wrote::Failed => pending = Some(job),
-                            Wrote::Stop => return,
+                        let wrote = write(storage.as_mut(), &base, &job);
+                        let mut state = unsaved.lock().unwrap_or_else(PoisonError::into_inner);
+                        match wrote {
+                            Wrote::Written(table) => {
+                                base = table;
+                                *state = None;
+                            }
+                            Wrote::Failed => {
+                                pending = Some(job);
+                                *state = Some(Unsaved::Unwritable);
+                            }
+                            Wrote::Stop(why) => {
+                                *state = Some(why);
+                                return;
+                            }
                         }
                     }
                     for done in waiting {
@@ -1071,7 +1120,7 @@ fn write(storage: &mut dyn Storage, base: &Table, job: &Job) -> Wrote {
     let location = storage.location();
     if storage.read_only() {
         tracing::warn!(target: "settings", "{location}: read-only since read, no longer written");
-        return Wrote::Stop;
+        return Wrote::Stop(Unsaved::Unwritable);
     }
     let now = match storage.read() {
         Ok(None) => Ok(Table::new()),
@@ -1082,7 +1131,7 @@ fn write(storage: &mut dyn Storage, base: &Table, job: &Job) -> Wrote {
                         target: "settings",
                         "{location}: version {version} from a newer Apertrust, no longer written"
                     );
-                    return Wrote::Stop;
+                    return Wrote::Stop(Unsaved::Newer);
                 }
                 _ => Ok(table),
             },
@@ -1103,7 +1152,7 @@ fn write(storage: &mut dyn Storage, base: &Table, job: &Job) -> Wrote {
             }
             Err(e) => {
                 tracing::warn!(target: "settings", "{location} damaged since read: {why}; not written, set aside failed: {e}");
-                return Wrote::Stop;
+                return Wrote::Stop(Unsaved::Unwritable);
             }
         },
     };

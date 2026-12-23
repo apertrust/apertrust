@@ -55,6 +55,16 @@ impl App {
         }
     }
 
+    /// Hands Settings why `settings.toml` cannot be written, where that has changed since
+    /// last handed: the writer's thread sets it as a write fails or succeeds.
+    pub(crate) fn show_unsaved(&mut self) {
+        let unsaved = self.keeper.unsaved();
+        if unsaved != self.unsaved_shown {
+            self.dialogs.hand(dialog_host::Handed::Unsaved(unsaved));
+            self.unsaved_shown = unsaved;
+        }
+    }
+
     /// Does what the log window asked: Open Diagnostics settings… opens Settings on
     /// General, as Settings… does, closing the log first where it is inside the main
     /// window; Save to file… asks where, offering the session's name

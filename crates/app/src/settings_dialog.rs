@@ -88,14 +88,14 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use apertrust_base::settings::{
-    Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform,
+    Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform, Unsaved,
 };
 use apertrust_export::variables;
 use apertrust_ui::components::settings::{
     Chips, Combo, Folder, Note, Number, PageTab, PageTabs, RowGlyph, Search, Segmented, SettingRow,
     Slider, Switch, Text, TextArea,
 };
-use apertrust_ui::components::{ColourLabel, HelpButton, Variable, group_label_text};
+use apertrust_ui::components::{ColourLabel, HelpButton, Variable, WarningRow, group_label_text};
 use apertrust_ui::popup;
 use apertrust_ui::{Builtin, Icon, Locale, Mode, Theme, Translator, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
@@ -240,6 +240,9 @@ pub struct Settings {
     query: String,
     /// Why its Help cannot run, translated, where it cannot (decision 97).
     help_why_not: Option<String>,
+    /// Why `settings.toml` cannot be written, as the app last handed it: the line at its
+    /// top while there is one.
+    unsaved: Option<Unsaved>,
     /// Which opening of the dialog this is ([`OPENINGS`]): what its controls keep only
     /// while it is open is kept under it, as a hex typed in the accent's field and left.
     opened: u64,
@@ -401,7 +404,12 @@ impl Dialog for Settings {
             }
             Handed::Hardware { running, changes } => self.set_hardware(running, &changes),
             Handed::Settings(changes) => self.set_values(&changes),
-            Handed::Storage(_)
+            Handed::Unsaved(unsaved) if self.unsaved != unsaved => {
+                self.unsaved = unsaved;
+                true
+            }
+            Handed::Unsaved(_)
+            | Handed::Storage(_)
             | Handed::Library(_)
             | Handed::Folder(_)
             | Handed::PresetNotSaved(_)
@@ -434,6 +442,7 @@ impl Settings {
             hardware: Hardware::default(),
             query: String::new(),
             help_why_not: None,
+            unsaved: keeper.unsaved(),
             palette: keeper.palette(),
             opened: OPENINGS.fetch_add(1, Ordering::Relaxed),
         };
@@ -647,6 +656,7 @@ impl Settings {
         let gpu = self.hardware_frame(&ctx);
         // The rows take the tallest the window may be less what the frame strip, the toolbar
         // and the footer take, on every page, and scroll under the toolbar past it.
+        self.unsaved_line(ui, &t);
         let room = height(&ctx) - (ui.cursor().min.y - top) - self.bottom(&ctx, &t);
         let room = room.max(t.sizes.row);
         let filtering = self.filtering();
@@ -983,6 +993,23 @@ impl Settings {
             egui::Shape::rect_filled(band, 0.0, t.colors.dialog_header),
         );
         bar.inner.map(|i| Page::ALL[i])
+    }
+
+    /// The warning line under the toolbar while `settings.toml` cannot be written, saying
+    /// why: a newer Apertrust's file, or one that cannot be written.
+    fn unsaved_line(&self, ui: &mut Ui, t: &Theme) {
+        let Some(unsaved) = self.unsaved else {
+            return;
+        };
+        let id = match unsaved {
+            Unsaved::Newer => "settings-unsaved-newer",
+            Unsaved::Unwritable => "settings-unsaved-unwritable",
+        };
+        let text = tr(ui.ctx(), id);
+        let margin = egui::Margin::symmetric(t.spacing.xxl as i8, t.spacing.s as i8);
+        egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+            WarningRow::new(&text).show(ui);
+        });
     }
 
     /// Find a setting, in `field`: what is typed is what the pages and rows follow, from

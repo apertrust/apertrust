@@ -1117,6 +1117,8 @@ welcome-photos-own-button = Обрати теку…
 ## Налаштування
 
 settings-close = Закрити
+settings-unsaved-newer = Зміни не буде збережено: settings.toml створила новіша версія Apertrust.
+settings-unsaved-unwritable = Зміни не буде збережено: не вдалося записати settings.toml.
 settings-find = Знайти налаштування
 settings-find-count =
     { $count ->

@@ -3449,3 +3449,114 @@ fn the_tabs_plates_have_as_much_room_above_as_below() {
         assert_eq!(above, t.spacing.m, "{os:?}");
     }
 }
+
+/// Settings in memory as one case of the line at the top has them: the text the file
+/// holds, whether it is read-only, and whether each write fails, as on a full disk.
+struct Held {
+    text: Option<&'static str>,
+    read_only: bool,
+    full: bool,
+}
+
+impl apertrust_base::settings::Storage for Held {
+    fn location(&self) -> String {
+        "held".to_owned()
+    }
+
+    fn read(&self) -> std::io::Result<Option<String>> {
+        Ok(self.text.map(str::to_owned))
+    }
+
+    fn write(&mut self, _text: &str) -> std::io::Result<()> {
+        match self.full {
+            true => Err(std::io::Error::other("the disk is full")),
+            false => Ok(()),
+        }
+    }
+
+    fn set_aside(&mut self) -> std::io::Result<String> {
+        Err(std::io::Error::other("held has no aside"))
+    }
+
+    fn read_only(&self) -> bool {
+        self.read_only
+    }
+}
+
+/// A keeper over `held`, a change written and failed where the disk is full: the line at
+/// the top is drawn from what the store says after.
+fn keeper_held(held: Held) -> Keeper {
+    let full = held.full;
+    let (mut keeper, settings) = Keeper::open(Box::new(held));
+    if full {
+        let start = std::time::Instant::now();
+        let settings = keeper.apply(
+            &settings,
+            "ratings.note.stars_3",
+            Some(&"Print candidates".into()),
+        );
+        keeper.frame(start, &settings);
+        keeper.frame(start + apertrust_base::settings::DELAY, &settings);
+        // The writer fails on its own thread.
+        let waited = std::time::Instant::now();
+        while keeper.unsaved().is_none() {
+            assert!(
+                waited.elapsed() < std::time::Duration::from_secs(5),
+                "timed out"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+    keeper
+}
+
+/// While settings.toml cannot be written the dialog says so in one line above the page,
+/// each reason in its words; a writable version-1 file shows none.
+#[test]
+fn a_line_at_the_top_says_why_changes_will_not_be_saved() {
+    let newer = "Changes won't be saved: settings.toml is from a newer Apertrust.";
+    let unwritable = "Changes won't be saved: settings.toml can't be written.";
+    let version_1 = Some("version = 1\n");
+    #[rustfmt::skip]
+    let cases = [
+        ("a newer file", Held { text: Some("version = 3\n"), read_only: false, full: false }, Some(newer)),
+        ("a read-only file", Held { text: version_1, read_only: true, full: false }, Some(unwritable)),
+        ("a write that failed", Held { text: version_1, read_only: false, full: true }, Some(unwritable)),
+        ("a writable version-1 file", Held { text: version_1, read_only: false, full: false }, None),
+        ("no file yet", Held { text: None, read_only: false, full: false }, None),
+    ];
+    for (name, held, line) in cases {
+        let harness = dialog_of(&keeper_held(held), Builtin::Dark);
+        for text in [newer, unwritable] {
+            let shown = harness.query_by_role_and_label(Role::Label, text).is_some();
+            assert_eq!(shown, line == Some(text), "{name}: {text}");
+        }
+    }
+}
+
+/// The app hands the dialog what the writer found while it is open: the line shows as a
+/// write fails and goes as one succeeds, above the page's own title.
+#[test]
+fn the_line_follows_what_the_app_hands_the_open_dialog() {
+    let unwritable = "Changes won't be saved: settings.toml can't be written.";
+    let mut harness = dialog();
+    let line = |harness: &Harness<'_, Bench>| {
+        harness
+            .query_by_role_and_label(Role::Label, unwritable)
+            .map(|node| node.rect())
+    };
+    assert_eq!(line(&harness), None);
+    let handed = Handed::Unsaved(Some(Unsaved::Unwritable));
+    assert!(harness.state_mut().content.hand(handed.clone()));
+    harness.run();
+    let rect = line(&harness).expect("the line");
+    let page = harness
+        .get_by_role_and_label(Role::Heading, "General")
+        .rect();
+    assert!(rect.bottom() <= page.top(), "{rect:?} above {page:?}");
+    // The same again changes nothing, and the next write that succeeds takes it away.
+    assert!(!harness.state_mut().content.hand(handed));
+    assert!(harness.state_mut().content.hand(Handed::Unsaved(None)));
+    harness.run();
+    assert_eq!(line(&harness), None);
+}

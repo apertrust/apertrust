@@ -592,6 +592,7 @@ impl Dialog for CustomiseWorkspace {
             | Handed::Folder(_)
             | Handed::Storage(_)
             | Handed::Hardware { .. }
+            | Handed::Unsaved(_)
             | Handed::Settings(_)
             | Handed::PresetNotSaved(_) => false,
         }

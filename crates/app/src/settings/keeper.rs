@@ -20,7 +20,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use apertrust_base::folders::Folders;
-use apertrust_base::settings::{CONF_FLAG, Declared, FileStorage, Overrides, Storage, Store};
+use apertrust_base::settings::{
+    CONF_FLAG, Declared, FileStorage, Overrides, Storage, Store, Unsaved,
+};
 use apertrust_engine::settings as engine;
 
 use super::registry::{self, *};
@@ -110,6 +112,13 @@ impl Keeper {
             applied: Vec::new(),
         };
         (keeper, settings)
+    }
+
+    /// Why changes to `settings.toml` are not saved, None while they are: a newer file, one
+    /// that cannot be written, or a write that failed since, until one succeeds. Settings
+    /// says it (`docs/settings.md`).
+    pub fn unsaved(&self) -> Option<Unsaved> {
+        self.store.unsaved()
     }
 
     /// Whether `--conf` sets `setting` for this run, so the Settings dialog draws its row

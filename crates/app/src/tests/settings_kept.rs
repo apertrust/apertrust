@@ -516,3 +516,23 @@ fn the_pseudo_locale_is_only_a_debug_build_s() {
     assert!(!offered(Locale::Pseudo, false));
     assert!(offered(Locale::Uk, false));
 }
+
+/// Settings open inside the main window, the frame hands it why `settings.toml` cannot be
+/// written as the store finds it, and takes the line away once it can again.
+#[test]
+fn the_open_settings_dialog_gets_the_line_from_the_frame() {
+    const LINE: &str = "Changes won't be saved: settings.toml is from a newer Apertrust.";
+    let folder = crate::testing::settings::Folder::new("unsaved-line");
+    std::fs::write(folder.settings(), "version = 3\n").expect("a newer file");
+    let mut harness = dialogged(FakeHost::on(OperatingSystem::Mac));
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.run_steps(8);
+    assert!(harness.query_by_label(LINE).is_none());
+    harness.state_mut().app.keeper = Keeper::open(folder.storage()).0;
+    harness.run_steps(8);
+    assert!(harness.query_by_label(LINE).is_some());
+    harness.state_mut().app.keeper = Keeper::nowhere().0;
+    harness.run_steps(8);
+    assert!(harness.query_by_label(LINE).is_none());
+}

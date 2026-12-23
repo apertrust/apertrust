@@ -293,6 +293,7 @@ impl Dialog for TaskWindow {
             Handed::Folder(folder) => self.content.folder_chosen(&folder),
             Handed::Storage(_)
             | Handed::Hardware { .. }
+            | Handed::Unsaved(_)
             | Handed::Settings(_)
             | Handed::PresetNotSaved(_)
             | Handed::Workspace { .. }
@@ -506,6 +507,7 @@ impl Inside {
             Handed::Folder(folder) => self.content.folder_chosen(&folder),
             Handed::Storage(_)
             | Handed::Hardware { .. }
+            | Handed::Unsaved(_)
             | Handed::Settings(_)
             | Handed::PresetNotSaved(_)
             | Handed::Workspace { .. }
