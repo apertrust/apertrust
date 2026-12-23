@@ -718,6 +718,9 @@ struct Shell {
     show_as_sliders: BTreeMap<String, bool>,
     /// The view tools with two views open in until chosen on the tool, `tools_panel.two_views_open_in`.
     two_views_open_in: apertrust_ui::components::TwoViewsOpenIn,
+    /// Where a temperature sits along its slider's track, `edit.temperature_scale`: the
+    /// place of a value only, never the edit.
+    temperature_scale: apertrust_tools::TemperatureScale,
     /// What the Scopes section shows, as the user left it.
     scopes: ScopeView,
     /// How the Browser shows the folder: its sort and its thumbnails' size.
@@ -872,6 +875,7 @@ impl Shell {
             groups: settings.edit.groups.clone(),
             show_as_sliders: settings.edit.show_as_sliders.clone(),
             two_views_open_in: settings.two_views_open_in,
+            temperature_scale: settings.edit.temperature_scale,
             scopes: settings.scopes,
             browser: settings.browser,
             grid: shell::GridView::default(),

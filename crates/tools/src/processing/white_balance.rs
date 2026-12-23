@@ -98,9 +98,9 @@ use apertrust_plugin::{Camera, CatSource, Grid, ImageContext, ReadoutValue, Valu
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes,
-    CursorGroup, End, Excluded, Face, Group, GroupKind, HandBack, LineStart, OperationReadout,
-    Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    CursorGroup, Curve, End, Excluded, Face, Group, GroupKind, HandBack, LineStart,
+    OperationReadout, Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset,
+    Row, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -301,6 +301,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 },
                 Row::Slider(
                     Slider::new("temperature")
+                        .curve(Curve::Temperature)
                         .decimals(0)
                         .track(Track::Temperature)
                         .no_fill()

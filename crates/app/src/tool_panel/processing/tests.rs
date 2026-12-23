@@ -2866,6 +2866,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             view: None,
                             tab: None,
                             more: None,
+                            temperature_scale: Default::default(),
                             drawn: tool.definition().tool,
                             graph: &[],
                             beside: &[],

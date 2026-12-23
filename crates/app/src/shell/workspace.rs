@@ -1037,6 +1037,7 @@ impl Shell {
                 .flatten(),
             unready: None,
             accent_rocker: self.workspace.accent_on_rockers,
+            temperature_scale: self.temperature_scale,
         }
     }
 

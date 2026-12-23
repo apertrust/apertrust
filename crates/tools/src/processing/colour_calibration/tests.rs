@@ -1037,3 +1037,21 @@ fn white_balance_applied_twice_shows_where_white_balance_shows_it() {
         }
     }
 }
+
+/// Its Temperature is on the person's Temperature Scale (`edit.temperature_scale`, a
+/// preference and no part of the edit): the one slider on `Curve::Temperature`, which is
+/// darktable's linear track until the app gives it a scale.
+#[test]
+fn temperature_is_on_the_temperature_scale() {
+    let on_the_scale: Vec<_> = DEFINITION
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider) if matches!(slider.curve, Curve::Temperature) => {
+                Some(slider.control)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(on_the_scale, ["temperature"]);
+    assert_eq!(Curve::Temperature, Curve::Linear);
+}

@@ -212,6 +212,7 @@ pub fn section(
         view: two.then_some(shown),
         tab: drawn.tabs.get(selected).and_then(|tab| tab.id),
         more,
+        temperature_scale: head.temperature_scale,
         drawn,
         graph: graph.unwrap_or(&[]),
         beside,
@@ -406,6 +407,9 @@ pub(super) struct Page<'a> {
     /// What the tool shows with main controls first (decision 152), none where it shows
     /// whole: the rows and tabs behind More are not drawn while it is closed.
     pub(super) more: Option<&'a More>,
+    /// Where a temperature sits along its slider's track (`edit.temperature_scale`): the
+    /// place of a value only, never the edit.
+    pub(super) temperature_scale: apertrust_tools::TemperatureScale,
     /// The tool's declaration as its page draws it: its tabs those it shows for the values
     /// shown (`ProcessingTool::tabs`).
     pub(super) drawn: ToolDefinition,
@@ -1282,7 +1286,7 @@ pub(super) fn slider_row(
                 _ => None,
             },
         ))
-        .curve(curve(slider.curve))
+        .curve(curve(slider.curve, page.temperature_scale))
         .wheel(page.wheel())
         .enabled(shown.available);
     if !slider.fill {

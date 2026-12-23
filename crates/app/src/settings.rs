@@ -75,6 +75,9 @@
 //! margin = 16
 //! proof_margin = 0.25
 //!
+//! [edit]
+//! temperature_scale = "logarithmic"
+//!
 //! [edit.sections]
 //! exposure = false
 //!
@@ -167,6 +170,7 @@ use apertrust_base::settings::{
 use apertrust_engine::session::StyleMode;
 use apertrust_engine::session::library::ImportSettings;
 use apertrust_engine::settings as engine;
+use apertrust_tools::TemperatureScale;
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, Channel, ImportWindow, Marker, MenuButtonStyle, RatingNotes,
     ScopeView, Sort, ThumbnailSize, ToolsPanelPosition, TwoViewsOpenIn,
@@ -653,6 +657,7 @@ impl Settings {
                 sections: store.get(&EDIT_SECTIONS),
                 groups: store.get(&EDIT_GROUPS),
                 show_as_sliders: store.get(&EDIT_SHOW_AS_SLIDERS),
+                temperature_scale: store.get(&EDIT_TEMPERATURE_SCALE),
             },
             scopes: ScopeView {
                 scope: store.get(&SCOPES_GRAPH),
@@ -858,6 +863,9 @@ impl Settings {
         }
         if s.edit.show_as_sliders != was.edit.show_as_sliders {
             store.set(&EDIT_SHOW_AS_SLIDERS, s.edit.show_as_sliders.clone());
+        }
+        if s.edit.temperature_scale != was.edit.temperature_scale {
+            store.set(&EDIT_TEMPERATURE_SCALE, s.edit.temperature_scale);
         }
         let (view, before) = (s.scopes, was.scopes);
         if view.scope != before.scope {
@@ -1280,6 +1288,10 @@ pub struct ViewState {
     /// tool, the same for every photo (`docs/gui.md`, Show as); a tool not listed shows
     /// sliders.
     pub show_as_sliders: BTreeMap<String, bool>,
+    /// Where a temperature sits along its slider's track, White Balance's and Colour
+    /// calibration's, `edit.temperature_scale`: the place of a value only, never the
+    /// edit.
+    pub temperature_scale: TemperatureScale,
 }
 
 /// The settings the app's store reads: its own, then the engine's, which the app hands

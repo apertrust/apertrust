@@ -82,7 +82,7 @@ use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, ReadoutVal
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
-    End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
+    Curve, End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
     ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
     Track, Unit, View,
 };
@@ -611,6 +611,7 @@ static CAT_TAB: [Row; 6] = [
                 is: &["daylight", "black_body"],
                 rows: &[Row::Slider(
                     Slider::new("temperature")
+                        .curve(Curve::Temperature)
                         .track(Track::Temperature)
                         .decimals(0)
                         .soft(3000.0, 7000.0)

@@ -113,6 +113,7 @@ fn everything() -> Settings {
                 ]),
             )]),
             show_as_sliders: BTreeMap::from([("tone_equalizer".to_owned(), false)]),
+            temperature_scale: TemperatureScale::Logarithmic,
         },
         scopes: ScopeView {
             scope: Scope::Parade,
@@ -347,6 +348,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 sections: BTreeMap::new(),
                 groups: BTreeMap::new(),
                 show_as_sliders: BTreeMap::new(),
+                temperature_scale: TemperatureScale::TwoPart,
             },
             scopes: ScopeView::default(),
             browser: BrowserSettings {
@@ -527,6 +529,9 @@ thumbnails = \"large\"
 
 [display]
 profile = \"/Library/ColorSync/Profiles/Display P3.icc\"
+
+[edit]
+temperature_scale = \"logarithmic\"
 
 [edit.groups.exposure]
 area_exposure_mapping = true
@@ -755,8 +760,9 @@ fn settings_round_trip_through_a_file() {
     // Back to the defaults: what may be missing goes, and so do the tables emptied.
     change(&folder, &Settings::default());
     let text = folder.text();
-    // The windows' positions go; the Browser's, a choice, stays at its default.
-    for gone in ["locale", "position = [", "width = 480", "[edit", "[keys"] {
+    // The windows' positions go; the Browser's and the Temperature Scale's, choices, stay
+    // at their default (so `[edit]` stays, its tables go).
+    for gone in ["locale", "position = [", "width = 480", "[edit.", "[keys"] {
         assert!(!text.contains(gone), "{gone}: {text}");
     }
     assert_eq!(Keeper::open(folder.storage()).1, Settings::default());

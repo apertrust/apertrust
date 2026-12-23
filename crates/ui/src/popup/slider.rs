@@ -229,7 +229,7 @@ pub fn offset_at(geometry: &Geometry, opened: f32, scale: f32, at: Vec2) -> f32 
 /// decimals shown and held to the span.
 pub fn value_at(spec: &Spec, geometry: &Geometry, opened: f32, at: Vec2) -> f64 {
     let position = opened + offset_at(geometry, opened, scale(spec), at);
-    let fraction = f64::from(spec.curve.get(position));
+    let fraction = f64::from(spec.curve.get(position, (spec.low, spec.high)));
     let digits = 10f64.powi(spec.decimals as i32);
     let value = spec.low + fraction * (spec.high - spec.low);
     ((value * digits).round() / digits).clamp(spec.low.min(spec.high), spec.low.max(spec.high))
@@ -338,7 +338,10 @@ impl State {
             geometry,
             content,
             frame: content.expand(padding),
-            position: spec.curve.set(fraction(spec.value, spec.low, spec.high)),
+            position: spec.curve.set(
+                fraction(spec.value, spec.low, spec.high),
+                (spec.low, spec.high),
+            ),
             value: spec.value,
             reported: spec.value,
             line: None,
@@ -640,7 +643,10 @@ impl State {
         paint_line(&painter, t, &shape, span, self.value, |c| c);
         let track = ui.interact(strip, Self::track_id(id), Sense::drag());
         self.describe(ui.ctx(), &tr, &track);
-        let place = spec.curve.set(fraction(self.value, spec.low, spec.high));
+        let place = spec.curve.set(
+            fraction(self.value, spec.low, spec.high),
+            (spec.low, spec.high),
+        );
         let handle = pos2(travel.min + place * travel.span(), line.center().y);
         marker(ui.ctx()).paint(&painter, handle, &track, t, |c| c);
         // The span's two ends under the track.
@@ -678,7 +684,10 @@ impl State {
             let stroke = Stroke::new(0.5, text.gamma_multiply(line.opacity));
             fanned.add(Shape::line(points, stroke));
         }
-        let now = spec.curve.set(fraction(self.value, spec.low, spec.high));
+        let now = spec.curve.set(
+            fraction(self.value, spec.low, spec.high),
+            (spec.low, spec.high),
+        );
         let through = line_through(&self.geometry, self.position, now, scale, height);
         let points = through.iter().map(|p| content.min + p.to_vec2()).collect();
         let within = painter.with_clip_rect(content.intersect(painter.clip_rect()));

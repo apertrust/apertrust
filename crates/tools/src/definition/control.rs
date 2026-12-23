@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ControlError, End, Track};
 #[cfg(doc)]
-use super::{DefinitionError, ProcessingDefinition, Row};
+use super::{DefinitionError, ProcessingDefinition, Row, TemperatureScale};
 use crate::values::ControlValue;
 
 /// What an edit stores for a tool: one value of one kind.
@@ -277,6 +277,13 @@ pub enum Curve {
     /// decades along the track, its first tenth the span's first thousandth. A key's step
     /// on it is a ratio of the value, darktable's `_slider_add_step`.
     Log10,
+    /// A temperature in kelvin, placed by the person's Temperature Scale
+    /// ([`TemperatureScale`]), a preference the app puts on the track: it marks the sliders
+    /// the preference moves, White Balance's and Colour Calibration's Temperature. The
+    /// definition has none of its own, so [`Curve::set`] and [`Curve::get`] are darktable's
+    /// linear track, the Even scale; a scale over the span the track shows is
+    /// [`TemperatureScale::set`] and [`TemperatureScale::get`].
+    Temperature,
     /// A tool's own, as rotate and perspective's `log2_curve` for its aspect adjust,
     /// restated in the tool's source: `set` from a position to a place, `get` back, each
     /// the other's inverse on 0 to 1.
@@ -291,7 +298,7 @@ impl Curve {
     /// `curve(position, DT_BAUHAUS_SET)`.
     pub fn set(self, position: f32) -> f32 {
         match self {
-            Curve::Linear => position,
+            Curve::Linear | Curve::Temperature => position,
             // `apertrust_ui::components::SliderCurve::set` writes it too; neither crate may
             // use the other.
             Curve::Log10 => (position * 999.0 + 1.0).log10() / 3.0,
@@ -303,7 +310,7 @@ impl Curve {
     /// `curve(place, DT_BAUHAUS_GET)`: the inverse of [`Self::set`].
     pub fn get(self, place: f32) -> f32 {
         match self {
-            Curve::Linear => place,
+            Curve::Linear | Curve::Temperature => place,
             // darktable's `expf(M_LN10 * inval * 3.0f)`, its exponent in double, as
             // `apertrust_ui::components::SliderCurve::get` writes it too.
             Curve::Log10 => {
