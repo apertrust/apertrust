@@ -17,7 +17,7 @@
 use std::fs;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use apertrust_export::Format;
 use apertrust_export::png;
@@ -82,6 +82,7 @@ fn run(photos: Vec<PathBuf>, settings: ExportSettings, active: Option<Active>) -
         active,
         through: 1,
         outbox: Outbox::unheard(),
+        ask: ask(),
         hold: None,
     }
 }
@@ -354,6 +355,53 @@ fn each_folder_is_checked_once_in_the_order_they_come() {
     let folders = preview(&run(raws, settings(path, OnConflict::Skip), None)).folders;
     let seen: Vec<_> = folders.iter().map(|f| f.folder.as_path()).collect();
     assert_eq!(seen, [out.join("x").join("out"), out.join("y").join("out")]);
+}
+
+/// A folder that does not answer, as on a share that hangs, is told so within the bound
+/// it is asked in, once for its photos, while its ask still hangs; nothing is looked up in
+/// it, so its photos' names are the path's own, guesses, a file already there not counted.
+#[test]
+fn a_folder_that_does_not_answer_is_told_within_the_bound() {
+    // The ask's wait, and how long the folder hangs: an ask with no bound takes all of it.
+    // The preview also reads the system's mounts, within 2 s of their own.
+    const WAIT: Duration = Duration::from_millis(50);
+    const HANG: Duration = Duration::from_secs(10);
+    let out = scratch("hung");
+    fs::write(out.join("a.png"), b"there").unwrap();
+    let raws = photos(&out, &["a.ARW", "b.ARW"]);
+    let path = path_in(&out, "$(FILE.NAME)");
+    let mut run = run(
+        raws,
+        settings(&path, OnConflict::CreateUniqueFilename),
+        None,
+    );
+    // The folder hangs, on no mount known to be local.
+    run.ask = Arc::new(move |folder, _| {
+        let asked = folder.to_owned();
+        apertrust_library::testing::ask_folder_waiting(folder, None, WAIT, move || {
+            std::thread::sleep(HANG);
+            disk::preflight(&asked)
+        })
+    });
+
+    let started = Instant::now();
+    let told = preview(&run);
+    let took = started.elapsed();
+    assert!(took < HANG / 2, "told in {took:?}");
+    assert_eq!(
+        told.folders,
+        [FolderCheck {
+            folder: out.clone(),
+            preflight: Preflight::Blocked {
+                at: out.clone(),
+                why: Blocked::NotAnswering
+            }
+        }]
+    );
+    assert_eq!(files(&told, &out), ["a.png", "b.png"]);
+    assert!(told.names.iter().all(|name| !name.exact));
+    assert_eq!(told.counts().guessed, 2);
+    assert_eq!(listed(&out), ["a.png"]);
 }
 
 #[test]

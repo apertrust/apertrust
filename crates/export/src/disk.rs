@@ -593,6 +593,10 @@ pub enum Blocked {
     /// The folder is on a disk that is not connected: a volume under `/Volumes` on the
     /// Mac, a drive letter on Windows, a folder under `/media` or `/run/media` on Linux.
     NotConnected,
+    /// The folder, on no disk known to be local, did not answer within the bound its
+    /// caller asks it in, as on a share that hangs: never [`preflight`]'s own answer, which
+    /// waits for the folder however long it takes.
+    NotAnswering,
     /// A file is where a folder is wanted.
     NotAFolder,
     /// The folder has no write permission for anyone.
@@ -608,7 +612,9 @@ pub enum Blocked {
 /// nothing, and it advises: it sees the permission bits, not an access control list or a
 /// read-only mount, and the export reports what actually fails. A relative folder whose
 /// first part is missing is made in the current folder, which is asked as any other, and a
-/// link that leads nowhere on the way is a [`Blocked::NotAFolder`].
+/// link that leads nowhere on the way is a [`Blocked::NotAFolder`]. A blocking call that
+/// does not return where the folder is on a share that does not answer: a caller bounds it
+/// there and tells [`Blocked::NotAnswering`].
 pub fn preflight(folder: &Path) -> Preflight {
     preflight_from(folder, Path::new("."))
 }

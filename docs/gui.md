@@ -3626,7 +3626,7 @@ The tooltips of the path field and the Set size row, the Summary's file name and
 | Defaults | The Summary's Preset row reading Default settings; ↺ at rest |
 | Menu open | The Mac's pop-up menu; unbuilt options greyed, "Coming in a later version" |
 | Typing `$(` | The variable list with darktable's descriptions; a click inserts one |
-| Folder error | The path outlined in `error`: "Can't write to "/Volumes/Photos NAS/Exports": the disk isn't connected…"; Export greyed (`aria-disabled`, the reason in its tooltip); a closed group holding it opens and scrolls into view once |
+| Folder error | The path outlined in `error`: "Can't write to "/Volumes/Photos NAS/Exports": the disk isn't connected…", or on a share that does not answer within 2 s "…: it isn't answering…"; Export greyed (`aria-disabled`, the reason in its tooltip); a closed group holding it opens and scrolls into view once |
 | Pattern error | "Unknown variable $(FILE_NAM). Did you mean $(FILE.NAME)?" with **Use $(FILE.NAME)**. A missing ")" or an empty path is caught the same way; Export disabled |
 | darktable-only variable | The path field's tooltip saying it expands to nothing; Export still allowed |
 | Size over the format's limit | The field outlined: "WebP is at most 16383 px a side."; Export disabled |
