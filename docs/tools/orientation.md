@@ -97,8 +97,8 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 | --- | --- | --- | --- |
 | Rotate 90° anticlockwise (`rotate_90_anticlockwise`) | darktable's circular arrow, anticlockwise | `do_rotate(self, 0)`, `[` | the columns shown flipped (FLIP_Y where the axes swap, else FLIP_X), then the axes swapped |
 | Rotate 90° clockwise (`rotate_90_clockwise`) | its mirror image | `do_rotate(self, 1)`, `]` | the rows shown flipped, then the axes swapped |
-| Flip horizontally (`flip_horizontally`) | two triangles across a vertical line | `_flip_h` | the columns shown flipped |
-| Flip vertically (`flip_vertically`) | two triangles across a horizontal line | `_flip_v` | the rows shown flipped |
+| Flip horizontally (`flip_horizontally`) | two triangles pointing away from a vertical axis, Lucide's `carets-from-axis-vertical` | `_flip_h` | the columns shown flipped |
+| Flip vertically (`flip_vertically`) | the same from a horizontal axis, Lucide's `carets-from-axis-horizontal` | `_flip_v` | the rows shown flipped |
 
 Each tooltip and screen-reader name is the button's full name, darktable's `rotate 90 degrees CCW` and `CW` and its flips in British English.
 

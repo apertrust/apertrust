@@ -199,7 +199,7 @@ pub enum Icon {
     FlashOff,
     /// darktable's orientation buttons: a square's corner with an arrow turning
     /// anticlockwise and clockwise, so as not to be read as Reset's circular arrow, and two
-    /// triangles mirrored across a vertical and a horizontal line.
+    /// triangles pointing away from a vertical and a horizontal axis.
     RotateLeft,
     RotateRight,
     FlipHorizontal,
@@ -776,16 +776,12 @@ impl Icon {
             Icon::FlashOff => derived!("flash-off", "zap-off", 12.0),
             Icon::RotateLeft => derived!("rotate-left", "rotate-cw-square", 14.0),
             Icon::RotateRight => derived!("rotate-right", "rotate-cw-square", 14.0),
-            Icon::FlipHorizontal => derived!(
-                "flip-horizontal",
-                "triangles-centerline-dashed-vertical",
-                14.0
-            ),
-            Icon::FlipVertical => derived!(
-                "flip-vertical",
-                "triangles-centerline-dashed-horizontal",
-                14.0
-            ),
+            Icon::FlipHorizontal => {
+                derived!("flip-horizontal", "carets-from-axis-vertical", 14.0)
+            }
+            Icon::FlipVertical => {
+                derived!("flip-vertical", "carets-from-axis-horizontal", 14.0)
+            }
             Icon::PrimariesMenu => derived!("primaries-menu", "list-restart", 14.0),
             Icon::Camera => derived!("camera", "camera", 14.0),
             Icon::FreehandRotation => derived!("freehand-rotation", "rotate-cw-square", 14.0),

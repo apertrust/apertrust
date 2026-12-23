@@ -336,7 +336,7 @@ fn a_flip_s_pointer_is_its_own_mirror_image() {
     for along in 0..side {
         for across in 0..side / 2 {
             let mirror = side - 1 - across;
-            // The horizontal flip's triangles face each other across the vertical axis.
+            // The horizontal flip's triangles point away from the vertical axis, mirrored.
             let (a, b) = (
                 pixel(&horizontal, across, along),
                 pixel(&horizontal, mirror, along),

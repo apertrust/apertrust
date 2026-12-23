@@ -63,7 +63,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `rotate-left`, `rotate-right` | Lucide's `rotate-cw-square`, its arrow pointing at a bar: mirrored for Rotate 90° anticlockwise, \|<, and as it is for Rotate 90° clockwise, >\| |
 | `freehand-rotation`, `straighten` | Lucide's `rotate-cw-square` with the same arrow at the opposite corner: Rotate and Perspective's Freehand rotation, and Straighten with a level line across its middle |
 | `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
-| `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
+| `flip-horizontal`, `flip-vertical` | Lucide's `carets-from-axis-vertical` and `carets-from-axis-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: the menu button of a line's action (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107) |
 | `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
