@@ -45,6 +45,7 @@ use crate::{dialogs, reveal};
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(not(target_os = "android"))]
 mod desktop;
 mod drawn_menus;
 #[cfg(target_os = "linux")]

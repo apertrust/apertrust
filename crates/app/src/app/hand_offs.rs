@@ -23,7 +23,7 @@ use std::time::Instant;
 use eframe::egui;
 
 use crate::launch::{keep_forward, raise_in_turn};
-use crate::{App, alerts, dialog_host, instance};
+use crate::{App, alerts, dialog_host, instance, platform};
 
 impl App {
     /// Takes what second starts handed over (decision 89): once the window has drawn a
@@ -106,13 +106,6 @@ impl App {
         self.reveal(ctx);
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        #[cfg(target_os = "linux")]
-        if let (Some(window), Some(token)) = (window, token.wayland.as_deref())
-            && let Err(e) = apertrust_display::instance::activate_with_token(window, token)
-        {
-            tracing::warn!(target: "control", "the window not activated with the second start's token: {e}");
-        }
-        #[cfg(not(target_os = "linux"))]
-        let _ = (window, token);
+        platform::activate_with_token(window, token);
     }
 }

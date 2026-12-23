@@ -42,8 +42,9 @@
 //!
 //! eframe owns the app and gives the event loop no way to it, and runs no frame once the
 //! window has gone, so the app is shared ([`Pausing::share`]): eframe runs its frames
-//! through [`Shared`], and the event loop's handler, `launch::Gated`, reaches it through
-//! [`Pausing::pause`], [`Pausing::wait_saved`] and [`Pausing::low_memory`].
+//! through [`Shared`], and the event loop's handler, `launch::Gated`, reaches it, through
+//! `platform::Lifecycle`, by [`Pausing::pause`], [`Pausing::wait_saved`] and
+//! [`Pausing::low_memory`].
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

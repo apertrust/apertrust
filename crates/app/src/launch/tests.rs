@@ -189,16 +189,6 @@ fn the_command_line_sets_settings_for_the_run_with_conf() {
     // `--configdir` is a folder's flag, not `--conf`'s.
     let folder = read(&["--configdir=dev"]).expect("read");
     assert!(folder.conf.is_empty() && folder.user_data.is_some());
-    // Not UTF-8, in either form: the flag named once.
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStringExt;
-        let not_utf8 = |arg: &[u8]| OsString::from_vec(arg.to_vec());
-        let error = Err("--conf edit.tab=\u{FFFD}: not UTF-8".to_owned());
-        assert_eq!(arguments([not_utf8(b"--conf=edit.tab=\xff")]), error);
-        let apart = ["--conf".into(), not_utf8(b"edit.tab=\xff")];
-        assert_eq!(arguments(apart), error);
-    }
 }
 
 /// From the command line to the file: the settings are read from, and written to, the
@@ -269,7 +259,7 @@ fn a_relative_path_with_no_sender_folder_is_dropped() {
 
 /// A second start hands over its paths already absolute, from its own folder, with its
 /// flags, so the instance reads the same command line wherever its own folder is; on
-/// Windows a drive-relative path is the second start's drive's.
+/// Windows a drive-relative path is the second start's drive's (`platform::windows`).
 #[test]
 fn a_second_start_hands_over_its_paths_absolute() {
     let line = [
@@ -291,14 +281,6 @@ fn a_second_start_hands_over_its_paths_absolute() {
         (taken.domains, taken.conf, taken.safe_mode),
         (given.domains, given.conf, true)
     );
-    #[cfg(windows)]
-    {
-        let drive = read(&["C:IMG_1.ARW"]).expect("read");
-        let sent = handed(&drive.flags, drive.safe_mode, &drive.paths);
-        let taken = arguments_in(sent, Some(Path::new(r"D:\elsewhere"))).expect("read");
-        assert_eq!(taken.paths, drive.paths);
-        assert!(taken.paths[0].is_absolute(), "{:?}", taken.paths);
-    }
     let trailing = read(&["IMG_1.ARW", "-d"]).expect("read");
     let sent = handed(&trailing.flags, trailing.safe_mode, &trailing.paths);
     let taken = arguments_in(sent, Some(&elsewhere)).expect("read");

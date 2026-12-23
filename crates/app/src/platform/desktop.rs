@@ -14,17 +14,95 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What macOS, Windows and Linux share of the app's platform module: the open and save
-//! dialogs as rfd shows them.
+//! What macOS, Windows and Linux share of the app's platform module: the start from the
+//! process's own command line and the platform's folders, a window's life with nothing to
+//! do as the system pauses it, and the open and save dialogs as rfd shows them.
 
+use std::ffi::OsString;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
+use apertrust_base::folders::{self, Folders, Given};
+use apertrust_engine::gpu::SubmitGate;
 use eframe::egui;
+use egui_winit::winit::event::WindowEvent;
+use egui_winit::winit::event_loop::ActiveEventLoop;
 
+use crate::App;
 use crate::dialog_host::Parent;
 use crate::dialogs::{Answer, Pick};
+
+/// Whether the system gives the app one process, so that no second start can run beside
+/// the first: never on a desktop, where a second start hands its command line to the first
+/// (decision 89).
+pub(crate) const ONE_PROCESS: bool = false;
+
+/// The command line after the program's name: the process's.
+pub(crate) fn command_line() -> Vec<OsString> {
+    std::env::args_os().skip(1).collect()
+}
+
+/// The user data and cache folders, `user_data` and `cache` as the command line gives them
+/// ([`Folders::find`]), the platform's where it gives none.
+pub(crate) fn find_folders(
+    user_data: Option<Given>,
+    cache: Option<Given>,
+    dev: bool,
+) -> Result<Option<Folders>, folders::Error> {
+    Folders::find(user_data, cache, dev)
+}
+
+/// Nothing: the library's machine id is its own here.
+pub(crate) fn give_machine_id(files: Option<&Path>) {
+    let _ = files;
+}
+
+/// Whether the package kind's file is never read: every desktop package carries one
+/// (`package`).
+pub(crate) const KIND_UNREAD: bool = false;
+
+/// What the event loop's handler does as the app's life changes, which on a desktop is
+/// nothing: a window is never suspended, nor the app asked to free memory.
+#[derive(Clone, Default)]
+pub(crate) struct Lifecycle(());
+
+impl Lifecycle {
+    /// Nothing is given the main window's context `ctx` at the start.
+    pub(crate) fn install(&self, ctx: &egui::Context) {
+        let _ = ctx;
+    }
+
+    /// `app`, as eframe runs it.
+    pub(crate) fn share(&self, app: App, ctx: &egui::Context) -> Box<dyn eframe::App> {
+        let _ = ctx;
+        Box::new(app)
+    }
+
+    /// Nothing as winit reports the app resumed.
+    pub(crate) fn resumed(&self) {}
+
+    /// Nothing as winit reports `event` of a window.
+    pub(crate) fn window_event(&self, event: &WindowEvent) {
+        let _ = event;
+    }
+
+    /// Nothing as the event loop is about to wait.
+    pub(crate) fn about_to_wait(&self) {}
+
+    /// Nothing as winit reports the app suspended.
+    pub(crate) fn suspended(
+        &self,
+        app: &mut eframe::EframeWinitApplication<'_>,
+        event_loop: &ActiveEventLoop,
+        gate: &SubmitGate,
+    ) {
+        let _ = (app, event_loop, gate);
+    }
+
+    /// Nothing as winit warns of low memory.
+    pub(crate) fn memory_warning(&self) {}
+}
 
 /// rfd's dialog for `pick` over `window`, starting in `folder`, asked now.
 pub(crate) fn asked(

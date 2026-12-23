@@ -18,7 +18,7 @@
 //! file, `package-kind`, holding one word (decision 149, How an install knows its kind;
 //! docs/packaging.md, The package's kind). One binary goes into several packages, so the
 //! kind is never a constant built in, nor guessed from the folder the app runs in. Where
-//! the file is:
+//! the file is, which `platform::kind_file` says:
 //!
 //! - macOS: `Contents/Resources/package-kind` of the bundle;
 //! - Windows: beside the executable;
@@ -28,7 +28,9 @@
 //! A build from `cargo run` has no file, so no kind. The Android app's kind is an asset of
 //! its APK, which nothing reads yet, so an Android app offers no update check meanwhile.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use crate::platform;
 
 /// The file's name in every package.
 pub(crate) const FILE: &str = "package-kind";
@@ -98,47 +100,32 @@ pub fn kind() -> Option<PackageKind> {
 /// look for; every other install has, a build in no package among them. Read once.
 pub fn offers_update_check() -> bool {
     static OFFERED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *OFFERED.get_or_init(|| offers_check(kind(), cfg!(target_os = "android")))
+    *OFFERED.get_or_init(|| offers_check(kind(), platform::KIND_UNREAD))
 }
 
-/// Whether an install of `kind` offers the update check, `android` for the Android app.
-fn offers_check(kind: Option<PackageKind>, android: bool) -> bool {
-    kind != Some(PackageKind::Snap) && !(android && kind.is_none())
+/// Whether an install of `kind` offers the update check, `unread` where the platform's
+/// package kind is never read (`platform::KIND_UNREAD`).
+fn offers_check(kind: Option<PackageKind>, unread: bool) -> bool {
+    kind != Some(PackageKind::Snap) && !(unread && kind.is_none())
 }
 
 /// The kind of the package the executable `exe` is in: None where its package has no file,
 /// or one holding a word that names no kind.
 fn kind_of(exe: &Path) -> Option<PackageKind> {
-    PackageKind::parse(&std::fs::read_to_string(file_of(exe)?).ok()?)
-}
-
-/// Where the kind's file is for the executable `exe`.
-fn file_of(exe: &Path) -> Option<PathBuf> {
-    let dir = exe.parent()?;
-    if cfg!(target_os = "macos") {
-        Some(dir.join("../Resources").join(FILE))
-    } else if cfg!(windows) {
-        Some(dir.join(FILE))
-    } else {
-        Some(dir.join("../share").join(exe.file_name()?).join(FILE))
-    }
+    PackageKind::parse(&std::fs::read_to_string(platform::kind_file(exe)?).ok()?)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
-    /// An install laid out as this platform's packages are, its kind file holding `text`
-    /// (none: no file), and the executable's path in it.
+    /// An install, its kind file holding `text` (none: no file), and the executable's path
+    /// in it. Where each platform puts the file is `platform`'s to test.
     fn install(root: &Path, text: Option<&str>) -> PathBuf {
-        let exe = if cfg!(target_os = "macos") {
-            root.join("Apertrust.app/Contents/MacOS/apertrust")
-        } else if cfg!(windows) {
-            root.join("Apertrust/apertrust.exe")
-        } else {
-            root.join("prefix/bin/apertrust")
-        };
-        let file = file_of(&exe).expect("the executable has a folder");
+        let exe = root.join("prefix/bin/apertrust");
+        let file = platform::kind_file(&exe).expect("the executable has a folder");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         if let Some(text) = text {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -200,18 +187,6 @@ mod tests {
         for text in ["", "\n", "flatpak\n", "App\n", "deb rpm"] {
             let root = tempfile::tempdir().unwrap();
             assert_eq!(kind_of(&install(root.path(), Some(text))), None, "{text:?}");
-        }
-    }
-
-    #[test]
-    fn the_file_is_where_each_platform_puts_it() {
-        let file = file_of(Path::new("/x/bin/apertrust-nightly")).unwrap();
-        if cfg!(target_os = "macos") {
-            assert!(file.ends_with("bin/../Resources/package-kind"));
-        } else if cfg!(windows) {
-            assert!(file.ends_with("package-kind") && file.starts_with("/x/bin"));
-        } else {
-            assert!(file.ends_with("bin/../share/apertrust-nightly/package-kind"));
         }
     }
 }

@@ -14,13 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The macOS app's installer where the system has `/usr/bin/tar` and a user id to own a
-//! file by: macOS, Linux and Android, on fake bundles in temporary folders, with packages
-//! made in the test (`testing::update`).
+//! What only the Unix platforms (macOS, Linux and Android) do: the macOS app's installer,
+//! which needs `/usr/bin/tar` and a user id to own a file by, run on fake bundles in
+//! temporary folders with packages made in the test (`testing::update`); a command line
+//! whose bytes are not UTF-8.
 
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt as _;
 use std::path::Path;
 use std::{fs, io};
 
+use crate::launch::arguments;
 use crate::testing::update::{
     NIGHTLY, RELEASE, build, fake_app, nightly_package, package, running,
 };
@@ -183,4 +187,15 @@ fn a_bundle_in_a_folder_this_user_cannot_write_cannot_be_replaced() {
         return;
     }
     assert_eq!(found, Err(Blocked::NotWritable));
+}
+
+/// A setting's value that is not UTF-8 is refused in either form of the flag, the flag
+/// named once.
+#[test]
+fn a_conf_value_that_is_not_utf8_is_refused_naming_the_flag() {
+    let not_utf8 = |arg: &[u8]| OsString::from_vec(arg.to_vec());
+    let error = Err("--conf edit.tab=\u{FFFD}: not UTF-8".to_owned());
+    assert_eq!(arguments([not_utf8(b"--conf=edit.tab=\xff")]), error);
+    let apart = ["--conf".into(), not_utf8(b"edit.tab=\xff")];
+    assert_eq!(arguments(apart), error);
 }

@@ -39,7 +39,9 @@
 //! mapped to paths (`android::documents`; decision 122); the save dialog answers there as a
 //! cancel.
 //!
-//! [`OpenDialog`] stands between, so the tests answer the dialog as a person would.
+//! The rfd dialogs and Android's pickers are the platform module's (`platform::asked` and
+//! `platform::save_asked`). [`OpenDialog`] stands between, so the tests answer the dialog as
+//! a person would.
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
