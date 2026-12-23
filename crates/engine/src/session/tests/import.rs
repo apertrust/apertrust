@@ -763,15 +763,20 @@ fn an_import_is_a_job_from_added_to_ended() {
 
 /// An import with a photo that could not be read offers Try again, which copies that photo
 /// alone, once, its job naming the one it tries again.
-#[cfg(unix)]
 #[test]
 fn try_again_copies_the_photo_that_failed_once() {
-    use std::os::unix::fs::PermissionsExt;
+    use apertrust_base::testing::set_mode;
     let gpu = gpu();
     let (folder, path) = photo_folder("import-retry");
     let destination = beside(&folder, "imported");
     let locked = folder.join("B.ARW");
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    // Where it can be read anyway, as root reads it and Windows keeps no permission bits,
+    // no photo fails.
+    if !set_mode(&locked, 0o000) {
+        set_mode(&locked, 0o644);
+        remove(&path);
+        return;
+    }
     let (session, wakes) = start_with(&gpu, &[], synthetic);
     let photos = library::ImportPhotos {
         folder: folder.clone(),
@@ -783,7 +788,7 @@ fn try_again_copies_the_photo_that_failed_once() {
     }));
     let mut events = Vec::new();
     let (job, own) = follow(&session, &wakes, &mut events, import, ended);
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    set_mode(&locked, 0o644);
     let Some(JobEvent::Ended {
         failure: Some(failure),
         offers,

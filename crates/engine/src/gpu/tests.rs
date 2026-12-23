@@ -14,19 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use apertrust_base::settings::Platform;
+
 use super::*;
 
 /// wgpu's default features build what each platform has (wgpu's `build.rs`).
 #[test]
 fn the_banner_names_the_backends_built_and_those_not() {
-    let expected = if cfg!(target_os = "macos") {
-        "Metal (Vulkan, DX12, GL not built for macOS)"
-    } else if cfg!(target_os = "linux") {
-        "Vulkan, GL (Metal, DX12 not built for Linux)"
-    } else if cfg!(target_os = "windows") {
-        "Vulkan, DX12, GL (Metal not built for Windows)"
-    } else {
-        return;
+    let expected = match Platform::THIS {
+        Platform::Mac => "Metal (Vulkan, DX12, GL not built for macOS)",
+        Platform::Linux => "Vulkan, GL (Metal, DX12 not built for Linux)",
+        Platform::Windows => "Vulkan, DX12, GL (Metal not built for Windows)",
+        Platform::Android => return,
     };
     assert_eq!(backends(), expected);
 }
@@ -446,9 +445,10 @@ fn the_backend_chosen_loads_alone_unless_wgpu_backend_is_set() {
 #[test]
 fn a_backend_this_build_lacks_is_refused_unless_wgpu_backend_chooses() {
     assert!(usable(None, Backend::Auto).is_ok());
-    let built = cfg!(any(windows, target_os = "linux"));
+    let windows = Platform::THIS == Platform::Windows;
+    let built = windows || Platform::THIS == Platform::Linux;
     assert_eq!(Backend::Vulkan.built(), built);
-    assert_eq!(Backend::Dx12.built(), cfg!(windows));
+    assert_eq!(Backend::Dx12.built(), windows);
     let Some(lacking) = [Backend::Dx12, Backend::Vulkan]
         .into_iter()
         .find(|backend| !backend.built())

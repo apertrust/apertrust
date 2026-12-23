@@ -30,6 +30,8 @@ tracing.workspace = true
 apertrust-base = { workspace = true, features = ["codegen"] }
 
 [dev-dependencies]
+# Its `testing`: permission bits and links made the same way on every platform.
+apertrust-base = { workspace = true, features = ["testing"] }
 jpeg-decoder.workspace = true
 
 [lints]

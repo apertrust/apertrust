@@ -409,17 +409,18 @@ fn a_folder_that_cannot_be_created_is_the_destination_s_fault() {
     assert_eq!(names(folder.path()), ["file"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_folder_that_cannot_be_written_is_the_destination_s_fault() {
-    use std::os::unix::fs::PermissionsExt;
+    use apertrust_base::testing::set_mode;
 
     let folder = tempfile::tempdir().unwrap();
     let locked = folder.path().join("locked");
     fs::create_dir(&locked).unwrap();
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    let restore = || fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
-    // Root writes anywhere: nothing to see.
+    set_mode(&locked, 0o555);
+    let restore = || {
+        set_mode(&locked, 0o755);
+    };
+    // Root writes anywhere, and Windows keeps no permission bits: nothing to see.
     if fs::write(locked.join("probe"), b"x").is_ok() {
         restore();
         return;
@@ -438,17 +439,14 @@ fn a_folder_that_cannot_be_written_is_the_destination_s_fault() {
     assert!(names(&locked).is_empty());
 }
 
-#[cfg(unix)]
 #[test]
 fn the_file_has_the_permissions_a_file_made_in_the_usual_way_has() {
-    use std::os::unix::fs::PermissionsExt;
-
     let folder = tempfile::tempdir().unwrap();
     let plain = folder.path().join("plain");
     fs::File::create(&plain).unwrap();
     let disk = disk(&pattern(&folder, "$(FILE.NAME)"), OnConflict::Overwrite, 1);
     let path = written(store(&disk, &photo("/p/IMG.ARW", 1), b"x"));
-    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let mode = apertrust_base::testing::mode;
     assert_eq!(mode(&path), mode(&plain));
 }
 
