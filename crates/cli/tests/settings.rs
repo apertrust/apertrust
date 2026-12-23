@@ -22,6 +22,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use apertrust_base::settings::Platform;
+use apertrust_base::testing::{FOLDERS_FOLLOW_HOME, HOME_VARIABLE, set_mode};
+use apertrust_engine::gpu::Backend;
+
 /// A folder of a test's own, removed when the test ends: never the user's.
 struct Folder(PathBuf);
 
@@ -77,7 +81,8 @@ fn run(args: &[&str], variable: &Path, home: Option<&Path>) -> (String, bool) {
 }
 
 /// [`run`], without `APERTRUST_USER_DATA_DIR` where `variable` is None: then the platform's
-/// folder, which `home` moves on Unix, XDG's own variable left out.
+/// folder, which `home` moves where the person's folders follow the home
+/// ([`FOLDERS_FOLLOW_HOME`]), XDG's own variable left out.
 fn run_in(args: &[&str], variable: Option<&Path>, home: Option<&Path>) -> (String, bool) {
     let (stderr, status) = run_status(args, variable, home);
     (stderr, status == Some(0))
@@ -101,7 +106,7 @@ fn run_status(
     }
     if let Some(home) = home {
         command
-            .env("HOME", home)
+            .env(HOME_VARIABLE, home)
             .env_remove("SNAP_REAL_HOME")
             .env_remove("XDG_CONFIG_HOME");
     }
@@ -563,7 +568,6 @@ fn the_cli_never_writes_its_settings() {
 
 /// `--user-data-dir ~/…` and `--user-data-dir=~/…`, which no shell expands here, and its
 /// aliases, are folders in the home folder, as `apertrust-base` takes them.
-#[cfg(unix)]
 #[test]
 fn a_leading_tilde_is_the_home_folder_in_both_forms() {
     let home = Folder::new("home");
@@ -623,20 +627,18 @@ fn a_missing_folder_is_refused_and_nothing_is_created() {
 
 /// A read-only folder, as one shared from another machine, is read: the CLI writes nothing
 /// there, so it needs nothing but to read it.
-#[cfg(unix)]
 #[test]
 fn a_read_only_folder_is_read() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::holding("read-only", ENGINE);
     let elsewhere = Folder::new("read-only-elsewhere");
-    let mode = |mode| std::fs::set_permissions(&folder.0, std::fs::Permissions::from_mode(mode));
-    mode(0o555).expect("read-only");
+    let mode = |mode| set_mode(&folder.0, mode);
+    mode(0o555);
     let dir = folder.0.display().to_string();
     let export = export(&elsewhere);
     let export: Vec<&str> = export.iter().map(String::as_str).collect();
     let args = [&["--user-data-dir", &dir], export.as_slice()].concat();
     let (stderr, _) = run(&args, &elsewhere.0, None);
-    mode(0o755).expect("writable again, to be removed");
+    mode(0o755);
     assert!(
         logged(&stderr, "engine.adapter: \"from-file\", from: file"),
         "{stderr}"
@@ -646,9 +648,12 @@ fn a_read_only_folder_is_read() {
 
 /// With no folder named, the platform's is read where it is, and created nowhere when it
 /// is missing: its settings are the defaults.
-#[cfg(unix)]
 #[test]
 fn a_missing_platform_folder_is_not_created() {
+    // Windows' platform folder is the person's own, which no variable moves.
+    if !FOLDERS_FOLLOW_HOME {
+        return;
+    }
     let home = Folder::new("platform-home");
     let elsewhere = Folder::new("platform-elsewhere");
     let export = export(&elsewhere);
@@ -719,7 +724,6 @@ fn run_backend(args: &[&str], folder: &Folder, envs: &[(&str, &str)]) -> (String
 
 /// The Vulkan loader's variable, naming a driver that is not there: Vulkan then lists no
 /// adapter, as on a machine without a Vulkan driver.
-#[cfg(windows)]
 fn no_vulkan_driver(folder: &Folder) -> (&'static str, String) {
     let missing = folder.0.join("no-such-driver.json");
     ("VK_DRIVER_FILES", missing.display().to_string())
@@ -737,7 +741,7 @@ fn a_backend_comes_from_wgpu_backend_then_the_flag_then_conf_then_the_file() {
     let (stderr, _) = run_backend(&export, &folder, &[]);
     // macOS's wgpu has no Vulkan, and a machine may have no Vulkan driver: the file's is
     // then warned of and Automatic taken.
-    let used = if cfg!(target_os = "macos") {
+    let used = if Platform::THIS == Platform::Mac {
         let warned = "engine.backend vulkan in the settings file: the graphics API vulkan \
                       is not built for macOS; Automatic used";
         assert!(stderr.contains(warned), "{stderr}");
@@ -780,14 +784,14 @@ fn a_backend_comes_from_wgpu_backend_then_the_flag_then_conf_then_the_file() {
 /// A backend this build lacks, typed for the run, is an error, unless `WGPU_BACKEND`
 /// chooses in its place; one in the file is Automatic (above). Windows builds every one.
 /// Needs a GPU adapter, hardware or software.
-#[cfg(not(windows))]
 #[test]
 fn a_backend_typed_for_the_run_that_this_build_lacks_is_refused() {
     let folder = Folder::new("backend-lacking");
-    let (system, primary) = if cfg!(target_os = "macos") {
-        ("macOS", "metal")
-    } else {
-        ("Linux", "vulkan")
+    let (system, primary) = match Platform::THIS {
+        Platform::Mac => ("macOS", "metal"),
+        Platform::Linux | Platform::Android => ("Linux", "vulkan"),
+        // Every one is built.
+        Platform::Windows => return,
     };
     let refused = format!("the graphics API dx12 is not built for {system}");
     for args in [
@@ -807,9 +811,12 @@ fn a_backend_typed_for_the_run_that_this_build_lacks_is_refused() {
 /// Vulkan driver, is warned of and Automatic taken, so the engine still opens; the same
 /// typed for the run is an error. On Windows, where Direct3D 12 is there without Vulkan
 /// (WARP at least). Needs a GPU adapter, hardware or software.
-#[cfg(windows)]
 #[test]
 fn a_file_s_backend_that_finds_no_adapter_falls_back_and_a_flag_s_is_refused() {
+    // Where Direct3D 12 is built, on Windows alone, the engine opens without Vulkan.
+    if !Backend::Dx12.built() {
+        return;
+    }
     let folder = Folder::holding(
         "backend-no-adapter",
         "version = 1\n[engine]\nbackend = \"vulkan\"\n",
