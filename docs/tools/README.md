@@ -94,7 +94,8 @@ Beside them are tools of Apertrust's own design, each decided on its own, of two
   - Colour Balance, its two tabs Master and Colour grading with the options group Tonal ranges under both (decision 138);
   - AgX, its two tabs Tones and Colours (decision 141), the AgX method's page of Dynamic Range (decision 142);
   - Sigmoid, the Sigmoid method's, one page with two closed groups (decision 146);
-  - Curves, its five curves on five tabs applied at once (decisions 135 and 140).
+  - Curves, its five curves on five tabs applied at once (decisions 135 and 140);
+  - Vignetting, darktable's page with its first two rows named Size and Feather (decision 163).
 - **A tool over an operation of Apertrust's own:** Tones, four sliders.
 
 Once the whole project is migrated (decision 2), Apertrust evolves on its own.

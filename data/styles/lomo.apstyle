@@ -13,8 +13,8 @@
         apertrust:tool="vignetting"
         apertrust:toolVersion="2"
         apertrust:enabled="true"
-        control:fall_off_start="40"
-        control:fall_off_radius="100"
+        control:size="40"
+        control:feather="100"
         control:brightness="-1"
         control:saturation="0.5"/>
      </rdf:li>

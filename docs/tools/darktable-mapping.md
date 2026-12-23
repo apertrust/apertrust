@@ -665,8 +665,8 @@ Operations: `vignette`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Fall-off start (`fall_off_start`) | `vignette.scale` | same value |
-| Fall-off radius (`fall_off_radius`) | `vignette.falloff_scale` | same value |
+| Size (`size`) | `vignette.scale` | same value |
+| Feather (`feather`) | `vignette.falloff_scale` | same value |
 | Brightness (`brightness`) | `vignette.brightness` | same value |
 | Saturation (`saturation`) | `vignette.saturation` | same value |
 | Horizontal centre (`horizontal_centre`) | `vignette.center_x` | same value |

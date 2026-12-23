@@ -2,7 +2,7 @@
 
 ## In short
 
-Vignetting is the tool `vignetting`, version 2. It is darktable's vignetting in the first pass (decision 2). The person uses it to darken or lighten the photo towards its edges, as a lens does, to draw the eye to the centre. The tool works on layers, has no Auto and is switched (decision 32). Its page has no tabs and no collapsible groups. It holds darktable's controls in `gui_init`'s order under darktable's labels in British spelling, with a plain group, Position / form, before the centres (decision 29).
+Vignetting is the tool `vignetting`, version 2. It is darktable's vignetting in the first pass (decision 2). The person uses it to darken or lighten the photo towards its edges, as a lens does, to draw the eye to the centre. The tool works on layers, has no Auto and is switched (decision 32). Its page has no tabs and no collapsible groups. It holds darktable's controls in `gui_init`'s order, the first two named Size and Feather for what they do to the photo (decision 163), the rest under darktable's labels in British spelling, with a plain group, Position / form, before the centres (decision 29).
 
 The tool drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering's noise), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters. `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's. Its tab is the Complete workspace's Effects, first, before Grain (decision 38).
 
@@ -12,8 +12,8 @@ Each control is one `vignette` parameter. The ranges are darktable's hard ranges
 
 | Control id | Label | Shown as | Range | Default | Parameter owned |
 | --- | --- | --- | --- | --- | --- |
-| `fall_off_start` | Fall-off start | % | 0 % to 200 % | 80 % | `scale` |
-| `fall_off_radius` | Fall-off radius | % | 0 % to 200 % | 50 % | `falloff_scale` |
+| `size` | Size | % | 0 % to 200 % | 80 % | `scale` |
+| `feather` | Feather | % | 0 % to 200 % | 50 % | `falloff_scale` |
 | `brightness` | Brightness | a number | −1 to 1 | −0.5 | `brightness` |
 | `saturation` | Saturation | a number | −1 to 1 | −0.5 | `saturation` |
 | `horizontal_centre` | Horizontal centre | half widths from the middle, right positive | −1 to 1 | 0 | `center_x` |
@@ -25,7 +25,7 @@ Each control is one `vignette` parameter. The ranges are darktable's hard ranges
 
 - **Position / form** is a plain group holding the five rows from Horizontal centre on.
 - **Dithering's noises** are listed disabled and refused: Off is the only option the operation takes (`docs/ports/vignette.md`, Dithering).
-- **Main controls:** Fall-off start, Fall-off radius and Brightness. More (6) holds Saturation and the Position / form rows but Dithering (decision 152).
+- **Main controls:** Size, Feather and Brightness. More (6) holds Saturation and the Position / form rows but Dithering (decision 152).
 - **Presets:** darktable's lomo, built in as Lomo, first in the header's presets.
 - **A script** sends `SetControl { tool: "vignetting", control: "brightness", value: -0.5, done: true }`, and `apertrust-cli edit --set vignetting.brightness=-0.5` does the same.
 
@@ -68,7 +68,7 @@ Tool `vignetting`, version 2. It works on layers, has no Auto and is switched (d
 
 Its header's tooltip says what it is for (`tool-vignetting-description`, [gui.md](../gui.md#the-headers-tooltip)): "Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the centre."
 
-It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo, built in. Its controls are in `gui_init`'s order under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
+It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo, built in. Its controls are in `gui_init`'s order, the first two named Size and Feather for what they do to the photo (darktable: fall-off start and fall-off radius; decision 163), the rest under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
 
 It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering's noise), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters; `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's.
 
@@ -95,8 +95,8 @@ Control ids are the labels' words in snake_case (decision 136), bound to the ope
 
 | Control | Parameter | Shown as | Range | Step | Decimals | Default |
 | --- | --- | --- | --- | --- | --- | --- |
-| Fall-off start (`fall_off_start`) | `scale` | % | 0 % to 200 % | 1 % | 2 | 80 % |
-| Fall-off radius (`fall_off_radius`) | `falloff_scale` | % | 0 % to 200 % | 1 % | 2 | 50 % |
+| Size (`size`) | `scale` | % | 0 % to 200 % | 1 % | 2 | 80 % |
+| Feather (`feather`) | `falloff_scale` | % | 0 % to 200 % | 1 % | 2 | 50 % |
 | Brightness (`brightness`) | `brightness` | a number | −1 to 1 | 0.01 | 3 | −0.5 |
 | Saturation (`saturation`) | `saturation` | a number | −1 to 1 | 0.01 | 3 | −0.5 |
 | *Position / form*, a plain group holding the rows after it | | | | | | |
@@ -113,19 +113,20 @@ Control ids are the labels' words in snake_case (decision 136), bound to the ope
 
 **Dithering** lists darktable's three options. Off, the operation's, is the one it takes. 8-bit and 16-bit output are not ported (`docs/ports/vignette.md`, Dithering), listed disabled and refused, so the row shows Off as darktable's untouched module does.
 
-The promises, the tooltips, are darktable's in British English. Examples:
+The promises, the tooltips, are darktable's in British English, but Size's and Feather's, which are in plain words of the tool's own and end with darktable's name for the row. Examples:
 
-- "The radii scale of vignette for start of fall-off"
+- "How far from the centre the vignette begins, as a percentage of half the photo (darktable: fall-off start)"
+- "How wide the fade from the photo to the vignette is, as a percentage of half the photo (darktable: fall-off radius)"
 - "Strength of effect on brightness"
 - "Horizontal offset of centre of the effect"
 - "Shape factor: 0 produces a rectangle, 1 a circle or ellipse, 2 a diamond"
 - "Enable to have the ratio automatically follow the image size"
 
-The other controls' are alike.
+The other controls' are darktable's.
 
 A script sends `SetControl { tool: "vignetting", control: "brightness", value: -0.5, done: true }`, and `apertrust-cli edit --set vignetting.brightness=-0.5` does the same.
 
-**Presets:** darktable's lomo, built in as Lomo, first in the header's presets (fall-off from 40 % over 100 %, brightness −1, saturation +0.5, the ratio fixed at 1, shape 1; decision 106; `docs/ports/vignette.md`, Presets).
+**Presets:** darktable's lomo, built in as Lomo, first in the header's presets (size 40 % and feather 100 %, brightness −1, saturation +0.5, the ratio fixed at 1, shape 1; decision 106; `docs/ports/vignette.md`, Presets).
 
 #### Sliders against darktable
 
@@ -143,7 +144,7 @@ Audited against darktable's `src/iop/vignette.c`, its params and `gui_init`, and
 
 | Slider | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
-| Fall-off start, fall-off radius | 0 to 200; none | %, × 1 | 2, from params | 1 % | No |
+| Size, Feather (darktable: fall-off start, fall-off radius) | 0 to 200; none | %, × 1 | 2, from params | 1 % | No |
 | Brightness, saturation | −1 to 1; none | × 1 | 3, `gui_init` | 0.01 | No |
 | Horizontal and vertical centre | −1 to 1; none | × 1 | 3, `gui_init` | 0.01 | No |
 | Shape | 0 to 5; none | × 1 | 2, from params | 0.05 | No |
@@ -151,7 +152,7 @@ Audited against darktable's `src/iop/vignette.c`, its params and `gui_init`, and
 
 ### Main controls
 
-Fall-off start, Fall-off radius and Brightness (decision 152; [README](README.md#the-rules), rule 16). More (6) holds Saturation and Position / form's rows but Dithering, which offers nothing but off yet, so is neither counted nor shown by More.
+Size, Feather and Brightness (decision 152; [README](README.md#the-rules), rule 16). More (6) holds Saturation and Position / form's rows but Dithering, which offers nothing but off yet, so is neither counted nor shown by More.
 
 ### Invariants
 
@@ -163,13 +164,13 @@ No control's unit is Apertrust's: every value is darktable's parameter as it is,
 | --- | --- | --- | --- | --- | --- | --- |
 | V0 | None: the tool off, untouched or with every control kept, or turned off holding values | | The plan's instances and cache keys; the frame, on one pipeline that the vignette joins and leaves on the way | Instances, keys and frames as with no edit | Exact | Ramp, sweep, the small raw through the export and the viewport; every corpus raw |
 | V1 | The first step | The tool on at darktable's defaults, brightness and saturation −0.5: a control written at its default | Frame, ΔE2000 against no edit | darktable's behaviour, darktable's new instance darkening and desaturating towards the corners | Measured and reported, without a bound (decision 22) | Ramp, sweep, the small raw; every corpus raw |
-| V2 | Each control, moved and reset | Brightness −0.5, a write at its default; fall-off start 40 % alone; saturation +0.3 with fall-off start 40 %; fall-off radius 100 % with brightness −1; the centre, the shape and a positive brightness; automatic ratio with saturation −0.43; every control at test 0045's values; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan; the frame | Each move changes the frame; reset control by control, the tool stays on and renders as V1's; the tool's reset turns it off and renders as no edit, the vignette leaving the plan | Exact | Sweep; the small raw through the viewport; 90D through the viewport and the export |
-| V3 | Two controls, in either order | Brightness −0.6 and fall-off start 40 %; saturation +0.3 and automatic ratio; brightness −0.81 and shape 3.7 | Frame | The same whichever was set first | Exact | Sweep; 90D through the viewport and the export |
+| V2 | Each control, moved and reset | Brightness −0.5, a write at its default; size 40 % alone; saturation +0.3 with size 40 %; feather 100 % with brightness −1; the centre, the shape and a positive brightness; automatic ratio with saturation −0.43; every control at test 0045's values; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan; the frame | Each move changes the frame; reset control by control, the tool stays on and renders as V1's; the tool's reset turns it off and renders as no edit, the vignette leaving the plan | Exact | Sweep; the small raw through the viewport; 90D through the viewport and the export |
+| V3 | Two controls, in either order | Brightness −0.6 and size 40 %; saturation +0.3 and automatic ratio; brightness −0.81 and shape 3.7 | Frame | The same whichever was set first | Exact | Sweep; 90D through the viewport and the export |
 | V4 | Every control, the darktable match | The values of the golden cases `vignette` (test 0045), `vignette-autoratio`, `vignette-narrow`, `vignette-star` and `vignette-white`: darktable's fields as they are, but dithering, which the cases set to 16 bits for darktable's raised cosine and the tool keeps off | The parameters the tool binds, and the kernel's inputs through the operation's `prepare` | darktable's parameters, and the inputs the golden harness checks against darktable's render | Bit for bit, every parameter and every settings word; the gradient slots, which only the derivative entry points read and the harness chooses per case, apart | The cases' parameters, on the CPU |
 | V5 | Each control on a layer, Phase 4 | V2's moves on a full-mask layer at 100 % | Frame, inside the mask | As the same values on the background | As V2 | Sweep |
 | V6 | Width/height ratio, while automatic ratio is on | 0.5 and 1.6, with brightness −0.6 | Whether it is available (`ProcessingTool::available`); the frame's pixels | Unavailable, and the same frame whatever it holds; with automatic ratio off, available, and the frames differ | Exact, the pixels | Sweep; the panel, on the CPU |
 | V7 | On at darktable's defaults | Every control's default made explicit; the tool on at its defaults, and off | The parameters bound (`check::switched_defaults`); the plan | Its defaults bind the vignette's own exactly, `unbound` on among them; on at its defaults the vignette is planned with no parameter set, darktable's new instance; off, it is not planned | Exact | The CPU, a colour raw's context and an image that is not a raw |
-| V8 | Version 1's edits | Version 1 entries read from `.apxmp`: saturation +0.3 with fall-off start 40 %; brightness −0.5; test 0045's strengths and shape; and fall-off start 40 % with automatic ratio, both strengths at 0, and nothing | The tool's state; the vignette's parameters, resolved over its schema | Those with a strength off 0 read on and bind what version 1 bound, the other strength 0 and `unbound` on; the others read off, their values dropped, the vignette not planned | Exact | The CPU |
+| V8 | Version 1's edits | Version 1 entries read from `.apxmp`: saturation +0.3 with size 40 %; brightness −0.5; test 0045's strengths and shape; and size 40 % with automatic ratio, both strengths at 0, and nothing | The tool's state; the vignette's parameters, resolved over its schema | Those with a strength off 0 read on and bind what version 1 bound, the other strength 0 and `unbound` on; the others read off, their values dropped, the vignette not planned | Exact | The CPU |
 
 V4 is how the tool matches darktable. The golden cases check the operation against darktable-cli at each case's settings, a ΔE2000 mean of 0.0010 and a max of 0.013 at most on the five cases V4 covers, darktable's 16-bit noise (`docs/ports/vignette.md`, Results). V4 holds the tool's controls set to those settings to bind those parameters.
 
@@ -217,7 +218,7 @@ What darktable's page has or does that the panel does not yet:
 
 ### Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters (`fall_off_start` is `scale`, `fall_off_radius` `falloff_scale`, `horizontal_centre` `center_x`, `vertical_centre` `center_y`, `automatic_ratio` `autoratio`, `width_height_ratio` `whratio`); the Output options' ids are `output_8_bit` and `output_16_bit`.
+- **Control ids:** the labels' English words in snake_case (decision 136), bound to the operation's parameters (`size` is `scale`, `feather` `falloff_scale`, `horizontal_centre` `center_x`, `vertical_centre` `center_y`, `automatic_ratio` `autoratio`, `width_height_ratio` `whratio`); the Output options' ids are `output_8_bit` and `output_16_bit`.
 - **Switched** (decision 32): off until a control is written, every default darktable's, brightness and saturation −0.5 among them, and `unbound` at the operation's default, on. An untouched tool never changes the image.
 - **Dithering:** a list with Off live and the two noises not ported, as Exposure's Mode lists its automatic option, so the row shows what darktable's does. Option ids are `off`, `output_8_bit` and `output_16_bit`, since an id starts with a letter, each the operation's choice at the same place. The map from option to choice comes with the noises' port; the binding sets none until then.
 - **Rows:** a switched tool's, V0 to V4, V7 and V8, and V6. V4 covers the five cases the tool can reach; `vignette-clip` needs `unbound` as a control, which darktable does not show.

@@ -178,7 +178,7 @@ No case could check the noise itself against darktable, and banding is the expor
 
 In the first pass (decision 2) the Vignetting tool, built (`docs/tools/vignetting.md`), is darktable's:
 
-- **Controls:** brightness, saturation, fall-off start and radius, centre, shape, automatic ratio and width/height ratio.
+- **Controls:** brightness, saturation, size and feather (fall-off start and radius), centre, shape, automatic ratio and width/height ratio.
 - **Defaults:** darktable's, brightness and saturation −0.5 among them; the tool is switched (decision 32), so off it leaves the plan. darktable's lomo is its built-in preset (Presets).
 - **Brightness and saturation at 0 are a no-op** when `unbound` is on, darktable's default. Brightness 0 and saturation 0 give every pixel back bit for bit, whatever the radii, ratio, shape and centre (`col + w · 0`, `col − (mv − col) · 0`; `crates/golden/tests/vignette.rs`).
 - **Clipping stays off:** the binding owns `unbound` and fixes it on, with no control, as darktable shows none. With `unbound` off, darktable clips the vignetted pixels to [0, 1] after each step, which also makes brightness 0 change pixels outside [0, 1] beyond the inner radius. After the tone mapper Apertrust's values mostly lie within [0, 1], but not always (HDR headroom, out-of-gamut colours).
@@ -189,7 +189,7 @@ darktable's one preset (`init_presets`, `vignette.c`) is built in as Vignetting'
 
 | Preset | id | darktable's parameters | Vignetting's controls |
 | --- | --- | --- | --- |
-| Lomo | `lomo` | `scale` 40, `falloff_scale` 100, `brightness` −1, `saturation` 0.5, `center` 0, 0, `autoratio` off, `whratio` 1, `shape` 1, `dithering` off, `unbound` on | Fall-off start 40 %, Fall-off radius 100 %, Brightness −1, Saturation 0.5, Horizontal and Vertical centre 0, Automatic ratio off, Width/height ratio 1, Shape 1, Dithering off; the tool on |
+| Lomo | `lomo` | `scale` 40, `falloff_scale` 100, `brightness` −1, `saturation` 0.5, `center` 0, 0, `autoratio` off, `whratio` 1, `shape` 1, `dithering` off, `unbound` on | Size 40 %, Feather 100 %, Brightness −1, Saturation 0.5, Horizontal and Vertical centre 0, Automatic ratio off, Width/height ratio 1, Shape 1, Dithering off; the tool on |
 
 - **`unbound`,** which no control holds, is on, as the tool fixes it (Tool binding notes): the preset's value.
 
@@ -199,7 +199,7 @@ darktable's actions for the module (decision 98), with their Apertrust ids. Buil
 
 | darktable | Its default | Apertrust |
 | --- | --- | --- |
-| `fall-off start`, `fall-off radius`, `brightness`, `saturation`, the sliders | none | `tool-vignetting-control-fall_off_start`, `-fall_off_radius`, `-brightness`, `-saturation` |
+| `fall-off start`, `fall-off radius`, `brightness`, `saturation`, the sliders | none | `tool-vignetting-control-size`, `-feather`, `-brightness`, `-saturation` |
 | `horizontal center`, `vertical center`, `shape`, `width/height ratio`, the sliders | none | `tool-vignetting-control-horizontal_centre`, `-vertical_centre`, `-shape`, `-width_height_ratio` |
 | `automatic ratio`, a toggle | none | `tool-vignetting-control-automatic_ratio` |
 | `dithering`, a dropdown | none | `tool-vignetting-control-dithering` |

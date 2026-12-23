@@ -16,9 +16,11 @@
 
 //! Vignetting (`docs/tools/vignetting.md`): darktable's vignetting as the user
 //! edits with it, in the first pass (decision 2): darktable's page, its controls in
-//! `gui_init`'s order under its labels. Fall-off start, fall-off radius, brightness and
-//! saturation; then, under the position / form label, the horizontal and vertical
-//! centres, the shape, automatic ratio and the width/height ratio; then dithering.
+//! `gui_init`'s order, the first two under names of Apertrust's own, Size and Feather
+//! (darktable's fall-off start and fall-off radius; decision 163), the rest under its
+//! labels. Size, Feather, Brightness and Saturation; then, under the position / form
+//! label, the horizontal and vertical centres, the shape, automatic ratio and the
+//! width/height ratio; then dithering.
 //!
 //! Each control is one `vignette` parameter, shown as darktable's slider shows it, as it
 //! is: the radii in percent, the rest as plain numbers. It is switched (decision 32), as
@@ -65,8 +67,8 @@ pub const DITHERING: [&str; 3] = ["off", "output_8_bit", "output_16_bit"];
 
 /// The operation's parameter of each control whose id differs from it, darktable's name.
 const PARAMS: [(&str, &str); 6] = [
-    ("fall_off_start", "scale"),
-    ("fall_off_radius", "falloff_scale"),
+    ("size", "scale"),
+    ("feather", "falloff_scale"),
     ("horizontal_centre", "center_x"),
     ("vertical_centre", "center_y"),
     ("automatic_ratio", "autoratio"),
@@ -85,20 +87,8 @@ fn param_of(control: &'static str) -> &'static str {
 /// step is what its slider steps by, `dt_bauhaus_slider_get_step` over its whole range,
 /// since it sets no soft range.
 static CONTROLS: [Control; 10] = [
-    Control::number(
-        "fall_off_start",
-        (0.0, 200.0),
-        1.0,
-        80.0,
-        Some(Unit::Percent),
-    ),
-    Control::number(
-        "fall_off_radius",
-        (0.0, 200.0),
-        1.0,
-        50.0,
-        Some(Unit::Percent),
-    ),
+    Control::number("size", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
+    Control::number("feather", (0.0, 200.0), 1.0, 50.0, Some(Unit::Percent)),
     Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
     Control::number("saturation", (-1.0, 1.0), 0.01, -0.5, None),
     Control::number("horizontal_centre", (-1.0, 1.0), 0.01, 0.0, None),
@@ -120,7 +110,7 @@ static CONTROLS: [Control; 10] = [
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        main_controls: &["fall_off_start", "fall_off_radius", "brightness"],
+        main_controls: &["size", "feather", "brightness"],
         ..ToolDefinition::processing(
             "vignetting",
             &[Tab {
@@ -128,8 +118,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 rows: &[
                     // The radii with two decimals, as `dt_bauhaus_slider_from_params` gives
                     // them; brightness and saturation with three, as `gui_init` sets them.
-                    Row::Slider(Slider::new("fall_off_start")),
-                    Row::Slider(Slider::new("fall_off_radius")),
+                    Row::Slider(Slider::new("size")),
+                    Row::Slider(Slider::new("feather")),
                     Row::Slider(Slider::new("brightness").decimals(3)),
                     Row::Slider(Slider::new("saturation").decimals(3)),
                     Row::Group(Group {
@@ -305,8 +295,8 @@ mod tests {
             .flat_map(|row| row.controls().iter().copied())
             .collect();
         let order = [
-            "fall_off_start",
-            "fall_off_radius",
+            "size",
+            "feather",
             "brightness",
             "saturation",
             "horizontal_centre",
@@ -383,8 +373,8 @@ mod tests {
     /// None has a soft range, a factor or an offset: `dt_bauhaus_slider_set_format`'s
     /// "%" multiplies by nothing on a range that passes 10.
     const DARKTABLE: [DarktableSlider; 8] = [
-        DarktableSlider::new("fall_off_start", (0.0, 200.0), 2),
-        DarktableSlider::new("fall_off_radius", (0.0, 200.0), 2),
+        DarktableSlider::new("size", (0.0, 200.0), 2),
+        DarktableSlider::new("feather", (0.0, 200.0), 2),
         DarktableSlider::new("brightness", (-1.0, 1.0), 3),
         DarktableSlider::new("saturation", (-1.0, 1.0), 3),
         DarktableSlider::new("horizontal_centre", (-1.0, 1.0), 3),
@@ -418,7 +408,7 @@ mod tests {
     fn each_control_off_its_default_binds_its_parameter_as_it_is() {
         // A radius alone sets only itself: vignetting is switched, so the session plans
         // the operation while the tool is on.
-        let settings = bind(&[("fall_off_start", ControlValue::Number(40.0))]);
+        let settings = bind(&[("size", ControlValue::Number(40.0))]);
         assert_eq!(
             settings,
             [Setting::new(VIGNETTE, "scale", Value::Float(40.0))]
@@ -455,14 +445,14 @@ mod tests {
         };
         let on = v1(&[
             ("saturation", ControlValue::Number(0.3)),
-            ("fall_off_start", ControlValue::Number(40.0)),
+            ("size", ControlValue::Number(40.0)),
         ]);
         assert!(on.enabled());
         assert_eq!(on.number("saturation"), Some(0.3));
         assert_eq!(on.number("brightness"), Some(0.0));
-        assert_eq!(on.number("fall_off_start"), Some(40.0));
+        assert_eq!(on.number("size"), Some(40.0));
         for set in [
-            &[("fall_off_start", ControlValue::Number(40.0))][..],
+            &[("size", ControlValue::Number(40.0))][..],
             &[("brightness", ControlValue::Number(0.0))],
             &[],
         ] {
