@@ -1374,6 +1374,7 @@ impl Export {
             .iter()
             .map(|v| Variable {
                 insert: v.insert(),
+                spelled: v.spelled(),
                 description: v.description(),
             })
             .collect();

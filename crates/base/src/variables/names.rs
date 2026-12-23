@@ -284,10 +284,21 @@ impl Listed {
             .map_or(self.insert, |(name, _)| name)
     }
 
-    /// darktable's description as its list shows it, in English, such as
-    /// `$(SEQUENCE[n,m]) - sequence number, n: number of digits, m: start number`.
+    /// The variable as darktable's description spells it, with its parameters'
+    /// placeholders, such as `$(SEQUENCE[n,m])`: the name the list shows.
+    pub fn spelled(&self) -> &'static str {
+        self.parts().0
+    }
+
+    /// darktable's description after the variable it spells, in English, such as
+    /// `sequence number, n: number of digits, m: start number`.
     pub fn description(&self) -> &'static str {
-        self.description
+        self.parts().1
+    }
+
+    /// darktable's description cut at its first ` - `, the variable spelled before it.
+    fn parts(&self) -> (&'static str, &'static str) {
+        (self.description.split_once(" - ")).unwrap_or((self.insert, self.description))
     }
 
     /// Why it expands to nothing in Apertrust (D7), `None` where it has a value.
@@ -737,10 +748,15 @@ mod tests {
         assert!(LIST.iter().any(|l| l.name() == "APERTRUST.NAME"));
         assert!(LIST.iter().any(|l| l.name() == "IMPORT.NAME"));
         for listed in LIST {
-            let shown = listed.description().split(" - ").next().unwrap();
+            let spelled = listed.spelled();
             assert!(
-                shown.starts_with(&format!("$({}", listed.name())),
-                "{shown}"
+                spelled.starts_with(&format!("$({}", listed.name())) && spelled.ends_with(')'),
+                "{spelled}"
+            );
+            let description = listed.description();
+            assert!(
+                !description.is_empty() && !description.starts_with("$("),
+                "{spelled}: {description}"
             );
         }
     }

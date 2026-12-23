@@ -35,10 +35,12 @@ use egui_kittest::{Harness, SnapshotResults};
 const VARIABLES: [Variable; 2] = [
     Variable {
         insert: "MONTH",
+        spelled: "$(MONTH)",
         description: "month",
     },
     Variable {
         insert: "YEAR",
+        spelled: "$(YEAR)",
         description: "year",
     },
 ];

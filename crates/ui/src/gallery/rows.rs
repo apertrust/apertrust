@@ -65,22 +65,27 @@ pub(super) fn setting_rows_of(ui: &mut Ui, rows: &mut [String; 3], returned: &mu
 const PATH_VARIABLES: [Variable; 5] = [
     Variable {
         insert: "DAY",
+        spelled: "$(DAY)",
         description: "day of the month",
     },
     Variable {
         insert: "IMPORT.NAME",
+        spelled: "$(IMPORT.NAME)",
         description: "the import's name",
     },
     Variable {
         insert: "MONTH",
+        spelled: "$(MONTH)",
         description: "month",
     },
     Variable {
         insert: "FOLDER.PICTURES",
+        spelled: "$(FOLDER.PICTURES)",
         description: "the pictures folder",
     },
     Variable {
         insert: "YEAR",
+        spelled: "$(YEAR)",
         description: "year",
     },
 ];
@@ -695,10 +700,12 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
     let variables = [
         Variable {
             insert: "FILE.FOLDER",
+            spelled: "$(FILE.FOLDER)",
             description: "folder containing the input image",
         },
         Variable {
             insert: "FILE.NAME",
+            spelled: "$(FILE.NAME)",
             description: "basename of the input image",
         },
     ];
