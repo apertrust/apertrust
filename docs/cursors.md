@@ -386,7 +386,7 @@ Pick has none: its picker's area is the live picker's, drawn while it is on. Eac
 
 **The pointer** over the photo, a `Pointer` each, asked for by its meaning through `apertrust_ui::pointer`: the system's shape where it has one, Apertrust's art where none fits ([gui.md, Pointers](gui.md#pointers), decision 130). Built: each asked for through `apertrust_ui::pointer::request`, as its system shape but for these:
 - the hands, Select's and A held's, which are Apertrust's art on Windows;
-- a picker's and Freehand rotation's line's precise pointer, and the Geometry cursors' own icons (Freehand rotation's and the four turns'), Apertrust's art, on the Mac through its own route;
+- a picker's own icon, the crosshair for a picker's area being drawn and Freehand rotation's line, and the Geometry cursors' own icons (Freehand rotation's and the four turns'), Apertrust's art, on the Mac through its own route;
 - `Hidden`, the system's none, over a reading Adjust photo mode's cursor.
 
 The rest of the art is planned.
@@ -398,7 +398,7 @@ The rest of the art is planned.
 | Freehand rotation | `Move` over a crop area that can move; `Precise { badge: None }` while a line is drawn, as darktable's; elsewhere over the photo, where a drag rotates, `Cursor(icon)`, its own icon, the overlay's badge its fallback; in Touch mode none |
 | Adjust on the photo (decision 139) | `Hidden` over the photo (built): the system pointer hidden and darktable's exposure cursor drawn at the pointer by the overlay, a `Pointer` mark of style `Tone`; `Arrow` over the Viewer around the photo |
 | Crop | darktable's: `Resize(..)` over a corner or an edge of the frame, `Move` inside it, `Arrow` outside, from `frame_grab` as its drag reads it |
-| A picker cursor, its picker on | `Precise { badge: Some(..) }`, the open-centred crosshair with the cursor's icon as its badge in the pointer itself (130.3), the overlay's badge its fallback ([pickers.md](pickers.md#on-the-photo)); `Move` over a corner's handle and while an area is dragged; built, on the Mac through its route; in Touch mode, with no pointer, the overlay's badge alone |
+| A picker cursor, its picker on | `Picker(icon)` over the photo, the cursor's icon or the pipette as the whole pointer, its hotspot just past the pipette's tip, for a click and a drag alike (130.3), the overlay's badge by the system's crosshair its fallback ([pickers.md](pickers.md#on-the-photo)); `Precise { badge: None }` while a new area is drawn, from the press past 6 points to the release; `Resize(..)` of the corner over a corner's handle and while it is dragged; built, on the Mac through its route; in Touch mode, with no pointer, the overlay's badge alone |
 | A turn's cursor (decision 161) | `Cursor(icon)` over the photo, the turn's own icon as the whole pointer, hotspot at its centre, the overlay's badge its fallback; `NotAllowed` where the turn cannot run; in Touch mode the overlay's badge alone |
 | Straighten | None yet: its cursor cannot be chosen until it is built, and its pointer then comes from its icon, `Cursor(icon)`, with nothing more to build |
 | A cursor that cannot act | `NotAllowed`; once its art exists, its own pointer with the cannot badge, `Badged(cannot)` (Phase 3) |
@@ -618,7 +618,7 @@ Nothing new: a cursor is interface state, and its gestures send the commands the
 | A picker cursor's `On`, sent as its button's is | `App::follow_chosen_cursor`, through `Change::PhotoMode` |
 | The gestures and the pointer over the photo | The pan's the Viewer's (`pan_photo`); a picker's, its crosshair and badge included, in `pickers.rs` |
 | The overlay's badge, the fallback, and the area's label | `apertrust-ui`'s `overlay` (`Overlay::mark_label`, `icon` and `badge`), drawn by `pickers.rs` |
-| Every pointer a cursor asks for, by its meaning, and the badge in the pointer | `apertrust_ui::pointer`, settled once a frame by the app's `pointers.rs` (decision 130; the hands' art on Windows and the precise pointer's built, the rest planned) |
+| Every pointer a cursor asks for, by its meaning, and the badge in the pointer | `apertrust_ui::pointer`, settled once a frame by the app's `pointers.rs` (decision 130; the hands' art on Windows and the pickers' and Geometry cursors' pointers built, the rest planned) |
 | The cursor actions | The app's actions, generated as tools' actions are (`actions::registry::cursor_actions`) |
 | `[cursors.<group>]` | `data/settings.schema.toml` |
 
@@ -657,7 +657,7 @@ No new crate.
   - the well following the picker, its face pressed again, another cursor chosen ending it;
   - Esc turning a picker off from a slider but not from a typed field's first;
   - A held panning over a picker and giving it back, a face disabled with its reason never chosen by its key, and no section opened or scrolled to (`tests/cursor_well.rs`);
-  - the crosshair, the move pointer over a corner and A held taking the pointer (`pickers/tests.rs`);
+  - the crosshair, the diagonal resize pointer over a corner and A held taking the pointer (`pickers/tests.rs`);
   - a move through the history turning off the picker of the tool it changes (the session's `pickers.rs`).
 - **With 104.7** (built): the badge and the area's label, as [pickers.md](pickers.md#tests) lists them.
 - **A picker turned on from the well** is the one its button turns on, the same `On`. So the live picker's tests cover it from either door: a drag, a right-click's reset and Delete's (the app's `pickers/tests.rs`), and a drag's one step and its Undo (the session's `pickers.rs`).
@@ -669,9 +669,10 @@ No new crate.
 - **With Straighten** (drawn disabled until built): its cursor the Geometry list's second line, disabled with its reason, never ready, and choosing it, by its line or a key, writes nothing and turns no photo mode on (`tests/straighten.rs`, `cursors/tests.rs`).
 - **With Orientation's turns** (built): the Geometry list's order, Freehand rotation, Straighten, then the four turns; each turn, with Crop off, on and a portrait crop, chosen from its line as the face sending nothing, each click on the photo sending what its panel button sends, a second click turning again; a press that moves past 6 points sending nothing, a secondary click, a press that began just outside the photo and a click with A held sending nothing, and a click that only closes Geometry's list or the photo's menu sending nothing; a press held through a switch to another photo sending nothing on its release; Esc choosing Select; the turn disabled with its reason on a photo open for viewing only and with Orientation hidden, a click then sending nothing; the pointer over the photo with the system's pointers alone (`tests/turn_cursors.rs`), and each of the six Geometry cursors' pointer in each state the photo can be in: its icon where it can act, the overlay's badge by the arrow with no art, `NotAllowed` where a turn cannot run, Freehand rotation's `Move` over a crop area and its crosshair during a right-drag, none in Touch mode for Freehand rotation, and none for Straighten (`tests/geometry_pointers.rs`); a turn's press read as `Press::Action`, A held panning over it (`cursors/tests.rs`); and the check's refusals of an action cursor and of a well item with no cursor of its tool in its group or with one face (`definition/cursor/tests.rs`).
 - **With decision 105** (planned): the cursors' Click and Area split at 6 points by distance alone, as [pickers.md](pickers.md#tests) lists the pickers' gestures.
-- **With decision 130** (the hands and the picker's precise pointer built; the rest planned): each cursor's pointer as the table above has it. It runs through the app's real frame under a Windows, a Wayland and a Mac environment, whatever the host:
+- **With decision 130** (the hands, the pickers' pointers and the Geometry cursors' built; the rest planned): each cursor's pointer as the table above has it. It runs through the app's real frame under a Windows, a Wayland and a Mac environment, whatever the host:
   - the hands an image on Windows and the system's elsewhere;
-  - a picker's precise pointer with its badge and no overlay badge on Windows and Wayland, and on the Mac through its route;
+  - a picker's icon pointer and no overlay badge on Windows and Wayland, and on the Mac through its route;
+  - for each of the nine picker cursors, over the photo (`tests/picker_pointers.rs`): its icon as the image with `Crosshair` as its shape, the crosshair alone while a new area is drawn, each corner's diagonal resize pointer over it and while it is dragged, the hands with A held, the overlay's badge where no art is drawn and in Touch mode;
   - with no art, the overlay's badge at the system pointer's size.
 
   Built, in `tests/pointers.rs` ([gui.md](gui.md#pointers-tests)). `CursorOwner::pointer`'s default and Copy and apply's come with it.

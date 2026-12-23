@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use egui::{Color32, Context};
 
-use super::{CACHE_LIMIT, CAP, PointerImage, Source, check, clear, image, render, source};
+use super::{CACHE_LIMIT, CAP, PointerImage, Source, check, clear, draw, image, render, source};
 use crate::pointer::{Alpha, Palette, Platform, Pointer, PointerEnv, Resize};
 
 const HANDS: [Pointer; 2] = [
@@ -34,8 +34,8 @@ fn windows(scale: f32, size: f32) -> PointerEnv {
     }
 }
 
-/// The hands are art on Windows alone, the precise crosshair and a cursor's icon on Windows,
-/// Wayland and X11;
+/// The hands are art on Windows alone, the precise crosshair and a cursor's or a picker's
+/// icon on Windows, Wayland and X11;
 /// nothing else is, anywhere, and no art where it is off.
 #[test]
 fn the_source_follows_the_platform() {
@@ -48,7 +48,10 @@ fn the_source_follows_the_platform() {
             }),
         },
     ];
-    let precise = precise.into_iter().chain(GEOMETRY.map(Pointer::Cursor));
+    let precise = precise
+        .into_iter()
+        .chain(GEOMETRY.map(Pointer::Cursor))
+        .chain(PIPETTES.map(Pointer::Picker));
     let others = [
         Pointer::Arrow,
         Pointer::Text,
@@ -134,6 +137,21 @@ const GEOMETRY: [crate::Icon; 6] = [
     crate::Icon::FlipVertical,
 ];
 
+/// The icons of the picker cursors and the buttons that turn a picker on: the plain pipette
+/// and each picker's own.
+const PIPETTES: [crate::Icon; 10] = [
+    crate::Icon::Pick,
+    crate::Icon::PickWhiteBalance,
+    crate::Icon::PickExposure,
+    crate::Icon::PickExposureReference,
+    crate::Icon::PickColourCalibration,
+    crate::Icon::PickColourBalanceGlobal,
+    crate::Icon::PickColourBalanceShadows,
+    crate::Icon::PickColourBalanceMidTones,
+    crate::Icon::PickColourBalanceHighlights,
+    crate::Icon::PickArea,
+];
+
 /// The palettes the art is painted in: the Mac's and Linux's, and Windows' with its shadow.
 fn palettes() -> [Palette; 2] {
     [
@@ -190,6 +208,120 @@ fn each_icon_pointer_is_drawn_in_both_palettes_with_its_hotspot_at_the_centre() 
             }
         }
     }
+}
+
+/// Each pipette pointer is an image in both palettes at every box, square, painted in the
+/// palette's fill over its edge; its hotspot about (1, 22) of the 24 units, scaled with the
+/// box and kept one pixel inside it, as the check asks; and the hotspot's pixel and the
+/// ring round it, its 3 × 3 square, hold nothing of any alpha, so the pixel being picked is
+/// never covered, the shadow included.
+#[test]
+fn each_pipette_pointer_has_its_hotspot_past_the_tip_with_the_ring_round_it_empty() {
+    let ctx = Context::default();
+    for palette in palettes() {
+        for size in [24.0, 28.0, 32.0, 36.0, 48.0, 64.0, 96.0] {
+            let env = PointerEnv {
+                palette,
+                ..windows(1.0, size)
+            };
+            clear(&ctx);
+            for icon in PIPETTES {
+                let case = format!("{icon:?} {size} {}", palette.fill.r());
+                let made = image(&ctx, Pointer::Picker(icon), &env).expect("an image");
+                let side = size as usize;
+                assert_eq!(made.size, [size as u16; 2], "{case}");
+                // (1, 22) of 24 units, whole pixels, within the box's second pixel and the one
+                // before its last.
+                let unit = size / 24.0;
+                let at = [
+                    (unit.round() as usize).max(1),
+                    ((22.0 * unit).round() as usize).min(side - 2),
+                ];
+                assert_eq!(made.hotspot.map(usize::from), at, "{case}");
+                for y in at[1] - 1..=at[1] + 1 {
+                    for x in at[0] - 1..=at[0] + 1 {
+                        assert_eq!(pixel(&made, x, y)[3], 0, "{case}: ink at {x},{y}");
+                    }
+                }
+                let mut ink = [0, 0];
+                for y in 0..side {
+                    for x in 0..side {
+                        let p = pixel(&made, x, y);
+                        if p[3] < 250 {
+                            continue;
+                        }
+                        let near = |colour: Color32| {
+                            (0..3).all(|c| p[c].abs_diff(colour.to_array()[c]) < 64)
+                        };
+                        ink[0] += usize::from(near(palette.fill));
+                        ink[1] += usize::from(near(palette.outline));
+                    }
+                }
+                assert!(ink[0] > 10 && ink[1] > 10, "{case}: fill, edge {ink:?}");
+            }
+        }
+    }
+}
+
+/// The clearing of the ring round a picker's hotspot takes none of the picker's art: for each
+/// pipette, both palettes and boxes from 24 to 96 pixels, the art as drawn, before the shadow
+/// is put under it and the ring is cleared, already holds nothing of any alpha in the
+/// hotspot's pixel and its 3 x 3 ring. What the clearing takes is the shadow's faint tail,
+/// which it is there for.
+#[test]
+fn the_art_of_a_pipette_pointer_is_clear_of_the_ring_before_it_is_cleared() {
+    for palette in palettes() {
+        for size in [24u32, 32, 36, 48, 64, 96] {
+            for icon in PIPETTES {
+                let case = format!("{icon:?} {size} {}", palette.fill.r());
+                let (drawn, [hx, hy]) =
+                    draw(Pointer::Picker(icon), size, palette).expect("the art");
+                for y in hy - 1..=hy + 1 {
+                    for x in hx - 1..=hx + 1 {
+                        let alpha = drawn.pixel(x, y).expect("in the box").alpha();
+                        assert_eq!(alpha, 0, "{case}: alpha {alpha} at {x},{y}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The hotspot is just past the pipette's tip: the nearest pixel of the icon is at least 1
+/// and at most 4 units from it, the ring cleared round it and the tip's edge past it,
+/// wherever the box is large enough to tell.
+#[test]
+fn the_hotspot_is_just_past_the_tip() {
+    let ctx = Context::default();
+    let env = windows(1.0, 96.0);
+    for icon in PIPETTES {
+        let made = image(&ctx, Pointer::Picker(icon), &env).expect("an image");
+        let [hx, hy] = made.hotspot.map(usize::from);
+        let mut nearest = f32::MAX;
+        for y in 0..96 {
+            for x in 0..96 {
+                if pixel(&made, x, y)[3] >= 128 {
+                    let (dx, dy) = (x as f32 - hx as f32, y as f32 - hy as f32);
+                    nearest = nearest.min(dx.hypot(dy));
+                }
+            }
+        }
+        let units = nearest * 24.0 / 96.0;
+        assert!((1.0..=4.0).contains(&units), "{icon:?}: {units} units");
+    }
+}
+
+/// A picker's pointer is not a Geometry cursor's: the same icon is drawn smaller and up from the
+/// bottom left, its hotspot elsewhere than the centre.
+#[test]
+fn a_picker_s_pointer_is_not_a_cursor_s() {
+    let ctx = Context::default();
+    let env = windows(1.0, 48.0);
+    let picker = image(&ctx, Pointer::Picker(crate::Icon::Pick), &env).expect("a picker's");
+    let cursor = image(&ctx, Pointer::Cursor(crate::Icon::Pick), &env).expect("a cursor's");
+    assert_ne!(picker.rgba, cursor.rgba);
+    assert_eq!(cursor.hotspot, [24, 24]);
+    assert_ne!(picker.hotspot, cursor.hotspot);
 }
 
 /// The icon is centred in the box, so a flip's pointer, whose icon is symmetric about its

@@ -96,7 +96,7 @@ The rest is planned, in Phase 2: stored samples, the scopes restricted to the se
     - the picker's declared kinds decide what a click and a drag make;
     - a click's area has a fixed size on screen, and there is no switch on the photo;
     - a right-click resets an area, as darktable's does, named in the viewer bar, with Delete as its key, and the photo's menu does not open then.
-  - **Over the photo** the pointer is the precise one: an open-centred crosshair with the picker's cursor icon as its badge. The overlay draws the badge only where no pointer image can be made (planned, [0130](0130-pointers-the-systems-shapes-first-apertrusts-art-where-none-fits.md)).
+  - **Over the photo** the pointer is the picker's own icon, a pipette whose hotspot is just past its tip, the crosshair alone while an area is drawn and the corner's diagonal resize pointer over a corner. The overlay draws the icon as a badge only where no pointer image can be made ([0130](0130-pointers-the-systems-shapes-first-apertrusts-art-where-none-fits.md)).
   - **Keys:** Esc ends the picker wherever the focus is, and A held pans over it, as darktable's force-pan. The other keys are Apertrust's own.
   - **Screen readers** are told politely when a picker turns on and off, with the reason where the person did not ask.
   - **The Colour picker** is a utility tool of the Tools panel, hidden by default. Its place is to be decided.

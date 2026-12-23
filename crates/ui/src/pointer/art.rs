@@ -19,8 +19,8 @@
 //! grid, in two layers, an outline filled `#00FFFF` and a fill filled `#FF00FF`, which are
 //! replaced with the palette's colours as the image is rendered, as the icons'
 //! `currentColor` is; the precise crosshair is drawn in code with its badge (`precise`), and
-//! a Geometry cursor's pointer is made from its icon's own SVG at run time in the same two
-//! layers (`cursor`).
+//! a Geometry cursor's or a picker's pointer is made from its icon's own SVG at run time in
+//! the same two layers (`cursor`).
 //! The resolver ([`source`]) chooses by the platform; [`image`] renders one at the exact
 //! pixel size, validates it and keeps it, one `Arc` frame after frame, which egui-winit keys
 //! its one custom pointer on.
@@ -82,13 +82,13 @@ pub enum Source {
 }
 
 /// The source of `pointer` in `env`: the hands are Apertrust's art on Windows, which has
-/// none of its own, and the system's elsewhere; the precise crosshair and a cursor's icon
-/// are art wherever the resolver draws, the Mac's through its own route; every other
+/// none of its own, and the system's elsewhere; the precise crosshair and a cursor's or a
+/// picker's icon are art wherever the resolver draws, the Mac's through its own route; every other
 /// pointer is the system's, and so is every one where art is not allowed.
 pub fn source(pointer: Pointer, env: &PointerEnv) -> Source {
     let drawn = match pointer {
         Pointer::Hand { closed: _ } => env.platform == Platform::Windows,
-        Pointer::Precise { badge: _ } | Pointer::Cursor(_) => matches!(
+        Pointer::Precise { badge: _ } | Pointer::Cursor(_) | Pointer::Picker(_) => matches!(
             env.platform,
             Platform::Mac | Platform::Windows | Platform::Wayland | Platform::X11
         ),
@@ -293,7 +293,8 @@ fn blur(values: &[f32], side: usize, radius: usize, down: bool) -> Vec<f32> {
 fn draw(pointer: Pointer, pixels: u32, palette: Palette) -> Option<(tiny_skia::Pixmap, [u32; 2])> {
     let art = match pointer {
         Pointer::Precise { badge } => return precise::draw(pixels, badge, palette, CAP),
-        Pointer::Cursor(icon) => return cursor::draw(icon, pixels, palette),
+        Pointer::Cursor(icon) => return cursor::draw(icon, cursor::Fit::Whole, pixels, palette),
+        Pointer::Picker(icon) => return cursor::draw(icon, cursor::Fit::Pipette, pixels, palette),
         Pointer::Hand { closed: true } => &HAND_CLOSED,
         Pointer::Hand { closed: false } => &HAND_OPEN,
         Pointer::Arrow
@@ -310,8 +311,8 @@ fn draw(pointer: Pointer, pixels: u32, palette: Palette) -> Option<(tiny_skia::P
 }
 
 /// The image of `pointer` in a box `pixels` square in `env`, none where it fails [`check`].
-/// The precise pointer's hotspot and the ring round it are cleared last, so its shadow never
-/// covers the pixel being picked.
+/// A pointer that picks at a pixel, the precise one and a picker's, has its hotspot and the
+/// ring round it cleared last, so its shadow never covers the pixel being picked.
 fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImage> {
     if pixels == 0 || pixels > CAP {
         return None;
@@ -339,7 +340,7 @@ fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImag
         tiny_skia::Transform::identity(),
         None,
     );
-    if matches!(pointer, Pointer::Precise { badge: _ }) {
+    if matches!(pointer, Pointer::Precise { badge: _ } | Pointer::Picker(_)) {
         clear_round(&mut canvas, hotspot);
     }
     let rgba: Vec<u8> = match env.alpha {

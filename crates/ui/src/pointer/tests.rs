@@ -33,6 +33,13 @@ const GEOMETRY: [Icon; 6] = [
     Icon::FlipVertical,
 ];
 
+/// The icons of picker cursors, a plain pipette and two with marks: each a picker's pointer.
+const PICKERS: [Icon; 3] = [
+    Icon::Pick,
+    Icon::PickWhiteBalance,
+    Icon::PickColourBalanceShadows,
+];
+
 /// Runs one frame of `ctx` in which `body` runs, and returns what it returned.
 fn frame<T>(ctx: &Context, body: impl FnOnce(&Context) -> T) -> T {
     let (mut body, mut out) = (Some(body), None);
@@ -93,6 +100,11 @@ fn every_pointer_names_its_system_shape() {
         ),
         (Pointer::Cursor(Icon::RotateLeft), CursorIcon::Default),
         (Pointer::Cursor(Icon::FreehandRotation), CursorIcon::Default),
+        (Pointer::Picker(Icon::Pick), CursorIcon::Crosshair),
+        (
+            Pointer::Picker(Icon::PickWhiteBalance),
+            CursorIcon::Crosshair,
+        ),
     ];
     for (pointer, icon) in cases {
         assert_eq!(pointer.fallback(), icon, "{pointer:?}");
@@ -176,10 +188,11 @@ fn the_badge_is_in_the_pointer_exactly_where_its_art_is_made() {
     }
 }
 
-/// A Geometry cursor's icon pointer is the whole pointer, so it is in the pointer exactly
-/// where its art is made: wherever the resolver draws, the Mac included, never with no
-/// platform, nor where art is off or its box is over the cap, the Mac's 2x one included;
-/// and in every other case the system's arrow and the overlay's badge stand for it.
+/// A Geometry cursor's or a picker's icon pointer is the whole pointer, so it is in the
+/// pointer exactly where its art is made: wherever the resolver draws, the Mac included,
+/// never with no platform, nor where art is off or its box is over the cap, the Mac's 2x
+/// one included; and in every other case the system's arrow, or a picker's crosshair, and
+/// the overlay's badge stand for it.
 #[test]
 fn an_icon_pointer_is_in_the_pointer_exactly_where_its_art_is_made() {
     let over_the_cap = PointerEnv {
@@ -204,19 +217,21 @@ fn an_icon_pointer_is_in_the_pointer_exactly_where_its_art_is_made() {
         (over_the_cap, false),
     ];
     for (env, drawn) in cases {
-        for icon in GEOMETRY {
+        let cursors = GEOMETRY.map(Pointer::Cursor).into_iter();
+        for pointer in cursors.chain(PICKERS.map(Pointer::Picker)) {
             let ctx = Context::default();
             set_env(&ctx, env.clone());
-            let pointer = Pointer::Cursor(icon);
             let shown = frame(&ctx, |ctx| request(ctx, pointer));
-            assert_eq!(shown.badge_in_pointer, drawn, "{icon:?} {env:?}");
+            assert_eq!(shown.badge_in_pointer, drawn, "{pointer:?} {env:?}");
             let resolved = frame(&ctx, |ctx| {
                 request(ctx, pointer);
                 finish(ctx)
             });
-            assert_eq!(resolved.pointer, Some(pointer), "{icon:?} {env:?}");
-            assert_eq!(resolved.icon, Some(CursorIcon::Default), "{icon:?} {env:?}");
-            assert_eq!(resolved.image.is_some(), drawn, "{icon:?} {env:?}");
+            assert_eq!(resolved.pointer, Some(pointer), "{pointer:?} {env:?}");
+            // A cursor's fallback is the arrow, a picker's the crosshair.
+            let fallback = pointer.fallback();
+            assert_eq!(resolved.icon, Some(fallback), "{pointer:?} {env:?}");
+            assert_eq!(resolved.image.is_some(), drawn, "{pointer:?} {env:?}");
         }
     }
 }

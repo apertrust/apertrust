@@ -144,6 +144,7 @@ mod opening;
 mod panel_positions;
 mod panning;
 mod photo_opening;
+mod picker_pointers;
 mod picker_settings;
 mod pointers;
 mod preset_failures;
