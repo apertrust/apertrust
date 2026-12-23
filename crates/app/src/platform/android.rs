@@ -17,14 +17,34 @@
 //! Android's part of the app's platform module: one window, with the dialogs and alerts
 //! drawn inside it (decision 122).
 
+use std::path::{Path, PathBuf};
+
+use apertrust_base::folders::{self, Folders, Given};
+use apertrust_engine::gpu::SubmitGate;
 use apertrust_ui::components::CaptionStyle;
+use eframe::egui;
+use egui_winit::winit::event::WindowEvent;
+use egui_winit::winit::event_loop::{ActiveEventLoop, EventLoopBuilder};
 use egui_winit::winit::window::{Window, WindowAttributes};
 
-use crate::dialog_host::Form;
+use crate::App;
+use crate::android::{self, Pausing};
+use crate::dialog_host::{Form, Parent};
+use crate::dialogs::{Answer, Pick};
+use crate::instance::Token;
 use crate::pointers::Sharp;
 
 pub(crate) use super::drawn_menus::NativeMenus;
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::unix::{owner, window_menu};
+pub(crate) use crate::android::{command_line_given as command_line, give_machine_id};
+
+/// Android gives the app one process, so it takes no lock and serves no hand-off
+/// (decision 122).
+pub(crate) const ONE_PROCESS: bool = true;
+
+/// The APK's kind is an asset of the APK, which nothing reads yet, so an Android app with
+/// no kind offers no update check meanwhile (`package`).
+pub(crate) const KIND_UNREAD: bool = true;
 
 /// The window is placed from the builder.
 pub(crate) const PLACE_AFTER_CREATION: bool = false;
@@ -115,4 +135,123 @@ pub(crate) fn set_owner_enabled(owner: &Window, enabled: bool) {
 pub(crate) fn wayland(window: &Window) -> bool {
     let _ = window;
     false
+}
+
+/// The system's picker for `pick` on Android, which starts where it last was (decision
+/// 122).
+pub(crate) fn asked(
+    _: &dyn Parent,
+    _: &egui::Context,
+    pick: &Pick,
+    _: Option<&Path>,
+) -> Answer<Vec<PathBuf>> {
+    crate::android::documents::asked(pick)
+}
+
+/// No save dialog on Android: a cancel, the system's creating a document with no path to
+/// write to (decision 122).
+pub(crate) fn save_asked(_: &egui::Context, _: &str, _: Option<&Path>) -> Answer<PathBuf> {
+    Box::pin(std::future::ready(None))
+}
+
+/// The app's own folders, which no flag or variable changes (decision 122): none, with a
+/// warning, where Android gives no files folder. `user_data` and `cache` are refused by
+/// `android_main`.
+pub(crate) fn find_folders(
+    user_data: Option<Given>,
+    cache: Option<Given>,
+    dev: bool,
+) -> Result<Option<Folders>, folders::Error> {
+    let _ = (user_data, cache, dev);
+    Ok(android::folders())
+}
+
+/// Gives `builder` the activity android-activity started the app with (decision 122).
+pub(crate) fn event_loop(builder: &mut EventLoopBuilder<eframe::UserEvent>) {
+    android::with_android_app(builder);
+}
+
+/// Nothing: the second start's activation token is Wayland's and X11's.
+pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
+    let _ = (window, token);
+}
+
+/// What the event loop's handler does as the app's life changes on Android: the app
+/// shared with it, so that it can pause the app as winit reports `Suspended`
+/// (decision 122).
+#[derive(Clone, Default)]
+pub(crate) struct Lifecycle(Pausing);
+
+impl Lifecycle {
+    /// Gives the main window's context `ctx` the soft keyboard's text, its layout within
+    /// the system bars and Font size.
+    pub(crate) fn install(&self, ctx: &egui::Context) {
+        android::install(ctx);
+    }
+
+    /// `app`, as eframe runs it, shared with this.
+    pub(crate) fn share(&self, app: App, ctx: &egui::Context) -> Box<dyn eframe::App> {
+        self.0.share(app, ctx)
+    }
+
+    /// Back from the system's screen for All files access, say: read again.
+    pub(crate) fn resumed(&self) {
+        android::files::check();
+    }
+
+    /// Android's configuration changed, which winit 0.30 reports only as a scale factor
+    /// change: Font size read again. winit sends it on every `ConfigChanged` because it
+    /// compares the scale factor with itself; a winit update needs this checked again.
+    pub(crate) fn window_event(&self, event: &WindowEvent) {
+        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
+            android::font_size::changed();
+        }
+    }
+
+    /// The soft keyboard's text, which winit drops, asks for a frame itself.
+    pub(crate) fn about_to_wait(&self) {
+        android::text::changed();
+    }
+
+    /// The app paused: a gesture under way ended, what it keeps written and the session's
+    /// memory freed with `gate` held, then, without it, so the engine can render the change
+    /// the gesture completed, a wait for the session to report it saved.
+    pub(crate) fn suspended(
+        &self,
+        app: &mut eframe::EframeWinitApplication<'_>,
+        event_loop: &ActiveEventLoop,
+        gate: &SubmitGate,
+    ) {
+        let held = gate.hold();
+        self.0.pause(app, event_loop);
+        drop(held);
+        self.0.wait_saved();
+    }
+
+    /// As Android warns of low memory: the session frees it.
+    pub(crate) fn memory_warning(&self) {
+        self.0.low_memory();
+    }
+}
+
+/// Where the package kind's file is for the executable `exe`: `share/<name>/package-kind`
+/// of the prefix the executable's `bin` is in, the name the executable's own (`package`).
+pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
+    Some(
+        exe.parent()?
+            .join("../share")
+            .join(exe.file_name()?)
+            .join(crate::package::FILE),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kind_file_is_in_the_prefix_s_share_folder() {
+        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
+        assert!(file.ends_with("bin/../share/apertrust-nightly/package-kind"));
+    }
 }

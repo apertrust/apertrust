@@ -47,8 +47,7 @@ use egui_winit::winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use egui_winit::winit::event_loop::ActiveEventLoop;
 use egui_winit::winit::window::WindowId;
 
-#[cfg(target_os = "android")]
-use crate::android;
+use crate::platform::{self, Lifecycle};
 use crate::recents::Recents;
 use crate::settings::{self, Keeper};
 use crate::window::{APP_NAME, start_placement, window, window_title};
@@ -123,15 +122,6 @@ Options:
   -V, --version           Print the version, libraries and GPU backends
 ";
 
-/// The command line after the program's name: the process's, or on Android, where an
-/// activity has none, the intent's `args` extra (decision 122, `android`).
-pub(crate) fn command_line() -> Vec<OsString> {
-    #[cfg(target_os = "android")]
-    return crate::android::command_line_given();
-    #[cfg(not(target_os = "android"))]
-    std::env::args_os().skip(1).collect()
-}
-
 /// Whether `args`, the command line after the program's name, asks for [`USAGE`].
 pub(crate) fn help_asked(mut args: impl Iterator<Item = OsString>) -> bool {
     args.any(|arg| arg == "--help" || arg == "-h")
@@ -148,7 +138,7 @@ pub(crate) fn arguments(args: impl IntoIterator<Item = OsString>) -> Result<Argu
 
 /// [`arguments`], its relative paths taken from `folder` where one is given, as a second
 /// start's are from its own working folder (`instance`), else from the current folder.
-fn arguments_in(
+pub(crate) fn arguments_in(
     args: impl IntoIterator<Item = OsString>,
     folder: Option<&Path>,
 ) -> Result<Arguments, String> {
@@ -442,39 +432,31 @@ pub(crate) struct Launch {
 /// AccessKit requests and repaints go to the host, never to eframe, and after each of
 /// eframe's callbacks the host makes or closes a dialog asked for, all with the gate held.
 ///
-/// On Android, as winit reports the app suspended, a gesture under way ends, what the app
-/// keeps is written and the session frees memory, with the gate held; then, without it, so
-/// the engine can render the change the gesture completed, the app waits a moment for the
-/// session to report it saved, before eframe drops the window; and as winit warns of low
-/// memory the session frees it too (`pausing`); as it reports the app resumed, All files
-/// access is read again, and as Android's configuration changes, Font size (decision 122).
+/// On Android, through the platform's [`Lifecycle`]: as winit reports the app suspended, a
+/// gesture under way ends, what the app keeps is written and the session frees memory, with
+/// the gate held; then, without it, so the engine can render the change the gesture
+/// completed, the app waits a moment for the session to report it saved, before eframe
+/// drops the window; and as winit warns of low memory the session frees it too; as it
+/// reports the app resumed, All files access is read again, and as Android's configuration
+/// changes, Font size (decision 122).
 pub(crate) struct Gated<'a> {
     pub(crate) app: eframe::EframeWinitApplication<'a>,
     pub(crate) gate: SubmitGate,
     pub(crate) host: dialog_host::Host,
-    #[cfg(target_os = "android")]
-    pub(crate) pausing: crate::android::Pausing,
+    pub(crate) lifecycle: Lifecycle,
 }
 
 impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
-        // Back from the system's screen for All files access, say (decision 122).
-        #[cfg(target_os = "android")]
-        crate::android::files::check();
+        self.lifecycle.resumed();
         self.app.resumed(event_loop);
         self.host.run(event_loop);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, window: WindowId, event: WindowEvent) {
         let _held = self.gate.hold();
-        // Android's configuration changed, which winit 0.30 reports only as this: Font size
-        // read again (decision 122). winit sends it on every `ConfigChanged` because it compares
-        // the scale factor with itself; a winit update needs this checked again.
-        #[cfg(target_os = "android")]
-        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
-            crate::android::font_size::changed();
-        }
+        self.lifecycle.window_event(&event);
         if self.host.owns(window) {
             self.host.window_event(event_loop, window, &event);
         } else {
@@ -504,9 +486,7 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
-        // The soft keyboard's text, which winit drops, asks for a frame itself.
-        #[cfg(target_os = "android")]
-        crate::android::text::changed();
+        self.lifecycle.about_to_wait();
         self.app.about_to_wait(event_loop);
         self.host.run(event_loop);
         // eframe has set when the loop wakes for its windows; the dialog's may come first.
@@ -514,14 +494,8 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
     }
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
-        #[cfg(target_os = "android")]
-        {
-            let held = self.gate.hold();
-            self.pausing.pause(&mut self.app, event_loop);
-            drop(held);
-            // Without the gate, which the engine takes to render the completed change.
-            self.pausing.wait_saved();
-        }
+        self.lifecycle
+            .suspended(&mut self.app, event_loop, &self.gate);
         let _held = self.gate.hold();
         self.app.suspended(event_loop);
     }
@@ -534,8 +508,7 @@ impl ApplicationHandler<eframe::UserEvent> for Gated<'_> {
 
     fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
         let _held = self.gate.hold();
-        #[cfg(target_os = "android")]
-        self.pausing.low_memory();
+        self.lifecycle.memory_warning();
         self.app.memory_warning(event_loop);
     }
 }
@@ -558,20 +531,20 @@ pub(crate) fn run() -> eframe::Result {
         apertrust_base::log::print_version(program, &build(&program));
         return Ok(());
     }
-    if help_asked(command_line().into_iter()) {
+    if help_asked(platform::command_line().into_iter()) {
         print!("{USAGE}");
         return Ok(());
     }
     // The helper Settings runs to list a graphics API's adapters (decision 82): it prints
     // them and ends, never opening a window, so a driver that crashes as it loads ends it
     // and not the app.
-    if let Some(backend) = hardware::helper_asked(command_line().into_iter()) {
+    if let Some(backend) = hardware::helper_asked(platform::command_line().into_iter()) {
         hardware::print_listed(backend);
         return Ok(());
     }
     // Every topic Help opens, for the Apertrust Guide's checks (decision 97): printed, one
     // a line, with no window.
-    if help::topics_asked(command_line().into_iter()) {
+    if help::topics_asked(platform::command_line().into_iter()) {
         print!("{}", help::topic_lines());
         return Ok(());
     }
@@ -584,7 +557,7 @@ pub(crate) fn run() -> eframe::Result {
         safe_mode,
         reopen,
         flags,
-    } = match arguments(command_line()) {
+    } = match arguments(platform::command_line()) {
         Ok(arguments) => arguments,
         Err(error) => {
             eprintln!("apertrust: {error}");
@@ -622,13 +595,7 @@ pub(crate) fn run() -> eframe::Result {
     // that cannot be used stops the start, never falling back to the platform's
     // (decision 43). On Android the app's own, `android_main` refusing a flag naming one
     // (decision 122).
-    #[cfg(target_os = "android")]
-    let found = {
-        let _ = (user_data, cache);
-        Ok::<_, apertrust_base::folders::Error>(android::folders())
-    };
-    #[cfg(not(target_os = "android"))]
-    let found = Folders::find(user_data, cache, apertrust_base::program!().dev);
+    let found = platform::find_folders(user_data, cache, apertrust_base::program!().dev);
     let folders = match found {
         Ok(folders) => folders,
         Err(error) => {
@@ -638,8 +605,7 @@ pub(crate) fn run() -> eframe::Result {
     };
     // On Android the machine id is worked out from `ANDROID_ID` and the files folder, before
     // the engine's first clock (decision 122).
-    #[cfg(target_os = "android")]
-    android::give_machine_id(folders.as_ref().map(Folders::user_data));
+    platform::give_machine_id(folders.as_ref().map(Folders::user_data));
     // The hand-off, before the settings, the GPU or a window are touched (decision 89): a
     // start that finds the app running on its user data folder hands it its command line
     // and ends, on Windows and Linux, saying on stderr why where it is not taken; on macOS
@@ -647,7 +613,7 @@ pub(crate) fn run() -> eframe::Result {
     // opens it once it shows. Android gives an app one process, so it takes no lock and
     // serves no hand-off there (decision 122).
     let (post, inbox) = instance::mailbox();
-    let locked = folders.as_ref().filter(|_| !cfg!(target_os = "android"));
+    let locked = folders.as_ref().filter(|_| !platform::ONE_PROCESS);
     let instance = match locked {
         Some(found) => {
             let request = || hand_off(handed, one_run, found);
@@ -816,16 +782,7 @@ pub(crate) fn run() -> eframe::Result {
     apertrust_display::no_system_full_screen_item();
     let mut builder =
         egui_winit::winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event();
-    // The Mac's menu bar is the app's own, built from the registry once the window exists
-    // (`menus`), so winit's default menu, whose Quit would skip the app's exit, never comes.
-    #[cfg(target_os = "macos")]
-    egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(
-        &mut builder,
-        false,
-    );
-    // On Android, the activity android-activity started the app with (decision 122).
-    #[cfg(target_os = "android")]
-    android::with_android_app(&mut builder);
+    platform::event_loop(&mut builder);
     // An event loop that cannot be made is no graphics device's failure: no marker is left
     // for it. The returns before this one have none yet, or remove it themselves.
     let event_loop = match builder.build() {
@@ -847,12 +804,10 @@ pub(crate) fn run() -> eframe::Result {
     // The dialogs' windows, beside eframe's, run by `Gated` (decision 41).
     let host = dialog_host::Host::new(event_loop.create_proxy());
     let app_host = host.clone();
-    // The app as the event loop's handler reaches it when winit reports `Suspended` on
-    // Android (decision 122).
-    #[cfg(target_os = "android")]
-    let pausing = android::Pausing::default();
-    #[cfg(target_os = "android")]
-    let app_pausing = pausing.clone();
+    // What the event loop's handler does as the app's life changes, on Android reaching
+    // the app when winit reports `Suspended` (decision 122).
+    let lifecycle = Lifecycle::default();
+    let app_lifecycle = lifecycle.clone();
     // eframe ends the loop, logging why, when the window or its device cannot be made, and
     // returns the error only from its own `run_native`: this says whether the app began.
     let started = std::cell::Cell::new(false);
@@ -863,8 +818,7 @@ pub(crate) fn run() -> eframe::Result {
             options,
             Box::new(move |cc| {
                 started.set(true);
-                #[cfg(target_os = "android")]
-                android::install(&cc.egui_ctx);
+                app_lifecycle.install(&cc.egui_ctx);
                 let app = App::new(
                     cc,
                     paths,
@@ -880,10 +834,7 @@ pub(crate) fn run() -> eframe::Result {
                     kept,
                     launch,
                 );
-                #[cfg(target_os = "android")]
-                return Ok(app_pausing.share(app, &cc.egui_ctx));
-                #[cfg(not(target_os = "android"))]
-                Ok(Box::new(app))
+                Ok(app_lifecycle.share(app, &cc.egui_ctx))
             }),
             &event_loop,
         )
@@ -892,8 +843,7 @@ pub(crate) fn run() -> eframe::Result {
         app,
         gate,
         host,
-        #[cfg(target_os = "android")]
-        pausing,
+        lifecycle,
     })?;
     if !started.get() {
         return Err(eframe::Error::AppCreation(

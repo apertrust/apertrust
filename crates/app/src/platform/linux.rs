@@ -17,16 +17,24 @@
 //! Linux's part of the app's platform module: the Toolbar as the title bar with its own
 //! caption buttons, the system's browser, and the dialogs' X11 and Wayland parts.
 
+use std::path::{Path, PathBuf};
+
 use apertrust_ui::components::CaptionStyle;
+use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
 use egui_winit::winit::raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
 use egui_winit::winit::window::{Window, WindowAttributes};
 
 use crate::dialog_host::Form;
+use crate::instance::Token;
 use crate::pointers::Sharp;
 
+pub(crate) use super::desktop::{
+    KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
+    save_asked,
+};
 pub(crate) use super::drawn_menus::NativeMenus;
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::unix::{owner, window_menu};
 
 /// The window is placed from the builder, by the window manager.
 pub(crate) const PLACE_AFTER_CREATION: bool = false;
@@ -132,9 +140,42 @@ pub(crate) fn wayland(window: &Window) -> bool {
     )
 }
 
+/// Nothing to give the event loop `builder`.
+pub(crate) fn event_loop(builder: &mut EventLoopBuilder<eframe::UserEvent>) {
+    let _ = builder;
+}
+
+/// Activates `window` with the second start's activation token: Wayland's, through
+/// `token`, since winit cannot use one for a window it has made. X11's comes with the
+/// hand-off too, winit's own request going without it.
+pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
+    if let (Some(window), Some(token)) = (window, token.wayland.as_deref())
+        && let Err(e) = apertrust_display::instance::activate_with_token(window, token)
+    {
+        tracing::warn!(target: "control", "the window not activated with the second start's token: {e}");
+    }
+}
+
+/// Where the package kind's file is for the executable `exe`: `share/<name>/package-kind`
+/// of the prefix the executable's `bin` is in, the name the executable's own (`package`).
+pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
+    Some(
+        exe.parent()?
+            .join("../share")
+            .join(exe.file_name()?)
+            .join(crate::package::FILE),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kind_file_is_in_the_prefix_s_share_folder() {
+        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
+        assert!(file.ends_with("bin/../share/apertrust-nightly/package-kind"));
+    }
 
     #[test]
     fn xdg_open_takes_the_url_as_one_argument() {

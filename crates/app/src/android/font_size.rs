@@ -20,8 +20,8 @@
 //! (`apertrust_ui::set_font_sizes`), which draws the type tokens at those sizes, layout
 //! sizes staying in dp. Read as the main window is made ([`install`]) and again as
 //! Android's configuration changes ([`changed`]), which winit 0.30 reports only as a
-//! `ScaleFactorChanged` (`launch::Gated::window_event`). Interface Size still multiplies
-//! everything on top.
+//! `ScaleFactorChanged` (`launch::Gated::window_event`, through `platform::Lifecycle`).
+//! Interface Size still multiplies everything on top.
 
 use std::sync::OnceLock;
 

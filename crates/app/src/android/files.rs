@@ -22,8 +22,8 @@
 //! button opening that screen ([`ask`]).
 //!
 //! Whether the app has it is read through JNI as the app starts and each time it comes
-//! back, winit's `Resumed` (`launch::Gated::resumed`), the way back from that screen
-//! ([`check`]), and kept for the frame to read ([`allowed`]).
+//! back, winit's `Resumed` (`launch::Gated::resumed`, through `platform::Lifecycle`), the
+//! way back from that screen ([`check`]), and kept for the frame to read ([`allowed`]).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

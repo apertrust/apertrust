@@ -17,15 +17,24 @@
 //! The Mac's part of the app's platform module: the menu bar, the Toolbar as the title
 //! bar, and the pointer's art.
 
+use std::path::{Path, PathBuf};
+
 use apertrust_ui::components::CaptionStyle;
+use egui_winit::winit::event_loop::EventLoopBuilder;
+use egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS as _;
 use egui_winit::winit::window::{Window, WindowAttributes};
 
 use crate::dialog_host::Form;
+use crate::instance::Token;
 use crate::pointers::Sharp;
 
 mod menus;
 
-pub(crate) use super::unix::window_menu;
+pub(crate) use super::desktop::{
+    KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
+    save_asked,
+};
+pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use menus::NativeMenus;
 
 /// The window is moved where it was once it exists (`window::place`), and only then
@@ -142,4 +151,36 @@ pub(crate) fn set_owner_enabled(owner: &Window, enabled: bool) {
 pub(crate) fn wayland(window: &Window) -> bool {
     let _ = window;
     false
+}
+
+/// The Mac's menu bar is the app's own, built from the registry once the window exists
+/// (`menus`), so winit's default menu, whose Quit would skip the app's exit, never comes.
+pub(crate) fn event_loop(builder: &mut EventLoopBuilder<eframe::UserEvent>) {
+    builder.with_default_menu(false);
+}
+
+/// Nothing: the second start's activation token is Wayland's and X11's.
+pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
+    let _ = (window, token);
+}
+
+/// Where the package kind's file is for the executable `exe`: `Contents/Resources/` of the
+/// app bundle the executable's `Contents/MacOS` is in (`package`).
+pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
+    Some(
+        exe.parent()?
+            .join("../Resources")
+            .join(crate::package::FILE),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kind_file_is_in_the_bundle_s_resources() {
+        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
+        assert!(file.ends_with("bin/../Resources/package-kind"));
+    }
 }

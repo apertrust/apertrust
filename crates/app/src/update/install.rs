@@ -36,9 +36,10 @@
 //!   process has ended, by the helper that then opens the new one (`update::helper`), and
 //!   what an interrupted update left is removed at the next start ([`clean`]).
 //!
-//! Nothing here needs macOS to build or to be tested, so its tests run on every platform
-//! that has `/usr/bin/tar`; only the `app` package kind, which macOS's package alone
-//! writes, reaches it.
+//! Nothing here needs macOS to build or to be tested, so its tests run on every platform;
+//! those that unpack a package with `/usr/bin/tar` are the Unix platforms' own
+//! (`platform::unix`). Only the `app` package kind, which macOS's package alone writes,
+//! reaches it.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -48,6 +49,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::package::{self, PackageKind};
+use crate::platform;
 
 /// The `tar` that unpacks the package: the system's, never one found on `PATH`.
 pub const TAR: &str = "/usr/bin/tar";
@@ -180,7 +182,7 @@ pub fn replaceable(bundle: &Bundle) -> Result<(), Blocked> {
         .any(|part| part.as_os_str() == "AppTranslocation");
     let owner = fs::symlink_metadata(&bundle.path)
         .ok()
-        .and_then(|meta| owner(&meta));
+        .and_then(|meta| platform::owner(&meta));
     let facts = Facts {
         translocated,
         probe: probe(&bundle.sibling(&format!(".probe-{}", std::process::id()))),
@@ -202,21 +204,10 @@ pub(crate) fn probe(path: &Path) -> Result<Option<u32>, io::ErrorKind> {
         .create_new(true)
         .open(path)
         .map_err(|error| error.kind())?;
-    let me = file.metadata().ok().and_then(|meta| owner(&meta));
+    let me = file.metadata().ok().and_then(|meta| platform::owner(&meta));
     drop(file);
     let _ = fs::remove_file(path);
     Ok(me)
-}
-
-#[cfg(unix)]
-fn owner(meta: &fs::Metadata) -> Option<u32> {
-    use std::os::unix::fs::MetadataExt as _;
-    Some(meta.uid())
-}
-
-#[cfg(not(unix))]
-fn owner(_: &fs::Metadata) -> Option<u32> {
-    None
 }
 
 /// Why an update could not be installed, the running bundle as it was.

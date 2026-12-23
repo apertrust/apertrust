@@ -1855,7 +1855,7 @@ macOS only: the app menu, which macOS titles with the app's name.
   - The raws chosen open alone, together, the first at once; no folder is listed behind them, and a folder open is closed. Open With and a drop of raws do the same.
   - Cancelling does nothing; a raw that cannot be opened says why over the Viewer, as one from the command line does, and the next Open… starts in its folder.
   - While one photo opens, what the session still sends of an earlier open is dropped, so a raw chosen before the one chosen first has arrived is the only one shown and edited.
-  - The dialog never stops the window or the engine (decision 18). It is rfd's asynchronous dialog (`crates/app/src/dialogs.rs`):
+  - The dialog never stops the window or the engine (decision 18). It is rfd's asynchronous dialog (`crates/app/src/platform/desktop.rs`, polled by `crates/app/src/dialogs.rs`):
     - on the Mac, AppKit's open panel as a sheet on the window;
     - on Windows, the system's dialog;
     - on Linux, the desktop's file chooser through the XDG desktop portal, never GTK.

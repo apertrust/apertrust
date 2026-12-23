@@ -17,8 +17,12 @@
 //! Windows' part of the app's platform module: the Toolbar as the title bar with its own
 //! caption buttons, the shadow of the frameless window, and the dialogs' owner.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use apertrust_ui::components::CaptionStyle;
 use egui_winit::winit::dpi::PhysicalPosition;
+use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::windows::{
     WindowAttributesExtWindows as _, WindowExtWindows as _,
 };
@@ -26,8 +30,13 @@ use egui_winit::winit::raw_window_handle::{HasWindowHandle as _, RawWindowHandle
 use egui_winit::winit::window::{Window, WindowAttributes};
 
 use crate::dialog_host::Form;
+use crate::instance::Token;
 use crate::pointers::Sharp;
 
+pub(crate) use super::desktop::{
+    KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
+    save_asked,
+};
 pub(crate) use super::drawn_menus::NativeMenus;
 
 /// The window is moved where it was once it exists (`window::place`), and only then
@@ -137,4 +146,47 @@ pub(crate) fn window_menu(window: &Window, at: PhysicalPosition<f64>) {
 pub(crate) fn wayland(window: &Window) -> bool {
     let _ = window;
     false
+}
+
+/// No owner: Windows has no user id to compare.
+pub(crate) fn owner(_: &fs::Metadata) -> Option<u32> {
+    None
+}
+
+/// Nothing to give the event loop `builder`.
+pub(crate) fn event_loop(builder: &mut EventLoopBuilder<eframe::UserEvent>) {
+    let _ = builder;
+}
+
+/// Nothing: the second start's activation token is Wayland's and X11's.
+pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
+    let _ = (window, token);
+}
+
+/// Where the package kind's file is for the executable `exe`: beside it (`package`).
+pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
+    Some(exe.parent()?.join(crate::package::FILE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::launch::{arguments, arguments_in, handed};
+
+    #[test]
+    fn the_kind_file_is_beside_the_executable() {
+        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
+        assert!(file.ends_with("package-kind") && file.starts_with("/x/bin"));
+    }
+
+    /// A drive-relative path is the second start's drive's: handed over absolute, it is
+    /// the same wherever the instance's own folder is.
+    #[test]
+    fn a_drive_relative_path_is_handed_over_on_the_second_start_s_drive() {
+        let drive = arguments(["C:IMG_1.ARW".into()]).expect("read");
+        let sent = handed(&drive.flags, drive.safe_mode, &drive.paths);
+        let taken = arguments_in(sent, Some(Path::new(r"D:\elsewhere"))).expect("read");
+        assert_eq!(taken.paths, drive.paths);
+        assert!(taken.paths[0].is_absolute(), "{:?}", taken.paths);
+    }
 }
