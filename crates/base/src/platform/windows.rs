@@ -84,6 +84,9 @@ pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
     (!root.as_os_str().is_empty()).then_some(root)
 }
 
+/// NTFS and FAT volumes fold a name's case.
+pub(crate) const CASE_INSENSITIVE: bool = true;
+
 /// The extensions of folders the system's file manager shows as one file: none.
 pub(crate) const PACKAGE_EXTENSIONS: &[&str] = &[];
 

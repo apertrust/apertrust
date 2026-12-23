@@ -335,10 +335,10 @@ impl Disk {
 /// Names are compared as the file system does when it can say: case-folded on macOS and
 /// Windows, whose volumes are case-insensitive by default, so that two photos whose files
 /// differ only in case are one file there, as the export's `exists()` sees them, and
-/// exact elsewhere. It is chosen by platform, not asked of the volume, which may be the
-/// other kind (a case-sensitive APFS volume, a case-insensitive ext4 directory); the
-/// preview is advice, and the export decides on what is actually there. Unicode
-/// normalisation, which APFS also ignores, is not folded.
+/// exact elsewhere. It is chosen by platform ([`apertrust_base::fs::CASE_INSENSITIVE`]),
+/// not asked of the volume, which may be the other kind (a case-sensitive APFS volume, a
+/// case-insensitive ext4 directory); the preview is advice, and the export decides on what
+/// is actually there. Unicode normalisation, which APFS also ignores, is not folded.
 #[derive(Debug, Clone)]
 pub struct Claimed {
     names: BTreeSet<PathBuf>,
@@ -347,7 +347,7 @@ pub struct Claimed {
 
 impl Default for Claimed {
     fn default() -> Self {
-        Self::new(cfg!(any(target_os = "macos", target_os = "windows")))
+        Self::new(apertrust_base::fs::CASE_INSENSITIVE)
     }
 }
 
@@ -563,8 +563,7 @@ pub fn home_for_tilde(text: &str, home: Option<&Path>) -> String {
     let (Some(rest), Some(home)) = (text.strip_prefix('~'), home) else {
         return text.to_owned();
     };
-    let separator = |c: char| c == '/' || (cfg!(windows) && c == '\\');
-    if !rest.is_empty() && !rest.starts_with(separator) {
+    if !rest.is_empty() && !rest.starts_with(std::path::is_separator) {
         return text.to_owned();
     }
     // Forward slashes, which a pattern reads as it reads any other: a `\` would escape.
@@ -693,7 +692,7 @@ fn preflight_from(folder: &Path, here: &Path) -> Preflight {
 /// drive letter on Windows; `None` for a path anywhere else.
 fn volume_of(path: &Path) -> Option<PathBuf> {
     use std::path::Component;
-    #[cfg(windows)]
+    // Only Windows' paths start with a prefix.
     if let Some(Component::Prefix(prefix)) = path.components().next() {
         let mut volume = PathBuf::from(prefix.as_os_str());
         volume.push(std::path::MAIN_SEPARATOR_STR);

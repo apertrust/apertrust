@@ -51,6 +51,9 @@ pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
     MountFacts::default()
 }
 
+/// APFS and HFS+ volumes fold a name's case unless made otherwise.
+pub(crate) const CASE_INSENSITIVE: bool = true;
+
 /// The extensions of the Mac's packages, folders Finder shows as one file.
 pub(crate) const PACKAGE_EXTENSIONS: &[&str] =
     &["app", "bundle", "framework", "photoslibrary", "plugin"];

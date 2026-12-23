@@ -26,6 +26,9 @@ use std::io;
 
 pub(crate) use super::unix::*;
 
+/// ext4 and the others compare names exactly.
+pub(crate) const CASE_INSENSITIVE: bool = false;
+
 /// The extensions of folders the system's file manager shows as one file: none.
 pub(crate) const PACKAGE_EXTENSIONS: &[&str] = &[];
 
