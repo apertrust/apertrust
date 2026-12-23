@@ -176,7 +176,8 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
 - **Where it runs:** locally, with renders cached in `target/`, because hosted CI cannot install the pinned darktable.
   - Hosted CI runs pre-commit's checks on one Linux runner for every pull request, and the tests on software GPUs, in three layers (decision 70):
-    - lavapipe on Linux and Metal on macOS, on every pull request that changes code or is labelled `full-ci`, and every night;
+    - lavapipe on Linux on every pull request that changes code or is labelled `full-ci`, and every night;
+    - Metal on macOS on every push to main and every night, and planned, on a pull request only where it changes a path in `.github/macos-paths.txt` or is labelled `full-ci`, on every one that changes code until then;
     - WARP on Windows is off for now, its suite past two hours.
   - Later, homelab machines join as self-hosted runners with darktable installed and run the suite on NVIDIA, AMD, Apple and Intel hardware.
 - **Operations of several passes,** or with scratch buffers:

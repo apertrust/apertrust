@@ -22,6 +22,23 @@ Code is read by people first: organise it so a reviewer, a contributor or the ma
   - A pull request adding more than about 300 lines of code to `crates/app/src/main.rs` or `crates/engine/src/session.rs` says why.
 - **A move is its own commit,** changing nothing but the imports, visibility and module paths the move needs, so `git diff --color-moved` shows it whole.
 
+## Platform code
+
+Code for one platform, behind `#[cfg(target_os = …)]`, `cfg(windows)`, `cfg(unix)` or `cfg!(…)`, lives in three places only (decision 164):
+
+- **`apertrust-display`,** with `apertrust-gpu-memory`, for the window and the native interface;
+- **`apertrust-base`'s `platform` module** for the operating system's services: files, folders, volumes, processes, a second instance, revealing a file;
+- **the app's `platform` module** for the app's own choices: where its windows go, the update installer, the package kind, the menus' wiring.
+
+Every other crate calls the base's functions. Within a `platform` module:
+
+- **One file per platform,** `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`, and one per family for what several share, `unix.rs` and `apple.rs`. The module's root holds the only cfg lines.
+- **The same functions on every platform,** so callers have no cfg. A platform with nothing to do does nothing, or says it can't ([Unsupported is never success](#unsupported-is-never-success)).
+- **Thin:** only what the operating system decides. The logic around it stays in shared code, which every platform's tests run.
+- **Tests that expect different things per platform** go in the module's tests, one file per platform, never as a cfg line in a shared test.
+
+`#[cfg(test)]`, `cfg(debug_assertions)`, feature cfgs, `build.rs` and the binaries' entry points are outside the rule. Code that has not moved yet stays where it is until its crate's step; new code follows the rule. Planned: `tools/check-platform-paths.sh` fails on a platform cfg outside the three places.
+
 ## Lints
 
 - **Fix the code a lint reports;** do not silence it with `#[allow]` or an edit to the lint configuration in `Cargo.toml` or `clippy.toml`.
