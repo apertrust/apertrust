@@ -642,7 +642,7 @@ Each job reports everything its row in the jobs window shows, in its own events,
   - the Linux packages built in an Ubuntu 22.04 container and installed in containers of Ubuntu, Debian, Fedora and openSUSE;
   - signed ad hoc, not notarised.
 - [ ] Nightly builds, Apertrust Nightly, which installs beside Apertrust, each package on its own platform (`nightly-builds.yml`; [packaging.md](packaging.md#nightly-builds)): written, done once a run on main has built and published every package, verifying Windows' and Linux's.
-- [ ] A release workflow for version tags, building every package on its own platform.
+- [ ] A release workflow for version tags, building every package on its own platform (`release.yml`; [packaging.md](packaging.md)): written, done once a run on a tag has drafted a release.
 - [ ] A Snap on Linux beside Flatpak (decision 144; [packaging.md](packaging.md)): `apertrust`, whose grade `devel` build is Apertrust Nightly's, strict on `core24`, built by `tools/package.sh --snap` from the tarball.
   - [x] The name `apertrust` registered in the Snap Store.
   - [ ] Nightlies released to `edge` from the nightly builds with a store token limited to it (`nightly-builds.yml`): written, done once a run on main has uploaded a snap.
