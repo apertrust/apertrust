@@ -98,7 +98,7 @@ fn the_help_menu_item_checks_once_and_tells_the_answer() {
         panic!("one alert");
     };
     assert_eq!(request.title, "No update available");
-    assert!(request.message.ends_with("is the newest version."));
+    assert!(request.message.ends_with("is the latest version."));
     assert_eq!(buttons(request), ["OK"]);
 }
 
