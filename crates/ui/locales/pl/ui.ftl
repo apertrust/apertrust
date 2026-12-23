@@ -1959,6 +1959,8 @@ history-styles-applied = Zastosowane style
 # A step noted before the presets' pull-down lost Default settings, which sidecars still
 # hold; new steps no longer use it.
 history-default-settings = Ustawienia domyślne
+scopes-options-clipping-marks = Pokazuj znaczniki przycięcia
+scopes-clipping-marks-tip = Pokazuje pasy na brzegach wykresu tam, gdzie piksele są przycięte.
 history-options-compress = Kompresuj historię
 history-options-truncate = Przytnij historię
 history-compress-tip = Zachowuje ostatni krok każdego narzędzia do wybranego i usuwa resztę. Zdjęcie się nie zmienia, chyba że na Oryginale: wtedy znika cała historia, a zdjęcie zaczyna od nowa od kroków domyślnych.

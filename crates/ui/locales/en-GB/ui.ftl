@@ -2518,6 +2518,9 @@ history-styles-applied = Styles applied
 # A step noted before the presets' pull-down lost Default settings, which sidecars still
 # hold; new steps no longer use it.
 history-default-settings = Default settings
+# The Scopes section's option (⋯): Show Clipping Marks, with its tip.
+scopes-options-clipping-marks = Show Clipping Marks
+scopes-clipping-marks-tip = Shows the bands on the graph’s edges where pixels clip.
 # The History section's options (⋯), as items, each with its tip: Compress History,
 # Truncate History, Create a Style… and Discard History…'s tip.
 history-options-compress = Compress History

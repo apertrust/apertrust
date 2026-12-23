@@ -2571,10 +2571,10 @@ Discard History… is in no context menu. A picker is no menu item: picking at t
 - **The app's items first,** in `EDIT`: Reset at order 100, Copy Settings at 110 and Paste Settings at 120, below a tool's own, which start at 200.
   - Reset, `section-reset`, is where the header has ↺: every processing tool and History and Export, none for Scopes and Collections. It is enabled as ↺ is and runs as ↺ does, the header carrying it out (`tool_panel::header::header`, `tool_panel::header::pressed`), so no key runs it until a tool's reset gets its keys (decision 98).
   - Then, on a processing tool alone, Copy Settings and Paste Settings (`section-copy-settings`, `section-paste-settings`), drawn disabled with "Coming in a later version" until they are built (Phase 3, with Copy and Apply Parts).
-- **The tool's own items** at `Place::Options`, at most four, History's Compress History, Truncate History, Create a Style… and Discard History….
+- **The tool's own items** at `Place::Options`, at most four, History's Compress History, Truncate History, Create a Style… and Discard History…, and Scopes' Show Clipping Marks, a checked item.
 - **The layout's items last** (`menus::layout_items`).
 
-So Exposure's reads Reset, Copy Settings, Paste Settings, a line, Pin Tool, Move Tool Up, Move Tool Down, Move Tool to Tab ▸, Remove Tool; History's Reset, a line, Compress History, Truncate History, Create a Style…, a line, Discard History…, then the layout's.
+So Exposure's reads Reset, Copy Settings, Paste Settings, a line, Pin Tool, Move Tool Up, Move Tool Down, Move Tool to Tab ▸, Remove Tool; History's Reset, a line, Compress History, Truncate History, Create a Style…, a line, Discard History…, then the layout's; Scopes' Show Clipping Marks, then the layout's.
 
 #### Checks
 
@@ -7426,6 +7426,7 @@ Every tool, a processing tool or a utility, has one header, one page and one ⋯
   - and, apart, Discard History… (`discard-history`).
 
   Each says in its tip what it does (`actions::options_tip`). Each is enabled from the photo's history (`history::options`) through the actions' state.
+- **Scopes' ⋯** holds one declared item, in `VIEW`, a registry action: Show Clipping Marks (`scopes-clipping-marks`), checked while the graph draws its clipping marks, which are on at first. It runs whether a photo is open or not, and says in its tip what it does (`actions::options_tip`). It is the setting `scopes.clipping_marks` and nothing of the edit.
 - **Collections' ⋯** holds its own items: Show in Finder and, for photos alone, Open This Folder. They are not yet registry actions. They are given to the header beside its declared items, of which it has none. Collections' header has no tooltip yet, its sentence a design question of its own.
 - **One `Context` for every utility** (`utility::Context`): the mirror, the settings, the words and the frame's command list. History draws its steps from the mirror and sends `GoTo` with the commands, and Scopes its graph from the settings' view and the mirror's reading. Collections draws from the frame's `collections::Collections`, which holds the recents, the key tips and the home folder beside the mirror's folder, since the context holds none of them.
 - **One page drawer** (`tool_panel::page::page`, step 93.4) draws every tool's page from its `ToolDefinition`, through the trait `tool_panel::page::Rows`.
@@ -8714,7 +8715,7 @@ The widgets drawn with egui's painter rather than built from other components. E
 
 `Histogram` (`crates/ui/src/components/histogram.rs`) draws the Scopes section's graphs, one at a time and chosen with buttons over it, not tabs, as darktable's scopes module offers them: the histogram, the waveform, the RGB parade and the vectorscope.
 
-- **What it is given:** the app's `ScopeView` and what the engine measured. The `ScopeView` holds the graph, the scale, the channels shown and whether each clipping overlay is on (out of gamut's too, as `scopes.gamut_clipping`). It is kept in settings and never by the engine. What the engine measured comes as small arrays of counts:
+- **What it is given:** the app's `ScopeView` and what the engine measured. The `ScopeView` holds the graph, the scale, the channels shown, whether each clipping overlay is on (out of gamut's too, as `scopes.gamut_clipping`) and whether the graph draws its clipping marks (`clipping_marks`, on by default). It is kept in settings and never by the engine. What the engine measured comes as small arrays of counts:
   - the histogram: bins evenly spaced from black to white for red, green, blue and luminance;
   - the waveform: for each column of the photo, from its left, counts by level, darkest first, for each channel; the parade draws the same counts;
   - the vectorscope:
@@ -8734,6 +8735,7 @@ The widgets drawn with egui's painter rather than built from other components. E
   - the clipping overlays' toggles in the bottom corners, in every graph, since the overlays they turn on belong to the photo.
 
   They are hidden at rest and show, all of them, while the pointer is over the graph or one of them has focus. Hidden, they keep their place in the focus order and for screen readers, so Tab reaches them and shows them; Space or Enter presses the one in focus. `show_controls` keeps them shown, as the gallery draws the scopes in use.
+- **The ⋯ menu:** one item, Show Clipping Marks (`scopes-clipping-marks`), checked at first: unchecked, the graphs draw no clipping marks, in every graph, and the choice is kept as `scopes.clipping_marks`. The corner toggles, Clipping Warnings (J) and the Viewer's overlays work as before, and the graph's description still gives the clipped shares. Its tip says it shows the bands on the graph's edges where pixels clip.
 - **The overlays on the photo** (`crates/app/src/viewport.rs`, `Clipping`; the shader is `viewport.wgsl`): with each overlay on, the viewport's shader paints every frame pixel it marks in the theme's colour, solid, one mark a pixel. A pixel is classed in this order (`clip_class`):
   - highlights in `clip_highlights` where any of red, green and blue is at or above 1, as darktable's default red and blue scheme;
   - else shadows in `clip_shadows` where all three are at or below 0;
@@ -8756,7 +8758,7 @@ The widgets drawn with egui's painter rather than built from other components. E
   - the graph sunken with a divider frame; a grid of hairlines at quarters over the data, so fills never hide it; the controls on the raised colour so they read over the data;
   - the channels overlaid: they add as light on a dark ground and multiply as ink on a light one, half strength in the histogram. Their colours are alike but for their order, each its own primary at 0.80 in linear light and the others at 0.08, so all three together read neutral both ways and at any strength. Luminance is a line in the text colour over the colours, filled when it is shown alone;
   - the histogram's height: the tallest bin but the two ends fills the graph, so pixels clipped into an end bin do not flatten the rest; the ends are cut at the top. When only the ends hold pixels (a lens cap, or everything clipped), the taller end;
-  - the clipping marks: a 3-point band in the theme's clipping colour along the edge that clips, inside the plot: the histogram's ends, the waveform's foot and top. The edge, not only the colour, tells shadows from highlights;
+  - the clipping marks: a 3-point band in the theme's clipping colour along the edge that clips, inside the plot: the histogram's ends, the waveform's foot and top. The edge, not only the colour, tells shadows from highlights. None is drawn while the view's `clipping_marks` is off, the Scopes' ⋯ item Show Clipping Marks; the overlays on the photo and the graph's description are unchanged;
   - the waveform, the parade and the vectorscope are textures, a texel a cell, refilled in place when their counts change and made anew only when their size does. A waveform's cell is as strong as the logarithm of its count against the largest, so sparse pixels still show.
 - **The vectorscope's cells** are drawn as darktable draws them (`src/libs/scopes/vectorscope.c`, `_vec_process` and `_vec_draw`; decision 2's mirror rule):
   - a cell's strength is darktable's. It is its count times 1/30 of the cells over the frame's pixels, four to a sample, through darktable's HLG curve (its shortcut to display gamma), then to 8 bits. So a photo's spread shows as darktable shows it, and not against its densest cell;
@@ -9210,7 +9212,7 @@ It is versioned (`version = 1`) and, from the first release, migrated as `.apxmp
 - the current workspace by id, `workspace` (decision 96), and Show Hidden Tools, `tools_panel.show_hidden`; the workspaces themselves are files of their own, and the tab last shown in each is `state.toml`'s ([Workspaces](#workspaces));
 - each floating panel's place and width, the same in every workspace (decision 83, with the floating panels);
 - the sections the person opened or closed, the same in every workspace, and the collapsible groups, by tool and group (decision 29);
-- the Scopes section's view (the graph, the scale, the channels shown and the clipping toggles), in a top-level `[scopes]` table, one key per part, each once the person changes it, the same in every workspace;
+- the Scopes section's view (the graph, the scale, the channels shown, the clipping toggles and whether the graph draws its clipping marks, `scopes.clipping_marks`), in a top-level `[scopes]` table, one key per part, each once the person changes it, the same in every workspace;
 - the Viewer's margins (`[viewer]`, [The photo frame](#the-photo-frame)), with no page in Settings;
 - the export settings, `export.*` ([The Export tool](#the-export-tool)), and `export.ask_before_overwrite`;
 - from Phase 3, whether Show all selected photos is on, and the Viewer's layout once the Map exists, so Apertrust opens in the layout it closed in;

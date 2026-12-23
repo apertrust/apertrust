@@ -17,11 +17,12 @@
 //! Scopes, the utility that measures the finished picture.
 
 use crate::about::WorksOn;
-use crate::{Reset, Row, Tab, ToolDefinition, Widget};
+use crate::{Reset, Row, Section, Tab, ToolDefinition, Widget};
 
-use super::UtilityDefinition;
+use super::{UtilityDefinition, option};
 
-/// Scopes, which measures the finished picture.
+/// Scopes, which measures the finished picture, its ⋯ holding Show Clipping Marks, which
+/// shows or hides the bands on the graph's edges where pixels clip.
 pub const SCOPES: UtilityDefinition = UtilityDefinition {
     tool: ToolDefinition {
         id: "scopes",
@@ -38,7 +39,7 @@ pub const SCOPES: UtilityDefinition = UtilityDefinition {
         reset: Reset::None,
         presets: false,
         open_at_first: true,
-        menus: &[],
+        menus: &[option(Section::VIEW, 100, "scopes-clipping-marks")],
         header: &[],
         toolbar: &[],
         cursors: &[],

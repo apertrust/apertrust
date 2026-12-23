@@ -903,6 +903,14 @@ kind = "boolean"
 default = false
 applies = "at-once"
 
+# Whether the scopes' graph draws its clipping marks, the bands on its edges where pixels
+# clip.
+[scopes.clipping_marks]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
 # The display's ICC profile, which the app converts the photo and the interface to on the
 # way to the screen (decision 26): system, the display's own, sRGB until a platform reads
 # one, or the path of an ICC file. Hidden: on no page of Settings yet, changed only in

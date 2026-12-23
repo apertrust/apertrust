@@ -275,10 +275,14 @@ pub struct ScopeView {
     /// The overlay of colours the output profile cannot hold; the section has no toggle for
     /// it, Clipping Warnings and its own action turn it on.
     pub gamut_clipping: bool,
+    /// Whether the graph draws its clipping marks, the bands on its edges where pixels
+    /// clip. The overlays on the photo and the graph's description do not depend on it.
+    pub clipping_marks: bool,
 }
 
 impl Default for ScopeView {
-    /// The histogram, linear, red, green and blue; no overlays.
+    /// The histogram, linear, red, green and blue; no overlays, the graph's clipping marks
+    /// shown.
     fn default() -> Self {
         ScopeView {
             scope: Scope::Histogram,
@@ -287,6 +291,7 @@ impl Default for ScopeView {
             shadow_clipping: false,
             highlight_clipping: false,
             gamut_clipping: false,
+            clipping_marks: true,
         }
     }
 }
@@ -909,9 +914,9 @@ impl<'a> Histogram<'a> {
 
     /// A mark along the edge where shadows clip, and one where highlights do, inside the
     /// plot: the ends of the histogram, the foot and the top of a waveform. The vectorscope
-    /// has neither.
+    /// has neither, and none is drawn where the view's `clipping_marks` is off.
     fn paint_clipping(&self, painter: &Painter, plot: Rect, t: &Theme) {
-        let Some(clipped) = self.clipped else {
+        let Some(clipped) = self.clipped.filter(|_| self.view.clipping_marks) else {
             return;
         };
         let marks = match self.view.scope {

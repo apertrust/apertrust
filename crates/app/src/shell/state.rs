@@ -89,6 +89,7 @@ impl Shell {
                 ),
                 (ActionId::CLIPPING_SHADOWS, self.scopes.shadow_clipping),
                 (ActionId::CLIPPING_GAMUT, self.scopes.gamut_clipping),
+                (ActionId::SCOPES_CLIPPING_MARKS, self.scopes.clipping_marks),
                 (ActionId::TOUCH_MODE, self.mode == Mode::Touch),
             ]),
             view_only: false,
