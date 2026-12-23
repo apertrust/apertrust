@@ -227,12 +227,10 @@ fn open_s_answer_is_told_by_its_names_as_a_drop_of_it_would_be() {
 /// Paths whose names are not UTF-8, as Linux's file systems allow (APFS refuses them,
 /// so none is made on disk): a raw's extension still makes a raw, the path kept as it
 /// is, and anything else is refused, the alert naming it as best it can.
-#[cfg(unix)]
 #[test]
 fn a_name_that_is_not_utf_8_is_told_by_its_extension() {
-    use std::os::unix::ffi::OsStrExt;
-    let path = |bytes: &[u8]| PathBuf::from(std::ffi::OsStr::from_bytes(bytes));
-    let (raw, notes) = (path(b"/a/IMG_\xff.CR3"), path(b"/a/\xff.txt"));
+    let path = |before, after| PathBuf::from(apertrust_base::testing::not_text(before, after));
+    let (raw, notes) = (path("/a/IMG_", ".CR3"), path("/a/", ".txt"));
     let first = raw.clone();
     let others = Vec::new();
     assert_eq!(chosen(&[raw]), Some(Dropped::Raws { first, others }));
@@ -246,7 +244,7 @@ fn a_name_that_is_not_utf_8_is_told_by_its_extension() {
     );
     assert_eq!(crate::file_name(&notes), "\u{fffd}.txt");
     // Not there: nothing to open.
-    assert_eq!(kind(&path(b"/nowhere/\xff")), Kind::Other);
+    assert_eq!(kind(&path("/nowhere/", "")), Kind::Other);
 }
 
 #[test]
@@ -316,7 +314,7 @@ fn the_command_line_s_paths_are_resolved_and_open_as_a_drop_s() {
     std::fs::create_dir(&days).expect("a folder");
     let raw = scratch.0.join("IMG_1.CR3");
     std::fs::write(&raw, b"").expect("a raw");
-    let folder = if cfg!(windows) {
+    let folder = if apertrust_base::fs::CANONICAL_IS_VERBATIM {
         scratch.0.clone()
     } else {
         std::fs::canonicalize(&scratch.0).expect("there")
@@ -333,10 +331,9 @@ fn the_command_line_s_paths_are_resolved_and_open_as_a_drop_s() {
         let opened = given_opens(&[given], kind);
         assert_eq!(opened, Some(Dropped::Raws { first, others }));
     }
-    #[cfg(unix)]
-    {
+    if apertrust_base::testing::links_allowed() {
         let link = days.join("Best.CR3");
-        std::os::unix::fs::symlink(&raw, &link).expect("a link");
+        apertrust_base::testing::symlink(&raw, &link).expect("a link");
         let (first, others) = (folder.join("Days").join("Best.CR3"), Vec::new());
         let opened = given_opens(&[link], kind);
         assert_eq!(opened, Some(Dropped::Raws { first, others }));

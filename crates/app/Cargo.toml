@@ -79,8 +79,9 @@ tempfile = { workspace = true }
 apertrust-ui = { workspace = true, features = ["testing"] }
 # A real session on synthetic raws (`session::testing`), whose events the mirror's tests take in.
 apertrust-engine = { workspace = true, features = ["testing"] }
-# The jobs' control, which gives the jobs mirror's tests real job numbers.
-apertrust-base = { workspace = true, features = ["jobs"] }
+# The jobs' control, which gives the jobs mirror's tests real job numbers, and `testing`:
+# links and names that are not text, made the same way on every platform.
+apertrust-base = { workspace = true, features = ["jobs", "testing"] }
 # Its `testing::Sample` tool, whose rows the renderer's tests draw too.
 apertrust-tools = { workspace = true, features = ["testing"] }
 # `build_eframe`: the tests run the app's own `logic` and `ui` (decision 120).

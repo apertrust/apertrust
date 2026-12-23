@@ -60,6 +60,9 @@ pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
     Some(mount.to_owned())
 }
 
+/// A resolved path is a plain one.
+pub(crate) const CANONICAL_IS_VERBATIM: bool = false;
+
 /// Has `builder` make its folder for its owner alone: mode 0700.
 pub(crate) fn owner_only(builder: &mut DirBuilder) {
     builder.mode(0o700);

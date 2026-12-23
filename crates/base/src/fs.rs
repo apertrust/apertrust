@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! [`file_name`], a file's name or the whole path where it has none, [`home_dir`], the
-//! person's home folder, [`writable`], whether anyone may write a folder, and
-//! [`CASE_INSENSITIVE`], whether the system's volumes fold a name's case, need no feature,
+//! person's home folder, [`writable`], whether anyone may write a folder,
+//! [`CASE_INSENSITIVE`], whether the system's volumes fold a name's case, and
+//! [`CANONICAL_IS_VERBATIM`], whether a resolved path is a verbatim one, need no feature,
 //! nor do what the system's own flags say of a file or a folder
 //! ([`hidden_by_flag`], [`PACKAGE_EXTENSIONS`], [`file_flags`], [`file_attributes`]) and
 //! what it tells of the volume a file is on ([`device`], [`entry_device`],
@@ -94,6 +95,11 @@ pub fn writable(metadata: &std::fs::Metadata) -> bool {
 /// elsewhere. A volume may be the other kind (a case-sensitive APFS volume, a
 /// case-insensitive ext4 folder), which only the volume can say.
 pub const CASE_INSENSITIVE: bool = crate::platform::CASE_INSENSITIVE;
+
+/// Whether a path the system resolves, `std::fs::canonicalize`'s, is a verbatim one,
+/// `\\?\C:\…`, which the file manager and the dialogs show as it is: on Windows. There the
+/// app keeps a path it is given only made absolute, which resolves its `.` and `..` too.
+pub const CANONICAL_IS_VERBATIM: bool = crate::platform::CANONICAL_IS_VERBATIM;
 
 /// `path` as `tempfile` must be given it to reach any length: on Windows absolute, with
 /// `\\?\` before it, since `tempfile` hands its paths to Windows as they are, where a path
