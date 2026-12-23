@@ -251,8 +251,9 @@ impl Prepared {
 const OPERATION: &str = "vignette";
 
 /// darktable `commit_params()`: the parameters as they are, for the kernel's setup,
-/// which follows the start of `process()`. Dithering is not ported, nor the
-/// raised-cosine fall-off darktable's CPU path uses only with it.
+/// which follows the start of `process()`. Dithering's noise is not ported; the kernel's
+/// fall-off is the raised cosine darktable's CPU path takes with dithering on, for every
+/// vignette.
 pub fn prepare(settings: &Settings) -> Result<Prepared, NotPorted> {
     let refuse = |what| {
         Err(NotPorted {
@@ -263,7 +264,7 @@ pub fn prepare(settings: &Settings) -> Result<Prepared, NotPorted> {
     if settings.dithering != Dithering::Off {
         return refuse(
             "dithering, whose noise darktable draws in an order that depends on its thread \
-             count, and with which its fall-off becomes a raised cosine",
+             count",
         );
     }
     let values = [

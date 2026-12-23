@@ -1662,7 +1662,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | primaries | rgb primaries, every setting |
 | hazeremoval | a new instance's mode: A0, the depth and the guided filter as whole-image passes, the quantiles exact by radix select, one run whose first pass alone reads the input, its 40 bytes a pixel of scratch built in a first round of export tiles; in the untiled viewport, its estimate from the full resolution, the transmission downscaled by the viewport's box filter for `main` (decision 15) |
 | grain | |
-| vignette | without dithering |
+| vignette | without dithering's noise; the raised-cosine fall-off for every vignette |
 | sigmoid | every mode: per channel with the primaries and hue preservation, and RGB ratio; its readout `sigmoid_input_histogram`, what its curve reads on the strip's axis, for Sigmoid's strip (decision 19) |
 | filmicrgb | filmic rgb: every colour science (v3 to v7), every norm and curve, and the highlight reconstruction's wavelets in whole-image passes, run whole with everything before them; spline v1 and v2, only in older edits, refused |
 

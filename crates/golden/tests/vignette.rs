@@ -136,10 +136,11 @@ fn singular_manual_ratios_copy_the_image_but_nearby_ratios_shade_it() {
 
 /// darktable `process()` for the pixel at column `x` and row `y` of an image of `width`
 /// × `height` pixels at full resolution (`piece->buf_in`), rendered at `scale` from its
-/// top-left corner, without dithering: its expressions in f32, with f64 where darktable
-/// uses it. Returns the pixel and its weight before darktable clips it to [0, 1], which is
-/// within rounding of 0 where the pixel lies on the inner radius. The ratio is
-/// `prepare`'s, kept off 0 and 2.
+/// top-left corner, with the raised-cosine weight darktable's CPU path takes with
+/// dithering on, and its OpenCL path always, but without the noise: its expressions in
+/// f32, with f64 where darktable uses it. Returns the pixel and its linear weight before
+/// darktable clips it to [0, 1], which is within rounding of 0 where the pixel lies on the
+/// inner radius. The ratio is `prepare`'s, kept off 0 and 2.
 ///
 /// The centre's product `center.x * buf_in->width` is a float times an int, so f32; the
 /// halving and the addition are in f64 but exact, so the centre is the kernel's f32
@@ -186,6 +187,9 @@ fn darktable(
     let mut weight = 0.0;
     if cplen >= dscale {
         weight = ramp.clamp(0.0, 1.0);
+        if weight > 0.0 && weight < 1.0 {
+            weight = 0.5 - (std::f32::consts::PI * weight).cos() / 2.0;
+        }
     }
     if weight <= 0.0 {
         return (rgb, ramp);
@@ -318,6 +322,15 @@ fn close(a: f32, b: f32, tolerance: f32) -> bool {
 /// magnifies (`docs/ports/vignette.md`, Precision).
 const TOLERANCE: f32 = 5e-5;
 
+/// Whether `ramp`, the linear fall-off before the cosine, lies within rounding of where
+/// darktable's gate opens: `cosf(π · ramp)` rounds to exactly 1 up to `π · ramp` = 2⁻¹², so
+/// its weight is 0 there and a clipped pixel is left alone. Clipped, a pixel that close may
+/// be clipped on one side and not on the other, where its value lies outside [0, 1].
+fn near_the_gate(ramp: f32) -> bool {
+    let gate = 2f32.powi(-12) / std::f32::consts::PI;
+    (ramp - gate).abs() < 1e-5
+}
+
 #[test]
 fn the_kernel_follows_darktables_process() {
     let image = Image::gradient(160, 96);
@@ -331,9 +344,7 @@ fn the_kernel_follows_darktables_process() {
         for (i, (input, output)) in image.pixels.iter().zip(&out).enumerate() {
             let at = [i as u32 % image.width, i as u32 / image.width];
             let (want, ramp) = darktable(&p, size, 1.0, at, [input[0], input[1], input[2]]);
-            // Clipped, a pixel whose weight is 0 within rounding may be clipped on one
-            // side and not on the other, where its value lies outside [0, 1].
-            if !p.unbound && ramp.abs() < 1e-5 {
+            if !p.unbound && near_the_gate(ramp) {
                 skipped += 1;
                 continue;
             }
@@ -468,17 +479,121 @@ fn a_rectangle_keeps_its_inner_radius() {
     };
     let out = render(&prepared(&settings), &image);
     let at = |x: u32, y: u32| (y * image.width + x) as usize;
-    // Column 150 is at 0.5 of the half-width from the centre: weight (0.5 - 0.4) / 0.5.
+    // Column 150 is at 0.5 of the half-width from the centre: the ramp (0.5 - 0.4) / 0.5,
+    // its raised cosine 0.5 - cos(0.2 π) / 2.
+    let weight = 0.5 - (0.2 * std::f32::consts::PI).cos() / 2.0;
     for y in [30, 50, 70] {
         let (input, output) = (image.pixels[at(150, y)], out[at(150, y)]);
         assert!(
-            close(output[0], input[0] * 0.8, 1e-5),
+            close(output[0], input[0] * (1.0 - weight), 1e-5),
             "{input:?} {output:?}"
         );
     }
     // Inside the rectangle, nothing changes.
     let (input, output) = (image.pixels[at(110, 55)], out[at(110, 55)]);
     assert_eq!(output, input);
+}
+
+#[test]
+fn the_fall_off_is_smooth_at_both_ends_and_monotonic_between() {
+    // A white image, 2000 × 200, with the automatic ratio, an ellipse centred on the
+    // middle, brightness -1 and no saturation: each pixel is 1 - w, its weight. Along the
+    // middle row, column X lies (X - 1000) / 1000 from the centre, so the fall-off from
+    // 0.2 over 0.6 spans columns 1200 to 1800, 600 pixels.
+    let (width, height, row) = (2000, 200, 100);
+    let image = Image {
+        width,
+        height,
+        pixels: vec![[1.0, 1.0, 1.0, 1.0]; (width * height) as usize],
+    };
+    let settings = Settings {
+        scale: 20.0,
+        falloff_scale: 60.0,
+        brightness: -1.0,
+        saturation: 0.0,
+        center: [0.0, 0.0],
+        autoratio: true,
+        whratio: 1.0,
+        shape: 1.0,
+        dithering: Dithering::Off,
+        unbound: true,
+    };
+    let mut p = prepared(&settings);
+    p.gradient = [
+        Parameter::Scale,
+        Parameter::FalloffScale,
+        Parameter::Brightness,
+        Parameter::Saturation,
+    ];
+    let at = |x: u32| (row * width + x) as usize;
+    let out = render(&p, &image);
+    let weight: Vec<f32> = (0..width).map(|x| 1.0 - out[at(x)][0]).collect();
+    let (start, end) = (1200, 1800);
+
+    // 0 up to the fall-off, 1 beyond it and never falling between, but for the f32
+    // rounding of the cosine, whose last bit at π varies between GPUs.
+    assert!(
+        weight[1000..start].iter().all(|&w| w == 0.0),
+        "inside the inner radius"
+    );
+    assert!(
+        weight[end + 1..].iter().all(|&w| (w - 1.0).abs() <= 1e-6),
+        "beyond the fall-off"
+    );
+    for x in 1000..width as usize - 1 {
+        assert!(
+            weight[x + 1] >= weight[x] - 1e-6,
+            "the weight falls from column {x} to the next: {} to {}",
+            weight[x],
+            weight[x + 1]
+        );
+    }
+
+    // The slope: a step of a pixel in the middle of the fall-off rises by the raised
+    // cosine's π/2 over 600 pixels; at either end by a few thousandths of that, where a
+    // linear ramp rises by its 1/600 everywhere.
+    let rise = |x: usize| weight[x + 1] - weight[x];
+    let peak = (start..end).map(rise).fold(0.0f32, f32::max);
+    let expected = std::f32::consts::FRAC_PI_2 / 600.0;
+    assert!(
+        (peak - expected).abs() <= 0.02 * expected,
+        "the steepest step {peak}, the raised cosine's {expected}"
+    );
+    for x in [start, end - 1] {
+        assert!(
+            rise(x) <= 0.01 * peak,
+            "column {x} rises by {}, the steepest step {peak}",
+            rise(x)
+        );
+    }
+
+    // The derivative entry points see the same: forward mode's derivative of the pixel
+    // with respect to the inner radius, d(1 - w)/d scale, is w's slope over 60, 0 at
+    // either end and π/120 in the middle.
+    let Gpu {
+        context: gpu,
+        forward,
+        ..
+    } = gpu();
+    let input = image.upload(gpu);
+    let derivative = GpuImage::new(gpu, width, height);
+    let direction = vec![[1.0, 0.0, 0.0, 0.0]; image.pixels.len()];
+    let direction = GpuImage::upload(gpu, width, height, &direction).unwrap();
+    forward.dispatch_derivative(gpu, &input, &direction, &derivative, &p.params(), &[]);
+    let slope = derivative.download(gpu).unwrap();
+    let middle = slope[at(1500)][0];
+    let expected = std::f32::consts::PI / 120.0;
+    assert!(
+        (middle - expected).abs() <= 1e-3 * expected,
+        "in the middle {middle}, the raised cosine's {expected}"
+    );
+    for x in [start + 1, end - 1] {
+        let edge = slope[at(x as u32)][0];
+        assert!(
+            edge.abs() <= 0.01 * middle,
+            "column {x}'s derivative {edge}, the middle's {middle}"
+        );
+    }
 }
 
 /// The derivatives of a loss weighting the channels unequally, `Σ (0.25 r + 0.5 g + b)`
@@ -704,7 +819,7 @@ fn the_viewport_places_the_vignette_as_darktables_roi_scale_does() {
                 let at = [i as u32 % viewport.0, i as u32 / viewport.0];
                 let rgb = [colour[0], colour[1], colour[2]];
                 let (want, ramp) = darktable(&p, [width, height], scale, at, rgb);
-                if !p.unbound && ramp.abs() < 1e-5 {
+                if !p.unbound && near_the_gate(ramp) {
                     continue;
                 }
                 assert!(

@@ -84,7 +84,7 @@ use sigmoid::{sigmoid_gradient, sigmoid_inputs, sigmoid_prepare};
 use soften::{SOFTEN_GRADIENT, soften_settings};
 use toneequal::{TONEEQUAL_GRADIENT, toneequal_perturbed, toneequal_settings};
 use tones::{tones_perturbed, tones_shifts};
-use vignette::{vignette_gradient, vignette_inputs, vignette_prepare, vignette_settings};
+use vignette::{vignette_case_settings, vignette_gradient, vignette_inputs, vignette_prepare};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct KernelInputs {
@@ -221,7 +221,7 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
             }
         }
         "vignette" => {
-            let settings = vignette_settings(case.xmp)?;
+            let settings = vignette_case_settings(case)?;
             ensure!(
                 settings.dithering == apertrust_operations::vignette::Dithering::Off,
                 "{}: the operation does not port dithering",

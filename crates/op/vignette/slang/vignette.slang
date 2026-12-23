@@ -20,8 +20,9 @@
 // units. The geometry darktable derives from them before its loop is computed here, so
 // that the derivatives reach the parameters themselves. A pixel's weight depends on its
 // position in the whole image at the pipe's scale, the pass header's origin plus the
-// invocation, so a tile or the viewport computes what the whole image would. Without
-// dithering, which is not ported, darktable's CPU path keeps the weight linear.
+// invocation, so a tile or the viewport computes what the whole image would. The weight
+// is darktable's raised cosine for every vignette, as its OpenCL path computes it, and its
+// CPU path with dithering on; dithering's noise is not ported.
 
 import color;
 import pass;
@@ -155,20 +156,46 @@ Geometry geometry(Vignette v, no_diff Frame f)
     return g;
 }
 
-// The pixel's weight in the vignette (darktable process()): 0 inside the inner radius,
-// rising linearly to 1 across the fall-off. darktable's length from the centre,
-// (pv.x^exp1 + pv.y^exp1)^exp2, is written m · (1 + (n/m)^exp1)^exp2, with m the larger
-// of pv.x and pv.y and n the smaller: the same length, since exp1 · exp2 = 1, whose base
-// lies between 1 and 2, so it neither underflows for small shapes nor overflows far
-// outside a narrow ratio, as darktable's does.
+// The linear ramp across the fall-off (darktable process()): 0 at the inner radius, 1
+// where the fall-off ends, before darktable clamps it. darktable's length from the
+// centre, (pv.x^exp1 + pv.y^exp1)^exp2, is written m · (1 + (n/m)^exp1)^exp2, with m the
+// larger of pv.x and pv.y and n the smaller: the same length, since exp1 · exp2 = 1,
+// whose base lies between 1 and 2, so it neither underflows for small shapes nor
+// overflows far outside a narrow ratio, as darktable's does.
 [Differentiable]
-float weight(no_diff float2 position, Geometry g)
+float ramp(no_diff float2 position, Geometry g)
 {
     float2 pv = abs(position * g.scale - g.center);
     float m = max(pv.x, pv.y);
     float n = min(pv.x, pv.y);
     float length = m * pow0(1.0 + pow0(n / max(m, 1e-30), g.exponent), g.root);
-    return clamp((length - g.inner) / g.falloff, 0.0, 1.0);
+    return (length - g.inner) / g.falloff;
+}
+
+// The pixel's weight in the vignette: 0 inside the inner radius, rising to 1 across the
+// fall-off as the raised cosine of the clamped ramp, 0.5 - cos(π w) / 2, as darktable's
+// OpenCL kernel writes it: smooth at both ends, its slope 0 where the fall-off starts
+// and ends. darktable's CPU path takes the cosine only with dithering on and is linear
+// without (docs/ports/vignette.md, Deliberate differences).
+[Differentiable]
+float weight(no_diff float2 position, Geometry g)
+{
+    float w = clamp(ramp(position, g), 0.0, 1.0);
+    return 0.5 - cos(PI * w) / 2.0;
+}
+
+// darktable's cosf(x) rounds to exactly 1, and so the weight to 0, up to x = 2^-12,
+// where 1 - x²/2 reaches half an ulp below 1.
+static const float COSINE_ROUNDS_TO_ONE = 0.000244140625;
+
+// darktable's gate, weight > 0: whether the pixel is vignetted, and so clipped unless
+// unbound. Its weight is 0 inside the inner radius and wherever cosf(π w) rounds to 1,
+// just past it. The gate takes that point from the ramp rather than from the GPU's cos,
+// whose last bit there differs between GPUs and fast-math compilers: on the M4 it leaves
+// pixels darktable clips unclipped (docs/ports/vignette.md, Precision).
+bool is_vignetted(float2 position, Geometry g)
+{
+    return PI * ramp(position, g) > COSINE_ROUNDS_TO_ONE;
 }
 
 // The vignetted pixel's colour (darktable process()): the brightness scales the pixel
@@ -191,9 +218,9 @@ float3 shade(no_diff float3 rgb, float w, float brightness, float saturation, no
     return col;
 }
 
-// The per-pixel function. `vignetted` is whether the weight is above 0, found before
-// the differentiable part, so the derivative passes get darktable's gate as an argument
-// rather than recomputing it: inside the inner radius the pixel is copied, unclipped.
+// The per-pixel function. `vignetted` is darktable's gate, whether the weight is above
+// 0, found before the differentiable part, so the derivative passes get it as an
+// argument rather than recomputing it: inside it the pixel is copied, unclipped.
 [Differentiable]
 float3 vignette(no_diff float3 rgb, no_diff float2 position, no_diff bool vignetted, Geometry g, float brightness, float saturation, no_diff bool unbound)
 {
@@ -227,7 +254,7 @@ void main(uint3 id: SV_DispatchThreadID)
     Frame f = frame_of(params);
     Geometry g = geometry(v, f);
     float2 position = position_of(id);
-    bool vignetted = params.vignette.bypass == 0 && weight(position, g) > 0.0;
+    bool vignetted = params.vignette.bypass == 0 && is_vignetted(position, g);
     float4 pixel = input[i];
     float3 rgb = pixel.rgb;
     for (uint k = 0; k < params.pass.repeat; k++)
@@ -271,7 +298,7 @@ void vignette_backward(uint3 id: SV_DispatchThreadID)
     Vignette v = vignette_of(p);
     Frame f = frame_of(params);
     float2 position = position_of(id);
-    bool vignetted = p.bypass == 0 && weight(position, geometry(v, f)) > 0.0;
+    bool vignetted = p.bypass == 0 && is_vignetted(position, geometry(v, f));
     var d = diffPair(v);
     bwd_diff(vignette_from_settings)(input[i].rgb, position, vignetted, d, f, derivative_in[i].rgb);
     derivative_out[i] = float4(
@@ -308,7 +335,7 @@ void vignette_forward_diff(uint3 id: SV_DispatchThreadID)
     Vignette v = vignette_of(p);
     Frame f = frame_of(params);
     float2 position = position_of(id);
-    bool vignetted = p.bypass == 0 && weight(position, geometry(v, f)) > 0.0;
+    bool vignetted = p.bypass == 0 && is_vignetted(position, geometry(v, f));
     float4 direction_in = derivative_in[i];
     Vignette.Differential direction;
     direction.scale = 0.0;

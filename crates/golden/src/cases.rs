@@ -639,11 +639,14 @@ pub const CASES: &[Case] = &[
         reference: Reference::Release,
     },
     Case {
-        // Test 0045-vignetting with dithering off, its only edit: a fixed ratio of 1.172,
-        // shape 1.49, the centre at (-0.116, 0.13), brightness -0.968, saturation -0.82,
-        // unbound. darktable's 8-bit dithering draws its noise in an order that depends
-        // on its thread count, and the noise alone fails the max tolerance; dithering is
-        // not ported (docs/ports/vignette.md, Dithering). No later module to disable.
+        // Test 0045-vignetting with 16-bit dithering, its only edit: a fixed ratio of
+        // 1.172, shape 1.49, the centre at (-0.116, 0.13), brightness -0.968, saturation
+        // -0.82, unbound. With dithering on, darktable's CPU path takes the raised-cosine
+        // fall-off the kernel always takes. darktable's 8-bit noise, drawn in an order
+        // that depends on its thread count, alone fails the max tolerance; the 16-bit
+        // noise is 256 times weaker, and the operation, which does not port the noise,
+        // renders every vignette case without it (docs/ports/vignette.md, Dithering). No
+        // later module to disable.
         name: "vignette",
         operation: "vignette",
         image: "mire1.cr2",
@@ -655,7 +658,7 @@ pub const CASES: &[Case] = &[
         reference: Reference::Release,
     },
     // The other modes, each test 0045's sidecar with the vignette entry's params edited,
-    // dithering off. No band edge or centre falls exactly on a pixel of the test image
+    // dithering at 16 bits. No band edge or centre falls exactly on a pixel of the test image
     // or the synthetic sweep, no ratio is 1 and no brightness 0, the kinks a finite
     // difference would straddle (docs/ports/vignette.md, Test plan).
     Case {
