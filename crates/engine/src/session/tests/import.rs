@@ -484,7 +484,8 @@ fn a_new_listing_cancels_its_thumbnails_and_one_asked_twice_is_read_once() {
 }
 
 /// The volumes mounted come as one event with no number, from a job with no progress, so
-/// no job event shows it; the boot volume among them on a Mac, each with its space.
+/// no job event shows it, each with its space; the volume the system starts from is never
+/// among them, its folders being Import's Pictures and Home.
 #[test]
 fn the_volumes_come_unnumbered_from_a_job_with_no_progress() {
     let gpu = gpu();
@@ -505,12 +506,12 @@ fn the_volumes_come_unnumbered_from_a_job_with_no_progress() {
             .iter()
             .all(|volume| volume.available <= volume.total)
     );
-    if cfg!(target_os = "macos") {
-        let root = volumes
-            .iter()
-            .any(|volume| volume.mount_point == Path::new("/"));
-        assert!(root, "{volumes:?}");
-    }
+    let boot = apertrust_library::volumes::System::THIS.boot();
+    let listed = |volume: &&library::Volume| {
+        // A Windows drive's letter is either case.
+        (volume.mount_point.as_os_str()).eq_ignore_ascii_case(boot.as_os_str())
+    };
+    assert!(!volumes.iter().any(listed), "{boot:?} in {volumes:?}");
 }
 
 /// Lists `folder`'s subfolders for the Import tool's Folders tree.
