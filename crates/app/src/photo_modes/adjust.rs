@@ -48,6 +48,7 @@ use apertrust_engine::session::photo_modes::{
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
+use apertrust_ui::Icon;
 use apertrust_ui::components::keep_keys;
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{self, Grip, Overlay, Weight};
@@ -125,6 +126,22 @@ pub struct Adjusting<'a> {
     pub marks: &'a [Mark],
     /// A held: the pan takes the pointer.
     pub panning: bool,
+    /// Where a drag rotates the photo, the pointer's icon; none for a mode whose drag does
+    /// not.
+    pub rotates: Option<Rotates<'a>>,
+}
+
+/// What the pointer over the photo is where a drag of the photo mode rotates it, Freehand
+/// rotation's (`docs/cursors.md`, Photo modes): the icon of its cursor, drawn as the
+/// pointer itself (`Pointer::Cursor`), and where no image carries it, as the overlay's
+/// badge by the pointer. A drag turns the photo about its pivot, so the pointer's hotspot
+/// is the icon's centre and not where the drag started.
+#[derive(Clone, Copy)]
+pub struct Rotates<'a> {
+    pub icon: Icon,
+    /// The overlay the badge is drawn on, over `area`, the part of the photo on screen.
+    pub overlay: &'a Overlay<'a>,
+    pub area: Rect,
 }
 
 /// A press on the area, between its press and its release.
@@ -315,7 +332,16 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         None if over => {
             pointer::request(ctx, Pointer::Move);
         }
-        Some(_) | None => {}
+        // The icon where a drag rotates: over the photo, and while a press that may rotate
+        // is held, moved or not.
+        Some(p) if !p.secondary => rotating(ctx, on, pos, touch),
+        None => rotating(
+            ctx,
+            on,
+            hovered.filter(|pos| on.photo.contains(*pos)),
+            touch,
+        ),
+        Some(_) => {}
     }
     ctx.data_mut(|d| match press {
         Some(p) => {
@@ -324,6 +350,20 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         None => d.remove::<Press>(key),
     });
     sent
+}
+
+/// The pointer where a drag rotates the photo, at `pos` if there is one: the icon of its
+/// cursor ([`Rotates`]), with the overlay's badge where the pointer's image does not carry
+/// it; in Touch mode, `touch`, nothing, a finger having no pointer to carry it.
+fn rotating(ctx: &egui::Context, on: &Adjusting<'_>, pos: Option<Pos2>, touch: bool) {
+    let (Some(rotates), Some(pos), false) = (on.rotates, pos, touch) else {
+        return;
+    };
+    let shown = pointer::request(ctx, Pointer::Cursor(rotates.icon));
+    if !shown.badge_in_pointer {
+        let size = pointer::env(ctx).fallback_badge(ctx.pixels_per_point());
+        (rotates.overlay).badge(rotates.icon, pos, rotates.area, size, size);
+    }
 }
 
 /// Whether a drag under way has gone past the click's 6 points, its steps sent.

@@ -630,7 +630,8 @@ impl Icon {
         self.file().size
     }
 
-    fn source(self) -> &'static str {
+    /// The icon's SVG file's text, in Lucide's 24-unit box, its colour `currentColor`.
+    pub(crate) fn source(self) -> &'static str {
         self.file().source
     }
 

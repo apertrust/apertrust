@@ -22,6 +22,17 @@ use super::{
 };
 use crate::Icon;
 
+/// The icons of the six Geometry cursors: Freehand rotation's, Straighten's, whose cursor
+/// cannot be chosen yet, and the four turns'.
+const GEOMETRY: [Icon; 6] = [
+    Icon::FreehandRotation,
+    Icon::Straighten,
+    Icon::RotateLeft,
+    Icon::RotateRight,
+    Icon::FlipHorizontal,
+    Icon::FlipVertical,
+];
+
 /// Runs one frame of `ctx` in which `body` runs, and returns what it returned.
 fn frame<T>(ctx: &Context, body: impl FnOnce(&Context) -> T) -> T {
     let (mut body, mut out) = (Some(body), None);
@@ -80,6 +91,8 @@ fn every_pointer_names_its_system_shape() {
             Pointer::Precise { badge: Some(badge) },
             CursorIcon::Crosshair,
         ),
+        (Pointer::Cursor(Icon::RotateLeft), CursorIcon::Default),
+        (Pointer::Cursor(Icon::FreehandRotation), CursorIcon::Default),
     ];
     for (pointer, icon) in cases {
         assert_eq!(pointer.fallback(), icon, "{pointer:?}");
@@ -159,6 +172,51 @@ fn the_badge_is_in_the_pointer_exactly_where_its_art_is_made() {
         ] {
             let shown = frame(&ctx, |ctx| request(ctx, pointer));
             assert!(!shown.badge_in_pointer, "{pointer:?} {env:?}");
+        }
+    }
+}
+
+/// A Geometry cursor's icon pointer is the whole pointer, so it is in the pointer exactly
+/// where its art is made: wherever the resolver draws, the Mac included, never with no
+/// platform, nor where art is off or its box is over the cap, the Mac's 2x one included;
+/// and in every other case the system's arrow and the overlay's badge stand for it.
+#[test]
+fn an_icon_pointer_is_in_the_pointer_exactly_where_its_art_is_made() {
+    let over_the_cap = PointerEnv {
+        size: 600.0,
+        ..PointerEnv::new(Platform::Wayland, 1.0, true)
+    };
+    // 300 points: 300 pixels at 1x, and 600 at 2x, which is over the cap.
+    let mac_over_the_cap = PointerEnv {
+        size: 300.0,
+        ..PointerEnv::new(Platform::Mac, 2.0, true)
+    };
+    let cases = [
+        (PointerEnv::new(Platform::Windows, 1.5, true), true),
+        (PointerEnv::new(Platform::Wayland, 1.25, true), true),
+        (PointerEnv::new(Platform::X11, 2.0, true), true),
+        (PointerEnv::new(Platform::Mac, 2.0, true), true),
+        (PointerEnv::new(Platform::Mac, 1.0, false), false),
+        (mac_over_the_cap, false),
+        (PointerEnv::new(Platform::None, 1.0, true), false),
+        (PointerEnv::new(Platform::Windows, 1.0, false), false),
+        (PointerEnv::new(Platform::Wayland, 1.0, false), false),
+        (over_the_cap, false),
+    ];
+    for (env, drawn) in cases {
+        for icon in GEOMETRY {
+            let ctx = Context::default();
+            set_env(&ctx, env.clone());
+            let pointer = Pointer::Cursor(icon);
+            let shown = frame(&ctx, |ctx| request(ctx, pointer));
+            assert_eq!(shown.badge_in_pointer, drawn, "{icon:?} {env:?}");
+            let resolved = frame(&ctx, |ctx| {
+                request(ctx, pointer);
+                finish(ctx)
+            });
+            assert_eq!(resolved.pointer, Some(pointer), "{icon:?} {env:?}");
+            assert_eq!(resolved.icon, Some(CursorIcon::Default), "{icon:?} {env:?}");
+            assert_eq!(resolved.image.is_some(), drawn, "{icon:?} {env:?}");
         }
     }
 }

@@ -21,7 +21,8 @@ It is product scope darktable does not cover ([0002](0002-rewrite-darktable-firs
 - the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`;
 - the panning hands on Windows, the first art;
 - the system pointer's read;
-- the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer.
+- the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer;
+- the Geometry cursors' icons as their pointers, drawn the same way.
 
 The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
 
@@ -35,6 +36,7 @@ The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1
 | `Resize(Resize)`: a column, a row, vertical, each edge and corner | Its `Resize*` | The API, 130.2 |
 | `Hand { closed }` | `Grab`, `Grabbing` | The API, 130.2; art on Windows |
 | `Precise { badge: Option<Badge> }` | `Crosshair` | The API, 130.2; art with 130.3 |
+| `Cursor(Icon)`, a Geometry cursor's own icon as the whole pointer | `Default` | Orientation's turns and Freehand rotation |
 | `Cell` | `Cell` | Rotate and Perspective's structure lines |
 | `Badged(Badge)`, the arrow with a badge | By its badge: `Default` for apply, `Copy` for copy, `NotAllowed` for cannot | Copy and apply (Phase 3) |
 | `Brush`, `Pen`, `Target` | `Crosshair` | Masks and retouch (Phase 4) |
@@ -54,6 +56,7 @@ The 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1
 - **One set of shapes in two layers,** an outline and a fill, painted in the palette read from the system's own arrow (its fill, its outline, and on Windows whether it has a shadow). Else the platform's default applies: a black fill and a white outline on macOS and Linux, a white fill and a black outline on Windows. A file for one platform (`hand-open.windows.svg`) only where a palette is not enough.
 - **The precise crosshair** is drawn in code, whole-pixel rectangles, with invariants held at every size. Its hotspot pixel and the ring round it are empty. Its arms are an odd number of pixels wide and centred. So the pixel being picked is never covered.
 - **The other bases** are SVG files in `crates/ui/assets/pointers/` on a 24-unit grid, as Lucide's icons, each naming its source and licence ([0064](0064-licences-gplv3-darktables-provenance-and-bundled-fonts.md)), rendered by resvg at the exact pixel size ([0036](0036-the-design-system.md)).
+- **A Geometry cursor's pointer** is its Toolbar icon, drawn as the whole pointer, with no crosshair and no arrow: the icon's own SVG strokes in two layers on the 24-unit box, an edge layer 5.4 wide in the palette's outline under a fill layer 3.0 wide in its fill, round caps and joins, the icon at 0.9 of the box. It is made from the icon's file at run time, so a new icon has its pointer with nothing more to draw. Its hotspot is the box's centre: a press acts on the whole photo, and a drag turns it about the photo's pivot, so no tip of the pointer is where it acts. The box is the system arrow's, the same as the precise pointer's. Where no art is drawn its fallback is the system's arrow, and the overlay's badge shows the icon.
 - **Badges** are the existing icons, stroked twice, in the palette's outline at a halo's width, then in its fill: told apart by glyph, never by hue.
 - **Windows' shadow:** Windows adds none to a custom pointer, so the art draws its own, where Windows' pointer shadow is on.
 
@@ -148,13 +151,14 @@ Measured by hand:
 
 ## Consequences
 
-- **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md):** a picker cursor's pointer over the photo is the precise pointer with the cursor's icon as its badge, the overlay drawing the badge only where no pointer image can be made; `CursorOwner::pointer` lets an owner choose its cursor's pointer, with Copy and apply (Phase 3), and a cursor that cannot act shows its own pointer with the cannot badge once its art exists, else the not-allowed pointer.
+- **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md):** a picker cursor's pointer over the photo is the precise pointer with the cursor's icon as its badge, the overlay drawing the badge only where no pointer image can be made; an Orientation turn's and Freehand rotation's is the cursor's own icon (`Pointer::Cursor`), the overlay drawing it as a badge by the system's arrow where no image can be made; `CursorOwner::pointer` lets an owner choose its cursor's pointer, with Copy and apply (Phase 3), and a cursor that cannot act shows its own pointer with the cannot badge once its art exists, else the not-allowed pointer.
 - **[0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md):** over the photo the precise pointer, its badge the picker's cursor icon; a picker's corner keeps darktable's move pointer in the first pass, a diagonal resize per corner left to the UX pass.
 - **[0036](0036-the-design-system.md):** the design system holds pointer art beside the icons.
 - **The code,** step by step ([roadmap.md](../roadmap.md#pointers)):
   - 130.1: `apertrust_display::pointer`'s reads and the app's environment;
   - 130.2: `apertrust_ui::pointer` with every call site moved to it, the gate, `interface.system_pointers` in the settings schema, About's version line the arrow, and the panning hands on Windows, the first art;
-  - 130.3: the precise pointer with its badge on Windows and Linux, and the Mac's route.
+  - 130.3: the precise pointer with its badge on Windows and Linux, and the Mac's route;
+  - a Geometry cursor's icon as its pointer, on the same routes.
 
   Later pointers land with their features:
   - the section header's drag asks for `Hand { closed: true }`;
