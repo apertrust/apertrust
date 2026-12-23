@@ -14,10 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Fake macOS app bundles and their update packages, for the installer's tests and the
-//! app's (decision 149): a folder `X.app/Contents` with its `Info.plist`, its
-//! `Resources/package-kind` and an executable whose text says which build it is, and
-//! packages made with `tar`.
+//! Fake macOS app bundles, for the installer's tests and the app's (decision 149): a folder
+//! `X.app/Contents` with its `Info.plist`, its `Resources/package-kind` and an executable
+//! whose text says which build it is. The packages made of them with `tar` are the Unix
+//! platforms' tests' own (`platform/unix/tests.rs`).
 
 use std::fs;
 use std::path::Path;
@@ -26,10 +26,6 @@ use crate::update::install::Bundle;
 
 /// Apertrust Nightly's bundle identifier.
 pub(crate) const NIGHTLY: &str = "org.apertrust.Apertrust.Nightly";
-/// Apertrust's.
-#[cfg(unix)]
-pub(crate) const RELEASE: &str = "org.apertrust.Apertrust";
-
 /// A property list as the packages write it, naming `identifier`.
 pub(crate) fn plist(identifier: &str) -> String {
     format!(
@@ -76,29 +72,4 @@ pub(crate) fn running(root: &Path) -> Bundle {
     let path = root.join("Applications/My Apertrust.app");
     fake_app(&path, NIGHTLY, "app", "392");
     Bundle::at(path)
-}
-
-/// The package of `bundle`, a gzipped tarball of `entries` of the folder `source`, where
-/// Update and Restart downloads it.
-#[cfg(unix)]
-pub(crate) fn package(bundle: &Bundle, source: &Path, entries: &[&str]) {
-    fs::create_dir_all(bundle.staging()).unwrap();
-    let made = std::process::Command::new(crate::update::install::TAR)
-        .env("COPYFILE_DISABLE", "1")
-        .arg("-czf")
-        .arg(bundle.package())
-        .arg("-C")
-        .arg(source)
-        .args(entries)
-        .status()
-        .unwrap();
-    assert!(made.success());
-}
-
-/// Apertrust Nightly's build 400 packaged for `bundle`, as a nightly release holds it.
-#[cfg(unix)]
-pub(crate) fn nightly_package(bundle: &Bundle, root: &Path) {
-    let source = root.join("source");
-    fake_app(&source.join("Apertrust Nightly.app"), NIGHTLY, "app", "400");
-    package(bundle, &source, &["Apertrust Nightly.app"]);
 }

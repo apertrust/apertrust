@@ -663,15 +663,15 @@ type AtFrameEnd = Box<dyn FnOnce(&mut App)>;
 /// beside the handles the test keeps on it: the recorded session, the platform's
 /// stand-ins and the dialog host. It reads as the app, whose fields and methods it
 /// lends. It starts with a photo open and live, untouched ([`Bench::open_photo`]).
-pub(super) struct Bench {
+pub(crate) struct Bench {
     pub(super) app: App,
     /// The session's record: what the app sent, and the events the test queues.
-    pub(super) record: Recorded,
+    pub(crate) record: Recorded,
     /// The open dialog's person, the window and the system's opens.
     pub(super) stand: Standing,
-    pub(super) host: FakeHost,
+    pub(crate) host: FakeHost,
     /// Restart now's slot: the relaunch `launch::run` would start, never started here.
-    pub(super) relaunch: restart::Slot,
+    pub(crate) relaunch: restart::Slot,
     /// How many of the commands sent the test has looked at ([`Bench::forget_sent`]).
     seen: usize,
     /// A change to the app made as the next frame ends, once ([`Bench::at_frame_end`]).
@@ -959,7 +959,7 @@ impl Bench {
     }
 
     /// Queues `event`, as the session would send it, for the next frame's drain.
-    pub(super) fn queue(&self, event: Event) {
+    pub(crate) fn queue(&self, event: Event) {
         self.record.queue(event);
     }
 
@@ -1694,7 +1694,7 @@ pub(super) fn keyed(harness: &mut Harness<'_, Dialogged>, id: ActionId) -> actio
 
 /// Runs `id` as its keys would, giving it a key of the test's where it has none, then a
 /// frame.
-pub(super) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
+pub(crate) fn press_action(harness: &mut Harness<'_, Dialogged>, id: ActionId) {
     let shortcut = keyed(harness, id);
     press_in_frame(harness, shortcut.modifiers, shortcut.key);
 }
@@ -1708,7 +1708,7 @@ pub(super) fn commanded(harness: &Harness<'_, Dialogged>, command: &egui::Viewpo
         .any(|v| v.commands.contains(command))
 }
 
-pub(super) fn closing(harness: &Harness<'_, Dialogged>) -> bool {
+pub(crate) fn closing(harness: &Harness<'_, Dialogged>) -> bool {
     commanded(harness, &egui::ViewportCommand::Close)
 }
 
@@ -1738,7 +1738,7 @@ pub(super) fn with_drawn_alerts() -> FakeHost {
 }
 
 /// The person answers the alert up, which goes.
-pub(super) fn answer_alert(host: &FakeHost, answer: dialog_host::Answer) {
+pub(crate) fn answer_alert(host: &FakeHost, answer: dialog_host::Answer) {
     let mut hosted = host.0.borrow_mut();
     hosted.answer = Some(answer);
     hosted.alert = None;

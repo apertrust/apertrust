@@ -51,7 +51,7 @@ const POWERSHELL: &str = r"System32\WindowsPowerShell\v1.0\powershell.exe";
 /// The environment variables the helper's script reads.
 const PID: &str = "APERTRUST_UPDATE_PID";
 const INSTALLER: &str = "APERTRUST_UPDATE_SETUP";
-const INSTALLER_ARGUMENTS: &str = "APERTRUST_UPDATE_SETUP_ARGUMENTS";
+pub(crate) const INSTALLER_ARGUMENTS: &str = "APERTRUST_UPDATE_SETUP_ARGUMENTS";
 const APP: &str = "APERTRUST_UPDATE_APP";
 const ARGUMENTS: &str = "APERTRUST_UPDATE_ARGUMENTS";
 

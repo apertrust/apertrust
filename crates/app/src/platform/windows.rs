@@ -209,4 +209,102 @@ mod tests {
         assert_eq!(taken.paths, drive.paths);
         assert!(taken.paths[0].is_absolute(), "{:?}", taken.paths);
     }
+
+    /// The helper run for real: it waits for the app to end, runs the installer and waits for
+    /// it, deletes the staging folder and only then starts the app, with the restart's command
+    /// line and none of its own variables; the one for a plain Quit runs the installer and
+    /// starts nothing.
+    #[test]
+    fn the_helper_waits_for_the_app_then_runs_the_installer_and_starts_the_app() {
+        use std::ffi::OsString;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        use crate::restart::{self, Relaunch};
+        use crate::update::installer::{INSTALLER_ARGUMENTS, Setup, launchers};
+
+        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        for restarts in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let (started, installed) = (root.path().join("started"), root.path().join("installed"));
+            // The app: a batch file that writes one of the helper's variables, empty where it is
+            // cleared, its command line, and a line where the installer had not ended, then
+            // moves the file into place whole.
+            let app = root.path().join("app.cmd");
+            let said = format!(
+                "@echo [%APERTRUST_UPDATE_PID%] %*> \"{0}.part\"\r\n\
+                 @if not exist \"{1}\" echo early>> \"{0}.part\"\r\n\
+                 @move /y \"{0}.part\" \"{0}\" >nul\r\n",
+                started.display(),
+                installed.display()
+            );
+            std::fs::write(&app, said).unwrap();
+            let setup = Setup::of(app.clone(), root.path());
+            std::fs::create_dir_all(setup.staging()).unwrap();
+            // An installer that takes a moment, then leaves its mark: `cmd`, given that to do in
+            // place of the real installer's arguments.
+            std::fs::copy(system.join(r"System32\cmd.exe"), setup.package()).unwrap();
+            let installs = format!(
+                "/d /c ping -n 2 127.0.0.1 >nul & echo ran> \"{}\"",
+                installed.display()
+            );
+
+            let mut running = Command::new(system.join(r"System32\PING.EXE"))
+                .args(["-n", "3", "127.0.0.1"])
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let helpers = launchers(running.id(), &setup);
+            let mut launcher = if restarts {
+                helpers.opens
+            } else {
+                helpers.finishes
+            };
+            let environment = launcher.environment.as_mut().unwrap();
+            for (name, value) in &mut environment.values {
+                if *name == INSTALLER_ARGUMENTS {
+                    *value = installs.clone().into();
+                }
+            }
+            let arguments: Vec<OsString> = vec![
+                "--user-data-dir".into(),
+                root.path().join("My data").into(),
+                "--reopen-last".into(),
+            ];
+            let line = restart::command_line(&arguments);
+            let relaunch = Relaunch {
+                launcher,
+                arguments,
+            };
+            let mut helper = restart::command(&relaunch).spawn().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(
+                !installed.exists(),
+                "{restarts}: nothing installed while the app runs"
+            );
+            assert!(
+                !started.exists(),
+                "{restarts}: nothing started while the app runs"
+            );
+
+            running.wait().unwrap();
+            assert!(helper.wait().unwrap().success(), "{restarts}");
+            assert!(installed.exists(), "{restarts}: the installer run");
+            assert!(
+                !setup.staging().exists(),
+                "{restarts}: the staging folder deleted"
+            );
+            if restarts {
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while !started.exists() && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                let said = std::fs::read_to_string(&started).unwrap();
+                assert_eq!(said.trim_end(), format!("[] {}", line.to_str().unwrap()));
+            } else {
+                std::thread::sleep(Duration::from_millis(500));
+                assert!(!started.exists(), "nothing started");
+            }
+        }
+    }
 }

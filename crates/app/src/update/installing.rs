@@ -63,7 +63,7 @@ pub struct Installing {
     sent: Option<(u64, Update, Target)>,
     /// The macOS app's install under way on its thread, with the update and the install it
     /// is for.
-    running: Option<(Answer, Update, Target)>,
+    pub(crate) running: Option<(Answer, Update, Target)>,
     /// The end taken, waiting for no modal dialog to be up to be acted on.
     pub(crate) ended: Option<Ended>,
     /// Whether an update is ready, this run's app the old one: another is never installed
@@ -153,20 +153,5 @@ impl Installing {
             }
         }
         self.ended.is_some()
-    }
-
-    /// Waits until the install under way has ended and its thread has asked for its frame,
-    /// so the next frame takes it.
-    #[cfg(all(test, unix))]
-    pub fn wait(&mut self) {
-        if let Some((running, update, target)) = self.running.take() {
-            let (answer, again) = mpsc::channel();
-            if let Ok(result) = running.recv() {
-                let _ = answer.send(result);
-            }
-            // The thread's end, its sender dropped, comes after its ask.
-            let _ = running.recv();
-            self.running = Some((again, update, target));
-        }
     }
 }

@@ -47,7 +47,7 @@ fn newer(way: Way) -> Outcome {
 }
 
 /// The bench on `os` whose check answers `outcome`, counted in `checks`.
-fn checking(
+pub(crate) fn checking(
     os: OperatingSystem,
     outcome: Outcome,
     checks: &Arc<AtomicUsize>,
@@ -64,7 +64,7 @@ fn checking(
 }
 
 /// The check's thread answered and a frame taken the answer.
-fn answered(harness: &mut Harness<'_, Bench>) {
+pub(crate) fn answered(harness: &mut Harness<'_, Bench>) {
     harness.state_mut().update_check.wait();
     harness.run();
 }
@@ -79,11 +79,11 @@ fn choose(harness: &mut Harness<'_, Bench>) {
     answered(harness);
 }
 
-fn told(harness: &Harness<'_, Bench>) -> Vec<apertrust_ui::alert::Request> {
+pub(crate) fn told(harness: &Harness<'_, Bench>) -> Vec<apertrust_ui::alert::Request> {
     harness.state().host.0.borrow().alerts.clone()
 }
 
-fn buttons(request: &apertrust_ui::alert::Request) -> Vec<&str> {
+pub(crate) fn buttons(request: &apertrust_ui::alert::Request) -> Vec<&str> {
     request.buttons.iter().map(|b| b.label.as_str()).collect()
 }
 
@@ -597,7 +597,7 @@ fn the_menu_item_reads_update_available_and_tells_the_waiting_update() {
 }
 
 /// A newer Apertrust Nightly with its macOS package, as the nightly's list names it.
-fn newer_app(way: Way) -> Outcome {
+pub(crate) fn newer_app(way: Way) -> Outcome {
     let update = Update {
         version: "0.0.0+400".into(),
         notes: NOTES.into(),
@@ -697,7 +697,7 @@ fn update_and_restart_downloads_the_package_beside_the_bundle() {
 }
 
 /// Check for Updates… chosen and its alert's first button, Update and Restart, pressed.
-fn update_and_restart(harness: &mut Harness<'_, Bench>) {
+pub(crate) fn update_and_restart(harness: &mut Harness<'_, Bench>) {
     press_action(harness, ActionId::CHECK_FOR_UPDATES);
     answered(harness);
     answer_alert(
@@ -719,7 +719,10 @@ fn download_number(harness: &Harness<'_, Bench>) -> u64 {
 
 /// The session's download job, as it runs the `DownloadUpdate` sent: added, its answer
 /// `result`, ended; and a frame to take them.
-fn downloaded(harness: &mut Harness<'_, Bench>, result: Result<std::path::PathBuf, String>) {
+pub(crate) fn downloaded(
+    harness: &mut Harness<'_, Bench>,
+    result: Result<std::path::PathBuf, String>,
+) {
     use apertrust_engine::jobs::{Queue, State};
     let open = download_number(harness);
     let job = crate::testing::jobs::ids(1)[0];
@@ -732,198 +735,6 @@ fn downloaded(harness: &mut Harness<'_, Bench>, result: Result<std::path::PathBu
     bench.queue(Event::UpdateDownload { open, result });
     bench.queue(crate::testing::jobs::ended(job, State::Finished, None));
     harness.step();
-}
-
-/// The package downloaded is installed off the frame and the app quits through Quit's path,
-/// its restart the helper that deletes the old bundle and opens the new one; a download
-/// that failed, or a package refused, is told and changes nothing.
-#[cfg(unix)]
-#[test]
-fn a_downloaded_package_is_installed_and_the_app_quits_to_open_it() {
-    use crate::testing::update::{build, nightly_package, running};
-    let root = tempfile::tempdir().unwrap();
-    let bundle = running(root.path());
-    nightly_package(&bundle, root.path());
-    let checks = Arc::new(AtomicUsize::new(0));
-    let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
-    let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
-    update_and_restart(&mut harness);
-    downloaded(&mut harness, Ok(bundle.package()));
-    harness.state_mut().update_install.wait();
-    harness.step();
-    assert_eq!(build(bundle.path()), "400", "the new app in place");
-    // The jobs window the download opened closes first, as Quit closes every dialog.
-    let host = harness.state().host.clone();
-    assert!(host.0.borrow().jobs_closing, "the jobs window closing");
-    host.0.borrow_mut().jobs = None;
-    harness.step();
-    assert!(closing(&harness), "the app quits");
-    assert!(harness.state().restart.asked());
-    harness
-        .state_mut()
-        .restart
-        .ended(crate::restart::Open::Nothing, false);
-    let relaunch = harness
-        .state()
-        .relaunch
-        .lock()
-        .unwrap()
-        .take()
-        .expect("the helper");
-    assert_eq!(relaunch.launcher.program, std::path::Path::new("/bin/sh"));
-    let first = &relaunch.launcher.first;
-    assert!(
-        first.contains(&bundle.aside().into_os_string()),
-        "{first:?}"
-    );
-    assert!(
-        first.contains(&bundle.path().as_os_str().to_owned()),
-        "{first:?}"
-    );
-    assert!(
-        first.contains(&std::ffi::OsString::from("/usr/bin/open")),
-        "{first:?}"
-    );
-
-    // A download that failed and a package that is another app's: told, the app staying.
-    for refused in ["download", "package"] {
-        let root = tempfile::tempdir().unwrap();
-        let bundle = running(root.path());
-        let source = root.path().join("source");
-        let release = crate::testing::update::RELEASE;
-        crate::testing::update::fake_app(&source.join("Apertrust.app"), release, "app", "400");
-        crate::testing::update::package(&bundle, &source, &["Apertrust.app"]);
-        let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
-        let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
-        update_and_restart(&mut harness);
-        let result = match refused {
-            "download" => Err("cannot reach github.com".to_owned()),
-            _ => Ok(bundle.package()),
-        };
-        downloaded(&mut harness, result);
-        harness.state_mut().update_install.wait();
-        harness.step();
-        harness.run();
-        assert_eq!(build(bundle.path()), "392", "{refused}: the app as it was");
-        assert!(!closing(&harness), "{refused}: the app stays");
-        assert!(!harness.state().restart.asked(), "{refused}");
-        let asked = told(&harness);
-        let request = asked.last().expect("told");
-        assert_eq!(request.title, "Can’t install the update", "{refused}");
-        let start = format!(
-            "{} 0.0.0+400 couldn’t be installed: ",
-            crate::window::APP_NAME
-        );
-        assert!(request.message.starts_with(&start), "{}", request.message);
-        assert_eq!(buttons(request), ["OK"]);
-    }
-}
-
-/// The quit an install ends in declined, where a job runs: the app runs on from the old
-/// bundle, the Update button and the update's alert gone. A check after it tells the version
-/// installed, with Restart and Later, never Update and Restart again; its Later keeps the
-/// app running. Whatever ends it next still hands `launch::run` a helper: a Quit's deletes
-/// the old bundle and opens nothing; the alert's Restart, which installs nothing over the
-/// bundle it runs from, restarts into the new one.
-#[cfg(unix)]
-#[test]
-fn a_declined_quit_after_an_install_shows_no_update_and_the_next_quit_only_deletes_the_old_app() {
-    use crate::testing::update::{build, nightly_package, running};
-    use apertrust_engine::jobs::{Queue, State};
-    for again in ["Quit", "Restart", "Later"] {
-        let root = tempfile::tempdir().unwrap();
-        let bundle = running(root.path());
-        nightly_package(&bundle, root.path());
-        let checks = Arc::new(AtomicUsize::new(0));
-        let outcome = newer_app(Way::Install(Target::Bundle(bundle.clone())));
-        let mut harness = checking(OperatingSystem::Mac, outcome, &checks);
-        update_and_restart(&mut harness);
-        let export = crate::testing::jobs::ids(2)[1];
-        let added = crate::testing::jobs::added(export, Queue::UserForeground, None);
-        harness.state().queue(added);
-        downloaded(&mut harness, Ok(bundle.package()));
-        harness.state_mut().update_install.wait();
-        harness.step();
-        assert_eq!(build(bundle.path()), "400", "{again}: the new app in place");
-        let host = harness.state().host.clone();
-        host.0.borrow_mut().jobs = None;
-        harness.step();
-        // The quit alert, as the export runs, declined.
-        let asked = told(&harness).len();
-        answer_alert(&host, dialog_host::Answer::Pressed(1));
-        harness.step();
-        harness.run();
-        assert!(asked >= 2, "{again}: the quit alert asked");
-        assert!(!closing(&harness), "{again}: the app stays");
-        assert!(harness.state().update_check.button().is_none(), "{again}");
-        assert!(harness.state().update_check.asked.is_none(), "{again}");
-
-        harness
-            .state()
-            .queue(crate::testing::jobs::ended(export, State::Finished, None));
-        harness.step();
-        match again {
-            "Quit" => press_action(&mut harness, ActionId::QUIT),
-            _ => {
-                press_action(&mut harness, ActionId::CHECK_FOR_UPDATES);
-                answered(&mut harness);
-                let asked = told(&harness);
-                let request = asked.last().expect("told");
-                assert_eq!(request.title, "Update installed", "{again}");
-                let says = format!(
-                    "{} 0.0.0+400 is installed. Restart to use it.",
-                    crate::window::APP_NAME
-                );
-                assert_eq!(request.message, says, "{again}");
-                assert_eq!(buttons(request), ["Restart", "Later"], "{again}");
-                let place = usize::from(again == "Later");
-                answer_alert(&host, dialog_host::Answer::Pressed(place));
-                harness.step();
-                if again == "Later" {
-                    harness.run();
-                    assert!(!closing(&harness), "Later: the app stays");
-                    assert!(harness.state().update_check.button().is_none());
-                    continue;
-                }
-                let sent = harness.state().record.sent();
-                let downloads = sent
-                    .iter()
-                    .filter(|command| matches!(command, Command::DownloadUpdate { .. }))
-                    .count();
-                assert_eq!(downloads, 1, "nothing downloaded again");
-            }
-        }
-        assert!(closing(&harness), "{again}: the app quits");
-        assert_eq!(build(&bundle.aside()), "392", "{again}: the old app aside");
-        harness
-            .state_mut()
-            .restart
-            .ended(crate::restart::Open::Nothing, false);
-        let relaunch = harness.state().relaunch.lock().unwrap().take();
-        let mut relaunch = relaunch.expect("the helper");
-        let helpers = crate::update::helper::launchers(std::process::id(), &bundle);
-        if again == "Quit" {
-            assert_eq!(
-                relaunch.launcher, helpers.finishes,
-                "the helper that opens nothing"
-            );
-            // Run, waiting for a process already ended rather than this one: the old
-            // bundle deleted, the new one kept, nothing to open it with.
-            let mut ended = std::process::Command::new("/usr/bin/true").spawn().unwrap();
-            let pid = ended.id().to_string();
-            ended.wait().unwrap();
-            relaunch.launcher.first[3] = pid.into();
-            let status = crate::restart::command(&relaunch).status().unwrap();
-            assert!(status.success());
-            assert!(!bundle.aside().exists(), "the old app deleted");
-            assert_eq!(build(bundle.path()), "400", "the new app kept");
-        } else {
-            assert_eq!(
-                relaunch.launcher, helpers.opens,
-                "the helper that opens the new app"
-            );
-        }
-    }
 }
 
 /// A newer Apertrust Nightly with its Windows installer, as the nightly's list names it.
