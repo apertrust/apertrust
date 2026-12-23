@@ -88,7 +88,7 @@ pub fn run(args: Args, store: &Store, places: Places) -> Result<()> {
     let listed = list(&source)?;
     let listed_ms = start.elapsed().as_secs_f64() * 1e3;
     let start = Instant::now();
-    let states = check(&listed, &settings, &fingerprints);
+    let (states, unchecked) = check(&listed, &settings, &fingerprints);
     let checked_ms = start.elapsed().as_secs_f64() * 1e3;
     let count = listed.files.len();
     tracing::debug!(target: "perf", "import: listed {count} raws in {listed_ms:.0} ms, checked them in {checked_ms:.0} ms");
@@ -110,9 +110,20 @@ pub fn run(args: Args, store: &Store, places: Places) -> Result<()> {
         bail!("nothing imported");
     }
     let unread = listed.left_out.unreadable.len();
-    let all_read = || match unread {
-        0 => Ok(()),
-        _ => Err(anyhow!("{unread} folders of the source not read")),
+    let all_read = || {
+        let mut missed = Vec::new();
+        if unread > 0 {
+            missed.push(format!("{unread} folders of the source not read"));
+        }
+        if unchecked > 0 {
+            missed.push(format!(
+                "{unchecked} folders not checked for photos imported before"
+            ));
+        }
+        match missed.is_empty() {
+            true => Ok(()),
+            false => Err(anyhow!(missed.join("; "))),
+        }
     };
     if args.dry_run {
         print!("{}", dry_run(&preview, &photos, before, &shown));
@@ -203,25 +214,42 @@ fn list(source: &Path) -> Result<Listed> {
 }
 
 /// Each photo of `listed` told new or imported before, against Folder's and the default
-/// folder's trees.
+/// folder's trees, with how many trees did not answer: each is not checked, and is said on
+/// standard error.
 fn check(
     listed: &Listed,
     settings: &ImportSettings,
     fingerprints: &Arc<Fingerprints>,
-) -> Vec<SourceState> {
+) -> (Vec<SourceState>, usize) {
     let trees = Trees {
         base_folder: settings.base_folder.clone(),
         default_folder: settings.default_folder.clone(),
         places: settings.places.clone(),
     };
     let states = Mutex::new(Vec::new());
+    let unchecked = std::sync::atomic::AtomicUsize::new(0);
     let tell = |event| {
-        if let LibraryEvent::SourceChecked { states: chunk, .. } = event {
+        if let LibraryEvent::SourceChecked {
+            states: chunk,
+            not_answering,
+            done,
+            ..
+        } = event
+        {
             states.lock().unwrap().extend(chunk);
+            if done {
+                unchecked.store(not_answering.len(), std::sync::atomic::Ordering::Relaxed);
+            }
+            for tree in not_answering.iter().filter(|_| done) {
+                eprintln!(
+                    "{}: not answering, not checked for photos imported before",
+                    tree.display()
+                );
+            }
         }
     };
     library::check_source(0, 1, listed, &trees, fingerprints, &tell, &|| false);
-    states.into_inner().unwrap()
+    (states.into_inner().unwrap(), unchecked.into_inner())
 }
 
 /// The preview of `photos`.
@@ -398,6 +426,7 @@ fn cause_words(cause: ImportCause) -> &'static str {
         ImportCause::Pattern => "a folder pattern is not valid",
         ImportCause::Folder => "the destination is no absolute folder",
         ImportCause::OnSource => "the destination is on the source",
+        ImportCause::NotAnswering => "the destination does not answer",
     }
 }
 

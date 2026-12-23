@@ -353,13 +353,15 @@ pub enum LibraryEvent {
     SourceFailed { open: u64, failure: SourceFailure },
     /// Whether each photo of the source was imported before, as the check numbered
     /// `check` within the listing numbered `open` tells it from the trees it walked,
-    /// `folders`: `states`, one for each photo, in the listing's order, at most [`CHUNK`]
-    /// a chunk; `checked` photos of `of` so far; the last says `done`. A client keeps only
-    /// the latest check's.
+    /// `folders`, the trees that did not answer within the bound, as on a share that
+    /// hangs, left out and named in `not_answering`: `states`, one for each photo, in the
+    /// listing's order, at most [`CHUNK`] a chunk; `checked` photos of `of` so far; the
+    /// last says `done`. A client keeps only the latest check's.
     SourceChecked {
         open: u64,
         check: u64,
         folders: Vec<PathBuf>,
+        not_answering: Vec<PathBuf>,
         states: Vec<SourceState>,
         checked: usize,
         of: usize,

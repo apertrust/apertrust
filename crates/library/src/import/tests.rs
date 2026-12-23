@@ -279,6 +279,7 @@ fn checked(
         &listed,
         trees,
         (&fingerprints, chunk),
+        || None,
         &|event| heard.lock().unwrap().push(event),
         cancel,
     );
@@ -425,8 +426,13 @@ fn an_empty_source_is_checked_with_no_walk() {
     crate::import::imported::crash::mark(&tree);
     let sought = crate::import::imported::Sought::new([]);
     let chosen = trees(&destination, &destination);
-    let walked = crate::import::imported::candidates(&chosen, &card, &[], sought, &|| false);
-    assert_eq!(walked, Walked::Found(vec![tree], Vec::new()));
+    let walked =
+        crate::import::imported::candidates(&chosen, &card, &[], sought, || None, &|| false);
+    let chosen = Chosen {
+        walked: vec![tree],
+        not_answering: Vec::new(),
+    };
+    assert_eq!(walked, Walked::Found(chosen, Vec::new()));
     let (events, ended) = checked(&card, &trees(&destination, &destination), CHUNK, &|| false);
     assert_eq!(ended, Ended::Listed);
     assert!(
@@ -539,6 +545,52 @@ fn a_cancel_ends_the_check_while_a_folder_between_the_trees_hangs() {
     assert!(events.is_empty(), "{events:?}");
 }
 
+/// A default folder on no mount known to be local that does not answer, held as on a share
+/// that hangs, is told within the bound, not walked; Folder's tree, which answers, is
+/// walked, the photos imported before into it told.
+#[test]
+fn a_default_folder_that_does_not_answer_is_told_within_the_bound() {
+    use std::time::{Duration, Instant};
+    let at = imported();
+    let share = TempDir::new().unwrap();
+    let default = share.path().join("Apertrust");
+    fs::create_dir_all(&default).unwrap();
+    let held = PathBuf::from(pattern(&default));
+    crate::listing::stall::hold(&held);
+    let (sent, answer) = std::sync::mpsc::channel();
+    {
+        let (card, trees) = (at.card.clone(), trees(&at.destination, &default));
+        std::thread::spawn(move || {
+            let _ = sent.send(checked(&card, &trees, CHUNK, &|| false));
+        });
+    }
+    let started = Instant::now();
+    let came = answer.recv_timeout(Duration::from_secs(10));
+    let took = started.elapsed();
+    crate::listing::stall::release(&held);
+    let (events, ended) = came.expect("the check waited on the default folder");
+    // The bound is 2 s.
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    assert_eq!(ended, Ended::Listed);
+    let [
+        LibraryEvent::SourceChecked {
+            folders,
+            not_answering,
+            done: true,
+            ..
+        },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(folders, &[PathBuf::from(pattern(&at.destination))]);
+    assert_eq!(not_answering, std::slice::from_ref(&held));
+    let before = (states(&events).iter())
+        .filter(|state| matches!(state, SourceState::ImportedBefore { .. }))
+        .count();
+    assert_eq!(before, 3);
+}
+
 /// More photos than a chunk holds are told in several chunks, each saying how many are
 /// checked of how many, the last done; a cancel after the first sends nothing more.
 #[test]
@@ -571,6 +623,7 @@ fn a_check_comes_in_chunks_and_a_cancel_ends_it() {
         &listed,
         &trees,
         (&fingerprints, 4),
+        || None,
         &|event| {
             stop.store(true, Ordering::SeqCst);
             heard.lock().unwrap().push(event);

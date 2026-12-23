@@ -23,8 +23,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use apertrust_base::variables::Places;
 use tempfile::TempDir;
@@ -409,6 +410,44 @@ fn a_file_appearing_fails_its_photo_alone_and_try_again_copies_what_is_left() {
             &PathBuf::from("IMG_0002_01.CR2.apxmp")
         ]
     );
+}
+
+/// A destination on no mount known to be local that does not answer, held as on a share
+/// that hangs, stops the import within the bound before any photo and says so: nothing
+/// written, every photo left to try again.
+#[test]
+fn a_destination_that_does_not_answer_stops_the_import_within_the_bound() {
+    let setup = Setup::new();
+    let files = setup.raws(2);
+    let settings = setup.settings("$(IMPORT.NAME)");
+    let held = setup.apertrust().join("Wedding");
+    crate::listing::stall::hold(&held);
+    let started = Instant::now();
+    let (photos, end, took) = thread::scope(|scope| {
+        let (sent, answer) = mpsc::channel();
+        let (setup, files, settings) = (&setup, &files, &settings);
+        scope.spawn(move || {
+            let _ = sent.send(setup.plain(files, settings));
+        });
+        let came = answer.recv_timeout(Duration::from_secs(10));
+        let took = started.elapsed();
+        crate::listing::stall::release(&held);
+        let (photos, end) = came.expect("the import waited on the destination");
+        (photos, end, took)
+    });
+    // The bound is 2 s.
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    assert!(photos.is_empty(), "{photos:?}");
+    let reason = format!("{} is not answering", setup.apertrust().display());
+    let failure = ImportFailure {
+        cause: ImportCause::NotAnswering,
+        photo: None,
+        reason,
+    };
+    assert_eq!(end.failure, Some(failure));
+    assert_eq!(end.refused, None);
+    assert_eq!((end.copied, end.not_reached, end.left.len()), (0, 2, 2));
+    assert!(!held.exists());
 }
 
 /// The source removed mid-job: the job stops, the copies made stay, no temporary, and what

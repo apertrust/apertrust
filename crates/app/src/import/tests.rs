@@ -982,6 +982,46 @@ fn the_bar_counts_the_listing_the_check_and_what_was_imported_before() {
     harness.get_by_label("2 photos, 1 imported before");
 }
 
+/// A tree the check could not walk, as a default folder on a share that hangs, is named
+/// after the counts once the check is done, never while it runs.
+#[test]
+fn the_bar_names_a_tree_that_does_not_answer_once_checked() {
+    let share = PathBuf::from("/Volumes/NAS/Apertrust");
+    let not_answering = |event| match event {
+        LibraryEvent::SourceChecked {
+            open,
+            check,
+            folders,
+            states,
+            checked,
+            of,
+            done,
+            ..
+        } => LibraryEvent::SourceChecked {
+            open,
+            check,
+            folders,
+            not_answering: vec![share.clone()],
+            states,
+            checked,
+            of,
+            done,
+        },
+        other => other,
+    };
+    let mut harness = bench(Some(card()));
+    let files = vec![file("A.CR3", 1), file("B.CR3", 1)];
+    tell(&mut harness, listed(LISTING, files, true));
+    tell(&mut harness, taken(LISTING, &[None, None]));
+    let first = not_answering(checked(LISTING, 1, vec![SourceState::New], 1, 2));
+    tell(&mut harness, first);
+    harness.get_by_label("Checking against ~/Pictures/Apertrust… 1 of 2");
+    let last = not_answering(checked(LISTING, 1, vec![SourceState::New], 2, 2));
+    tell(&mut harness, last);
+    harness
+        .get_by_label("2 photos · not checked against /Volumes/NAS/Apertrust: it isn’t answering");
+}
+
 #[test]
 fn the_select_buttons_check_new_all_and_none() {
     let mut harness = bench(Some(card()));

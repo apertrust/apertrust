@@ -38,7 +38,8 @@ use serde::{Deserialize, Serialize};
 use crate::index::READERS;
 use crate::ops::{CHUNK, DateTime, Ended, LibraryEvent};
 use crate::thumbnails::{Fingerprints, raw_state};
-use imported::{Candidate, Sought, Walked};
+use crate::volumes::Mount;
+use imported::{Candidate, Chosen, Sought, Walked};
 use source::Listed;
 
 pub mod destination;
@@ -243,8 +244,9 @@ fn shots(listed: &Listed, cancel: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Sour
 /// Checks the source `listed` against `trees` for the listing numbered `listing`, as its
 /// check numbered `check`, telling `observer` each photo's [`SourceState`] in
 /// [`LibraryEvent::SourceChecked`] chunks of at most [`CHUNK`], in the listing's order,
-/// each saying how many are checked of how many and naming the trees walked, the last
-/// saying `done`. The trees ([`imported::trees`]) are walked first for candidates, by name
+/// each saying how many are checked of how many and naming the trees walked and those that
+/// did not answer within the bound, as on a share that hangs, the last saying `done`. The
+/// trees ([`imported::trees`]) are each asked first, then walked for candidates, by name
 /// and size ([`imported::candidates`]); then each photo with any is confirmed by its
 /// fingerprint and theirs, through the session's memo, [`READERS`] at a time. A photo with
 /// none is new and read not at all; a cloud file not on the disk is never fingerprinted.
@@ -265,6 +267,7 @@ pub fn check_source(
         listed,
         trees,
         (fingerprints, CHUNK),
+        crate::volumes::mounts,
         observer,
         cancel,
     )
@@ -319,9 +322,10 @@ pub enum Counted {
     Told,
     /// It was cancelled, and told nothing.
     Cancelled,
-    /// The card could not be read whole, and nothing was told: its `DCIM` not there or
-    /// unreadable, a folder of it that cannot be read, or the card gone as it was read. A
-    /// count worth trying again while the card is in.
+    /// The card could not be read whole, or checked against every tree, and nothing was
+    /// told: its `DCIM` not there or unreadable, a folder of it that cannot be read, the card
+    /// gone as it was read, or a tree not answering, as on a share that hangs. A count worth
+    /// trying again while the card is in.
     CardUnread,
 }
 
@@ -330,7 +334,9 @@ pub enum Counted {
 /// listed whole, as [`list_source`] lists a card, with no capture time read; then checked
 /// against `trees` as [`check_source`] checks a listing, the photos told
 /// [`SourceState::New`] counted. A card whose `DCIM` is not there or cannot be read, pulled
-/// out as it is read, or with a folder that cannot be read, is logged and tells nothing. A
+/// out as it is read, with a folder that cannot be read, or checked against a tree that does
+/// not answer, so that photos imported there would be counted new, is logged and tells
+/// nothing. A
 /// blocking call, made by a job's body; once `cancel` answers true it returns and sends
 /// nothing.
 pub fn count_card(
@@ -360,10 +366,19 @@ pub fn count_card(
         return Counted::CardUnread;
     }
     let new = std::sync::atomic::AtomicUsize::new(0);
+    let skipped = std::sync::atomic::AtomicBool::new(false);
     let count = |event| {
-        if let LibraryEvent::SourceChecked { states, .. } = event {
+        if let LibraryEvent::SourceChecked {
+            states,
+            not_answering,
+            ..
+        } = event
+        {
             let found = states.iter().filter(|state| **state == SourceState::New);
             new.fetch_add(found.count(), std::sync::atomic::Ordering::Relaxed);
+            if !not_answering.is_empty() {
+                skipped.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
         }
     };
     let ended = check_in_chunks(
@@ -371,11 +386,19 @@ pub fn count_card(
         &listed,
         trees,
         (fingerprints, CHUNK),
+        crate::volumes::mounts,
         &count,
         cancel,
     );
     if ended != Ended::Listed || cancel() {
         return Counted::Cancelled;
+    }
+    if skipped.into_inner() {
+        tracing::debug!(
+            "{}: its new photos cannot be counted: a tree is not answering",
+            card.name
+        );
+        return Counted::CardUnread;
     }
     observer(LibraryEvent::CardIn {
         mount_point: card.mount_point.clone(),
@@ -393,15 +416,17 @@ pub fn relative_inside(path: &Path) -> bool {
         && (path.components()).all(|part| matches!(part, std::path::Component::Normal(_)))
 }
 
-/// The trees `listed`'s photos are looked for in ([`imported::trees`]) and, for each photo
-/// by its place in the listing, the candidates the walk found there by name and size
-/// ([`imported::candidates`]); `None` once `cancel` answers true. Never silent where the walk
-/// fails: every photo then has none, so is told new, as a tree that is not there tells it.
+/// The trees `listed`'s photos are looked for in ([`imported::trees`]), as their asks among
+/// `mounts` left them, and, for each photo by its place in the listing, the candidates the
+/// walk found there by name and size ([`imported::candidates`]); `None` once `cancel`
+/// answers true. Never silent where the walk fails: every photo then has none, so is told
+/// new, as a tree that is not there tells it.
 fn candidates_in_trees(
     listed: &Listed,
     trees: &Trees,
+    mounts: fn() -> Option<Vec<Mount>>,
     cancel: &(dyn Fn() -> bool + Sync),
-) -> Option<(Vec<PathBuf>, Vec<Vec<Candidate>>)> {
+) -> Option<(Chosen, Vec<Vec<Candidate>>)> {
     let name = |path: &Path| {
         (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned())
     };
@@ -409,23 +434,25 @@ fn candidates_in_trees(
     let sought = Sought::new(
         (names.iter().zip(&listed.files)).map(|(name, file)| (name.as_str(), file.size)),
     );
-    match imported::candidates(trees, &listed.folder, &listed.folders, sought, cancel) {
-        Walked::Found(folders, found) => Some((folders, found)),
+    let (folder, folders) = (&listed.folder, &listed.folders);
+    match imported::candidates(trees, folder, folders, sought, mounts, cancel) {
+        Walked::Found(chosen, found) => Some((chosen, found)),
         Walked::Cancelled => None,
-        Walked::Failed(folders) => {
-            let walked: Vec<_> = folders.iter().map(|folder| folder.display()).collect();
+        Walked::Failed(chosen) => {
+            let walked: Vec<_> = (chosen.walked.iter()).map(|f| f.display()).collect();
             tracing::warn!("the check against {walked:?} failed: every photo told new");
-            Some((folders, vec![Vec::new(); listed.files.len()]))
+            Some((chosen, vec![Vec::new(); listed.files.len()]))
         }
     }
 }
 
-/// [`check_source`] with chunks of at most `chunk` photos.
+/// [`check_source`] with chunks of at most `chunk` photos, the trees asked among `mounts`.
 fn check_in_chunks(
     (listing, check): (u64, u64),
     listed: &Listed,
     trees: &Trees,
     (fingerprints, chunk): (&Arc<Fingerprints>, usize),
+    mounts: fn() -> Option<Vec<Mount>>,
     observer: &(dyn Fn(LibraryEvent) + Send + Sync),
     cancel: &(dyn Fn() -> bool + Sync),
 ) -> Ended {
@@ -433,7 +460,7 @@ fn check_in_chunks(
         return Ended::Cancelled;
     }
     let of = listed.files.len();
-    let Some((folders, found)) = candidates_in_trees(listed, trees, cancel) else {
+    let Some((chosen, found)) = candidates_in_trees(listed, trees, mounts, cancel) else {
         return Ended::Cancelled;
     };
     let chunk = chunk.max(1);
@@ -449,7 +476,8 @@ fn check_in_chunks(
         observer(LibraryEvent::SourceChecked {
             open: listing,
             check,
-            folders: folders.clone(),
+            folders: chosen.walked.clone(),
+            not_answering: chosen.not_answering.clone(),
             states,
             checked: photos.end,
             of,
