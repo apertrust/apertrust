@@ -662,6 +662,11 @@ pub enum Intent {
     /// are shown as sliders: ⋯ › Show as Sliders, its action made as the app starts
     /// ([`Registry::new`]); view state, never part of the edit (decision 137).
     ShowAs(&'static str),
+    /// ⋯ › Temperature Scale's item for a scale, in White Balance and Colour Calibration: the
+    /// scale chosen, where a temperature sits along its slider's track, kept in settings and
+    /// the same for both tools, view state, never part of the edit; its actions made as the
+    /// app starts ([`Registry::new`]).
+    TemperatureScale(apertrust_tools::TemperatureScale),
     /// View › Workspace's item for the workspace of this id: it shown in the Tools panel,
     /// on the tab last shown in it, and kept in settings ([`workspace`]; decision 96).
     Workspace(&'static str),
@@ -793,6 +798,9 @@ pub struct State {
     /// with such a tab (`registry::show_as_tools`), each one's ⋯ › Show as Sliders checked
     /// ([`Action::checked`]).
     pub shown_as_sliders: u64,
+    /// The Temperature Scale in use, which each scale's ⋯ item in White Balance and Colour
+    /// calibration shows checked ([`Action::checked`]).
+    pub temperature_scale: apertrust_tools::TemperatureScale,
     /// The actions whose own fact, one the frame alone knows, lets them run: Undo where the
     /// history has a step to undo, Close where anything is open. An action whose
     /// availability reads such a fact asks for its own id, with the facts every action
@@ -946,6 +954,9 @@ pub struct State {
     pub guide_type_given: bool,
     /// Whether `--conf` sets `guides.flip` for this run: the flip cannot change then.
     pub guide_flip_given: bool,
+    /// Whether `--conf` sets `edit.temperature_scale` for this run: the scale cannot change
+    /// then, as the settings store refuses the change.
+    pub temperature_scale_given: bool,
     /// Whether a widget had the keys as the last frame ended, a focused control, a field,
     /// an open list or Find Tool…'s search: Escape is then theirs, left in the input for
     /// them, egui having taken the focus from them as the frame began (decision 104).

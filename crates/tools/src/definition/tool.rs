@@ -20,12 +20,12 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, ButtonIcon, Computed, Control, ControlKind, End, Face, Field, Gesture, LineStart,
-    MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
-    ToolCursor, ToolbarItem, View, ViewEnd, WellItem,
+    ActionEnd, ButtonIcon, Computed, Control, ControlKind, Curve, End, Face, Field, Gesture,
+    LineStart, MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef,
+    Space, Tab, ToolCursor, ToolbarItem, View, ViewEnd, WellItem,
 };
 #[cfg(doc)]
-use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
+use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section, TemperatureScale};
 use crate::Owned;
 use crate::values::{ControlValue, Controls};
 
@@ -902,6 +902,15 @@ impl ProcessingDefinition {
             }
         }
         ids
+    }
+
+    /// Whether a slider of the tool is a temperature the person's Temperature Scale places
+    /// along its track ([`Curve::Temperature`]): the tool then has the actions
+    /// [`TemperatureScale::IDS`] for its menus to name, checked as the preference is.
+    pub fn has_temperature_scale(&self) -> bool {
+        self.rows().any(
+            |row| matches!(row, Row::Slider(slider) if matches!(slider.curve, Curve::Temperature)),
+        )
     }
 
     /// The options of the tool's choice setting `id` ([`Row::Setting`]), if it has one.

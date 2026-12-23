@@ -81,7 +81,7 @@ pub fn header_buttons(
         let tip =
             crate::actions::options_tip(id, state).filter(|_| !item.enabled && item.tip.is_none());
         Some(match tip {
-            Some(tip) => item.tip(tr.text(tip)),
+            Some(tip) => item.tip(crate::menus::tip_words(tip, &tr)),
             None => item,
         })
     };

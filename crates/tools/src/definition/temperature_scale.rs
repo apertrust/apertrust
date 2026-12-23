@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Temperature Scale (`docs/tools/white-balance.md`, Design choices): where a
+//! The Temperature Scale (`docs/tools/white-balance.md`, Deviations from darktable): where a
 //! temperature in kelvin sits along its slider's track, a preference of the person's and no
 //! part of the edit. darktable's track is even in kelvin, which presses everyday light into
 //! its left edge; the other two spread it. The range, the values stored and the keys' steps
@@ -26,6 +26,10 @@
 
 use apertrust_base::settings::Choice;
 use serde::{Deserialize, Serialize};
+
+#[cfg(doc)]
+use super::Curve;
+use super::{MenuEntry, MenuItem, Place, Section};
 
 /// darktable's range of a temperature (`scale_k`), 1901 to 25000 K, which the scales are
 /// written over.
@@ -66,6 +70,22 @@ impl TemperatureScale {
 
     /// Their ids, as the menu's actions and the setting name them.
     pub const IDS: [&'static str; 3] = ["two_part", "logarithmic", "even"];
+
+    /// The message of the menu item's title, Temperature Scale ▸ (`crates/ui/locales`).
+    pub const MENU_TITLE: &'static str = "menu-temperature-scale";
+
+    /// ⋯'s Temperature Scale ▸, which a tool with a temperature slider
+    /// ([`Curve::Temperature`]) declares in its menus: the three scales, the one in use
+    /// checked, after Reset and the settings' copy and paste, where Show as Sliders stands.
+    pub const MENU: MenuItem = MenuItem {
+        place: Place::Options,
+        section: Section::EDIT,
+        order: 200,
+        entry: MenuEntry::Submenu {
+            title: Self::MENU_TITLE,
+            actions: &Self::IDS,
+        },
+    };
 
     /// The place of `kelvin` over the whole range, 0 at 1901 K and 1 at 25000 K, unclamped
     /// beyond it: the scale itself.

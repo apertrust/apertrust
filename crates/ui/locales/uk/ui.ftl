@@ -142,6 +142,10 @@ more-line-changed = · змінено: { $changed }
 more-line-name = Більше, прихованих: { $count }
 more-line-name-changed = Більше, прихованих: { $count }, змінено: { $changed }
 menu-show-all-controls = Показати всі елементи керування
+menu-temperature-scale = Температурна шкала
+temperature-scale-two-part = Двочастинна
+temperature-scale-logarithmic = Логарифмічна
+temperature-scale-even = Рівномірна
 
 ## Рядок пресетів в інструменті, як Режим балансу білого
 

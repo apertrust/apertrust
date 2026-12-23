@@ -83,8 +83,8 @@ use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
     Curve, End, Excluded, Group, GroupKind, LineStart, Picker, PickerKind, ProcessingDefinition,
-    ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
-    Track, Unit, View,
+    ReadoutDef, Reset, Row, SettingRow, Slider, Space, Surface, Tab, TemperatureScale, ToolCursor,
+    ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Readout, Shown};
 use crate::processing::white_balance;
@@ -853,7 +853,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Temperature Scale ▸, the one in use checked, for its Temperature's track.
+        menus: &[TemperatureScale::MENU],
         header: &[],
         toolbar: &[],
         cursors: &[CURSOR],

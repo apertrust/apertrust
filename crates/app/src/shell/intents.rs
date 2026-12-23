@@ -120,6 +120,7 @@ impl Shell {
             Intent::AutoAdjust(tool) => self.ask(Ask::AutoAdjust(tool)),
             Intent::AutoAdjustChecked => self.ask(Ask::AutoAdjustChecked),
             Intent::ShowAs(tool) => self.toggle_shown_as(tool),
+            Intent::TemperatureScale(scale) => self.temperature_scale = scale,
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
             Intent::ToolbarLabels => match &mut self.customising.draft {

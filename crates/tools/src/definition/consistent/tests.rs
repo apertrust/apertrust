@@ -16,12 +16,12 @@
 
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, Control,
-    ControlKind, Coordinate, Cut, DefinitionError, End, Excluded, Face, Fact, Field, FieldOf,
-    Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives, MenuEntry, MenuItem,
-    ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout, PresetRow,
+    ControlKind, Coordinate, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, Field,
+    FieldOf, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives, MenuEntry,
+    MenuItem, ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout, PresetRow,
     ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator,
-    SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, ToolDefinition, Track, Unit, View, ViewEnd,
-    Widget, is_id,
+    SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, TemperatureScale, ToolDefinition, Track, Unit,
+    View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -624,6 +624,43 @@ fn a_tool_s_settings_are_rows_of_no_control_each_once_and_whole() {
     };
     let own = Err(DefinitionError::ToolSettingKey("chart"));
     assert_eq!(setting(keyed), own);
+}
+
+/// ⋯'s Temperature Scale names three actions only a tool with a slider on the scale has,
+/// and a button cannot take their ids.
+#[test]
+fn the_temperature_scale_is_a_menu_only_a_tool_with_a_temperature_slider_has() {
+    static MENU: &[MenuItem] = &[TemperatureScale::MENU];
+    let with = |rows: &[Row]| {
+        let page = page(with_mode(rows));
+        ProcessingDefinition {
+            tool: ToolDefinition {
+                menus: MENU,
+                ..page.tool
+            },
+            ..page
+        }
+    };
+    let on_the_scale = Row::Slider(Slider::new("contrast").curve(Curve::Temperature));
+    assert_eq!(with(std::slice::from_ref(&on_the_scale)).check(), Ok(()));
+    assert!(with(std::slice::from_ref(&on_the_scale)).has_temperature_scale());
+    let plain = [Row::Slider(Slider::new("contrast"))];
+    assert!(!with(&plain).has_temperature_scale());
+    assert_eq!(
+        with(&plain).check(),
+        Err(DefinitionError::UnknownMenuAction("two_part"))
+    );
+    for id in TemperatureScale::IDS {
+        let buttons = Row::Line {
+            start: LineStart::Control("contrast"),
+            readouts: &[],
+            end: Box::leak(Box::new([button(id)])),
+        };
+        assert_eq!(
+            with(&[on_the_scale.clone(), buttons]).check(),
+            Err(DefinitionError::ReservedAction(id))
+        );
+    }
 }
 
 #[test]

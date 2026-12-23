@@ -68,8 +68,8 @@ use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, EXTENT, Editing, FREEHAND_ROTATION, GEOMETRY,
     HISTORY, OPEN_PHOTO, PHOTOS, SPOT, SPOT_PICKER, Thumbnail, ToolsPanel, ZOOM_ROOM, alt,
     alt_with, answer_alert, apart, asked_alerts, bench, bench_drawing_the_photo, bench_given,
-    bench_in, bench_on, bench_started_in, bench_with, chroma_grid_at, closing, commanded,
-    compresses, covered, default_enabled, default_tools, dialogged, dialogged_on, drag,
+    bench_given_in, bench_in, bench_on, bench_started_in, bench_with, chroma_grid_at, closing,
+    commanded, compresses, covered, default_enabled, default_tools, dialogged, dialogged_on, drag,
     draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
     export_command, exported, exposure_slider, focus_in_dialog, focused, focused_name, frame,
     gestures, graph_says_in, has_button, helped, helped_on, history_ending, hooked_frame, kept,
@@ -163,6 +163,7 @@ mod slider_popup;
 mod start_window;
 mod straighten;
 mod switching;
+mod temperature_scale;
 mod tool_layout;
 mod tool_views;
 mod toolbar_list;

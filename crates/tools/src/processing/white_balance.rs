@@ -100,7 +100,8 @@ use crate::definition::{
     ActionEnd, AutoAdjust, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorDoes,
     CursorGroup, Curve, End, Excluded, Face, Group, GroupKind, HandBack, LineStart,
     OperationReadout, Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset,
-    Row, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    Row, Slider, Space, Surface, Tab, TemperatureScale, ToolCursor, ToolDefinition, Track, Unit,
+    View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -349,7 +350,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Temperature Scale ▸, the one in use checked, for its Temperature's track.
+        menus: &[TemperatureScale::MENU],
         header: &[],
         toolbar: &[],
         cursors: &[CURSOR],

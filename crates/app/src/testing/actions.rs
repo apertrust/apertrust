@@ -56,6 +56,7 @@ pub(crate) fn everything() -> State {
         editable: true,
         tool_actions: u64::MAX,
         shown_as_sliders: 0,
+        temperature_scale: Default::default(),
         // Every declared action's own fact holding, but Reset Toolbar's: no list kept to
         // take out.
         can: (ACTIONS.iter().map(|action| action.id))
@@ -123,6 +124,7 @@ pub(crate) fn everything() -> State {
         guide_flip: apertrust_ui::guides::GuideFlip::None,
         guide_type_given: false,
         guide_flip_given: false,
+        temperature_scale_given: false,
         escape_kept: false,
     }
 }

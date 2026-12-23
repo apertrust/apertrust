@@ -222,6 +222,12 @@ more-line-name = More, { $count } hidden
 more-line-name-changed = More, { $count } hidden, { $changed } changed
 # The item in the tool's ⋯ that is the same state as the line, checked while the rest shows.
 menu-show-all-controls = Show All Controls
+# ⋯'s item in White balance and Colour calibration, and its three options, the one in use
+# checked: where a temperature sits along its slider's track, the same for both tools.
+menu-temperature-scale = Temperature Scale
+temperature-scale-two-part = Two-Part
+temperature-scale-logarithmic = Logarithmic
+temperature-scale-even = Even
 
 ## A preset row in a tool, whose options each write several of its controls, as White
 ## balance's Mode

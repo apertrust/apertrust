@@ -1006,6 +1006,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
         .chain(enable_actions())
         .chain(auto_adjust_actions_of(apertrust_tools::TOOLS))
         .chain(show_as_actions())
+        .chain(temperature_scale_actions())
         .chain(cursor_actions())
         .chain(crate::workspaces::builtin_ids().map(made_for));
     let expected: Vec<String> = (ACTIONS.iter().map(shown))

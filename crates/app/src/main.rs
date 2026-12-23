@@ -577,6 +577,9 @@ struct Shell {
     /// Whether `--conf` sets `guides.flip` for this run, so Guides' Flip items are disabled,
     /// saying why, as the settings store refuses the change.
     guide_flip_given: bool,
+    /// Whether `--conf` sets `edit.temperature_scale` for this run, so the Temperature
+    /// Scale's items are disabled, saying why, as the settings store refuses the change.
+    temperature_scale_given: bool,
     /// Where the Tools panel rests as a bottom sheet, in Touch mode's portrait, for this run
     /// (decision 94; [`Shell::panel_place`]).
     sheet: SheetRest,
@@ -817,6 +820,7 @@ impl Shell {
             panel_shown_given: false,
             guide_type_given: false,
             guide_flip_given: false,
+            temperature_scale_given: false,
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
@@ -1196,6 +1200,7 @@ impl App {
             panel_shown_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOWN),
             guide_type_given: keeper.overridden(&settings::registry::GUIDES_TYPE),
             guide_flip_given: keeper.overridden(&settings::registry::GUIDES_FLIP),
+            temperature_scale_given: keeper.overridden(&settings::registry::EDIT_TEMPERATURE_SCALE),
             browser_given: keeper.overridden(&settings::registry::BROWSER_SHOWN),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
             import: shell::ImportState {
