@@ -195,7 +195,7 @@ pub use tonal_ranges::TonalRanges;
 pub use toolbar::{
     CaptionStyle, Customising, EditMenu, HitAreas, MenuButtonStyle, SaveState, Toolbar,
     ToolbarAction, ToolbarButton, ToolbarEdit, ToolbarEntry, ToolbarMenu, ToolbarSpot,
-    UpdateButton, caption_button,
+    UpdateButton, UpdateTip, caption_button,
 };
 pub use tools_panel::{
     FindBar, FindBarAction, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, TabBar, TabBarAction,

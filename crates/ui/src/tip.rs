@@ -20,7 +20,9 @@
 //! disabled control, holds it, shown above the finger until the next touch
 //! ([`crate::touch`]). Screen readers hear it alike in either mode. While a popup is open,
 //! only the popup's own items show their tooltips: under the pointer off it, none shows
-//! ([`crate::popup::pointer_off_open`]).
+//! ([`crate::popup::pointer_off_open`]). A tooltip takes no press, but for one that draws
+//! a link through [`Tip::tip_ui`] in Standard, which egui keeps open while the pointer moves
+//! onto it (the Toolbar's Update button's).
 
 use egui::{Align2, Context, Id, Order, Pos2, Response, Ui, WidgetText, vec2};
 

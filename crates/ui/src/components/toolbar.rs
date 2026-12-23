@@ -128,6 +128,9 @@ pub enum ToolbarAction {
     Edit(ToolbarEdit),
     /// The Update button ([`Toolbar::update`]), pressed on the panel or chosen under ».
     Update,
+    /// Release Notes, the link in the Update button's tooltip, pressed: the notes of the
+    /// update that waits should open.
+    UpdateNotes,
 }
 
 /// Where the toolbar menu was asked for ([`ToolbarAction::ContextMenu`]), for the app to
@@ -483,7 +486,7 @@ mod edit;
 mod update;
 
 pub use edit::{Customising, EditMenu, ToolbarEdit, ToolbarSpot};
-pub use update::UpdateButton;
+pub use update::{UpdateButton, UpdateTip};
 
 #[derive(Default)]
 pub struct Toolbar<'a> {
@@ -857,7 +860,8 @@ impl<'a> Toolbar<'a> {
 
     /// The Update button (decision 149; [`UpdateButton`]) while an update waits, at the
     /// panel's end after the guards, no entry of the list, and under » last of all. Its
-    /// press comes back as [`ToolbarAction::Update`].
+    /// press comes back as [`ToolbarAction::Update`], Release Notes in its tooltip as
+    /// [`ToolbarAction::UpdateNotes`].
     pub fn update(mut self, update: Option<UpdateButton>) -> Self {
         self.update = update;
         self
@@ -1564,12 +1568,14 @@ impl<'a> Toolbar<'a> {
                     .layout(Layout::left_to_right(Align::Center)),
                 |ui| update::show(ui, button, rect),
             );
-            let response = response.inner;
+            let (response, notes) = response.inner;
             if menu_asked(&ctx, &response) {
                 keyed = Some(keyed_menu(None, &response));
             }
             if pressed(response) {
                 action = Some(ToolbarAction::Update);
+            } else if notes {
+                action = Some(ToolbarAction::UpdateNotes);
             }
         }
         // » last, after the guards, in the focus order as it stands.

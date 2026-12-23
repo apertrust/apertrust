@@ -57,6 +57,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use apertrust_base::download::Downloader;
+use apertrust_base::log::Program;
 use apertrust_base::update::{self, Channel, Install, Update};
 use apertrust_ui::alert::{Request, Role};
 use apertrust_ui::i18n::Args;
@@ -286,6 +287,9 @@ pub struct Check {
     /// The update Update and Restart made ready, while this process runs on, its quit
     /// declined.
     installed: Option<Ready>,
+    /// The running build, whose version and name the Toolbar's button tells of and whether
+    /// it is a development build; a test's stand-in lets one bench be each.
+    pub(crate) program: Program,
 }
 
 impl Default for Check {
@@ -299,6 +303,7 @@ impl Default for Check {
             waiting: None,
             hidden: None,
             installed: None,
+            program: apertrust_base::program!(),
         }
     }
 }
@@ -495,8 +500,21 @@ pub fn links<'a>(update: &'a Update, way: &Way) -> Vec<Link<'a>> {
     };
     page.into_iter()
         .chain([notes])
-        .filter(|link| link.url.starts_with("https://"))
+        .filter(|link| opens(link.url))
         .collect()
+}
+
+/// Whether the app hands `url` to a browser: only addresses of https, which the list's
+/// signature does not make safe to open otherwise.
+fn opens(url: &str) -> bool {
+    url.starts_with("https://")
+}
+
+/// The notes of `update` for the Toolbar button's tooltip to link to: its `notes` address
+/// where it is a version's, none on a development build, whose notes are the nightly
+/// release's page, and none that [`opens`] would not open.
+pub fn notes_link(update: &Update, dev: bool) -> Option<&str> {
+    (!dev && opens(&update.notes)).then_some(update.notes.as_str())
 }
 
 /// The alert that tells `outcome` to the person running `current` of the app named `app`: a

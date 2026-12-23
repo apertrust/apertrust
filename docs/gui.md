@@ -4982,7 +4982,13 @@ Import and Print are task windows and the slideshow an action (decisions 37, 86 
     - It shows Lucide's `circle-arrow-down` (`update`) and its word, **Update**, in the accent (`accent_text`).
     - It is 32 points high, and it shows the word whether Toolbar Labels is on or off.
     - Under the pointer or pressed it fills with the accent, as a primary button does, and its icon and word take the text colour on it.
-  - **Tooltip:** it names the app and the version, "Apertrust 0.2.0 is available" (`toolbar-update-tip`; Apertrust Nightly for a development build).
+  - **Tooltip:** four lines (`UpdateTip`), the one tooltip that takes a press.
+    - The full logo, small, 120 points wide, the one About shows: ink letters on a light theme, paper letters on a dark one. A development build has the word **Nightly** after it, on its line, in the caption style, since the logo alone says only Apertrust.
+    - **Installed:** and the version running, as About shows it (`toolbar-update-installed`).
+    - **Available:** and the version the check found (`toolbar-update-available`). The labels are in the secondary text colour and the versions in the text colour, the two versions aligned.
+    - **Release Notes,** a link to the found version's notes, the `notes` address of the signed list that the alert's Release Notes button opens, and only if it is https. A development build has none, since its notes are the nightly release's page. A press on it reports `ToolbarAction::UpdateNotes`, which the app opens in the browser.
+    - It stays open while the pointer moves from the button onto it, and closes once the pointer has left both (egui keeps a tooltip that holds something that can be pressed). In Touch mode, whose tips take no press, and without a pointer, the button's own click, the alert and its Release Notes, is the way to the notes.
+    - Screen readers hear one sentence as the button's description, the alert's first, "Apertrust 0.2.0 is available. You have 0.1.0." (the app's own name, Apertrust Nightly for a development build); the item under » says the same.
   - **Click:** it opens the alert Check for Updates… shows ([Help](#help)).
   - **Narrow Toolbar:** it folds into » last of all, after Undo and Redo, as an item named Update.
   - **The automatic check** finds the update.

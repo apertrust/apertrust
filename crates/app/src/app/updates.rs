@@ -35,15 +35,19 @@ use std::path::PathBuf;
 use apertrust_base::update::Update;
 use apertrust_engine::session::Command;
 use apertrust_ui::alert::{Request, Role};
-use apertrust_ui::components::UpdateButton;
+use apertrust_ui::components::{UpdateButton, UpdateTip};
 use apertrust_ui::i18n::Args;
-use apertrust_ui::{tr, translator};
+use apertrust_ui::{theme, tr, translator};
 use eframe::egui;
 
 use crate::actions::ActionId;
 use crate::update::installing::{self, Ended};
 use crate::update::{self, Outcome, Target};
 use crate::{App, alerts, dialog_host, package};
+
+/// The word after the logo in the Update button's tooltip on a development build, as the
+/// app's name gives it, never translated.
+const NIGHTLY: &str = "Nightly";
 
 impl App {
     /// Whether the app looks for updates on its own: the install offers the check and
@@ -62,14 +66,41 @@ impl App {
     }
 
     /// The Toolbar's Update button, while an update waits, found on its own or by Check for
-    /// Updates…: its tooltip names the app and the version.
+    /// Updates…. Its tooltip is the small logo, with Nightly after it on a development
+    /// build, the version installed, the version available and, on a release build, a link
+    /// to the update's notes; screen readers hear the alert's first sentence.
     pub(crate) fn update_button(&self, ctx: &egui::Context) -> Option<UpdateButton> {
         let update = self.update_check.button()?;
+        let program = self.update_check.program;
+        let installed = apertrust_base::log::full_version(program);
         let mut args = Args::new();
-        args.set("app", crate::window::APP_NAME);
+        args.set("app", program.app_name());
         args.set("version", update.version.as_str());
-        let tip = translator(ctx).text_with("toolbar-update-tip", Some(&args));
+        args.set("current", program.version);
+        let sentence = translator(ctx).text_with("alert-update-available", Some(&args));
+        let logo = crate::about::logo(&theme(ctx));
+        let mut tip = UpdateTip::new(sentence, logo, installed, update.version.as_str());
+        if program.dev {
+            tip = tip.nightly(NIGHTLY);
+        }
+        if update::notes_link(update, program.dev).is_some() {
+            tip = tip.notes(tr(ctx, "alert-update-notes"));
+        }
         Some(UpdateButton::new(tip))
+    }
+
+    /// Release Notes in the Update button's tooltip pressed: the waiting update's notes open
+    /// in the browser, as the alert's Release Notes button opens them.
+    pub(crate) fn update_notes(&mut self, ctx: &egui::Context) {
+        let dev = self.update_check.program.dev;
+        let url = self
+            .update_check
+            .button()
+            .and_then(|update| update::notes_link(update, dev))
+            .map(str::to_owned);
+        if let Some(url) = url {
+            self.platform.open_url(&url, ctx);
+        }
     }
 
     /// The Update button pressed: the alert Check for Updates… would show for the update

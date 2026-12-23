@@ -261,6 +261,7 @@ impl Shell {
                         | ToolbarAction::ContextMenu(_)
                         | ToolbarAction::Button(_)
                         | ToolbarAction::Update
+                        | ToolbarAction::UpdateNotes
                 )
         });
         match shown? {
@@ -286,6 +287,7 @@ impl Shell {
             ToolbarAction::Jobs => Some(FromToolbar::Jobs),
             ToolbarAction::NotSaved => Some(FromToolbar::NotSaved),
             ToolbarAction::Update => Some(FromToolbar::Update),
+            ToolbarAction::UpdateNotes => Some(FromToolbar::UpdateNotes),
             ToolbarAction::Menu => Some(FromToolbar::Action(ActionId::MENU)),
             // The edit state's, drawn only while customising ([`Shell::customising_toolbar`]).
             ToolbarAction::Edit(_) => None,

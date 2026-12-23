@@ -462,10 +462,12 @@ unit-millimetres-value = { $value } mm
 toolbar = Pasek narzędzi
 toolbar-menu = Menu
 toolbar-more = Więcej działań
-# The Toolbar's button while an update waits, its word and its tooltip (decision 149). $app and
-# $version are the app's name and the newer version.
+# The Toolbar's button while an update waits, its word and the lines of its tooltip under the
+# logo (decision 149): the version running and the newer one, $version, which the tooltip draws
+# apart from the label.
 toolbar-update = Zaktualizuj
-toolbar-update-tip = Dostępna jest wersja { $app } { $version }
+toolbar-update-installed = Zainstalowana: { $version }
+toolbar-update-available = Dostępna: { $version }
 action-toolbar-labels = Podpisy na pasku narzędzi
 action-customise-toolbar = Dostosuj pasek narzędzi…
 action-reset-toolbar = Resetuj pasek narzędzi

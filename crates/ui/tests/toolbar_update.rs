@@ -20,14 +20,25 @@
 //! and as the panel narrows it goes under » last of all, after every button, and its item
 //! there reports the same.
 
-use apertrust_ui::components::{Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, UpdateButton};
+use apertrust_ui::components::{
+    Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, UpdateButton, UpdateTip,
+};
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Icon, Theme};
+use apertrust_ui::{Builtin, Icon, Picture, Theme};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-const TIP: &str = "Apertrust 0.2.0 is available";
+const LOGO: Picture = Picture::new(
+    "test-logo",
+    r#"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="12"><rect width="60" height="12"/></svg>"#,
+);
+
+/// The button's tooltip, a release build's.
+fn tip() -> UpdateTip {
+    let sentence = "Apertrust 0.2.0 is available. You have 0.1.0.";
+    UpdateTip::new(sentence, LOGO, "0.1.0", "0.2.0").notes("Release Notes")
+}
 
 /// What the Toolbar reported.
 #[derive(Default)]
@@ -65,7 +76,7 @@ fn bar(width: f32, labels: bool, update: bool) -> Harness<'static, Bench> {
                     ToolbarEntry::Button(ToolbarButton::new("undo", Icon::Undo, "Undo")),
                     ToolbarEntry::Button(ToolbarButton::new("redo", Icon::Redo, "Redo")),
                 ];
-                let button = update.then(|| UpdateButton::new(TIP));
+                let button = update.then(|| UpdateButton::new(tip()));
                 let bar = Toolbar::new()
                     .entries(entries)
                     .labels(labels)
@@ -88,7 +99,7 @@ fn the_button_is_photographed_at_the_toolbar_s_end() {
             ui.spacing_mut().item_spacing.y = 0.0;
             for labels in [false, true] {
                 ui.push_id(labels, |ui| {
-                    let button = UpdateButton::new(TIP);
+                    let button = UpdateButton::new(tip());
                     let bar = Toolbar::new().entries(entries()).labels(labels);
                     bar.update(Some(button)).show(ui);
                 });

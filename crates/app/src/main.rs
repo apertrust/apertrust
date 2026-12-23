@@ -486,6 +486,9 @@ enum FromToolbar {
     NotSaved,
     /// The Update button was pressed: the alert about the update that waits shows.
     Update,
+    /// Release Notes in the Update button's tooltip was pressed: the notes of the update
+    /// that waits open in the browser.
+    UpdateNotes,
     /// A tool checked or unchecked in Auto adjust's list, by its id (decision 143).
     AutoAdjustTool(&'static str),
     /// A cursor chosen in the cursors' well, by its face or its line in its group's list,
@@ -2033,6 +2036,7 @@ impl eframe::App for App {
             }
             Some(FromToolbar::NotSaved) => self.ask_why_not_saved(&ctx),
             Some(FromToolbar::Update) => self.update_clicked(&ctx),
+            Some(FromToolbar::UpdateNotes) => self.update_notes(&ctx),
             Some(FromToolbar::Cursor(cursor)) => self.shell.choose_cursor(cursor, &ctx),
             Some(FromToolbar::CursorAgain(cursor)) => self.cursor_again(cursor, &ctx),
             Some(FromToolbar::WellItem(pressed)) => self.well_item(pressed, &ctx),
