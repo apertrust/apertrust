@@ -277,7 +277,7 @@ fn set_tools_in_one_step_share_a_batch_that_one_undo_takes_back() {
         commands: vec![
             set_tool("soften", switched_on("mix", 30.0)),
             set_tool("grain", switched_on("strength", 40.0)),
-            set_tool("vignetting", switched_on("fall_off_start", 50.0)),
+            set_tool("vignetting", switched_on("size", 50.0)),
         ],
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");

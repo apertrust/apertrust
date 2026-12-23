@@ -193,7 +193,7 @@ fn create_writes_each_tool_checked_as_a_preset_saves_it() {
 #[test]
 fn create_writes_a_tool_turned_off_with_its_values() {
     let folder = scratch("create-off");
-    let mut held = moved("vignetting", "fall_off_start", 50.0);
+    let mut held = moved("vignetting", "size", 50.0);
     (held.enabled, held.off) = (false, true);
     let states = edit(vec![held.clone()]);
     let asked = Asked {
@@ -213,10 +213,10 @@ fn create_writes_a_tool_turned_off_with_its_values() {
         unreachable!()
     };
     assert_eq!(enabled.as_deref(), Some("false"));
-    assert_eq!(controls, &[("fall_off_start".to_owned(), "50".to_owned())]);
+    assert_eq!(controls, &[("size".to_owned(), "50".to_owned())]);
     let (_, values) = tool_values(&stored.entries[0], TOOLS, RETIRED).unwrap();
     assert!(!values.enabled());
-    assert_eq!(values.number("fall_off_start"), Some(50.0));
+    assert_eq!(values.number("size"), Some(50.0));
     assert!(crate::presets::matches(
         tool("vignetting").definition(),
         &held,

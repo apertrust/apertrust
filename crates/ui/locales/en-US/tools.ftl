@@ -255,6 +255,7 @@ tool-grain-control-mid_tones_bias-promise = Amount of mid-tones bias from the ph
 
 ## Vignetting
 
+tool-vignetting-control-size-promise = How far from the center the vignette begins, as a percentage of half the photo (darktable: fall-off start).
 tool-vignetting-control-horizontal_centre-label = Horizontal center
 tool-vignetting-control-horizontal_centre-full = Horizontal center
 tool-vignetting-control-horizontal_centre-promise = Horizontal offset of center of the effect.

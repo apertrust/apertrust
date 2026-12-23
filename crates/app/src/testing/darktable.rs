@@ -1133,8 +1133,8 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
             param => (param, 1.0),
         },
         "vignetting" => match param {
-            "scale" => ("fall_off_start", 1.0),
-            "falloff_scale" => ("fall_off_radius", 1.0),
+            "scale" => ("size", 1.0),
+            "falloff_scale" => ("feather", 1.0),
             "center_x" => ("horizontal_centre", 1.0),
             "center_y" => ("vertical_centre", 1.0),
             "autoratio" => ("automatic_ratio", 1.0),

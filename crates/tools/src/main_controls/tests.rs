@@ -432,7 +432,7 @@ static CASES: &[Case] = &[
         set: &[],
         image,
         tabs: &[],
-        shows: &["fall_off_start", "fall_off_radius", "brightness"],
+        shows: &["size", "feather", "brightness"],
         more: 6,
     },
     Case {

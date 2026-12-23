@@ -538,7 +538,7 @@ fn a_switched_tool_s_preset_matches_only_while_it_is_on() {
     (on.enabled, on.off) = (true, false);
     on.edited = true;
     let scale = (on.controls.iter_mut())
-        .find(|control| control.control == "fall_off_start")
+        .find(|control| control.control == "size")
         .unwrap();
     let ControlValue::Number(default) = scale.default else {
         panic!("a number");

@@ -2228,7 +2228,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 ##### Vignetting
 
-- Fall-off start, Fall-off radius, Brightness and Saturation; then, under the Position / form label, the centres, Shape, Automatic ratio and Width/height ratio; then Dithering, its two noises not ported.
+- Size and Feather (darktable's fall-off start and fall-off radius), Brightness and Saturation; then, under the Position / form label, the centres, Shape, Automatic ratio and Width/height ratio; then Dithering, its two noises not ported.
 - Each is one `vignette` parameter as it is; `unbound` is owned, with no control, at the operation's default, on.
 - Switched (decision 32), version 2, at darktable's brightness and saturation of −0.5: it plans `vignette` while it is on, each control bound while off its default.
 - The width/height ratio is unavailable while automatic ratio is on, as darktable's `gui_changed` has it (decision 30).

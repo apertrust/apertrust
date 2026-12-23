@@ -23,7 +23,7 @@ A person never sees an operation. Operations have no labels, no words in the int
 
 A tool is what a person sees and works with in the Tools panel: its header (title, reset, presets, ⋯), its page of controls, and what those controls do. A processing tool edits the photo:
 
-- **Its controls** are what the edit stores: Vignetting's Fall-off start, Brightness, Automatic ratio and the rest.
+- **Its controls** are what the edit stores: Vignetting's Size, Brightness, Automatic ratio and the rest.
 - **It binds** each control to an operation parameter, through a pure function, `bind`. In the first pass each control of a darktable tool is one darktable parameter, and no control sets several ([tools/README.md](../tools/README.md#the-rules), rule 3).
 - **It owns** the parameters it binds. Each parameter has at most one owning tool, so no two tools fight over a value. Depth comes from the tool's own tabs and groups, never from a second tool.
 - **It may translate** a value on the way, through a named transfer function with its derivative, where a control's unit or scale is not the parameter's.
@@ -36,7 +36,7 @@ One tool may drive several operations: no built tool does yet, but `apertrust_to
 flowchart LR
     subgraph tool["Vignetting (crates/tools)"]
         c1["Brightness<br/>control"]
-        c2["Fall-off start<br/>control"]
+        c2["Size<br/>control"]
         c3["Automatic ratio<br/>control"]
     end
     tool -->|"bind()"| p["vignette parameters<br/>brightness, scale,<br/>autoratio, unbound …"]
@@ -304,7 +304,7 @@ A tool is static data, a `ProcessingDefinition` wrapping the `ToolDefinition` ev
 
 ```rust
 static CONTROLS: [Control; 10] = [
-    Control::number("fall_off_start", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
+    Control::number("size", (0.0, 200.0), 1.0, 80.0, Some(Unit::Percent)),
     Control::number("brightness", (-1.0, 1.0), 0.01, -0.5, None),
     // …
     Control {
@@ -321,7 +321,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         tabs: &[Tab {
             id: None,
             rows: &[
-                Row::Slider(Slider::new("fall_off_start")),
+                Row::Slider(Slider::new("size")),
                 Row::Slider(Slider::new("brightness").decimals(3)),
                 Row::Group(Group {
                     id: "position_form",
@@ -352,7 +352,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 };
 ```
 
-- **Controls** are what an edit stores, with the tool's `version`, each named by its label's words (decision 136) and bound to an operation parameter, darktable's name (`fall_off_start` is `scale`), by a small function, `param_of`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
+- **Controls** are what an edit stores, with the tool's `version`, each named by its label's words (decision 136) and bound to an operation parameter, darktable's name (`size` is `scale`), by a small function, `param_of`; **rows** are how the page draws them ([section 6](#6-the-tools-page)). `Control::number` and `Control::flag` build a number and a switch, `.unported()` one whose parameter is not ported; `Row::slider` and `Row::soft_slider` a plain slider row and one with darktable's soft range.
 - **`switched`:** on for a tool darktable leaves off on a new photo ([section 1](#how-they-meet)).
 - **`always_on`:** on for a tool darktable gives no on/off button (`hide_enable_button`), as Raw Black/White Point, Demosaic and the colour profiles; a tool with neither is on by default (decision 115).
 - **The rest** (preset rows, lossless views, pickers, menus and Toolbar items) are empty until the tool has one; [engine.md](../engine.md#the-tool-layer) and [tools/README.md](../tools/README.md#the-rules) say when each applies.
@@ -517,12 +517,12 @@ A tool's words are Fluent messages in `crates/ui/locales/<locale>/tools.ftl`, wi
 ```ftl
 tool-vignetting-title = Vignetting
     .search = vignetting
-tool-vignetting-control-fall_off_start-label = Fall-off start
-tool-vignetting-control-fall_off_start-full = Fall-off start
-tool-vignetting-control-fall_off_start-promise = The radii scale of vignette for start of fall-off.
+tool-vignetting-control-size-label = Size
+tool-vignetting-control-size-full = Size
+tool-vignetting-control-size-promise = How far from the centre the vignette begins, as a percentage of half the photo (darktable: fall-off start).
 ```
 
-Write them in `en-GB`, the source, under darktable's labels in British spelling; translate them into `uk` and `pl` in the same change; add to `en-US` only the messages American English spells differently. `every_message_a_definition_implies_is_translated` fails on one missing, and `tools/check-ui-strings.sh` on an English literal in interface code ([gui.md](../gui.md#translation)).
+Write them in `en-GB`, the source, in British spelling, under darktable's labels or names of the tool's own that say what a row does to the photo, a tooltip ending with darktable's name in that case; translate them into `uk` and `pl` in the same change; add to `en-US` only the messages American English spells differently. `every_message_a_definition_implies_is_translated` fails on one missing, and `tools/check-ui-strings.sh` on an English literal in interface code ([gui.md](../gui.md#translation)).
 
 ### 6.7 When a custom widget is needed
 
@@ -553,7 +553,7 @@ The CLI reaches tools as every client does, by tool id and control id:
 cargo run --release -p apertrust-cli -- export photo.CR3 -o vignetted.png --set vignetting.brightness=-0.8
 
 # Write it into photo.CR3.apxmp, then preview what the viewport renders, with timings
-cargo run --release -p apertrust-cli -- edit photo.CR3 --set vignetting.brightness=-0.8 --set vignetting.fall_off_start=40
+cargo run --release -p apertrust-cli -- edit photo.CR3 --set vignetting.brightness=-0.8 --set vignetting.size=40
 cargo run --release -p apertrust-cli -- -d perf preview photo.CR3 --png preview.png
 
 # The app, the tool in its tab

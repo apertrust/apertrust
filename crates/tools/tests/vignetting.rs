@@ -234,15 +234,9 @@ fn v1_on_the_corpus() {
 fn moves() -> [Vec<(&'static str, ControlValue)>; 7] {
     [
         vec![("brightness", number(-0.5))],
-        vec![("fall_off_start", number(40.0))],
-        vec![
-            ("saturation", number(0.3)),
-            ("fall_off_start", number(40.0)),
-        ],
-        vec![
-            ("fall_off_radius", number(100.0)),
-            ("brightness", number(-1.0)),
-        ],
+        vec![("size", number(40.0))],
+        vec![("saturation", number(0.3)), ("size", number(40.0))],
+        vec![("feather", number(100.0)), ("brightness", number(-1.0))],
         vec![
             ("horizontal_centre", number(-0.116)),
             ("vertical_centre", number(0.13)),
@@ -251,8 +245,8 @@ fn moves() -> [Vec<(&'static str, ControlValue)>; 7] {
         ],
         vec![("automatic_ratio", ON), ("saturation", number(-0.43))],
         vec![
-            ("fall_off_start", number(69.4)),
-            ("fall_off_radius", number(32.08)),
+            ("size", number(69.4)),
+            ("feather", number(32.08)),
             ("brightness", number(-0.968)),
             ("saturation", number(-0.82)),
             ("horizontal_centre", number(-0.116)),
@@ -306,10 +300,7 @@ fn v2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 
 fn pairs() -> [[(&'static str, ControlValue); 2]; 3] {
     [
-        [
-            ("brightness", number(-0.6)),
-            ("fall_off_start", number(40.0)),
-        ],
+        [("brightness", number(-0.6)), ("size", number(40.0))],
         [("saturation", number(0.3)), ("automatic_ratio", ON)],
         [("brightness", number(-0.81)), ("shape", number(3.7))],
     ]
@@ -396,8 +387,8 @@ fn v4_the_golden_cases_values_bind_darktable_s_parameters_bit_for_bit() {
         assert_eq!(i32::from_le_bytes(fields[9]), 2, "{name}: 16-bit dithering");
         assert!(flag(10), "{name}: unbound");
         let set: Vec<(&str, ControlValue)> = vec![
-            ("fall_off_start", number(float(0))),
-            ("fall_off_radius", number(float(1))),
+            ("size", number(float(0))),
+            ("feather", number(float(1))),
             ("brightness", number(float(2))),
             ("saturation", number(float(3))),
             ("horizontal_centre", number(float(4))),
@@ -521,7 +512,7 @@ fn v8_version_1_s_edits_bind_what_they_bound() {
     };
     for (saved, bound) in [
         (
-            &[("saturation", "0.3"), ("fall_off_start", "40")][..],
+            &[("saturation", "0.3"), ("size", "40")][..],
             &[("brightness", 0.0), ("saturation", 0.3), ("scale", 40.0)][..],
         ),
         (
@@ -551,7 +542,7 @@ fn v8_version_1_s_edits_bind_what_they_bound() {
         );
     }
     for saved in [
-        &[("fall_off_start", "40"), ("automatic_ratio", "true")][..],
+        &[("size", "40"), ("automatic_ratio", "true")][..],
         &[("brightness", "0"), ("saturation", "0")],
         &[],
     ] {

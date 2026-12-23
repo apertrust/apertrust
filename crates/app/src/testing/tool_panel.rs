@@ -562,8 +562,8 @@ pub(crate) fn twin_views(state: &ToolState) -> [[f32; 2]; 2] {
 /// The rows of Vignetting's page that hold a value, by their full names and roles, in
 /// darktable's order.
 pub(crate) const VIGNETTING: [(&str, Role); 10] = [
-    ("Fall-off start", Role::Slider),
-    ("Fall-off radius", Role::Slider),
+    ("Size", Role::Slider),
+    ("Feather", Role::Slider),
     ("Brightness", Role::Slider),
     ("Saturation", Role::Slider),
     ("Horizontal centre", Role::Slider),

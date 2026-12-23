@@ -386,7 +386,7 @@ fn a_file_changed_between_its_read_and_its_write_is_read_again() {
     // Another program's edit, Vignetting on, written after the job read the file.
     let mut edit = Edit::default();
     let image = testing::image();
-    (edit.set_tool(&Vignetting, &on("fall_off_start", 50.0), &image)).unwrap();
+    (edit.set_tool(&Vignetting, &on("size", 50.0), &image)).unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, TOOLS, BUILD);
     std::fs::write(sidecar::path_for(&others[0]), xml).unwrap();
     driven.engine.batches.routes.push(route);

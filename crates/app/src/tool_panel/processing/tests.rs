@@ -2326,11 +2326,8 @@ fn vignetting_draws_darktable_s_page_in_order() {
             "80.00%", "50.00%", "−0.500", "−0.500", "+0.000", "+0.000", "1.00", "1.000"
         ]
     );
-    assert_eq!(heard(&harness, "Fall-off start").as_deref(), Some("80.00%"));
-    assert_eq!(
-        heard(&harness, "Fall-off radius").as_deref(),
-        Some("50.00%")
-    );
+    assert_eq!(heard(&harness, "Size").as_deref(), Some("80.00%"));
+    assert_eq!(heard(&harness, "Feather").as_deref(), Some("50.00%"));
     let dithering = harness.get_by_role_and_label(Role::ComboBox, "Dithering");
     assert_eq!(dithering.accesskit_node().value().as_deref(), Some("Off"));
     assert!(harness.state().changes.is_empty());

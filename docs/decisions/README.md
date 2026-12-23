@@ -242,6 +242,7 @@ All major technology choices are made; one waits on a spike to be confirmed, the
 | [0151](0151-curves-and-levels-work-on-captured-light-or-final-tones.md) | Curves and Levels work on captured light or final tones |
 | [0152](0152-main-controls-first.md) | Main controls first |
 | [0157](0157-hue-controls-keep-darktables-hue-scales.md) | Hue controls keep darktable's hue scales |
+| [0163](0163-vignettings-fall-off-rows-named-size-and-feather.md) | Vignetting's fall-off rows named Size and Feather |
 
 ## Desktop UI
 
