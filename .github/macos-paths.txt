@@ -28,14 +28,11 @@ packaging/Packager.toml
 packaging/macos/**
 crates/app/src/update.rs
 crates/app/src/update/**
-crates/app/src/testing/update.rs
-crates/app/src/tests/update_check.rs
 
 # Other files with macOS code, until they move into a platform module (decision 164).
 crates/app/src/app/hand_offs.rs
 crates/app/src/dialog_host.rs
 crates/app/src/dialog_host/**
-crates/app/src/dropped/tests.rs
 crates/app/src/hardware.rs
 crates/app/src/instance.rs
 crates/app/src/instance/**
@@ -48,28 +45,17 @@ crates/app/src/restart.rs
 crates/app/src/reveal.rs
 crates/app/src/window.rs
 crates/app/src/window/**
-crates/base/src/cache/**
 crates/base/src/folders.rs
-crates/base/src/folders/**
 crates/base/src/fs.rs
 crates/base/src/fs/**
 crates/base/src/settings/storage.rs
-crates/base/src/settings/store/tests.rs
 crates/cli/src/beside.rs
 crates/cli/src/zoom.rs
-crates/cli/tests/**
 crates/export/src/disk.rs
-crates/export/src/disk/**
-crates/export/tests/disk.rs
 crates/library/src/import.rs
-crates/library/src/import/**
 crates/library/src/listing.rs
-crates/library/src/ops/tests.rs
-crates/library/src/sidecar/tests.rs
 crates/library/src/volumes.rs
-crates/library/src/volumes/**
 crates/library/src/walk.rs
-crates/library/tests/**
 
 # Dependencies, the toolchain and CI.
 **/Cargo.toml

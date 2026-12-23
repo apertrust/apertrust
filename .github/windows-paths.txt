@@ -59,22 +59,16 @@ crates/app/src/folder/tests.rs
 crates/app/tests/packaging.rs
 
 # Other files with a platform cfg.
-crates/engine/src/session/cache/tests.rs
-crates/engine/src/session/selection/tests.rs
-crates/engine/src/session/tests/selection.rs
-crates/engine/src/session/tests/import.rs
 crates/app/src/jobs.rs
 crates/app/src/jobs/**
 crates/app/src/menus.rs
 crates/app/src/menus/**
 crates/app/src/popups.rs
 crates/app/src/dropped.rs
-crates/app/src/dropped/tests.rs
 crates/app/src/hardware.rs
 crates/app/src/hardware/**
 crates/app/src/restart.rs
 crates/app/src/update/**
-crates/app/src/testing/update.rs
 crates/app/src/reveal.rs
 crates/app/src/platform.rs
 crates/app/src/platform/**
@@ -84,7 +78,6 @@ crates/app/src/instance.rs
 crates/app/src/instance/tests.rs
 crates/app/src/app/hand_offs.rs
 crates/engine/src/gpu.rs
-crates/engine/src/gpu/tests.rs
 crates/ui/src/components/alert.rs
 crates/app/src/actions/registry.rs
 crates/app/src/android.rs
