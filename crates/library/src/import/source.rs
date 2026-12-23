@@ -111,40 +111,7 @@ pub fn mount_point(path: &Path) -> Option<PathBuf> {
     if let Some(mount) = crate::testing::mount_of(path) {
         return Some(mount);
     }
-    system_mount_point(path)
-}
-
-/// The mount point of the volume `path` is on: the last folder on its device, walking up
-/// from it. None where its metadata cannot be read.
-#[cfg(unix)]
-fn system_mount_point(path: &Path) -> Option<PathBuf> {
-    use std::os::unix::fs::MetadataExt as _;
-    let device = fs::metadata(path).ok()?.dev();
-    let mut mount = path;
-    for parent in path.ancestors().skip(1) {
-        match fs::metadata(parent) {
-            Ok(meta) if meta.dev() == device => mount = parent,
-            _ => break,
-        }
-    }
-    Some(mount.to_owned())
-}
-
-/// The mount point of the volume `path` is on: its root, a drive's (`E:\`) or a share's
-/// (`\\server\share\`). None for a path with no root.
-#[cfg(windows)]
-fn system_mount_point(path: &Path) -> Option<PathBuf> {
-    use std::path::Component;
-    let root: PathBuf = (path.components())
-        .take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
-        .collect();
-    (!root.as_os_str().is_empty()).then_some(root)
-}
-
-/// Elsewhere no volume is told apart, so no folder is a card.
-#[cfg(not(any(unix, windows)))]
-fn system_mount_point(_path: &Path) -> Option<PathBuf> {
-    None
+    apertrust_base::fs::mount_point(path)
 }
 
 /// A raw of the source, as its listing finds it.

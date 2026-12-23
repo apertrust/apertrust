@@ -44,7 +44,9 @@
 //!   149): the channel's version list fetched, its minisign signature verified against the
 //!   keys its caller trusts, its version compared with the running one by decision 44's
 //!   order and this install's package picked.
-//! - `fs`: `fs::file_name`, a file's name or the whole path where it has none; and, behind the `fs`
+//! - `fs`: `fs::file_name`, a file's name or the whole path where it has none, what the
+//!   system's own flags say of a file and what it tells of the volume a file is on, for
+//!   the library; and, behind the `fs`
 //!   feature, which the sidecar, the export and the library turn on (decision 53), the
 //!   safe write, a file replaced whole through a hidden temporary and a rename, with the
 //!   temporary's naming and the removal of old ones.

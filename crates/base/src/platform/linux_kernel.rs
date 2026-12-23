@@ -15,14 +15,37 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What Linux and Android share of the base's platform module, since Android's kernel is
-//! Linux's: `posix_fadvise` for the read past the cache, and the platform folder's name.
+//! Linux's: `posix_fadvise` for the read past the cache, the platform folder's name, and
+//! no flags of their own that hide a folder or keep a file's data elsewhere.
 
+use std::fs;
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
 #[cfg(any(feature = "fs", test))]
 use std::io;
 
 pub(crate) use super::unix::*;
+
+/// The extensions of folders the system's file manager shows as one file: none.
+pub(crate) const PACKAGE_EXTENSIONS: &[&str] = &[];
+
+/// No flag hides a folder: a dot name alone does, which the caller tells.
+pub(crate) fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
+    let _ = entry;
+    false
+}
+
+/// None: Linux keeps no file flags in the metadata std reads.
+pub(crate) fn file_flags(metadata: &fs::Metadata) -> Option<u32> {
+    let _ = metadata;
+    None
+}
+
+/// None: Windows' attributes are not Linux's.
+pub(crate) fn file_attributes(metadata: &fs::Metadata) -> Option<u32> {
+    let _ = metadata;
+    None
+}
 
 /// The platform folder's name is in lower case, with a hyphen for a space: `apertrust`.
 #[cfg(any(feature = "folders", test))]

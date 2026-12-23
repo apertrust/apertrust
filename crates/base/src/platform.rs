@@ -16,8 +16,9 @@
 
 //! The operating system's services as the base reaches them (decision 164): a folder's
 //! write bits and a new file's mode, the long form of a path, the rename Windows refuses
-//! for a moment, the read and the sync past the system's cache, and the case of the
-//! platform folder's name.
+//! for a moment, the read and the sync past the system's cache, the case of the platform
+//! folder's name, the flags that hide a folder or keep a file's data elsewhere, the Mac's
+//! packages, and a file's device and its volume's mount point.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
 //! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,

@@ -14,15 +14,42 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! macOS's part of the base's platform module: `F_NOCACHE` and `F_FULLFSYNC`, and the
-//! platform folder's name.
+//! macOS's part of the base's platform module: `F_NOCACHE` and `F_FULLFSYNC`, the file
+//! flags Finder reads, its packages, and the platform folder's name.
 
+use std::fs;
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
 #[cfg(any(feature = "fs", test))]
 use std::io;
+use std::os::macos::fs::MetadataExt as _;
 
 pub(crate) use super::unix::*;
+
+/// The extensions of the Mac's packages, folders Finder shows as one file.
+pub(crate) const PACKAGE_EXTENSIONS: &[&str] =
+    &["app", "bundle", "framework", "photoslibrary", "plugin"];
+
+/// Whether Finder's hidden flag is set on the folder `entry` names, from one `lstat`; a
+/// folder whose flags cannot be read is shown.
+pub(crate) fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
+    /// `UF_HIDDEN` in `<sys/stat.h>`: Finder hides the item.
+    const UF_HIDDEN: u32 = 0x8000;
+    entry
+        .metadata()
+        .is_ok_and(|meta| meta.st_flags() & UF_HIDDEN != 0)
+}
+
+/// The file's flags, `st_flags`.
+pub(crate) fn file_flags(metadata: &fs::Metadata) -> Option<u32> {
+    Some(metadata.st_flags())
+}
+
+/// None: Windows' attributes are not the Mac's.
+pub(crate) fn file_attributes(metadata: &fs::Metadata) -> Option<u32> {
+    let _ = metadata;
+    None
+}
 
 /// The platform folder is named as the app is, `Apertrust`.
 #[cfg(any(feature = "folders", test))]

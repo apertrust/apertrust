@@ -15,14 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What macOS, Linux and Android share of the base's platform module: Unix's mode bits,
-//! its error codes, its paths, which reach any length as they are, and its reads, which
-//! are buffered and drop the cache's pages once the file is open.
+//! its error codes, its paths, which reach any length as they are, its reads, which are
+//! buffered and drop the cache's pages once the file is open, and its devices, which tell
+//! a volume's mount point.
 
 use std::fs::{self, OpenOptions, Permissions};
 #[cfg(any(feature = "fs", test))]
 use std::io;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-#[cfg(any(feature = "fs", test))]
+use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 #[cfg(any(feature = "fs", test))]
@@ -31,6 +31,32 @@ use crate::fs::Retry;
 /// Whether anyone may write the folder `metadata` describes: its write bits.
 pub(crate) fn writable(metadata: &fs::Metadata) -> bool {
     metadata.permissions().mode() & 0o222 != 0
+}
+
+/// The device the file or folder at `path` is on, from its metadata, links followed; none
+/// where it cannot be read.
+pub(crate) fn device(path: &Path) -> Option<u64> {
+    fs::metadata(path).ok().map(|meta| meta.dev())
+}
+
+/// The device the item `entry` names is on, from its metadata, a link's own; none where it
+/// cannot be read.
+pub(crate) fn entry_device(entry: &fs::DirEntry) -> Option<u64> {
+    entry.metadata().ok().map(|meta| meta.dev())
+}
+
+/// The mount point of the volume `path` is on: the last folder on its device, walking up
+/// from it. None where its metadata cannot be read.
+pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
+    let device = fs::metadata(path).ok()?.dev();
+    let mut mount = path;
+    for parent in path.ancestors().skip(1) {
+        match fs::metadata(parent) {
+            Ok(meta) if meta.dev() == device => mount = parent,
+            _ => break,
+        }
+    }
+    Some(mount.to_owned())
 }
 
 /// Has `options` create its file with the mode of `permissions`.

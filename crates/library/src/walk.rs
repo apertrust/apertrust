@@ -235,34 +235,21 @@ fn read(
     Some(Ok(read))
 }
 
-/// The device `path` is on, where the system says so cheaply: on Unix.
-#[cfg(unix)]
+/// The device `path` is on, where the system says so cheaply: on Unix
+/// ([`apertrust_base::fs::device`]). Elsewhere, none: a folder on another volume is walked
+/// as any other.
 pub(crate) fn device(path: &Path) -> Option<u64> {
-    use std::os::unix::fs::MetadataExt as _;
-    fs::metadata(path).ok().map(|meta| meta.dev())
-}
-
-/// Elsewhere, none: a folder on another volume is walked as any other.
-#[cfg(not(unix))]
-pub(crate) fn device(_path: &Path) -> Option<u64> {
-    None
+    apertrust_base::fs::device(path)
 }
 
 /// Whether the folder `entry` names is on `device`, the root's: a mount point inside the
-/// tree is named but not walked into. A folder whose device cannot be read is walked.
-#[cfg(unix)]
+/// tree is named but not walked into. A folder whose device cannot be read is walked, and
+/// where the system tells no device, every folder is.
 pub(crate) fn same_device(entry: &fs::DirEntry, device: Option<u64>) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-    match (device, entry.metadata()) {
-        (Some(device), Ok(meta)) => meta.dev() == device,
+    match (device, apertrust_base::fs::entry_device(entry)) {
+        (Some(device), Some(its)) => its == device,
         _ => true,
     }
-}
-
-/// Elsewhere every folder is walked.
-#[cfg(not(unix))]
-pub(crate) fn same_device(_entry: &fs::DirEntry, _device: Option<u64>) -> bool {
-    true
 }
 
 #[cfg(test)]

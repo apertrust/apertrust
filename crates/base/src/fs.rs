@@ -16,8 +16,11 @@
 
 //! [`file_name`], a file's name or the whole path where it has none, [`home_dir`], the
 //! person's home folder, and [`writable`], whether anyone may write a folder, need no
-//! feature; the
-//! safe write (decision 53), with no `unsafe`, comes with the `fs` feature.
+//! feature, nor do what the system's own flags say of a file or a folder
+//! ([`hidden_by_flag`], [`PACKAGE_EXTENSIONS`], [`file_flags`], [`file_attributes`]) and
+//! what it tells of the volume a file is on ([`device`], [`entry_device`],
+//! [`mount_point`]); the safe write (decision 53), with no `unsafe`, comes with the `fs`
+//! feature.
 #![cfg_attr(
     any(feature = "fs", test),
     doc = r"
@@ -42,24 +45,28 @@ crash only ever shows a complete file under a photo's name:
 "
 )]
 //!
-//! Bulk listing and cloud placeholders' flags, which need foreign calls, are planned.
+//! Bulk listing, which needs foreign calls, is planned.
 
 use std::borrow::Cow;
 use std::path::Path;
 
+mod flags;
 mod home;
 #[cfg(any(feature = "fs", test))]
 mod temporary;
 #[cfg(any(feature = "fs", test))]
 mod uncached;
+mod volumes;
 #[cfg(any(feature = "fs", test))]
 mod write;
 
+pub use flags::{PACKAGE_EXTENSIONS, file_attributes, file_flags, hidden_by_flag};
 pub use home::home_dir;
 #[cfg(any(feature = "fs", test))]
 pub use temporary::{STALE_AFTER, create, is_temporary_name, remove_if_stale};
 #[cfg(any(feature = "fs", test))]
 pub use uncached::{read_uncached, sync, uncache_writes};
+pub use volumes::{device, entry_device, mount_point};
 #[cfg(any(feature = "fs", test))]
 pub use write::{Retry, Written, persist_noclobber, persist_retrying, write, write_if};
 

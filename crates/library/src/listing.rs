@@ -50,6 +50,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use apertrust_base::fs::{PACKAGE_EXTENSIONS, file_attributes, file_flags, hidden_by_flag};
+
 use crate::sidecar::SUFFIX;
 
 /// How many events the channel holds before the worker waits for the caller.
@@ -640,74 +642,23 @@ pub(crate) fn kind(entry: &fs::DirEntry, name: &str) -> Kind {
     }
 }
 
-/// The extensions of the Mac's packages, folders Finder shows as one file: never listed
-/// as subfolders or walked into.
-#[cfg(target_os = "macos")]
-const PACKAGES: [&str; 5] = ["app", "bundle", "framework", "photoslibrary", "plugin"];
-
-/// Whether the folder `name` is a Mac package, by its extension ([`PACKAGES`]).
-#[cfg(target_os = "macos")]
+/// Whether the folder `name` is a package, a folder the system's file manager shows as one
+/// file, as the Mac's are, by its extension ([`PACKAGE_EXTENSIONS`]): never listed as a
+/// subfolder or walked into.
 fn package(name: &str) -> bool {
-    PACKAGES
+    PACKAGE_EXTENSIONS
         .iter()
         .any(|extension| has_extension(name, extension))
-}
-
-/// Elsewhere a folder is a folder, whatever its name.
-#[cfg(not(target_os = "macos"))]
-fn package(_name: &str) -> bool {
-    false
-}
-
-/// Whether Finder's hidden flag is set on the folder `entry` names; a folder whose flags
-/// cannot be read is shown.
-#[cfg(target_os = "macos")]
-fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
-    use std::os::macos::fs::MetadataExt as _;
-    /// `UF_HIDDEN` in `<sys/stat.h>`: Finder hides the item.
-    const UF_HIDDEN: u32 = 0x8000;
-    entry
-        .metadata()
-        .is_ok_and(|meta| meta.st_flags() & UF_HIDDEN != 0)
-}
-
-/// Whether the hidden attribute is set on the folder `entry` names, from the directory
-/// listing's own data; a folder whose attributes cannot be read is shown.
-#[cfg(windows)]
-fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
-    use std::os::windows::fs::MetadataExt as _;
-    const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
-    entry
-        .metadata()
-        .is_ok_and(|meta| meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0)
-}
-
-/// Elsewhere a dot name alone hides a folder.
-#[cfg(not(any(target_os = "macos", windows)))]
-fn hidden_by_flag(_entry: &fs::DirEntry) -> bool {
-    false
 }
 
 /// Whether the file whose metadata `meta` is has its data on the disk: false for a cloud
 /// provider's placeholder whose contents are elsewhere, which a read would download and
 /// which nothing reads in the background (decision 53). From the metadata already read,
 /// with no call of its own: the Mac's file flags ([`local_by_flags`]), Windows' attributes
-/// ([`local_by_attributes`]); elsewhere every file is on the disk.
-#[cfg(target_os = "macos")]
+/// ([`local_by_attributes`]); elsewhere, which has neither, every file is on the disk.
 pub fn is_local(meta: &fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt as _;
-    local_by_flags(meta.st_flags())
-}
-
-#[cfg(windows)]
-pub fn is_local(meta: &fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt as _;
-    local_by_attributes(meta.file_attributes())
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-pub fn is_local(_meta: &fs::Metadata) -> bool {
-    true
+    file_flags(meta).is_none_or(local_by_flags)
+        && file_attributes(meta).is_none_or(local_by_attributes)
 }
 
 /// `SF_DATALESS` in `<sys/stat.h>`: the file's data is not on the disk, as iCloud Drive
