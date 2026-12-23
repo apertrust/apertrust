@@ -21,7 +21,7 @@ use std::any::{Any, TypeId};
 use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map};
 use std::io;
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -121,8 +121,19 @@ pub struct Store {
     /// None where nothing may be written: a newer version's file, one that cannot be read,
     /// or no storage at all.
     writer: Option<Writer>,
-    /// Why changes are not saved, None while they are; the writer's thread sets it too.
-    unsaved: Arc<Mutex<Option<Unsaved>>>,
+    /// Why changes are not saved, and who to wake as that changes; the writer's thread
+    /// sets it too.
+    unsaved: Arc<Saving>,
+}
+
+/// Why a store's changes are not saved, which the writer's thread sets after each write,
+/// with what it calls when that changes ([`Store::wake_with`]).
+#[derive(Default)]
+struct Saving {
+    /// None while the changes are saved.
+    unsaved: Mutex<Option<Unsaved>>,
+    /// Called on the writer's thread after a write changes `unsaved`; set once.
+    wake: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 /// Why a store cannot save its changes, which Settings says (`docs/settings.md`).
@@ -165,7 +176,10 @@ impl Store {
             (false, true) => Some(Unsaved::Newer),
             (false, false) => Some(Unsaved::Unwritable),
         };
-        let unsaved = Arc::new(Mutex::new(unsaved));
+        let unsaved = Arc::new(Saving {
+            unsaved: Mutex::new(unsaved),
+            wake: OnceLock::new(),
+        });
         let writer = loaded
             .writable
             .then(|| Writer::start(storage, loaded.base, Arc::clone(&unsaved)));
@@ -239,7 +253,19 @@ impl Store {
     /// written ([`nowhere`](Store::nowhere), [`read_only`](Store::read_only)): a newer
     /// file, one that cannot be written, or a write that failed since, until one succeeds.
     pub fn unsaved(&self) -> Option<Unsaved> {
-        *self.unsaved.lock().unwrap_or_else(PoisonError::into_inner)
+        *self
+            .unsaved
+            .unsaved
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Calls `wake` on the writer's thread each time a write changes
+    /// [`unsaved`](Store::unsaved), a write failing or one succeeding after a failure, so
+    /// a client that draws it looks again without waiting for other input. Set once: a
+    /// later call is ignored.
+    pub fn wake_with(&self, wake: impl Fn() + Send + Sync + 'static) {
+        let _ = self.unsaved.wake.set(Box::new(wake));
     }
 
     /// Holds `overrides`, `--conf`'s values, over what the store read, for this run alone:
@@ -1024,11 +1050,7 @@ enum Wrote {
 impl Writer {
     /// Starts writing to `storage`; `base` is the file as it was read, and then as last
     /// written, for a file damaged since, so a damage keeps this run's earlier writes.
-    fn start(
-        mut storage: Box<dyn Storage>,
-        mut base: Table,
-        unsaved: Arc<Mutex<Option<Unsaved>>>,
-    ) -> Writer {
+    fn start(mut storage: Box<dyn Storage>, mut base: Table, saving: Arc<Saving>) -> Writer {
         let (asks, received) = mpsc::channel::<Ask>();
         let thread = std::thread::Builder::new()
             .name("settings writer".to_owned())
@@ -1053,20 +1075,34 @@ impl Writer {
                     }
                     if let Some(job) = pending.take() {
                         let wrote = write(storage.as_mut(), &base, &job);
-                        let mut state = unsaved.lock().unwrap_or_else(PoisonError::into_inner);
-                        match wrote {
+                        let mut state = saving
+                            .unsaved
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner);
+                        let before = *state;
+                        let stop = match wrote {
                             Wrote::Written(table) => {
                                 base = table;
                                 *state = None;
+                                false
                             }
                             Wrote::Failed => {
                                 pending = Some(job);
                                 *state = Some(Unsaved::Unwritable);
+                                false
                             }
                             Wrote::Stop(why) => {
                                 *state = Some(why);
-                                return;
+                                true
                             }
+                        };
+                        let changed = *state != before;
+                        drop(state);
+                        if let Some(wake) = saving.wake.get().filter(|_| changed) {
+                            wake();
+                        }
+                        if stop {
+                            return;
                         }
                     }
                     for done in waiting {

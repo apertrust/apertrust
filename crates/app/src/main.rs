@@ -1132,6 +1132,9 @@ impl App {
         apertrust_display::on_opened_files(move || ctx.request_repaint());
         let ctx = cc.egui_ctx.clone();
         apertrust_display::on_reopen(move || ctx.request_repaint());
+        // Settings says at once when a write of settings.toml fails or succeeds again.
+        let ctx = cc.egui_ctx.clone();
+        app.keeper.wake_with(move || ctx.request_repaint());
         app
     }
 
