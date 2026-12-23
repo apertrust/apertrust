@@ -121,6 +121,12 @@ impl Keeper {
         self.store.unsaved()
     }
 
+    /// Calls `wake` on the settings writer's thread each time [`unsaved`](Keeper::unsaved)
+    /// changes, so Settings shows it without waiting for other input; set once.
+    pub fn wake_with(&self, wake: impl Fn() + Send + Sync + 'static) {
+        self.store.wake_with(wake);
+    }
+
     /// Whether `--conf` sets `setting` for this run, so the Settings dialog draws its row
     /// disabled, saying why (decision 43).
     pub fn overridden(&self, setting: &dyn Declared) -> bool {

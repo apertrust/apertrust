@@ -1536,6 +1536,36 @@ fn a_failed_write_is_unsaved_until_a_write_succeeds() {
 }
 
 #[test]
+fn a_write_that_changes_what_is_unsaved_wakes_the_client_once() {
+    let memory = Memory::failing(1);
+    let mut store = memory.open();
+    let woken = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&woken);
+    store.wake_with(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    let woke = || woken.load(Ordering::SeqCst);
+    // A write that fails wakes it once the store says so.
+    let start = Instant::now();
+    store.set(&THEME, Theme::Light);
+    store.poll(start);
+    store.poll(start + DELAY);
+    wait_for(|| woke() == 1);
+    assert_eq!(store.unsaved(), Some(Unsaved::Unwritable));
+    // The next write succeeds, and the store is saved again: woken once more.
+    store.set(&SCALE, 1.5);
+    store.poll(start + DELAY * 2);
+    store.poll(start + DELAY * 3);
+    wait_for(|| woke() == 2);
+    assert_eq!(store.unsaved(), None);
+    // A write that changes nothing of it wakes nothing.
+    store.set(&SCALE, 2.0);
+    store.save();
+    assert_eq!(memory.writes(), 2);
+    assert_eq!(woke(), 2);
+}
+
+#[test]
 fn two_stores_on_one_file_merge_setting_by_setting() {
     let folder = Folder::new("two");
     let (mut one, mut two) = (folder.open(), folder.open());
