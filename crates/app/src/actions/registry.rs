@@ -91,7 +91,8 @@ impl Action {
             | Intent::TouchMode
             | Intent::ShowHiddenTools
             | Intent::Guides
-            | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
+            | Intent::Clipping(_)
+            | Intent::ScopesClippingMarks => Some(state.checked.contains(self.id)),
             Intent::ShowAs(tool) => Some(
                 show_as_tools()
                     .position(|shown| shown == tool)
@@ -424,6 +425,7 @@ pub fn options_tip(id: ActionId, state: &State) -> Option<&'static str> {
         ActionId::COMPRESS_HISTORY => Some("history-compress-tip"),
         ActionId::TRUNCATE_HISTORY => Some("history-truncate-tip"),
         ActionId::CREATE_STYLE => Some("history-options-style-tip"),
+        ActionId::SCOPES_CLIPPING_MARKS => Some("scopes-clipping-marks-tip"),
         ActionId::SECTION_COPY_SETTINGS | ActionId::SECTION_PASTE_SETTINGS => {
             Some("section-options-later")
         }
@@ -2234,6 +2236,17 @@ pub static ACTIONS: &[Action] = &[
         &[],
         ClipWarning::Gamut,
     ),
+    // The Scopes section's ⋯ item (decision 93), with no key: it sets how the graph draws,
+    // so it can run whether a photo is open or not.
+    Action {
+        id: ActionId::SCOPES_CLIPPING_MARKS,
+        message: "scopes-options-clipping-marks",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::ScopesClippingMarks),
+    },
     // The Toolbar's Auto adjust (decision 143): every checked tool's auto adjust at once, one
     // change. No default key; the App's fact says whether a photo is live and a checked tool
     // can run ([`App::shell_state`]).

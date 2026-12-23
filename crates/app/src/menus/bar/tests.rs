@@ -41,7 +41,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 73] = [
+const LEFT_OUT: [ActionId; 74] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -52,6 +52,8 @@ const LEFT_OUT: [ActionId; 73] = [
     ActionId::COMPRESS_HISTORY,
     ActionId::TRUNCATE_HISTORY,
     ActionId::CREATE_STYLE,
+    // The Scopes' ⋯ item, which its ⋯ holds alone (decision 93).
+    ActionId::SCOPES_CLIPPING_MARKS,
     // A History step's menu's, which act on its step alone (decision 91).
     ActionId::STEP_GO_TO,
     ActionId::STEP_SHOW_TOOL,

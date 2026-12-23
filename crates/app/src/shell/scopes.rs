@@ -74,6 +74,12 @@ impl Shell {
         }
     }
 
+    /// Shows or hides the graph's clipping marks, as the Scopes' ⋯ item Show Clipping Marks
+    /// asks, kept with the rest of the view. The photo's overlays are not touched.
+    pub(crate) fn toggle_clipping_marks(&mut self) {
+        self.scopes.clipping_marks = !self.scopes.clipping_marks;
+    }
+
     /// What the session is to count of each frame for the Scopes section as it stands in
     /// `ctx`'s window ([`scopes::wanted`]); asked whether a photo is open or not, so a
     /// photo's first frame is counted as it renders.

@@ -60,7 +60,7 @@ fn a_tool_s_options_begin_with_the_app_s_items_that_apply_to_it() {
         ]
     );
     assert_eq!(ids("export"), ["section-reset"]);
-    assert!(ids("scopes").is_empty());
+    assert_eq!(ids("scopes"), ["scopes-clipping-marks"]);
     assert!(ids("collections").is_empty());
     let entries = options(&ctx, "exposure", bound(&keymap), &state);
     for item in items(&entries).into_iter().skip(1) {

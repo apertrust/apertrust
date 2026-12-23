@@ -1949,6 +1949,8 @@ history-styles-applied = Застосовані стилі
 # A step noted before the presets' pull-down lost Default settings, which sidecars still
 # hold; new steps no longer use it.
 history-default-settings = Типові налаштування
+scopes-options-clipping-marks = Показувати позначки обрізання
+scopes-clipping-marks-tip = Показує смуги на краях графіка там, де пікселі обрізаються.
 history-options-compress = Стиснути історію
 history-options-truncate = Обрізати історію
 history-compress-tip = Залишає останній крок кожного інструмента до вибраного й вилучає решту. Знімок не змінюється, окрім як на «Оригіналі»: там уся історія зникає, і знімок починає знову з типових кроків.

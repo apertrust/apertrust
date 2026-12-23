@@ -579,6 +579,7 @@ impl Default for Settings {
                 shadow_clipping: SCOPES_SHADOW_CLIPPING.default(),
                 highlight_clipping: SCOPES_HIGHLIGHT_CLIPPING.default(),
                 gamut_clipping: SCOPES_GAMUT_CLIPPING.default(),
+                clipping_marks: SCOPES_CLIPPING_MARKS.default(),
             },
             browser: BrowserSettings::default(),
             keys: BTreeMap::new(),
@@ -667,6 +668,7 @@ impl Settings {
                 shadow_clipping: store.get(&SCOPES_SHADOW_CLIPPING),
                 highlight_clipping: store.get(&SCOPES_HIGHLIGHT_CLIPPING),
                 gamut_clipping: store.get(&SCOPES_GAMUT_CLIPPING),
+                clipping_marks: store.get(&SCOPES_CLIPPING_MARKS),
             },
             browser: BrowserSettings {
                 sort: Sort {
@@ -886,6 +888,9 @@ impl Settings {
         }
         if view.gamut_clipping != before.gamut_clipping {
             store.set(&SCOPES_GAMUT_CLIPPING, view.gamut_clipping);
+        }
+        if view.clipping_marks != before.clipping_marks {
+            store.set(&SCOPES_CLIPPING_MARKS, view.clipping_marks);
         }
         let (browser, before) = (s.browser, was.browser);
         if browser.sort.key != before.sort.key {

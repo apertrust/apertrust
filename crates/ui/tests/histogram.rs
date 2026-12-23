@@ -439,6 +439,56 @@ fn screen_readers_hear_the_graph_and_what_clips() {
     );
 }
 
+/// How many bands in the clipping colours the graph draws: one of shadows' and one of
+/// highlights', each a filled rectangle inside the graph.
+fn marks(harness: &Harness<'_, Scopes>) -> (usize, usize) {
+    let colors = Theme::builtin(Builtin::Dark).colors;
+    let frame = graph(harness);
+    let count = |colour: egui::Color32| {
+        let bands = harness.output().shapes.iter().filter(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Rect(rect)
+                if rect.fill == colour && frame.contains_rect(rect.rect))
+        });
+        bands.count()
+    };
+    (count(colors.clip_shadows), count(colors.clip_highlights))
+}
+
+/// A graph whose view has its clipping marks off draws none where one with them on draws
+/// a band at each edge that clips, in each graph that has them; the description still
+/// gives the clipped shares, and the vectorscope has no marks either way.
+#[test]
+fn the_clipping_marks_are_drawn_unless_the_view_turns_them_off() {
+    for scope in [Scope::Histogram, Scope::Waveform, Scope::Parade] {
+        for (marks_on, expected) in [(true, (1, 1)), (false, (0, 0))] {
+            let view = ScopeView {
+                scope,
+                clipping_marks: marks_on,
+                ..ScopeView::default()
+            };
+            let mut harness = scopes_in(view, Locale::EnGb, Builtin::Dark);
+            harness.run();
+            assert_eq!(marks(&harness), expected, "{scope:?}, marks on: {marks_on}");
+            assert_eq!(
+                harness
+                    .get_by_role(Role::Image)
+                    .accesskit_node()
+                    .description()
+                    .unwrap(),
+                "Shadows clipped: 0.12%, highlights clipped: 0.4%",
+                "{scope:?}, marks on: {marks_on}"
+            );
+        }
+    }
+    let view = ScopeView {
+        scope: Scope::Vectorscope,
+        ..ScopeView::default()
+    };
+    let mut harness = scopes_in(view, Locale::EnGb, Builtin::Dark);
+    harness.run();
+    assert_eq!(marks(&harness), (0, 0));
+}
+
 /// The four graphs with the pointer over the histogram's scale, its tooltip open, in the
 /// pseudo-locale.
 #[test]

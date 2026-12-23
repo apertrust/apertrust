@@ -207,6 +207,72 @@ fn a_reading_with_the_vectorscope_reaches_its_graph() {
     assert!(drawn(&harness));
 }
 
+/// How many bands in the clipping colours the scopes' graph draws, shadows' and
+/// highlights', each a filled rectangle inside the graph.
+fn marks(harness: &Harness<'_, Bench>, name: &str) -> (usize, usize) {
+    let colors = &apertrust_ui::theme(&harness.ctx).colors;
+    let frame = harness.get_by_role_and_label(Role::Image, name).rect();
+    let count = |colour: egui::Color32| {
+        let bands = harness.output().shapes.iter().filter(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Rect(rect)
+                if rect.fill == colour && frame.contains_rect(rect.rect))
+        });
+        bands.count()
+    };
+    (count(colors.clip_shadows), count(colors.clip_highlights))
+}
+
+/// ⋯'s Show Clipping Marks is checked at first, with the graph's marks drawn; chosen it
+/// hides them and keeps `scopes.clipping_marks = false` for the next run; chosen again it
+/// brings them back. What the graph says to screen readers and the photo's overlays stay
+/// as they were.
+#[test]
+fn show_clipping_marks_hides_and_shows_the_graph_s_marks_and_is_kept() {
+    let folder = crate::testing::settings::Folder::new("scopes-clipping-marks");
+    let said = "Shadows clipped: 0.01%, highlights clipped: 5%";
+    let ready = |folder: &crate::testing::settings::Folder| {
+        let mut harness = kept_bench(folder);
+        harness.run();
+        let reading = crate::testing::scopes::reading(true, false, false);
+        harness.state_mut().mirror.scopes.receive(&reading);
+        harness.run();
+        harness
+    };
+    let choose = |harness: &mut Harness<'_, Bench>| {
+        harness
+            .get_by_role_and_label(Role::Button, "Scopes options")
+            .click();
+        harness.run();
+        let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Show Clipping Marks");
+        let checked = item.accesskit_node().toggled();
+        item.click();
+        harness.run();
+        checked
+    };
+    let mut harness = ready(&folder);
+    assert!(harness.state().shell.scopes.clipping_marks);
+    assert_eq!(marks(&harness, "Histogram"), (1, 1));
+    // Chosen: unchecked from then on, the marks gone, the rest as it was.
+    assert_eq!(choose(&mut harness), Some(egui::accesskit::Toggled::True));
+    assert!(!harness.state().shell.scopes.clipping_marks);
+    assert_eq!(marks(&harness, "Histogram"), (0, 0));
+    assert_eq!(graph_says(&harness, "Histogram"), said);
+    let view = harness.state().shell.scopes;
+    assert!(!view.shadow_clipping && !view.highlight_clipping && !view.gamut_clipping);
+    harness.state_mut().keeper.flush();
+    let text = folder.text();
+    let scopes = text.split("[scopes]").nth(1).expect("[scopes]");
+    assert!(scopes.contains("clipping_marks = false"), "{text}");
+    // The next run starts with them hidden, the item unchecked; chosen, they are back.
+    drop(harness);
+    let mut harness = ready(&folder);
+    assert_eq!(marks(&harness, "Histogram"), (0, 0));
+    assert_eq!(choose(&mut harness), Some(egui::accesskit::Toggled::False));
+    assert!(harness.state().shell.scopes.clipping_marks);
+    assert_eq!(marks(&harness, "Histogram"), (1, 1));
+    assert_eq!(graph_says(&harness, "Histogram"), said);
+}
+
 /// The pixels of `harness`'s frame, drawn, within an 8-bit step of `colour`.
 fn painted(harness: &mut Harness<'_, Bench>, colour: egui::Color32) -> usize {
     let drawn = harness.render().expect("drawn");

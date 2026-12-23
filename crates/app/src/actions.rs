@@ -165,6 +165,9 @@ impl ActionId {
     pub const COMPRESS_HISTORY: ActionId = ActionId("compress-history");
     pub const TRUNCATE_HISTORY: ActionId = ActionId("truncate-history");
     pub const CREATE_STYLE: ActionId = ActionId("create-style");
+    /// The Scopes section's ⋯ item Show Clipping Marks: the graph's clipping marks on or off,
+    /// kept as `scopes.clipping_marks` (decision 93).
+    pub const SCOPES_CLIPPING_MARKS: ActionId = ActionId("scopes-clipping-marks");
     /// Edit › Save Edit as Style…: Create a Style…'s dialog, from the Edit menu.
     pub const SAVE_STYLE: ActionId = ActionId("save-style");
     /// A History step's menu (decision 91): Go to Step, `Command::GoTo` of the step; Show
@@ -628,6 +631,9 @@ pub enum Intent {
     /// The photo's clipping overlays turned on or off, kept with the scopes' view
     /// (`ScopeView`).
     Clipping(ClipWarning),
+    /// The Scopes' graph's clipping marks turned on or off, kept with the scopes' view
+    /// (`ScopeView::clipping_marks`).
+    ScopesClippingMarks,
     /// The guides over the photo turned on or off (decision 92).
     Guides,
     /// The guide type chosen, `guides.type`, and the guides turned on.
@@ -965,7 +971,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 35] = [
+const FACTS: [ActionId; 36] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -997,6 +1003,7 @@ const FACTS: [ActionId; 35] = [
     ActionId::CLIPPING_HIGHLIGHTS,
     ActionId::CLIPPING_SHADOWS,
     ActionId::CLIPPING_GAMUT,
+    ActionId::SCOPES_CLIPPING_MARKS,
     ActionId::TOUCH_MODE,
     ActionId::GUIDE,
     ActionId::SAMPLE_PHOTOS,
