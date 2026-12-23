@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Linux's part of the base's platform module: what it shares with Android
-//! (`linux_kernel.rs`), its name, and the network mounts of its mount table, asked with
-//! `statvfs`.
+//! (`linux_kernel.rs`), its name, the network mounts of its mount table, asked with
+//! `statvfs`, and its machine id.
 
 #[cfg(any(feature = "fs", test))]
 use std::fs;
@@ -30,6 +30,12 @@ use crate::settings::Platform;
 
 /// Linux.
 pub(crate) const PLATFORM: Platform = Platform::Linux;
+
+/// The system's machine id, through `machine-uid`.
+#[cfg(any(feature = "machine", test))]
+pub(crate) fn machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    machine_uid::get()
+}
 
 /// `/proc/self/mountinfo`, read: the network mounts `sysinfo`'s list leaves out.
 #[cfg(any(feature = "fs", test))]

@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Android's part of the base's platform module: what it shares with Linux
-//! (`linux_kernel.rs`), since Android's kernel is Linux's, its name, and its mounts, whose
-//! table is not read.
+//! (`linux_kernel.rs`), since Android's kernel is Linux's, its name, its mounts, whose
+//! table is not read, and its machine id, which it gives none of.
 
 #[cfg(any(feature = "fs", test))]
 use std::io;
@@ -28,6 +28,13 @@ use crate::settings::Platform;
 
 /// Android.
 pub(crate) const PLATFORM: Platform = Platform::Android;
+
+/// None: `machine-uid` does not cover Android, which gives a command-line program none it
+/// can read; the app gives its own to the library.
+#[cfg(any(feature = "machine", test))]
+pub(crate) fn machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    Err("Android gives none".into())
+}
 
 /// None: the volumes the system lists are taken as they are.
 #[cfg(any(feature = "fs", test))]

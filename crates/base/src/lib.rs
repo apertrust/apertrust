@@ -36,6 +36,8 @@
 //! - `jobs`, behind the `jobs` feature, which the engine and the library turn on:
 //!   darktable's control jobs, its queues, priorities, workers, progress and cancel
 //!   (decision 57), knowing nothing of images or the GPU.
+//! - `machine`, behind the `machine` feature, which the library turns on (decision 47):
+//!   the system's machine id, through `machine-uid`, none on Android.
 //! - `download`, behind the `download` feature, which only the crates that download turn
 //!   on (decision 129): the downloader, a pinned file fetched by its URL, size and SHA-256,
 //!   resumed, tried again and checked, and a short answer read, over HTTPS with rustls on
@@ -82,6 +84,8 @@ pub mod fs;
 pub mod jobs;
 #[cfg(feature = "log")]
 pub mod log;
+#[cfg(any(feature = "machine", test))]
+pub mod machine;
 mod platform;
 pub mod settings;
 #[cfg(feature = "testing")]

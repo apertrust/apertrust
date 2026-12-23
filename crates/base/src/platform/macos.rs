@@ -32,6 +32,12 @@ use crate::settings::Platform;
 /// macOS.
 pub(crate) const PLATFORM: Platform = Platform::Mac;
 
+/// The system's machine id, through `machine-uid`.
+#[cfg(any(feature = "machine", test))]
+pub(crate) fn machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    machine_uid::get()
+}
+
 /// None: the system's list of disks holds every mount.
 #[cfg(any(feature = "fs", test))]
 pub(crate) fn mount_table() -> Option<io::Result<String>> {

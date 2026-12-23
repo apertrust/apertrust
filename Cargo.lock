@@ -308,6 +308,7 @@ name = "apertrust-base"
 version = "0.0.0"
 dependencies = [
  "directories",
+ "machine-uid",
  "minisign-verify",
  "rustix 1.1.6",
  "rustls",
@@ -465,7 +466,6 @@ dependencies = [
  "chrono",
  "flate2",
  "getrandom 0.4.4",
- "machine-uid",
  "quick-xml 0.42.0",
  "serde",
  "sha2",

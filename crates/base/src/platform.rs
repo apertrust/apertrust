@@ -18,8 +18,8 @@
 //! write bits and a new file's mode, the long form of a path, the rename Windows refuses
 //! for a moment, the read and the sync past the system's cache, the case of the platform
 //! folder's name, the flags that hide a folder or keep a file's data elsewhere, the Mac's
-//! packages, a file's device and its volume's mount point, the platform's name, and
-//! Linux's mount table and a network mount's space.
+//! packages, a file's device and its volume's mount point, the platform's name, Linux's
+//! mount table and a network mount's space, and the system's machine id.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
 //! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,
