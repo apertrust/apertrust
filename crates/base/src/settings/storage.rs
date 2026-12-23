@@ -112,13 +112,9 @@ fn temporary(file: &str, name: &str) -> bool {
 fn create(path: &Path, permissions: Option<&Permissions>) -> io::Result<File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
-    #[cfg(unix)]
     if let Some(permissions) = permissions {
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        options.mode(permissions.mode() & 0o7777);
+        crate::platform::create_mode(&mut options, permissions);
     }
-    #[cfg(not(unix))]
-    let _ = permissions;
     options.open(path)
 }
 

@@ -1,0 +1,49 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The operating system's services as the base reaches them (decision 164): a folder's
+//! write bits and a new file's mode, the long form of a path, the rename Windows refuses
+//! for a moment, the read and the sync past the system's cache, and the case of the
+//! platform folder's name.
+//!
+//! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
+//! `android.rs`, each giving the same constants and functions, and `unix.rs` for what
+//! macOS, Linux and Android share. This file holds the only cfg lines, choosing the file,
+//! and re-exports what the chosen one gives, so a caller has none. Android's file
+//! re-exports Linux's. The steps around them, the safe write's and the uncached read's,
+//! stay in `fs`, which every platform's tests run.
+
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(unix)]
+mod unix;
+#[cfg(target_os = "windows")]
+mod windows;
+
+#[cfg(target_os = "android")]
+use android as native;
+#[cfg(target_os = "linux")]
+use linux as native;
+#[cfg(target_os = "macos")]
+use macos as native;
+#[cfg(target_os = "windows")]
+use windows as native;
+
+pub(crate) use native::*;

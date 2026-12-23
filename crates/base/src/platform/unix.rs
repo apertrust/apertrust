@@ -1,0 +1,98 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! What macOS, Linux and Android share of the base's platform module: Unix's mode bits,
+//! its error codes, its paths, which reach any length as they are, and its reads, which
+//! are buffered and drop the cache's pages once the file is open.
+
+use std::fs::{self, OpenOptions, Permissions};
+#[cfg(any(feature = "fs", test))]
+use std::io;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+#[cfg(any(feature = "fs", test))]
+use std::path::{Path, PathBuf};
+
+#[cfg(any(feature = "fs", test))]
+use crate::fs::Retry;
+
+/// Whether anyone may write the folder `metadata` describes: its write bits.
+pub(crate) fn writable(metadata: &fs::Metadata) -> bool {
+    metadata.permissions().mode() & 0o222 != 0
+}
+
+/// Has `options` create its file with the mode of `permissions`.
+pub(crate) fn create_mode(options: &mut OpenOptions, permissions: &Permissions) {
+    options.mode(permissions.mode() & 0o7777);
+}
+
+/// The permissions a temporary file is made with before the umask: 0o666, as a file made
+/// in the usual way, not `tempfile`'s 0600. The umask then takes its bits away, to 0o644
+/// under the usual 022, so no file is made writable by others unless the person's umask
+/// says so.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn new_file_permissions() -> Option<Permissions> {
+    Some(Permissions::from_mode(0o666)) // NOSONAR: before the umask, as `File::create` does
+}
+
+/// The read, write and execute bits of the regular file at `path`, which the file that
+/// replaces it keeps; none for a link, another kind of file or no file.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn replacement_permissions(path: &Path) -> io::Result<Option<Permissions>> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => Ok(Some(Permissions::from_mode(
+            meta.permissions().mode() & 0o777,
+        ))),
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// The refusal of a file system that has no exclusive rename and no hard links: `ENOTSUP`
+/// or `EOPNOTSUPP`, which std gives no kind of its own.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn unsupported(error: &io::Error) -> bool {
+    use rustix::io::Errno;
+    let codes = [
+        Errno::NOTSUP.raw_os_error(),
+        Errno::OPNOTSUPP.raw_os_error(),
+    ];
+    error
+        .raw_os_error()
+        .is_some_and(|code| codes.contains(&code))
+}
+
+/// None: a Unix path reaches any length as it is.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn verbatim(path: &Path) -> Option<PathBuf> {
+    let _ = path;
+    None
+}
+
+/// A refused rename is final.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const RENAME_RETRY: Retry = Retry::NONE;
+
+/// Nothing: a Unix read past the cache opens the file as any read does, and drops the
+/// cache's pages once it is open (`uncache_reads`).
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn open_unbuffered(options: &mut OpenOptions) {
+    let _ = options;
+}
+
+/// A read shorter than asked is not yet the file's end: the next read says.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const SHORT_READ_ENDS: bool = false;

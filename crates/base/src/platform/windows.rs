@@ -1,0 +1,135 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Windows' part of the base's platform module: its attributes, its verbatim paths, the
+//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING` and the platform folder's
+//! name.
+
+#[cfg(any(feature = "fs", test))]
+use std::fs::File;
+use std::fs::{self, OpenOptions, Permissions};
+#[cfg(any(feature = "fs", test))]
+use std::io;
+#[cfg(any(feature = "fs", test))]
+use std::path::Path;
+#[cfg(any(feature = "fs", test))]
+use std::time::Duration;
+
+#[cfg(any(feature = "fs", test))]
+use crate::fs::Retry;
+
+/// Always: a folder's read-only attribute means something else on Windows, so it is not
+/// asked.
+pub(crate) fn writable(metadata: &fs::Metadata) -> bool {
+    let _ = metadata;
+    true
+}
+
+/// Nothing: Windows has no mode bits to create a file with.
+pub(crate) fn create_mode(options: &mut OpenOptions, permissions: &Permissions) {
+    let _ = (options, permissions);
+}
+
+/// None: a temporary file is made as `tempfile` makes it.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn new_file_permissions() -> Option<Permissions> {
+    None
+}
+
+/// None: Windows has no mode bits for the file that replaces `path` to keep.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn replacement_permissions(path: &Path) -> io::Result<Option<Permissions>> {
+    let _ = path;
+    Ok(None)
+}
+
+/// The refusal of a file system that has no exclusive rename and no hard links.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn unsupported(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::Unsupported
+}
+
+/// `path` made absolute and verbatim, `\\?\C:\…` or `\\?\UNC\server\share\…`; `None` for one
+/// that is verbatim already or cannot be made absolute.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn verbatim(path: &Path) -> Option<std::path::PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::path::{Component, Prefix};
+    // `absolute` resolves `.`, `..` and `/`, which a verbatim path would take literally.
+    let full = std::path::absolute(path).ok()?;
+    let Some(Component::Prefix(prefix)) = full.components().next() else {
+        return None;
+    };
+    let wide = full.as_os_str().encode_wide();
+    let long: Vec<u16> = match prefix.kind() {
+        Prefix::Disk(_) => r"\\?\".encode_utf16().chain(wide).collect(),
+        // `\\server\share\…` with its first backslash taken by `UNC`.
+        Prefix::UNC(..) => r"\\?\UNC".encode_utf16().chain(wide.skip(1)).collect(),
+        _ => return None,
+    };
+    Some(OsString::from_wide(&long).into())
+}
+
+/// Ten more tries 100 ms apart, about a second: an indexer or a virus scanner often holds a
+/// file just written for a moment.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const RENAME_RETRY: Retry = Retry {
+    attempts: 10,
+    pause: Duration::from_millis(100),
+};
+
+/// Has `options` read past the system's buffers: `FILE_FLAG_NO_BUFFERING`, whose reads
+/// must be whole sectors into an aligned buffer.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn open_unbuffered(options: &mut OpenOptions) {
+    use std::os::windows::fs::OpenOptionsExt;
+    /// `FILE_FLAG_NO_BUFFERING`, from `winbase.h`.
+    const NO_BUFFERING: u32 = 0x2000_0000;
+    options.custom_flags(NO_BUFFERING);
+}
+
+/// Unbuffered, a read shorter than asked is the file's end, and the position after it no
+/// longer whole sectors, which the next read would be refused for.
+#[cfg(any(feature = "fs", test))]
+pub(crate) const SHORT_READ_ENDS: bool = true;
+
+/// The platform folder is named as the app is, `Apertrust`.
+#[cfg(any(feature = "folders", test))]
+pub(crate) const FOLDER_IN_LOWER_CASE: bool = false;
+
+/// Nothing: the read-back opens the file unbuffered (`open_unbuffered`).
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn uncache_writes(file: &File) -> io::Result<()> {
+    let _ = file;
+    Ok(())
+}
+
+/// Nothing: the file was opened unbuffered (`open_unbuffered`).
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn uncache_reads(file: &File) -> io::Result<()> {
+    let _ = file;
+    Ok(())
+}
+
+/// Puts what was written through `file` on the disk: `FlushFileBuffers`, std's `sync_all`.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn sync(file: &File) -> io::Result<()> {
+    file.sync_all()
+}
+
+#[cfg(test)]
+mod tests;

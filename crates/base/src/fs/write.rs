@@ -25,6 +25,7 @@ use std::time::Duration;
 use tempfile::{NamedTempFile, PersistError};
 
 use super::temporary;
+use crate::platform;
 
 /// How often a rename Windows refuses is tried again, and how long to wait between: an
 /// indexer or a virus scanner often holds a file just written for a moment.
@@ -45,14 +46,7 @@ impl Retry {
     /// The platform's: on Windows ten more tries 100 ms apart, about a second; elsewhere a
     /// refused rename is final.
     pub const fn platform() -> Self {
-        if cfg!(windows) {
-            Self {
-                attempts: 10,
-                pause: Duration::from_millis(100),
-            }
-        } else {
-            Self::NONE
-        }
+        platform::RENAME_RETRY
     }
 }
 
@@ -112,7 +106,7 @@ fn noclobber_with(
     exclusive: impl FnOnce(NamedTempFile, &Path) -> Result<File, PersistError>,
 ) -> Result<File, PersistError> {
     match exclusive(temp, path) {
-        Err(failed) if unsupported(&failed.error) => match fs::symlink_metadata(path) {
+        Err(failed) if platform::unsupported(&failed.error) => match fs::symlink_metadata(path) {
             Ok(_) => Err(PersistError {
                 error: io::ErrorKind::AlreadyExists.into(),
                 file: failed.file,
@@ -124,26 +118,6 @@ fn noclobber_with(
             }),
         },
         done => done,
-    }
-}
-
-/// The refusal of a file system that has no exclusive rename and no hard links: `ENOTSUP`
-/// or `EOPNOTSUPP`, which std gives no kind of its own.
-fn unsupported(error: &io::Error) -> bool {
-    #[cfg(unix)]
-    {
-        use rustix::io::Errno;
-        let codes = [
-            Errno::NOTSUP.raw_os_error(),
-            Errno::OPNOTSUPP.raw_os_error(),
-        ];
-        error
-            .raw_os_error()
-            .is_some_and(|code| codes.contains(&code))
-    }
-    #[cfg(not(unix))]
-    {
-        error.kind() == io::ErrorKind::Unsupported
     }
 }
 
@@ -270,10 +244,7 @@ fn write_with(
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    #[cfg(unix)]
-    let permissions = replacement_permissions(path)?;
-    #[cfg(not(unix))]
-    let permissions = None;
+    let permissions = platform::replacement_permissions(path)?;
     // Dropped on any error below, which removes it. Restrict creation itself: a reader
     // must not be able to open a permissive temporary before it receives private bytes.
     let mut temp =
@@ -289,20 +260,6 @@ fn write_with(
     super::sync(temp.as_file())?;
     let file = persist_retrying(temp, path, retry, rename).map_err(|failed| failed.error)?;
     Ok((Written::Replaced, Some(file)))
-}
-
-#[cfg(unix)]
-fn replacement_permissions(path: &Path) -> io::Result<Option<fs::Permissions>> {
-    use std::os::unix::fs::PermissionsExt;
-
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(Some(fs::Permissions::from_mode(
-            meta.permissions().mode() & 0o777,
-        ))),
-        Ok(_) => Ok(None),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
 }
 
 /// Whether the file at `path` is there and holds exactly `bytes`.
