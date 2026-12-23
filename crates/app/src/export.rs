@@ -656,7 +656,7 @@ pub struct Export {
     /// The print lengths last entered, which a change of resolution keeps ([`Print`]).
     print: Option<Print>,
     /// Whether the platform can ask the overwrite question here
-    /// (`dialog_host::platform::shows_alerts`): where it cannot, On conflict's Overwrite
+    /// (`platform::dialog_host::shows_alerts`): where it cannot, On conflict's Overwrite
     /// is listed disabled, and Export rests while it is chosen.
     alerts: bool,
     /// The photo it acts on and how the user's exports stand, as the last frame was told.

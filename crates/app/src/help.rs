@@ -35,7 +35,7 @@ use apertrust_ui::{Locale, tr, translator};
 use eframe::egui;
 use egui::os::OperatingSystem;
 
-use crate::{dialog_host, learn, settings, workspaces};
+use crate::{learn, platform, settings, workspaces};
 
 /// The Guide's version for a build that is no release's.
 const DEVELOPMENT: &str = "development";
@@ -122,7 +122,7 @@ pub const NO_ALERT: &str = "help-no-alert";
 /// place offering Help follows, the shell's state for its actions and items, the Import
 /// sheet and Settings for their footers' buttons.
 pub fn offered(help: &settings::Help, os: OperatingSystem) -> bool {
-    let alerts = dialog_host::platform::shows_alerts(os);
+    let alerts = platform::dialog_host::shows_alerts(os);
     runs(alerts, help.allowed.as_deref(), &help.url)
 }
 

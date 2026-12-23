@@ -17,7 +17,7 @@
 use eframe::egui::{Key, Modifiers, os::OperatingSystem};
 
 use crate::actions::{Keymap, Shortcut};
-use crate::menus::mac;
+use crate::platform::macos::menus as mac;
 use crate::testing::actions::registry;
 use crate::testing::menus::placed;
 

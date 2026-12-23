@@ -30,7 +30,7 @@ use eframe::egui;
 
 use super::Ask;
 use crate::settings::{self, Settings};
-use crate::{Shell, collections, dialog_host, export, import, jobs, task};
+use crate::{Shell, collections, dialog_host, export, import, jobs, platform, task};
 
 /// Import's state as the shell keeps it (decisions 85, 113 and 114): where its window
 /// opens and how it was left, its settings, the card in and what the app does as one
@@ -168,7 +168,7 @@ impl Shell {
         let place = self.task_place();
         let main = ctx.content_rect().size();
         let monitor = ctx.input(|i| i.viewport().monitor_size);
-        let strip = if dialog_host::platform::draws_frame(ctx.os()) {
+        let strip = if platform::dialog_host::draws_frame(ctx.os()) {
             dialog_host::FRAME
         } else {
             0.0

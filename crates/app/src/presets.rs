@@ -61,7 +61,7 @@ use apertrust_ui::popup::{Entry as MenuEntry, Item as MenuItem};
 use apertrust_ui::{Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, Label, RichText, os::OperatingSystem};
 
-use crate::dialog_host::{Asks, Dialog, Form, Handed, Keys, Look, Output, platform};
+use crate::dialog_host::{Asks, Dialog, Form, Handed, Keys, Look, Output};
 
 /// The message id of a preset's history note, its name as `name`.
 pub const NOTE: &str = "history-preset";
@@ -846,7 +846,7 @@ impl<C: SheetContent + 'static> Dialog for Sheet<C> {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing = egui::vec2(t.spacing.s, t.spacing.s);
                 // A sheet has no frame to hold its title.
-                if !platform::draws_frame(ctx.os()) {
+                if !crate::platform::dialog_host::draws_frame(ctx.os()) {
                     ui.add(Label::new(RichText::new(title).heading()).selectable(false));
                 }
                 content.rows(ui, &words);

@@ -22,7 +22,8 @@
 
 use eframe::egui;
 
-use crate::window::{MAXIMISES, RESIZE_BAND, resizable};
+use crate::platform::MAXIMISES;
+use crate::window::{RESIZE_BAND, resizable};
 use crate::{Shell, settings};
 
 impl Shell {

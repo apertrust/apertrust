@@ -21,9 +21,9 @@
 //!   as it last stood, on a monitor still there ([`Monitor`], [`on_screen`], [`Spot`]),
 //!   never under its least size ([`WINDOW_MIN`], [`WindowMin`]), the start window's or the
 //!   main window's; its title ([`window_title`], decision 89) and icon ([`icon`]).
-//! - **Its frame:** on macOS the Toolbar is the title bar ([`OWN_TITLE_BAR`]); on Windows
+//! - **Its frame:** on macOS the Toolbar is the title bar ([`platform::OWN_TITLE_BAR`]); on Windows
 //!   and Linux the Toolbar draws the caption buttons and the window resizes from bands
-//!   inside its edges ([`CAPTION_BUTTONS`], [`RESIZE_BAND`], [`resize_press`]), unless the
+//!   inside its edges ([`platform::CAPTION_BUTTONS`], [`RESIZE_BAND`], [`resize_press`]), unless the
 //!   system's title bar is chosen. What the Toolbar's empty areas ask of the window
 //!   ([`TitleBar`]) runs after the frame through the platform ([`WindowControl`],
 //!   [`System`], [`run_title_bar`]). On Windows the system answers for the title bar
@@ -38,12 +38,12 @@ use std::time::Instant;
 
 use apertrust_display::{CaptionEvent, DoubleClick, HitMap, PixelRect, WindowButtons};
 use apertrust_ui::Theme;
-use apertrust_ui::components::{CaptionStyle, HitAreas};
+use apertrust_ui::components::HitAreas;
 use apertrust_ui::pointer::{self, Pointer, Resize};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu;
 
-use crate::{dialog_host, instance, settings, start};
+use crate::{dialog_host, instance, platform, settings, start};
 
 /// The app's name, never translated: the window's title, Apertrust Nightly for a
 /// development build. On macOS the app menu's comes from `Info.plist`, which the build
@@ -125,58 +125,14 @@ impl WindowMin {
     }
 }
 
-/// On macOS and Windows the window is moved where it was once it exists ([`place`]), and
-/// only then maximised, since moving resets it, as egui-winit's `WindowSettings` does for
-/// eframe's own persistence; Linux's window managers place it from the builder.
-const PLACE_AFTER_CREATION: bool = cfg!(any(target_os = "macos", target_os = "windows"));
-
-/// macOS's zoom is not maximising: egui reads it only when the window opens, so settings
-/// neither follow nor restore it there, and the window opens at its last size.
-pub(crate) const MAXIMISES: bool = !cfg!(target_os = "macos");
-
-/// The Toolbar is the window's title bar (`docs/gui.md`, The window frame and menus;
-/// decision 39). On macOS, built: the content runs to the window's top edge under a title
-/// bar that is neither drawn nor titled, and the traffic lights sit in the Toolbar. On
-/// Windows and Linux, see [`CAPTION_BUTTONS`].
-pub(crate) const OWN_TITLE_BAR: bool = cfg!(target_os = "macos");
-
-/// On Windows and on Linux, X11 and Wayland, the Toolbar is the title bar too, built as
-/// decision 39 says: decorations off, so no system draws a title bar; the Toolbar draws
-/// minimise, maximise or restore and close at its end, and the window resizes from bands
-/// inside its edges ([`RESIZE_BAND`]). Moves, resizes and the window menu are the
-/// system's: on Windows winit keeps the styles Aero Snap and Win+arrows need, and the
-/// window keeps its shadow ([`frame_shadow`]). Use the system's title bar
-/// (`window.system_title_bar`) gives the window the system's decorations back there, at
-/// start and live ([`crate::Shell::draws_frame`]).
-pub(crate) const CAPTION_BUTTONS: bool = cfg!(any(target_os = "linux", target_os = "windows"));
-
-/// The style of the caption buttons the app draws ([`CAPTION_BUTTONS`]), on the Toolbar,
-/// a dialog's frame and the start window's: libadwaita's round ones on Linux, every
-/// desktop alike, Windows 11's elsewhere (`docs/gui.md`, Windows' and Linux's frames).
-pub(crate) const CAPTION_STYLE: CaptionStyle = if cfg!(target_os = "linux") {
-    CaptionStyle::Linux
-} else {
-    CaptionStyle::Windows
-};
-
 /// The width of the bands inside the window's edges that resize it where the app draws
-/// its own frame ([`CAPTION_BUTTONS`]), in points; a corner where two meet.
+/// its own frame ([`platform::CAPTION_BUTTONS`]), in points; a corner where two meet.
 pub(crate) const RESIZE_BAND: f32 = 6.0;
 
 /// The room the Mac's window buttons take where AppKit puts them in its 28-point title
 /// bar, in the window system's points, for when they cannot be measured: the zoom
 /// button ends about 70 points from the window's edge.
 const BUTTONS_ROOM: f32 = 78.0;
-
-/// The desktop Linux runs, as `XDG_CURRENT_DESKTOP` names it ("KDE", "ubuntu:GNOME"); none
-/// elsewhere, or where it is not set.
-pub(crate) fn linux_desktop() -> Option<String> {
-    if cfg!(target_os = "linux") {
-        std::env::var("XDG_CURRENT_DESKTOP").ok()
-    } else {
-        None
-    }
-}
 
 /// The window's title: the app's name, and where the user data folder `user_data` is
 /// another than the platform's, `platform`, compared by canonical path, that folder's name
@@ -223,15 +179,17 @@ pub(crate) fn window(
         viewport
             .with_inner_size(size)
             .with_min_inner_size(WINDOW_MIN)
-            .with_maximized(MAXIMISES && !PLACE_AFTER_CREATION && placement.maximized)
+            .with_maximized(
+                platform::MAXIMISES && !platform::PLACE_AFTER_CREATION && placement.maximized,
+            )
     };
-    let viewport = if OWN_TITLE_BAR {
+    let viewport = if platform::OWN_TITLE_BAR {
         viewport
             .with_fullsize_content_view(true)
             .with_titlebar_shown(false)
             .with_title_shown(false)
             .with_titlebar_buttons_shown(true)
-    } else if CAPTION_BUTTONS {
+    } else if platform::CAPTION_BUTTONS {
         viewport.with_decorations(system_title_bar)
     } else {
         viewport
@@ -285,19 +243,6 @@ fn size_on_screen(
     Some([size.x, size.y])
 }
 
-/// Gives the frameless window on Windows the system's drop shadow and border, which winit
-/// leaves off without decorations; Windows 11 rounds its corners with them. Elsewhere the
-/// system or the compositor draws them.
-pub(crate) fn frame_shadow(window: &egui_winit::winit::window::Window) {
-    #[cfg(target_os = "windows")]
-    {
-        use egui_winit::winit::platform::windows::WindowExtWindows;
-        window.set_undecorated_shadow(true);
-    }
-    #[cfg(not(target_os = "windows"))]
-    let _ = window;
-}
-
 /// The main window's shadow on Wayland as `apertrust-display` draws it (decision 39): the
 /// hosted dialogs' card's ([`dialog_host::card_shadow`]) in theme `t`, in its margin, in the
 /// window's logical pixels at the interface's `zoom`.
@@ -324,7 +269,7 @@ pub(crate) fn place(
     start: bool,
 ) {
     use egui_winit::winit::dpi::LogicalSize;
-    if !PLACE_AFTER_CREATION {
+    if !platform::PLACE_AFTER_CREATION {
         return;
     }
     if let Some(position) = placement.position {
@@ -332,17 +277,17 @@ pub(crate) fn place(
             .size
             .unwrap_or(settings::registry::WINDOW_SIZE.default());
         let monitors = monitors(window);
-        if let Some(spot) = on_screen(&position, size, &monitors, cfg!(target_os = "macos")) {
+        if let Some(spot) = on_screen(&position, size, &monitors, platform::PLACED_IN_POINTS) {
             let inner = inner_size(placement, start);
-            let mac = cfg!(target_os = "macos");
-            if let Some([width, height]) = size_on_screen(inner, start, &monitors, mac) {
+            let capped = platform::CAPPED_TO_SCREEN;
+            if let Some([width, height]) = size_on_screen(inner, start, &monitors, capped) {
                 let size = LogicalSize::new(f64::from(width), f64::from(height));
                 let _ = window.request_inner_size(size);
             }
             move_to(window, spot);
         }
     }
-    if MAXIMISES && placement.maximized {
+    if platform::MAXIMISES && placement.maximized {
         egui_winit::set_maximized(window, true);
     }
 }
@@ -419,8 +364,8 @@ pub(crate) fn reshape(
         // On macOS at most the largest monitor's, so a first run's default size, larger
         // than a laptop's screen, never runs past its edge and is kept.
         let size = inner_size(placement, false);
-        let mac = cfg!(target_os = "macos");
-        let size = size_on_screen(size, false, &monitors(window), mac).unwrap_or(size);
+        let capped = platform::CAPPED_TO_SCREEN;
+        let size = size_on_screen(size, false, &monitors(window), capped).unwrap_or(size);
         resize(size);
         window.set_min_inner_size(Some(logical(WINDOW_MIN)));
         ctx.send_viewport_cmd(ViewportCommand::Resizable(true));
@@ -432,12 +377,12 @@ pub(crate) fn reshape(
     }
     if let Some(position) = placement.position {
         let monitors = monitors(window);
-        let mac = cfg!(target_os = "macos");
-        if let Some(spot) = on_screen(&position, [width, height], &monitors, mac) {
+        let points = platform::PLACED_IN_POINTS;
+        if let Some(spot) = on_screen(&position, [width, height], &monitors, points) {
             move_to(window, spot);
         }
     }
-    if !start && MAXIMISES && placement.maximized {
+    if !start && platform::MAXIMISES && placement.maximized {
         // After the size, which would otherwise undo it.
         ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
     }
@@ -502,14 +447,14 @@ pub(crate) fn screen(window: &egui_winit::winit::window::Window) -> Option<egui:
 }
 
 /// Takes the window, as `viewport` describes it, a step a frame out of full screen, then
-/// out of its maximised state where egui follows it ([`MAXIMISES`]), each once the system
+/// out of its maximised state where egui follows it ([`platform::MAXIMISES`]), each once the system
 /// reports the last ([`leaving`]); whether it is neither now, free to take a size.
 pub(crate) fn left_full_screen_and_maximised(
     ctx: &egui::Context,
     viewport: &egui::ViewportInfo,
 ) -> bool {
     let full_screen = viewport.fullscreen.unwrap_or(false);
-    let maximised = MAXIMISES && viewport.maximized.unwrap_or(false);
+    let maximised = platform::MAXIMISES && viewport.maximized.unwrap_or(false);
     let Some(command) = leaving(full_screen, maximised) else {
         return true;
     };
@@ -618,27 +563,8 @@ pub(crate) fn on_screen(
 /// icon of the same kind, on its night plate.
 fn icon() -> egui::IconData {
     let nightly = apertrust_base::program!().dev;
-    #[cfg(target_os = "macos")]
-    let png: &[u8] = if nightly {
-        include_bytes!("../assets/icons/png/macos/AppIcon-Nightly.iconset/icon_512x512.png")
-    } else {
-        include_bytes!("../assets/icons/png/macos/AppIcon.iconset/icon_512x512.png")
-    };
-    #[cfg(windows)]
-    let png: &[u8] = if nightly {
-        include_bytes!("../assets/icons/png/windows/apertrust-nightly-256.png")
-    } else {
-        include_bytes!("../assets/icons/png/windows/apertrust-256.png")
-    };
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let png: &[u8] = if nightly {
-        include_bytes!(
-            "../assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.Nightly.png"
-        )
-    } else {
-        include_bytes!("../assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png")
-    };
-    eframe::icon_data::from_png_bytes(png).expect("the bundled icon is a valid PNG")
+    eframe::icon_data::from_png_bytes(platform::icon_png(nightly))
+        .expect("the bundled icon is a valid PNG")
 }
 
 /// What the Toolbar's empty areas, and its caption buttons where it draws them, ask of
@@ -769,10 +695,9 @@ pub(crate) fn release_after_drag(ctx: &egui::Context, input: &mut egui::RawInput
 /// was taken, since an event each frame would ask for the next one, and the window would
 /// draw for ever under the dialog.
 pub(crate) fn under_modal(input: &mut egui::RawInput) {
-    // On Android the dialogs and alerts are drawn inside the main window, which keeps its
-    // input for them, their backdrop taking the presses meant for what is under it
-    // (decision 122).
-    if cfg!(target_os = "android") {
+    // Where the dialogs and alerts are drawn inside the main window, it keeps its input for
+    // them, their backdrop taking the presses meant for what is under it (decision 122).
+    if platform::DIALOGS_INSIDE {
         return;
     }
     let events = input.events.len();
@@ -792,10 +717,10 @@ pub(crate) fn under_modal(input: &mut egui::RawInput) {
 /// Whether a press on the main window, or its taking the focus, brings the window over it
 /// forward on `os` ([`dialog_host::Dialogs::raise`]): under a modal window (`modal`), but
 /// not while the system's alert asks (`alert`), which would lose the front to the dialog;
-/// an alert the host draws ([`dialog_host::platform::draws_alerts`]) is itself the window
+/// an alert the host draws ([`platform::dialog_host::draws_alerts`]) is itself the window
 /// brought forward.
 pub(crate) fn raises_under_modal(modal: bool, alert: bool, os: OperatingSystem) -> bool {
-    modal && (!alert || dialog_host::platform::draws_alerts(os))
+    modal && (!alert || platform::dialog_host::draws_alerts(os))
 }
 
 /// Whether `input` reaches for the main window under a modal dialog: a press of a pointer's

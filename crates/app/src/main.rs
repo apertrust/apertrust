@@ -178,6 +178,9 @@ use mirror::{Mirror, PhotoState};
 use opening::{Remembered, Reopening, answered, dropped_opens, reopen};
 use parts::Parts;
 use platform::Platform;
+use platform::{
+    CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, frame_shadow, linux_desktop,
+};
 use recents::Recents;
 use session_link::SessionLink;
 use settings::{Keeper, Settings};
@@ -186,9 +189,9 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use view_sync::ViewSync;
 use window::{
-    CAPTION_BUTTONS, CAPTION_STYLE, CaptionPointer, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin,
-    frame_shadow, linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
-    release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal,
+    CaptionPointer, TitleBar, WindowMin, place, present_mode, raises_under_modal,
+    reaches_under_modal, release_after_drag, reshape, resize_hover, resize_press, start_placement,
+    under_modal,
 };
 
 /// What the banner and `--version` list the app as built with.
@@ -1061,7 +1064,7 @@ impl App {
         let notice = (launch.run).notice(info.device_type == egui_wgpu::wgpu::DeviceType::Cpu);
         let wayland = cc
             .winit_window()
-            .is_some_and(|w| dialog_host::platform::wayland(w));
+            .is_some_and(|w| platform::dialog_host::wayland(w));
         let present_mode = present_mode(wayland, info.vendor);
         if let Some(mode) = present_mode {
             tracing::debug!(target: "gpu", "present mode: {mode:?}, NVIDIA's FIFO on Wayland left");
@@ -1237,7 +1240,7 @@ impl App {
             .filter(|declared| keeper.overridden(**declared))
             .map(|declared| declared.id().to_owned());
         let mut export = export::Export::new(shell.kept_export.clone())
-            .alerts(dialog_host::platform::shows_alerts(ctx.os()))
+            .alerts(platform::dialog_host::shows_alerts(ctx.os()))
             .given(given);
         // The person's Export presets, so the Summary names the one in use (decision 106).
         if let Some(folder) = shell.presets.folder(export::ID) {
@@ -1458,7 +1461,7 @@ impl App {
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),
             compress_why: history::compress_why(options),
-            no_alert: !dialog_host::platform::shows_alerts(ctx.os()),
+            no_alert: !platform::dialog_host::shows_alerts(ctx.os()),
             samples_why,
             auto_adjust_why,
             exportable: selection::exportable(&self.mirror),
@@ -2948,7 +2951,7 @@ fn history_options(
 ) -> history::Options {
     let unreadable = unreadable(&mirror.photo) && mirror.live();
     let options = history::options(mirror.history.as_ref(), mirror.takes_edits(), unreadable);
-    let alerts = dialog_host::platform::shows_alerts(os);
+    let alerts = platform::dialog_host::shows_alerts(os);
     let no_alert = options.discard && !alerts::discard_runs(question, unreadable, alerts);
     let drops = mirror.history.as_ref().and_then(history::compress_drops);
     let compress_no_alert = options.compress && !alerts::compress_runs(drops, alerts);

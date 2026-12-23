@@ -48,8 +48,6 @@
 )]
 
 use crate::actions::{ActionId, Registry};
-#[cfg(not(target_os = "macos"))]
-use crate::actions::{Bound, State};
 
 pub(crate) mod bar;
 mod context;
@@ -81,38 +79,7 @@ pub fn chosen(registry: &Registry, id: &str) -> Option<ActionId> {
     registry.named(id).map(|a| a.id)
 }
 
-#[cfg(target_os = "macos")]
-pub use mac::NativeMenus;
-
-/// No native menus off the Mac: Windows and Linux will draw [`MENUS`](bar::MENUS) in the
-/// Toolbar.
-#[cfg(not(target_os = "macos"))]
-pub enum NativeMenus {}
-
-#[cfg(not(target_os = "macos"))]
-impl NativeMenus {
-    pub fn install(_: &eframe::egui::Context, _: &Registry) -> Option<NativeMenus> {
-        None
-    }
-
-    pub fn chosen(&self, _: &Registry) -> Vec<ActionId> {
-        match *self {}
-    }
-
-    pub fn update(
-        &mut self,
-        _: &eframe::egui::Context,
-        _: Bound<'_>,
-        _: &State,
-        _: Lists<'_>,
-        _: &Steps,
-    ) {
-        match *self {}
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod mac;
+pub(crate) use crate::platform::NativeMenus;
 
 #[cfg(test)]
 mod tests;

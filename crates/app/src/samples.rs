@@ -53,8 +53,8 @@ use apertrust_ui::{tr, translator};
 use eframe::egui;
 use eframe::egui::os::OperatingSystem;
 
-use crate::dialog_host;
 use crate::format::{self, home_relative};
+use crate::platform;
 
 /// The message that says Get Sample Photos… asks first and cannot ask here yet.
 pub const NO_ALERT: &str = "samples-no-alert";
@@ -66,7 +66,7 @@ pub const JOB: &str = "samples";
 /// Why Get Sample Photos… cannot run on `os` with the Pictures folder `pictures`: it asks
 /// first, which needs the platform's alert, and needs a Pictures folder to put them in.
 pub fn why_not(os: OperatingSystem, pictures: Option<&Path>) -> Option<&'static str> {
-    if !dialog_host::platform::shows_alerts(os) {
+    if !platform::dialog_host::shows_alerts(os) {
         Some(NO_ALERT)
     } else {
         why_no_folder(pictures)

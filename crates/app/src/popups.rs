@@ -34,6 +34,8 @@ use apertrust_ui::popup::{self, Answer, Entry, Kind, Request, Service};
 use eframe::egui::{self, Id};
 use egui_winit::winit::raw_window_handle::HasWindowHandle;
 
+use crate::platform;
+
 /// The service the app installs on the Mac: it takes every plain list and holds it for
 /// [`show`].
 #[derive(Clone, Default)]
@@ -76,10 +78,11 @@ fn key() -> Id {
     Id::unique("apertrust native popups")
 }
 
-/// Installs the native service in `ctx` on macOS, for the window `ctx` draws; elsewhere
-/// does nothing, and every popup stays drawn.
+/// Installs the native service in `ctx` where the platform has one
+/// ([`NATIVE_POPUPS`](crate::platform::NATIVE_POPUPS)), for the window `ctx` draws;
+/// elsewhere does nothing, and every popup stays drawn.
 pub fn install(ctx: &egui::Context) {
-    if !cfg!(target_os = "macos") {
+    if !platform::NATIVE_POPUPS {
         return;
     }
     let native = Native::default();

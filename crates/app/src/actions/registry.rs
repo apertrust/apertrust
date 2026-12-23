@@ -818,7 +818,7 @@ pub static ACTIONS: &[Action] = &[
     // Help › Get Sample Photos…: asked first over the main window unless the folder is
     // there, so it rests under a modal dialog as the Guide does, and where the person's
     // files cannot be read or the platform shows no alert, as the shell's fact says
-    // (`dialog_host::platform::shows_alerts`).
+    // (`platform::dialog_host::shows_alerts`).
     Action {
         id: ActionId::SAMPLE_PHOTOS,
         message: "action-get-sample-photos",

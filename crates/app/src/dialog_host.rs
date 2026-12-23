@@ -104,6 +104,7 @@ use egui_winit::winit::window::{Window, WindowButtons, WindowId};
 use crate::actions::Focus;
 use crate::jobs;
 use crate::log_window;
+use crate::platform::dialog_host as platform;
 use crate::settings::Position;
 use crate::settings_dialog;
 use crate::task;
@@ -113,7 +114,6 @@ mod alert_dialog;
 mod default_button;
 mod inside;
 pub use inside::jobs_layer;
-pub mod platform;
 
 /// The viewport id the dialogs' repaints are asked under, which `Gated` routes to the
 /// host. Each dialog's context has its own root viewport; this one names it to eframe's
@@ -1089,7 +1089,7 @@ impl AppDialogs {
     /// window, the host then making none.
     pub fn of(host: Host) -> AppDialogs {
         AppDialogs {
-            windows: !cfg!(target_os = "android"),
+            windows: !crate::platform::DIALOGS_INSIDE,
             ..AppDialogs::new(host)
         }
     }
@@ -2348,7 +2348,7 @@ impl Inner {
             _ => self.main.upgrade(),
         };
         if form == Form::Modal
-            && !cfg!(target_os = "windows")
+            && !platform::disables_owner(form, OperatingSystem::from_target_os())
             && let Some(window) = parent
         {
             window.focus_window();
@@ -2562,10 +2562,10 @@ impl Open {
             .inner_size()
             .to_logical::<f32>(self.window.scale_factor());
         let monitors = crate::window::monitors(&self.window);
-        let mac = cfg!(target_os = "macos");
+        let points = crate::platform::PLACED_IN_POINTS;
         let place = place.filter(|_| self.form == Form::Modeless);
         let kept = place.and_then(|at| {
-            crate::window::on_screen(&at, [size.width, size.height], &monitors, mac)
+            crate::window::on_screen(&at, [size.width, size.height], &monitors, points)
         });
         if let Some(spot) = kept {
             crate::window::move_to(&self.window, spot);

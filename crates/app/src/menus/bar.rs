@@ -188,7 +188,7 @@ fn rating_note(id: ActionId, notes: &RatingNotes) -> Option<&str> {
 /// update waiting,
 /// so the Mac's menus word its item again each frame rather than only when the language
 /// changes.
-pub(super) fn names_a_step(id: ActionId) -> bool {
+pub(crate) fn names_a_step(id: ActionId) -> bool {
     matches!(
         id,
         ActionId::UNDO
@@ -613,7 +613,7 @@ fn holds(entry: &Entry, os: OperatingSystem) -> bool {
 
 /// Whether `menu` holds a list the app hands in, Open Recent's, View › Workspace's or View ›
 /// Tools Panel Tab's, so its items follow it ([`Lists`]).
-pub(super) fn lists(menu: &Menu) -> bool {
+pub(crate) fn lists(menu: &Menu) -> bool {
     menu.groups
         .iter()
         .flat_map(|g| g.iter())

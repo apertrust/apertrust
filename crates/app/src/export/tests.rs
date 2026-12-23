@@ -1319,7 +1319,7 @@ fn overwrite_can_be_chosen_and_nothing_stops_export_for_it() {
 
 #[test]
 fn on_linux_the_host_draws_the_alert_so_overwrite_is_listed_enabled() {
-    let alerts = crate::dialog_host::platform::shows_alerts(egui::os::OperatingSystem::Nix);
+    let alerts = crate::platform::dialog_host::shows_alerts(egui::os::OperatingSystem::Nix);
     let mut harness = tool_of(
         home(Values::default()).alerts(alerts),
         Builtin::Dark,
