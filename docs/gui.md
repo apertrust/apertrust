@@ -1385,7 +1385,7 @@ They are:
   - **A drag** on the handle, or on the tab bar, whose tabs keep their taps, moves the sheet with the finger between the lowest and highest, and on letting go it rests at the nearest height. While it moves, the photo's size is held as while the window resizes; the Browser shows at most the rows that fit above the sheet less the viewer bar, which the photo always keeps.
   - **The keys:** Tab and F6 reach the handle, the Tools panel's first control, the regions in the order of every layout (Toolbar, viewer bar, Tools panel, Browser); ↑ raises the sheet a height and ↓ lowers it. Screen readers find a splitter, "Tools panel height", its value the height in words, Collapsed, Half height or Full height, stepped a height at a time.
 - **One Tools panel:** the second Tools panel's tabs show at the end of the Tools panel's, as in a window too narrow for both, and its items are drawn disabled (decision 121, planned; [The second Tools panel](#the-second-tools-panel)).
-- **Select mode** (built): a Select toggle on the browser bar after Sort, so in every tab the Browser shows ([The browser bar](#the-browser-bar)), for an open folder's photos, where several can be selected. Photos opened alone, which the session selects nothing among, have no toggle, and Select mode left on draws no batch bar over them. Interface state for the run, never kept; Standard ends it, and in Standard the toggle is not drawn, click, Ctrl-click and Shift-click staying as they are. While it is on:
+- **Select mode** (built): a Select toggle at the browser bar's start, where Sort is in Standard, so in every tab the Browser shows ([The browser bar](#the-browser-bar)), for an open folder's photos, where several can be selected. Photos opened alone, which the session selects nothing among, have no toggle, and Select mode left on draws no batch bar over them. Interface state for the run, never kept; Standard ends it, and in Standard the toggle is not drawn, click, Ctrl-click and Shift-click staying as they are. While it is on:
   - **a tap on a thumbnail's picture** adds its photo to the selection or takes it out, as Ctrl-click does. The active photo stays, but a tap on the active photo itself takes it out and closes it, opening the nearest selected photo in the Browser's order, if there is one. A tap on the active photo itself takes it out and closes it, opening the nearest selected photo in the Browser's order, if there is one; a tap on the Browser's empty space selects nothing less;
   - **a slide** from one thumbnail's picture across others adds every photo from the one it began on to the one under the finger, those selected already staying. It is shown as it goes and sent as the finger lifts, one change of the selection, so Previous Selection puts back the selection from before it. A slide that starts between the thumbnails scrolls them;
   - **the batch bar** runs along the Viewer's bottom, over the Browser when it is at the bottom, as high as the viewer bar, its separator along its top:
@@ -2536,7 +2536,7 @@ A place opens to tools' items only by a decision of its own, which adds it to `a
   - else it resets an area as darktable's does, the viewer bar naming it and Delete its key, and the photo's menu does not open ([pickers.md](pickers.md#on-the-photo), decision 104).
 
   While a structure cursor is chosen, a right-click is that cursor's, resetting its lines (decision 107, planned). A mask's follows later, while one is being drawn.
-- The photo is a focus stop only while it overflows its area, zoomed in too far to show whole, and then keeps no keys of its own ([The zoom](#the-zoom-by-keyboard-and-to-screen-readers)), so its menu has no key. A focused thumbnail's menu opens with Shift+F10 and the Menu key. The Browser's own menu, on its empty area, opens with those keys on the browser bar's Sort or Zoom or on the Browser focused with no cell focused, or with AccessKit's ShowContextMenu on Sort, Zoom or its list. In Touch mode a long press on touch and pen opens it. That is the first step of the long press's ordered rule, before a control's own secondary gesture and then its tooltip (built, [Touch mode](#touch-modes-gestures)). On the photo with a picker on it, the long press is the picker's, resetting the area, as a right-click is (built).
+- The photo is a focus stop only while it overflows its area, zoomed in too far to show whole, and then keeps no keys of its own ([The zoom](#the-zoom-by-keyboard-and-to-screen-readers)), so its menu has no key. A focused thumbnail's menu opens with Shift+F10 and the Menu key. The Browser's own menu, on its empty area, opens with those keys on the browser bar's Sort, Zoom or ⋯ or on the Browser focused with no cell focused, or with AccessKit's ShowContextMenu on Sort, Zoom, ⋯ or its list. In Touch mode a long press on touch and pen opens it. That is the first step of the long press's ordered rule, before a control's own secondary gesture and then its tooltip (built, [Touch mode](#touch-modes-gestures)). On the photo with a picker on it, the long press is the picker's, resetting the area, as a right-click is (built).
 
 **While it is open** (`context_popup` in `menus/context.rs`):
 
@@ -4439,7 +4439,7 @@ The parts are named by their role, not by where they sit, so a name stays true w
 - **Viewer:** the active photo, the selected photos side by side, or the map.
 - **Browser:** the current folder's or album's thumbnails, along the bottom or in a column at the left or right. "Browser" alone is the part; a web browser is written "web browser".
 - **Viewer bar:** the thin bar along the Viewer's top.
-- **Browser bar:** two icon buttons, Sort at its start and Zoom at its end, with the count of selected photos among those shown ("3/120") between them. At the bottom it is a narrow column at the Browser's left end: the buttons are stacked and the count is a stacked fraction. At the left or right it is a row across the panel's top ([The browser bar](#the-browser-bar)). No name of the folder shows in it.
+- **Browser bar:** two icon buttons, Sort at its start and Zoom at its end (in Touch mode Select and ⋯), with the count of selected photos among those shown ("3/120") between them. At the bottom it is a narrow column at the Browser's left end: the buttons are stacked and the count is a stacked fraction. At the left or right it is a row across the panel's top ([The browser bar](#the-browser-bar)). No name of the folder shows in it.
 - The **caption** under the photo in the Viewer, and the Tools panel's **tab bar** and **sections**. The Browser is a grid of **cells**.
 - **Floating panel:** a section floating over the Viewer, belonging to no tab (decision 83, planned).
 - **Collections:** the Photos tab's first tool, choosing what the Browser shows ([Collections](#collections)).
@@ -7060,7 +7060,7 @@ Each one pull request usable on its own ([the roadmap](roadmap.md#the-window-and
 
 #### The Browser
 
-The current folder's or album's thumbnails, in a column at the window's left by default, or at its right, or along its bottom except under the Tools panel ([Position](#its-position)). The browser bar, holding Sort and Zoom, is a column at its left end at the bottom and a row across its top at a side ([The browser bar](#the-browser-bar)).
+The current folder's or album's thumbnails, in a column at the window's left by default, or at its right, or along its bottom except under the Tools panel ([Position](#its-position)). The browser bar, holding Sort and Zoom, or in Touch mode Select and ⋯, is a column at its left end at the bottom and a row across its top at a side ([The browser bar](#the-browser-bar)).
 
 **Built** as `Browser`: `GridCell`s, each a square of the browser bar's size with its caption under it ([The cell](#the-cell)). It comes with the browser bar, Sort and Zoom and its options menu's Show Labels and Position. The cells lie in one of two ways:
 
@@ -7270,16 +7270,18 @@ Off, the Viewer and the Browser come back as they were: the Browser's place, its
 Two icon buttons, **Sort** at its start and **Zoom** at its end, and between them **the count** of the photos selected over those shown; no name of the folder or album, and no search. Its place follows the panel's: **at the bottom**, a narrow column at the Browser's left end, as tall as the panel, the buttons stacked; **at the left or right**, a row across the panel's top, the buttons side by side.
 
 - **In Touch mode** (decision 94) the bar is 48 points deep, its buttons 44 (the themes' `bar` and `bar_button`, which the viewer bar shares).
-  - For an open folder's photos it holds a third button, the Select toggle, after Sort. It is a tick (`Icon::Check`), shown on while Select mode is, named "Select" (`browser-select`).
+  - It holds two buttons, not Sort and Zoom: **Select** at its start, where Sort is, and **⋯** at its end, where Zoom is, so one column or row of Small thumbnails fits beside them (108 points across and 102 down against the cells' 110). It is so at every thumbnail size, so the bar does not change as the size does.
+  - Select is the toggle for an open folder's photos, a tick (`Icon::Check`), shown on while Select mode is, named "Select" (`browser-select`). For photos opened alone, which have no Select mode, the bar holds ⋯ alone.
+  - ⋯ (`Icon::Options`, named "More", `browser-bar-more`; its tooltip "Sort, thumbnail size and options") opens a menu through the popup service, as Sort's and Zoom's do, a pull-down (`pull_down`) that tells screen readers it has a menu. **Sort By ▸** and **Thumbnail Size ▸** hold the items of Sort's and Zoom's menus below, with their checks. A line follows, then the options menu's items, Show Labels, Position ▸ and Help (`BrowserBarAction::OPTIONS`). So a tap reaches the options, which a long press opens otherwise. Unlike Sort and Zoom it is enabled in every state, as the options menu opens in every state: with no photos Sort By ▸ and Thumbnail Size ▸ hold disabled items, and Show Labels, Position ▸ and Help work as in the right-click menu.
   - While it is on, a tap or a slide on the thumbnails selects photos, with a batch bar for what acts on them ([Touch mode](#touch-modes-layout)).
   - The Browser shows in every tab, so Select mode is in every tab. Hiding the Browser leaves it ([Hiding it](#hiding-it)).
-  - At the bottom the Browser is at least as tall as the column's three buttons, so a row of Small thumbnails leaves the Browser taller than its cells.
-  - At a side it is at least as wide as the row's three, so a column of Small or Medium thumbnails leaves it wider than its cells.
+  - At the bottom the Browser is at least as tall as the column's two buttons, which a row of Small thumbnails without captions is as tall as, so the Browser is as tall as its cells at every size.
+  - At a side it is at least as wide as the row's two, which a column of Small thumbnails is as wide as, so the Browser is as wide as its cells at every size.
 - **Layout.** Drawn by `Browser`, told the sort, the size, whether labels show, the position and the count's two numbers (`Browser::count`), reporting what was chosen and knowing no photos.
   - At the bottom, a column 36 points wide (`sizes.bar`, 48 in Touch mode) on the Browser's background, with the 2-point separator between it and the thumbnails, as the viewer bar has under it. Sort is at its top and Zoom at its bottom, with room between them. With more rows the space before Zoom grows.
-  - At a side, a row as tall as the viewer bar, with the viewer bar's 2-point separator under it, so the two lines meet, Sort at its left end and Zoom at its right. It never folds: the narrowest column, one Small cell, still holds both, and in Touch mode the Browser is at least as wide as the row's three buttons.
+  - At a side, a row as tall as the viewer bar, with the viewer bar's 2-point separator under it, so the two lines meet, Sort at its left end and Zoom at its right. It never folds: the narrowest column, one Small cell, still holds both, in Touch mode its two buttons too.
   - The two buttons are the viewer bar's 28-point `IconButton`s (`sizes.bar_button`, 44 in Touch mode), Sort then Zoom: the bar is at the panel's start, the left in a left-to-right language, mirrored in a right-to-left one.
-- **Sort** opens a menu through the popup service (decision 40; native on the Mac), with the same items as View › Sort By:
+- **Sort** (Standard mode; in Touch mode ⋯'s Sort By ▸ holds the same) opens a menu through the popup service (decision 40; native on the Mac), with the same items as View › Sort By:
   - the key, one checked: Capture Time, File Name, Edited, and Rating; a line; Ascending and Descending, one checked. Capture time ascending, oldest first, is the default;
   - Capture time is the camera's time of the shot, read from each raw's EXIF. Until it is known, a photo sorts by its file's modified time.
   - File name follows the file browser's order, digits compared as numbers, so IMG_2 comes before IMG_10.
@@ -7303,11 +7305,11 @@ Two icon buttons, **Sort** at its start and **Zoom** at its end, and between the
   - **In the column,** at the bottom, 36 points wide, a stacked fraction centred between Sort and Zoom: X over a thin rule over Y, each centred, in `text_secondary`. Each number shrinks to fit the column, down to the smallest text size; the column groups no digits, and writes a number over 99,999 in thousands, "123k" (`browser-count-thousands`). "Y" alone is one centred line.
   - **It is text, not a button:** no click (a right-click is the bar's, its options menu) and no Tab stop; its tooltip, on hover, says it in words.
   - The app gives the mirror's selection, as the cells mark it (`Mirror::selected_count`), and the number of cells.
-- **Zoom** opens a menu of the thumbnails' sizes through the popup service, as Sort does, the one in use checked, with the same items as View › Thumbnail Size: Small, Medium, Large and Extra Large, squares of 84, 120, 176 and 256 points, each with its caption under it while labels show, 20 points at Small and 40 at the others ([The cell](#the-cell)). Medium is the default.
+- **Zoom** (Standard mode; in Touch mode ⋯'s Thumbnail Size ▸ holds the same) opens a menu of the thumbnails' sizes through the popup service, as Sort does, the one in use checked, with the same items as View › Thumbnail Size: Small, Medium, Large and Extra Large, squares of 84, 120, 176 and 256 points, each with its caption under it while labels show, 20 points at Small and 40 at the others ([The cell](#the-cell)). Medium is the default.
   - The panel keeps its number of lines, so it grows and shrinks with the size, up to half the window; beyond that it shows fewer lines without changing the number kept, as a smaller window does.
   - A choice lays the panel out again on that frame, the active photo kept in view. A cell shows the thumbnail cache's nearest size at least as large as itself and, until that one is rendered, a smaller one scaled up, never an empty cell.
   - Its icon is `zoom-in`; its tooltip and its value for screen readers name the size: "Thumbnail size: Medium".
-- **The options menu,** a right-click anywhere on the browser bar, a column or a row:
+- **The options menu,** a right-click anywhere on the browser bar, a column or a row, and in Touch mode ⋯'s menu after Sort By ▸, Thumbnail Size ▸ and a line:
   - **Show Labels**, checked while the thumbnails show their captions, shows them or hides them ([The cell](#the-cell)), the same as View › Show Labels. On by default.
     - A change lays the panel out again on that frame: each cell gains or loses its caption.
     - The panel's rows, its height and its edge's step count the caption. So the panel keeps its number of rows, as tall as they now are, up to half the window.
@@ -7320,14 +7322,17 @@ Two icon buttons, **Sort** at its start and **Zoom** at its end, and between the
   | A folder with no raws | Drawn disabled | Drawn disabled | Not drawn |
   | Photos shown | Enabled | Enabled | "X/Y", or "Y" with none selected |
 
+  In Touch mode Select is drawn disabled and enabled as Sort and Zoom are. ⋯ is enabled in every state; with no photos its Sort By ▸ and Thumbnail Size ▸ items are drawn disabled.
+
   Under the pointer, a button's icon in `text_strong` with no plate (decision 81), and its tooltip; with keyboard focus, the focus ring; while its menu is open, Sort's icon in `text_strong`, as it has no filled form. The options menu opens in every state.
 - **Keys and focus.**
-  - Sort, Zoom and Show Labels have no default keys. Ctrl+= and Ctrl+− zoom the photo, even after a click on a thumbnail; + and − with the thumbnails focused would take Czech and Slovak keyboards' 1 key, which rates. Their items are actions a user may give keys (`sort-…`, `thumbnails-…`, `show-labels`, `browser-position-…`), and they are in the View menu.
-  - In the Browser's F6 region the thumbnails come first, so F6 lands on them; Tab then reaches Sort and Zoom, then the edge. A menu closing gives the focus back to its button.
-  - Shift+F10 and the Menu key on Sort or Zoom open the Browser's own menu, its options with Select All and Select None, under the button, the focus going back to it as it closes ([Context menus](#context-menus)).
+  - Sort, Zoom, ⋯ and Show Labels have no default keys. Ctrl+= and Ctrl+− zoom the photo, even after a click on a thumbnail; + and − with the thumbnails focused would take Czech and Slovak keyboards' 1 key, which rates. Their items are actions a user may give keys (`sort-…`, `thumbnails-…`, `show-labels`, `browser-position-…`), and they are in the View menu.
+  - In the Browser's F6 region the thumbnails come first, so F6 lands on them; Tab then reaches Sort and Zoom, or in Touch mode Select and ⋯, then the edge. A menu closing gives the focus back to its button.
+  - Shift+F10 and the Menu key on Sort, Zoom or ⋯ open the Browser's own menu, its options with Select All and Select None, under the button, the focus going back to it as it closes ([Context menus](#context-menus)).
 - **Screen readers.** The browser bar is a toolbar named "Browser bar", in either form.
   - Sort is a button with a menu, named "Sort", its value the order ("Capture time, ascending").
   - Zoom is a button with a menu, named "Thumbnail size", its value the size.
+  - In Touch mode Select is a toggle button, and ⋯ a button with a menu, named "More", with no value; Sort and Zoom are not drawn.
   - The count is a label between them, named in words, "3 of 120 photos selected" (`browser-selected-count`) or "120 photos" (`browser-photo-count`), each language's plural, and a polite live region, so a change is heard without moving the focus.
   - The thumbnails' list is named by the folder or album and its count ("Wedding 2026-10, 212 photos"), so landing in the Browser says what it shows.
 - **Undo:** none. The sort, the size, the labels and the position change what is shown, not a photo, as the viewer bar's toggles do.

@@ -981,6 +981,8 @@ browser-photo-count =
        *[other] { $total } zdjęcia
     }
 browser-select = Zaznacz
+browser-bar-more = Więcej
+browser-bar-more-tip = Sortowanie, rozmiar miniatur i opcje
 batch-bar = Pasek działań na zaznaczonych
 batch-bar-count = Zaznaczono: { $selected }
 batch-bar-done = Gotowe

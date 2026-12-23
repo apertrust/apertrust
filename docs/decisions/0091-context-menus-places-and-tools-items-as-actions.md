@@ -168,7 +168,7 @@ The Browser's empty area has its menu too (`Place::Browser`). The other places c
   - the photo's right-click in `viewer.rs`, and a thumbnail's from the Browser (`app/browser.rs`);
   - the app's own items as `MenuItem`s, `menus::APP_ITEMS`;
   - tests of the limits, of the menu's size, of a repeated `(section, order)` in one menu, of Background ▸ against View › Background, and of every item being reachable elsewhere.
-- `apertrust-ui`: the Browser reports a cell's right-click and its menu keys, with the cell (`BrowserOutput::menu`), and its empty area's right-click, and the menu keys on the browser bar's Sort or Zoom, as its own menu (`BrowserOutput::space_menu`). It still holds no tool types.
+- `apertrust-ui`: the Browser reports a cell's right-click and its menu keys, with the cell (`BrowserOutput::menu`), and its empty area's right-click, and the menu keys on the browser bar's Sort, Zoom or, in Touch mode, ⋯, as its own menu (`BrowserOutput::space_menu`). It still holds no tool types.
 - The engine and the session protocol are unchanged: an item runs an action that already sends its command.
 - Decision 92's tools' items on the toolbar are these generated actions.
 - Decisions 83 and 86 no longer open anything on a right-click on a section's header.

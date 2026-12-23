@@ -15,27 +15,34 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Select mode in Touch mode (decision 94; `docs/gui.md`, Touch mode's layout, The browser
-//! bar): its toggle on the browser bar after Sort, in Touch mode alone, and the batch bar,
-//! with how many photos are selected, a button for each entry it is given and Done.
+//! bar): its toggle on the browser bar at its start, in Touch mode alone, ⋯ at its end in
+//! place of Sort and Zoom, and the batch bar, with how many photos are selected, a button
+//! for each entry it is given and Done.
 
 use apertrust_ui::components::{
-    BatchBar, BatchBarOutput, Browser, BrowserAction, BrowserPosition, Thumb, ThumbnailSize,
-    browser_width,
+    BatchBar, BatchBarOutput, Browser, BrowserAction, BrowserBarAction, BrowserPosition, SortKey,
+    SpaceMenu, Thumb, ThumbnailSize, browser_height, browser_thickness, browser_width,
 };
 use apertrust_ui::popup::{Entry, Item, Submenu};
-use apertrust_ui::testing::harness;
+use apertrust_ui::testing::{harness, long_press};
 use apertrust_ui::{Builtin, Mode, Theme};
-use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
+use egui::accesskit::{HasPopup, Role};
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 /// What the Browser is told, and what it reported.
 struct Browsing {
     position: BrowserPosition,
-    on: bool,
+    /// Whether Select mode is offered, and on.
+    on: Option<bool>,
     selected: Vec<usize>,
     asked: Vec<bool>,
     actions: Vec<BrowserAction>,
+    /// What the browser bar's menus chose, and whether Help was.
+    chosen: Vec<BrowserBarAction>,
+    helped: bool,
+    /// The Browser's own menus asked for.
+    spaces: Vec<SpaceMenu>,
 }
 
 /// The Browser of eight photos at `position`, `selected` marked, the first active, Select
@@ -44,6 +51,27 @@ fn browsing(
     mode: Mode,
     position: BrowserPosition,
     on: bool,
+    selected: &[usize],
+) -> Harness<'static, Browsing> {
+    browsing_with(mode, position, Some(on), selected)
+}
+
+/// [`browsing`] with Select mode offered and on as `select` says, not offered with none.
+fn browsing_with(
+    mode: Mode,
+    position: BrowserPosition,
+    select: Option<bool>,
+    selected: &[usize],
+) -> Harness<'static, Browsing> {
+    browsing_of(8, mode, position, select, selected)
+}
+
+/// [`browsing_with`] of `photos` photos, none with none.
+fn browsing_of(
+    photos: usize,
+    mode: Mode,
+    position: BrowserPosition,
+    select: Option<bool>,
     selected: &[usize],
 ) -> Harness<'static, Browsing> {
     let size = if position.is_column() {
@@ -58,8 +86,8 @@ fn browsing(
             apertrust_ui::set_mode(ctx, mode);
         })
         .build_ui_state(
-            |ui, state: &mut Browsing| {
-                let names: Vec<String> = (0..8).map(|i| format!("IMG_{i:04}.ARW")).collect();
+            move |ui, state: &mut Browsing| {
+                let names: Vec<String> = (0..photos).map(|i| format!("IMG_{i:04}.ARW")).collect();
                 let thumb = |i: usize| Thumb {
                     name: &names[i],
                     edited: false,
@@ -69,20 +97,28 @@ fn browsing(
                     no_preview: false,
                     rating: None,
                 };
-                let output = Browser::new(names.len(), Some(0), thumb)
+                let mut panel = Browser::new(names.len(), Some(0), thumb)
                     .position(state.position)
-                    .count(state.selected.len(), names.len())
-                    .select_mode(state.on)
-                    .show(ui);
+                    .count(state.selected.len(), names.len());
+                if let Some(on) = state.on {
+                    panel = panel.select_mode(on);
+                }
+                let output = panel.show(ui);
                 state.asked.extend(output.select_mode);
                 state.actions.extend(output.action);
+                state.chosen.extend(output.bar);
+                state.helped |= output.help;
+                state.spaces.extend(output.space_menu);
             },
             Browsing {
                 position,
-                on,
+                on: select,
                 selected: selected.to_vec(),
                 asked: Vec::new(),
                 actions: Vec::new(),
+                chosen: Vec::new(),
+                helped: false,
+                spaces: Vec::new(),
             },
         )
 }
@@ -184,9 +220,9 @@ fn in_select_mode_a_tap_toggles_a_photo() {
 }
 
 /// At a side, one column of any size, the default Medium among them, leaves the browser
-/// bar's row room for Sort, Select mode's toggle and Zoom, each whole inside the bar.
+/// bar's row room for Select mode's toggle and ⋯, each whole inside the bar.
 #[test]
-fn a_side_browser_s_one_column_holds_the_bar_s_three_buttons() {
+fn a_side_browser_s_one_column_holds_the_bar_s_two_buttons() {
     for size in ThumbnailSize::ALL {
         let mut harness = harness()
             .with_size(egui::vec2(640.0, 420.0))
@@ -219,18 +255,358 @@ fn a_side_browser_s_one_column_holds_the_bar_s_three_buttons() {
         harness.run();
         let bar = harness.get_by_role_and_label(Role::Toolbar, "Browser bar");
         let rect = bar.rect();
-        let buttons = ["Sort", "Select", "Thumbnail size"]
-            .map(|name| bar.get_by_role_and_label(Role::Button, name).rect());
-        for (name, button) in ["Sort", "Select", "Zoom"].iter().zip(buttons) {
+        let buttons: Vec<_> = bar
+            .query_all_by_role(Role::Button)
+            .map(|button| button.rect())
+            .collect();
+        assert!(
+            bar.query_by_role_and_label(Role::Button, "Sort").is_none()
+                && bar
+                    .query_by_role_and_label(Role::Button, "Thumbnail size")
+                    .is_none(),
+            "{size:?}: Sort and Zoom are in ⋯"
+        );
+        let select = bar.get_by_role_and_label(Role::Button, "Select").rect();
+        let more = bar.get_by_role_and_label(Role::Button, "More").rect();
+        assert_eq!(buttons.len(), 2, "{size:?}: {buttons:?}");
+        for (name, button) in [("Select", select), ("More", more)] {
             assert!(
                 rect.contains_rect(button),
                 "{size:?}: {name} {button:?} in {rect:?}"
             );
         }
         assert!(
-            buttons[0].right() <= buttons[1].left() && buttons[1].right() <= buttons[2].left(),
-            "{size:?}: {buttons:?}"
+            select.right() <= more.left(),
+            "{size:?}: {select:?} {more:?}"
         );
+    }
+}
+
+/// In Touch mode, one column of Small cells at a side makes the Browser as wide as its
+/// cells, and one row of them at the bottom, with no captions, as tall as they are: the
+/// bar's two buttons fit within, as Standard's do, so choosing Small makes the Browser as
+/// small as its thumbnails.
+#[test]
+fn in_touch_mode_a_browser_of_one_line_of_small_cells_is_as_thin_as_its_cells() {
+    let ctx = |mode| {
+        let ctx = egui::Context::default();
+        apertrust_ui::install(&ctx, Theme::builtin(Builtin::Dark));
+        apertrust_ui::set_mode(&ctx, mode);
+        ctx
+    };
+    let (standard, touch) = (ctx(Mode::Standard), ctx(Mode::Touch));
+    // One cell, its separator and the scroll bar's lane: 110 points either way.
+    let cells = 110.0;
+    for position in [
+        BrowserPosition::Left,
+        BrowserPosition::Right,
+        BrowserPosition::Bottom,
+    ] {
+        for ctx in [&standard, &touch] {
+            assert_eq!(
+                browser_thickness(ctx, position, ThumbnailSize::Small, false, 1),
+                cells,
+                "{position:?}"
+            );
+        }
+    }
+    assert_eq!(browser_width(&touch, ThumbnailSize::Small, 1), cells);
+    assert_eq!(
+        browser_height(&touch, ThumbnailSize::Small, false, 1),
+        cells
+    );
+    // Every size and number of lines needs as much in Touch mode as in Standard, no more.
+    for size in ThumbnailSize::ALL {
+        for lines in 1..=4 {
+            assert_eq!(
+                browser_width(&touch, size, lines),
+                browser_width(&standard, size, lines),
+                "{size:?} {lines}"
+            );
+            for labels in [false, true] {
+                assert_eq!(
+                    browser_height(&touch, size, labels, lines),
+                    browser_height(&standard, size, labels, lines),
+                    "{size:?} {labels} {lines}"
+                );
+            }
+        }
+    }
+}
+
+/// Where `action` is chosen: Sort's or Zoom's button in Standard mode, ⋯'s submenu in Touch
+/// mode, and the menu item's name in both.
+fn menu_path(action: BrowserBarAction) -> (&'static str, &'static str, &'static str) {
+    match action {
+        BrowserBarAction::Sort(key) => (
+            "Sort",
+            "Sort By",
+            match key {
+                SortKey::CaptureTime => "Capture Time",
+                SortKey::FileName => "File Name",
+                SortKey::Edited => "Edited",
+                SortKey::Rating => "Rating",
+            },
+        ),
+        BrowserBarAction::Descending(false) => ("Sort", "Sort By", "Ascending"),
+        BrowserBarAction::Descending(true) => ("Sort", "Sort By", "Descending"),
+        BrowserBarAction::Size(size) => (
+            "Thumbnail size",
+            "Thumbnail Size",
+            match size {
+                ThumbnailSize::Small => "Small",
+                ThumbnailSize::Medium => "Medium",
+                ThumbnailSize::Large => "Large",
+                ThumbnailSize::ExtraLarge => "Extra Large",
+            },
+        ),
+        BrowserBarAction::Position(_) | BrowserBarAction::Labels => {
+            unreachable!("not in Sort's or Zoom's menu: {action:?}")
+        }
+    }
+}
+
+/// Choosing each item of ⋯'s Sort By and Thumbnail Size submenus reports what the same item
+/// of Sort's or Zoom's menu does in Standard mode, and shows the same checks.
+#[test]
+fn more_s_sort_by_and_thumbnail_size_choose_what_sort_and_zoom_choose() {
+    let checks = |harness: &Harness<'_, Browsing>| -> Vec<_> {
+        ["Capture Time", "File Name", "Edited", "Rating"]
+            .into_iter()
+            .chain(["Ascending", "Descending"])
+            .chain(["Small", "Medium", "Large", "Extra Large"])
+            .filter_map(|name| {
+                let node = harness.query_by_role_and_label(Role::MenuItemCheckBox, name)?;
+                Some((name, node.accesskit_node().toggled()))
+            })
+            .collect()
+    };
+    for action in &BrowserBarAction::ALL[..10] {
+        let (standard, submenu, item) = menu_path(*action);
+        // Sort's or Zoom's menu in Standard mode.
+        let mut harness = browsing_with(Mode::Standard, BrowserPosition::Left, None, &[]);
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, standard)
+            .click();
+        harness.run();
+        let in_standard = checks(&harness);
+        harness
+            .get_by_role_and_label(Role::MenuItemCheckBox, item)
+            .click();
+        harness.run();
+        // ⋯'s, in Touch mode.
+        let mut touch = browsing_with(Mode::Touch, BrowserPosition::Left, Some(false), &[]);
+        touch.run();
+        touch.get_by_role_and_label(Role::Button, "More").click();
+        touch.run();
+        touch.get_by_label(submenu).click();
+        touch.run();
+        // Its other submenu's items are not drawn while this one is open.
+        let in_more = checks(&touch);
+        touch
+            .get_by_role_and_label(Role::MenuItemCheckBox, item)
+            .click();
+        touch.run();
+        assert_eq!(harness.state().chosen, [*action], "{action:?} in Standard");
+        assert_eq!(touch.state().chosen, [*action], "{action:?} in ⋯");
+        assert_eq!(in_more, in_standard, "{action:?}: the checks");
+        assert!(!in_more.is_empty(), "{action:?}: the submenu's items");
+    }
+}
+
+/// ⋯'s menu lists Sort By ▸ and Thumbnail Size ▸, then the browser bar's options, which it
+/// runs as the right-click menu does: Show Labels, a Position and Help.
+#[test]
+fn more_s_menu_holds_the_options_after_sort_by_and_thumbnail_size() {
+    let mut harness = browsing_with(Mode::Touch, BrowserPosition::Left, None, &[]);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "More").click();
+    harness.run();
+    let menu = harness.get_by_role_and_label(Role::Menu, "More");
+    let entries: Vec<String> = menu
+        .query_all_by_role(Role::MenuItem)
+        .chain(menu.query_all_by_role(Role::MenuItemCheckBox))
+        .map(|item| item.accesskit_node().label().unwrap_or_default())
+        .collect();
+    let mut sorted = entries.clone();
+    sorted.sort();
+    let mut expected = [
+        "Sort By",
+        "Thumbnail Size",
+        "Show Labels",
+        "Position",
+        "Help",
+    ];
+    expected.sort();
+    assert_eq!(sorted, expected, "{entries:?}");
+    // Show Labels, a Position's choice and Help.
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Show Labels")
+        .click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "More").click();
+    harness.run();
+    harness.get_by_label("Position").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItemCheckBox, "Bottom")
+        .click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, "More").click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Help")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().chosen,
+        [
+            BrowserBarAction::Labels,
+            BrowserBarAction::Position(BrowserPosition::Bottom)
+        ]
+    );
+    assert!(harness.state().helped);
+}
+
+/// ⋯ is a button with a menu named "More" for screen readers, and its tooltip, on a long
+/// press in Touch mode, says what the menu holds.
+#[test]
+fn more_is_named_has_a_menu_and_a_tooltip() {
+    let mut harness = browsing_with(Mode::Touch, BrowserPosition::Left, Some(false), &[]);
+    harness.run();
+    let more = harness.get_by_role_and_label(Role::Button, "More");
+    assert_eq!(
+        more.accesskit_node().data().has_popup(),
+        Some(HasPopup::Menu)
+    );
+    // Touch mode shows a tooltip on a long press.
+    let at = more.rect().center();
+    long_press(&mut harness, at);
+    assert!(
+        harness
+            .query_by_label("Sort, thumbnail size and options")
+            .is_some()
+    );
+    assert!(harness.query_by_role(Role::Menu).is_none(), "no menu");
+}
+
+/// The menu key and Shift+F10 on ⋯ ask for the Browser's own menu under the button, which
+/// the focus goes back to, and its own menu stays shut; AccessKit's ShowContextMenu does
+/// the same.
+#[test]
+fn the_menu_keys_on_more_ask_for_the_browser_s_own_menu() {
+    for position in [BrowserPosition::Left, BrowserPosition::Bottom] {
+        let mut harness = browsing_with(Mode::Touch, position, Some(false), &[]);
+        harness.run();
+        let mut asked = 0;
+        for (modifiers, key) in [
+            (egui::Modifiers::NONE, egui::Key::Menu),
+            (egui::Modifiers::SHIFT, egui::Key::F10),
+        ] {
+            harness.get_by_role_and_label(Role::Button, "More").focus();
+            harness.run();
+            let under = harness
+                .get_by_role_and_label(Role::Button, "More")
+                .rect()
+                .left_bottom();
+            harness.key_press_modifiers(modifiers, key);
+            harness.run();
+            asked += 1;
+            let spaces = &harness.state().spaces;
+            assert_eq!(spaces.len(), asked, "{position:?} {key:?}");
+            let last = spaces.last().expect("asked for");
+            assert_eq!(last.at, under, "{position:?} {key:?}");
+            assert!(last.opener.is_some(), "{position:?} {key:?}");
+            assert!(harness.query_by_role(Role::Menu).is_none(), "{position:?}");
+        }
+        // ShowContextMenu, from a screen reader.
+        let more = harness.get_by_role_and_label(Role::Button, "More");
+        let show = egui::accesskit::Action::ShowContextMenu;
+        assert!(more.accesskit_node().data().supports_action(show));
+        let (target_node, target_tree) = more.accesskit_node().locate();
+        harness.event(egui::Event::AccessKitActionRequest(
+            egui::accesskit::ActionRequest {
+                target_node,
+                target_tree,
+                action: show,
+                data: None,
+            },
+        ));
+        harness.run();
+        assert_eq!(harness.state().spaces.len(), 3, "{position:?}");
+    }
+}
+
+/// With no photos ⋯ still opens, its Show Labels, Position and Help enabled as in the
+/// right-click menu, and its Sort By and Thumbnail Size items drawn disabled as Sort and
+/// Zoom are.
+#[test]
+fn more_opens_with_no_photos_and_only_its_sort_and_size_items_are_disabled() {
+    let mut harness = browsing_of(0, Mode::Touch, BrowserPosition::Left, Some(false), &[]);
+    harness.run();
+    let more = harness.get_by_role_and_label(Role::Button, "More");
+    assert!(!more.accesskit_node().is_disabled());
+    more.click();
+    harness.run();
+    let enabled = |harness: &Harness<'_, Browsing>, role, name: &str| {
+        !harness
+            .get_by_role_and_label(role, name)
+            .accesskit_node()
+            .is_disabled()
+    };
+    assert!(enabled(&harness, Role::MenuItemCheckBox, "Show Labels"));
+    assert!(enabled(&harness, Role::MenuItem, "Help"));
+    harness.get_by_label("Position").click();
+    harness.run();
+    for name in ["Left", "Right", "Bottom"] {
+        assert!(enabled(&harness, Role::MenuItemCheckBox, name), "{name}");
+    }
+    // Sort By's and Thumbnail Size's items, none of which Sort or Zoom could choose.
+    for (submenu, items) in [
+        ("Sort By", ["Capture Time", "File Name", "Descending"]),
+        ("Thumbnail Size", ["Small", "Large", "Extra Large"]),
+    ] {
+        harness.get_by_label(submenu).click();
+        harness.run();
+        for item in items {
+            assert!(!enabled(&harness, Role::MenuItemCheckBox, item), "{item}");
+        }
+    }
+    // Help works as it does in the right-click menu: chosen, it is reported.
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Help")
+        .click();
+    harness.run();
+    assert!(harness.state().helped);
+}
+
+/// Where Select mode is not offered, the Touch bar holds ⋯ alone; in Standard mode it holds
+/// Sort and Zoom and no ⋯, with Select mode offered or not.
+#[test]
+fn the_touch_bar_holds_more_alone_where_select_mode_is_not_offered() {
+    for select in [None, Some(false)] {
+        let mut touch = browsing_with(Mode::Touch, BrowserPosition::Bottom, select, &[]);
+        touch.run();
+        let bar = touch.get_by_role_and_label(Role::Toolbar, "Browser bar");
+        let names: Vec<String> = bar
+            .query_all_by_role(Role::Button)
+            .map(|button| button.accesskit_node().label().unwrap_or_default())
+            .collect();
+        let expected: &[&str] = if select.is_some() {
+            &["Select", "More"]
+        } else {
+            &["More"]
+        };
+        assert_eq!(names, expected, "{select:?}");
+        let mut standard = browsing_with(Mode::Standard, BrowserPosition::Bottom, select, &[]);
+        standard.run();
+        let bar = standard.get_by_role_and_label(Role::Toolbar, "Browser bar");
+        let names: Vec<String> = bar
+            .query_all_by_role(Role::Button)
+            .map(|button| button.accesskit_node().label().unwrap_or_default())
+            .collect();
+        assert_eq!(names, ["Sort", "Thumbnail size"], "{select:?}");
     }
 }
 
@@ -338,16 +714,31 @@ fn in_a_narrow_viewer_the_batch_bar_keeps_done() {
     assert_eq!(shown, ["Rating", "Colour Label"]);
 }
 
-/// The browser bar with Select mode on, as a row across a column's top and as a column at
-/// the bottom's start, and the batch bar, in Touch mode's sizes.
+/// The browser bar in Touch mode, as a row across a column's top and as a column at the
+/// bottom's start, with Select mode on and ⋯, and with ⋯ alone, and the batch bar, in
+/// Touch mode's sizes.
 #[test]
 fn select_mode_in_touch_mode_is_photographed() {
     let mut results = SnapshotResults::new();
-    for (position, name) in [
-        (BrowserPosition::Left, "touch-browser-bar-select-row"),
-        (BrowserPosition::Bottom, "touch-browser-bar-select-column"),
+    for (position, select, name) in [
+        (
+            BrowserPosition::Left,
+            Some(true),
+            "touch-browser-bar-select-row",
+        ),
+        (
+            BrowserPosition::Bottom,
+            Some(true),
+            "touch-browser-bar-select-column",
+        ),
+        (BrowserPosition::Left, None, "touch-browser-bar-more-row"),
+        (
+            BrowserPosition::Bottom,
+            None,
+            "touch-browser-bar-more-column",
+        ),
     ] {
-        let mut harness = browsing(Mode::Touch, position, true, &[0, 2, 3]);
+        let mut harness = browsing_with(Mode::Touch, position, select, &[0, 2, 3]);
         harness.run();
         harness.snapshot(name);
         results.extend_harness(&mut harness);
