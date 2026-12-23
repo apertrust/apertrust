@@ -46,9 +46,12 @@
 //! The browser bar holds Sort at its start and Zoom at its end, each opening its menu
 //! through the popup service, the one in use checked, and between them how many photos are
 //! selected of those shown, where the caller says ([`Browser::count`]); its options menu,
-//! on a right-click, shows or hides the cells' captions. The panel reports what was chosen
-//! ([`BrowserBarAction`]) and knows no photos, so the caller sorts them, sizes the cells
-//! and counts them. A cell's height counts its caption while labels show, and so do the
+//! on a right-click, shows or hides the cells' captions. In Touch mode it holds two
+//! buttons, so one column or row of Small cells fits beside them: Select mode's toggle at
+//! its start, where the caller offers it, and ⋯ at its end, whose menu holds Sort By ▸ and
+//! Thumbnail Size ▸, the entries of Sort's and Zoom's menus, then the options. The panel
+//! reports what was chosen ([`BrowserBarAction`]) and knows no photos, so the caller sorts
+//! them, sizes the cells and counts them. A cell's height counts its caption while labels show, and so do the
 //! panel's rows; what the user did on a caption's first line is reported with its photo
 //! ([`BrowserOutput::cell`]).
 //!
@@ -62,10 +65,11 @@
 //! ([`BrowserOutput::entered`]), for the caller to show the photo.
 //!
 //! In Touch mode, where the caller offers it ([`Browser::select_mode`]), the browser bar
-//! holds Select mode's toggle after Sort (decision 94). While Select mode is on, a tap on a
-//! photo's picture adds it to the selection or takes it out, a slide from one photo across
-//! others selects the run ([`BrowserAction::Slide`]), and a tap on the empty space selects
-//! nothing less; a slide that starts between the cells scrolls them, as ever.
+//! holds Select mode's toggle at its start, where Sort is in Standard (decision 94). While
+//! Select mode is on, a tap on a photo's picture adds it to the selection or takes it out,
+//! a slide from one photo across others selects the run ([`BrowserAction::Slide`]), and a
+//! tap on the empty space selects nothing less; a slide that starts between the cells
+//! scrolls them, as ever.
 
 use std::ops::Range;
 
@@ -269,7 +273,7 @@ pub struct CellMenu {
 
 /// The Browser's own menu asked for (decision 91): by a right-click or the Mac's
 /// Control-click on its empty space, at the pointer; by the menu key, Shift+F10 or
-/// AccessKit's ShowContextMenu on the browser bar's Sort or Zoom, the Browser focused with
+/// AccessKit's ShowContextMenu on the browser bar's Sort, Zoom or ⋯, the Browser focused with
 /// no cell focused, under the button; or by AccessKit's ShowContextMenu on the list, in
 /// the middle of the panel. The caller builds the menu and opens it through the popup
 /// service.
@@ -277,7 +281,7 @@ pub struct CellMenu {
 pub struct SpaceMenu {
     /// Where it hangs from, in points.
     pub at: egui::Pos2,
-    /// The button the focus goes back to as it closes, asked for on Sort or Zoom; none
+    /// The button the focus goes back to as it closes, asked for on Sort, Zoom or ⋯; none
     /// from the pointer or the list, the focus going back to what had it.
     pub opener: Option<Id>,
 }
@@ -555,7 +559,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     }
 
     /// How many photos are selected of the `total` it shows, which the browser bar shows
-    /// between Sort and Zoom: "3/120", or "120" alone with none selected, and nothing with
+    /// between the bar's two ends: "3/120", or "120" alone with none selected, and nothing with
     /// none shown; to screen readers and in its tooltip in words, "3 of 120 photos
     /// selected" (`docs/gui.md`, The browser bar). Not shown by default.
     pub fn count(mut self, selected: usize, total: usize) -> Self {
@@ -563,7 +567,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         self
     }
 
-    /// Offers Select mode's toggle on the browser bar, after Sort, `on` while Select mode is
+    /// Offers Select mode's toggle on the browser bar, at its start, `on` while Select mode is
     /// on (decision 94; `docs/gui.md`, Touch mode's layout): drawn, and Select mode's taps
     /// and slides taken, in Touch mode alone. Not offered by default.
     pub fn select_mode(mut self, on: bool) -> Self {
@@ -903,15 +907,16 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     }
 
     /// The browser bar in `header`, its toolbar's id `id`: Sort and Zoom, drawn disabled
-    /// with no photos, Select mode's toggle after Sort in Touch mode where the caller offers
-    /// it, the count between them where the caller gives it, and its options
-    /// menu, Show Labels and Position, on a right-click anywhere on it. At a side it is a
-    /// row across the panel's top, the viewer bar's separator under it, so the two bars'
-    /// lines meet, Sort at its left end and Zoom at its right; at the bottom a column at the panel's left end, the same separator
-    /// between it and the cells, Sort at its top and Zoom at its bottom. Returns what was
-    /// chosen in their menus, the Browser's own menu where Sort's or Zoom's menu keys
-    /// asked for it, neither having a context menu of its own, Select mode asked on or
-    /// off by its toggle, and whether Help was chosen in the options menu.
+    /// with no photos, the count between them where the caller gives it, and its options
+    /// menu, Show Labels and Position, on a right-click anywhere on it. In Touch mode it
+    /// holds Select mode's toggle in Sort's place, where the caller offers it, and ⋯ in
+    /// Zoom's, whose menu holds Sort By ▸, Thumbnail Size ▸ and the options. At a side it is
+    /// a row across the panel's top, the viewer bar's separator under it, so the two bars'
+    /// lines meet, Sort at its left end and Zoom at its right; at the bottom a column at the
+    /// panel's left end, the same separator between it and the cells, Sort at its top and
+    /// Zoom at its bottom. Returns what was chosen in their menus, the Browser's own menu
+    /// where a button's menu keys asked for it, none having a context menu of its own,
+    /// Select mode asked on or off by its toggle, and whether Help was chosen in a menu.
     fn bar(
         &self,
         ui: &mut Ui,
@@ -964,62 +969,59 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let ui = &mut ui.new_child(build);
         {
             ui.spacing_mut().item_spacing = vec2(t.spacing.xxs, t.spacing.xs);
-            let sort_icon = if sort.descending {
-                Icon::SortDescending
-            } else {
-                Icon::SortAscending
-            };
-            // A button that opens its menu of `actions`, reporting the one chosen, and the
+            // A button that opens the menu `entries` builds, reporting the id chosen, and the
             // Browser's own menu where its menu keys asked for it, under it.
-            let menu = |ui: &mut Ui, icon, name: &str, tip: &str, value: &str, actions: &[_]| {
+            let menu = |ui: &mut Ui,
+                        icon,
+                        name: &str,
+                        tip: &str,
+                        value: Option<&str>,
+                        enabled: bool,
+                        entries: fn(&Self, &Ui) -> Vec<Entry>| {
                 let button = IconButton::new(icon, name)
                     .tip(tip)
                     .enabled(enabled)
                     .size(t.sizes.bar_button)
                     .show(ui);
                 ctx.accesskit_node_builder(button.id, |node| {
-                    node.set_value(value);
+                    if let Some(value) = value {
+                        node.set_value(value);
+                    }
                     node.set_has_popup(HasPopup::Menu);
                 });
                 let asked = menu_asked(&ctx, &button).then(|| SpaceMenu {
                     at: button.rect.left_bottom(),
                     opener: Some(button.id),
                 });
-                let picked = pull_down(ui, &button, name, || {
-                    let mut entries = Vec::new();
-                    for (i, action) in actions.iter().enumerate() {
-                        // Sort's direction after a line.
-                        if i == 4 {
-                            entries.push(Entry::Separator);
-                        }
-                        entries.push(BrowserBarAction::item(*action, ui, self));
-                    }
-                    entries
-                });
-                (picked.as_deref().and_then(BrowserBarAction::from_id), asked)
+                let picked = pull_down(ui, &button, name, || entries(self, ui));
+                (picked, asked)
             };
-            let sort_name = tr(&ctx, "grid-sort");
-            let sorted = menu(
-                ui,
-                sort_icon,
-                &sort_name,
-                &text("grid-sort-tip"),
-                &text("grid-sort-value"),
-                &BrowserBarAction::ALL[..6],
-            );
-            // Select mode's toggle after Sort, in Touch mode alone.
-            let select = self.select.filter(|_| mode(&ctx) == Mode::Touch);
-            let select_mode = select.and_then(|on| {
-                let name = tr(&ctx, "browser-select");
-                let button = IconButton::new(Icon::Check, &name)
-                    .toggled(on)
-                    .enabled(enabled)
-                    .size(t.sizes.bar_button)
-                    .icon_size(t.sizes.icon_large)
-                    .show(ui);
-                button.clicked().then_some(!on)
-            });
-            // Zoom at the bar's far end: the column's bottom, the row's right.
+            let touch = mode(&ctx) == Mode::Touch;
+            // Sort at the bar's start, but in Touch mode Select mode's toggle, where the
+            // caller offers it: the one people use most there.
+            let mut sorted = (None, None);
+            let mut select_mode = None;
+            if touch {
+                select_mode = self.select.and_then(|on| select_toggle(ui, on, enabled));
+            } else {
+                let sort_icon = if sort.descending {
+                    Icon::SortDescending
+                } else {
+                    Icon::SortAscending
+                };
+                let sort_name = tr(&ctx, "grid-sort");
+                sorted = menu(
+                    ui,
+                    sort_icon,
+                    &sort_name,
+                    &text("grid-sort-tip"),
+                    Some(&text("grid-sort-value")),
+                    enabled,
+                    Self::sort_entries,
+                );
+            }
+            // Zoom, or in Touch mode ⋯, at the bar's far end: the column's bottom, the row's
+            // right.
             let room = if stacked {
                 ui.available_height()
             } else {
@@ -1046,18 +1048,114 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 count(ui, between, id.with("count"), selected, total, stacked);
             }
             ui.add_space((room - t.sizes.bar_button).max(0.0));
-            let zoom_name = tr(&ctx, "grid-thumbnail-size");
-            let zoomed = menu(
-                ui,
-                Icon::ZoomIn,
-                &zoom_name,
-                &text("grid-thumbnail-size-tip"),
-                &text("grid-thumbnail-size-value"),
-                &BrowserBarAction::ALL[6..10],
-            );
-            let chosen = sorted.0.or(zoomed.0);
-            (chosen.or(options), sorted.1.or(zoomed.1), select_mode, help)
+            let (last, asked) = if touch {
+                let more_name = tr(&ctx, "browser-bar-more");
+                menu(
+                    ui,
+                    Icon::Options,
+                    &more_name,
+                    &tr(&ctx, "browser-bar-more-tip"),
+                    None,
+                    // Its options work with no photos, as the right-click menu's do.
+                    true,
+                    Self::more_entries,
+                )
+            } else {
+                let zoom_name = tr(&ctx, "grid-thumbnail-size");
+                menu(
+                    ui,
+                    Icon::ZoomIn,
+                    &zoom_name,
+                    &text("grid-thumbnail-size-tip"),
+                    Some(&text("grid-thumbnail-size-value")),
+                    enabled,
+                    Self::size_entries,
+                )
+            };
+            let (chosen, help_chosen) = resolve(sorted.0.or(last));
+            let help = help || help_chosen;
+            (chosen.or(options), sorted.1.or(asked), select_mode, help)
         }
+    }
+
+    /// Sort's menu: the keys, one checked, a line, then Ascending and Descending, one
+    /// checked. The View menu's Sort By holds the same.
+    fn sort_entries(&self, ui: &Ui) -> Vec<Entry> {
+        let mut entries: Vec<Entry> = BrowserBarAction::ALL[..4]
+            .iter()
+            .map(|action| action.item(ui, self))
+            .collect();
+        entries.push(Entry::Separator);
+        entries.extend(
+            BrowserBarAction::ALL[4..6]
+                .iter()
+                .map(|action| action.item(ui, self)),
+        );
+        entries
+    }
+
+    /// Zoom's menu: the thumbnails' sizes, one checked. The View menu's Thumbnail Size holds
+    /// the same.
+    fn size_entries(&self, ui: &Ui) -> Vec<Entry> {
+        BrowserBarAction::ALL[6..10]
+            .iter()
+            .map(|action| action.item(ui, self))
+            .collect()
+    }
+
+    /// The options menu's entries, [`BrowserBarAction::OPTIONS`]: Show Labels, checked while
+    /// the captions show, Position ▸ Left, Right, Bottom, the one in use checked, then Help,
+    /// a line before it, drawn disabled where it cannot run, saying why.
+    fn option_entries(&self, ui: &Ui) -> Vec<Entry> {
+        let ctx = ui.ctx();
+        let mut entries = Vec::new();
+        for option in BrowserBarAction::OPTIONS {
+            match option {
+                BarOption::Choice(action) => entries.push(action.item(ui, self)),
+                BarOption::Submenu { title, choices } => {
+                    let items = choices.iter().map(|action| action.item(ui, self));
+                    entries.push(Submenu::new(title, tr(ctx, title), items.collect()).into());
+                }
+                BarOption::Help => {
+                    let words = translator(ctx).menu_text(&format!("action-{HELP}"));
+                    let mut help = Item::new(HELP, words).enabled(self.help_why_not.is_none());
+                    if let Some(why) = self.help_why_not {
+                        help = help.tip(why);
+                    }
+                    entries.push(Entry::Separator);
+                    entries.push(help.into());
+                }
+            }
+        }
+        entries
+    }
+
+    /// ⋯'s menu in Touch mode, in place of Sort's and Zoom's: Sort By ▸ and Thumbnail
+    /// Size ▸, holding those menus' entries, drawn disabled with no photos as Sort and
+    /// Zoom are, a line, then the options menu's entries.
+    fn more_entries(&self, ui: &Ui) -> Vec<Entry> {
+        let ctx = ui.ctx();
+        let held = |mut entries: Vec<Entry>| {
+            for entry in &mut entries {
+                if let Entry::Item(item) = entry {
+                    item.enabled &= self.count > 0;
+                }
+            }
+            entries
+        };
+        let sort = Submenu::new(
+            "menu-sort-by",
+            tr(ctx, "menu-sort-by"),
+            held(self.sort_entries(ui)),
+        );
+        let size = Submenu::new(
+            "menu-thumbnail-size",
+            tr(ctx, "menu-thumbnail-size"),
+            held(self.size_entries(ui)),
+        );
+        let mut entries = vec![sort.into(), size.into(), Entry::Separator];
+        entries.extend(self.option_entries(ui));
+        entries
     }
 
     /// The browser bar's options menu, hung from the pointer where `toolbar` was
@@ -1071,25 +1169,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         if touch::secondary_clicked(toolbar, Secondary::Menu)
             && let Some(at) = toolbar.interact_pointer_pos()
         {
-            let mut entries = Vec::new();
-            for option in BrowserBarAction::OPTIONS {
-                match option {
-                    BarOption::Choice(action) => entries.push(action.item(ui, self)),
-                    BarOption::Submenu { title, choices } => {
-                        let items = choices.iter().map(|action| action.item(ui, self));
-                        entries.push(Submenu::new(title, tr(ctx, title), items.collect()).into());
-                    }
-                    BarOption::Help => {
-                        let words = translator(ctx).menu_text(&format!("action-{HELP}"));
-                        let mut help = Item::new(HELP, words).enabled(self.help_why_not.is_none());
-                        if let Some(why) = self.help_why_not {
-                            help = help.tip(why);
-                        }
-                        entries.push(Entry::Separator);
-                        entries.push(help.into());
-                    }
-                }
-            }
+            let entries = self.option_entries(ui);
             let anchor = Rect::from_min_size(at, vec2(0.0, 0.0));
             let request = Request::pull_down(anchor, tr(ctx, "browser-bar-options"), entries);
             popup::open(ctx, id, request);
@@ -1102,6 +1182,29 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             Some(Answer::Chosen(chosen)) => (BrowserBarAction::from_id(&chosen), false),
             _ => (None, false),
         }
+    }
+}
+
+/// Select mode's toggle on the browser bar, `on` while it is, drawn disabled where not
+/// `enabled`: `Some(the state asked)` as it is clicked.
+fn select_toggle(ui: &mut Ui, on: bool, enabled: bool) -> Option<bool> {
+    let t = theme(ui.ctx());
+    let name = tr(ui.ctx(), "browser-select");
+    let button = IconButton::new(Icon::Check, &name)
+        .toggled(on)
+        .enabled(enabled)
+        .size(t.sizes.bar_button)
+        .icon_size(t.sizes.icon_large)
+        .show(ui);
+    button.clicked().then_some(!on)
+}
+
+/// What a bar menu's choice `picked` is: an action, or whether it was Help.
+fn resolve(picked: Option<String>) -> (Option<BrowserBarAction>, bool) {
+    match picked {
+        Some(chosen) if chosen == HELP => (None, true),
+        Some(chosen) => (BrowserBarAction::from_id(&chosen), false),
+        None => (None, false),
     }
 }
 
@@ -1259,7 +1362,7 @@ fn empty(ui: &Ui, area: Rect, message: &str, hint: Option<&str>) {
 /// The Browser's height with `lines` rows of thumbnails of `size`, their captions counted
 /// while `labels` show: the separator, the cells with the same room for their rings above
 /// and below, and the scroll bar's lane; at least the browser bar's column at its left end
-/// (`bar_column`), which in Standard fits beside the cells of one Small row.
+/// (`bar_column`), which fits beside the cells of one Small row, in Touch mode too.
 pub fn browser_height(ctx: &egui::Context, size: ThumbnailSize, labels: bool, lines: usize) -> f32 {
     let t = theme(ctx);
     let cells =
@@ -1268,19 +1371,17 @@ pub fn browser_height(ctx: &egui::Context, size: ThumbnailSize, labels: bool, li
 }
 
 /// The height the browser bar needs as a column at the Browser's left end: the separator,
-/// and its buttons stacked with the room round them, Sort and Zoom, and in Touch mode
-/// Select mode's toggle between them (decision 94).
+/// and its two buttons stacked with the room round them, Sort and Zoom, in Touch mode
+/// Select mode's toggle and ⋯ (decision 94).
 fn bar_column(ctx: &egui::Context) -> f32 {
     let t = theme(ctx);
-    let buttons = if mode(ctx) == Mode::Touch { 3.0 } else { 2.0 };
-    let between = (buttons - 1.0) * t.spacing.xs;
-    t.shape.separator_width + buttons * t.sizes.bar_button + between + 2.0 * t.spacing.xs
+    t.shape.separator_width + 2.0 * t.sizes.bar_button + t.spacing.xs + 2.0 * t.spacing.xs
 }
 
 /// The Browser's width at a side with `lines` columns of thumbnails of `size`: the
 /// separator, the cells with the same room for their rings either side, and the scroll
-/// bar's lane; at least the browser bar's row across its top (`bar_row`), which in Touch
-/// mode is wider than one column of Small or Medium cells.
+/// bar's lane; at least the browser bar's row across its top (`bar_row`), which fits one
+/// column of Small cells, in Touch mode too.
 pub fn browser_width(ctx: &egui::Context, size: ThumbnailSize, lines: usize) -> f32 {
     let cells =
         theme(ctx).shape.separator_width + lines_across(size.side(), lines.max(1)) + SCROLL_BAR;
@@ -1288,13 +1389,11 @@ pub fn browser_width(ctx: &egui::Context, size: ThumbnailSize, lines: usize) -> 
 }
 
 /// The width the browser bar needs as a row across the Browser's top: the separator, and
-/// its buttons side by side with the room either end, Sort and Zoom, and in Touch mode
-/// Select mode's toggle between them (decision 94).
+/// its two buttons side by side with the room either end, Sort and Zoom, in Touch mode
+/// Select mode's toggle and ⋯ (decision 94).
 fn bar_row(ctx: &egui::Context) -> f32 {
     let t = theme(ctx);
-    let buttons = if mode(ctx) == Mode::Touch { 3.0 } else { 2.0 };
-    let between = (buttons - 1.0) * t.spacing.xxs;
-    t.shape.separator_width + buttons * t.sizes.bar_button + between + 2.0 * t.spacing.m
+    t.shape.separator_width + 2.0 * t.sizes.bar_button + t.spacing.xxs + 2.0 * t.spacing.m
 }
 
 /// How thick the Browser is at `position` with `lines` lines of thumbnails of `size`,

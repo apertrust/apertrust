@@ -146,7 +146,8 @@ fn the_browser_s_most_rows_over_the_sheet_leave_the_viewer_bar_its_room() {
     assert_eq!(viewer.top(), toolbar(&harness).bottom());
     assert!(viewer.height() > 0.0);
     assert!(viewer.bottom() <= bar.top() && bar.top() < handle(&harness).top());
-    for region in ["Menu", "Proof margin", HANDLE, "Browser height"] {
+    // With no photos the Browser's first stop is the browser bar's ⋯, enabled in every state.
+    for region in ["Menu", "Proof margin", HANDLE, "More"] {
         harness.key_press(Key::F6);
         harness.run();
         assert_eq!(focused_name(&harness), region);
@@ -191,7 +192,8 @@ fn f6_reaches_the_sheet_s_handle_whose_arrows_step_its_height() {
         harness.run();
         focused_name(harness)
     };
-    let regions = ["Menu", "Proof margin", HANDLE, "Browser height", "Menu"];
+    // With no photos the Browser's first stop is the browser bar's ⋯, enabled in every state.
+    let regions = ["Menu", "Proof margin", HANDLE, "More", "Menu"];
     for region in regions {
         assert_eq!(f6(&mut harness), region);
     }

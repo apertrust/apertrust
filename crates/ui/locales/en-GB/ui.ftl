@@ -1182,7 +1182,7 @@ grid-thumbnail-size-tip =
         [large] large
        *[extra-large] extra large
     }
-# The browser bar's count, between Sort and Zoom: how many photos are selected, $selected,
+# The browser bar's count, between its two ends: how many photos are selected, $selected,
 # of the $total the Browser shows, "3/120", or the total alone with none selected, "120".
 browser-count =
     { $selected ->
@@ -1204,9 +1204,13 @@ browser-photo-count =
         [one] { $total } photo
        *[other] { $total } photos
     }
-# Select mode's toggle on the browser bar, in Touch mode, after Sort: while it is on, a tap
+# Select mode's toggle on the browser bar, in Touch mode, at its start: while it is on, a tap
 # selects a photo or takes it out and a slide selects several.
 browser-select = Select
+# Its ⋯ button in Touch mode, in place of Sort and Zoom: its name for screen readers and its
+# tooltip. Its menu holds Sort By, Thumbnail Size and the browser bar's options.
+browser-bar-more = More
+browser-bar-more-tip = Sort, thumbnail size and options
 # The batch bar along the Viewer's bottom while Select mode is on, as screen readers name
 # it; how many photos are selected, $selected, at its start; and Done at its end, which
 # leaves Select mode, keeping the selection.

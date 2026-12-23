@@ -145,7 +145,7 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
   - The names are always shown. Toolbar labels and Show tab names are drawn disabled in Touch mode, keeping their values.
   - Settings, About, the log window and the name dialogs are inside the main window in Touch mode, each a panel below the Toolbar.
   - Settings in Touch's sizes: its rows 52 high with 44-point controls in a 400-point column, its switch the Tools panel's, and every part a finger presses a 44-point target. Its toolbar's tabs and Find a setting are 44 high at least and its group titles 48. The buttons and fields of About, the log window and the name dialogs are 44 high.
-  - Select mode, with its toggle on the browser bar after Sort and its batch bar along the Viewer's bottom.
+  - Select mode, with its toggle at the browser bar's start, in Sort's place, and its batch bar along the Viewer's bottom. The bar holds two buttons in Touch mode, Select and ⋯ in Zoom's place, which holds Sort and Zoom's menus as Sort By ▸ and Thumbnail Size ▸ and the bar's options, so one column or row of Small thumbnails fits beside them.
   - A long press as the secondary press by the ordered rule (`apertrust_ui::touch`):
     - the photo's, a thumbnail's, the Browser's and the Toolbar's menus open on it, and a picker button starts as an area;
     - otherwise it shows the control's tooltip;

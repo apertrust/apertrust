@@ -94,7 +94,8 @@ fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
     };
     assert_eq!(size(Role::Button, "Import…").1, 56.0);
     assert_eq!(size(Role::Button, "Proof margin"), (44.0, 44.0));
-    assert_eq!(size(Role::Button, "Sort"), (44.0, 44.0));
+    // The browser bar's ⋯, in Sort's and Zoom's place.
+    assert_eq!(size(Role::Button, "More"), (44.0, 44.0));
     // The last title bar's, in Linux's style.
     let minimise = harness
         .get_all_by_role_and_label(Role::Button, "Minimise")

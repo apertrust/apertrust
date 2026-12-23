@@ -977,6 +977,8 @@ browser-photo-count =
        *[other] { $total } знімка
     }
 browser-select = Вибрати
+browser-bar-more = Ще
+browser-bar-more-tip = Сортування, розмір мініатюр і параметри
 batch-bar = Смуга дій над вибраними
 batch-bar-count = Вибрано: { $selected }
 batch-bar-done = Готово
