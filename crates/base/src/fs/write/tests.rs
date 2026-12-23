@@ -20,7 +20,7 @@ use std::time::SystemTime;
 use super::*;
 
 /// The names in `folder`, sorted.
-fn names(folder: &Path) -> Vec<String> {
+pub(crate) fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<_> = fs::read_dir(folder)
         .expect("the folder")
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -40,7 +40,7 @@ fn quickly(attempts: u32) -> Retry {
     }
 }
 
-fn plain(
+pub(crate) fn plain(
     path: &Path,
     bytes: &[u8],
     retry: Retry,
@@ -49,7 +49,9 @@ fn plain(
     write_with(path, bytes, retry, |f, b| f.write_all(b), rename).map(|(written, _)| written)
 }
 
-fn refused(kind: io::ErrorKind) -> impl Fn(NamedTempFile, &Path) -> Result<File, PersistError> {
+pub(crate) fn refused(
+    kind: io::ErrorKind,
+) -> impl Fn(NamedTempFile, &Path) -> Result<File, PersistError> {
     move |file, _| {
         Err(PersistError {
             error: kind.into(),
@@ -84,94 +86,6 @@ fn a_file_is_made_and_then_replaced() {
     assert_eq!(fs::read(&path).unwrap(), b"");
     // Only the file: no temporary stays.
     assert_eq!(names(folder.path()), ["IMG.ARW.apxmp"]);
-}
-
-#[cfg(unix)]
-#[test]
-fn replacements_preserve_permissions_under_different_umasks() {
-    for mask in ["022", "077"] {
-        let output = std::process::Command::new("/bin/sh")
-            .args(["-c", "umask \"$1\"; exec \"$2\" --exact fs::write::tests::permission_cases_in_child --nocapture", "permission-test", mask])
-            .arg(std::env::current_exe().unwrap())
-            .env("APERTRUST_PERMISSION_TEST_MASK", mask)
-            .output()
-            .unwrap();
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains("running 1 test"), "{stdout}");
-        assert!(
-            output.status.success(),
-            "umask {mask}: {stdout}\n{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn permission_cases_in_child() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
-    let Ok(mask) = std::env::var("APERTRUST_PERMISSION_TEST_MASK") else {
-        return;
-    };
-    let mask = u32::from_str_radix(&mask, 8).unwrap();
-    let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("edit");
-    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
-    write(&path, b"created").unwrap();
-    assert_eq!(mode(&path), 0o666 & !mask);
-    for permissions in [0o600, 0o640, 0o440] {
-        let temp = temporary::create_with_permissions(
-            folder.path(),
-            "creation-check",
-            Some(fs::Permissions::from_mode(permissions)),
-        )
-        .unwrap();
-        assert_eq!(mode(temp.path()), permissions & !mask);
-        drop(temp);
-        fs::set_permissions(&path, fs::Permissions::from_mode(permissions)).unwrap();
-        assert_eq!(write(&path, b"replaced").unwrap(), Written::Replaced);
-        assert_eq!(mode(&path), permissions);
-        assert_eq!(fs::read(&path).unwrap(), b"replaced");
-        assert_eq!(write(&path, b"replaced").unwrap(), Written::Unchanged);
-        assert_eq!(mode(&path), permissions);
-        // Change the content on the next iteration even if the mode is read-only.
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        fs::write(&path, b"before").unwrap();
-    }
-    let before = fs::read(&path).unwrap();
-    let failed = write_with(
-        &path,
-        b"after",
-        Retry::NONE,
-        |file, _| {
-            assert_eq!(file.metadata()?.permissions().mode() & 0o777, 0o600);
-            file.write_all(b"partial")?;
-            Err(io::ErrorKind::StorageFull.into())
-        },
-        |temp, path| temp.persist(path),
-    );
-    assert!(failed.is_err());
-    assert_eq!(fs::read(&path).unwrap(), before);
-    assert_eq!(mode(&path), 0o600);
-    assert!(
-        plain(
-            &path,
-            b"after",
-            Retry::NONE,
-            refused(io::ErrorKind::PermissionDenied)
-        )
-        .is_err()
-    );
-    assert_eq!(mode(&path), 0o600);
-    assert_eq!(fs::read(&path).unwrap(), before);
-    assert_eq!(names(folder.path()), ["edit"]);
-    let link = folder.path().join("link");
-    symlink(&path, &link).unwrap();
-    write(&link, b"new link contents").unwrap();
-    assert!(fs::symlink_metadata(&link).unwrap().is_file());
-    assert_eq!(mode(&link), 0o666 & !mask);
-    assert_eq!(mode(&path), 0o600);
-    assert_eq!(fs::read(&path).unwrap(), before);
 }
 
 #[test]

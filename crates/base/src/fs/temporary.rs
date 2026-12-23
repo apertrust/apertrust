@@ -64,7 +64,7 @@ pub fn create(folder: &Path, name: &str) -> io::Result<NamedTempFile> {
 
 /// Creates with the destination's access permissions from the outset, before any bytes
 /// can be written. `None` keeps the ordinary new-file policy.
-pub(super) fn create_with_permissions(
+pub(crate) fn create_with_permissions(
     folder: &Path,
     name: &str,
     permissions: Option<fs::Permissions>,

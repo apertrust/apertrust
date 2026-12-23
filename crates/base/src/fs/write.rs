@@ -227,7 +227,7 @@ fn written_metadata(path: &Path, read: io::Result<fs::Metadata>) -> Option<fs::M
 
 /// [`write()`] with its two steps given, so that a test can fail the one and refuse the
 /// other: `put` writes the bytes into the temporary, `rename` moves it over `path`.
-fn write_with(
+pub(crate) fn write_with(
     path: &Path,
     bytes: &[u8],
     retry: Retry,
@@ -269,4 +269,4 @@ fn holds(path: &Path, bytes: &[u8]) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

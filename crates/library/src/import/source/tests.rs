@@ -90,16 +90,6 @@ fn a_card_is_a_volume_with_dcim_at_its_top() {
     assert_eq!(card_at(file.path(), file.path()), None);
 }
 
-/// A folder's mount point holds it, and is on its device.
-#[cfg(unix)]
-#[test]
-fn a_folder_s_mount_point_holds_it() {
-    let dir = TempDir::new().unwrap();
-    let mount = mount_point(dir.path()).expect("a mount point");
-    assert!(dir.path().starts_with(&mount), "{mount:?}");
-    assert_eq!(mount_point(&dir.path().join("gone")), None);
-}
-
 /// Listed from the card's root, from its `DCIM` or from one folder of it, a card gives
 /// every raw under `DCIM`, in the order of their paths, and nothing outside it.
 #[test]

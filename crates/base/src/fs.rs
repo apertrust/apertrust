@@ -56,12 +56,12 @@ mod flags;
 mod home;
 mod staging;
 #[cfg(any(feature = "fs", test))]
-mod temporary;
+pub(crate) mod temporary;
 #[cfg(any(feature = "fs", test))]
 mod uncached;
 mod volumes;
 #[cfg(any(feature = "fs", test))]
-mod write;
+pub(crate) mod write;
 
 pub use flags::{PACKAGE_EXTENSIONS, file_attributes, file_flags, hidden_by_flag};
 pub use home::home_dir;

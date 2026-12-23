@@ -209,3 +209,6 @@ pub(crate) const BUSY_FILES_REFUSED: bool = false;
 pub(crate) fn unsupported_error() -> io::Error {
     io::Error::from_raw_os_error(rustix::io::Errno::NOTSUP.raw_os_error())
 }
+
+#[cfg(test)]
+mod tests;
