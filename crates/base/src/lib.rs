@@ -80,6 +80,8 @@ pub mod fs;
 pub mod jobs;
 #[cfg(feature = "log")]
 pub mod log;
+#[cfg(any(feature = "fs", test))]
+mod platform;
 pub mod settings;
 #[cfg(feature = "testing")]
 pub mod testing;

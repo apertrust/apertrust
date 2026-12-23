@@ -271,7 +271,7 @@ fn write_with(
         _ => Path::new("."),
     };
     #[cfg(unix)]
-    let permissions = replacement_permissions(path)?;
+    let permissions = crate::platform::replacement_permissions(path)?;
     #[cfg(not(unix))]
     let permissions = None;
     // Dropped on any error below, which removes it. Restrict creation itself: a reader
@@ -289,20 +289,6 @@ fn write_with(
     super::sync(temp.as_file())?;
     let file = persist_retrying(temp, path, retry, rename).map_err(|failed| failed.error)?;
     Ok((Written::Replaced, Some(file)))
-}
-
-#[cfg(unix)]
-fn replacement_permissions(path: &Path) -> io::Result<Option<fs::Permissions>> {
-    use std::os::unix::fs::PermissionsExt;
-
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(Some(fs::Permissions::from_mode(
-            meta.permissions().mode() & 0o777,
-        ))),
-        Ok(_) => Ok(None),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
 }
 
 /// Whether the file at `path` is there and holds exactly `bytes`.
