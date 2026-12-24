@@ -33,7 +33,6 @@ crates/app/src/update/**
 crates/app/src/app/hand_offs.rs
 crates/app/src/dialog_host.rs
 crates/app/src/dialog_host/**
-crates/app/src/hardware.rs
 crates/app/src/instance.rs
 crates/app/src/instance/**
 crates/app/src/launch.rs

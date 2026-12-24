@@ -39,7 +39,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use apertrust_base::settings::{Applies, Choice as _, Declared};
+use apertrust_base::settings::{Applies, Choice as _, Declared, Platform};
 use apertrust_engine::gpu::{self, Backend};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Theme, Translator};
@@ -282,7 +282,7 @@ fn end(mut child: std::process::Child) {
 /// path.
 pub(crate) fn own_executable() -> std::io::Result<std::path::PathBuf> {
     let running = std::path::Path::new("/proc/self/exe");
-    if cfg!(target_os = "linux") && running.exists() {
+    if Platform::THIS == Platform::Linux && running.exists() {
         return Ok(running.to_owned());
     }
     std::env::current_exe()
