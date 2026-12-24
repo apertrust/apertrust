@@ -17,8 +17,7 @@
 //! Showing a file or a folder in the platform's file manager: Finder, File Explorer or the
 //! desktop's, which the Jobs window, Collections and Settings › Storage ask for, and the words for it, "Show in Finder", "Show in Explorer" or "Show in Files".
 //! The command is the base's ([`reveal_command`]); the file manager is started with
-//! [`start`], which `Platform::open_url` shares to start `xdg-open` for a link on Linux and
-//! the BSDs.
+//! [`start`], which `Platform::open_url` shares to start `xdg-open` for a link on Linux.
 
 pub use apertrust_base::process::{Reveal, reveal_command};
 use apertrust_ui::components::FileManager;

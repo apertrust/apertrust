@@ -27,8 +27,8 @@ Code is read by people first: organise it so a reviewer, a contributor or the ma
 Code for one platform, behind `#[cfg(target_os = …)]`, `cfg(windows)`, `cfg(unix)` or `cfg!(…)`, lives in three places only (decision 164):
 
 - **`apertrust-display`,** with `apertrust-gpu-memory`, for the window and the native interface;
-- **`apertrust-base`'s `platform` module** for the operating system's services: files, folders, volumes, processes, a second instance, revealing a file;
-- **the app's `platform` module** for the app's own choices: where its windows go, the update installer, the package kind, the menus' wiring.
+- **`apertrust-base`'s `platform` module** for the operating system's services: files, folders, volumes, processes, revealing a file;
+- **the app's `platform` module** for the app's own choices: where its windows go, the update installer, the package kind, the menus' wiring, the second start's channel to the running instance.
 
 Every other crate calls the base's functions. Within a `platform` module:
 

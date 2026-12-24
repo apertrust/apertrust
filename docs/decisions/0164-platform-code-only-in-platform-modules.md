@@ -8,8 +8,8 @@ Apertrust runs on Windows, macOS, Linux and Android ([0006](0006-two-programs-on
 
 1. **Code for one platform lives in three places only:**
    - **`apertrust-display`,** with `apertrust-gpu-memory` beside it, for the window and the native interface: menus, popups, pointers, alerts, the title bar, the screens and their colour;
-   - **`apertrust-base`'s `platform` module** for the operating system's services: files, folders, volumes, processes, a second instance, revealing a file;
-   - **the app's `platform` module** for choices that belong to the app: where its windows go, the update installer, the package kind, the menus' wiring.
+   - **`apertrust-base`'s `platform` module** for the operating system's services: files, folders, volumes, processes, revealing a file;
+   - **the app's `platform` module** for choices that belong to the app: where its windows go, the update installer, the package kind, the menus' wiring, the second start's channel to the running instance.
 
    Every other crate, the library, export and CLI among them, calls the base's functions and holds no code for one platform.
 2. **One file per platform, and one per family.** A `platform` module is `platform.rs` and `platform/`, holding `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`. What several share goes in a family file named for what they have in common, never copied into each: `unix.rs` (macOS, Linux and Android), `apple.rs` (macOS, and iOS should it come), `linux_kernel.rs` (Linux and Android), `desktop.rs` (macOS, Windows and Linux), or one named for the part several share. A platform's file re-exports the family files it belongs to. The module's root holds the only cfg lines, choosing the files.
