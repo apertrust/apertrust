@@ -32,15 +32,15 @@
 //! (`slang/select.slang`, with no Rust twin), which haze removal's quantiles and Tones'
 //! anchors take, darktable's warp interpolators (`interpolation`, of
 //! `slang/interpolation.slang`), which rotate and perspective's kernel samples through,
-//! lens correction's is to, and the engine's resample takes lanczos's taps from, the tone
-//! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
-//! tool's band graph share, AgX's tone curve (`agx_curve`), which its operation's setup
-//! uses and its tool's pickers are to, Sigmoid's curve (`sigmoid_curve`), which its
-//! operation's setup and its tool's strip share, rotate and perspective's homography
-//! (`perspective`), which its operation and its tool share (decision 125), crop's
-//! window (`crop`), which its operation and its tool share, and color balance rgb's hues
-//! and the colours of its chroma track (`colour_balance`), which its operation, its tool
-//! and the app share.
+//! lens correction's takes its taps from, and the engine's resample takes lanczos's
+//! taps from, the tone equalizer's correction curve (`tone_equalizer`), which its
+//! operation's setup and its tool's band graph share, AgX's tone curve (`agx_curve`),
+//! which its operation's setup uses and its tool's pickers are to, Sigmoid's curve
+//! (`sigmoid_curve`), which its operation's setup and its tool's strip share, rotate
+//! and perspective's homography (`perspective`), which its operation and its tool share
+//! (decision 125), crop's window (`crop`), which its operation and its tool share, and
+//! color balance rgb's hues and the colours of its chroma track (`colour_balance`),
+//! which its operation, its tool and the app share.
 //!
 //! It also holds the light estimate (`light_estimate`, decision 156), Apertrust's own,
 //! which White balance's and Colour calibration's auto adjust share, and the

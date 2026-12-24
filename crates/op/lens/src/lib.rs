@@ -20,30 +20,74 @@
 //! and vignetting from the corrections the raw records, each channel sampled at its own
 //! warped position.
 //!
-//! This is its setup and geometry, on the CPU: the manifest and schema, the defaults from
-//! the photo, [`commit`], darktable's `commit_params` with version 2's tables for
-//! Fujifilm's corrections, their automatic scale and their tangents by dual numbers
-//! ([`Dual`]), the [`LensGeometry`] of darktable's region and point maps with a tile's
-//! region holding every mirrored tap, `prepare`'s uniforms and table, and the corrections
-//! done for the tool's readout. The kernel and its registration come next (the spec's
-//! Slices, 4), with the `Operation` implementation, whose `defaults`, `prepare` and
-//! `geometry` are this crate's functions of those names.
+//! On the CPU: the manifest and schema, the defaults from the photo, [`commit`],
+//! darktable's `commit_params` with version 2's tables for Fujifilm's corrections, their
+//! automatic scale and their tangents by dual numbers ([`Dual`]), the [`LensGeometry`] of
+//! darktable's region and point maps with a tile's region holding every mirrored tap,
+//! `prepare`'s passes, uniforms and table, and the corrections done for the tool's
+//! readout. On the GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `_process_md` in
+//! its two loops, the vignetting then the warp through `apertrust-color`'s bicubic taps,
+//! with the warp's derivative entry points (decision 167). [`Lens`] is the operation,
+//! whose `defaults`, `prepare` and `geometry` are this crate's functions of those names.
 
 mod geometry;
 mod setup;
 mod spline;
-#[cfg(test)]
-pub(crate) mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 pub use apertrust_color::dual::{Dual, SLOTS};
 use apertrust_color::interpolation::Interpolator;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kind, Manifest, NotPorted, Param, ParamValues, Pass, Prepared,
-    Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
+    Binding, Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
+    Operation, Param, ParamValues, Pass, PassKind, Prepared, Provenance, Resource, Schema, Scratch,
+    Slot, Stage, Value, WarpInterpolator,
 };
 pub use geometry::LensGeometry;
 pub use setup::{Committed, KNOTS, Splines, Uniforms, commit, is_monochrome};
 pub use spline::{Scalar, interpolate};
+
+/// Generated from `slang/lens.slang`, with its derivative entry points, which take four
+/// parameters: the fine-tunes of distortion, vignetting, TCA red and TCA blue.
+pub const KERNEL: Kernel = Kernel {
+    name: "lens",
+    wgsl: include_str!("../generated/lens.wgsl"),
+    derivatives: true,
+};
+
+/// Lens correction's operation.
+pub struct Lens;
+
+impl Operation for Lens {
+    fn manifest(&self) -> &'static Manifest {
+        &MANIFEST
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &SCHEMA
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &KERNEL
+    }
+
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        defaults(image)
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        prepare(params, image, input)
+    }
+
+    fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
+    }
+}
 
 pub static MANIFEST: Manifest = Manifest {
     id: "lens",
@@ -210,13 +254,17 @@ pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u3
     Ok(modify_flags_of(commit(params, image)?.corrections_done()))
 }
 
-/// One per-pixel pass writing the output region from the input region, its uniforms
-/// [`Uniforms`], the tangents among them, and its table, the splines
-/// ([`Splines::bytes`]); none where it changes no pixel, its output then its input as it
-/// is. The output region is `ImageContext::output_region`, which the planner sets for a
-/// geometry; where the warp moves no pixel, or outside a plan, the input's own region.
-/// Warp interpolators other than bicubic are not ported yet (`docs/ports/lens.md`,
-/// Deliberate differences, 5).
+/// The render, darktable's two loops (decision 167): where the vignetting's flag is on,
+/// `vignette`, per pixel of the input buffer, dividing each pixel by its brightness into
+/// scratch of the input's size, 16 bytes a pixel, bound in the output's place; then
+/// `main`, the warp, writing the output region from that scratch, bound in the input's
+/// place, or from the input where `vignette` does not run. Both take the uniforms
+/// [`Uniforms`], the tangents among them, and the table, the splines
+/// ([`Splines::bytes`]). None where the render changes no pixel, its output then its
+/// input as it is. The output region is `ImageContext::output_region`, which the
+/// planner sets for a geometry; where the warp moves no pixel, or outside a plan, the
+/// input's own region. Warp interpolators other than bicubic are not ported yet
+/// (`docs/ports/lens.md`, Deliberate differences, 5).
 pub fn prepare(
     params: &ParamValues,
     image: &ImageContext,
@@ -252,18 +300,44 @@ pub fn prepare(
         bounds: input.bounds,
         interpolator: interpolator(image.warp_interpolator) as u32,
         tangents: committed.tangents,
+    }
+    .bytes();
+    let table = committed.splines.bytes();
+    let pass = |entry_point, size, bindings: [(u32, Resource); 2]| Pass {
+        entry_point,
+        kind: PassKind::PerPixel,
+        params: uniforms.clone(),
+        tables: vec![table.clone()],
+        bindings: bindings
+            .into_iter()
+            .chain([(2, Resource::Uniforms), (3, Resource::Table(0))])
+            .map(|(binding, resource)| Binding::new(binding, resource))
+            .collect(),
+        size,
+        strips: None,
+        bands: false,
     };
+    let mut passes = Vec::new();
+    let mut scratch = Vec::new();
+    let mut source = Resource::Input;
+    if committed.flags & VIGNETTING != 0 {
+        scratch.push(Scratch::per_pixel(input, 16));
+        source = Resource::Scratch(0);
+        passes.push(pass(
+            "vignette",
+            Some([input.width, input.height]),
+            [(0, Resource::Input), (1, source)],
+        ));
+    }
+    passes.push(pass("main", None, [(0, source), (1, Resource::Output)]));
     Ok(Prepared {
         output: ImageDesc {
             width,
             height,
             ..*input
         },
-        passes: vec![Pass::per_pixel(
-            uniforms.bytes(),
-            vec![committed.splines.bytes()],
-        )],
-        scratch: Vec::new(),
+        passes,
+        scratch,
         readouts: Vec::new(),
     })
 }
