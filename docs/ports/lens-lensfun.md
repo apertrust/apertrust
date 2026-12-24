@@ -2,10 +2,10 @@
 
 ## Source
 
-darktable at the reference release, commit 20891f6c6f, and lensfun 0.3.4, tag `v0.3.4`, commit 101c745e84, the library darktable 5.6.2's packages link. The reference is darktable's CPU path, which calls lensfun's plain C++ code on arm64 (its SSE paths are x86 only).
+darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference release (decisions 3 and 166), and lensfun 0.3.4, tag `v0.3.4`, commit 101c745e84, the library darktable 5.8.0's packages link. The reference is darktable's CPU path, which calls lensfun's plain C++ code on arm64 (its SSE paths are x86 only). darktable's line numbers are at its tag.
 
-- **darktable's module:** `src/iop/lens.cc`: `_lenstype_to_lensfun_lenstype()`, `_modflags_to_lensfun_mods()`, `_modflags_from_lensfun_mods()`, `_lenstype_from_lensfun_lenstype()`, `legacy_params()`, `_get_modifier()`, `_get_autoscale_lf()`, `_process_lf()`, `_tiling_callback_lf()`, `_distort_transform_lf()`, `_distort_backtransform_lf()`, `_distort_mask_lf()`, `_modify_roi_in_lf()`, `_commit_params_lf()`, `_get_method()`, `commit_params()`, `process()`, `init_global()`, `_lens_sanitize()`, `reload_defaults()`, `_camera_set()`, `_lens_set()`, `_camera_autosearch_clicked()`, `_lens_menusearch_clicked()`, `_lens_autosearch_clicked()`, `_autoscale_pressed_lf()`, `gui_changed()`.
-- **darktable's EXIF:** `src/common/exif.cc`, `_exif_decode_exif_data()`: the maker, the model, the lens's name, the focal length, the aperture, the focus distance and the crop factor that `reload_defaults` reads.
+- **darktable's module:** `src/iop/lens.cc`: `_lenstype_to_lensfun_lenstype()` (335), `_modflags_to_lensfun_mods()` (360), `_modflags_from_lensfun_mods()` (371), `_shading_overcorrected()` (383), `_lenstype_from_lensfun_lenstype()` (405), `legacy_params()` (430), `_get_modifier()` (1012), `_get_autoscale_lf()` (1059), the grid (`_lens_grid_eval()` 1116, `_lens_grid_build()` 1151, `_lens_grid_row()` 1273, `_lens_grids()` 1333), `_process_lf()` (1396), `_tiling_callback_lf()` (1836), `_distort_transform_lf()` (1851), `_distort_backtransform_lf()` (1892), `_distort_mask_lf()` (1933), `_modify_roi_in_lf()` (2015), `_commit_params_lf()` (2123), `process()` (3358), `_get_method()` (3605), `commit_params()` (3624), `init_global()` (3699), `_lens_sanitize()` (3785), `reload_defaults()` (3816), `_camera_set()` (4095), `_camera_autosearch_clicked()` (4293), `_lens_set()` (4362), `_lens_menusearch_clicked()` (4641), `_lens_autosearch_clicked()` (4665), `_autoscale_pressed_lf()` (4693), `_display_errors()` (4705), `gui_changed()` (4744), `gui_update()` (5129).
+- **darktable's EXIF:** `src/common/exif.cc`, `_exif_decode_exif_data()` (2244): the maker, the model, the lens's name, the focal length, the aperture, the focus distance and the crop factor that `reload_defaults` reads; `_check_shading_compensation()` (2095), the warning's flag ([lens.md](lens.md#what-darktable-reads-srccommonexifcc-srccommondng_opcodec)).
 - **lensfun's library** (`libs/lensfun/`):
   - `database.cpp`: `Load()`, the XML reader (`_xml_start_element`, `_xml_end_element`, `_xml_text`), `FindCamerasExt()`, `FindLenses()`, `_lf_add_compat_mounts()`, `AddCamera()`, `AddLens()`;
   - `lens.cpp`: `lens_name_regex`, `_lf_parse_lens_name()`, `GuessParameters()`, `InterpolateDistortion()`, `InterpolateTCA()`, `__vignetting_dist()`, `InterpolateVignetting()`, `InterpolateFov()`, `InterpolateRealFocal()`, `__insert_spline()`, `__parameter_scales()`, `_lf_lens_compare_score()`, `_lf_lens_compare()`, `_lf_lens_name_compare()`, `_lf_lens_parameters_compare()`;
@@ -18,9 +18,20 @@ darktable at the reference release, commit 20891f6c6f, and lensfun 0.3.4, tag `v
 - **The warp interpolator:** as the embedded method's ([lens.md](lens.md#the-warp-interpolator)).
 - **The OpenCL path:** `_process_cl_lf()`, with `lens_distort_bilinear`, `lens_distort_bicubic`, `lens_distort_lanczos2`, `lens_distort_lanczos3` and `lens_vignette` in `data/kernels/basic.cl`.
 
+**What 5.8.0 changed from 5.6.2 for this method:**
+
+- lensfun asked for single pixels on a coarse grid, refined until accurate, the pixels between interpolated, on the CPU and in OpenCL alike (5f7cdf1511 and its follow-ups; Per pixel);
+- vignetting as a factor that multiplies the pixel, so no clamp at 0 (Per pixel);
+- the warning "vignetting may be overcorrected" (c58886691b; The shading warning);
+- the page usable when nothing is recognised (00f5274700): its controls stay sensitive, the camera and lens buttons show the EXIF's names, and the lens list without a camera is the whole database (Tool binding notes);
+- the camera and lens menus as popovers (075fabcfed), a GUI change only;
+- the stored camera and lens names terminated before use, which only malformed edits reach.
+
 ## Status
 
-**Specified (decision 165); not ported.** It follows the embedded method's ten build tasks ([lens.md](lens.md#slices)), which build the operation crate, its kernel and its manual vignette. Its own build tasks are listed under Slices, from 11.
+**Specified (decisions 165 and 166); not ported.** It follows the embedded method's first ten build tasks ([lens.md](lens.md#slices)), which build the operation crate, its kernel and its manual vignette. Its own build tasks are listed under Slices: 11 to 20, and 22.
+
+**Where the code goes.** lensfun's library is ported into a crate of its own, `apertrust-lensfun` (`crates/lensfun`), with no dependency on any Apertrust crate, so it can later be published on its own (decision 165). `apertrust-op-lens` holds what joins it to Apertrust: the embedded database, the defaults, `prepare`, the uniforms, the geometry and the tool's lists (`src/lensfun.rs`), and the Slang kernel (`slang/lensfun.slang`).
 
 **Why a spec of its own.** The embedded method's spec ([lens.md](lens.md)) is about 10,000 words. This method brings a second library to port, a database, a lookup and an EXIF reading of its own, and darktable's tests reach it through other cases. The two specs share one operation: its pipeline slot, its parameter table and versions, its interpolator, its manual vignette and its tool binding stay in `lens.md`, and this spec gives only what the Lensfun method adds.
 
@@ -33,33 +44,34 @@ Algorithmically:
 - the setup finds the camera by its maker and model and the lens by its name, among the lenses whose mount fits the camera;
 - it interpolates the lens's calibrations at the photo's focal length, and for vignetting at its aperture and distance too;
 - every output pixel's position goes through lensfun's chain of coordinate maps (scale, projection, distortion, then TCA per channel) to a position in the input;
-- each channel is sampled there by the warp interpolator, each tap divided by lensfun's vignetting gain at its own pixel after the manual vignette's gain.
+- each channel is sampled there by the warp interpolator, from the input multiplied by lensfun's vignetting factor and the manual vignette's gain in a pass before (correct mode).
 
 ```mermaid
 flowchart LR
     exif["apertrust-raw's EXIF:<br/>maker, model, lens,<br/>focal, aperture, distance"] --> defaults["defaults(image):<br/>camera, lens, scale"]
-    db["lensfun's database<br/>(data/lensfun/, built in)"] --> lookup["lookup: camera, lens"]
+    db["lensfun's database<br/>(data/lensfun/, built in)"] --> lookup["apertrust-lensfun:<br/>lookup: camera, lens"]
     defaults --> lookup
     params["Parameters:<br/>camera, lens, focal,<br/>aperture, distance, mode,<br/>geometry, scale, TCA"] --> lookup
     lookup --> interp["interpolated calibrations"]
-    interp --> setup["prepare: the modifier's<br/>constants, column table"]
-    setup --> kernel["lensfun_main, one pass:<br/>chain of maps per channel,<br/>vignetting at each tap"]
+    interp --> setup["prepare: the modifier's<br/>constants and callbacks"]
+    setup --> vig["lensfun_vignette:<br/>manual vignette,<br/>lensfun's factor"]
+    vig --> kernel["lensfun_main:<br/>chain of maps per channel,<br/>the warp"]
 ```
 
 ## The reference build's lensfun and database
 
-- **lensfun 0.3.4.** darktable 5.6.2 refuses lensfun 0.3.95 and later at compile time (`#error Lensfun 0.3.95 and later development snapshots are not supported`), so every build uses 0.3.x. The macOS arm64 package bundles Homebrew's 0.3.4 (`Contents/Resources/lib/liblensfun.1.dylib`, current version 0.3.4). The Linux AppImage builds on Ubuntu's `liblensfun1`, 0.3.4, and Windows on MSYS2's lensfun.
+- **lensfun 0.3.4.** darktable 5.8.0 refuses lensfun 0.3.95 and later at compile time (`lens.cc` 60, `#error Lensfun 0.3.95 and later development snapshots are not supported`), so every build uses 0.3.x. The macOS arm64 package bundles Homebrew's 0.3.4 (`Contents/Resources/lib/liblensfun.1.dylib`, current version 0.3.4). The Linux AppImage builds on Ubuntu's `liblensfun1`, 0.3.4, and Windows on MSYS2's lensfun.
 - **Database version 1.** lensfun 0.3.4's `LF_MAX_DATABASE_VERSION` is 1. lensfun's own repository now writes version 2. Its converter (`tools/update_database/xml_converter.py`) makes version 1 from it by dropping the ACM models and moving the `real-focal` attribute into a `<real-focal-length>` element.
 - **The snapshot.** darktable's packaging runs `lensfun-update-data` when it builds the package, which downloads the latest version 1 snapshot from lensfun's server. The macOS package copies it into `Contents/Resources/share/lensfun/version_1`.
-  - In darktable 5.6.2's arm64 package that snapshot is 57 files: 56 XML files and `timestamp.txt`, holding 1790258417, 24 September 2026.
-  - Its XML files are 5,171,397 bytes together (537,647 gzipped), 1,057 cameras and 1,569 lenses.
-  - Concatenated in name order they hash to SHA-256 30c99c844d855c447ddbe6f4e0484a900b822a7e59f7a58c97c59dad1a34b45a.
+  - In darktable 5.8.0's arm64 package that snapshot is 57 files: 56 XML files, every one `<lensdatabase version="1">`, and `timestamp.txt`, holding 1796670971, 7 December 2026.
+  - Its XML files are 5,223,964 bytes together (541,948 gzipped), 1,062 `<camera>` and 1,582 `<lens>` entries.
+  - Concatenated in name order they hash to SHA-256 bb512dd94fbb294cdbda6da40b0be6f68c3cadb9a6ca36ded74977d0b4c2e19d.
   - The Linux and Windows packages take whatever snapshot is current on their build day.
 - **Where darktable loads it** (`init_global`):
   - On Linux and Windows, `lfDatabase::Load()` first. lensfun's `Load()` reads one of three folders by their timestamps: the system's (`/usr/share/lensfun/version_1`), the system's updates (`/var/lib/lensfun-updates/version_1`) or the user's updates (`~/.local/share/lensfun/updates/version_1`). It then also reads the user's own folder, `~/.local/share/lensfun`, where a person's own profiles go. darktable falls back to its own data folder only when that finds nothing.
   - On macOS, always its package's `version_1` folder, set as lensfun's `HomeDataDir` before `Load()`. `Load()` still reads the newest of Homebrew's compiled-in folder and the two update folders first, and the package's folder last.
   - A lens read twice keeps the later one: `AddLens` replaces an entry equal by maker, model and crop factor (`_lf_ptr_array_insert_unique` with `_lf_lens_compare`).
-- **On the reference machine** (the M4), darktable-cli 5.6.2 also loads Homebrew's lensfun 0.3.4 database of February 2022 and a user update folder of August 2026 before its own package's. A lens in both keeps the package's calibration. The golden harness therefore renders with the package's database alone (Test plan).
+- **On the reference machine** (the M4), darktable-cli also loads Homebrew's lensfun 0.3.4 database of February 2022 and a user update folder before its own package's. A lens in both keeps the package's calibration. The golden harness therefore renders with the package's database alone (Test plan).
 
 ## Parameters
 
@@ -126,7 +138,7 @@ The score of a match is `200 × words matched / (words searched + words in the e
 
 **The measure** is a corpus test (Slices, 13): for every corpus raw, the camera and lens Apertrust's lookup chooses from rawler's names, against the choice from darktable's names, the `$(EXIF.LENS)` values darktable-cli gives in the variables corpus test. A raw where they differ is listed in this spec with its reason.
 
-**What the person does then.** Where the lookup finds no camera or no lens, the operation makes no Lensfun correction and says so, as darktable's "camera/lens not found" does. The tool reports it (decision 30; rule 20). The person picks the camera and the lens by hand from the database's lists, as in darktable's module (Tool binding notes). A pick is stored in the edit's `camera` and `lens` and never depends on the EXIF again.
+**What the person does then.** Where the lookup finds no camera or no lens, the operation makes no Lensfun correction and says so, as darktable's "camera/lens not found" does. The tool reports it (decision 30; rule 20). The person picks the camera and the lens by hand from the database's lists, as in darktable's module (Tool binding notes); in 5.8.0 the lens list without a known camera is the whole database. A pick is stored in the edit's `camera` and `lens` and never depends on the EXIF again. A correction still needs a camera the database knows: `_commit_params_lf` takes the crop factor from it, and without one `_process_lf` copies, whatever lens is picked. darktable 5.8.0's message says scale, target geometry and the TCA override work without a profile; in its render they do not, and the tool does not claim it (rule 20).
 
 ## Defaults (`reload_defaults`)
 
@@ -147,9 +159,9 @@ The automatic scale here is computed with every correction asked for (`LF_MODIFY
 
 ## The database
 
-**Where it is:** `data/lensfun/`, the 56 XML files and `timestamp.txt` of darktable 5.6.2's macOS arm64 package, unchanged, with the Creative Commons BY-SA 3.0 legal code beside them (decisions 45 and 165). `apertrust-op-lens` embeds them at build time and parses them once, on first use, in `crates/op/lens/src/lensfun/database.rs`. Nothing is read from an installed folder, a system database or a person's lensfun folder.
+**Where it is:** `data/lensfun/`, the 56 XML files and `timestamp.txt` of darktable 5.8.0's macOS arm64 package, unchanged, with the Creative Commons BY-SA 3.0 legal code beside them (decisions 45 and 165). `apertrust-op-lens` embeds them at build time and hands their bytes to `apertrust_lensfun::Database::from_files`, once, on first use. Nothing is read from an installed folder, a system database or a person's lensfun folder.
 
-**The reader** is Apertrust's own, over quick-xml (decision 165). It is driven by events, as lensfun's GMarkup parser is, and restates `database.cpp`'s element handlers:
+**The reader** is `apertrust-lensfun`'s own, over quick-xml, in `crates/lensfun/src/database.rs` (decision 165). It is driven by events, as lensfun's GMarkup parser is, and restates `database.cpp`'s element handlers:
 
 - `<lensdatabase version="1">`: a file of another version is refused, as lensfun refuses one above its maximum;
 - `<mount>`: `<name>`, `<compat>`;
@@ -194,7 +206,7 @@ Numbers are read as C's `atof` reads them in the C locale: the longest leading d
 
 Lenses scoring above 0 are sorted by score by the same sorted insert. darktable's render takes the first (`lens[0]`). Its menus search with `LF_SEARCH_SORT_AND_UNIQUIFY`: one entry for each name, the best-scored kept, sorted by focal range, aperture, maker and model (`_lf_compare_lens_details`).
 
-**The name's numbers** (`GuessParameters`, `_lf_parse_lens_name`): unless the name holds "adapter", "reducer", "booster", "extender" or "converter", lensfun's three POSIX patterns are tried in order: "18-55mm f/3.5-5.6", "1:3.5-5.6 18-55mm" and "3.5-5.6/18-55". The first match fills the minimum and maximum focal and the minimum aperture. Where the name gives none, the ranges come from the lens's calibrations. The port restates the three patterns as a small parser of their own (`crates/op/lens/src/lensfun/name.rs`), with a test over every lens name in the database against lensfun's results, dumped once with Homebrew's lensfun 0.3.4 (`lenstool`'s search), since the `regex` crate is not in the tree.
+**The name's numbers** (`GuessParameters`, `_lf_parse_lens_name`): unless the name holds "adapter", "reducer", "booster", "extender" or "converter", lensfun's three POSIX patterns are tried in order: "18-55mm f/3.5-5.6", "1:3.5-5.6 18-55mm" and "3.5-5.6/18-55". The first match fills the minimum and maximum focal and the minimum aperture. Where the name gives none, the ranges come from the lens's calibrations. The port restates the three patterns as a small parser of their own (`crates/lensfun/src/name.rs`), with a test over every lens name in the database against lensfun's results, dumped once by the development-only helper (Slices, 12), since the `regex` crate is not in the tree.
 
 ## Interpolation of the calibrations
 
@@ -270,10 +282,11 @@ Its inverses solve the same polynomial for the undistorted radius by Newton's me
 
 **Vignetting** (`pa`): `c = 1 + k₁ r² + k₂ r⁴ + k₃ r⁶`, `r²` from the pixel's coordinates in the second system.
 
-- **Correct:** each input pixel is multiplied by `1 / c` (`ModifyColor_DeVignetting_PA`). `1.0f / c` is a float, the product is taken in double and stored as a float, so it is the correctly rounded f32 product. The result is clamped below at 0 (`clampd` with an upper bound of 0, meaning none for floats), so negative input becomes 0 wherever vignetting applies. Alpha is untouched (`LF_CR_4(RED, GREEN, BLUE, UNKNOWN)`).
-- **Distort:** each output pixel is multiplied by `c` (`ModifyColor_Vignetting_PA`), clamped the same way.
+- **The factor** (5.8.0, `_lens_grid_eval`): darktable asks lensfun to correct pixels of 0.5 and doubles the result. In correct mode that is `ModifyColor_DeVignetting_PA`'s `1.0f / c`, multiplied by 0.5 in double and stored as a float, so exactly `1 / c` rounded to f32; in distort mode `ModifyColor_Vignetting_PA`'s `c`. lensfun's clamp at 0 sees only the positive 0.5.
+- **Correct:** each input pixel's red, green and blue are multiplied by the factor in f32 (`out[c] *= vig[c]`). Negative input stays negative. Alpha is untouched.
+- **Distort:** each output pixel's red, green and blue are multiplied by `c` the same way.
 
-lensfun steps `x` and `r²` along a row incrementally (`r² += 2 · ns · x + ns²`). The port computes `r²` directly per pixel. On a 6000 × 4000 and a 9504 × 6336 image with the EF 100mm Macro's strongest terms, the two differ by at most 7.4·10⁻⁵ of the gain, emulated in f32 on the CPU.
+darktable 5.8.0 asks for the factor at single pixels on its grid (Per pixel), and only at step 1 for whole rows, where lensfun steps `r²` along the row (`r² += 2 · ns · x + ns²`). The port computes `r²` directly per pixel. Where darktable's grid falls back to step 1, the two differ by at most 7.4·10⁻⁵ of the gain on a 6000 × 4000 and a 9504 × 6336 image with the EF 100mm Macro's strongest terms, emulated in f32 on the CPU.
 
 ## The automatic scale (`GetAutoScale`)
 
@@ -288,7 +301,7 @@ It is offered to the tool through `Operation::computed("lensfun_autoscale", …)
 
 ## Setup on the CPU (`commit_params`, `_commit_params_lf`)
 
-In `crates/op/lens/src/lensfun/setup.rs`, `prepare`:
+In `crates/op/lens/src/lensfun.rs`, `prepare`, over `apertrust-lensfun`'s API:
 
 1. `has_been_set` false renders `defaults(image)` with the method kept; embedded metadata without corrections becomes Lensfun (`_get_method`).
 2. **The camera:** `FindCamerasExt(NULL, camera, 0)`, by model alone, its first. With one, the crop factor is its. Without one, there is no correction: `d->crop` stays 0, and `_process_lf` copies.
@@ -296,39 +309,35 @@ In `crates/op/lens/src/lensfun/setup.rs`, `prepare`:
 4. **The interpolated calibrations** at `focal`, `aperture`, `distance`, and the callbacks `Initialize` would add, as data: which maps are on, in which order, their models and terms.
 5. **NaN checks** (`do_nan_checks`): on unless the target is rectilinear or equals the lens's type.
 6. **The modifier's constants** at the pipe's scale, from `s · W` and `s · H` truncated.
-7. **The column table:** lensfun starts each output row at `x₀ = roi_out.x · NormScale − CenterX` and adds `NormScale` once per pixel (`ApplySubpixelGeometryDistortion`'s `x += NormScale`), in f32. Across a row that drifts from `x₀ + i · NormScale`:
-
-   | Image | Most drift across a row |
-   | --- | --- |
-   | 5472 × 3648 | 0.055 px |
-   | 6000 × 4000 | 0.119 px |
-   | 9504 × 6336 | 0.252 px |
-
-   These are f32 emulated on the CPU. `prepare` computes the sequence once in f32 from the untiled output requirement's first column (the bounds' output side, `ImageContext::output_region` of the untiled plan). The kernel reads it from a storage buffer by absolute column, so every tile and pipe sees darktable's untiled values. The table is one f32 a column: 38 KB at 9504 columns. `y` is computed per row directly, as darktable calls lensfun one row at a time.
-8. **The corrections done:** `_modflags_from_lensfun_mods` of what `Initialize` added, through the same hook as the embedded method's (lens.md, The corrections done).
+7. **The corrections done:** `_modflags_from_lensfun_mods` of what `Initialize` added, through the same hook as the embedded method's (lens.md, The corrections done).
 
 ## Per pixel (`process`, `_process_lf`)
 
-At the pipe's scale, in one pass, `lensfun_main` in `crates/op/lens/slang/lensfun.slang`, beside the embedded method's `main` (decision 25's one-pass rule):
+**darktable 5.8.0's grid** (`_lens_grids`, `_lens_grid_build`, `_lens_grid_row`), on its CPU path and in OpenCL alike:
+
+- lensfun is asked for every `step`-th pixel of the output region (coordinates) and of the input region (correct mode's vignetting) or the output region (distort mode's), from `step = 8`, one pixel per call: a whole row's coordinates are off by up to about 0.3 px from single pixels', darktable's comment says. The grid is `gw = ((width − 1) / step + 3) & ~1` by `gh = (height − 1) / step + 2` points.
+- Before filling a coordinate grid, its edge points are checked; a non-finite one drops the step to 1. So does a non-finite point inside.
+- At every fourth cell on both axes, the mean of its four corners is compared with lensfun's value at the cell's centre. The step is halved while the largest error exceeds 0.01 px (vignetting: 10⁻⁴). An error that does not halve with the step is lensfun's own noise (its Newton iterations in distort mode), and is accepted up to 0.05 px.
+- The pixels between are interpolated bilinearly with `mixf`, first down the rows, then across. At step 1 lensfun is asked for every pixel, coordinates one at a time, vignetting a row at a time.
+
+**The port computes every pixel exactly** (decisions 165 and 166): lensfun's maps and its vignetting at the pixel itself, as the grid approximates them. The difference is the grid's error, within the tolerances above at the cells it checks. Each pixel's `x` is `X · NormScale − CenterX` directly, as a single-pixel call computes it, so there is no drift along a row to reproduce.
+
+At the pipe's scale, in two passes (decision 167), `lensfun_vignette` and `lensfun_main` in `crates/op/lens/slang/lensfun.slang`, beside the embedded method's:
 
 1. **Nothing to do** (no lens, no maker or no crop factor): the output is the input region copied, after the manual vignette's gain.
-2. **Correct** (`inverse` false), for each output pixel `(X, Y)` and each channel:
-   - `x` from the column table, `y = Y · NormScale − CenterY`;
+2. **Correct** (`inverse` false):
+   - `lensfun_vignette`, for each input pixel: `(1 + g) · rgb` with the manual vignette's gain `g` ([lens.md](lens.md#per-pixel-process-_process_md), step 1), then red, green and blue times lensfun's factor `fl(1 / c)` at that pixel where vignetting is on, in darktable's order and rounding, into image-shaped scratch;
+   - `lensfun_main`, for each output pixel `(X, Y)` and each channel:
+   - `x = X · NormScale − CenterX`, `y = Y · NormScale − CenterY`;
    - the coordinate maps on, in priority order (scale, the one or two projection maps, distortion), the same for the three channels;
    - TCA on red and blue;
    - back to pixels; a channel whose position the projection's domain makes invalid (NaN in lensfun) is written 0 where NaN checks are on;
    - otherwise each coordinate minus the input region's origin, clamped to `[0, width − 1]` and `[0, height − 1]` of the bounds. With NaN checks off, a NaN position is clamped to the last column and row, as `fminf` returns its other operand;
-   - each tap of the warp interpolator reads `max(0, I · (1 + g) · (1 / c))`:
-     - `I` is the input pixel;
-     - `g` is the manual vignette's gain at that pixel ([lens.md](lens.md#per-pixel-process-_process_md), step 1);
-     - `c` is lensfun's vignetting at that pixel, where vignetting is on.
-
-     Each multiplication is rounded as darktable's buffers round it, and the clamp follows lensfun's `clampd`. Without vignetting, the tap is `I · (1 + g)`, unclamped.
-   - Alpha is sampled at green's position. darktable writes alpha only for its mask view and leaves it unwritten otherwise; the golden cases compare RGB.
-3. **Distort** (`inverse` true), for each output pixel:
-   - the positions as in step 2 through the reverse maps (distortion's and TCA's Newton inverses in f32, the scale last);
-   - each channel sampled from the manually vignetted input;
-   - then the output multiplied by `c` at the output pixel, clamped below at 0, where vignetting is on.
+   - each channel sampled from the scratch by the warp interpolator, or from the input where neither gain applies and `prepare` leaves `lensfun_vignette` out;
+   - alpha sampled at green's position. darktable writes alpha only for its mask view and leaves it unwritten otherwise; the golden cases compare RGB.
+3. **Distort** (`inverse` true):
+   - `lensfun_vignette` with the manual vignette's gain alone, where its strength is above 0;
+   - `lensfun_main`: the positions as in step 2 through the reverse maps (distortion's and TCA's Newton inverses in f32, the scale last), each channel sampled, then the output's red, green and blue times `c` at the output pixel where vignetting is on.
 
 **Domains instead of NaN checks.** A kernel must not test for NaN (rule 25). Each projection map in Slang returns its position and a flag, false exactly where lensfun's arithmetic gives NaN: a square root or `asin` of a value outside its domain, an `atan2` of (0, 0) where it matters. NaN checks use the flag. A CPU test restates each map in f32 with lensfun's NaNs and holds the flag to `is_nan` on a grid for every pair of types.
 
@@ -347,33 +356,33 @@ The sweep runs on the CPU, where NaN can be tested. Sweeping only the edges assu
 
 **`_distort_backtransform_lf`** (an output point to the input, at full resolution): green's position through the forward maps, `W × H` at full resolution, every correction but TCA on a monochrome image. **`_distort_transform_lf`** (input to output) builds the modifier with `reverse` flipped and does the same. Each returns false, no change, where there is no lens.
 
-**What it needs from the engine** is what the embedded method needs ([lens.md](lens.md#what-the-operation-needs-from-the-engines-geometry)): `Operation::geometry` with the identity extent, `input_region` as above, `forward` and `backward`, and `Geometry::tile_region` with the bounds. It adds one storage buffer, the column table. A drag of `scale`, `focal`, `target_geom`, the mode or the TCA override re-plans, since each moves the region. `aperture` and `distance` move only vignetting and do not.
+**What it needs from the engine** is what the embedded method needs ([lens.md](lens.md#what-the-operation-needs-from-the-engines-geometry)): `Operation::geometry` with the identity extent, `input_region` as above, `forward` and `backward`, and `Geometry::tile_region` with the bounds. A drag of `scale`, `focal`, `target_geom`, the mode or the TCA override re-plans, since each moves the region. `aperture` and `distance` move only vignetting and do not.
 
 ## Neighbourhood and scale
 
-- **Neighbourhood:** a gather of 4 × 4 taps per channel at each warped position, anywhere in the input region.
-- **Scale:** the modifier is built at the pipe's scale from `s · W` truncated, and lensfun's coordinates are normalised to it, so each pipe computes darktable's export at its scale. The column table is computed for each plan.
+- **Neighbourhood:** a gather per channel at each warped position, anywhere in the input region, as wide as the warp interpolator's taps: 4 × 4 for bicubic, the one the kernel samples with ([lens.md](lens.md#the-warp-interpolator)).
+- **Scale:** the modifier is built at the pipe's scale from `s · W` truncated, and lensfun's coordinates are normalised to it, so each pipe computes darktable's export at its scale.
 - **Tile overlap:** none fixed; a tile's region comes from `tile_region` with the bounds.
 
 ## Precision and special values
 
 - **f32 as lensfun.** lensfun's forward maps are f32, with `sqrt` and the projections' trigonometry from libm (some in double, as C++ overloads pick them). The kernel's are fp32 and the GPU's: positions differ in the last bits, more in the projection maps. Homebrew's lensfun is built with clang's default `-ffp-contract=on`, which fuses multiply-adds on arm64, and Slang's output may fuse others. The cases measure the effect.
 - **Newton in double** (distort mode, the automatic scale): the automatic scale is CPU code and keeps double. The kernel's inverses run in fp32 (rule 25).
-- **The row drift** is reproduced by the column table; vignetting's own drift is not (The models).
+- **darktable's grid** is not reproduced: the port's maps and factors are exact per pixel, darktable's within 0.01 px and 10⁻⁴ of them at the cells it checks (Per pixel).
 - **NaN and infinity:** inputs are finite at the operation's boundary. Positions that would be NaN are handled by the domain flags. Huge positions (`1.6e16`) are clamped to the bounds.
-- **Negative input:** with vignetting on, every tap is clamped at 0, as lensfun's buffer is (correct mode); in distort mode the output is clamped. Without vignetting, negatives pass through.
+- **Negative input** passes through: 5.8.0 multiplies by lensfun's factor and clamps nothing.
 - **The setup's guards** are darktable's and lensfun's: a `poly3` inverse with `k₁ = 0` and a linear TCA inverse with a zero term add no callback, and vignetting farther than 1 adds none.
 
 ## CPU and OpenCL differences in darktable
 
-- `_process_cl_lf` asks lensfun for every pixel's three positions on the CPU and uploads them, about 1.4 GB a render at 60 MP (dependencies.md). It also computes the vignetting gains on the CPU into a buffer the `lens_vignette` kernel multiplies by. The positions and gains are lensfun's either way.
+- `_process_cl_lf` builds the same grids on the CPU and uploads them, and its kernels interpolate them as `_lens_grid_row` does (`_lens_grid_sample`), so both paths compute the same positions and factors.
 - Its distortion kernels write 0 for a non-finite position under `do_nan_checks`, as the CPU path does.
 - The references are rendered on the CPU (`--disable-opencl`).
 
 ## Deliberate differences
 
 1. **The database is built in** (decision 165): Apertrust reads only its own pinned copy, never a system database, update folder or a person's lensfun folder. darktable on Linux reads the system's and the person's. Every computer with the same build renders the same lens the same way.
-2. **Vignetting's `r²` computed per pixel,** not stepped along a row: at most 7.4·10⁻⁵ of the gain.
+2. **Maps and vignetting computed per pixel,** not on darktable's coarse grid: within the grid's own tolerances, 0.01 px (0.05 px where lensfun's values are noisy) and 10⁻⁴ of the gain (decision 166).
 3. **Distort mode's Newton in fp32** where lensfun's is in double.
 4. **Case folding for names** restated, held to GLib's on the database's names; a name outside them may fold differently in a rare character.
 5. **The lens name from rawler** (The lens's identity): where it differs from Exiv2's, the defaults can choose another lens or none, as the corpus test lists. An edit's stored `camera` and `lens` are used as they are, so an imported darktable edit with `has_been_set` true renders the lens darktable chose.
@@ -385,10 +394,25 @@ The Lens correction tool's page is written separately (`docs/tools/`). This meth
 - **The parameters** above, bound one owner each (decision 29).
 - **The lists** for the camera and the lens, which the tool cannot build: `apertrust-tools` reaches no operation crate (the root `Cargo.toml`'s `[workspace.metadata.crate-deps]`). A new hook, `Operation::text_choices(param, params, image)`, returns a text parameter's choices for its tool (planned, decision 165), and the session reports them with the tool's state:
   - `camera`: every camera of the database, maker and model, or those `FindCamerasExt` finds for the default model, darktable's "find camera";
-  - `lens`: the lenses for the chosen camera by `FindLenses(camera, NULL, name, LF_SEARCH_SORT_AND_UNIQUIFY)`, with no name for the whole list (darktable's lens menu) or the default lens's (its "find lens");
+  - `lens`: the lenses for the chosen camera by `FindLenses(camera, NULL, name, LF_SEARCH_SORT_AND_UNIQUIFY)`, with no name for the whole list (darktable's lens menu) or the default lens's (its "find lens"); with no camera found, the whole database's lenses (5.8.0);
   - with each lens, the values its focal length and aperture lists offer: its focal range and calibrated focal lengths, and its minimum aperture, as `_lens_set` fills darktable's lists.
-- **The automatic scale:** `computed("lensfun_autoscale")`.
-- **What went wrong:** camera not found, lens not found, or a correction asked for that the lens has no calibration for (the corrections done).
+  - with each choice, the values darktable writes with it: a camera's crop factor (`crop`, `_camera_set`), and a lens's automatic scale for the chosen camera at the full-resolution size (`scale`, `_lens_menu_select`) and, for a prime, its focal length (`focal`, `_lens_set`). The session writes them as follow writes in the change that sets the choice, since the tool's `follow` cannot read the database.
+- **The automatic scale:** `computed("lensfun_autoscale")`, for Scale's end, a compute end item: the session works it out for the current camera and lens and passes it to the tool's `apply` with the readings (planned).
+- **What went wrong:** camera not found, lens not found, or a correction asked for that the lens has no calibration for (the corrections done); and the shading warning (The shading warning).
+- **The names shown** where nothing is found (5.8.0's `_camera_set`, `_lens_set`): the EXIF's maker and model for the camera, the stored or the EXIF's lens name for the lens, each with a tooltip saying it is not in the database and can be picked by hand. The tool shows them from `ExifLens`.
+- **Rows while nothing is found:** 5.8.0 keeps the corrections, target geometry, scale, mode and TCA override sensitive while the camera or lens is unknown, though its render copies the input then. Under decision 30 a control that can change nothing is drawn disabled, so the tool's page decides how these rows read until a camera and a lens are found or picked ([the tool's page](../tools/README.md)).
+
+## The shading warning
+
+5.8.0 warns "vignetting may be overcorrected" (`_shading_overcorrected`, `_display_errors`) where all of these hold:
+
+- the instance is on, its method Lensfun, its mode correct, and its corrections ask for vignetting;
+- the camera applied its own shading compensation (`Camera::shading_compensation`, [lens.md](lens.md#what-darktable-reads-srccommonexifcc-srccommondng_opcodec));
+- the corrections done include vignetting, so the lens has a vignetting calibration at these settings.
+
+Its tooltip tells the person to leave vignetting out of the corrections, or turn shading compensation off in the camera for later shots. It takes the place of "camera/lens not found" while it holds. It changes no pixel.
+
+The operation crate computes it with the corrections done, as a pure function of the parameters, the image and the database (`shading_overcorrected(params, image)`), and the session reports it with the tool's state, as it reports the corrections done (lens.md, The corrections done). On the corpus the two Panasonic DC-S5M2 raws have shading compensation on; both carry embedded corrections, so the warning shows only once a person picks the Lensfun method for them.
 
 ## Gradients
 
@@ -398,7 +422,7 @@ No slot (decision 11). The embedded method's four fine-tunes are not read by thi
 
 ### Golden cases
 
-Sidecars as the embedded method's: colorin set to the linear Rec2020 input profile, the operations after lens disabled where they do not commute (lens.md, Golden cases).
+Sidecars as the embedded method's: colorin set to the linear Rec2020 input profile, the operations after lens disabled where they do not commute (lens.md, Golden cases). Rendered by darktable 5.8.0's darktable-cli (`Reference::Next`, decision 166). Test 0096's expected output changed between 5.6.2 and 5.8.0, the grid's effect among others; tests 0145 and 0146's did not.
 
 | Case | Raw | What it holds |
 | --- | --- | --- |
@@ -415,23 +439,24 @@ Sidecars as the embedded method's: colorin set to the linear Rec2020 input profi
 - Tests 0097 and 0103 enable lens with `has_been_set` false; the sigmoid and almost-all cases already render them once the operation is ported.
 - `poly5` is in 5 of the database's 6,320 distortion calibrations, none on a test raw's mount; it is held by the CPU restatement alone.
 - A corpus case joins once the lookup's corpus test (Slices, 13) names a raw whose lens has calibrations of its own.
-- **The database darktable reads:** the harness runs darktable-cli with `XDG_DATA_HOME` pointing at an empty folder, so no user update folder is read. It refuses to render a Lensfun case where Homebrew's lensfun 0.3.4 data folder or `/var/lib/lensfun-updates` exists, naming the folder, so the reference reads its package's database alone, the copy in `data/lensfun/`. It checks the package's `timestamp.txt` against `data/lensfun/timestamp.txt`.
+- **The database darktable reads:** the harness runs darktable-cli with `XDG_DATA_HOME` pointing at an empty folder, so no user update folder is read. It refuses to render a Lensfun case where Homebrew's lensfun 0.3.4 data folder, the system's `/usr/share/lensfun/version_1` or `/var/lib/lensfun-updates` exists, naming the folder, so the reference reads its package's database alone, the copy in `data/lensfun/`. It checks the 5.8.0 package's `timestamp.txt` against `data/lensfun/timestamp.txt`, both 1796670971.
 - **Tolerance:** `Tolerance::DARKTABLE`, unless a measurement argues otherwise.
 
 ### Other tests
 
-- **The database:** each file's SHA-256 against `data/README.md`'s; 1,057 cameras and 1,569 lenses read; a sample of entries field by field against the XML; the parse time on the M4 reported.
+- **The database:** each file's SHA-256 against `data/README.md`'s; 1,062 cameras and 1,582 lenses read; a sample of entries field by field against the XML; the parse time on the M4 reported. `apertrust-lensfun`'s own tests read a small fixture database of their own.
 - **The lookup:** for every camera model in the database, `FindCamerasExt`'s first; for every lens name in the database and every corpus raw's EXIF name, `FindLenses`' list in order. Both against lensfun 0.3.4's own results, dumped once by the development-only helper (Slices, 12) and committed as text beside the test.
 - **The corpus identity** (Slices, 13): rawler's names against darktable's, lens by lens, the differences listed.
 - **Interpolation:** each model's terms at focal lengths between, on, below and above the calibrations, against a restatement in f32, and vignetting over `(f, a, d)` grids, against lensfun's values dumped with the lookup's.
-- **The maps:** every distortion, TCA and projection map against a CPU restatement in f32 on a grid; the domain flags against NaN; `backward` against the kernel's green positions with the column table; `forward` then `backward` within 0.5 pixels where both exist; `input_region` against `_modify_roi_in_lf`.
+- **The maps:** every distortion, TCA and projection map against a CPU restatement in f32 on a grid; the domain flags against NaN; the kernel's positions and factors against lensfun's single-pixel values dumped by the development-only helper (Slices, 12), and against darktable's grid within its tolerances; `backward` against the kernel's green positions; `forward` then `backward` within 0.5 pixels where both exist; `input_region` against `_modify_roi_in_lf`.
 - **Tiles:** a tile's region holds every tap clamped to the bounds and lies inside them, for every case's maps and tile grids off the workgroup grid; a tiled export equals the untiled one bit for bit.
-- **Invariants:** no lens or no camera copies the input; flags none and scale 1 with the manual vignette off is the identity bit for bit; finite output for zero, negative and very bright input in both modes.
+- **Invariants:** with the manual vignette off, no lens or no camera copies the input, and flags none and scale 1 with the target geometry the lens's own is the identity bit for bit; with it on, no lens applies the manual vignette alone; a target geometry other than the lens's still projects at flags none, since `_modflags_to_lensfun_mods` always asks for the geometry; finite output for zero, negative and very bright input in both modes, negative input kept negative.
+- **The shading warning:** each of its conditions, alone false, turns it off; the two S5M2 raws with the Lensfun method and a lens with vignetting calibrations turn it on.
 - **Gradients:** `gradient` exits 0 on every case, the Lensfun method's derivatives 0.
 
 ## Slices
 
-The Lensfun method's build tasks, after the embedded method's ten ([lens.md](lens.md#slices)), in order, each one deliverable reviewed before the next. The operation crate, its kernel module, the interpolator's single-channel sample and the manual vignette all exist by then.
+The Lensfun method's build tasks, after the embedded method's first ten ([lens.md](lens.md#slices)), in order, each one deliverable reviewed before the next. The operation crate, its two-pass kernel, the single-channel sample and the manual vignette all exist by then. Tasks 11, 12 and 14 build `apertrust-lensfun`, which depends on no Apertrust crate; the others join it to the operation. Task 21 is the embedded method's Panasonic.
 
 ```mermaid
 flowchart TD
@@ -446,23 +471,26 @@ flowchart TD
     t17 --> t18["18. Projections"]
     t18 --> t19["19. Distort mode"]
     t19 --> t20["20. Lists for the tool"]
+    t20 --> t22["22. The shading warning"]
 ```
 
-11. **The database and its reader.** `data/lensfun/` with the 57 files and `COPYING` (CC BY-SA 3.0), `data/README.md`'s rows, `licences/` and `CREDITS.md` naming lensfun's database and its contributors. `crates/op/lens/src/lensfun/{mod.rs, database.rs}`: the quick-xml reader, the sorted lists and their comparators, the embedding, a lazy parse. Tests: hashes, counts, sample entries, parse time. Out of scope: the lookup. Waits on the licence answer (decision 165).
-12. **The lookup.** `crates/op/lens/src/lensfun/{strings.rs, name.rs, lookup.rs}`: `_lf_strcmp`, `_lf_mlstrcmp`, `lfFuzzyStrCmp`, `GuessParameters`' three patterns, `FindCamerasExt`, `FindLenses` with mounts and scores. A dump of lensfun 0.3.4's results by `lenstool` for the tests, its script in `tools/` (it runs Homebrew's lensfun on a developer's machine and is never built into Apertrust). Out of scope: EXIF.
-13. **The lens's identity.** `ExifLens` in `crates/plugin/src/image.rs`, filled by the engine from `apertrust-raw`. The focus distance from Canon's, Nikon's, Olympus's and Sony's maker notes and Panasonic's lens type through `crates/raw/src/tags.rs`, where rawler's parsers reach them. The corpus test of the lookup's choices from rawler's names against darktable's. Files: `crates/raw/src/{exif.rs, tags.rs}`, `crates/raw/tests/`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, this spec's results. Out of scope: defaults.
-14. **Interpolation and the modifier.** `crates/op/lens/src/lensfun/{interpolate.rs, modifier.rs}`: the three interpolations, the real focal length, the modifier's constants, every map's CPU restatement in f32 (forward, inverse, the twenty projections with their domain flags), the automatic scale, the column table, against lensfun's dumped values. Out of scope: the kernel.
-15. **Defaults and schema version 2.** `defaults(image)` as `reload_defaults`, the schema's Lensfun fields and the migration from version 1, `ports/lens.rs`' versions 5, 6, 7 and 9, `computed("lensfun_autoscale")`, `prepare`'s `NotPorted` replaced for correct mode with no projection. Files: `crates/op/lens/src/{lib.rs, setup.rs, lensfun/setup.rs}`, `crates/golden/src/ports/lens.rs`.
-16. **The kernel, correct mode.** `lensfun_main` with scale, distortion, TCA and vignetting at each tap through the column table and the bounds; `Geometry` for the method (`input_region`, `forward`, `backward`, `tile_region`); the generated WGSL; GPU tests of the maps, tiles and invariants; a timing at 26 and 61 MP on the M4. Files: `crates/op/lens/{slang/lensfun.slang, generated/lensfun.wgsl, src/geometry.rs, tests/*.rs}`. Out of scope: projections and distort mode, still `NotPorted`.
-17. **Golden cases.** `lensfun-rx100`, `lensfun-40d`, `lensfun-40d-defaults`, `lensfun-poly3`, `lensfun-tca-override`, `lensfun-scale`; the harness's database checks and `XDG_DATA_HOME`; results into this spec. Files: `crates/golden/src/{cases.rs, darktable.rs, ports/lens.rs}`, `crates/golden/cases/lensfun-*.xmp`, this spec.
+11. **The crate, the database and its reader.** `crates/lensfun` (`apertrust-lensfun`): `Cargo.toml` with quick-xml alone, its licence once approved, the root `Cargo.toml`'s `members` and its `[workspace.metadata.crate-deps]` rule (no workspace crate; the `apertrust-op-*` rule's `may` gains it), `docs/crates.md`'s entry. `src/{lib.rs, database.rs}`: `Database::from_files`, the quick-xml reader, the sorted lists and their comparators. `data/lensfun/` with 5.8.0's 57 files and `COPYING` (CC BY-SA 3.0), `data/README.md`'s rows, `licences/` and `CREDITS.md` naming lensfun's database, its library and their contributors. In `apertrust-op-lens`, `src/lensfun.rs`'s embedding and lazy parse. Tests: hashes, counts, sample entries, parse time. Out of scope: the lookup. Waits on the licence answers (decision 165).
+12. **The lookup.** `crates/lensfun/src/{strings.rs, name.rs, lookup.rs}`: `_lf_strcmp`, `_lf_mlstrcmp`, `lfFuzzyStrCmp`, `GuessParameters`' three patterns, `FindCamerasExt`, `FindLenses` with mounts and scores. The fixtures for this task's and task 14's tests, committed as text in `crates/lensfun/tests/`: the ordered lookup lists, the calibrations interpolated and the per-pixel maps and vignetting factors, dumped by the development-only helper `tools/lensfun-dump/`, a short C++ program built against Homebrew's lensfun 0.3.4 on a developer's machine, outside the Cargo workspace, never built into Apertrust or shipped. lensfun's own `lenstool` writes corrected images, not these lists and maps. Out of scope: EXIF.
+13. **The lens's identity and the shading flag.** `ExifLens` and `Camera::shading_compensation` in `crates/plugin/src/image.rs`, filled by the engine from `apertrust-raw`. The focus distance from Canon's, Nikon's, Olympus's and Sony's maker notes, Panasonic's lens type, and the shading compensation from Panasonic's 0x008a and Olympus's 0x050c, through `crates/raw/src/tags.rs` where rawler's parsers reach them. The corpus test of the lookup's choices from rawler's names against darktable's, and of the shading flag against Exiv2's dump. Files: `crates/raw/src/{exif.rs, tags.rs}`, `crates/raw/tests/`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, this spec's results. Out of scope: defaults.
+14. **Interpolation and the modifier.** `crates/lensfun/src/{interpolate.rs, modifier.rs, maps.rs}`: the three interpolations, the real focal length, the modifier's constants and `initialize`'s callbacks as data, every map's CPU restatement in f32 for one pixel (forward, inverse, the twenty projections with their domain flags), the vignetting factor, the automatic scale, against lensfun's dumped values. Out of scope: the kernel.
+15. **Defaults and schema version 2.** `defaults(image)` as `reload_defaults`, the schema's Lensfun fields and the migration from version 1, `ports/lens.rs`' versions 5, 6, 7 and 9, `computed("lensfun_autoscale")`. `prepare` still refuses the method as `NotPorted`. Files: `crates/op/lens/src/{lib.rs, setup.rs, lensfun.rs}`, `crates/golden/src/ports/lens.rs`.
+16. **The kernel, correct mode.** `lensfun_vignette` (the manual vignette and lensfun's factor per input pixel) and `lensfun_main` (scale, distortion and TCA per output pixel, exact, through the bounds); their derivative entry points, returning 0; `prepare`'s `NotPorted` replaced for correct mode with no projection; `Geometry` for the method (`input_region`, `forward`, `backward`, `tile_region`); the generated WGSL; GPU tests of the maps against `apertrust-lensfun`'s, tiles and invariants; a timing at 26 and 61 MP on the M4. Files: `crates/op/lens/{slang/lensfun.slang, generated/lensfun.wgsl, src/geometry.rs, tests/*.rs}`. Out of scope: projections and distort mode, still `NotPorted`.
+17. **Golden cases.** `lensfun-rx100`, `lensfun-40d`, `lensfun-40d-defaults`, `lensfun-poly3`, `lensfun-tca-override`, `lensfun-scale`, rendered by 5.8.0 (`Reference::Next`); the harness's database checks and `XDG_DATA_HOME`; the measured difference from darktable's grid; results into this spec. Files: `crates/golden/src/{cases.rs, darktable.rs, ports/lens.rs}`, `crates/golden/cases/lensfun-*.xmp`, this spec.
 18. **Projections.** The twenty maps in Slang with their flags, NaN checks, `lensfun-fisheye` and `lensfun-to-fisheye`.
 19. **Distort mode.** The reverse maps' Newton inverses in fp32, vignetting on the output, `lensfun-distort`.
-20. **The lists for the tool.** `Operation::text_choices` in `apertrust-plugin`, the lens crate's answer for `camera` and `lens`, the session's report of them with the tool's state. Files: `crates/plugin/src/operation.rs`, `crates/op/lens/src/lib.rs`, the engine's session module for tool state, `docs/plugins.md`. Out of scope: the tool's rows, which its own tasks build.
+20. **The lists for the tool.** `Operation::text_choices` in `apertrust-plugin`, the lens crate's answer for `camera` and `lens` (the whole database's lenses where the camera is unknown), the session's report of them with the tool's state, each choice's values written with it as follow writes, and the computed automatic scale passed to a compute end's `apply`. Files: `crates/plugin/src/operation.rs`, `crates/op/lens/src/{lib.rs, lensfun.rs}`, the engine's session module for tool state, `docs/plugins.md`. Out of scope: the tool's rows, which its own tasks build.
+22. **The shading warning** (new in 5.8.0). `shading_overcorrected(params, image)` in the operation crate, its report with the tool's state beside the corrections done, and its unit tests (The shading warning). Files: `crates/op/lens/src/{lib.rs, lensfun.rs}`, the engine's session module for tool state. Out of scope: the tool's row for it.
 
-**Later:** `distort_mask` for layers' masks (Phase 4); a database newer than the reference's, which moves with the reference release (decision 165).
+**Later:** `distort_mask` for layers' masks (Phase 4); a database newer than the reference's, which moves with the reference release (decision 165); publishing `apertrust-lensfun` on its own, under a name of its own.
 
 ## Open questions
 
-1. **May the database be shipped?** lensfun's database is CC BY-SA 3.0, which is not on the list of licences compatible with GPLv3 (only BY-SA 4.0 is, one way). Shipped unmodified, as a separate work under its own licence and credited, it is an aggregate beside GPL code, as darktable's packages and Linux distributions ship it. Decision 165 recommends that, embedded in the binary; the maintainer approves it, with the port of lensfun's LGPL-3.0 code into GPL-3.0-or-later files that keep lensfun's copyright line. Slice 11 waits on the answer.
-2. **A person's own lens profiles.** darktable on Linux reads `~/.local/share/lensfun`, where people put profiles they calibrated; on macOS it does not. A folder of a person's own profiles would make the same edit render differently on another computer. Offer it, and how the edit then says which profile it used, is a product question for after the first pass.
-3. **Newer databases.** New lenses reach Apertrust only with a release that moves `data/lensfun/` forward, which also moves the golden references. Whether an update between releases is wanted, and how an edit keeps its rendering through one, is a product question.
+1. **May the database be shipped?** lensfun's database is CC BY-SA 3.0, which is not on the list of licences compatible with GPLv3 (only BY-SA 4.0 is, one way). Shipped unmodified, as a separate work under its own licence and credited, it is an aggregate beside GPL code, as darktable's packages and Linux distributions ship it. Decision 165 recommends that, embedded in the binary; the maintainer approves it. Slice 11 waits on the answer.
+2. **Under which licence is `apertrust-lensfun`?** Decision 165 recommends LGPL-3.0-or-later, lensfun's own, with lensfun's copyright lines and LGPL's header in each file, so the crate can be published as lensfun's code always was. That is an exception to AGENTS.md rule 42's GPLv3 header, with `tools/check-license-headers.sh` accepting LGPL's under `crates/lensfun/` in a CI pull request of its own. The alternative, GPL-3.0-or-later files keeping lensfun's copyright line, needs no exception but limits who can reuse the crate. Slice 11 waits on the answer.
+3. **A person's own lens profiles.** darktable on Linux reads `~/.local/share/lensfun`, where people put profiles they calibrated; on macOS it does not. A folder of a person's own profiles would make the same edit render differently on another computer. Offer it, and how the edit then says which profile it used, is a product question for after the first pass.
+4. **Newer databases.** New lenses reach Apertrust only with a release that moves `data/lensfun/` forward, which also moves the golden references. Whether an update between releases is wanted, and how an edit keeps its rendering through one, is a product question.
