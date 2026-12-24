@@ -22,7 +22,7 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5; Golden results). No tool plans it yet.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5; Golden results). No tool plans it yet.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
@@ -230,12 +230,12 @@ No corpus raw has a FixVignetteRadial opcode or the X-Trans I to III layout. `f(
 
 The corrections reach the operation through the image context (decision 25, amending decisions 21 and 24):
 
-- `apertrust-raw` reads them into `RawImage::lens_correction`, an enum of darktable's types, each holding `dt_image_correction_data_t`'s values as darktable stores them: Fujifilm's read now, Sony's, DNG's and Olympus's planned (tasks 7 to 9), Panasonic's the fifth (planned, task 21), and the shading compensation into `RawImage::shading_compensation` (planned, task 22; decision 166).
+- `apertrust-raw` reads them into `RawImage::lens_correction`, an enum of darktable's types, each holding `dt_image_correction_data_t`'s values as darktable stores them: Sony's and Fujifilm's read now, DNG's and Olympus's planned (tasks 8 and 9), Panasonic's the fifth (planned, task 21), and the shading compensation into `RawImage::shading_compensation` (planned, task 22; decision 166).
 - `apertrust-engine::raw` copies them to `apertrust_plugin::Camera::lens_correction: Option<LensCorrection>`, as it copies the other camera fields, and `Camera::shading_compensation: bool` (planned, task 22).
 - All the maths stays in the operation. The tool reads the corrections for darktable's conditions on its rows.
 - The lens's identity, focal length, aperture and distance join with Lensfun's method, as `Camera::exif_lens` ([lens-lensfun.md](lens-lensfun.md#the-lenss-identity)).
 
-Fujifilm's are read today (Slices, 1); the other four types are read in their slices, the shading compensation in Lensfun's task 13.
+Fujifilm's are read today (Slices, 1) and Sony's (Slices, 7); the other three types are read in their slices, the shading compensation in Lensfun's task 13.
 
 ### The reader in `apertrust-raw`
 
@@ -244,7 +244,7 @@ The reader is Apertrust's own, over rawler's public TIFF and maker-note parsers 
 | Type | What rawler offers | The reader |
 | --- | --- | --- |
 | DNG | Its decoder exposes its IFDs, `Decoder::ifd(WellKnownIFD::Root)`, `Raw` and `VirtualDngRawTags`, so OpcodeList3's bytes are reachable (`apertrust-raw` already reads a DNG's colour tags this way). rawler does not parse opcodes. | `Decoder::ifd` and a bounds-checked port of `dt_dng_opcode_process_opcode_list_3`, about 60 lines |
-| Sony | The ARW decoder parses the TIFF structure, the raw IFD with tags 0x7032 to 0x7037 included (named in `rawler::tags::TiffCommonTag`), but implements no `Decoder::ifd`. Its TIFF parser is public: `rawler::formats::tiff::GenericTiffReader::new` over the file follows SubIFDs, and `IFD::get_entry` gives the SSHORT values (`force_i16`). | `GenericTiffReader`: the first SubIFD's three tags, else IFD0's, and darktable's check, about 30 lines |
+| Sony | The ARW decoder parses the TIFF structure, the raw IFD with tags 0x7032 to 0x7037 included (named in `rawler::tags::ExifTag`), but implements no `Decoder::ifd`. Its TIFF parser is public: `rawler::formats::tiff::GenericTiffReader::new` over the file follows SubIFDs, and `IFD::get_entry` gives the SSHORT values, read as Exiv2's `toLong` reads them. | `GenericTiffReader`: the first SubIFD's three tags, else IFD0's, and darktable's check, every index checked, about 50 lines (built) |
 | Fujifilm | rawler parses the FujiIFD into its RAF decoder's private IFD (`decoders::raf::parse_raf` is private) and names 0xf00b, 0xf00f and 0xf010 in the public `decoders::raf::FujiIFD`, CropMode in `RafMakernotes`. Its public `IFD::new_root_with_correction` reads the FujiIFD from the header's pointer as `parse_raf` does, and `IFD::parse_makernote` the Fujifilm maker note for CropMode. | The FujiIFD and maker note as `parse_raf` finds them, darktable's two layouts and the knot check, about 40 lines (built) |
 | Olympus | `rawler::decoders::orf::parse_makernote(reader, exif_ifd)` is public and returns the maker note with the ImageProcessing IFD as a sub-IFD, where 0x150a and 0x150c are FLOAT (`force_f32`), and the CameraSettings IFD, where 0x050c is the shading compensation. | `orf::parse_makernote` inside `catch_unwind`, about 20 lines: it can `assert!` on an unexpected OM System header, so it runs as `apertrust-raw`'s other metadata does |
 | Panasonic | The RW2 decoder is built on `GenericTiffReader` over the file (RW2's header, `IIU`, is TIFF's with its own magic). IFD0 holds 0x0119, which `rawler::tags::TiffCommonTag` names `MaxSampleValue` by its number, so it is looked up by number; a TIFF or DNG that darktable exported holds the same bytes in IFD0's 0xf119. The maker note, with 0x008a, is reached by `IFD::parse_makernote` from the Exif IFD, as the Fujifilm reader reaches its own. | `GenericTiffReader`: IFD0's 0x0119, else 0xf119, as 32 bytes, darktable's nibble check and arithmetic, about 25 lines; the shading flag from the maker note |
