@@ -22,14 +22,14 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7) and a DNG's (Slices, 8). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2 and 7), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases and two Sony ones are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5 and 7; Golden results). No tool plans it yet.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7) and a DNG's (Slices, 8). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7 and 8), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases, two Sony ones and a DNG's are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7 and 8; Golden results). No tool plans it yet.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
 **Golden cases:**
 
-- built: darktable's tests 0145-lens-metadata-xtransIV-modversion-6 and 0146-lens-metadata-xtransIV-modversion-7 (`xtransIV.raf`, a Fujifilm X-T3 with a Sigma 18-50mm F2.8 DC DN), the only integration tests of the embedded method, two edited sidecars of test 0145, and two edited sidecars on raw.pixls.us corpus raws for Sony;
-- planned: edited sidecars on corpus raws for DNG, OM System and Panasonic, which darktable's test images do not cover (Test plan; decision 25).
+- built: darktable's tests 0145-lens-metadata-xtransIV-modversion-6 and 0146-lens-metadata-xtransIV-modversion-7 (`xtransIV.raf`, a Fujifilm X-T3 with a Sigma 18-50mm F2.8 DC DN), the only integration tests of the embedded method, two edited sidecars of test 0145, and three edited sidecars on raw.pixls.us corpus raws, two for Sony and one for a DNG;
+- planned: edited sidecars on corpus raws for OM System and Panasonic, which darktable's test images do not cover (Test plan; decision 25).
 
 darktable's integration tests at 5.8.0 (the submodule at 116004b927) still hold these two for the embedded method, their expected output unchanged since 5.6.2; no new test covers lens correction.
 
@@ -541,11 +541,12 @@ Under decision 11 (a slot only where the output pass's derivative entry points e
   - the method and flags (choices);
   - the input image: a gather's reverse mode is a scatter (`port-module`, Spatial modules), so its derivatives are not exported.
 - **Non-smooth spots:** the spline's knots (piecewise linear in the radius, Fujifilm's knots moving with the distortion fine-tune), the automatic scale's maximum switching sample or channel, the positions' clamp to the box and the vignetting divisor's floor 1e-4. A DNG's TCA slots are 0, its TCA fine-tunes unread; an Olympus's vignetting slot is 0, as it records no vignetting; a Panasonic's vignetting and TCA slots are 0.
-- **`--synthetic`:** the sweep needs an image context with corrections. `ports::synthetic_context` gives a colour raw of the sweep's size carrying the case's raw's corrections, `xtransIV.raf`'s for the Fujifilm cases and each ARW's for the Sony ones, with its mosaic's period, so it reads no image. Its tag values are copies of `apertrust-op-lens`'s `testing::x_t3`, `ilce_7rm5` and `ilce_6400`, since the harness reaches operations only through `apertrust-operations` and an operation crate's `testing` feature serves its own tests; an ignored test, `the_synthetic_corrections_are_the_case_s_raw_s`, holds each lens case's copy to its raw's decode.
+- **`--synthetic`:** the sweep needs an image context with corrections. `ports::synthetic_context` gives a colour raw of the sweep's size carrying the case's raw's corrections, `xtransIV.raf`'s for the Fujifilm cases, each ARW's for the Sony ones and the Leica Q2's for `lens-dng`, with its mosaic's period, so it reads no image. Its tag values are copies of `apertrust-op-lens`'s `testing::x_t3`, `ilce_7rm5`, `ilce_6400` and `leica_q2`, since the harness reaches operations only through `apertrust-operations` and an operation crate's `testing` feature serves its own tests; an ignored test, `the_synthetic_corrections_are_the_case_s_raw_s`, holds each lens case's copy to its raw's decode.
 - **The cases' slots** (`ports/lens.rs`): the distortion's and the vignetting's fine-tunes. The TCA fine-tunes are named in no case. Per unit they move red's and blue's positions by about a tenth of a pixel at the corner, in either direction across the image, so the loss's derivative is what is left of per-pixel terms of both signs: 2.8 for TCA red on test 0145's image, whose pixels' terms reach ±8e-3. Finite differences of two f32 renders cannot resolve that total. At a step of 1e-3 red's positions move by about 1e-4 pixels, below their rounding, and at 0.1 the totals are still 2% and 10% off, on the case and on the sweep, while per pixel they agree within 2.2% at the 5th and 95th percentiles. So the GPU tests check them per pixel, wherever no position is clamped and no pixel's radius lies within the step's move of a distortion knot, a kink of the spline (`the_derivatives_are_finite_differences`), as the `golden-tests` skill checks a parameter the loss cannot resolve. The ILCE-6400's corners lie within 1e-3 of its knot 7 at the tests' distortion fine-tune 1.5 and scale 1.05, where the step's finite difference straddles the kink.
 - **`lens-fuji-tca`'s step, 0.1** (`ports::gradient_step`): with only TCA on, the distortion's fine-tune moves only the knots of red's and blue's chromatic aberration, their positions by a few hundredths of a pixel per unit. A step of 1e-3 leaves that below two renders' rounding (32% off on the case, 170% on the sweep). Every other case's distortion moves the positions by about 0.2 pixels at the corner per 1e-3, and takes the harness's step.
+- **`lens-dng`'s distortion on the sweep is skipped as sweep-blind** (`ports::sweep_blind`), 2.5e-2 off when measured: the Q2's warp on the 360 × 184 sweep moves pixels inwards and outwards of the sweep's ramps alike, so the loss's derivative is what is left of per-pixel terms of both signs, as with the TCA slots: −17.6, against the Fujifilm and Sony sweeps' −985 and −944, whose absolute gaps are as large or larger (Sony's 1.6 against the DNG's 0.45). Per pixel, reverse mode and finite differences agree as on the passing sweeps (the same 5th to 95th percentiles of the relative error, ±8.5e-2), and the automatic scale's maximum stays on the same sample through the step. The finite difference does not settle with the step: 29%, 3.7%, 4.9%, 3.2% and 11% off at 3e-4, 3e-3, 1e-2, 3e-2 and 1e-1. On the case's input, where the loss is 1.1e5, it passes at 2.6e-3, and the GPU tests hold the Q2's derivatives to finite differences per pixel away from the bounds and the knots (`the_derivatives_are_finite_differences`). So it is the check's limit on this sweep, not the derivative's: `gradient --synthetic` skips its finite differences and says why, still holding forward mode to reverse mode per pixel (2.7e-8), and the case keeps the harness's step.
 
-**Results** on the M4 (Metal), `gradient` on the case's input, darktable 5.8.0's input to the module (decision 168), and `gradient --synthetic` on the 360 × 184 sweep, relative error of reverse mode against finite differences; forward and reverse mode agree within 2.8e-8 per pixel in every row:
+**Results** on the M4 (Metal), `gradient` on the case's input, darktable 5.8.0's input to the module (decision 168), and `gradient --synthetic` on the 360 × 184 sweep, relative error of reverse mode against finite differences; forward and reverse mode agree within 2.9e-8 per pixel in every row:
 
 | Case | Step | `cor_dist_ft` | `cor_vig_ft` | Synthetic `cor_dist_ft` | Synthetic `cor_vig_ft` |
 | --- | --- | --- | --- | --- | --- |
@@ -555,6 +556,7 @@ Under decision 11 (a slot only where the output pass's derivative entry points e
 | `lens-fuji-tca` | 0.1 | 1.1e-3 | 0 (no vignetting) | 3.9e-4 | 0 |
 | `lens-sony` | 1e-3 | 1.1e-4 | 4.1e-5 | 1.7e-3 | 3.2e-5 |
 | `lens-sony-11` | 1e-3 | 4.1e-4 | 5.0e-7 | 3.5e-4 | 1.6e-6 |
+| `lens-dng` | 1e-3 | 2.6e-3 | 0 (no vignetting) | skipped, sweep-blind (2.5e-2) | 0 |
 
 ## Test plan
 
@@ -571,18 +573,18 @@ In `crates/golden/cases/`, rendered by darktable 5.8.0's darktable-cli (`Referen
 | `lens-vignette` | `xtransIV.raf` | the manual vignette: strength 0.5, radius 0.3, steepness 0.7 |
 | `lens-sony` | corpus ILCE-7RM5, lossless large | nc 16, strong vignetting; test 0145's lens entry, so darktable's defaults |
 | `lens-sony-11` | corpus ILCE-6400 | nc 11, strong distortion; `lens-fuji-finetune`'s lens entry, its fine-tunes and image scale 1.05. Its lossy decode does not matter, since the case's input is darktable's render and only its metadata is read |
-| `lens-dng` | corpus Leica Q2 | three warp planes, no vignetting |
+| `lens-dng` | corpus Leica Q2 | three warp planes, no vignetting; test 0145's lens entry, so darktable's defaults. The DNG's orientation is normal, and darktable takes its rawprepare and demosaic defaults |
 | `lens-olympus` | corpus OM System OM-1 Mark II | distortion and chromatic aberration |
 | `lens-panasonic` | corpus Panasonic DC-GH6 | Panasonic's distortion, barrel to 1.5% at the corner |
 | `lens-panasonic-s5m2` | corpus Panasonic DC-S5M2, mechanical shutter | Panasonic's distortion, pincushion, a full-frame body |
 
 - **Corpus raws** (decision 25): darktable's test images carry no valid Sony, DNG, Olympus or Panasonic data (`hlrecovery.arw` fails darktable's own Sony check). So the harness takes a case's raw from the raw.pixls.us corpus as well (Slices, 6). Their sidecars are written from test 0145's history with the same operations disabled, and flip too where the raw's orientation is not normal. The Sony ones leave out its rawprepare and demosaic entries, the X-T3's crop, levels and X-Trans method, so darktable takes its defaults for the ARW; both ARWs' orientation is normal.
 - All run as one-instance plans (decision 15). `plan_context` gives the case's camera with its corrections, read from the case's raw by Apertrust's reader, and darktable's input size, the input PFM's, so the automatic scale sees darktable's W × H.
-- **Tolerance:** Fujifilm's and Sony's cases take `LENS` (`cases.rs`), a mean ΔE2000 of at most 0.001 and a max of 0.05 with no pixel over it (Golden results). The other makers' take `Tolerance::DARKTABLE` (mean ≤ 0.767, max ≤ 2.3) until their measurements argue otherwise.
+- **Tolerance:** Fujifilm's, Sony's and the DNG's cases take `LENS` (`cases.rs`), a mean ΔE2000 of at most 0.001 and a max of 0.05 with no pixel over it (Golden results). The other makers' take `Tolerance::DARKTABLE` (mean ≤ 0.767, max ≤ 2.3) until their measurements argue otherwise.
 
 ### Golden results
 
-Rendered by darktable 5.8.0's official macOS arm64 package, run on the Apple M4 (Metal). Each case's size is darktable's input to lens and the automatic scale's W × H: the Fujifilm cases' 6250 × 4168 (26 MP), `lens-sony`'s 9568 × 6376 (61 MP) and `lens-sony-11`'s 6026 × 4024 (24 MP).
+Rendered by darktable 5.8.0's official macOS arm64 package, run on the Apple M4 (Metal). Each case's size is darktable's input to lens and the automatic scale's W × H: the Fujifilm cases' 6250 × 4168 (26 MP), `lens-sony`'s 9568 × 6376 (61 MP), `lens-sony-11`'s 6026 × 4024 (24 MP) and `lens-dng`'s 8368 × 5584 (47 MP).
 
 Each case's input is darktable's input to the module (decision 168): its render with lens off, with lens's input region, the bounds, replaced by darktable's render of that region alone, through a crop of it (`crates/golden/src/module_input.rs`).
 
@@ -594,16 +596,17 @@ Each case's input is darktable's input to the module (decision 168): its render 
 | `lens-fuji-tca` | the whole image | below 0.0001 | 0.0011 | 0 | the same: its input is the off render |
 | `lens-sony` | 9565 × 6375 at 1, 0 | below 0.0001 | 0.0452 | 0 | 0.1708, 23.21, 42,415,570 |
 | `lens-sony-11` | 5383 × 3596 at 321, 213 | below 0.0001 | 0.0050 | 0 | 0.1783, 15.32, 18,077,568 |
+| `lens-dng` | 8008 × 5580 at 179, 1 | below 0.0001 | 0.0432 | 0 | 0.1974, 35.61, 31,660,910 |
 
 **Why the input is the region's render** (decision 168):
 
 - With lens on, darktable's pipe asks demosaic only for lens's input region. darktable's X-Trans demosaic (Markesteijn, the tests' method) renders a region's outer 12 pixels differently from the same pixels of the whole image. In test 0145's region every pixel more than 12 from its edge equals the whole render's bit for bit, and 141,600 pixels within 12 differ, red and blue by up to 0.03 (2.4e-3 on average on the region's first column), green about seven times less.
 - The output's pixels within about 11 of the image's edges sample those. On the whole off render they differ from darktable's by up to 17.6 ΔE2000, in red and blue, and the three cases fail at `LENS` and at `Tolerance::DARKTABLE` alike.
 - `lens-fuji-tca`'s warp shrinks no side of the region, so its input is the off render.
-- On both Sony ARWs, darktable renders the region otherwise throughout, not only at its edges, in the pattern of its Bayer demosaic (the raw's default): green, and red at its own photosites, equal the whole render to about 1e-8 on average, while interpolated red and blue differ, by up to 0.21 and 0.29 on the 7RM5 and 0.12 and 0.04 on the 6400, 3e-4 on average. On the whole off render both cases are far off, by a mean of 0.17 and a max of 23 ΔE2000; on the region's render they pass at `LENS`. Which step of darktable's pipe makes the region change the interpolation is not traced.
+- On both Sony ARWs, darktable renders the region otherwise throughout, not only at its edges, in the pattern of its Bayer demosaic (the raw's default): green, and red at its own photosites, equal the whole render to about 1e-8 on average, while interpolated red and blue differ, by up to 0.21 and 0.29 on the 7RM5 and 0.12 and 0.04 on the 6400, 3e-4 on average. On the whole off render both cases are far off, by a mean of 0.17 and a max of 23 ΔE2000; on the region's render they pass at `LENS`. The Leica Q2's DNG, Bayer too, is the same: a mean of 0.20 and a max of 36 on the whole off render, and `LENS` on the region's. Which step of darktable's pipe makes the region change the interpolation is not traced.
 - Apertrust's own pipeline renders the region from the whole photo's demosaic, as crop's does (decision 128), so its render differs from darktable's there by the last column above.
 
-**What is left, on darktable's input:** the last bits of each sample's position, from Metal's fast maths and fusing in the kernel, and from darktable's release build (`-ffast-math`) on the CPU. 5.5% of the output values equal darktable's bit for bit, the rest differ by at most 2.2e-5 (3.6e-4 relative, at a sharp edge), so the max ΔE2000 is 0.0145. `lens-sony`'s 0.0452 comes from the same last bits at 61 MP, where the corner's radius is 5,747 pixels, half as far again as the X-T3's, on the ARW's finest dark texture: its 111 pixels above a third of that max all lie in the frame's top right, at least 4 pixels from an edge, at values about 0.05 whose neighbours differ by as much. A move of a few thousandths of a pixel there gives it. `LENS` allows about three times the Fujifilm cases' max and a ninth over `lens-sony`'s, for GPUs that fuse differently (Direct3D 12's `mad`, Precision), and a mean a fiftieth of its max.
+**What is left, on darktable's input:** the last bits of each sample's position, from Metal's fast maths and fusing in the kernel, and from darktable's release build (`-ffast-math`) on the CPU. 5.5% of the output values equal darktable's bit for bit, the rest differ by at most 2.2e-5 (3.6e-4 relative, at a sharp edge), so the max ΔE2000 is 0.0145. `lens-sony`'s 0.0452 comes from the same last bits at 61 MP, where the corner's radius is 5,747 pixels, half as far again as the X-T3's, on the ARW's finest dark texture: its 111 pixels above a third of that max all lie in the frame's top right, at least 4 pixels from an edge, at values about 0.05 whose neighbours differ by as much. A move of a few thousandths of a pixel there gives it. `lens-dng`'s 0.0432 at 47 MP, its 95th percentile 0.0001, is the same last bits at a corner radius of 5,031 pixels. `LENS` allows about three times the Fujifilm cases' max and a ninth over `lens-sony`'s, for GPUs that fuse differently (Direct3D 12's `mad`, Precision), and a mean a fiftieth of its max.
 
 **Timing** at 26 MP on the M4, whole renders by GPU timestamps, the median of 100 after a 2-second warm-up, over three runs: every correction 65.5 to 66.7 ms, the engine's cut of the input to the region about 10 ms, `vignette` about 10 ms and `main` about 45 ms of it; only TCA, `main` alone with no cut, 43.5 to 45.7 ms. That matches the kernel's own timings above (Per pixel).
 
@@ -626,7 +629,7 @@ Each case's input is darktable's input to the module (decision 168): its render 
   - the derivative entry points bound as the engine binds them, `main`'s bindings: the engine's two-pass render and both modes equal the tests' own dispatches bit for bit (decision 167);
   - finite output for zero, negative and very bright input, fine-tunes at 0 and 2, `scale_md` at 0.1 and 2 (positions clamped to the box);
   - a tiled export equal to the untiled one bit for bit (decision 16).
-- **Gradients:** `gradient` and `gradient --synthetic` on every case, exit 0.
+- **Gradients:** `gradient` and `gradient --synthetic` on every case, exit 0, `lens-dng`'s distortion skipped on the sweep, a limit of the check explained under Gradients.
 
 ## Slices
 
@@ -647,7 +650,7 @@ flowchart TD
     t4 --> t5["5. Fujifilm golden cases (built)"]
     t5 --> t6["6. Harness: corpus cases"]
     t6 --> t7["7. Sony (built)"]
-    t7 --> t8["8. DNG"]
+    t7 --> t8["8. DNG (built)"]
     t8 --> t9["9. Olympus"]
     t9 --> t10["10. Manual vignette"]
     t6 --> t21["21. Panasonic"]
@@ -690,7 +693,12 @@ flowchart TD
    - The cases `lens-sony` and `lens-sony-11`, each lens case's synthetic sweep with its raw's corrections, `run`, `gradient` and `gradient --synthetic`; results into this spec.
 
    Files: `crates/raw/src/{lens.rs, lens/sony.rs}`, `crates/raw/tests/{lens.rs, corpus/lens-exiv2.txt}`, `crates/op/lens/src/{setup.rs, testing.rs}` and its tests, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-sony*.xmp`, this spec.
-8. **DNG:** the opcode reader (OpcodeList3 from the first SubIFD, else IFD0, 5.8.0's size checks, a GainMap skipped), the setup's tables, `lens-dng` on the Leica Q2, the Pixel 4a's identity as a test, a synthetic FixVignetteRadial list as a unit test. Files as task 7's, `lens-dng.xmp`.
+8. **DNG** (built; Golden results).
+   - The reader: the first SubIFD's OpcodeList3, else IFD0's, through Sony's `GenericTiffReader` parse, a port of `dt_dng_opcode_process_opcode_list_3` with 5.8.0's size checks, a GainMap's included, and a GainMap skipped. Unit tests on hand-made lists (one plane and three, a later warp replacing an earlier one, FixVignetteRadial alone and beside the warp, a GainMap or an unknown opcode skipped, every size that stops the parse) and on hand-made TIFFs (the SubIFD, else IFD0; Sony's tags replacing a DNG's opcodes). The corpus's Leica Q2, Pixel 4a and GoPro GPR held to Exiv2's dump, the GPR read though rawler cannot decode it.
+   - The setup's tables, restated from `_init_coeffs_md_v2` to the bit over the Q2's warp, the Pixel 4a's identity, a synthetic FixVignetteRadial alone and beside the Q2's warp; the Pixel 4a's identity out of the plan; the maps, taps and GPU tests over the Q2 and the synthetic vignette.
+   - The case `lens-dng`, its synthetic sweep with the Q2's corrections, `run`, `gradient` and `gradient --synthetic`; results into this spec.
+
+   Files: `crates/raw/src/{lens.rs, lens/dng.rs, lens/sony.rs, lens/testing.rs}`, `crates/raw/tests/{lens.rs, corpus/lens-exiv2.txt}`, `crates/op/lens/src/{setup.rs, testing.rs}` and its tests, `crates/golden/src/{cases.rs, ports/lens.rs}`, `crates/golden/cases/lens-dng.xmp`, this spec.
 9. **Olympus:** the reader through `orf::parse_makernote` inside `catch_unwind`, the setup's tables, `lens-olympus` on the OM-1 Mark II. Files as task 7's, `lens-olympus.xmp`.
 10. **The manual vignette and only manual vignette** (decision 25): the spline table, the gain in the `vignette` pass (the derivative entry points need no change: the gain is in the scratch and no slot), the spline read with `fma`, the only-manual-vignette method as the gain then a copy, with no geometry, `lens-vignette`. Files: `crates/op/lens/{src/setup.rs, slang/lens.slang, generated/lens.wgsl}`, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-vignette.xmp`, this spec.
 21. **Panasonic** (new in 5.8.0; after task 6, numbered after Lensfun's tasks): the reader (IFD0's 0x0119, else 0xf119, through `GenericTiffReader`, darktable's nibble check and arithmetic, with a test of 0xf119 on an RW2's bytes copied into a TIFF's IFD0), `LensCorrection::Panasonic`, the setup's tables, the cases `lens-panasonic` and `lens-panasonic-s5m2`, results. Files as task 7's, `lens-panasonic*.xmp`.
