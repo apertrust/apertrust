@@ -136,18 +136,20 @@ fn a_place_s_subfolders_are_listed_wherever_it_is() {
 
 /// Links count as what they point to: one to a folder is listed, one to a file or a
 /// broken one is not; a name that is not text is not listed either.
-#[cfg(unix)]
 #[test]
 fn links_and_names_that_are_not_text_follow_the_listing_s_rules() {
-    use std::os::unix::ffi::OsStrExt as _;
+    if !apertrust_base::testing::links_allowed() {
+        return;
+    }
+    use apertrust_base::testing::symlink;
     let dir = TempDir::new().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("Real")).unwrap();
     fs::write(root.join("file.txt"), "").unwrap();
-    std::os::unix::fs::symlink(root.join("Real"), root.join("To a folder")).unwrap();
-    std::os::unix::fs::symlink(root.join("file.txt"), root.join("To a file")).unwrap();
-    std::os::unix::fs::symlink(root.join("nowhere"), root.join("Broken")).unwrap();
-    let not_text = std::ffi::OsStr::from_bytes(b"bad\xff");
+    symlink(root.join("Real"), root.join("To a folder")).unwrap();
+    symlink(root.join("file.txt"), root.join("To a file")).unwrap();
+    symlink(root.join("nowhere"), root.join("Broken")).unwrap();
+    let not_text = apertrust_base::testing::not_text("bad", "");
     // Some file systems, as APFS, refuse such a name: then there is nothing to test.
     let made = fs::create_dir(root.join(not_text)).is_ok();
     let heard = Mutex::new(Vec::new());

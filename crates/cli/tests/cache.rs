@@ -205,10 +205,8 @@ fn clear_refuses_a_kept_kind_by_name_and_removes_nothing() {
 
 /// An entry that cannot be removed is passed over, said so, and the exit status is 1;
 /// the rest are removed.
-#[cfg(unix)]
 #[test]
 fn clear_says_what_it_could_not_remove_and_fails() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::populated("clear-failed");
     // The pipeline's subfolder read-only, so its one entry stays.
     let pipelines = folder.cache().join("pipelines");
@@ -218,17 +216,18 @@ fn clear_says_what_it_could_not_remove_and_fails() {
         .unwrap()
         .unwrap()
         .path();
-    let mode = |mode| std::fs::set_permissions(&subfolder, std::fs::Permissions::from_mode(mode));
-    mode(0o555).unwrap();
-    // Where the process can write in it anyway, as root can, there is nothing to test.
+    let mode = |mode| apertrust_base::testing::set_mode(&subfolder, mode);
+    mode(0o555);
+    // Where the process can write in it anyway, as root can and as on Windows, which keeps
+    // no permission bits, there is nothing to test.
     let probe = subfolder.join("probe");
     if std::fs::write(&probe, b"").is_ok() {
         let _ = std::fs::remove_file(&probe);
-        mode(0o755).unwrap();
+        mode(0o755);
         return;
     }
     let (stdout, stderr, status) = folder.run(&["clear"]);
-    mode(0o755).unwrap();
+    mode(0o755);
     assert_eq!(status, Some(1), "{stderr}");
     assert_eq!(
         stdout,

@@ -148,7 +148,6 @@ fn a_cache_created_has_its_folder_and_one_that_cannot_be_made_is_an_error() {
 }
 
 /// A folder that is there but cannot be written is the error too.
-#[cfg(unix)]
 #[test]
 fn a_cache_folder_that_cannot_be_written_is_an_error() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -671,23 +670,17 @@ fn eviction_takes_its_removals_from_the_counts_and_keeps_writes_made_after() {
 }
 
 /// Gives `folder` the permissions `mode` while `test` runs, then the usual ones back; false,
-/// and nothing run, where the process can write in it anyway, as root can.
-#[cfg(unix)]
+/// and nothing run, where the process can still do what they take away, as root can, and on
+/// Windows, which keeps no permission bits.
 fn with_mode(folder: &Path, mode: u32, test: impl FnOnce()) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
-    let probe = folder.join("probe");
-    let refused = File::create(&probe).is_err();
+    let refused = crate::testing::set_mode(folder, mode);
     if refused {
         test();
-    } else {
-        let _ = fs::remove_file(&probe);
     }
-    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::testing::set_mode(folder, 0o755);
     refused
 }
 
-#[cfg(unix)]
 #[test]
 fn an_entry_that_cannot_be_removed_is_passed_over_and_still_counted() {
     let (_folder, cache) = cache();
@@ -750,7 +743,6 @@ fn an_entry_that_cannot_be_removed_is_passed_over_and_still_counted() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn an_unreadable_subfolder_is_passed_over() {
     let (_folder, cache) = cache();
@@ -799,7 +791,10 @@ fn two_handles_writing_evicting_and_clearing_at_once_never_read_a_part() {
                     for slot in slots {
                         let written = handle.write(THUMBNAILS, slot, &[version], &bytes(version));
                         // Windows may refuse a rename over a file another thread reads.
-                        assert!(written.is_ok() || cfg!(windows), "{written:?}");
+                        assert!(
+                            written.is_ok() || crate::platform::BUSY_FILES_REFUSED,
+                            "{written:?}"
+                        );
                     }
                 }
             });
@@ -821,7 +816,7 @@ fn two_handles_writing_evicting_and_clearing_at_once_never_read_a_part() {
                         Ok(Some(found)) => assert!(found == bytes(version), "a part read"),
                         Ok(None) => {}
                         // Windows may refuse to open a file another thread removes.
-                        Err(error) if cfg!(windows) => drop(error),
+                        Err(error) if crate::platform::BUSY_FILES_REFUSED => drop(error),
                         Err(error) => panic!("{error}"),
                     }
                 }

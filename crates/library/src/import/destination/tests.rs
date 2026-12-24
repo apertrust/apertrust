@@ -208,7 +208,7 @@ fn a_subfolder_leading_out_of_the_folder_is_refused() {
     }
     let patterns = Patterns::parse(&settings("/Photos", "D:/Other")).unwrap();
     let drive = patterns.destination(NOW, &shot);
-    if cfg!(windows) {
+    if crate::volumes::System::THIS == crate::volumes::System::Windows {
         assert_eq!(drive, Err("D:/Other".to_owned()));
     } else {
         assert_eq!(drive, Ok(PathBuf::from("/Photos/D:/Other")));

@@ -120,7 +120,7 @@ pub struct Store {
     changed: Option<Instant>,
     /// None where nothing may be written: a newer version's file, one that cannot be read,
     /// or no storage at all.
-    writer: Option<Writer>,
+    pub(crate) writer: Option<Writer>,
     /// Why changes are not saved, and who to wake as that changes; the writer's thread
     /// sets it too.
     unsaved: Arc<Saving>,
@@ -1023,7 +1023,7 @@ fn remove(table: &mut Table, path: &[String]) {
 }
 
 /// The thread that writes, and the channel to it.
-struct Writer {
+pub(crate) struct Writer {
     asks: Option<mpsc::Sender<Ask>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -1214,4 +1214,4 @@ fn write(storage: &mut dyn Storage, base: &Table, job: &Job) -> Wrote {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

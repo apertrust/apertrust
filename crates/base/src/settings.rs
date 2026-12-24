@@ -92,7 +92,7 @@ pub mod codegen;
 mod migrations;
 mod overrides;
 mod storage;
-mod store;
+pub(crate) mod store;
 mod stored;
 
 use std::ops::RangeInclusive;

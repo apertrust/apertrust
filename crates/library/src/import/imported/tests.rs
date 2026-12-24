@@ -80,7 +80,6 @@ fn a_tree_is_its_pattern_up_to_its_first_other_variable() {
 /// Where the system names no Pictures folder, as Linux without its user folders,
 /// `$(FOLDER.PICTURES)` is the home's Pictures, as darktable's is; with no home either, no
 /// tree.
-#[cfg(unix)]
 #[test]
 fn with_no_pictures_folder_the_home_s_pictures_stands_in() {
     let no_pictures = Places {
@@ -140,15 +139,14 @@ fn on_windows_only_the_system_drive_s_root_is_refused() {
 
 /// The default folder's tree is walked where Folder lies elsewhere, once where Folder lies
 /// inside it or it inside Folder's.
-#[cfg(unix)]
 #[test]
 fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
-    let ana = places("/home/ana");
+    let ana = places(&rooted("/home/ana"));
     let default = "$(FOLDER.PICTURES)/Apertrust";
     let trees = |base: &str| trees(base, default, &ana);
-    let path = PathBuf::from;
+    let path = |text: &str| PathBuf::from(rooted(text));
     assert_eq!(
-        trees("/Volumes/Albums/Wedding"),
+        trees(&rooted("/Volumes/Albums/Wedding")),
         [
             path("/Volumes/Albums/Wedding"),
             path("/home/ana/Pictures/Apertrust")
@@ -163,21 +161,36 @@ fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
     assert_eq!(trees("$(YEAR)"), [path("/home/ana/Pictures/Apertrust")]);
 }
 
+/// `path`, written from the root as on macOS and Linux, as a folder from a root on this
+/// system: on Windows on the drive `D:`, since a path with no drive is no tree there.
+fn rooted(path: &str) -> String {
+    match crate::volumes::System::THIS {
+        crate::volumes::System::Windows => format!("D:{path}"),
+        crate::volumes::System::MacOs | crate::volumes::System::Linux => path.to_owned(),
+    }
+}
+
+/// `path` as a pattern names it, a Windows path's `\` written `/`, as a pattern reads `\`
+/// as an escape.
+fn pattern(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
 /// A tree that lies inside another by its name, through a symlink to a folder, is walked
 /// besides it, as the outer's walk does not follow the symlink; one through plain folders
 /// is walked once, either way round.
-#[cfg(unix)]
 #[test]
 fn a_tree_nested_through_a_symlink_is_walked_besides_the_outer() {
+    if !apertrust_base::testing::links_allowed() {
+        return;
+    }
     let dir = TempDir::new().unwrap();
     let (outer, elsewhere) = (dir.path().join("Photos"), dir.path().join("Elsewhere"));
     fs::create_dir_all(outer.join("2026")).unwrap();
     fs::create_dir_all(elsewhere.join("Apertrust")).unwrap();
-    std::os::unix::fs::symlink(&elsewhere, outer.join("Linked")).unwrap();
-    let ana = places(&dir.path().to_string_lossy());
-    let inside = |base: &Path, default: &Path| {
-        trees(&base.to_string_lossy(), &default.to_string_lossy(), &ana)
-    };
+    apertrust_base::testing::symlink(&elsewhere, outer.join("Linked")).unwrap();
+    let ana = places(&pattern(dir.path()));
+    let inside = |base: &Path, default: &Path| trees(&pattern(base), &pattern(default), &ana);
     let through = outer.join("Linked").join("Apertrust");
     assert_eq!(inside(&outer, &through), [outer.clone(), through.clone()]);
     assert_eq!(inside(&through, &outer), [through, outer.clone()]);
@@ -190,21 +203,20 @@ fn a_tree_nested_through_a_symlink_is_walked_besides_the_outer() {
 /// The roots and the trees by name are told from their text alone: a folder between them
 /// that does not answer, as on a share that hangs, holds [`trees`], which reads it, never
 /// [`roots`] or [`trees_by_name`].
-#[cfg(unix)]
 #[test]
 fn the_roots_are_told_without_reading_a_folder() {
     let dir = TempDir::new().unwrap();
     let (outer, inner) = (dir.path().join("Photos"), dir.path().join("Photos/2026"));
     fs::create_dir_all(&inner).unwrap();
-    let ana = places(&dir.path().to_string_lossy());
-    let (base, default) = (inner.to_string_lossy(), outer.to_string_lossy());
+    let ana = places(&pattern(dir.path()));
+    let (base, default) = (pattern(&inner), pattern(&outer));
     crate::listing::stall::hold(&inner);
     let roots = roots(&base, &default, &ana);
     assert_eq!(roots, [Some(inner.clone()), Some(outer.clone())]);
     let by_name = trees_by_name(&base, &default, &ana);
     assert_eq!(by_name, std::slice::from_ref(&outer));
     let (sent, answer) = std::sync::mpsc::channel();
-    let (base, default, places) = (base.into_owned(), default.into_owned(), ana.clone());
+    let places = ana.clone();
     std::thread::spawn(move || sent.send(trees(&base, &default, &places)));
     assert!(answer.recv_timeout(Duration::from_millis(100)).is_err());
     crate::listing::stall::release(&inner);
@@ -214,12 +226,11 @@ fn the_roots_are_told_without_reading_a_folder() {
 
 /// Folder at the folder open walks that folder's tree, the default folder's beside it; with
 /// none open, Folder is the default folder, whose tree alone is walked (decision 85).
-#[cfg(unix)]
 #[test]
 fn the_folder_open_s_tree_is_walked_else_the_default_folder_s() {
     let default = "$(FOLDER.PICTURES)/Apertrust";
-    let path = PathBuf::from;
-    let mut ana = places("/home/ana");
+    let path = |text: &str| PathBuf::from(rooted(text));
+    let mut ana = places(&rooted("/home/ana"));
     ana.open_folder = Some(path("/Volumes/Albums/Lisbon"));
     assert_eq!(
         trees("$(FOLDER.OPEN)", default, &ana),
@@ -235,10 +246,8 @@ fn the_folder_open_s_tree_is_walked_else_the_default_folder_s() {
     );
 }
 
-/// The trees of the folders `base` and `default`, given whole, a Windows path's `\` written
-/// `/`, as a pattern reads `\` as an escape.
+/// The trees of the folders `base` and `default`, given whole as patterns ([`pattern`]).
 fn chosen(base: &Path, default: &Path) -> crate::import::Trees {
-    let pattern = |path: &Path| path.to_string_lossy().replace('\\', "/");
     crate::import::Trees {
         base_folder: pattern(base),
         default_folder: pattern(default),

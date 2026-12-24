@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use apertrust_base::testing::{mode, set_mode};
 use apertrust_export::Format;
 use apertrust_export::png;
 use apertrust_export::settings::OnConflict;
@@ -276,7 +277,7 @@ fn two_photos_differing_only_in_case_are_one_name_where_the_system_folds_case() 
         settings(&path, OnConflict::CreateUniqueFilename),
         None,
     ));
-    let expected = if cfg!(any(target_os = "macos", target_os = "windows")) {
+    let expected = if apertrust_base::fs::CASE_INSENSITIVE {
         ["all/img.png", "all/IMG_01.png"]
     } else {
         ["all/img.png", "all/IMG.png"]
@@ -320,19 +321,21 @@ fn a_folder_that_cannot_be_made_or_written_is_told_and_not_made() {
     assert_eq!(listed(&out), ["file"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_folder_nobody_may_write_is_told() {
-    use std::os::unix::fs::PermissionsExt;
     let out = scratch("locked");
     let locked = out.join("locked");
     fs::create_dir(&locked).unwrap();
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    // The bits are what is read, so root's tests too; Windows keeps none.
+    set_mode(&locked, 0o555);
+    if mode(&locked).is_none() {
+        return;
+    }
     let path = path_in(&locked, "new/$(FILE.NAME)");
     let raws = photos(&out, &["a.ARW"]);
     let told = preview(&run(raws, settings(&path, OnConflict::Skip), None));
     let made = locked.join("new").exists();
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&locked, 0o755);
     assert_eq!(
         told.folders[0].preflight,
         Preflight::Blocked {

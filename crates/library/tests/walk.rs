@@ -22,6 +22,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use apertrust_base::settings::Platform;
+use apertrust_base::testing::{set_mode, symlink};
 use apertrust_library::ops::{self, Ended, LibraryEvent, WalkedFolder};
 use apertrust_library::walk::BATCH;
 use tempfile::TempDir;
@@ -157,24 +159,26 @@ fn a_big_tree_comes_in_batches_shallow_folders_first() {
 
 /// A link to a folder is named, as the listing names it, but never walked into, so a loop
 /// of links ends; a folder that cannot be read is recorded so, and the walk goes on.
-#[cfg(unix)]
 #[test]
 fn links_are_not_followed_and_an_unreadable_folder_is_recorded() {
-    use std::os::unix::fs::PermissionsExt as _;
+    if !apertrust_base::testing::links_allowed() {
+        return;
+    }
     let dir = TempDir::new().unwrap();
     let root = dir.path().canonicalize().unwrap();
     raws(&root.join("Real"), &["a.ARW"]);
-    std::os::unix::fs::symlink(&root, root.join("Real").join("Back to the top")).unwrap();
-    std::os::unix::fs::symlink(root.join("Real"), root.join("Also real")).unwrap();
+    symlink(&root, root.join("Real").join("Back to the top")).unwrap();
+    symlink(root.join("Real"), root.join("Also real")).unwrap();
     raws(&root.join("Locked"), &["b.ARW"]);
     raws(&root.join("Open"), &["c.ARW"]);
     let locked = root.join("Locked");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
-    // As root the folder can still be read: then there is nothing to test of it.
+    set_mode(&locked, 0o000);
+    // As root the folder can still be read, as on Windows, which keeps no permission bits:
+    // then there is nothing to test of it.
     let readable = fs::read_dir(&locked).is_ok();
 
     let (batches, ended) = walk(&root, &|| false);
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&locked, 0o755);
 
     assert_eq!(ended, Ended::Listed);
     let walked = folders(&batches);
@@ -228,8 +232,8 @@ fn a_cancelled_walk_sends_nothing_more_and_a_relative_root_none() {
 }
 
 /// Finder's hidden flag hides a folder from the walk and from the listing alike, and a Mac
-/// package is no folder to either: one rule for which folders exist.
-#[cfg(target_os = "macos")]
+/// package is no folder to either: one rule for which folders exist. Windows' hidden
+/// attribute hides as Finder's flag does, and Linux has no flag and no packages.
 #[test]
 fn a_folder_finder_hides_and_a_package_are_no_folders_to_the_walk_or_the_listing() {
     let dir = TempDir::new().unwrap();
@@ -237,22 +241,23 @@ fn a_folder_finder_hides_and_a_package_are_no_folders_to_the_walk_or_the_listing
     raws(&root.join("Shown"), &["a.ARW"]);
     raws(&root.join("Flagged"), &["b.ARW"]);
     raws(&root.join("Holiday.photoslibrary"), &["c.ARW"]);
-    let flagged = std::process::Command::new("chflags")
-        .arg("hidden")
-        .arg(root.join("Flagged"))
-        .status()
-        .unwrap();
-    assert!(flagged.success());
+    let flagged = apertrust_base::testing::hide(&root.join("Flagged")).unwrap();
+    let shown: &[&str] = match Platform::THIS {
+        Platform::Mac => &["Shown"],
+        Platform::Windows => &["Holiday.photoslibrary", "Shown"],
+        Platform::Linux | Platform::Android => &["Flagged", "Holiday.photoslibrary", "Shown"],
+    };
+    assert_eq!(flagged, !shown.contains(&"Flagged"));
 
     let (batches, ended) = walk(&root, &|| false);
     assert_eq!(ended, Ended::Listed);
     let walked = folders(&batches);
-    assert_eq!(find(&walked, &root).subfolders, ["Shown"]);
-    assert_eq!(walked.len(), 2, "{walked:?}");
+    assert_eq!(find(&walked, &root).subfolders, shown);
+    assert_eq!(walked.len(), 1 + shown.len(), "{walked:?}");
 
     let options = apertrust_library::Options::default();
     let listed = apertrust_library::Listing::start(&root, options)
         .collect()
         .unwrap();
-    assert_eq!(listed.subfolders, ["Shown"]);
+    assert_eq!(listed.subfolders, shown);
 }

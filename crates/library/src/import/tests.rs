@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use apertrust_base::testing::set_mode;
 use tempfile::TempDir;
 
 use super::*;
@@ -691,23 +692,22 @@ fn a_card_s_new_photos_are_counted_against_the_trees() {
 }
 
 /// A card with a folder that cannot be read tells nothing, its count not whole.
-#[cfg(unix)]
 #[test]
 fn a_card_with_a_folder_that_cannot_be_read_tells_nothing() {
-    use std::os::unix::fs::PermissionsExt as _;
     let at = imported();
     let trees = trees(&at.destination, &at.destination);
-    fs::set_permissions(&at.card, fs::Permissions::from_mode(0o000)).unwrap();
-    // As root, nothing is refused: there is nothing to test.
+    set_mode(&at.card, 0o000);
+    // As root, nothing is refused, nor on Windows, which keeps no permission bits: there is
+    // nothing to test.
     if fs::read_dir(&at.card).is_ok() {
-        fs::set_permissions(&at.card, fs::Permissions::from_mode(0o755)).unwrap();
+        set_mode(&at.card, 0o755);
         return;
     }
     let fingerprints = Arc::new(Fingerprints::default());
     let heard = Mutex::new(Vec::new());
     let tell = |event| heard.lock().unwrap().push(event);
     let counted = count_card(&card(&at), &trees, &fingerprints, &tell, &|| false);
-    fs::set_permissions(&at.card, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&at.card, 0o755);
     assert_eq!(counted, Counted::CardUnread);
     assert!(heard.into_inner().unwrap().is_empty());
 }

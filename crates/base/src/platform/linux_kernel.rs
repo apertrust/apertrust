@@ -22,9 +22,9 @@
 use std::fs;
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
-#[cfg(any(feature = "fs", test))]
+#[cfg(any(feature = "fs", feature = "testing", test))]
 use std::io;
-#[cfg(any(feature = "process", test))]
+#[cfg(any(feature = "process", feature = "testing", test))]
 use std::path::Path;
 
 pub(crate) use super::unix::*;
@@ -90,3 +90,20 @@ pub(crate) fn file_manager(path: &Path, select: bool) -> (&'static str, Vec<std:
     };
     ("xdg-open", vec![folder.into()])
 }
+
+/// Nothing, and false: no flag hides a file, a dot name alone does.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn hide(path: &Path) -> io::Result<bool> {
+    let _ = path;
+    Ok(false)
+}
+
+/// A development build's platform folder, as `directories` names it here: lower case, a
+/// hyphen for the space.
+#[cfg(test)]
+pub(crate) const NIGHTLY_FOLDER: &str = "apertrust-nightly";
+
+/// The end of the stable build's cache folder, `$XDG_CACHE_HOME/apertrust`, by default
+/// under `~/.cache`.
+#[cfg(test)]
+pub(crate) const CACHE_ENDS: &str = "apertrust";

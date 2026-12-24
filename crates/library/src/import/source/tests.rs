@@ -18,6 +18,7 @@
 
 use std::time::{Duration, Instant};
 
+use apertrust_base::testing::set_mode;
 use tempfile::TempDir;
 
 use super::*;
@@ -88,16 +89,6 @@ fn a_card_is_a_volume_with_dcim_at_its_top() {
     let file = TempDir::new().unwrap();
     fs::write(file.path().join(DCIM), b"").unwrap();
     assert_eq!(card_at(file.path(), file.path()), None);
-}
-
-/// A folder's mount point holds it, and is on its device.
-#[cfg(unix)]
-#[test]
-fn a_folder_s_mount_point_holds_it() {
-    let dir = TempDir::new().unwrap();
-    let mount = mount_point(dir.path()).expect("a mount point");
-    assert!(dir.path().starts_with(&mount), "{mount:?}");
-    assert_eq!(mount_point(&dir.path().join("gone")), None);
 }
 
 /// Listed from the card's root, from its `DCIM` or from one folder of it, a card gives
@@ -231,21 +222,20 @@ fn a_source_missing_no_folder_or_relative_fails() {
 }
 
 /// A folder of the card that cannot be read is named and skipped; the rest is listed.
-#[cfg(unix)]
 #[test]
 fn a_folder_that_cannot_be_read_is_named_and_skipped() {
-    use std::os::unix::fs::PermissionsExt as _;
     let dir = card_tree();
     let root = dir.path();
     let locked = root.join("DCIM/101CANON");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
-    // As root, nothing is refused: there is nothing to test.
+    set_mode(&locked, 0o000);
+    // As root, nothing is refused, nor on Windows, which keeps no permission bits: there is
+    // nothing to test.
     if fs::read_dir(&locked).is_ok() {
-        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        set_mode(&locked, 0o755);
         return;
     }
     let listed = list(root, false, on_card(root), &|| false);
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&locked, 0o755);
     let listed = listed.unwrap().unwrap();
     assert_eq!(listed.files.len(), 2);
     let [unreadable] = listed.left_out.unreadable.as_slice() else {

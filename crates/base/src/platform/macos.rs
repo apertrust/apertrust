@@ -20,10 +20,10 @@
 use std::fs;
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
-#[cfg(any(feature = "fs", test))]
+#[cfg(any(feature = "fs", feature = "testing", test))]
 use std::io;
 use std::os::macos::fs::MetadataExt as _;
-#[cfg(any(feature = "process", test))]
+#[cfg(any(feature = "process", feature = "testing", test))]
 use std::path::Path;
 
 pub(crate) use super::unix::*;
@@ -122,6 +122,28 @@ pub(crate) fn file_manager(path: &Path, select: bool) -> (&'static str, Vec<std:
     args.push(path.into());
     ("open", args)
 }
+
+/// Gives `path` the flag Finder hides by, with `chflags hidden`.
+#[cfg(any(feature = "testing", test))]
+pub(crate) fn hide(path: &Path) -> io::Result<bool> {
+    let hidden = std::process::Command::new("chflags")
+        .arg("hidden")
+        .arg(path)
+        .status()?;
+    if hidden.success() {
+        Ok(true)
+    } else {
+        Err(io::Error::other(format!("chflags hidden: {hidden}")))
+    }
+}
+
+/// A development build's platform folder, as `directories` names it here.
+#[cfg(test)]
+pub(crate) const NIGHTLY_FOLDER: &str = "Apertrust Nightly";
+
+/// The end of the stable build's cache folder, where `directories` puts it.
+#[cfg(test)]
+pub(crate) const CACHE_ENDS: &str = "Library/Caches/Apertrust";
 
 #[cfg(test)]
 mod tests;

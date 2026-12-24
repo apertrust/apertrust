@@ -59,7 +59,7 @@ pub fn launchers(pid: u32, bundle: &Bundle) -> Updated {
 
 /// The helper that waits for `pid`, deletes `old` and opens `new` with `open`, or nothing
 /// where `open` is empty.
-fn launcher_with(pid: u32, old: &Path, new: &Path, open: &Path) -> Launcher {
+pub(crate) fn launcher_with(pid: u32, old: &Path, new: &Path, open: &Path) -> Launcher {
     Launcher {
         program: SHELL.into(),
         first: vec![
@@ -73,82 +73,5 @@ fn launcher_with(pid: u32, old: &Path, new: &Path, open: &Path) -> Launcher {
         ],
         answers: false,
         environment: None,
-    }
-}
-
-#[cfg(all(test, unix))]
-mod tests {
-    use std::process::Command;
-    use std::time::Duration;
-
-    use super::*;
-    use crate::restart::{self, Relaunch};
-
-    /// The helper waits for the process it names to end, then deletes the old bundle and,
-    /// the restart's, opens the new one with the app's arguments, every path passed as it
-    /// is, quotes and shell words among them; any other end's opens nothing.
-    #[test]
-    fn the_helper_waits_for_the_app_then_deletes_the_old_and_opens_the_new_for_a_restart() {
-        let bundle = Bundle::at("/Applications/Apertrust.app".into());
-        let Updated { opens, finishes } = launchers(1, &bundle);
-        assert_eq!(opens.first.last(), Some(&std::ffi::OsString::from(OPEN)));
-        assert_eq!(finishes.first.last(), Some(&std::ffi::OsString::new()));
-        for restarts in [true, false] {
-            let root = tempfile::tempdir().unwrap();
-            let old = root.path().join("$(touch pwned) 'old'.app");
-            std::fs::create_dir_all(old.join("Contents/MacOS")).unwrap();
-            let new = root.path().join("Apertrust; echo.app");
-            std::fs::create_dir_all(&new).unwrap();
-            // An `open` that writes its arguments, one a line.
-            let opened = root.path().join("opened");
-            let fake = root.path().join("open");
-            let script = format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n",
-                opened.display()
-            );
-            std::fs::write(&fake, script).unwrap();
-            {
-                use std::os::unix::fs::PermissionsExt as _;
-                std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }
-            let open = if restarts {
-                fake.as_path()
-            } else {
-                Path::new("")
-            };
-            let mut app = Command::new("/bin/sleep").arg("0.5").spawn().unwrap();
-            let relaunch = Relaunch {
-                launcher: launcher_with(app.id(), &old, &new, open),
-                arguments: vec!["-d".into(), "control".into(), "--reopen-last".into()],
-            };
-            let mut helper = restart::command(&relaunch)
-                .current_dir(root.path())
-                .spawn()
-                .unwrap();
-            std::thread::sleep(Duration::from_millis(200));
-            assert!(
-                old.exists(),
-                "{restarts}: the old bundle stays while the app runs"
-            );
-            assert!(
-                !opened.exists(),
-                "{restarts}: nothing opened while the app runs"
-            );
-            app.wait().unwrap();
-            assert!(helper.wait().unwrap().success(), "{restarts}");
-            assert!(!old.exists(), "{restarts}: the old bundle deleted");
-            assert!(new.exists(), "{restarts}: the new bundle kept");
-            if restarts {
-                let said = std::fs::read_to_string(&opened).unwrap();
-                let expected = format!(
-                    "-n\n-a\n{}\n--args\n-d\ncontrol\n--reopen-last\n",
-                    new.display()
-                );
-                assert_eq!(said, expected);
-            } else {
-                assert!(!opened.exists(), "nothing opened");
-            }
-            assert!(!root.path().join("pwned").exists(), "no path read as shell");
-        }
     }
 }

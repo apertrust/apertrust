@@ -342,12 +342,10 @@ fn a_sidecar_names_its_photo_as_the_listing_matches_them() {
 }
 
 /// A name that is not UTF-8 belongs to no photo, as the listing lists no such name.
-#[cfg(unix)]
 #[test]
 fn a_sidecar_whose_name_is_not_text_names_no_photo() {
-    use std::os::unix::ffi::OsStrExt;
-    let name = std::ffi::OsStr::from_bytes(b"/photos/IMG_\xff.ARW.apxmp");
-    assert_eq!(photo_for(Path::new(name)), None);
+    let name = apertrust_base::testing::not_text("/photos/IMG_", ".ARW.apxmp");
+    assert_eq!(photo_for(Path::new(&name)), None);
 }
 
 // -- Version 2 ----------------------------------------------------------------------------

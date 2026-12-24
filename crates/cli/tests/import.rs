@@ -23,6 +23,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use apertrust_base::testing::{FOLDERS_FOLLOW_HOME, set_mode};
+
 /// A folder of a test's own, removed when the test ends: `card/DCIM/100CANON` with three
 /// raws, `home/Pictures`, and `user`, the user data folder.
 struct Folder(PathBuf);
@@ -146,9 +148,13 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 /// The defaults: a card's new photos copied straight into `$(FOLDER.PICTURES)/Apertrust`,
 /// no folder being open, one already there from an earlier import left out and said so,
 /// the source unchanged.
-#[cfg(unix)]
 #[test]
 fn a_card_s_new_photos_are_copied_and_those_imported_before_left_out() {
+    // Windows' Pictures folder is the person's own, which no variable moves: the defaults
+    // would import into it.
+    if !FOLDERS_FOLLOW_HOME {
+        return;
+    }
     let folder = Folder::new("defaults");
     let earlier = folder.apertrust().join("20261101_Studio");
     std::fs::create_dir_all(&earlier).unwrap();
@@ -238,13 +244,13 @@ fn a_dry_run_prints_the_paths_and_writes_nothing() {
     assert_eq!(status, Some(0), "{stderr}");
     let lines: Vec<&str> = stdout.lines().collect();
     // Under the home folder, shown with ~, where the home folder is the test's own.
-    #[cfg(unix)]
-    let to = |name: &str| format!("{name} → ~/Pictures/Apertrust/Wedding/{name}");
-    #[cfg(unix)]
-    assert_eq!(
-        lines[..3],
-        [to("IMG_0001.CR3"), to("IMG_0002.CR3"), to("IMG_0003.CR3")]
-    );
+    if FOLDERS_FOLLOW_HOME {
+        let to = |name: &str| format!("{name} → ~/Pictures/Apertrust/Wedding/{name}");
+        assert_eq!(
+            lines[..3],
+            [to("IMG_0001.CR3"), to("IMG_0002.CR3"), to("IMG_0003.CR3")]
+        );
+    }
     assert!(lines[3].starts_with("new folder: "), "{stdout}");
     assert!(
         lines[3]
@@ -315,17 +321,19 @@ fn a_usage_error_exits_with_2() {
 }
 
 /// A photo that cannot be read gives status 1, named on stderr, and the others are copied.
-#[cfg(unix)]
 #[test]
 fn a_photo_that_fails_gives_1_and_the_others_are_copied() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("fails");
     let locked = folder.card().join("IMG_0002.CR3");
     let conf = folder.going_to(&folder.apertrust());
-    // Its size and name must be read, its bytes not.
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o200)).unwrap();
+    // Its size and name must be read, its bytes not; where they can be read anyway, as root
+    // reads them and Windows keeps no permission bits, no photo fails.
+    if !set_mode(&locked, 0o200) {
+        set_mode(&locked, 0o644);
+        return;
+    }
     let (stdout, stderr, status) = folder.import(&conf, &["--subfolder", ""]);
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    set_mode(&locked, 0o644);
     assert_eq!(status, Some(1), "{stdout}");
     assert!(stderr.contains("IMG_0002.CR3: not imported"), "{stderr}");
     let landed: Vec<PathBuf> = files(&folder.apertrust()).into_keys().collect();

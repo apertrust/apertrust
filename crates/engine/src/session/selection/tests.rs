@@ -815,15 +815,13 @@ fn a_photo_whose_open_failed_leaves_the_collection() {
 
 /// A photo whose name is not UTF-8 is never one a listing brings: it is not held, and
 /// another photo's row is never read for it.
-#[cfg(unix)]
 #[test]
 fn a_name_not_in_utf_8_is_not_held() {
-    use std::os::unix::ffi::OsStrExt;
     let mut state = State::default();
     state.folder_opened(1, &folder());
     let lossy = format!("A{}.ARW", char::REPLACEMENT_CHARACTER);
     state.listing(&listed(1, &[(lossy.as_str(), EditState::None)], false));
-    let raw = folder().join(std::ffi::OsStr::from_bytes(b"A\xff.ARW"));
+    let raw = folder().join(apertrust_base::testing::not_text("A", ".ARW"));
     state.opening(&raw, None);
     assert!(!run(&mut state, SelectionCommand::All, Some(&raw)));
     assert_eq!(state.fact(Some(&raw), 0).expect("told").photos.len(), 2);

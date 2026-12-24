@@ -588,7 +588,6 @@ fn a_cancel_after_a_failure_leaves_nothing_to_try_again() {
 
 /// A name taken whose `_01` name's sidecar is longer than the system allows fails that
 /// photo alone, as the destination's, never trying every `_01` name in turn.
-#[cfg(unix)]
 #[test]
 fn a_name_the_system_cannot_look_up_fails_its_photo_alone() {
     let setup = Setup::new();

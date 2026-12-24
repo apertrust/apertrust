@@ -29,6 +29,9 @@ wgpu.workspace = true
 apertrust-base = { workspace = true, features = ["build"] }
 
 [dev-dependencies]
+# Its `testing`: permission bits set the same way on every platform, and a home of the
+# test's own.
+apertrust-base = { workspace = true, features = ["testing"] }
 # Its `testing::Sample` tool, for the flags' tests.
 apertrust-tools = { workspace = true, features = ["testing"] }
 # Its `testing::mount`, a folder taken for a volume's mount point, for a camera card's tests.

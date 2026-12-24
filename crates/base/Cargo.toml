@@ -51,8 +51,10 @@ process = []
 # version compared with the running one and this install's package picked, for the app.
 update = ["download", "dep:minisign-verify"]
 # `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device:
-# the engine's and the design system's, for their tests and their clients' alone, never a
-# shipped build.
+# the engine's and the design system's; and the file system's cases a test makes the same
+# way on every platform, permission bits, a link, a name that is not text, a hidden file
+# and a home of its own (decision 164); for the tests of every crate and their clients'
+# alone, never a shipped build.
 testing = []
 
 [dependencies]

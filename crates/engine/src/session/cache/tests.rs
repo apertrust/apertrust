@@ -569,20 +569,19 @@ fn a_clear_cannot_publish_before_an_older_snapshot_still_being_sent() {
 }
 
 /// A walk that fails names each `Sizes` its pass answers.
-#[cfg(unix)]
 #[test]
 fn a_failed_walk_names_each_command_it_answers() {
     use apertrust_base::cache::PIPELINES;
-    use std::os::unix::fs::PermissionsExt;
     let session = Session::new("sizes-failed", 10, Limit::Bytes(20 * ENTRY));
     session
         .cache
         .write(PIPELINES, b"gpu", b"v", &[0; 10])
         .unwrap();
     let pipelines = session.cache.kind_folder(PIPELINES);
-    let mode = |mode| fs::set_permissions(&pipelines, fs::Permissions::from_mode(mode)).unwrap();
+    let mode = |mode| apertrust_base::testing::set_mode(&pipelines, mode);
     mode(0o000);
-    // Where the process reads it anyway, as root can, there is nothing to test.
+    // Where the process reads it anyway, as root can and as on Windows, which keeps no
+    // permission bits, there is nothing to test.
     if fs::read_dir(&pipelines).is_ok() {
         mode(0o755);
         return;
@@ -608,10 +607,8 @@ fn a_failed_walk_names_each_command_it_answers() {
 
 /// A Clear that cannot remove some entries fails, `cache-remove`, removes the rest, and
 /// still tells the sizes, with what stayed.
-#[cfg(unix)]
 #[test]
 fn a_clear_that_cannot_remove_some_fails_and_still_tells_the_sizes() {
-    use std::os::unix::fs::PermissionsExt;
     let session = Session::start("clear-failed", 10, Limit::Bytes(20 * ENTRY));
     session.settle();
     let thumbnails_folder = session.cache.kind_folder(THUMBNAILS);
@@ -628,7 +625,7 @@ fn a_clear_that_cannot_remove_some_fails_and_still_tells_the_sizes() {
         })
         .find(|&(_, kept)| kept > 0)
         .expect("a subfolder with entries");
-    let mode = |mode| fs::set_permissions(&subfolder, fs::Permissions::from_mode(mode)).unwrap();
+    let mode = |mode| apertrust_base::testing::set_mode(&subfolder, mode);
     mode(0o555);
     let probe = subfolder.join("probe");
     if fs::write(&probe, b"").is_ok() {

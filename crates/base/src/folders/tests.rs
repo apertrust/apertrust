@@ -108,11 +108,7 @@ fn a_development_build_has_a_platform_folder_of_its_own() {
         return; // a system with no home folder
     };
     assert_ne!(dev, stable);
-    let wanted = if cfg!(any(target_os = "macos", target_os = "windows")) {
-        "Apertrust Nightly"
-    } else {
-        "apertrust-nightly"
-    };
+    let wanted = crate::platform::NIGHTLY_FOLDER;
     let named = |path: &Path, name| path.components().any(|part| part.as_os_str() == name);
     assert!(named(&dev, wanted), "{}", dev.display());
     // Its cache folder is its own too, each where the platform keeps caches.
@@ -123,14 +119,7 @@ fn a_development_build_has_a_platform_folder_of_its_own() {
     let (Some(stable), Some(dev)) = (cache(false), cache(true)) else {
         return;
     };
-    let ends = if cfg!(target_os = "macos") {
-        "Library/Caches/Apertrust"
-    } else if cfg!(target_os = "windows") {
-        r"Apertrust\cache"
-    } else {
-        // `$XDG_CACHE_HOME/apertrust`, by default under `~/.cache`.
-        "apertrust"
-    };
+    let ends = crate::platform::CACHE_ENDS;
     assert!(stable.ends_with(ends), "{}", stable.display());
     assert!(named(&dev, wanted) && dev != stable, "{}", dev.display());
 }
@@ -343,16 +332,15 @@ fn a_folder_given_that_cannot_be_used_stops_the_start_and_never_falls_back() {
     assert_eq!(chosen.user_data(), under);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_folder_given_that_cannot_be_written_stops_the_start() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("unwritable");
     let locked = folder.join("locked");
     std::fs::create_dir_all(&locked).expect("created");
-    let mode = |mode| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(mode));
-    mode(0o555).expect("read-only");
-    // As root, which writes anywhere, there is nothing to refuse.
+    let mode = |mode| crate::testing::set_mode(&locked, mode);
+    mode(0o555);
+    // As root, which writes anywhere, and on Windows, which keeps no permission bits, there
+    // is nothing to refuse.
     if writable(&locked).is_err() {
         let platform = folder.join("platform");
         let chosen = choose(
@@ -372,7 +360,7 @@ fn a_folder_given_that_cannot_be_written_stops_the_start() {
         assert!(error.to_string().starts_with(&named), "{error}");
         assert!(!platform.exists(), "fell back to the platform's");
     }
-    mode(0o755).expect("writable again, to be removed");
+    mode(0o755);
 }
 
 /// A program that only reads, the CLI, creates nothing and probes nothing: a folder
@@ -435,10 +423,8 @@ fn a_program_that_reads_creates_no_folder() {
 
 /// A read-only folder, which a program that writes refuses, is read; one that cannot
 /// be read is refused, naming it.
-#[cfg(unix)]
 #[test]
 fn a_read_only_folder_is_read_and_an_unreadable_one_refused() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = Folder::new("read-only");
     let locked = folder.join("locked");
     std::fs::create_dir_all(&locked).expect("created");
@@ -448,13 +434,14 @@ fn a_read_only_folder_is_read_and_an_unreadable_one_refused() {
 ",
     )
     .expect("written");
-    let mode = |mode| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(mode));
-    mode(0o555).expect("read-only");
+    let mode = |mode| crate::testing::set_mode(&locked, mode);
+    mode(0o555);
     let chosen = found(read(given(FLAGS[0], &locked), None, None, None, unasked));
     assert_eq!(chosen.user_data(), locked);
     assert_eq!(chosen.settings(), locked.join("settings.toml"));
-    // As root, which reads anywhere, there is nothing to refuse.
-    mode(0o000).expect("unreadable");
+    // As root, which reads anywhere, and on Windows, which keeps no permission bits, there
+    // is nothing to refuse.
+    mode(0o000);
     if std::fs::read_dir(&locked).is_err() {
         let refused = read(given(FLAGS[0], &locked), None, None, None, unasked);
         let Err(error @ Error::Read { .. }) = refused else {
@@ -466,7 +453,7 @@ fn a_read_only_folder_is_read_and_an_unreadable_one_refused() {
         );
         assert!(error.to_string().starts_with(&named), "{error}");
     }
-    mode(0o755).expect("writable again, to be removed");
+    mode(0o755);
     let names: Vec<_> = std::fs::read_dir(&locked)
         .expect("there")
         .flatten()

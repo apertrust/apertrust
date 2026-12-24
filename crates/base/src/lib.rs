@@ -94,7 +94,7 @@ mod platform;
 #[cfg(any(feature = "process", test))]
 pub mod process;
 pub mod settings;
-#[cfg(feature = "testing")]
+#[cfg(any(feature = "testing", test))]
 pub mod testing;
 #[cfg(any(feature = "update", test))]
 pub mod update;

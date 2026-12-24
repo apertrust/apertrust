@@ -94,7 +94,7 @@ fn open_with_s_files_open_as_a_drop_and_wait_for_a_modal_dialog() {
     harness.state_mut().opened.look_given(vec![given], &ctx);
     harness.state_mut().opened.wait();
     harness.run();
-    let resolved = if cfg!(windows) {
+    let resolved = if apertrust_base::fs::CANONICAL_IS_VERBATIM {
         folder.0.clone()
     } else {
         std::fs::canonicalize(&folder.0).expect("there")

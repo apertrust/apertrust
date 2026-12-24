@@ -20,6 +20,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
+use apertrust_base::testing::set_mode;
 use apertrust_library::{Error, Event, Listing, Options};
 use tempfile::TempDir;
 
@@ -384,21 +385,19 @@ fn a_file_in_place_of_a_folder_is_an_error() {
     assert!(matches!(error, Error::List { .. }), "{error}");
 }
 
-#[cfg(unix)]
 #[test]
 fn an_unreadable_folder_is_an_error() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = TempDir::new().unwrap();
     let locked = dir.path().join("locked");
     fs::create_dir(&locked).unwrap();
     file(&locked, "a.RAF", 1);
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
-    // A superuser reads it anyway, and then there is nothing to test.
+    set_mode(&locked, 0o000);
+    // A superuser reads it anyway, as Windows, which keeps no permission bits, does, and
+    // then there is nothing to test.
     let readable = fs::read_dir(&locked).is_ok();
 
     let result = Listing::start(&locked, Options::default()).collect();
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    set_mode(&locked, 0o755);
 
     if !readable {
         let error = result.unwrap_err();
@@ -465,16 +464,16 @@ fn an_upper_case_sidecar_suffix_is_another_file() {
     assert_eq!(folder.summary.other, 1);
 }
 
-#[cfg(unix)]
 mod links {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-    use std::os::unix::fs::symlink;
+    use apertrust_base::testing::{links_allowed, not_text, symlink};
 
     use super::*;
 
     #[test]
     fn a_link_to_a_raw_is_listed_with_the_raws_size() {
+        if !links_allowed() {
+            return;
+        }
         let dir = TempDir::new().unwrap();
         let elsewhere = TempDir::new().unwrap();
         file(elsewhere.path(), "real.RAF", 42);
@@ -493,6 +492,9 @@ mod links {
 
     #[test]
     fn a_link_to_a_folder_counts_as_a_folder() {
+        if !links_allowed() {
+            return;
+        }
         let dir = TempDir::new().unwrap();
         let elsewhere = TempDir::new().unwrap();
         file(elsewhere.path(), "inner.RAF", 1);
@@ -508,6 +510,9 @@ mod links {
 
     #[test]
     fn a_broken_link_is_unreadable_and_not_listed() {
+        if !links_allowed() {
+            return;
+        }
         let dir = TempDir::new().unwrap();
         let missing = dir.path().join("missing");
         symlink(&missing, dir.path().join("broken.RAF")).unwrap();
@@ -526,7 +531,7 @@ mod links {
     fn a_name_that_is_not_text_is_counted_apart_and_not_listed() {
         let dir = TempDir::new().unwrap();
         file(dir.path(), "ok.RAF", 1);
-        let bad = dir.path().join(OsStr::from_bytes(b"bad\xff.RAF"));
+        let bad = dir.path().join(not_text("bad", ".RAF"));
         // Some file systems, macOS's among them, refuse such a name.
         if fs::write(&bad, [0u8]).is_err() {
             return;

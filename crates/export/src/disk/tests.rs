@@ -15,6 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use apertrust_base::testing::{mode, set_mode, symlink};
+
 use super::*;
 
 #[test]
@@ -329,21 +331,23 @@ fn a_folder_is_ready_or_made_or_blocked() {
     assert!(names(folder.path()) == ["file"], "nothing was made");
 }
 
-#[cfg(unix)]
 #[test]
 fn a_folder_nobody_may_write_is_blocked_and_one_below_it_too() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = tempfile::tempdir().expect("a folder");
     let locked = folder.path().join("locked");
     fs::create_dir(&locked).expect("a folder");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("locked");
+    // The bits are what is read, so root's tests too; Windows keeps none.
+    set_mode(&locked, 0o555);
+    if mode(&locked).is_none() {
+        return;
+    }
     let blocked = Preflight::Blocked {
         at: locked.clone(),
         why: Blocked::ReadOnly,
     };
     assert_eq!(preflight(&locked), blocked);
     assert_eq!(preflight(&locked.join("new/deeper")), blocked);
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("unlocked");
+    set_mode(&locked, 0o755);
     assert_eq!(preflight(&locked), Preflight::Ready);
 }
 
@@ -359,14 +363,16 @@ fn a_relative_folder_is_made_in_the_current_folder_if_that_is_there() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn a_relative_folder_in_a_current_folder_nobody_may_write_is_blocked() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = tempfile::tempdir().expect("a folder");
     let locked = folder.path().join("locked");
     fs::create_dir(&locked).expect("a folder");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("locked");
+    // The bits are what is read, so root's tests too; Windows keeps none.
+    set_mode(&locked, 0o555);
+    if mode(&locked).is_none() {
+        return;
+    }
     assert_eq!(
         preflight_from(Path::new("zz-no-such-folder"), &locked),
         Preflight::Blocked {
@@ -374,15 +380,17 @@ fn a_relative_folder_in_a_current_folder_nobody_may_write_is_blocked() {
             why: Blocked::ReadOnly
         }
     );
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("unlocked");
+    set_mode(&locked, 0o755);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_link_that_leads_nowhere_is_blocked_on_the_way_and_as_the_folder() {
+    if !apertrust_base::testing::links_allowed() {
+        return;
+    }
     let folder = tempfile::tempdir().expect("a folder");
     let link = folder.path().join("link");
-    std::os::unix::fs::symlink(folder.path().join("nowhere"), &link).expect("a link");
+    symlink(folder.path().join("nowhere"), &link).expect("a link");
     let blocked = Preflight::Blocked {
         at: link.clone(),
         why: Blocked::NotAFolder,
@@ -393,7 +401,7 @@ fn a_link_that_leads_nowhere_is_blocked_on_the_way_and_as_the_folder() {
     let real = folder.path().join("real");
     fs::create_dir(&real).expect("a folder");
     let good = folder.path().join("good");
-    std::os::unix::fs::symlink(&real, &good).expect("a link");
+    symlink(&real, &good).expect("a link");
     assert_eq!(preflight(&good), Preflight::Ready);
     assert_eq!(
         preflight(&good.join("new")),
@@ -426,7 +434,7 @@ fn names_differing_in_case_are_one_file_where_the_system_folds_them() {
     platform.insert(&upper);
     assert_eq!(
         platform.contains(&lower),
-        cfg!(any(target_os = "macos", target_os = "windows"))
+        apertrust_base::fs::CASE_INSENSITIVE
     );
 }
 

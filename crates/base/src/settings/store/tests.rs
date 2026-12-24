@@ -163,7 +163,7 @@ fn changing_one_nested_entry_does_not_restore_another_removed_table() {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Theme {
+pub(crate) enum Theme {
     Dark,
     Light,
     HighContrast,
@@ -231,10 +231,10 @@ const WHOLE_ABOVE_0: Kind = number(None, None, Some(0.0), Some(0));
 
 // A registry of every kind, as the app's is: generated code holds such statics.
 use DefaultValue::{Computed, Value as Is};
-static THEME: Setting<Theme> = setting("theme", Kind::Choice("Theme"), Is(Theme::Dark));
+pub(crate) static THEME: Setting<Theme> = setting("theme", Kind::Choice("Theme"), Is(Theme::Dark));
 /// Computed, as the language is.
 static NAME: Setting<&'static str> = setting("name", Kind::Text, Computed(|| "system"));
-static SCALE: Setting<f32> = setting(
+pub(crate) static SCALE: Setting<f32> = setting(
     "scale",
     number(Some(0.5), Some(3.0), None, Some(2)),
     Is(1.0),
@@ -312,7 +312,7 @@ static ALL: &[&dyn Declared] = &[
 ];
 
 /// A folder of a test's own, empty, removed when the test ends: never the user's.
-struct Folder(PathBuf);
+pub(crate) struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Folder {
@@ -326,13 +326,13 @@ impl Folder {
     }
 
     /// A folder whose settings file holds `contents`.
-    fn holding(name: &str, contents: impl AsRef<[u8]>) -> Folder {
+    pub(crate) fn holding(name: &str, contents: impl AsRef<[u8]>) -> Folder {
         let folder = Folder::new(name);
         std::fs::write(folder.settings(), contents).expect("written");
         folder
     }
 
-    fn settings(&self) -> PathBuf {
+    pub(crate) fn settings(&self) -> PathBuf {
         self.0.join("settings.toml")
     }
 
@@ -340,12 +340,12 @@ impl Folder {
         Box::new(FileStorage::new(self.settings()))
     }
 
-    fn open(&self) -> Store {
+    pub(crate) fn open(&self) -> Store {
         Store::open(self.storage(), ALL)
     }
 
     /// The names of the files in it, sorted.
-    fn files(&self) -> Vec<String> {
+    pub(crate) fn files(&self) -> Vec<String> {
         let names = std::fs::read_dir(&self.0).expect("the folder").map(|e| {
             let name = e.expect("an entry").file_name();
             name.to_string_lossy().into_owned()
@@ -355,7 +355,7 @@ impl Folder {
         names
     }
 
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         std::fs::read_to_string(self.settings()).expect("the settings file")
     }
 
@@ -436,7 +436,7 @@ fn names(store: &Store) -> Vec<&str> {
 }
 
 /// Every setting off its default.
-fn everything(store: &mut Store) {
+pub(crate) fn everything(store: &mut Store) {
     store.set(&THEME, Theme::HighContrast);
     store.set(&NAME, "mine".to_owned());
     store.set(&SCALE, 1.3);
@@ -843,69 +843,6 @@ fn a_file_damaged_mid_session_keeps_this_session_s_earlier_writes() {
     assert_eq!(table["theme"].as_str(), Some("light"));
     assert_eq!(table["scale"].as_float(), Some(1.5));
     assert_eq!(table["edit"]["tab"].as_str(), Some("optics"));
-}
-
-#[cfg(unix)]
-fn set_mode(folder: &Folder, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    let permissions = std::fs::Permissions::from_mode(mode);
-    std::fs::set_permissions(folder.settings(), permissions).expect("its mode");
-}
-
-#[cfg(unix)]
-#[test]
-fn a_file_only_its_owner_may_read_stays_so() {
-    use std::os::unix::fs::PermissionsExt;
-    let folder = Folder::holding("private", "version = 1\n");
-    set_mode(&folder, 0o600);
-    let mut store = folder.open();
-    store.set(&THEME, Theme::Light);
-    store.flush();
-    let mode = std::fs::metadata(folder.settings())
-        .expect("there")
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
-    assert_eq!(folder.open().get(&THEME), Theme::Light);
-}
-
-#[cfg(unix)]
-#[test]
-fn a_read_only_file_is_read_and_never_overwritten() {
-    let text = "version = 1\ntheme = \"light\"\n";
-    let folder = Folder::holding("read-only", text);
-    set_mode(&folder, 0o444);
-    let mut store = folder.open();
-    assert_eq!(store.get(&THEME), Theme::Light);
-    assert_eq!(store.warnings(), ["read-only: read, never overwritten"]);
-    assert!(store.writer.is_none());
-    everything(&mut store);
-    store.flush();
-    assert_eq!(
-        (folder.text().as_str(), folder.files()),
-        (text, vec!["settings.toml".to_owned()])
-    );
-    // Nor one made read-only since it was read.
-    let folder = Folder::holding("read-only-since", text);
-    let mut store = folder.open();
-    set_mode(&folder, 0o444);
-    store.set(&SCALE, 2.0);
-    store.flush();
-    assert_eq!(folder.text(), text);
-    // A damaged one is neither set aside nor written.
-    let folder = Folder::holding("read-only-damaged", "[window\n");
-    set_mode(&folder, 0o444);
-    let mut store = folder.open();
-    assert_eq!(store.warnings().len(), 1);
-    assert!(
-        store.warnings()[0].contains("read-only"),
-        "{:?}",
-        store.warnings()
-    );
-    store.set(&SCALE, 2.0);
-    store.flush();
-    assert_eq!(folder.files(), ["settings.toml"]);
-    assert_eq!(folder.text(), "[window\n");
 }
 
 /// The CLI's store (decision 43): read by the file's rules, never written, whatever is
@@ -1487,22 +1424,6 @@ fn a_store_says_why_its_changes_are_not_saved() {
     assert_eq!(unreadable.open().unsaved(), Some(Unsaved::Unwritable));
 }
 
-#[cfg(unix)]
-#[test]
-fn a_read_only_file_is_unsaved_as_unwritable_also_when_made_so_since_it_was_read() {
-    let folder = Folder::holding("read-only-unsaved", "version = 1\n");
-    set_mode(&folder, 0o444);
-    assert_eq!(folder.open().unsaved(), Some(Unsaved::Unwritable));
-
-    let folder = Folder::holding("read-only-since-unsaved", "version = 1\n");
-    let mut store = folder.open();
-    assert_eq!(store.unsaved(), None);
-    set_mode(&folder, 0o444);
-    store.set(&SCALE, 2.0);
-    store.save();
-    assert_eq!(store.unsaved(), Some(Unsaved::Unwritable));
-}
-
 #[test]
 fn a_file_made_newer_since_it_was_read_is_unsaved_as_newer() {
     let folder = Folder::holding("newer-since-unsaved", "version = 1\n");
@@ -1695,14 +1616,16 @@ fn a_group_s_settings_survive_being_joined_unchanged() {
     assert_eq!(table["scale"].as_integer(), Some(1));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_settings_file_that_is_a_link_stays_one() {
+    if !crate::testing::links_allowed() {
+        return;
+    }
     let folder = Folder::new("link");
     let dotfiles = folder.0.join("dotfiles");
     std::fs::create_dir_all(&dotfiles).expect("a folder");
     std::fs::write(dotfiles.join("apertrust.toml"), "version = 1\n").expect("written");
-    std::os::unix::fs::symlink("dotfiles/apertrust.toml", folder.settings()).expect("linked");
+    crate::testing::symlink("dotfiles/apertrust.toml", folder.settings()).expect("linked");
     let mut store = folder.open();
     store.set(&THEME, Theme::Light);
     store.flush();

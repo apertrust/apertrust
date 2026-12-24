@@ -739,13 +739,11 @@ fn a_command_and_a_chunk_in_one_batch_apply_in_the_order_sent() {
 }
 
 /// A photo's change whose writes fail, at its close too, leaves it read as its sidecar
-/// holds it: `Unedited` selects it, as nothing was saved. On Unix, by a folder no write
-/// lands in, unless the tests run with the rights to write there anyway.
-#[cfg(unix)]
+/// holds it: `Unedited` selects it, as nothing was saved. By a folder no write lands in,
+/// unless the tests run with the rights to write there anyway, or on Windows, which keeps
+/// no permission bits.
 #[test]
 fn a_photo_whose_write_failed_reads_as_listed() {
-    use std::os::unix::fs::PermissionsExt;
-
     let gpu = gpu();
     let folder = three_photos("selection-unwritten");
     let (session, wakes) = start_with(&gpu, &[&Sample], synthetic);
@@ -759,13 +757,13 @@ fn a_photo_whose_write_failed_reads_as_listed() {
     let a = folder.join("A.ARW");
     open_live(&session, &wakes, &a);
     // No write lands in the folder.
-    let mode = |mode| std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode));
-    mode(0o555).unwrap();
+    let mode = |mode| apertrust_base::testing::set_mode(&folder, mode);
+    mode(0o555);
     let probe = folder.join("probe");
     if std::fs::write(&probe, b"").is_ok() {
         // Run with the rights to write anywhere: no write fails here.
         let _ = std::fs::remove_file(&probe);
-        mode(0o755).unwrap();
+        mode(0o755);
         drop(session);
         remove(&a);
         return;
@@ -777,7 +775,7 @@ fn a_photo_whose_write_failed_reads_as_listed() {
     let every = ["A.ARW", "B.ARW", "C.ARW"];
     told_next(&session, &wakes, &folder, &every, None, unedited);
     drop(session);
-    mode(0o755).unwrap();
+    mode(0o755);
     assert!(!sidecar::path_for(&a).exists());
     remove(&a);
 }
