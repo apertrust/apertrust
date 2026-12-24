@@ -60,7 +60,7 @@ cargo run --release -p apertrust-golden -- pipeline        # Phase 1's exit test
 cargo test --workspace
 ```
 
-`gradient --synthetic` needs no raws. `APERTRUST_TEST_IMAGES` names darktable's integration-test images, and `pipeline` also needs the raw.pixls.us corpus. [standards/testing.md](../standards/testing.md) has the rest.
+`gradient --synthetic` needs no raws. `APERTRUST_TEST_IMAGES` names darktable's integration-test images. `pipeline` needs the raw.pixls.us corpus, and a case may name one of its raws, `Make/Model/file`. [standards/testing.md](../standards/testing.md) has the rest.
 
 ## Details
 

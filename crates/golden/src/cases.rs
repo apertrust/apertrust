@@ -39,7 +39,8 @@ pub struct Case {
     pub name: &'static str,
     /// The module under test, as darktable names its operation.
     pub operation: &'static str,
-    /// Raw file name in the darktable integration-test images.
+    /// The raw: a file name in the darktable integration-test images, or, to compare a
+    /// camera they lack, its path in the raw.pixls.us corpus, `Make/Model/file`.
     pub image: &'static str,
     /// The darktable sidecar with the module's history entry.
     pub xmp: &'static str,
