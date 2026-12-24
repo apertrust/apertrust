@@ -201,6 +201,14 @@ pub fn sha256(bytes: &[u8]) -> String {
 #[cfg(test)]
 pub(crate) use fixtures::{Volume, before_1970, folder, preserved};
 
+/// Held by each test that holds the system's list of the volumes' read
+/// ([`crate::listing::stall::hold`]) while it counts the reads running, and by every read
+/// of the list that is not such a test's ([`crate::volumes::mounts`],
+/// [`crate::volumes::free_space`]) while it runs, so no other test's read is among the
+/// ones the holder counts, nor stuck behind its hold.
+#[cfg(test)]
+pub(crate) static LIST_HELD: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// The fixtures two modules' tests share: the operations' and the thumbnails', Import's and
 /// its check's, the operations' and the sidecar's.
 #[cfg(test)]
