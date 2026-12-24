@@ -54,9 +54,10 @@ pub struct Case {
     /// context's.
     pub conf: &'static [&'static str],
     pub tolerance: Tolerance,
-    /// The darktable-cli its references render with: the reference release's, or for an
+    /// The darktable-cli its references render with: the reference release's; for an
     /// operation ported from a commit of darktable's master, that commit's nightly build
-    /// (decision 27), checked against its version and hashed into the case's cache key.
+    /// (decision 27); for Lens correction, the next release's package (decision 166).
+    /// Each is checked against its version, which is hashed into the case's cache key.
     pub reference: Reference,
 }
 

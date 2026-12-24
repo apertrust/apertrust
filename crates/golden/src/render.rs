@@ -132,7 +132,8 @@ pub fn images_dir() -> Result<PathBuf> {
 
 /// The key of a case's renders of `raw` from its two sidecars: the version of the
 /// darktable its reference names, the render options, the sidecars, the raw and the
-/// case's settings, so a case on master never shares the release's renders.
+/// case's settings, so a case on master or the next release never shares the release's
+/// renders.
 fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
     let mut hasher = DefaultHasher::new();
     (
@@ -153,7 +154,8 @@ fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
 /// Renders the case's input and expected output, with its darktable settings, or returns
 /// them from the cache when the darktable version, sidecars, raw and settings are
 /// unchanged. `darktable` is the reference release's; a case on master renders with the
-/// master build `DARKTABLE_MASTER_CLI` names (decision 27). The input is what
+/// master build `DARKTABLE_MASTER_CLI` names (decision 27), and a case on the next release
+/// with its package, which `DARKTABLE_NEXT_CLI` names (decision 166). The input is what
 /// darktable's module reads (decision 168): its render with the module off, and where the
 /// module's geometry reads only a region of it, that region rendered alone in its place
 /// ([`module_input`]), cached as a render of its own.
@@ -224,7 +226,7 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
 fn case_darktable(darktable: &DarktableCli, case: &Case) -> Result<DarktableCli> {
     let darktable = match case.reference {
         Reference::Release => darktable.clone(),
-        Reference::Master => DarktableCli::locate_master()?,
+        Reference::Master | Reference::Next => DarktableCli::locate_for(case.reference)?,
     };
     darktable.ensure_version()?;
     Ok(darktable)
@@ -305,17 +307,21 @@ pub(crate) fn publish(source: &Path, target: &Path) -> std::io::Result<()> {
 mod work_tests {
     use super::*;
 
-    /// A case's renders on master never share the release's: its reference's version is
-    /// in its key, and the release's keys are what they were before master's came.
+    /// A case's renders on master or the next release never share the release's or each
+    /// other's: its reference's version is in its key, and the release's keys are what they
+    /// were before the others came.
     #[test]
-    fn a_case_s_key_differs_between_the_two_references() {
+    fn a_case_s_key_differs_between_the_references() {
         let release = *crate::cases::find("exposure").unwrap();
-        let master = Case {
-            reference: Reference::Master,
+        let on = |reference| Case {
+            reference,
             ..release
         };
         let key = |case: &Case| case_key(case, "on", "off", b"raw");
+        let (master, next) = (on(Reference::Master), on(Reference::Next));
         assert_ne!(key(&release), key(&master));
+        assert_ne!(key(&release), key(&next));
+        assert_ne!(key(&master), key(&next));
         let mut hasher = DefaultHasher::new();
         (
             crate::darktable::REFERENCE_VERSION,

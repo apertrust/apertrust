@@ -1450,6 +1450,12 @@ fn temperature_preset(
                 apertrust_operations::temperature::PRESETS[preset as usize]
             ),
         },
+        // Only Lens correction's cases render with the next release (decision 166).
+        Reference::Next => anyhow::bail!(
+            "the raw stage renders with darktable {} or the master commit, not {}",
+            Reference::Release.version(),
+            Reference::Next.version()
+        ),
     })
 }
 

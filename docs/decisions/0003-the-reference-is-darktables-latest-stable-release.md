@@ -10,7 +10,7 @@ During the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-wa
 
 **Prose, commands and comments say "the reference release"**, "darktable-cli" or just "darktable". A version number appears only as data:
 
-1. `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`: the constant the golden harness checks darktable-cli against, refusing any other version, and hashes into its caches. A port on a newer release names its version in a second constant beside it, used the same way for its cases alone (planned for Lens correction, `NEXT_VERSION`). `tools/compare-cpu.sh` reads it, and the `port-module` skill builds the source tag from it (`$DT_TAG`, `release-` and the number).
+1. `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`: the constant the golden harness checks darktable-cli against, refusing any other version, and hashes into its caches. A port on a newer release names its version in a second constant beside it, used the same way for its cases alone (Lens correction's `NEXT_VERSION`). `tools/compare-cpu.sh` reads it, and the `port-module` skill builds the source tag from it (`$DT_TAG`, `release-` and the number).
 2. Each operation manifest's provenance (`release`, `commit`): the release its port was written from.
 3. darktable's own file paths, blob ids, checksums and commit ids.
 
@@ -19,7 +19,7 @@ During the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-wa
 **A port may take a newer release as its own reference where the maintainer names it,** ahead of the move of the whole project. Lens correction is ported from 5.8.0, tag `release-5.8.0`, commit f3d053079a (0166). This is a bridge until the whole project moves, kept as small as it can be:
 
 - the port's spec header, its manifest's provenance and its golden cases name that release;
-- the harness renders those cases with that release's darktable-cli, `NEXT_VERSION` beside `REFERENCE_VERSION` (planned), and every other case with the reference release's, or a named master commit's nightly for the cases ported from master (below);
+- the harness renders those cases with that release's darktable-cli, `NEXT_VERSION` beside `REFERENCE_VERSION`, and every other case with the reference release's, or a named master commit's nightly for the cases ported from master (below);
 - the shared code it reads stays at the reference release, unless the port needs the newer behaviour and the other ports are unaffected.
 
 When the whole project moves, the newer release becomes the reference release, and the bridge's constant and its cases' separate darktable-cli go.
