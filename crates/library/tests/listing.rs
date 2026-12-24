@@ -464,6 +464,25 @@ fn an_upper_case_sidecar_suffix_is_another_file() {
     assert_eq!(folder.summary.other, 1);
 }
 
+/// A name stored decomposed, as macOS gives `é` back as `e` and a combining accent, is
+/// listed as the disk keeps it, with the sidecar named after it: the name the photo is
+/// listed under opens its file again, and its sidecar is no orphan.
+#[test]
+fn a_decomposed_name_is_listed_as_the_disk_keeps_it_with_its_sidecar() {
+    let dir = TempDir::new().unwrap();
+    let decomposed = "Cafe\u{301}.RAF";
+    file(dir.path(), decomposed, 10);
+    file(dir.path(), &format!("{decomposed}.apxmp"), 3);
+
+    let folder = list(dir.path());
+
+    assert_eq!(names(&folder.photos), [decomposed]);
+    assert_eq!(folder.photos[0].sidecar.map(|s| s.size), Some(3));
+    assert!(folder.orphans.is_empty());
+    assert_eq!(folder.summary.unreadable, 0);
+    assert!(dir.path().join(&folder.photos[0].name).is_file());
+}
+
 mod links {
     use apertrust_base::testing::{links_allowed, not_text, symlink};
 
