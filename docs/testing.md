@@ -174,6 +174,7 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - `--white-balance` sets White Balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
   - Every other check, the exit test included, stays on the reference release, darktable's side given the moved operations' parameters as the reference release's equivalents (decision 62).
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
+- **A third darktable-cli for Lens correction** (decision 166, planned): its cases render with darktable's official 5.8.0 package, ahead of the reference release. It is installed apart, named by `DARKTABLE_NEXT_CLI` alone, its version `NEXT_VERSION` beside `REFERENCE_VERSION`, each lens case declaring `Reference::Next`. Where 5.8.0 holds the package's default location, as on the M4, `DARKTABLE_CLI` names 5.6.2's. The three go when the whole project moves to 5.8.0.
 - **Where it runs:** locally, with renders cached in `target/`, because hosted CI cannot install the pinned darktable.
   - Hosted CI runs pre-commit's checks on one Linux runner for every pull request, and the tests on software GPUs, in three layers (decision 70):
     - lavapipe on Linux on every pull request that changes code or is labelled `full-ci`, and every night;
