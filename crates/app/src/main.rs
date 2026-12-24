@@ -1771,8 +1771,7 @@ impl App {
         };
         let chosen = self.platform.open(asked, folder, window, ctx);
         // A picker's choice another app's provider gave, refused, said (decision 122).
-        #[cfg(target_os = "android")]
-        android::documents::say_refused(&mut self.alerts, &mut self.dialogs, ctx);
+        platform::say_refused(&mut self.alerts, &mut self.dialogs, ctx);
         // A chooser that closed this frame frees the requests that waited for it, taken
         // the next frame, which nothing else may ask for.
         if !free && !self.platform.asking() {
@@ -1929,8 +1928,8 @@ impl eframe::App for App {
     )]
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // On Android, within the system bars the window is drawn under (decision 122).
-        #[cfg(target_os = "android")]
-        let ui = &mut android::within_bars(ui);
+        let mut within = platform::within_bars(ui);
+        let ui = within.as_mut().unwrap_or(ui);
         if let Err(e) = apertrust_display::tag_window(frame, ColorSpace::Srgb)
             && !self.tag_failed
         {

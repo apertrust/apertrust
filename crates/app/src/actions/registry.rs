@@ -379,20 +379,16 @@ fn chooses(state: &State) -> bool {
 }
 
 /// Whether the app may read the person's files: everywhere but on Android until All files
-/// access is allowed (decision 122; `android::files`). Without it the actions that open
-/// files rest, Open Recent's among them ([`READS_FILES`]), saying so ([`NO_FILES`]).
+/// access is allowed (decision 122; `platform::files_allowed`). Without it the actions that
+/// open files rest, Open Recent's among them ([`READS_FILES`]), saying so ([`NO_FILES`]).
 pub fn files() -> bool {
-    #[cfg(target_os = "android")]
-    return crate::android::files::allowed();
-    #[cfg(not(target_os = "android"))]
-    true
+    crate::platform::files_allowed()
 }
 
 /// Asks for the person's files ([`files`]): Android's screen for All files access; nothing
-/// elsewhere, where they can always be read.
+/// elsewhere, where they can always be read (`platform::ask_files`).
 pub fn ask_files() {
-    #[cfg(target_os = "android")]
-    crate::android::files::ask();
+    crate::platform::ask_files();
 }
 
 /// The actions that open the person's files, beside Open Recent's, which rest without
@@ -476,9 +472,10 @@ const fn rate(id: ActionId, message: &'static str, keys: &'static [Binding], rat
 const HIDDEN: [ActionId; 1] = [ActionId::GUIDE_LAYOUT];
 
 /// Whether the Guide's screenshot layout can be set: on the main window, with no modal
-/// dialog over it, where the window can be sized, so never on Android.
+/// dialog over it, where the window can be sized (`platform::SIZES_WINDOW`), so never on
+/// Android.
 fn lays_out_for_guide(state: &State) -> bool {
-    !cfg!(target_os = "android") && browser_anywhere(state)
+    crate::platform::SIZES_WINDOW && browser_anywhere(state)
 }
 
 /// Whether the browser bar's menus can be used: the Browser shows photos, on the main

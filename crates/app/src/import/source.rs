@@ -22,7 +22,7 @@
 //!   first, each by its name, then Pictures, Home and the person's own places ([`Listed`]).
 //!   On Android, the volumes Android reports in their place, read on a thread of their own
 //!   as the sheet opens and taken in on the frame they come, never waited for
-//!   (`android::volumes`; decision 122).
+//!   (`platform::listed_volumes`; decision 122).
 //! - **＋, − and ↺** by the list's label, darktable's: ＋ asks the system's folder chooser
 //!   for a place of the person's own ([`Places::add`]); − removes the place chosen, or hides
 //!   Pictures, Home or the volumes, and forgets the place and folder last used
@@ -187,8 +187,7 @@ pub struct Places {
     /// What to send the session, sent as the sheet draws.
     commands: Vec<Command>,
     /// The volumes Android reports, read on a thread of their own as the sheet opens,
-    /// which take the place of the session's (decision 122).
-    #[cfg(target_os = "android")]
+    /// which take the place of the session's (decision 122); none on the desktop.
     android: Option<std::sync::mpsc::Receiver<Vec<Volume>>>,
 }
 
@@ -202,8 +201,7 @@ impl Places {
             place: path(place),
             folder: path(folder),
             commands: vec![Command::Library(LibraryCommand::ListVolumes)],
-            #[cfg(target_os = "android")]
-            android: Some(crate::android::volumes::listed()),
+            android: crate::platform::listed_volumes(),
             ..Places::default()
         };
         // The tree opens from the place down to the folder's parent, the folder's row in
@@ -388,7 +386,7 @@ impl Places {
         match event {
             // On Android, those Android reports take the session's place as they come
             // ([`Places::poll`]): it reads every mount the system has.
-            LibraryEvent::Volumes { .. } if cfg!(target_os = "android") => None,
+            LibraryEvent::Volumes { .. } if crate::platform::REPORTS_VOLUMES => None,
             LibraryEvent::Volumes { volumes } => self.came(volumes),
             LibraryEvent::SubfoldersOf {
                 folder,
@@ -409,8 +407,8 @@ impl Places {
 
     /// On Android, takes in the volumes Android reports once they have been read, never
     /// waiting for them, another frame asked of `ctx` while they are read. Returns the
-    /// source as they come, as [`Places::receive`] does the session's on the desktop.
-    #[cfg(target_os = "android")]
+    /// source as they come, as [`Places::receive`] does the session's on the desktop, where
+    /// there are none to take in.
     pub fn poll(&mut self, ctx: &egui::Context) -> Option<Source> {
         use std::sync::mpsc::TryRecvError;
         let volumes = match self.android.as_ref()?.try_recv() {
@@ -423,12 +421,6 @@ impl Places {
         };
         self.android = None;
         self.came(&volumes)
-    }
-
-    /// The session's volumes are taken in as they come, on the desktop.
-    #[cfg(not(target_os = "android"))]
-    pub fn poll(&mut self, _ctx: &egui::Context) -> Option<Source> {
-        None
     }
 
     /// Takes in the volumes listed. Returns the source as the first come, as

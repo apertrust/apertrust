@@ -16,21 +16,25 @@
 
 //! What macOS, Windows and Linux share of the app's platform module: the start from the
 //! process's own command line and the platform's folders, a window's life with nothing to
-//! do as the system pauses it, and the open and save dialogs as rfd shows them.
+//! do as the system pauses it, the open and save dialogs as rfd shows them, and the files,
+//! volumes and window that Android alone limits.
 
 use std::ffi::OsString;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::mpsc::Receiver;
 
 use apertrust_base::folders::{self, Folders, Given};
 use apertrust_engine::gpu::SubmitGate;
+use apertrust_engine::session::library::Volume;
 use eframe::egui;
 use egui_winit::winit::event::WindowEvent;
 use egui_winit::winit::event_loop::ActiveEventLoop;
 
 use crate::App;
-use crate::dialog_host::Parent;
+use crate::alerts::Alerts;
+use crate::dialog_host::{AppDialogs, Parent};
 use crate::dialogs::{Answer, Pick};
 
 /// Whether the system gives the app one process, so that no second start can run beside
@@ -61,6 +65,39 @@ pub(crate) fn give_machine_id(files: Option<&Path>) {
 /// Whether the package kind's file is never read: every desktop package carries one
 /// (`package`).
 pub(crate) const KIND_UNREAD: bool = false;
+
+/// Whether the app may read the person's files: always on a desktop.
+pub(crate) fn files_allowed() -> bool {
+    true
+}
+
+/// Nothing: the person's files can always be read on a desktop.
+pub(crate) fn ask_files() {}
+
+/// Whether the app sets its window's size, as the Guide's screenshot layout does: on a
+/// desktop.
+pub(crate) const SIZES_WINDOW: bool = true;
+
+/// Whether Import's sources are the volumes the system reports ([`listed_volumes`]) in
+/// place of the session's: never on a desktop, whose mounts the library lists.
+pub(crate) const REPORTS_VOLUMES: bool = false;
+
+/// The volumes the system reports, as they are read: none on a desktop.
+pub(crate) fn listed_volumes() -> Option<Receiver<Vec<Volume>>> {
+    None
+}
+
+/// Nothing: a desktop's dialogs refuse no choice for its provider.
+pub(crate) fn say_refused(alerts: &mut Alerts, dialogs: &mut AppDialogs, ctx: &egui::Context) {
+    let _ = (alerts, dialogs, ctx);
+}
+
+/// The part of the root `ui` the interface is laid out in, where it is not the whole
+/// window: none on a desktop, whose window no system bar covers.
+pub(crate) fn within_bars(ui: &mut egui::Ui) -> Option<egui::Ui> {
+    let _ = ui;
+    None
+}
 
 /// What the event loop's handler does as the app's life changes, which on a desktop is
 /// nothing: a window is never suspended, nor the app asked to free memory.

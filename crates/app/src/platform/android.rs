@@ -18,9 +18,11 @@
 //! drawn inside it (decision 122).
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 
 use apertrust_base::folders::{self, Folders, Given};
 use apertrust_engine::gpu::SubmitGate;
+use apertrust_engine::session::library::Volume;
 use apertrust_ui::components::{CaptionStyle, FileManager};
 use eframe::egui;
 use egui_winit::winit::event::WindowEvent;
@@ -39,6 +41,7 @@ pub(crate) use super::no_hand_off as channel;
 #[cfg(test)]
 pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
+pub(crate) use crate::android::documents::say_refused;
 pub(crate) use crate::android::{command_line_given as command_line, give_machine_id};
 
 /// Android gives the app one process, so it takes no lock and serves no hand-off
@@ -79,6 +82,35 @@ pub(crate) const NATIVE_POPUPS: bool = false;
 /// The dialogs and alerts are drawn inside the main window, which keeps its input for them,
 /// their backdrop taking the presses meant for what is under it (decision 122).
 pub(crate) const DIALOGS_INSIDE: bool = true;
+
+/// Whether the app may read the person's files: once All files access is allowed
+/// (decision 122, step 3).
+pub(crate) fn files_allowed() -> bool {
+    android::files::allowed()
+}
+
+/// Opens the system's screen where the person allows the app All files access.
+pub(crate) fn ask_files() {
+    android::files::ask();
+}
+
+/// The system sizes the window: the app never does, as the Guide's screenshot layout would.
+pub(crate) const SIZES_WINDOW: bool = false;
+
+/// Import's sources are the volumes Android reports ([`listed_volumes`]), since the
+/// library's mounts there are the system's own (decision 122).
+pub(crate) const REPORTS_VOLUMES: bool = true;
+
+/// The volumes Android reports, read on a thread of their own.
+pub(crate) fn listed_volumes() -> Option<Receiver<Vec<Volume>>> {
+    Some(android::volumes::listed())
+}
+
+/// The part of the root `ui` within the system bars the window is drawn under, the
+/// window's ground painted under them.
+pub(crate) fn within_bars(ui: &mut egui::Ui) -> Option<egui::Ui> {
+    Some(android::within_bars(ui))
+}
 
 /// The desktop Linux runs: none on Android.
 pub(crate) fn linux_desktop() -> Option<String> {
