@@ -40,7 +40,7 @@ use crate::xmp::append_entry_text;
 ///
 /// The case's own image context decodes its raw, so the operation's geometry is asked
 /// first over the context the gradient check's sweep takes, which reads no image
-/// ([`ports::synthetic_context`]): an operation with
+/// ([`ports::synthetic_context`], a lens case's carrying corrections): an operation with
 /// none there, or one of whole pixels, a turn or a mirror, which reads its whole input,
 /// has no region.
 pub fn module_region(case: &Case, size: [u32; 2]) -> Result<Option<[u32; 4]>> {
