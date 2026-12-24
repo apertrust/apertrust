@@ -88,6 +88,22 @@ fn a_file_is_made_and_then_replaced() {
     assert_eq!(names(folder.path()), ["IMG.ARW.apxmp"]);
 }
 
+/// A file whose path is past 260 characters, deep in folders, is made and replaced as any
+/// other, with no temporary left: on Windows its temporary and its rename reach it through
+/// the `\\?\` prefix.
+#[test]
+fn a_file_past_260_characters_is_made_and_then_replaced() {
+    let root = tempfile::tempdir().expect("a folder");
+    let folder = crate::testing::deep_folder(root.path(), 300);
+    let path = folder.join("IMG.ARW.apxmp");
+    assert!(path.as_os_str().len() > 300);
+    assert_eq!(write(&path, b"one").unwrap(), Written::Replaced);
+    assert_eq!(write(&path, b"two").unwrap(), Written::Replaced);
+    assert_eq!(write(&path, b"two").unwrap(), Written::Unchanged);
+    assert_eq!(fs::read(&path).unwrap(), b"two");
+    assert_eq!(names(&folder), ["IMG.ARW.apxmp"]);
+}
+
 #[test]
 fn a_link_is_replaced_even_when_its_target_holds_the_same_bytes() {
     if !crate::testing::links_allowed() {

@@ -1296,6 +1296,34 @@ fn migrations_run_on_an_older_file_before_it_is_read() {
     assert_eq!(two, table("colours = \"light\"\nscale = 1.5\n"));
 }
 
+/// A file whose lines end in CR LF, as a Windows editor or git's `autocrlf` leaves one,
+/// reads as its LF twin with no warning, is left as it is while nothing changes, and takes
+/// a change as its twin does.
+#[test]
+fn a_file_with_cr_lf_line_ends_reads_as_its_lf_twin() {
+    let lf = Folder::new("line-ends-lf");
+    let mut store = lf.open();
+    everything(&mut store);
+    store.flush();
+    let text = lf.text().replace('\n', "\r\n");
+    let crlf = Folder::holding("line-ends-crlf", &text);
+    let (expected, read) = (lf.open(), crlf.open());
+    assert!(read.warnings().is_empty(), "{:?}", read.warnings());
+    for setting in ALL {
+        let value = read.value(*setting);
+        assert!(value.is_some(), "{}", setting.id());
+        assert_eq!(value, expected.value(*setting), "{}", setting.id());
+    }
+    drop(read);
+    assert_eq!(crlf.text(), text);
+    for folder in [&lf, &crlf] {
+        let mut store = folder.open();
+        store.set(&SCALE, 1.5);
+        store.flush();
+    }
+    assert_eq!(crlf.text(), lf.text());
+}
+
 #[test]
 fn opening_and_closing_leaves_the_file_as_it_was() {
     let text = "# mine\nversion = 1\nscale = 2\ntheme = \"light\"\n[keys]\nredo = \"Ctrl+R\"\n";

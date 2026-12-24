@@ -190,6 +190,46 @@ fn a_byte_order_mark_and_other_encodings_are_read() {
     assert_eq!(Xmp::parse_bytes(&be).unwrap(), expected);
 }
 
+/// A packet whose lines end in CR LF, as a Windows editor or git's `autocrlf` leaves a
+/// sidecar, reads as its LF twin: XML takes a line's end for an LF, in an element's text
+/// and, as a space, in an attribute's value, while a CR written as `&#13;` stays one. The
+/// XMP fixtures and the version 1 and 2 sidecars read the same with CR LF.
+#[test]
+fn a_packet_with_cr_lf_line_ends_reads_as_its_lf_twin() {
+    let lf = format!(
+        "<x:xmpmeta xmlns:x=\"{META}\">\n<rdf:RDF xmlns:rdf=\"{RDF}\" xmlns:ex=\"{EX}\">\n\
+         <rdf:Description rdf:about=\"\"\n ex:attribute=\"one\ntwo\">\n\
+         <ex:element>first\nsecond</ex:element>\n<ex:escaped>kept&#13;</ex:escaped>\n\
+         </rdf:Description>\n</rdf:RDF>\n</x:xmpmeta>\n"
+    );
+    let crlf = lf.replace('\n', "\r\n");
+    let xmp = read(&crlf);
+    assert_eq!(xmp, read(&lf));
+    let text = |local| xmp.get(EX, local).unwrap().as_str().unwrap().to_owned();
+    assert_eq!(text("attribute"), "one two");
+    assert_eq!(text("element"), "first\nsecond");
+    assert_eq!(text("escaped"), "kept\r");
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut files = vec![folder.join("version-1.apxmp")];
+    files.extend(
+        every_fixture()
+            .into_iter()
+            .map(|(name, _)| folder.join("xmp").join(name)),
+    );
+    files.push(folder.join("xmp/version-2-history.apxmp"));
+    files.push(folder.join("xmp/version-2-styles.apxmp"));
+    for file in files {
+        let lf = std::fs::read_to_string(&file).unwrap();
+        assert!(
+            lf.contains('\n') && !lf.contains('\r'),
+            "{}",
+            file.display()
+        );
+        let crlf = lf.replace('\n', "\r\n");
+        assert_eq!(read(&crlf), read(&lf), "{}", file.display());
+    }
+}
+
 #[test]
 fn an_empty_description_is_an_empty_packet() {
     let xmp = read(&format!(

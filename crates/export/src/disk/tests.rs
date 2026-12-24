@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use apertrust_base::settings::Platform;
 use apertrust_base::testing::{mode, set_mode, symlink};
 
 use super::*;
@@ -33,6 +34,25 @@ fn a_leading_tilde_is_the_home_folder() {
         home_for_tilde("~/out", Some(Path::new("/home/ana/"))),
         "/home/ana/out"
     );
+}
+
+/// A home as Windows gives it, a drive's letter and backslashes, as on every system: its
+/// backslashes become the forward slashes a pattern reads as separators, never escapes, and
+/// the folder the pattern names is in it.
+#[test]
+fn a_windows_home_is_written_with_forward_slashes() {
+    for home in [r"C:\Users\ana", r"C:\Users\ana\"] {
+        let fixed = home_for_tilde("~/out/$(FILE.NAME)", Some(Path::new(home)));
+        assert_eq!(fixed, "C:/Users/ana/out/$(FILE.NAME)", "{home}");
+        let pattern = Pattern::parse(&fixed).expect("a pattern");
+        assert_eq!(
+            pattern.expand(&Values::default()),
+            "C:/Users/ana/out/",
+            "{home}"
+        );
+    }
+    let fixed = home_for_tilde("~", Some(Path::new(r"D:\ana")));
+    assert_eq!(fixed, "D:/ana");
 }
 
 #[test]
@@ -429,13 +449,12 @@ fn names_differing_in_case_are_one_file_where_the_system_folds_them() {
         .foresee(&photo(), "jpg", None, &claimed)
         .expect("foreseen");
     assert_eq!(foreseen.action, Action::Number);
-    // The platform's own choice is the file systems' usual one there.
+    // The platform's own choice is the file systems' usual one there: macOS's and
+    // Windows' default disks fold the case.
     let mut platform = Claimed::default();
     platform.insert(&upper);
-    assert_eq!(
-        platform.contains(&lower),
-        apertrust_base::fs::CASE_INSENSITIVE
-    );
+    let folds = matches!(Platform::THIS, Platform::Mac | Platform::Windows);
+    assert_eq!(platform.contains(&lower), folds);
 }
 
 #[test]

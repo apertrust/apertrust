@@ -18,14 +18,15 @@
 //! the file system's cases a test makes the same way on every platform (decision 164):
 //! permission bits set and read ([`set_mode`], [`mode`]), a symbolic link ([`symlink`]), a
 //! name that is not text ([`not_text`]), a file hidden by the system's flag ([`hide`]),
-//! and where a program finds its home and the person's folders ([`HOME_VARIABLE`],
+//! folders deep enough for a path past Windows' 260 characters ([`deep_folder`]), and
+//! where a program finds its home and the person's folders ([`HOME_VARIABLE`],
 //! [`FOLDERS_FOLLOW_HOME`]). Each says where the platform cannot make its case, so a test
 //! tells what it expects there with no platform cfg of its own.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
@@ -130,6 +131,22 @@ pub fn not_text(before: &str, after: &str) -> OsString {
 /// Where the flag cannot be set.
 pub fn hide(path: &Path) -> io::Result<bool> {
     platform::hide(path)
+}
+
+/// Makes folders under `root`, one in another, until the last's path is more than `length`
+/// characters, and returns it: a path past the 260 characters Windows takes without its
+/// `\\?\` prefix, which std's own calls add and other calls may not.
+///
+/// # Panics
+///
+/// Where the folders cannot be made.
+pub fn deep_folder(root: &Path, length: usize) -> PathBuf {
+    let mut folder = root.to_owned();
+    while folder.as_os_str().len() <= length {
+        folder.push("a-folder-deep-in-folders-for-a-long-path");
+    }
+    fs::create_dir_all(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display()));
+    folder
 }
 
 /// The variable that names a program's home folder, which [`crate::fs::home_dir`] and a

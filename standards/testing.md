@@ -15,6 +15,12 @@ A bug fix adds a test that fails without it, unless the fixed code is a few line
 
 Tests sit beside what they test, a fixture other modules share in the crate's `testing` module ([code.md](code.md#code-a-person-can-read)).
 
+## The file-system boundary
+
+The photos, sidecars, settings, cache and exports Apertrust reads and writes, and the names it makes for them, go through a few modules: the base's `fs`, `platform`, `folders`, `settings`, `cache` and `variables`, which makes names from patterns; the library's `listing`, `walk`, `index`, `sidecar` with its `xmp` text layer, `darktable`, `presets`, `import`, `copy` and `volumes`; the export's `disk`; and the engine's `sidecar`, `names`, `export_job` and `export_preview`. `.github/windows-paths.txt` lists them, to choose Windows' tests once those run in CI again (decision 70).
+
+Their tests run on every platform with no cfg (decision 164), and make as data what a system hides from code that runs on it: two names that differ only in case, which are one file on macOS's and Windows' default disks; a name stored decomposed, as macOS gives `é` back as `e` and a combining accent; CR LF line ends in a file read as text; a Windows path's drive letter and backslashes; and a path past 260 characters. A test builds the name or the text it needs, never leaving it to the disk to fold, so Linux catches these cases on every pull request. What only the system can make, permission bits, links, names that are not text, hidden files and deep folders, `apertrust_base::testing` makes the same way on every platform.
+
 ## The app's frame tests
 
 The app's frame tests drive its real frame (decision 120).
