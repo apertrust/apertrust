@@ -276,12 +276,11 @@ mod tests {
         assert!(!remove_if_stale(folder.path(), ".~DIR.AbC123.tmp", now).unwrap());
         assert!(directory.is_dir());
 
-        #[cfg(unix)]
-        {
+        if crate::testing::links_allowed() {
             let target = folder.path().join("target.ARW");
             fs::write(&target, b"the photo").expect("a target");
             let link = folder.path().join(".~LINK.AbC123.tmp");
-            std::os::unix::fs::symlink(&target, &link).expect("a link");
+            crate::testing::symlink(&target, &link).expect("a link");
             aged(&target, STALE_AFTER * 30);
             assert!(!remove_if_stale(folder.path(), ".~LINK.AbC123.tmp", now).unwrap());
             assert!(link.symlink_metadata().is_ok());
