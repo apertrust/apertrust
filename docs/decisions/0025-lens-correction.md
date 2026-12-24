@@ -20,7 +20,7 @@ darktable corrects lenses from two sources: the corrections many raws embed (Son
 - **The tool is switched** ([0032](0032-tools-off-until-first-touched.md)): off on a new photo, as darktable's lens correction is, and on with darktable's `reload_defaults` values, every correction, at its first change.
 - **Golden cases** take raws from darktable's tests and from the raw.pixls.us corpus, so all four types are compared with darktable.
 
-**lensfun's database** (planned): its lookup and interpolation ported to Rust, its database read directly, its models in a Slang kernel.
+**lensfun's database** (planned): its lookup and interpolation ported to Rust, its database built in and read directly, its models in a Slang kernel, the lens named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-built-in-and-the-lens-from-rawlers-exif.md)).
 
 ## Options considered
 
@@ -35,4 +35,4 @@ darktable corrects lenses from two sources: the corrections many raws embed (Son
 ## Consequences
 
 - Lens correction's embedded method needs the geometry's warp step and its bounds; its spec is `docs/ports/lens.md`.
-- The lens's identity, focal length, aperture and distance join the image context with lensfun's method.
+- The lens's identity, focal length, aperture and distance join the image context with lensfun's method, as `Camera::exif_lens` ([0165](0165-the-lensfun-method-its-database-built-in-and-the-lens-from-rawlers-exif.md)); its spec is `docs/ports/lens-lensfun.md`.
