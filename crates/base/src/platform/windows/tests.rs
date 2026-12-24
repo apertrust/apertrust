@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use std::io;
 use std::path::Path;
 
 use crate::fs::long_path;
@@ -31,4 +32,15 @@ fn a_windows_path_is_made_verbatim_and_resolved() {
     let here = std::env::current_dir().expect("the current folder");
     let expected = format!(r"\\?\{}", here.join("a.jpg").display());
     assert_eq!(long("a.jpg"), Path::new(&expected));
+}
+
+/// Windows refuses a link made without the right to with `ERROR_PRIVILEGE_NOT_HELD`, which
+/// std leaves uncategorized; it reads as `PermissionDenied`, so `testing::links_allowed`
+/// says no rather than failing. Any other error is left as it came.
+#[test]
+fn a_link_refused_for_want_of_the_right_is_permission_denied() {
+    let refused = super::refused_link(io::Error::from_raw_os_error(super::PRIVILEGE_NOT_HELD));
+    assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+    let other = super::refused_link(io::Error::from_raw_os_error(2));
+    assert_eq!(other.raw_os_error(), Some(2));
 }

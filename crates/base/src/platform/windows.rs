@@ -283,7 +283,9 @@ pub(crate) fn mode(path: &Path) -> io::Result<Option<u32>> {
 }
 
 /// A symbolic link to `original` at `link`, a folder's or a file's as `original` is one,
-/// which needs Developer Mode or an administrator's rights.
+/// which needs Developer Mode or an administrator's rights. Without them the error is
+/// `PermissionDenied`: Windows says `ERROR_PRIVILEGE_NOT_HELD`, which std leaves
+/// uncategorized.
 #[cfg(any(feature = "testing", test))]
 pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
     use std::os::windows::fs::{symlink_dir, symlink_file};
@@ -291,10 +293,26 @@ pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
     let original: PathBuf = original.components().collect();
     // A relative target is read from the link's folder, as the link reads it.
     let target = (link.parent()).map_or_else(|| original.clone(), |folder| folder.join(&original));
-    if target.is_dir() {
+    let made = if target.is_dir() {
         symlink_dir(original, link)
     } else {
         symlink_file(original, link)
+    };
+    made.map_err(refused_link)
+}
+
+/// `ERROR_PRIVILEGE_NOT_HELD`, the error Windows gives a link made without the right to.
+#[cfg(any(feature = "testing", test))]
+const PRIVILEGE_NOT_HELD: i32 = 1314;
+
+/// `error` as `PermissionDenied` where it is Windows' refusal of a link for want of the
+/// right to make one.
+#[cfg(any(feature = "testing", test))]
+fn refused_link(error: io::Error) -> io::Error {
+    if error.raw_os_error() == Some(PRIVILEGE_NOT_HELD) {
+        io::Error::new(io::ErrorKind::PermissionDenied, error)
+    } else {
+        error
     }
 }
 
