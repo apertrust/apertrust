@@ -22,7 +22,7 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7) and a DNG's (Slices, 8). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7 and 8), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases, two Sony ones and a DNG's are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7 and 8; Golden results). No tool plans it yet.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7) and a DNG's (Slices, 8). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7 and 8), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases, two Sony ones and a DNG's are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7 and 8; Golden results). The Lens Correction tool binds its embedded-metadata controls (Correction method, Corrections and Fine-tuning; `docs/tools/lens-correction.md`), and its Corrections done readout, manual vignette rows and Image scale's automatic scale are still to come.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
@@ -482,7 +482,7 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 From decision 25:
 
 1. **Version 1 of the embedded algorithm is not ported:** the schema has no field for it (Parameters), so no edit of Apertrust's holds it, and where darktable's parameters are decoded, an edit with `has_been_set` true and version 1 is refused as not ported (`ports/lens.rs`, Slices 5; the import's decoder). darktable gives every new instance version 2. It shows "use latest algorithm" only for an edit made with version 1. The import of darktable's edits leaves out the module of such an edit while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
-2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until its own build tasks ([lens-lensfun.md](lens-lensfun.md#slices); decisions 5 and 165). So is embedded metadata on an image without corrections: darktable sends it to Lensfun while `has_been_set` is false, and for a set edit copies the input unchanged (`_commit_params_md` with `nc` 0), where the port refuses it and reports it. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
+2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until its own build tasks ([lens-lensfun.md](lens-lensfun.md#slices); decisions 5 and 165). So is embedded metadata on an image without corrections: darktable sends it to Lensfun while `has_been_set` is false, and for a set edit copies the input unchanged (`_commit_params_md` with `nc` 0), where the port refuses it and reports it. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the tool binds nothing there, so the photo renders without it rather than the operation's refusal failing the whole render.
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc = 1` (nothing corrected, where darktable's one knot is 0.5 / 0 and its splines give their first value everywhere: a constant scale of red and blue and a constant vignetting gain; every camera in the corpus records 11 or 16), a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed Sony or Fujifilm tag gives no correction where darktable can read past its values: for Sony, a tag with fewer values than its count says, whose missing values darktable asks Exiv2 for past its end, or a negative count, which darktable stores as it is. Opcode lists are validated as 5.8.0 validates them, but for one more check: a WarpRectilinear or FixVignetteRadial holding a value that is no finite f32 stops the parse there, unread, where darktable reads it and renders NaN, since the kernel takes none.
 5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices are bilinear and lanczos2, already in the shared module (`apertrust_color::interpolation`). They are the choices of the warp interpolator setting, `processing.warp_interpolator`. The session and the CLI put that setting in `ImageContext::warp_interpolator` (decision 123). Lens correction is to read it there, as every warp does. This is not a departure from any reference.
@@ -522,7 +522,7 @@ darktable has no presets for lens correction (no `init_presets`), and the tool h
 
 ## Actions
 
-None yet: the operation has no tool, so no darktable action of its module is ported (decision 98).
+The tool's actions are its page's ([Actions and shortcuts](../tools/lens-correction.md#actions-and-shortcuts), decision 98): darktable registers no default key for the module, and the tool's rows have the actions of the controls built so far.
 
 ## Gradients
 
@@ -705,7 +705,7 @@ flowchart TD
 
 **Later:**
 
-- the Lens correction tool (the Complete workspace's Geometry tab; switched, decision 32; the corrections done readout, computed by the operation crate and reported by the session), separate work, since a port is done only with its tool;
+- the rest of the Lens correction tool (the Complete workspace's Geometry tab; switched, decision 32): the corrections done readout, computed by the operation crate and reported by the session, the manual vignette's rows and Image scale's automatic scale; its binding of the embedded method's controls is built, since a port is done only with its tool;
 - the Lensfun method and its database, build tasks 11 to 20 and 22 in [lens-lensfun.md](lens-lensfun.md#slices);
 - the warp preference's bilinear and lanczos2;
 - `distort_mask` for layers' masks (Phase 4).
