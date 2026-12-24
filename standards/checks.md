@@ -19,7 +19,7 @@ pre-commit run --all-files                 # the quick checks of .pre-commit-con
 pre-commit run --hook-stage manual --all-files   # every check, tools/clippy.sh --all and the API docs too; never the tests
                                            # (install: pipx install pre-commit, or uv tool install pre-commit)
 pre-commit run ui-strings --all-files      # an English literal in interface code, tools/check-ui-strings.sh (CI)
-pre-commit run platform-paths --all-files  # a platform cfg missing from .github/macos-paths.txt or windows-paths.txt (CI)
+pre-commit run platform-paths --all-files  # a platform cfg outside the platform modules, or missing from .github/macos-paths.txt or windows-paths.txt (CI)
 tools/check-platform-paths.sh --os macos --changed REVS   # the files a diff changes that the list covers
 pre-commit run build-script-cfgs --all-files   # a build script's platform #[cfg], unmarked, that clippy elsewhere never sees
 pre-commit run crate-deps --all-files      # a crate depending on one its layer does not allow, tools/check-crate-deps.py (CI)
@@ -34,7 +34,7 @@ tools/credits.sh [--check]                 # CREDITS.md and licences/components.
 - **a kernel or a port:** its golden and gradient checks, where it has them, run locally, their results pasted in the pull request ([testing.md](testing.md#the-golden-image-harness)), and `tools/build-kernels.sh --check` ([gpu.md](gpu.md#commands));
 - **a decoder change:** the raw corpus ([testing.md](testing.md#the-raw-corpus));
 - **a UI change:** the snapshots, reviewed like golden images ([testing.md](testing.md#ui-snapshots));
-- **a file with a platform `cfg`:** its line in `.github/macos-paths.txt` and `.github/windows-paths.txt`, which `tools/check-platform-paths.sh` fails without; new platform code goes in a platform module ([code.md](code.md#platform-code));
+- **a platform `cfg`:** only in a platform module ([code.md](code.md#platform-code)), which `.github/macos-paths.txt` and `.github/windows-paths.txt` cover by glob; `tools/check-platform-paths.sh` fails on one anywhere else;
 - **macOS** is tested locally on every change.
 
 ## The hooks
