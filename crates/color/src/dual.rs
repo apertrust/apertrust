@@ -20,7 +20,7 @@
 
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
-use apertrust_color::perspective::Real;
+use crate::perspective::Real;
 
 /// The slots, in order: rotation, the vertical and the horizontal lens shift, the shear.
 pub const SLOTS: usize = 4;
