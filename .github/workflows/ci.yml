@@ -142,14 +142,14 @@ jobs:
     with:
       os: ${{ needs.platforms.outputs.os }}
 
-  # A push whose tests fail opens the `nightly-tests-failed` issue, or comments on the one
-  # open, so a break only macOS shows, merged from a pull request that ran Linux alone, is
-  # fixed before the next pull request that runs macOS merges (decision 70); a push that
-  # passes closes it.
+  # A push whose tests fail, or are cancelled, as a macOS job that gets no runner is, opens
+  # the `nightly-tests-failed` issue, or comments on the one open, so a break only macOS
+  # shows, merged from a pull request that ran Linux alone, is fixed before the next pull
+  # request that runs macOS merges (decision 70); a push that passes closes it.
   report:
     name: Report main's result
     needs: test
-    if: github.event_name == 'push' && always() && (needs.test.result == 'success' || needs.test.result == 'failure')
+    if: github.event_name == 'push' && always() && (needs.test.result == 'success' || needs.test.result == 'failure' || needs.test.result == 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

@@ -23,11 +23,12 @@ jobs:
   report:
     name: Report the night's result
     needs: test
-    if: github.ref == 'refs/heads/main' && always() && (needs.test.result == 'success' || needs.test.result == 'failure')
+    if: github.ref == 'refs/heads/main' && always() && (needs.test.result == 'success' || needs.test.result == 'failure' || needs.test.result == 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       actions: read
+      contents: read
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
