@@ -18,7 +18,7 @@
 //! 25): `corpus/lens-exiv2.txt` is Exiv2's dump of the tags, and darktable's checks and
 //! arithmetic from `_check_dng_opcodes` and `_check_lens_correction_data` are restated here
 //! over it, so rawler's parse meets Exiv2's and the reader meets darktable's. A DNG's,
-//! Sony's and Fujifilm's so far.
+//! Sony's, Fujifilm's and Olympus's so far.
 //!
 //! Needs the raw corpus (`tools/fetch-raw-corpus.sh`) and darktable's integration
 //! images (`APERTRUST_TEST_IMAGES`): `cargo test --release -p apertrust-raw -- --ignored`.
@@ -26,7 +26,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use apertrust_raw::{DngCorrection, FujifilmCorrection, LensCorrection, SonyCorrection};
+use apertrust_raw::{
+    DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, SonyCorrection,
+};
 
 const LIST: &str = include_str!("corpus/files.sha256");
 const EXIV2: &str = include_str!("corpus/lens-exiv2.txt");
@@ -63,7 +65,6 @@ fn the_corpus_reads_as_darktable_reads_it() {
             );
             continue;
         };
-        // Olympus's come with its part of the port.
         check(name, raw.lens_correction);
     }
 
@@ -109,6 +110,22 @@ fn the_corpus_reads_as_darktable_reads_it() {
         unreachable!()
     };
     assert_eq!(pixel_4a.cwarp[0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    // The two ORFs, both with an M.12-40mm F2.8, carry distortion and chromatic
+    // aberration: the OM-1 Mark II's to the corner, radius 1, the E-M1 Mark III's high
+    // resolution shot's to 0.98977 of it.
+    for (orf, drs) in [
+        ("OM System/OM-1 Mark II/20mp-12bit.orf", 1.0),
+        ("Olympus/E-M1MarkIII/_3160529.ORF", 0.989_774_8),
+    ] {
+        assert!(names.contains(&orf));
+        match darktable(orf) {
+            Some(LensCorrection::Olympus(read)) => {
+                assert!(read.has_dist && read.has_ca, "{orf}");
+                assert_eq!(read.dist[3], drs, "{orf}");
+            }
+            other => panic!("{orf}: {other:?}"),
+        }
+    }
 }
 
 /// The GoPro HERO5 Black's GPR, which rawler cannot decode.
@@ -157,18 +174,26 @@ fn check(name: &str, read: Option<LensCorrection>) -> Option<LensCorrection> {
 }
 
 /// What darktable's `_check_dng_opcodes` and `_check_lens_correction_data` store for a
-/// raw's tags: a DNG's opcodes, then Sony's, then Fujifilm's, the later replacing the
-/// earlier, though no corpus file holds two.
+/// raw's tags: a DNG's opcodes, then Sony's, then Fujifilm's, then Olympus's, the later
+/// replacing the earlier, though no corpus file holds two.
 fn darktable(name: &str) -> Option<LensCorrection> {
     let dng = darktable_dng(name);
     let sony = darktable_sony(name);
     let fuji = darktable_fujifilm(name);
-    let found = [dng.is_some(), sony.is_some(), fuji.is_some()];
+    let olympus = darktable_olympus(name);
+    let found = [
+        dng.is_some(),
+        sony.is_some(),
+        fuji.is_some(),
+        olympus.is_some(),
+    ];
     assert!(
         found.iter().filter(|&&found| found).count() <= 1,
         "{name} holds two"
     );
-    fuji.map(LensCorrection::Fujifilm)
+    olympus
+        .map(LensCorrection::Olympus)
+        .or(fuji.map(LensCorrection::Fujifilm))
         .or(sony.map(LensCorrection::Sony))
         .or(dng.map(LensCorrection::Dng))
 }
@@ -351,4 +376,36 @@ fn darktable_fujifilm(name: &str) -> Option<FujifilmCorrection> {
         1.0
     };
     Some(fuji)
+}
+
+/// What darktable's `_check_lens_correction_data` stores for Olympus's tags, restated in
+/// its own indices: the distortion's four values, correcting where one of the first three
+/// is not 0, and the chromatic aberration's six, correcting where one is not 0, each
+/// Exiv2's `toFloat` of a FLOAT, the value itself.
+fn darktable_olympus(name: &str) -> Option<OlympusCorrection> {
+    let tags = tags(name);
+    let mut olympus = OlympusCorrection::default();
+    if let Some(pos) = tags.get("OlympusIp.0x150a")
+        && pos.len() == 4
+    {
+        for (i, value) in pos.iter().enumerate() {
+            let kd = to_float(value);
+            olympus.dist[i] = kd;
+            if kd != 0.0 && i < 3 {
+                olympus.has_dist = true;
+            }
+        }
+    }
+    if let Some(pos) = tags.get("OlympusIp.0x150c")
+        && pos.len() == 6
+    {
+        for (i, value) in pos.iter().enumerate() {
+            let kc = to_float(value);
+            olympus.ca[i] = kc;
+            if kc != 0.0 {
+                olympus.has_ca = true;
+            }
+        }
+    }
+    (olympus.has_dist || olympus.has_ca).then_some(olympus)
 }

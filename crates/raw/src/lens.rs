@@ -17,8 +17,8 @@
 
 //! The corrections a raw records for its lens, as darktable reads them with Exiv2
 //! (`_check_lens_correction_data` in `src/common/exif.cc`), read over rawler's public
-//! parsers (decision 25). A DNG's opcodes, Sony's and Fujifilm's so far; Olympus's comes
-//! with its part of lens correction's port (`docs/ports/lens.md`, Slices).
+//! parsers (decision 25): a DNG's opcodes, Sony's, Fujifilm's and Olympus's; Panasonic's
+//! comes with its part of lens correction's port (`docs/ports/lens.md`, Slices).
 
 use rawler::decoders::raf::{self, FujiIFD, RafMakernotes};
 use rawler::formats::tiff::ifd::OffsetMode;
@@ -28,6 +28,7 @@ use rawler::rawsource::RawSource;
 use rawler::tags::ExifTag;
 
 mod dng;
+mod olympus;
 mod sony;
 #[cfg(test)]
 mod testing;
@@ -130,14 +131,18 @@ impl LensCorrection {
 /// The corrections the raw records, as darktable finds them; `None` where it finds none.
 /// darktable checks a DNG's opcodes, then Sony's, Fujifilm's and Olympus's tags, each
 /// found replacing what came before, and a Fujifilm knot mismatch leaving none. A DNG's
-/// opcodes and Sony's tags are a TIFF's, read from one parse of its IFDs, and Fujifilm's a
-/// RAF's, which is no TIFF, so no file holds Fujifilm's beside the others.
+/// opcodes, Sony's tags and Olympus's maker note are a TIFF's, read from one parse of its
+/// IFDs, and Fujifilm's a RAF's, which is no TIFF, so no file holds Fujifilm's beside the
+/// others.
 pub(crate) fn read(source: &RawSource) -> Option<LensCorrection> {
     let tiff = GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[]).ok();
     let root = tiff.as_ref().map(TiffReader::root_ifd);
     let dng = root.and_then(dng::opcodes).map(LensCorrection::Dng);
     let sony = root.and_then(sony::tags).map(LensCorrection::Sony).or(dng);
-    fujifilm_tags(source).map(LensCorrection::Fujifilm).or(sony)
+    let fujifilm = fujifilm_tags(source).map(LensCorrection::Fujifilm).or(sony);
+    root.and_then(|root| olympus::tags(source, root))
+        .map(LensCorrection::Olympus)
+        .or(fujifilm)
 }
 
 /// A RAF header's big-endian pointer to its embedded JPEG, whose EXIF holds the maker note.

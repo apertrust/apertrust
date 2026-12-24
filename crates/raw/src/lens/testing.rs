@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What the lens readers' tests share: little-endian TIFFs made by hand, an IFD0 and
-//! optionally one SubIFD, as an ARW and a DNG hold their raw image.
+//! optionally one SubIFD, as an ARW and a DNG hold their raw image, and the directories
+//! they are made of.
 
 use rawler::tags::TiffCommonTag;
 
@@ -43,6 +44,29 @@ impl Field {
         }
     }
 
+    /// One LONG, as a directory's pointer to another is stored.
+    pub fn long(tag: impl Into<u16>, value: u32) -> Self {
+        Self {
+            tag: tag.into(),
+            kind: 4,
+            count: 1,
+            bytes: value.to_le_bytes().to_vec(),
+        }
+    }
+
+    /// FLOAT values, as Olympus's maker note stores its corrections.
+    pub fn floats(tag: impl Into<u16>, values: &[f32]) -> Self {
+        Self {
+            tag: tag.into(),
+            kind: 11,
+            count: values.len() as u32,
+            bytes: values
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect(),
+        }
+    }
+
     /// UNDEFINED bytes, as a DNG's opcode lists are stored.
     pub fn undefined(tag: impl Into<u16>, bytes: &[u8]) -> Self {
         Self {
@@ -56,8 +80,8 @@ impl Field {
 
 /// One IFD's entries: a SubIFDs entry at `sub_ifd`'s offset if given, then each field,
 /// inline where it fits in four bytes and otherwise appended to `data`, which starts at
-/// `data_start` in the file.
-fn directory(
+/// `data_start` in the file, or in whatever the directory's offsets are relative to.
+pub(super) fn directory(
     fields: &[Field],
     sub_ifd: Option<u32>,
     data_start: usize,
