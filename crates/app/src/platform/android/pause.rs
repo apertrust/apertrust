@@ -22,8 +22,8 @@
 //! the writers have what changed before the system goes on. Then, in order:
 //!
 //! - **A gesture under way** ends as a cancelled touch, as a lifted finger would end it
-//!   (`touch`): one more frame, the window still there, in which egui sees the press
-//!   released, so the change completes, one history step, and the session saves it. The
+//!   (`android_logic::touch`): one more frame, the window still there, in which egui sees
+//!   the press released, so the change completes, one history step, and the session saves it. The
 //!   app then waits, at most [`SAVE_WAIT`] and with the submit gate let go, so the engine
 //!   can render the change, for the session to report it saved ([`Pausing::wait_saved`]),
 //!   the signal Quit waits for, since Android may end the process once `Suspended`
@@ -57,8 +57,8 @@ use egui_winit::winit::event::WindowEvent;
 use egui_winit::winit::event_loop::ActiveEventLoop;
 use egui_winit::winit::window::WindowId;
 
-use super::{SAVE_WAIT, SaveWait};
 use crate::App;
+use crate::platform::android_logic::{self, SAVE_WAIT, SaveWait};
 
 /// The app, once eframe has made it, for the event loop's handler to reach when winit
 /// reports `Suspended`. Both live on the event loop's thread.
@@ -120,7 +120,7 @@ impl Pausing {
             return;
         };
         let started = Instant::now();
-        let ended = super::wait_for_save(SAVE_WAIT, || {
+        let ended = android_logic::wait_for_save(SAVE_WAIT, || {
             let mut app = running.app.borrow_mut();
             app.drain(&running.ctx);
             let saving = &app.mirror.saving;
@@ -169,7 +169,7 @@ impl eframe::App for Shared {
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         // A touch Android cancelled, or the pause, ends a gesture under way as a release.
-        super::touch::end_cancelled(ctx, raw_input, self.0.release.take());
+        android_logic::touch::end_cancelled(ctx, raw_input, self.0.release.take());
         self.0.app.borrow_mut().raw_input_hook(ctx, raw_input);
     }
 

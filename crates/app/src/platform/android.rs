@@ -14,13 +14,72 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Android's part of the app's platform module: one window, with the dialogs and alerts
-//! drawn inside it (decision 122).
+//! Android's part of the app's platform module, the app on an Android tablet (decision 122;
+//! experimental): how it starts and runs there, in one window, with the dialogs and alerts
+//! drawn inside it. What it decides with nothing of Android's to ask is in `android_logic`,
+//! which every platform's tests run.
+//!
+//! **The entry** is `android_main` ([`start`]), which android-activity's GameActivity glue
+//! calls on a thread of its own once the activity is created, in place of `main`. It reads
+//! the activity's intent's `args` extra as the command line (`android_logic::command_line`),
+//! refusing the flags that name a folder (`android_logic::folder_flag`), checks the device
+//! is a tablet with the memory the app needs (`android_logic::check`), showing an alert and
+//! ending where it is not, then runs the desktop's `main` on the event loop android-activity
+//! gives (`with_android_app`), the command line it read its own (`command_line_given`). Its
+//! log lines go to stderr as on the desktop, which android-activity hands to logcat through
+//! liblog, tagged `RustStdoutStderr`.
+//!
+//! **The window** is drawn edge to edge, as Android 15 and later have it, its interface laid
+//! out within the system bars and the display cutout ([`insets`], `within_bars`).
+//!
+//! **The type** follows Android's Font size, the design system's type tokens alone, read as
+//! the app starts and again as Android's configuration changes ([`font_size`]; decision 122,
+//! step 5). **Touch mode,** step 5's other part, is the interface mode there: the
+//! `interface.mode` setting's computed default on Android is Touch, and the desktop's Touch
+//! mode is the app's own (`docs/gui.md`, Touch mode).
+//!
+//! **Typing** reaches egui through GameActivity's text input, which winit 0.30 drops
+//! ([`keyboard`], `android_logic::text`), installed on the main window's context as it is
+//! made (`install`).
+//!
+//! **The folders** are the app's own ([`folders`]): the user data folder its files folder,
+//! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
+//! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
+//!
+//! **As the app leaves the screen,** when winit reports `Suspended`, a gesture under way
+//! ends as a cancelled touch, completing its change (`android_logic::touch`), its settings
+//! and `state.toml` are written, as the desktop writes them on exit, since Android may end a
+//! process in the background with none, and the session frees the memory the engine can
+//! render again, as it does on a low-memory warning ([`pause`]; decision 122, step 4). The
+//! surface comes and goes with the window; the engine stays.
+//!
+//! **All files access** is read as the app starts and as it comes back, and the start
+//! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
+//!
+//! **The system's pickers** take the file dialogs' place, their choices mapped to paths
+//! ([`picking`], `android_logic::documents`); the log window's save dialog answers as a
+//! cancel. **Import's sources** are the volumes Android reports ([`volumes`]).
+//!
+//! **Another app's open,** `ACTION_VIEW` as the app starts or while it runs, opens as a drop
+//! of the file would where its URI maps to a path, and is refused otherwise ([`receiving`],
+//! `android_logic::opened`; decision 122, step 6).
+
+mod files;
+mod folders;
+mod font_size;
+mod insets;
+mod keyboard;
+mod machine;
+mod pause;
+mod picking;
+mod receiving;
+mod start;
+mod volumes;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
-use apertrust_base::folders::{self, Folders, Given};
+use apertrust_base::folders::{Folders, Given};
 use apertrust_engine::gpu::SubmitGate;
 use apertrust_engine::session::library::Volume;
 use apertrust_ui::components::{CaptionStyle, FileManager};
@@ -30,7 +89,6 @@ use egui_winit::winit::event_loop::{ActiveEventLoop, EventLoopBuilder};
 use egui_winit::winit::window::{Window, WindowAttributes};
 
 use crate::App;
-use crate::android::{self, Pausing};
 use crate::dialog_host::{Form, Parent};
 use crate::dialogs::{Answer, Pick};
 use crate::instance::Token;
@@ -41,8 +99,10 @@ pub(crate) use super::no_hand_off as channel;
 #[cfg(test)]
 pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
-pub(crate) use crate::android::documents::say_refused;
-pub(crate) use crate::android::{command_line_given as command_line, give_machine_id};
+pub(crate) use machine::give_machine_id;
+use pause::Pausing;
+pub(crate) use picking::say_refused;
+pub(crate) use start::command_line_given as command_line;
 
 /// Android gives the app one process, so it takes no lock and serves no hand-off
 /// (decision 122).
@@ -86,12 +146,12 @@ pub(crate) const DIALOGS_INSIDE: bool = true;
 /// Whether the app may read the person's files: once All files access is allowed
 /// (decision 122, step 3).
 pub(crate) fn files_allowed() -> bool {
-    android::files::allowed()
+    files::allowed()
 }
 
 /// Opens the system's screen where the person allows the app All files access.
 pub(crate) fn ask_files() {
-    android::files::ask();
+    files::ask();
 }
 
 /// The system sizes the window: the app never does, as the Guide's screenshot layout would.
@@ -103,13 +163,13 @@ pub(crate) const REPORTS_VOLUMES: bool = true;
 
 /// The volumes Android reports, read on a thread of their own.
 pub(crate) fn listed_volumes() -> Option<Receiver<Vec<Volume>>> {
-    Some(android::volumes::listed())
+    Some(volumes::listed())
 }
 
 /// The part of the root `ui` within the system bars the window is drawn under, the
 /// window's ground painted under them.
 pub(crate) fn within_bars(ui: &mut egui::Ui) -> Option<egui::Ui> {
-    Some(android::within_bars(ui))
+    Some(insets::within_bars(ui))
 }
 
 /// The desktop Linux runs: none on Android.
@@ -183,7 +243,7 @@ pub(crate) fn asked(
     pick: &Pick,
     _: Option<&Path>,
 ) -> Answer<Vec<PathBuf>> {
-    crate::android::documents::asked(pick)
+    picking::asked(pick)
 }
 
 /// No save dialog on Android: a cancel, the system's creating a document with no path to
@@ -199,14 +259,14 @@ pub(crate) fn find_folders(
     user_data: Option<Given>,
     cache: Option<Given>,
     dev: bool,
-) -> Result<Option<Folders>, folders::Error> {
+) -> Result<Option<Folders>, apertrust_base::folders::Error> {
     let _ = (user_data, cache, dev);
-    Ok(android::folders())
+    Ok(folders::folders())
 }
 
 /// Gives `builder` the activity android-activity started the app with (decision 122).
 pub(crate) fn event_loop(builder: &mut EventLoopBuilder<eframe::UserEvent>) {
-    android::with_android_app(builder);
+    start::with_android_app(builder);
 }
 
 /// Nothing: the second start's activation token is Wayland's and X11's.
@@ -224,7 +284,7 @@ impl Lifecycle {
     /// Gives the main window's context `ctx` the soft keyboard's text, its layout within
     /// the system bars and Font size.
     pub(crate) fn install(&self, ctx: &egui::Context) {
-        android::install(ctx);
+        start::install(ctx);
     }
 
     /// `app`, as eframe runs it, shared with this.
@@ -234,7 +294,7 @@ impl Lifecycle {
 
     /// Back from the system's screen for All files access, say: read again.
     pub(crate) fn resumed(&self) {
-        android::files::check();
+        files::check();
     }
 
     /// Android's configuration changed, which winit 0.30 reports only as a scale factor
@@ -242,13 +302,13 @@ impl Lifecycle {
     /// compares the scale factor with itself; a winit update needs this checked again.
     pub(crate) fn window_event(&self, event: &WindowEvent) {
         if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
-            android::font_size::changed();
+            font_size::changed();
         }
     }
 
     /// The soft keyboard's text, which winit drops, asks for a frame itself.
     pub(crate) fn about_to_wait(&self) {
-        android::text::changed();
+        keyboard::changed();
     }
 
     /// The app paused: a gesture under way ended, what it keeps written and the session's

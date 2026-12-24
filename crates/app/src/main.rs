@@ -55,8 +55,6 @@
 mod about;
 mod actions;
 mod alerts;
-#[cfg(any(target_os = "android", test))]
-mod android;
 mod app;
 mod auto_adjust;
 mod batch_notice;

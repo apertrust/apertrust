@@ -36,8 +36,8 @@
 //! be shown, and that reads as a cancel. The app polls the answer each frame, and a repaint
 //! brings that frame when the answer comes. On Android the system's pickers take their
 //! place, the file picker for Open… and the folder picker for every folder, their choices
-//! mapped to paths (`android::documents`; decision 122); the save dialog answers there as a
-//! cancel.
+//! mapped to paths (`platform::android::picking`; decision 122); the save dialog answers
+//! there as a cancel.
 //!
 //! The rfd dialogs and Android's pickers are the platform module's (`platform::asked` and
 //! `platform::save_asked`). [`OpenDialog`] stands between, so the tests answer the dialog as
