@@ -88,7 +88,7 @@ A change to a crate's role, a dependency or its state updates this document in t
 | `apertrust-golden` | The golden-image harness against darktable-cli, and Phase 1's exit test |
 | `apertrust-raw` | Raw decoding via rawler, metadata as darktable reads it; planned, the decoders of other images, JPEG first (decision 111) |
 | `apertrust` | The desktop app (egui), in `crates/app` |
-| `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` alone, and its tests' GPU lock |
+| `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` and `settings::Platform` alone, and its tests' GPU lock |
 | `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the screen's colour read on Wayland, X11 and Windows, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, on Android the intent, the system bars' insets, the memory, the no-backup folder, `ANDROID_ID`, All files access, the system's pickers, their result and a new intent, another app's open among them, through native methods registered at start, the storage volumes and the text sizes Font size gives through JNI (decision 122), Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89), the system pointer's size, colours and shadow and the Mac's sharp pointers (decision 130), the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows), and, planned, the assistants' channel beside the hand-off (decision 108) |
 | `apertrust-gpu-memory` | The GPU's memory as its driver reports it, FFI that may use `unsafe`: each Vulkan heap's size and this process's budget and usage, and on Metal the device's working set and allocations with the memory available, through wgpu's hal layer, from which the engine makes its memory budget (decision 117) |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
@@ -1280,7 +1280,7 @@ The session's events enter the app in one place (decision 59, `src/mirror.rs`): 
 
 ### apertrust-ui
 
-The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts, icons and components, with no engine or tool types. It uses `apertrust-base` for `settings::Choice` alone (decision 43), and its tests for `testing::gpu_lock`.
+The design system ([docs/gui.md](gui.md), decision 36): tokens and themes, fonts, icons and components, with no engine or tool types. It uses `apertrust-base` for `settings::Choice` (decision 43) and `settings::Platform`, which orders an alert's buttons, alone, and its tests for `testing::gpu_lock`.
 
 #### Settings choices
 

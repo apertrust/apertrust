@@ -78,7 +78,6 @@ crates/app/src/instance.rs
 crates/app/src/instance/tests.rs
 crates/app/src/app/hand_offs.rs
 crates/engine/src/gpu.rs
-crates/ui/src/components/alert.rs
 
 # Dependencies, the toolchain, the checkout and CI.
 **/Cargo.toml
