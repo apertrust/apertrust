@@ -728,6 +728,8 @@ The golden-image harness against darktable-cli (decision 61). [standards/testing
 | flip | 7 (every orientation, bit for bit) |
 | crop | 3 (bit for bit, against darktable's render without crop cut to its window: decision 128) |
 
+A case whose operation's geometry reads only a region of its input takes darktable's input to its module: its render with the module off, the region replaced by darktable's render of it alone through a crop (`module_input`, decision 168).
+
 Tones' `tones`, Apertrust's own (decision 131), has gradient cases alone, `tones` and `tones-mixed` (`cases::OWN`), with no image or darktable render: `list` marks them, `gradient --synthetic` runs them on the synthetic sweep, and `gradient` without it refuses them by name.
 
 **Other checks:**

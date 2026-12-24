@@ -169,10 +169,17 @@ pub fn plan_instances(case: &Case) -> Result<Option<Vec<ParamValues>>> {
 /// `rendered`: darktable's, but for crop's, which is `input` cut to the window once
 /// `rendered` is found there (decision 128).
 pub fn expected(case: &Case, input: &Image, rendered: Image) -> Result<Image> {
-    match case.operation {
-        "crop" => crop_expected(case, input, &rendered),
-        _ => Ok(rendered),
+    if expected_from_input(case) {
+        crop_expected(case, input, &rendered)
+    } else {
+        Ok(rendered)
     }
+}
+
+/// Whether a case's expected output is cut from its own input, not darktable's render:
+/// crop's (decision 128), whose comparison then checks its window alone.
+pub fn expected_from_input(case: &Case) -> bool {
+    case.operation == "crop"
 }
 
 /// The operations whose cases `--add` puts on both sides of the whole pipeline, those
@@ -280,6 +287,12 @@ pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext
         camera: apertrust_engine::raw::image_context(&raw).camera,
         ..full
     })
+}
+
+/// The image context of a case's plan over the gradient check's synthetic sweep, `width` ×
+/// `height`, which is no raw: the tone equalizer measures its radius on the sweep itself.
+pub fn synthetic_context(_case: &Case, width: u32, height: u32) -> ImageContext {
+    ImageContext::full(width, height)
 }
 
 /// The operations among [`ADDABLE`] that move pixels: the whole pipeline then crops the

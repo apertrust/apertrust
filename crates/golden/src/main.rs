@@ -908,10 +908,9 @@ fn gradient_plan(
     let input = upload(gpu, &source)?;
     let (width, height, desc) = (input.width(), input.height(), input.desc());
     let pixels = source.pixels.len();
-    // The synthetic sweep is no raw: its radius is measured on itself.
     let context = match references {
         Some(_) => ports::plan_context(case, width, height)?,
-        None => ImageContext::full(width, height),
+        None => ports::synthetic_context(case, width, height),
     };
     let mut pipeline = pollster::block_on(Pipeline::new(
         gpu,
