@@ -303,7 +303,7 @@ pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext
 /// A lens case's sweep carries the corrections of its raw, which no image is read for.
 pub fn synthetic_context(case: &Case, width: u32, height: u32) -> ImageContext {
     match case.operation {
-        "lens" => lens_synthetic_context(width, height),
+        "lens" => lens_synthetic_context(case.image, width, height),
         _ => ImageContext::full(width, height),
     }
 }

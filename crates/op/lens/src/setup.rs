@@ -19,10 +19,12 @@
 //! embedded-metadata method, version 2 (`_init_coeffs_md_v2`, `lens.cc:2498-2822`): the
 //! splines from the raw's corrections and the fine-tunes, the automatic scale, and their
 //! tangents by the four fine-tunes; and the kernel's uniforms and table
-//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). Only Fujifilm's corrections
-//! are ported so far.
+//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). Sony's and Fujifilm's
+//! corrections are ported so far.
 
-use apertrust_plugin::{FujifilmCorrection, ImageContext, LensCorrection, NotPorted, ParamValues};
+use apertrust_plugin::{
+    FujifilmCorrection, ImageContext, LensCorrection, NotPorted, ParamValues, SonyCorrection,
+};
 
 use crate::spline::{Scalar, interpolate};
 use crate::{
@@ -39,7 +41,8 @@ pub const KNOTS: usize = 16;
 /// darktable writes are 0, as its pipe data's `calloc` leaves them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Splines<S = f32> {
-    /// The knots the kernel reads, darktable's `nc`: 16 for Fujifilm.
+    /// The knots the kernel reads, darktable's `nc`: Sony's own, at most 16, and 16 for
+    /// Fujifilm.
     pub nc: usize,
     pub knots_dist: [S; KNOTS],
     /// Red, green and blue.
@@ -217,7 +220,7 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// `image`. `NotPorted` for the Lensfun method, only manual vignette, the manual vignette
 /// correction, embedded metadata on a photo without corrections (which darktable gives
 /// Lensfun's method while the module has not been set, and copies after), and the
-/// corrections of Sony, DNG and Olympus raws, until their build tasks. Version 1 of the
+/// corrections of DNG and Olympus raws, until their build tasks. Version 1 of the
 /// embedded algorithm is not in the schema (`docs/ports/lens.md`, Deliberate differences,
 /// 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
@@ -230,23 +233,10 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
     if params.float("v_strength") > 0.0 {
         return Err(not_ported("the manual vignette correction"));
     }
-    let fuji = match image
+    let corrections = image
         .camera
         .as_ref()
-        .and_then(|camera| camera.lens_correction.as_ref())
-    {
-        None => {
-            return Err(not_ported(
-                "embedded metadata on a photo without corrections",
-            ));
-        }
-        Some(LensCorrection::Fujifilm(fuji)) => fuji,
-        Some(LensCorrection::Sony(_)) => return Err(not_ported("Sony's embedded corrections")),
-        Some(LensCorrection::Dng(_)) => return Err(not_ported("a DNG's embedded corrections")),
-        Some(LensCorrection::Olympus(_)) => {
-            return Err(not_ported("Olympus's embedded corrections"));
-        }
-    };
+        .and_then(|camera| camera.lens_correction.as_ref());
     let bits = MODIFY_FLAG_BITS[params.choice("modify_flags") as usize];
     let fine = [
         Dual::slot(params.float("cor_dist_ft"), 0),
@@ -254,7 +244,19 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         Dual::slot(params.float("cor_ca_r_ft"), 2),
         Dual::slot(params.float("cor_ca_b_ft"), 3),
     ];
-    let mut splines = fujifilm(fine, bits, fuji);
+    let mut splines = match corrections {
+        None => {
+            return Err(not_ported(
+                "embedded metadata on a photo without corrections",
+            ));
+        }
+        Some(LensCorrection::Sony(correction)) => sony(fine, bits, correction),
+        Some(LensCorrection::Fujifilm(fuji)) => fujifilm(fine, bits, fuji),
+        Some(LensCorrection::Dng(_)) => return Err(not_ported("a DNG's embedded corrections")),
+        Some(LensCorrection::Olympus(_)) => {
+            return Err(not_ported("Olympus's embedded corrections"));
+        }
+    };
     autoscale(&mut splines, [image.width, image.height]);
     let scale_md = params.float("scale_md");
     Ok(Committed {
@@ -271,6 +273,64 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
             1.0
         },
     })
+}
+
+/// C's `powf(2, x)` with its derivative, `2^x · ln 2` along `x`'s.
+fn pow2(x: Dual) -> Dual {
+    let value = 2f32.powf(x.value);
+    Dual {
+        value,
+        tangent: x.tangent.map(|t| value * std::f32::consts::LN_2 * t),
+    }
+}
+
+/// `_init_coeffs_md_v2`'s Sony branch (`lens.cc:2510-2540`) with the fine-tunes
+/// `[ft_d, ft_v, ft_r, ft_b]` and the parameters' flag bits: the data's `nc` knots at
+/// `(i + 0.5) / (nc − 1)` for both splines, the distortion `ft_d · D · 2⁻¹⁴ + 1` for every
+/// channel, red's and blue's times `ft · C · 2⁻²¹ + 1`, and the brightness `2^(0.5 −
+/// 2^(ft_v · V · 2⁻¹³ − 1))`. Fewer than two knots correct nothing: none as darktable,
+/// which copies the image, and one where darktable's knot is 0.5 / 0, infinite, so its
+/// splines give their first value everywhere (`docs/ports/lens.md`, Deliberate
+/// differences, 3).
+fn sony(fine: [Dual; SLOTS], bits: u32, sony: &SonyCorrection) -> Splines<Dual> {
+    let [ft_d, ft_v, ft_r, ft_b] = fine;
+    let of = Dual::of;
+    let mut splines = Splines::zero();
+    let nc = (sony.nc as usize).min(KNOTS);
+    if nc < 2 {
+        return splines;
+    }
+    splines.nc = nc;
+    // powf(2, −14), powf(2, −21) and powf(2, −13), exact.
+    let [d_unit, ca_unit, v_unit] = [-14, -21, -13].map(|e| of(2f32.powi(e)));
+    for i in 0..nc {
+        // (float)(i + 0.5) / (nc − 1): the sum in double, exact, then a float division.
+        let knot = of((i as f64 + 0.5) as f32 / (nc - 1) as f32);
+        splines.knots_dist[i] = knot;
+        splines.knots_vig[i] = knot;
+        let distortion = if bits & DISTORTION != 0 {
+            ft_d * of(f32::from(sony.distortion[i])) * d_unit + of(1.0)
+        } else {
+            of(1.0)
+        };
+        splines.cor_rgb = splines.cor_rgb.map(|mut row| {
+            row[i] = distortion;
+            row
+        });
+        if bits & TCA != 0 {
+            splines.cor_rgb[0][i] =
+                splines.cor_rgb[0][i] * (ft_r * of(f32::from(sony.ca_r[i])) * ca_unit + of(1.0));
+            splines.cor_rgb[2][i] =
+                splines.cor_rgb[2][i] * (ft_b * of(f32::from(sony.ca_b[i])) * ca_unit + of(1.0));
+        }
+        splines.vig[i] = if bits & VIGNETTING != 0 {
+            let exponent = ft_v * of(f32::from(sony.vignetting[i])) * v_unit - of(1.0);
+            pow2(of(0.5) - pow2(exponent))
+        } else {
+            of(1.0)
+        };
+    }
+    splines
 }
 
 /// `_init_coeffs_md_v2`'s Fujifilm branch (`lens.cc:2541-2622`) with the fine-tunes

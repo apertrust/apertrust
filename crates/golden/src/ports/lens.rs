@@ -25,7 +25,8 @@ use apertrust_operations::lens::{
     EMBEDDED_METADATA, MODIFY_FLAG_BITS, SCHEMA, TCA, modify_flags_of,
 };
 use apertrust_plugin::{
-    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, Value,
+    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, SonyCorrection,
+    Value,
 };
 
 use super::words;
@@ -232,19 +233,20 @@ pub(super) fn lens_in_range(xmp: &str, index: usize, delta: f32) -> Result<bool>
 }
 
 /// The image context of the gradient check's synthetic sweep, `width` × `height`, for a
-/// lens case: a colour raw of that size with the corrections of the cases' raw,
-/// `xtransIV.raf`, so the sweep needs no image (`docs/ports/lens.md`, Gradients).
-pub(super) fn lens_synthetic_context(width: u32, height: u32) -> ImageContext {
+/// lens case on `image`: a colour raw of that size with the corrections of the case's raw,
+/// so the sweep needs no image (`docs/ports/lens.md`, Gradients).
+pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> ImageContext {
+    let (make, model, mosaic, corrections) = synthetic_raw(image);
     let camera = Camera {
-        make: "Fujifilm".to_owned(),
-        model: "X-T3".to_owned(),
-        alias: "X-T3".to_owned(),
+        make: make.to_owned(),
+        model: model.to_owned(),
+        alias: model.to_owned(),
         width,
         height,
         cfa: Some(Pattern {
-            width: 6,
-            height: 6,
-            values: vec![1; 36],
+            width: mosaic,
+            height: mosaic,
+            values: vec![1; (mosaic * mosaic) as usize],
         }),
         black: Pattern {
             width: 1,
@@ -261,7 +263,7 @@ pub(super) fn lens_synthetic_context(width: u32, height: u32) -> ImageContext {
         iso: 0.0,
         linear_response_limit: 1.0,
         user_crop: None,
-        lens_correction: Some(LensCorrection::Fujifilm(x_t3())),
+        lens_correction: Some(corrections),
         highlight_preservation: 0.0,
         orientation: 0,
         focal_length: 0.0,
@@ -272,6 +274,73 @@ pub(super) fn lens_synthetic_context(width: u32, height: u32) -> ImageContext {
         camera: Some(camera),
         ..ImageContext::full(width, height)
     }
+}
+
+/// The maker, the model, the mosaic's side (6 for X-Trans, 2 for Bayer) and the
+/// corrections of a lens case's raw `image`: the Sony cases' two ARWs and `xtransIV.raf`,
+/// the Fujifilm cases'. A lens case on another raw needs its own entry here.
+fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrection) {
+    match image {
+        ILCE_7RM5 => ("Sony", "ILCE-7RM5", 2, LensCorrection::Sony(ilce_7rm5())),
+        ILCE_6400 => ("Sony", "ILCE-6400", 2, LensCorrection::Sony(ilce_6400())),
+        XTRANS_IV => ("Fujifilm", "X-T3", 6, LensCorrection::Fujifilm(x_t3())),
+        other => panic!("no synthetic corrections for the lens case's raw {other}"),
+    }
+}
+
+/// The Fujifilm cases' raw, from darktable's integration-test images.
+const XTRANS_IV: &str = "xtransIV.raf";
+
+/// The Sony cases' raws, from the raw.pixls.us corpus.
+const ILCE_7RM5: &str = "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW";
+const ILCE_6400: &str = "Sony/ILCE-6400/DSC00087.ARW";
+
+/// Sony's corrections of `nc` knots, as `apertrust-raw` reads its ARW tags: the
+/// distortion in 2⁻¹⁴, chromatic aberration in 2⁻²¹ and vignetting in 2⁻¹³ steps.
+fn sony(distortion: &[i16], ca_r: &[i16], ca_b: &[i16], vignetting: &[i16]) -> SonyCorrection {
+    let nc = distortion.len();
+    let mut sony = SonyCorrection {
+        nc: nc as u32,
+        ..SonyCorrection::default()
+    };
+    sony.distortion[..nc].copy_from_slice(distortion);
+    sony.ca_r[..nc].copy_from_slice(ca_r);
+    sony.ca_b[..nc].copy_from_slice(ca_b);
+    sony.vignetting[..nc].copy_from_slice(vignetting);
+    sony
+}
+
+/// The ILCE-7RM5's ARW of the `lens-sony` case: 16 knots.
+fn ilce_7rm5() -> SonyCorrection {
+    sony(
+        &[
+            3, 0, -5, -12, -22, -32, -46, -58, -70, -77, -79, -70, -48, -4, 61, 168,
+        ],
+        &[
+            0, 0, 0, 128, 128, 128, 128, 256, 256, 256, 256, 256, 256, 256, 256, 256,
+        ],
+        &[
+            -256, -128, -128, 0, 0, 0, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+        ],
+        &[
+            0, 576, 1280, 2048, 2912, 3808, 4768, 5792, 6816, 7840, 8832, 9824, 10752, 11648,
+            12480, 13312,
+        ],
+    )
+}
+
+/// The ILCE-6400's ARW of the `lens-sony-11` case: 11 knots.
+fn ilce_6400() -> SonyCorrection {
+    sony(
+        &[29, 29, 58, 144, 259, 417, 633, 891, 1222, 1639, 2156],
+        &[
+            -1280, -1408, -1536, -1536, -1664, -1536, -1536, -1536, -1664, -1664, -1664,
+        ],
+        &[
+            0, -128, -256, -384, -512, -640, -640, -768, -896, -1024, -1152,
+        ],
+        &[0, 320, 768, 1376, 2080, 2816, 3744, 4992, 6528, 8384, 10592],
+    )
 }
 
 /// `xtransIV.raf`'s corrections, as `apertrust-raw` reads its X-Trans IV tags: the knots
@@ -308,7 +377,7 @@ mod tests {
     use crate::darktable::Reference;
     use crate::ports::{
         gradient_parameters, gradient_step, kernel_inputs, perturbed_in_range, perturbed_values,
-        plan_values,
+        plan_values, synthetic_context,
     };
     use crate::xmp::set_params_and_version;
     use apertrust_operations::lens::{ALL, LENSFUN, ONLY_VIGNETTE};
@@ -403,7 +472,7 @@ mod tests {
     fn every_case_runs_as_a_plan_on_the_next_release() {
         let is_lens = |case: &Case| case.operation == "lens";
         let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 4);
+        assert_eq!(lens.len(), 6);
         for case in cases::CASES {
             assert_eq!(
                 case.reference == Reference::Next,
@@ -437,16 +506,27 @@ mod tests {
         assert!(perturbed_in_range(finetune, 0, 1e-3).unwrap());
     }
 
-    /// The synthetic sweep's corrections are the cases' raw's, as `apertrust-raw` reads
-    /// them: needs `APERTRUST_TEST_IMAGES`.
+    /// Each lens case's synthetic sweep carries its raw's corrections, as `apertrust-raw`
+    /// reads them: needs `APERTRUST_TEST_IMAGES` and the raw corpus.
     #[test]
-    #[ignore = "needs APERTRUST_TEST_IMAGES"]
-    fn the_synthetic_corrections_are_xtrans_iv_raf_s() {
-        let path = crate::render::images_dir().unwrap().join("xtransIV.raf");
-        let raw = apertrust_raw::decode_file(&path).unwrap();
-        let camera = apertrust_engine::raw::image_context(&raw).camera.unwrap();
-        let synthetic = lens_synthetic_context(360, 240).camera.unwrap();
-        assert_eq!(camera.lens_correction, synthetic.lens_correction);
-        assert_eq!(camera.cfa.is_some(), synthetic.cfa.is_some());
+    #[ignore = "needs APERTRUST_TEST_IMAGES and the raw corpus"]
+    fn the_synthetic_corrections_are_the_case_s_raw_s() {
+        let images = crate::render::images_dir().unwrap();
+        let lens = cases::CASES.iter().filter(|case| case.operation == "lens");
+        for case in lens {
+            let path = crate::render::image_file(&images, case.image).unwrap();
+            let raw = apertrust_raw::decode_file(&path).unwrap();
+            let camera = apertrust_engine::raw::image_context(&raw).camera.unwrap();
+            let synthetic = synthetic_context(case, 360, 240).camera.unwrap();
+            assert!(camera.lens_correction.is_some(), "{}", case.name);
+            assert_eq!(
+                camera.lens_correction, synthetic.lens_correction,
+                "{}",
+                case.name
+            );
+            assert_eq!(camera.make, synthetic.make, "{}", case.name);
+            let mosaic = |camera: &Camera| camera.cfa.as_ref().map(|cfa| cfa.width);
+            assert_eq!(mosaic(&camera), mosaic(&synthetic), "{}", case.name);
+        }
     }
 }

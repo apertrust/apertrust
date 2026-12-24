@@ -22,8 +22,8 @@
 //! the ranges' ends; a tiled render equals the untiled one bit for bit, and a tile's
 //! pixels read nothing outside its region; its derivatives are finite differences of the
 //! two-pass render; the engine runs both passes and the derivatives as these tests do;
-//! and at the identity it leaves the plan. Over the corpus's Fujifilm profiles, odd
-//! sizes, scales and tile grids off the workgroup's. CI runs them on software GPUs.
+//! and at the identity it leaves the plan. Over the corpus's Fujifilm and Sony profiles,
+//! odd sizes, scales and tile grids off the workgroup's. CI runs them on software GPUs.
 
 use std::sync::OnceLock;
 
@@ -31,13 +31,26 @@ use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipeline};
 use apertrust_op_flip::Flip;
-use apertrust_op_lens::testing::{fine_tuned, fujifilm_photo, profiles, x_t3, x_t5};
+use apertrust_op_lens::testing::{
+    corrected_photo, every_profile, fine_tuned, fujifilm_photo, ilce_6400, x_t3, x_t5,
+};
 use apertrust_op_lens::{
     self as lens, ALL, DISTORTION, Lens, TCA, Uniforms, VIGNETTING, modify_flags_of,
 };
 use apertrust_plugin::{
-    Extent, Geometry, ImageContext, ImageDesc, ParamValues, PassHeader, Resource, Value,
+    Extent, Geometry, ImageContext, ImageDesc, LensCorrection, ParamValues, PassHeader, Resource,
+    Value,
 };
+
+/// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
+/// distortion, and the ILCE-6400's, the strongest pincushion, in 11 knots.
+fn slow_profiles() -> [(&'static str, LensCorrection); 3] {
+    [
+        ("X-T3", LensCorrection::Fujifilm(x_t3())),
+        ("X-T5", LensCorrection::Fujifilm(x_t5())),
+        ("ILCE-6400", LensCorrection::Sony(ilce_6400())),
+    ]
+}
 
 /// The GPU and the kernel's entry points, made once for every test in this file:
 /// compiling takes tens of seconds on a software GPU.
@@ -276,6 +289,8 @@ fn derivative(kernel: &ImageKernel, rendered: &Render, weights: &[[f32; 4]]) -> 
 fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
     let vignetting = modify_flags_of(VIGNETTING);
     let warp = modify_flags_of(DISTORTION | TCA);
+    // Fujifilm's passes: its vignetting table holds 0 past its knots, so the vignetting
+    // runs, dividing by 1 where the image lies. Sony's tables are all 1, so none runs.
     for (name, fine, flags, passes) in [
         (
             "every correction at 0",
@@ -291,9 +306,13 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
         ),
         ("the warp at 0", [0.0, 1.0, 0.0, 0.0], warp, &[]),
     ] {
-        for (profile, fuji) in profiles() {
+        for (profile, corrections) in every_profile() {
+            let passes: &[&str] = match corrections {
+                LensCorrection::Sony(_) => &[],
+                _ => passes,
+            };
             for size in SIZES {
-                let image = fujifilm_photo(size, &fuji);
+                let image = corrected_photo(size, &corrections);
                 let pixels = noise(size[0] * size[1], 0x51f7);
                 let params = fine_tuned(fine, 1.0, flags);
                 let rendered = render(&params, &image, Place::whole(size), &pixels);
@@ -310,8 +329,8 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
 #[test]
 fn the_vignetting_divides_each_pixel_by_its_brightness() {
     let size = SIZES[1];
-    for (name, fuji) in profiles() {
-        let image = fujifilm_photo(size, &fuji);
+    for (name, corrections) in every_profile() {
+        let image = corrected_photo(size, &corrections);
         for ft_v in [0.8, 1.0, 2.0] {
             let params = fine_tuned([1.0, ft_v, 1.0, 1.0], 1.0, modify_flags_of(VIGNETTING));
             assert!(lens::geometry(&params, &image).is_none());
@@ -362,14 +381,22 @@ fn coordinates([x, y, width, height]: [u32; 4], value: fn(u32, u32) -> f32) -> V
         .collect()
 }
 
-/// Where channel `c` of output pixel `at` of the stage samples the stage, as the setup's
-/// splines compute it at the pipe's scale: `fmaf(d, cx, w2)` and `fmaf(d, cy, h2)`.
-fn cpu_position(committed: &lens::Committed, extent: &Extent, c: usize, at: [u32; 2]) -> [f32; 2] {
+/// Output pixel `at`'s offset from the centre over the image scale, `cx` and `cy`, and
+/// its radius, at the pipe's scale.
+fn cpu_offset(committed: &lens::Committed, extent: &Extent, at: [u32; 2]) -> [f32; 3] {
     let [w2, h2, r] = Uniforms::centre(extent.scale, extent.full);
     let inv_scale_md = 1.0 / committed.scale_md;
     let cx = (at[0] as f32 - w2) * inv_scale_md;
     let cy = (at[1] as f32 - h2) * inv_scale_md;
-    let d = committed.splines.distortion(c, r * cx.hypot(cy));
+    [cx, cy, r * cx.hypot(cy)]
+}
+
+/// Where channel `c` of output pixel `at` of the stage samples the stage, as the setup's
+/// splines compute it at the pipe's scale: `fmaf(d, cx, w2)` and `fmaf(d, cy, h2)`.
+fn cpu_position(committed: &lens::Committed, extent: &Extent, c: usize, at: [u32; 2]) -> [f32; 2] {
+    let [w2, h2, _] = Uniforms::centre(extent.scale, extent.full);
+    let [cx, cy, radius] = cpu_offset(committed, extent, at);
+    let d = committed.splines.distortion(c, radius);
     [d.mul_add(cx, w2), d.mul_add(cy, h2)]
 }
 
@@ -382,10 +409,10 @@ fn cpu_position(committed: &lens::Committed, extent: &Extent, c: usize, at: [u32
 #[test]
 fn the_kernels_positions_are_the_splines_and_backward() {
     let mut checked = 0;
-    for (name, fuji) in [("X-T3", x_t3()), ("X-T5", x_t5())] {
+    for (name, corrections) in slow_profiles() {
         for size in SIZES {
             for (fine, scale_md) in SETTINGS {
-                let image = fujifilm_photo(size, &fuji);
+                let image = corrected_photo(size, &corrections);
                 let params = fine_tuned(fine, scale_md, modify_flags_of(DISTORTION | TCA));
                 let committed = lens::commit(&params, &image).unwrap();
                 let geometry = lens::geometry(&params, &image).unwrap();
@@ -455,10 +482,10 @@ fn the_kernels_positions_are_the_splines_and_backward() {
 #[test]
 fn a_pixel_lands_where_forward_says() {
     let mut checked = 0;
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for size in SIZES {
             for (fine, scale_md) in SETTINGS {
-                let image = fujifilm_photo(size, &fuji);
+                let image = corrected_photo(size, &corrections);
                 let params = fine_tuned(fine, scale_md, modify_flags_of(DISTORTION | TCA));
                 let Some(geometry) = lens::geometry(&params, &image) else {
                     continue;
@@ -511,8 +538,8 @@ fn finite_for_zero_negative_and_bright_input_at_the_ranges_ends() {
         .collect();
     let ones = vec![[1.0; 4]; pixels.len()];
     let mut runs = 0;
-    for (name, fuji) in profiles() {
-        let image = fujifilm_photo(size, &fuji);
+    for (name, corrections) in every_profile() {
+        let image = corrected_photo(size, &corrections);
         for fine in [
             [0.0; 4],
             [2.0; 4],
@@ -538,7 +565,7 @@ fn finite_for_zero_negative_and_bright_input_at_the_ranges_ends() {
             }
         }
     }
-    assert_eq!(runs, 40);
+    assert_eq!(runs, 8 * every_profile().len());
 }
 
 /// The output split into tiles of `tile` pixels, x, y, width and height, each cut at
@@ -575,10 +602,10 @@ fn tiled_settings() -> Vec<(&'static str, [f32; 4], f32, u32)> {
 #[test]
 fn a_tiled_render_equals_the_untiled_one() {
     let mut compared = 0;
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for size in SIZES {
             for (what, fine, scale_md, flags) in tiled_settings() {
-                let image = fujifilm_photo(size, &fuji);
+                let image = corrected_photo(size, &corrections);
                 let params = fine_tuned(fine, scale_md, flags);
                 let Some(geometry) = lens::geometry(&params, &image) else {
                     panic!("{name}: the warp moves pixels");
@@ -629,15 +656,15 @@ fn a_tiled_render_equals_the_untiled_one() {
 
 /// Every tap of a tile's pixels lies in the tile's region: the untiled render, from the
 /// bounds with every pixel outside the tile's region set to 10³⁰, gives the tile's
-/// pixels as the clean untiled render does, bit for bit. Over two profiles, every
+/// pixels as the clean untiled render does, bit for bit. Over three profiles, every
 /// setting, two scales and the tile grids.
 #[test]
 fn a_tiles_pixels_read_only_its_region() {
     const POISON: [f32; 4] = [1e30; 4];
     let size = SIZES[0];
     let mut compared = 0;
-    for (name, fuji) in [("X-T3", x_t3()), ("X-T5", x_t5())] {
-        let image = fujifilm_photo(size, &fuji);
+    for (name, corrections) in slow_profiles() {
+        let image = corrected_photo(size, &corrections);
         for (what, fine, scale_md, flags) in tiled_settings() {
             let params = fine_tuned(fine, scale_md, flags);
             let geometry = lens::geometry(&params, &image).unwrap();
@@ -684,7 +711,9 @@ fn a_tiles_pixels_read_only_its_region() {
 
 /// Each slot's forward derivative, per pixel, against central differences of the
 /// two-pass render on a smooth image, wherever every channel's taps lie inside the
-/// bounds, so no position is clamped; and reverse mode, per pixel, each slot's forward
+/// bounds, so no position is clamped, and the step moves no distortion knot across the
+/// pixel's radius, where the spline has a corner (the ILCE-6400's corners lie within 1e-3
+/// of one at test 0145's stronger edit); and reverse mode, per pixel, each slot's forward
 /// derivative summed over RGB, the weights it is given. Every correction on, and the warp
 /// alone, test 0145's stronger edit.
 #[test]
@@ -712,9 +741,9 @@ fn the_derivatives_are_finite_differences() {
     ];
     let (base_fine, base_scale) = SETTINGS[1];
     let mut checked = 0;
-    for (name, fuji) in [("X-T3", x_t3()), ("X-T5", x_t5())] {
+    for (name, corrections) in slow_profiles() {
         for flags in [ALL, modify_flags_of(DISTORTION | TCA)] {
-            let image = fujifilm_photo(size, &fuji);
+            let image = corrected_photo(size, &corrections);
             let base = fine_tuned(base_fine, base_scale, flags);
             let committed = lens::commit(&base, &image).unwrap();
             let extent = stage(size, 1.0);
@@ -737,7 +766,12 @@ fn the_derivatives_are_finite_differences() {
                         let p = cpu_position(&committed, &extent, c, at);
                         (0..2).all(|axis| p[axis] > 3.0 && p[axis] < size[axis] as f32 - 4.0)
                     });
-                    if !inside {
+                    let radius = cpu_offset(&committed, &extent, at)[2];
+                    let s = &committed.splines;
+                    let knots_moved = &committed.tangents[slot].knots_dist;
+                    let near_knot = (0..s.nc)
+                        .any(|j| (radius - s.knots_dist[j]).abs() <= (knots_moved[j] * step).abs());
+                    if !inside || near_knot {
                         continue;
                     }
                     checked += 1;

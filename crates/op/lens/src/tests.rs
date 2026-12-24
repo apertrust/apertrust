@@ -53,6 +53,10 @@ fn every_option_names_its_bits_once() {
 #[test]
 fn defaults_follow_the_photo() {
     let fuji = Some(LensCorrection::Fujifilm(x_t3()));
+    let sony = Some(LensCorrection::Sony(SonyCorrection {
+        nc: 2,
+        ..SonyCorrection::default()
+    }));
     for (image, method, flags) in [
         (
             photo(X_T3_SIZE, fuji.clone(), false),
@@ -64,6 +68,7 @@ fn defaults_follow_the_photo() {
             EMBEDDED_METADATA,
             DISTORTION_VIGNETTING,
         ),
+        (photo(X_T3_SIZE, sony, false), EMBEDDED_METADATA, ALL),
         (photo(X_T3_SIZE, None, false), LENSFUN, ALL),
         (photo(X_T3_SIZE, None, true), LENSFUN, DISTORTION_VIGNETTING),
         (ImageContext::full(640, 480), LENSFUN, ALL),
@@ -120,11 +125,6 @@ fn what_is_not_ported_says_so() {
             params(&[]),
             &ImageContext::full(640, 480),
             "embedded metadata on a photo without corrections",
-        ),
-        (
-            params(&[]),
-            &with(LensCorrection::Sony(SonyCorrection::default())),
-            "Sony's embedded corrections",
         ),
         (
             params(&[]),
