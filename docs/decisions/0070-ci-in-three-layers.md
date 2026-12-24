@@ -17,6 +17,7 @@ Apertrust runs on Windows, macOS and Linux ([0006](0006-two-programs-on-three-de
    - **the full test suite on macOS**, on the runner's paravirtual Metal device, on every push to main, and on a pull request that changes a macOS-relevant path or is labelled `full-ci`. The paths are listed in `.github/macos-paths.txt`, one git glob a line. The list covers:
      - the platform code ([0164](0164-platform-code-only-in-platform-modules.md)): `apertrust-display`, `apertrust-gpu-memory`, the base's and the app's `platform` modules;
      - the GPU side, since Metal runs every kernel through naga's translation to MSL: the engine, the operations, the plugin crate, the colour crate and the generated WGSL;
+     - the code chosen at run time for macOS with no cfg: the update's installers and the restart's launcher;
      - macOS packaging, the manifests, the lockfile, the toolchain, the workflows and `kittest.toml`.
 
    The checks are pre-commit's, so a contributor runs locally what CI runs.
