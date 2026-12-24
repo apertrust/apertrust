@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Translation: the interface's words in British and American English, Ukrainian and
-//! Polish, with their plurals, and numbers in each language's format (`docs/gui.md`,
+//! Translation: the interface's words in British and American English, Ukrainian,
+//! Polish and German, with their plurals, and numbers in each language's format (`docs/gui.md`,
 //! Translation; decision 36).
 //!
 //! Messages are Fluent, in `locales/<locale>/*.ftl`, compiled in. A message missing from
@@ -66,17 +66,19 @@ pub enum Locale {
     EnUs,
     Uk,
     Pl,
+    De,
     /// English made longer and accented, in brackets: `[Çöpý éďíť~~~~]`. It shows clipped
     /// text and strings that escaped translation.
     Pseudo,
 }
 
 impl Locale {
-    pub const ALL: [Locale; 5] = [
+    pub const ALL: [Locale; 6] = [
         Locale::EnGb,
         Locale::EnUs,
         Locale::Uk,
         Locale::Pl,
+        Locale::De,
         Locale::Pseudo,
     ];
 
@@ -87,6 +89,7 @@ impl Locale {
             Locale::EnUs => "en-US",
             Locale::Uk => "uk",
             Locale::Pl => "pl",
+            Locale::De => "de",
             Locale::Pseudo => "en-XA",
         }
     }
@@ -98,6 +101,7 @@ impl Locale {
             Locale::EnUs => "English (US)",
             Locale::Uk => "Українська",
             Locale::Pl => "Polski",
+            Locale::De => "Deutsch",
             Locale::Pseudo => "Pseudo-locale",
         }
     }
@@ -125,6 +129,7 @@ impl Locale {
                 "en" => return Locale::EnGb,
                 "uk" => return Locale::Uk,
                 "pl" => return Locale::Pl,
+                "de" => return Locale::De,
                 _ => {}
             }
         }
@@ -160,6 +165,10 @@ impl Locale {
                 include_str!("../locales/pl/ui.ftl"),
                 include_str!("../locales/pl/tools.ftl"),
             ],
+            Locale::De => &[
+                include_str!("../locales/de/ui.ftl"),
+                include_str!("../locales/de/tools.ftl"),
+            ],
         }
     }
 
@@ -170,6 +179,7 @@ impl Locale {
             Locale::Uk => 1,
             Locale::Pl => 2,
             Locale::EnUs => 3,
+            Locale::De => 4,
         }
     }
 }
@@ -181,6 +191,7 @@ impl Choice for Locale {
         (Locale::EnUs, Locale::EnUs.id()),
         (Locale::Uk, Locale::Uk.id()),
         (Locale::Pl, Locale::Pl.id()),
+        (Locale::De, Locale::De.id()),
         (Locale::Pseudo, Locale::Pseudo.id()),
     ];
 
@@ -204,7 +215,8 @@ impl Translator {
         Translator {
             locale,
             bundle: bundle(locale),
-            english: matches!(locale, Locale::Uk | Locale::Pl).then(|| bundle(Locale::EnGb)),
+            english: matches!(locale, Locale::Uk | Locale::Pl | Locale::De)
+                .then(|| bundle(Locale::EnGb)),
         }
     }
 
@@ -420,6 +432,7 @@ fn bundle(locale: Locale) -> FluentBundle<FluentResource> {
         1 => number_in::<1, _>,
         2 => number_in::<2, _>,
         3 => number_in::<3, _>,
+        4 => number_in::<4, _>,
         _ => number_in::<0, _>,
     }));
     if locale == Locale::Pseudo {
@@ -495,7 +508,13 @@ fn number_in<const L: usize, M>(value: &FluentValue, _: &M) -> Option<String> {
     let FluentValue::Number(number) = value else {
         return None;
     };
-    let locale = [Locale::EnGb, Locale::Uk, Locale::Pl, Locale::EnUs][L];
+    let locale = [
+        Locale::EnGb,
+        Locale::Uk,
+        Locale::Pl,
+        Locale::EnUs,
+        Locale::De,
+    ][L];
     Some(signed_number(
         locale,
         number.value,
@@ -570,9 +589,10 @@ fn signed_number(
     format!("{sign}{body}")
 }
 
-/// The CLDR number formatters for British English, Ukrainian, Polish and American English,
-/// without and with digit grouping, made when first used.
-static FORMATTERS: [[OnceLock<DecimalFormatter>; 2]; 4] = [
+/// The CLDR number formatters for British English, Ukrainian, Polish, American English and
+/// German, without and with digit grouping, made when first used.
+static FORMATTERS: [[OnceLock<DecimalFormatter>; 2]; 5] = [
+    [OnceLock::new(), OnceLock::new()],
     [OnceLock::new(), OnceLock::new()],
     [OnceLock::new(), OnceLock::new()],
     [OnceLock::new(), OnceLock::new()],
@@ -596,9 +616,10 @@ fn formatter(locale: Locale, grouping: bool) -> &'static DecimalFormatter {
     })
 }
 
-/// The CLDR date and time formatters for British English, Ukrainian, Polish and American
-/// English, made when first used.
-static DATE_TIMES: [OnceLock<DateTimes>; 4] = [
+/// The CLDR date and time formatters for British English, Ukrainian, Polish, American
+/// English and German, made when first used.
+static DATE_TIMES: [OnceLock<DateTimes>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
@@ -635,16 +656,18 @@ fn date_time(locale: Locale, at: u64) -> Option<String> {
 }
 
 /// The CLDR formatters of a medium date with its weekday and a time to the second, and of
-/// one without its weekday, for British English, Ukrainian, Polish and American English,
+/// one without its weekday, for British English, Ukrainian, Polish, American English and German,
 /// made when first used.
 static WEEKDAYS_TO_SECOND: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMDET>>;
-    4] = [
+    5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
 ];
-static DAYS_TO_SECOND: [OnceLock<DateTimes>; 4] = [
+static DAYS_TO_SECOND: [OnceLock<DateTimes>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
@@ -680,21 +703,24 @@ fn to_second(locale: Locale, at: chrono::NaiveDateTime, weekday: bool) -> Option
 }
 
 /// The CLDR formatters of a medium date, with its year and without, and of one with its
-/// time to the minute, for British English, Ukrainian, Polish and American English, made
+/// time to the minute, for British English, Ukrainian, Polish, American English and German, made
 /// when first used.
-static MEDIUM_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMD>>; 4] = [
+static MEDIUM_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMD>>; 5] = [
     OnceLock::new(),
-    OnceLock::new(),
-    OnceLock::new(),
-    OnceLock::new(),
-];
-static MEDIUM_MONTH_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::MD>>; 4] = [
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
 ];
-static DAYS_TO_MINUTE: [OnceLock<DateTimes>; 4] = [
+static MEDIUM_MONTH_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::MD>>; 5] = [
+    OnceLock::new(),
+    OnceLock::new(),
+    OnceLock::new(),
+    OnceLock::new(),
+    OnceLock::new(),
+];
+static DAYS_TO_MINUTE: [OnceLock<DateTimes>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
@@ -702,7 +728,8 @@ static DAYS_TO_MINUTE: [OnceLock<DateTimes>; 4] = [
 ];
 
 /// The CLDR formatters of a long date with its weekday, made when first used.
-static LONG_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMDE>>; 4] = [
+static LONG_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMDE>>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
@@ -786,13 +813,15 @@ pub fn local_day(at: u64) -> Option<i32> {
 
 /// The CLDR month-and-day formatters, and the year-month-and-day ones, for British
 /// English, Ukrainian, Polish and American English, made when first used.
-static MONTH_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::MD>>; 4] = [
+static MONTH_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::MD>>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
 ];
-static YEAR_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMD>>; 4] = [
+static YEAR_DAYS: [OnceLock<FixedCalendarDateTimeFormatter<Gregorian, fieldsets::YMD>>; 5] = [
+    OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),
     OnceLock::new(),

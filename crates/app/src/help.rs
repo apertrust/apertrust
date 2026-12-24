@@ -92,10 +92,11 @@ pub fn version_of(version: &str) -> String {
 }
 
 /// The Guide's language for the interface's `locale`: `en` for both Englishes, the Guide
-/// written in British English as the interface's source is, and for the pseudo-locale.
+/// written in British English as the interface's source is, for the pseudo-locale, and for
+/// German, which has no Guide yet.
 fn language(locale: Locale) -> &'static str {
     match locale {
-        Locale::EnGb | Locale::EnUs | Locale::Pseudo => "en",
+        Locale::EnGb | Locale::EnUs | Locale::Pseudo | Locale::De => "en",
         Locale::Uk => "uk",
         Locale::Pl => "pl",
     }

@@ -40,6 +40,7 @@ fn days_follow_each_language_with_the_year_only_where_it_is_another() {
     assert_eq!(written(Locale::EnUs, day(2026, 11, 12)), "November 12");
     assert_eq!(written(Locale::Uk, day(2026, 11, 12)), "12 листопада");
     assert_eq!(written(Locale::Pl, day(2026, 11, 12)), "12 listopada");
+    assert_eq!(written(Locale::De, day(2026, 11, 12)), "12. November");
     assert_eq!(written(Locale::EnGb, day(2025, 3, 14)), "14 March 2025");
     // Days count in the local calendar, the day before one less.
     use chrono::TimeZone as _;
@@ -67,6 +68,7 @@ fn dates_and_times_follow_each_language() {
     assert_eq!(written(Locale::EnUs), "10/21/2026, 5:52\u{202f}PM");
     assert_eq!(written(Locale::Uk), "21.10.2026, 17:52");
     assert_eq!(written(Locale::Pl), "21.10.2026, 17:52");
+    assert_eq!(written(Locale::De), "21.10.2026, 17:52");
     assert_eq!(written(Locale::Pseudo), written(Locale::EnGb));
 }
 
@@ -106,6 +108,7 @@ fn a_clock_s_time_and_a_size_follow_each_language() {
     assert_eq!(bytes(Locale::EnGb, 1.5, 1, "gb"), "1.5 GB");
     assert_eq!(bytes(Locale::Uk, 1.5, 1, "gb"), "1,5 ГБ");
     assert_eq!(bytes(Locale::Pl, 4.0, 1, "kb"), "4,0 kB");
+    assert_eq!(bytes(Locale::De, 4.0, 1, "kb"), "4,0 kB");
 }
 
 #[test]
@@ -135,6 +138,11 @@ fn plurals_follow_each_language() {
     assert_eq!(count(&pl, 5.0), "5 zdjęć");
     assert_eq!(count(&pl, 22.0), "22 zdjęcia");
     assert_eq!(count(&pl, 1.5), "1,5 zdjęcia");
+    let de = Translator::new(Locale::De);
+    assert_eq!(count(&de, 1.0), "1 Foto");
+    assert_eq!(count(&de, 2.0), "2 Fotos");
+    assert_eq!(count(&de, 21.0), "21 Fotos");
+    assert_eq!(count(&de, 1.5), "1,5 Fotos");
 }
 
 /// A number given with at least a decimal keeps it, in each language's numbers.
@@ -151,6 +159,7 @@ fn a_number_with_its_decimals_keeps_them() {
     assert_eq!(size(Locale::EnGb, 1.25), "1.25 MB");
     assert_eq!(size(Locale::Uk, 1.5), "1,5 МБ");
     assert_eq!(size(Locale::Pl, 1.5), "1,5 MB");
+    assert_eq!(size(Locale::De, 1.5), "1,5 MB");
 }
 
 /// Crop's Custom names its terms ungrouped, as a ratio is typed, in each language, with
@@ -163,7 +172,7 @@ fn crop_s_custom_terms_are_never_grouped() {
         args.set("n", 5000.0);
         Translator::new(locale).text_with("tool-crop-preset-aspect_ratio-custom", Some(&args))
     };
-    for locale in [Locale::EnGb, Locale::Uk, Locale::Pl] {
+    for locale in [Locale::EnGb, Locale::Uk, Locale::Pl, Locale::De] {
         assert_eq!(custom(locale), "7071:5000", "{locale:?}");
     }
 }
@@ -187,11 +196,13 @@ fn signed_numbers_in_messages_take_a_plus_in_each_language_s_numbers() {
     assert_eq!(mark(Locale::EnUs, 0.5), "+0.5 EV");
     assert_eq!(mark(Locale::Uk, 0.5), "+0,5 EV");
     assert_eq!(mark(Locale::Pl, 1.5), "+1,5 EV");
+    assert_eq!(mark(Locale::De, 1.5), "+1,5 EV");
     assert_eq!(mark(Locale::EnGb, -6.3), "−6.3 EV");
     assert_eq!(mark(Locale::Uk, -6.3), "−6,3 EV");
     assert_eq!(mark(Locale::EnGb, 0.0), "+0.0 EV");
     assert_eq!(change(Locale::EnGb, 0.4), "Change +0.40 EV");
     assert_eq!(change(Locale::Pl, 0.4), "Zmiana +0,40 EV");
+    assert_eq!(change(Locale::De, 0.4), "Änderung +0,40 EV");
     assert_eq!(change(Locale::Uk, -1.25), "Зміна −1,25 EV");
 }
 
@@ -213,6 +224,7 @@ fn numbers_in_messages_are_grouped_in_each_language_s_way() {
         count(&Translator::new(Locale::Pl), 12345.0),
         "12\u{a0}345 zdjęć"
     );
+    assert_eq!(count(&Translator::new(Locale::De), 12345.0), "12.345 Fotos");
 }
 
 #[test]
@@ -254,6 +266,10 @@ fn typed_numbers_are_read_in_the_locale_and_with_the_point() {
     assert_eq!(uk.parse_number("1.5"), Some(1.5));
     assert_eq!(uk.parse_number("-0,7 EV"), Some(-0.7));
     assert_eq!(uk.parse_number("1\u{a0}234,5"), Some(1234.5));
+    // German groups with a point where it writes a comma, and reads a lone one as decimal.
+    let de = Translator::new(Locale::De);
+    assert_eq!(de.parse_number("1,5"), Some(1.5));
+    assert_eq!(de.parse_number("1.5"), Some(1.5));
     assert_eq!(en.parse_number("abc"), None);
     assert_eq!(en.parse_number(""), None);
 }
@@ -262,7 +278,9 @@ fn typed_numbers_are_read_in_the_locale_and_with_the_point() {
 fn the_locale_follows_the_user_s_languages() {
     assert_eq!(Locale::negotiate(["uk-UA"]), Locale::Uk);
     assert_eq!(Locale::negotiate(["pl-PL", "en"]), Locale::Pl);
-    assert_eq!(Locale::negotiate(["de-DE", "uk"]), Locale::Uk);
+    assert_eq!(Locale::negotiate(["de-DE", "uk"]), Locale::De);
+    assert_eq!(Locale::negotiate(["de_AT.UTF-8"]), Locale::De);
+    assert_eq!(Locale::negotiate(["fr-FR", "uk"]), Locale::Uk);
     assert_eq!(Locale::negotiate(["en-US"]), Locale::EnUs);
     assert_eq!(Locale::negotiate(["EN-us"]), Locale::EnUs);
     // As the app passes Unix's LANG, without its encoding.
@@ -377,7 +395,7 @@ fn a_menu_item_reads_its_menu_attribute_first() {
 /// which [`Translator::attribute`] would fall back to for a word a translation lacks.
 #[test]
 fn a_translation_without_menu_words_shows_its_own_message_never_english_s() {
-    for locale in [Locale::Uk, Locale::Pl] {
+    for locale in [Locale::Uk, Locale::Pl, Locale::De] {
         let tr = Translator::new(locale);
         let english = with_attribute(Locale::EnGb, "menu");
         assert!(english.len() > 50, "British English has few `.menu`s");
@@ -495,7 +513,7 @@ fn inline_variables(inline: &ast::InlineExpression<&str>, names: &mut BTreeSet<S
 #[test]
 fn every_translation_is_complete_and_uses_english_s_variables() {
     let english = variables(Locale::EnGb);
-    for locale in [Locale::Uk, Locale::Pl] {
+    for locale in [Locale::Uk, Locale::Pl, Locale::De] {
         let translated = variables(locale);
         let missing: Vec<_> = english
             .keys()
@@ -916,4 +934,5 @@ fn a_number_s_maximum_decimals_hold() {
     assert_eq!(wide(Locale::EnGb), "16.37:1");
     assert_eq!(wide(Locale::Uk), "16,37:1");
     assert_eq!(wide(Locale::Pl), "16,37:1");
+    assert_eq!(wide(Locale::De), "16,37:1");
 }
