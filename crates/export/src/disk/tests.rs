@@ -35,6 +35,25 @@ fn a_leading_tilde_is_the_home_folder() {
     );
 }
 
+/// A home as Windows gives it, a drive's letter and backslashes, as on every system: its
+/// backslashes become the forward slashes a pattern reads as separators, never escapes, and
+/// the folder the pattern names is in it.
+#[test]
+fn a_windows_home_is_written_with_forward_slashes() {
+    for home in [r"C:\Users\ana", r"C:\Users\ana\"] {
+        let fixed = home_for_tilde("~/out/$(FILE.NAME)", Some(Path::new(home)));
+        assert_eq!(fixed, "C:/Users/ana/out/$(FILE.NAME)", "{home}");
+        let pattern = Pattern::parse(&fixed).expect("a pattern");
+        assert_eq!(
+            pattern.expand(&Values::default()),
+            "C:/Users/ana/out/",
+            "{home}"
+        );
+    }
+    let fixed = home_for_tilde("~", Some(Path::new(r"D:\ana")));
+    assert_eq!(fixed, "D:/ana");
+}
+
 #[test]
 fn the_mtime_in_whole_seconds_is_compared_with_the_change_time() {
     let at = |secs: u64, millis: u64| UNIX_EPOCH + Duration::from_millis(secs * 1000 + millis);

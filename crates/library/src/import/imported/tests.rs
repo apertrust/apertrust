@@ -137,6 +137,34 @@ fn on_windows_only_the_system_drive_s_root_is_refused() {
     assert_eq!(on_d("D:/$(YEAR)"), None);
 }
 
+/// The person's folders as Windows gives them, a drive's letter and backslashes, as on every
+/// system: a pattern's tree starts in them, a leading `~` is the home, and the system
+/// drive's root reached through them is still refused.
+#[test]
+fn on_windows_folders_with_backslashes_are_trees() {
+    let ana = Places {
+        home: Some(PathBuf::from(r"C:\Users\ana")),
+        pictures: Some(PathBuf::from(r"C:\Users\ana\Pictures")),
+        desktop: Some(PathBuf::from(r"C:\Users\ana\Desktop")),
+        user_name: "ana".to_owned(),
+        open_folder: Some(PathBuf::from(r"D:\Shoots\Lisbon")),
+    };
+    let root = |pattern: &str| tree_root_as(pattern, &ana, true, "C:");
+    let path = |text: &str| Some(PathBuf::from(text));
+    assert_eq!(
+        root("$(FOLDER.PICTURES)/$(YEAR)"),
+        path(r"C:\Users\ana\Pictures")
+    );
+    assert_eq!(
+        root("$(FOLDER.PICTURES)/Apertrust"),
+        path(r"C:\Users\ana\Pictures/Apertrust")
+    );
+    assert_eq!(root("~/Archive"), path(r"C:\Users\ana/Archive"));
+    assert_eq!(root("$(FOLDER.OPEN)/$(YEAR)"), path(r"D:\Shoots\Lisbon"));
+    assert_eq!(root("$(FOLDER.HOME)/../../$(YEAR)"), None);
+    assert_eq!(root("$(FOLDER.HOME)/../.."), None);
+}
+
 /// The default folder's tree is walked where Folder lies elsewhere, once where Folder lies
 /// inside it or it inside Folder's.
 #[test]
