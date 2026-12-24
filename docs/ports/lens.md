@@ -22,7 +22,7 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is not ported yet.** The first build task is done: Fujifilm's corrections are read into the image context (Slices, 1). Task 2's setup and task 4's kernel were written to 5.6.2 and change as Slices lists.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and the operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2). The kernel comes next, so no pipeline runs it yet.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
@@ -104,7 +104,7 @@ The embedded-metadata method reads `method`, `modify_flags`, `cor_dist_ft`, `cor
 | Lensfun's | `inverse`, `scale`, `crop`, `focal`, `aperture`, `distance`, `target_geom`, `camera`, `lens`, `tca_override`, `tca_r`, `tca_b` | | | from the EXIF and lensfun's database | the Lensfun method ([lens-lensfun.md](lens-lensfun.md#parameters)) | Lens correction, the later part |
 | | `reserved[2]` | f32 | | 0 | padding | none |
 
-**The schema** (version 1, Apertrust's count), proposed:
+**The schema** (version 1, Apertrust's count), built:
 
 - `method` and `modify_flags` as choices named from darktable's descriptions: `embedded_metadata`, `lensfun`, `only_vignette`; `none`, `all`, `distortion_tca`, `distortion_vignetting`, `tca_vignetting`, `distortion`, `tca`, `vignetting`;
 - the four fine-tunes, `scale_md` and the manual vignette's three, with darktable's introspection ranges and defaults;
@@ -409,7 +409,7 @@ With fine-tunes 0 and `scale_md` 1 every table is 1 and every position an intege
 
   Sweeping the border is enough while each channel's map `ρ ↦ ρ · d(ρ)` increases with ρ: the map keeps rays from the centre and their order, so an interior point lands between two border points' images.
 - **`_distort_backtransform_md`** (an output point to the input, at full resolution, `w2 = 0.5 · W`): green's map, `(d · cx + w2, d · cy + h2)`, with `cx = (px − w2) / scale_md` and the radius through `hypot`. The product and sum are written unfused here, where `_process_md` writes `fmaf`; darktable's release `-ffast-math` may fuse them, so `backward` matches the kernel's positions within the last bit, not bit for bit.
-- **`_distort_transform_md`** (an input point to the output): a fixed-point iteration on green's map, starting at the point itself. Up to 10 times: `cx`, `cy` from the estimate, the residual `target − (d · cx + w2)` per axis; stop when both are under 0.5 pixels, else add the residual.
+- **`_distort_transform_md`** (an input point to the output): a fixed-point iteration on green's map, starting at the point itself. Up to 10 times: `cx`, `cy` from the estimate, the residual `target − (d · cx + w2)` per axis; stop when both are under 0.5 pixels, else add the residual, times `scale_md` (Deliberate differences).
 - **`_distort_mask_md`:** step 4 on one channel with green's map and `fmaf` positions, the result clipped to [0, 1]; for layers' masks (Phase 4).
 - With `nc = 0` or no flags, the point maps return false (no change) and `distort_mask` copies.
 
@@ -470,13 +470,15 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 
 From decision 25:
 
-1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2. It shows "use latest algorithm" only for an edit made with version 1. The import of darktable's edits leaves out the module of such an edit while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
-2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until its own build tasks ([lens-lensfun.md](lens-lensfun.md#slices); decisions 5 and 165). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
+1. **Version 1 of the embedded algorithm is not ported:** the schema has no field for it (Parameters), so no edit of Apertrust's holds it, and where darktable's parameters are decoded, an edit with `has_been_set` true and version 1 is refused as not ported (`ports/lens.rs`, Slices 5; the import's decoder). darktable gives every new instance version 2. It shows "use latest algorithm" only for an edit made with version 1. The import of darktable's edits leaves out the module of such an edit while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
+2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until its own build tasks ([lens-lensfun.md](lens-lensfun.md#slices); decisions 5 and 165). So is embedded metadata on an image without corrections: darktable sends it to Lensfun while `has_been_set` is false, and for a set edit copies the input unchanged (`_commit_params_md` with `nc` 0), where the port refuses it and reports it. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed Sony or Fujifilm tag gives no correction where darktable can read past its values. Opcode lists are validated as 5.8.0 validates them, so they do not differ.
 5. **Bicubic only in this part:** darktable's warp interpolator is a darktable preference, bicubic by default, which the harness keeps. The preference's other choices are bilinear and lanczos2, already in the shared module (`apertrust_color::interpolation`). They are the choices of the warp interpolator setting, `processing.warp_interpolator`. The session and the CLI put that setting in `ImageContext::warp_interpolator` (decision 123). Lens correction is to read it there, as every warp does. This is not a departure from any reference.
 
 None departs from what darktable-cli exports reproducibly for the cases, so no setting only the harness reaches is needed (decision 15).
+
+**One more, for points only: the point map's inverse converges at every scale.** `_distort_transform_md`'s fixed-point step is scaled by `scale_md`. The map stretches by about `1 / scale_md`, so darktable's own step oscillates at 0.5 and diverges below it, which the scale slider reaches (0.1 to 2), and pickers and markers would land away from their content. At scale 1, every edit's default, the step is darktable's. No pixel changes.
 
 Two behaviours that could differ follow darktable: the clamping and mirroring at darktable's box, the bounds, rather than at the image's edges; and Fujifilm's table past its knots.
 
@@ -515,7 +517,7 @@ None yet: the operation has no tool, so no darktable action of its module is por
 
 Under decision 11 (a slot only where the output pass's derivative entry points equal finite differences of whole renders): the four fine-tunes, `cor_dist_ft`, `cor_vig_ft`, `cor_ca_r_ft`, `cor_ca_b_ft`, in that order. The render runs in two passes, but the warp pass's derivative entry points recompute the vignetting pass's gains at each tap (decision 167), so each fine-tune is exact through both.
 
-- **Structure:** the tables are the setup's, so `prepare` also computes their tangents and passes them as tables. These are the derivative of every knot and value in each fine-tune through darktable's f32 setup, and the automatic scale's at its maximising sample and channel. The kernel's forward mode takes them through:
+- **Structure:** the tables are the setup's, so `prepare` also computes their tangents and passes them in the uniforms, which `main` does not read. These are the derivative of every knot and value in each fine-tune through darktable's f32 setup, and the automatic scale's at its maximising sample and channel. The kernel's forward mode takes them through:
   - the spline lookup: its segment chosen by a `no_diff` search, then a differentiable linear interpolation of the entries it read (never a branch choosing which entries a differentiable function reads);
   - the positions;
   - the bicubic weights' derivative in position (Keys' cubic is C¹);
@@ -585,11 +587,11 @@ Dependencies on other work:
 - the engine's bounds (decision 25; `docs/engine.md`, Geometry), planned, come before task 4's kernel;
 - task 3's interpolator is built, shared with rotate and perspective, and stays at 5.6.2's code, which lens correction's clamped positions sample as 5.8.0 does (decision 166).
 
-Tasks 2 and 4 were first written to 5.6.2; what each changes for 5.8.0 is listed under it.
+Task 4 was first written to 5.6.2; what it changes for 5.8.0 is listed under it.
 
 ```mermaid
 flowchart TD
-    t1["1. Fujifilm in the image context (built)"] --> t2["2. Setup for Fujifilm"]
+    t1["1. Fujifilm in the image context (built)"] --> t2["2. Setup for Fujifilm (built)"]
     t2 --> t4["4. Kernel and registration"]
     t3["3. Warp interpolator (built)"] --> t4
     bounds["Engine: the bounds"] --> t4
@@ -609,22 +611,17 @@ flowchart TD
    - `crates/raw/tests/lens.rs` holds every corpus RAF and darktable's two X-Trans test images to Exiv2 0.28.9's dump (`crates/raw/tests/corpus/lens-exiv2.txt`), with darktable's arithmetic restated. The GFX 50S and every other raw give none. Every RAF's last knot times `cropf` is at least 1 (1506/1420 on all six).
    - `info` and the decoding corpus's `expected.txt` are unchanged.
    - Files: `crates/raw/src/{lib.rs, lens.rs}`, `crates/raw/tests/lens.rs`, `crates/raw/tests/corpus/lens-exiv2.txt`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, and the tests that build a `Camera`.
-2. **The operation's setup for Fujifilm.** The crate `apertrust-op-lens`:
-   - manifest (camera RGB 13, `default_enabled` off, differentiable, radius 0, provenance), schema version 1 (Parameters), `defaults(image)`;
-   - `prepare`'s Fujifilm version 2 tables, automatic scale and tangents;
-   - `Operation::geometry`: identity extent, `input_region`, `forward`, `backward`, and a tile's region through the bounds once the engine's step provides them;
-   - `corrections_done(params, image)` for the tool's readout (Setup, The corrections done);
-   - `NotPorted` for version 1, Lensfun and the other types until their slices;
-   - unit tests restating darktable's arithmetic.
+2. **The operation's setup for Fujifilm** (built). The crate `apertrust-op-lens`:
+   - its manifest (camera RGB 13, `default_enabled` off, differentiable, radius 0, provenance), schema version 1 (Parameters) and `defaults(image)`;
+   - `commit`, `commit_params` with version 2's Fujifilm tables, the automatic scale and the tables' tangents by the four fine-tunes, computed once through dual numbers (`Dual`) whose values are darktable's f32 arithmetic;
+   - `prepare`'s one pass, `main`: the uniforms (`Uniforms`, 1,360 bytes: `w2`, `h2`, `r` and `1 / scale_md`, the output's and the input's origins, the input's size, `nc`, the flags, the bounds, the interpolator, then each slot's tangents of the distortion's knots, the three channels' values and the vignetting's values) and one table (`Splines::bytes`, 384 bytes: the distortion's knots, red's, green's and blue's values, the vignetting's knots and values, rows of 16 f32); no pass where nothing changes;
+   - `geometry`, the `LensGeometry`: identity extent, `input_region` as `_modify_roi_in_md`, `forward` and `backward` as the point maps, and a tile's region holding every tap clamped to and mirrored at the bounds; none where the warp moves no pixel;
+   - `corrections_done(params, image)` for the tool's readout (Setup, The corrections done), the option of `modify_flags` the bits name;
+   - `NotPorted` for Lensfun, only manual vignette, the manual vignette's strength above 0, embedded metadata without corrections, the other types and warp interpolators other than bicubic, until their tasks;
+   - 5.8.0's arithmetic throughout: `f32::hypot` for every radius (the automatic scale's corner, `centre`'s `1 / hypot(w2, h2)`, the radii of `input_region`, `forward` and `backward`), the spline's last step `dx.mul_add(dydx, y0)` with the slope divided first, and `corrections_done`'s distortion where green varies from its first entry;
+   - unit tests restating darktable 5.8.0's arithmetic over five profiles, every option of `modify_flags`, seven sets of fine-tunes and four sizes, the tangents against central differences, the corrections done on the photos' tables and on tables made by hand, the regions against `_modify_roi_in_md` restated at four scales, every tap of 37 × 23 tiles at `_process_md`'s fused positions, and forward then backward within half a pixel.
 
-   Files: `crates/op/lens/{Cargo.toml, src/lib.rs, src/setup.rs, src/geometry.rs}`, the root `Cargo.toml` (`members`). Out of scope: the kernel.
-
-   **For 5.8.0** (written to 5.6.2 first):
-   - the provenance `release: "5.8.0"`, `commit: "f3d053079a"`;
-   - `hypot` (`f32::hypot`) for every `sqrt(x² + y²)`: the automatic scale's corner radius, `centre`'s `1 / hypot(w2, h2)`, and the radii of `input_region`, `forward` and `backward`;
-   - the spline's last step as `dx.mul_add(dydx, y0)`, with `dydx` divided first;
-   - `corrections_done`: distortion where green's table varies from its first entry by more than 1e-7, not where any channel differs from 1;
-   - the unit tests restated with the same arithmetic.
+   The `Operation` implementation comes with the kernel (task 4), as rotate and perspective's did. Files: `crates/op/lens/{Cargo.toml, src/lib.rs, src/setup.rs, src/geometry.rs, src/spline.rs}` with their tests, the root `Cargo.toml` (`[workspace.dependencies]`).
 3. **The warp interpolator** (built): darktable's bilinear, bicubic, lanczos2 and lanczos3, `_compute_upsampling_kernel`'s taps and `_mirror`, as a Slang module with its Rust reference, in `apertrust-color` (decision 65; `docs/engine.md`, Geometry, Interpolation). `dt_interpolation_compute_sample`, one channel at a stride, comes with task 4. Files: `crates/color/slang/interpolation.slang`, `crates/color/src/interpolation.rs`, `crates/color/src/lib.rs`.
 4. **The kernel and registration.**
    - Two passes (Per pixel; decision 167): `vignette`, step 3 per input pixel into image-shaped scratch (step 1 joins it in task 10), left out where vignetting is off; `main`, step 4 per channel through the interpolator from the scratch, or from the input without it, clamped to and mirrored at the bounds from the uniforms, positions with `fma`, radii with the refined hypot.
