@@ -242,8 +242,8 @@ fn a_cancelled_touch_keeps_the_value_it_reached_and_ends_the_drag() {
         assert!(reached > 1.0, "{reached}");
         let last = from + vec2(60.0, 0.0);
         if released {
-            // As `android::touch::end_cancelled` gives it: the release first, where the
-            // finger last was.
+            // As `android_logic::touch::end_cancelled` gives it: the release first, where
+            // the finger last was.
             harness.event(Event::PointerButton {
                 pos: last,
                 button: PointerButton::Primary,

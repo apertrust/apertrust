@@ -28,7 +28,7 @@ use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::android::EventLoopBuilderExtAndroid;
 use egui_winit::winit::platform::android::activity::AndroidApp;
 
-use super::{Device, Refusal};
+use crate::platform::android_logic::{self, Device, Refusal};
 
 /// The activity and the command line `android_main` read, which `main` takes.
 static STARTED: OnceLock<(AndroidApp, Vec<OsString>)> = OnceLock::new();
@@ -51,13 +51,13 @@ static STARTED: OnceLock<(AndroidApp, Vec<OsString>)> = OnceLock::new();
 )]
 fn android_main(app: AndroidApp) {
     let args = match apertrust_display::android::intent_args(&app) {
-        Ok(args) => super::command_line(&args.unwrap_or_default()),
+        Ok(args) => android_logic::command_line(&args.unwrap_or_default()),
         Err(e) => {
             eprintln!("apertrust: the intent's args not read: {e}");
             Vec::new()
         }
     };
-    if let Some(flag) = super::folder_flag(&args) {
+    if let Some(flag) = android_logic::folder_flag(&args) {
         eprintln!("apertrust: {flag}: Android's folders are the app's own");
         std::process::exit(2);
     }
@@ -69,7 +69,7 @@ fn android_main(app: AndroidApp) {
         smallest_width_dp: app.config().smallest_screen_width_dp(),
         memory: apertrust_display::android::total_memory(),
     };
-    if let Err(refusal) = super::check(device) {
+    if let Err(refusal) = android_logic::check(device) {
         eprintln!("apertrust: this device is not supported: {device:?}");
         refuse(app, refusal);
         std::process::exit(1);
@@ -115,10 +115,10 @@ pub(crate) fn with_android_app<T>(builder: &mut EventLoopBuilder<T>) {
 pub(crate) fn install(ctx: &egui::Context) {
     super::files::check();
     if let Some((app, _)) = STARTED.get() {
-        super::text::install(ctx, app.clone());
+        super::keyboard::install(ctx, app.clone());
         super::insets::install(ctx, app.clone());
         super::font_size::install(ctx, app.clone());
-        super::opened::receive(app, ctx);
+        super::receiving::receive(app, ctx);
     }
 }
 

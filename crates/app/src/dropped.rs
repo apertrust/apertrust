@@ -271,7 +271,7 @@ pub fn refused_line(path: &Path, why: Refusal, missing: Option<&std::io::Error>)
 /// absolute.
 pub fn resolved(path: &Path, folder: bool) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
-    if cfg!(windows) {
+    if apertrust_base::fs::CANONICAL_IS_VERBATIM {
         return absolute;
     }
     let canonical = |path: &Path| std::fs::canonicalize(path).ok();

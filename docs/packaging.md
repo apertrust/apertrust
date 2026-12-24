@@ -507,7 +507,7 @@ The inner quotes keep the extra whole through `adb shell`; `-S` stops a running 
 
   `pathPattern` is matched against the URI's decoded path, so it catches a file manager's URI that carries the name, the system Files app's when browsing the tablet, and not one with an id alone.
 
-The URI is mapped to a path in Rust (`crates/app/src/android/opened.rs`), what each app sends and what is refused:
+The URI is mapped to a path in Rust (`crates/app/src/platform/android_logic/opened.rs`), what each app sends and what is refused:
 
 | URI | Sent by | Mapped to |
 | --- | --- | --- |

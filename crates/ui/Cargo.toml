@@ -12,8 +12,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-# For `settings::Choice` alone, which its theme, language and scopes' choices implement
-# (decision 43), and, in the tests, `testing::gpu_lock`; never the base crate's logging.
+# For `settings::Choice`, which its theme, language and scopes' choices implement
+# (decision 43), `settings::Platform`, which orders an alert's buttons, and, in the tests,
+# `testing::gpu_lock`; never the base crate's logging.
 apertrust-base.workspace = true
 # The time a job ended, and a history step's, on the local clock.
 chrono.workspace = true

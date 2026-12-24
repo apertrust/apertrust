@@ -26,6 +26,7 @@
 //! in the order they are seen. Its node is an alert dialog named by the title, unless the
 //! window it is drawn in is that node already ([`AlertBody::in_alert_window`]).
 
+use apertrust_base::settings::Platform;
 use egui::accesskit::Role as AccessRole;
 use egui::{Key, Label, Modifiers, RichText, Ui, WidgetInfo};
 
@@ -51,7 +52,7 @@ pub enum ButtonOrder {
 impl ButtonOrder {
     /// The platform's.
     pub const fn platform() -> ButtonOrder {
-        if cfg!(windows) {
+        if matches!(Platform::THIS, Platform::Windows) {
             ButtonOrder::DefaultFirst
         } else {
             ButtonOrder::DefaultLast

@@ -14,86 +14,22 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The app on an Android tablet (decision 122; experimental): how it starts and runs there.
-//!
-//! **The entry** is `android_main` (`start`), which android-activity's GameActivity glue
-//! calls on a thread of its own once the activity is created, in place of `main`. It reads
-//! the activity's intent's `args` extra as the command line ([`command_line`]), refusing the
-//! flags that name a folder ([`folder_flag`]), checks the device is a tablet with the
-//! memory the app needs ([`check`]), showing an alert and ending where it is not, then
-//! runs the desktop's `main` on the event loop android-activity gives
-//! (`with_android_app`), the command line it read its own (`command_line_given`). Its log
-//! lines go to stderr as on the desktop, which android-activity hands to logcat through
-//! liblog, tagged `RustStdoutStderr`.
-//!
-//! **The window** is drawn edge to edge, as Android 15 and later have it, its interface laid
-//! out within the system bars and the display cutout ([`insets`], `within_bars`).
-//!
-//! **The type** follows Android's Font size, the design system's type tokens alone, read as
-//! the app starts and again as Android's configuration changes ([`font_size`]; decision 122,
-//! step 5). **Touch mode,** step 5's other part, is the interface mode there: the
-//! `interface.mode` setting's computed default on Android is Touch, and the desktop's Touch
-//! mode is the app's own (`docs/gui.md`, Touch mode).
-//!
-//! **Typing** reaches egui through GameActivity's text input, which winit 0.30 drops
-//! ([`text`]), installed on the main window's context as it is made (`install`).
-//!
-//! **The folders** are the app's own ([`folders`]): the user data folder its files folder,
-//! the cache in its no-backup folder (decision 122, step 2). **The machine id** is
-//! `ANDROID_ID`'s, hashed with the files folder ([`machine`]).
-//!
-//! **As the app leaves the screen,** when winit reports `Suspended`, a gesture under way
-//! ends as a cancelled touch, completing its change ([`touch`]), its settings and
-//! `state.toml` are written, as the desktop writes them on exit, since Android may end a
-//! process in the background with none, and the session frees the memory the engine can
-//! render again, as it does on a low-memory warning ([`pause`]; decision 122, step 4). The
-//! surface comes and goes with the window; the engine stays.
-//!
-//! **All files access** is read as the app starts and as it comes back, and the start
-//! window asks for it; without it nothing opens ([`files`]; decision 122, step 3).
-//!
-//! **The system's pickers** take the file dialogs' place, their choices mapped to paths
-//! ([`documents`]); the log window's save dialog answers as a cancel. **Import's sources**
-//! are the volumes Android reports ([`volumes`]).
-//!
-//! **Another app's open,** `ACTION_VIEW` as the app starts or while it runs, opens as a drop
-//! of the file would where its URI maps to a path, and is refused otherwise ([`opened`];
-//! decision 122, step 6).
+//! What Android's part of the platform module decides with nothing of Android's to ask,
+//! built on every platform so that its tests run there too (decision 164): the start's
+//! command line read from the intent ([`command_line`]), the flag that names a folder
+//! ([`folder_flag`]), the check of the device ([`check`]), the wait for the edit's save as
+//! the app leaves the screen ([`wait_for_save`]), the pickers' and another app's URIs
+//! mapped to paths ([`documents`], [`opened`]), the soft keyboard's text as egui's events
+//! ([`text`]) and a touch the system cancels ended ([`touch`]). Android's own calls are in
+//! `android`.
 
 pub(crate) mod documents;
-#[cfg(target_os = "android")]
-pub(crate) mod files;
-#[cfg(target_os = "android")]
-mod folders;
-#[cfg(target_os = "android")]
-pub(crate) mod font_size;
-#[cfg(target_os = "android")]
-mod insets;
-#[cfg(target_os = "android")]
-mod machine;
-mod opened;
-#[cfg(target_os = "android")]
-mod pause;
-#[cfg(target_os = "android")]
-mod start;
+pub(crate) mod opened;
 pub(crate) mod text;
-mod touch;
-#[cfg(target_os = "android")]
-pub(crate) mod volumes;
+pub(crate) mod touch;
 
 use std::ffi::OsString;
 use std::time::{Duration, Instant};
-
-#[cfg(target_os = "android")]
-pub(crate) use folders::folders;
-#[cfg(target_os = "android")]
-pub(crate) use insets::within_bars;
-#[cfg(target_os = "android")]
-pub(crate) use machine::give_machine_id;
-#[cfg(target_os = "android")]
-pub(crate) use pause::Pausing;
-#[cfg(target_os = "android")]
-pub(crate) use start::{command_line_given, install, with_android_app};
 
 /// The smallest width a device's screen has at its narrowest, in dp, that the app starts
 /// on: a tablet's (decision 122).

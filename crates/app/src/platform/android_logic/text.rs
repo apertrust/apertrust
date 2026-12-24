@@ -27,7 +27,7 @@
 //! focus moves, and at a press of the pointer or of a hardware keyboard's key that moves
 //! the cursor or the selection, either of which moves it where the keyboard cannot see it. Not at each word committed: the keyboard's next keys can come
 //! before it takes the empty state, and typed twice. A field that refuses what is typed, a
-//! number field letters, keeps the keyboard's state ahead of it until the next press. The event loop asks for a frame when the state changed ([`changed`], from
+//! number field letters, keeps the keyboard's state ahead of it until the next press. The event loop asks for a frame when the state changed (`android::keyboard::changed`, from
 //! `launch::Gated`), since winit asks for none. The keyboard shows and hides as egui asks
 //! for text input, which winit does on Android.
 //!
@@ -94,86 +94,6 @@ pub(crate) fn afresh(moved: bool, events: &[egui::Event]) -> bool {
                     }
             )
         })
-}
-
-#[cfg(target_os = "android")]
-pub(crate) use bridge::{changed, install};
-
-#[cfg(target_os = "android")]
-mod bridge {
-    use std::sync::{Arc, Mutex, OnceLock};
-
-    use eframe::egui;
-    use egui_winit::winit::platform::android::activity::AndroidApp;
-    use egui_winit::winit::platform::android::activity::input::TextInputState;
-
-    /// The keyboard's text as the last frame took it, and the field it was typed in.
-    struct Seen {
-        app: AndroidApp,
-        text: String,
-        focus: Option<egui::Id>,
-    }
-
-    /// The bridge's state and the main window's context, for [`changed`].
-    static BRIDGE: OnceLock<(Arc<Mutex<Seen>>, egui::Context)> = OnceLock::new();
-
-    /// The plugin that gives egui the keyboard's text before each frame.
-    struct Bridge(Arc<Mutex<Seen>>);
-
-    /// Gives the main window's context, `ctx`, the soft keyboard's text from `app`'s
-    /// activity.
-    pub(crate) fn install(ctx: &egui::Context, app: AndroidApp) {
-        let seen = Arc::new(Mutex::new(Seen {
-            app,
-            text: String::new(),
-            focus: None,
-        }));
-        if BRIDGE.set((Arc::clone(&seen), ctx.clone())).is_ok() {
-            ctx.add_plugin(Bridge(seen));
-        }
-    }
-
-    /// Asks the main window for a frame where the keyboard's text changed since the last
-    /// frame took it: called by the event loop each time it has handled what woke it.
-    pub(crate) fn changed() {
-        let Some((seen, ctx)) = BRIDGE.get() else {
-            return;
-        };
-        let Ok(seen) = seen.lock() else {
-            return;
-        };
-        if seen.app.text_input_state().text != seen.text {
-            ctx.request_repaint();
-        }
-    }
-
-    impl egui::plugin::Plugin for Bridge {
-        fn debug_name(&self) -> &'static str {
-            "Android text input"
-        }
-
-        fn input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
-            let Ok(mut seen) = self.0.lock() else {
-                return;
-            };
-            let focus = ctx.memory(|m| m.focused());
-            let moved = focus != seen.focus;
-            seen.focus = focus;
-            let now = seen.app.text_input_state();
-            if now.text != seen.text {
-                input.events.extend(super::typed(&seen.text, &now.text));
-                seen.text.clone_from(&now.text);
-            }
-            // A press or a move: the field holds what it took, the keyboard starts again
-            // from nothing.
-            if super::afresh(moved, &input.events) {
-                if !seen.text.is_empty() || moved {
-                    seen.app.set_text_input_state(TextInputState::default());
-                }
-                seen.text.clear();
-            }
-        }
-    }
 }
 
 #[cfg(test)]

@@ -66,8 +66,6 @@ crates/app/src/jobs/**
 crates/app/src/menus.rs
 crates/app/src/menus/**
 crates/app/src/popups.rs
-crates/app/src/dropped.rs
-crates/app/src/hardware.rs
 crates/app/src/hardware/**
 crates/app/src/restart.rs
 crates/app/src/update/**
@@ -80,10 +78,6 @@ crates/app/src/instance.rs
 crates/app/src/instance/tests.rs
 crates/app/src/app/hand_offs.rs
 crates/engine/src/gpu.rs
-crates/ui/src/components/alert.rs
-crates/app/src/actions/registry.rs
-crates/app/src/android.rs
-crates/app/src/android/**
 
 # Dependencies, the toolchain, the checkout and CI.
 **/Cargo.toml

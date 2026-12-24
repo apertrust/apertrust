@@ -28,7 +28,7 @@
 //! - **a press cancelled in the frame it began** never reaches egui.
 //!
 //! The app leaving the screen, winit's `Suspended`, which may come before Android's cancel,
-//! ends a press held the same way (`pause`).
+//! ends a press held the same way (`android::pause`).
 
 use eframe::egui;
 

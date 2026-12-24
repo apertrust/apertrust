@@ -33,12 +33,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
+use apertrust_base::settings::Platform;
 use apertrust_export::disk::home_for_tilde;
 use eframe::egui;
 
 /// Whether this is Windows, whose paths take `\` as a separator and whose chosen folders'
 /// backslashes become `/`.
-pub const WINDOWS: bool = cfg!(windows);
+pub const WINDOWS: bool = matches!(Platform::THIS, Platform::Windows);
 
 /// The file part of a path that is a folder alone, darktable's `$(FILE.NAME)`.
 pub const FILE_NAME: &str = "$(FILE.NAME)";

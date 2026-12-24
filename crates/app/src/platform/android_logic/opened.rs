@@ -16,14 +16,14 @@
 
 //! Opening a photo from another app on Android (decision 122, step 6): a file manager's or
 //! a gallery's open, an intent `ACTION_VIEW` whose data is a URI, as the app starts or while
-//! it runs, a new intent then (`receive`).
+//! it runs, a new intent then (`android::receiving`).
 //!
 //! A URI that maps to a path on the tablet's storage, a card or a drive opens as a drop of
 //! that file would, with All files access, through the files the system opens with the app
 //! (`apertrust_display::give_opened_files`): its photo alone, replacing the window's place.
 //! Any other, a cloud drive's say, which may have no path and no folder for its edit, is
 //! refused with the alert a picker's choice from another provider gets
-//! (`documents::say_refused`), until a design for copying one is decided.
+//! (`android::picking::say_refused`), until a design for copying one is decided.
 //!
 //! The URIs that map ([`viewed`]):
 //!
@@ -110,74 +110,6 @@ pub(crate) fn shared(path: &str) -> Option<PathBuf> {
         )
         && parts.all(|part| matches!(part, Component::Normal(_)));
     plain.then(|| path.to_owned())
-}
-
-#[cfg(target_os = "android")]
-pub(crate) use receiving::receive;
-
-/// The intents' URIs, read through `apertrust-display`, and the paths they map to opened.
-#[cfg(target_os = "android")]
-mod receiving {
-    use std::path::PathBuf;
-    use std::sync::OnceLock;
-
-    use eframe::egui;
-    use egui_winit::winit::platform::android::activity::AndroidApp;
-
-    use super::Viewed;
-    use crate::android::{documents, files};
-
-    /// The main window's context, woken to say a URI refused.
-    static WAKE: OnceLock<egui::Context> = OnceLock::new();
-
-    /// Opens what the intent the app started with asks for, then what each new intent asks
-    /// for as it comes. Once, as the main window's context is made, before the app is: the
-    /// start's file is then among the files it opens first.
-    pub(crate) fn receive(app: &AndroidApp, ctx: &egui::Context) {
-        let _ = WAKE.set(ctx.clone());
-        match apertrust_display::android::intent_viewed(app) {
-            Ok(Some(uri)) => open(app, &uri),
-            Ok(None) => {}
-            Err(e) => tracing::warn!(target: "control", "the start's intent not read: {e}"),
-        }
-        let running = app.clone();
-        apertrust_display::android::on_viewed(move |uri| open(&running, &uri));
-    }
-
-    /// Opens the file at `uri` as a drop of it would, where it maps to a path, or says it
-    /// refused. Without All files access nothing opens, as the start window says.
-    fn open(app: &AndroidApp, uri: &str) {
-        files::check();
-        if !files::allowed() {
-            tracing::warn!(target: "control", "{uri}: not opened without All files access");
-            return;
-        }
-        let path = path(app, uri);
-        tracing::debug!(target: "control", "viewed {uri}: {path:?}");
-        match path {
-            Some(path) => apertrust_display::give_opened_files(vec![path]),
-            None => {
-                documents::refuse();
-                if let Some(ctx) = WAKE.get() {
-                    ctx.request_repaint();
-                }
-            }
-        }
-    }
-
-    /// The path `uri` maps to ([`super::viewed`]), a content URI's asked of its provider.
-    fn path(app: &AndroidApp, uri: &str) -> Option<PathBuf> {
-        match super::viewed(uri, &documents::primary_storage())? {
-            Viewed::Path(path) => Some(path),
-            Viewed::Asked(asked) => match apertrust_display::android::data_path(app, &asked) {
-                Ok(path) => super::shared(&path?),
-                Err(e) => {
-                    tracing::debug!(target: "control", "{asked}: its provider gives no path: {e}");
-                    None
-                }
-            },
-        }
-    }
 }
 
 #[cfg(test)]

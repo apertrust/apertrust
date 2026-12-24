@@ -29,11 +29,12 @@
 //! `linux.rs` and `android.rs`, each giving the same constants and functions, and
 //! `desktop.rs`, `unix.rs`, `drawn_menus.rs`, `hand_off.rs` (Windows and Linux, whose
 //! second start hands off through a channel) and `no_hand_off.rs` (macOS and Android, whose
-//! has none) for what several share. Each platform's `channel` is the second start's
-//! socket or pipe, whose message and logic stay in `instance`. This file holds
-//! the only cfg lines, choosing the file, and re-exports what the chosen one gives, so a
-//! caller has none. [`dialog_host`] holds the dialog host's choices per platform, which
-//! every platform's tests run.
+//! has none) for what several share. `android_logic.rs` holds what Android's part decides
+//! with nothing of Android's to ask, built on every platform for its tests. Each
+//! platform's `channel` is the second start's socket or pipe, whose message and logic stay
+//! in `instance`. This file holds the only cfg lines, choosing the file, and re-exports
+//! what the chosen one gives, so a caller has none. [`dialog_host`] holds the dialog host's
+//! choices per platform, which every platform's tests run.
 
 use std::path::PathBuf;
 
@@ -48,6 +49,8 @@ use crate::{dialogs, reveal};
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(target_os = "android", test))]
+mod android_logic;
 #[cfg(not(target_os = "android"))]
 mod desktop;
 mod drawn_menus;
