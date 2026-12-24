@@ -123,7 +123,8 @@ repos:
         language: system
         files: ^crates/(ui|app)/src/.*\.rs$
         exclude: ^crates/(ui/src/gallery(/.*)?|app/src/spike)\.rs$
-      # Both platforms' lists, .github/macos-paths.txt and .github/windows-paths.txt; a
+      # A platform cfg only in the platform code's three places (decision 164), and covered
+      # by both platforms' lists, .github/macos-paths.txt and .github/windows-paths.txt; a
       # change to a list alone is checked with --all-files, as in CI.
       - id: platform-paths
         name: Platform paths

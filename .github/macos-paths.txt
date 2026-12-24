@@ -23,38 +23,15 @@ crates/op/**
 crates/plugin/**
 crates/color/**
 
-# The packages, and the update installer's macOS part.
+# The packages.
 packaging/Packager.toml
 packaging/macos/**
+
+# Code chosen at run time for this platform, with no cfg: the update's installers and
+# the restart's launcher.
+crates/app/src/restart.rs
 crates/app/src/update.rs
 crates/app/src/update/**
-
-# Other files with macOS code, until they move into a platform module (decision 164).
-crates/app/src/app/hand_offs.rs
-crates/app/src/dialog_host.rs
-crates/app/src/dialog_host/**
-crates/app/src/instance.rs
-crates/app/src/instance/**
-crates/app/src/launch.rs
-crates/app/src/launch/**
-crates/app/src/menus.rs
-crates/app/src/package.rs
-crates/app/src/popups.rs
-crates/app/src/restart.rs
-crates/app/src/reveal.rs
-crates/app/src/window.rs
-crates/app/src/window/**
-crates/base/src/folders.rs
-crates/base/src/fs.rs
-crates/base/src/fs/**
-crates/base/src/settings/storage.rs
-crates/cli/src/beside.rs
-crates/cli/src/zoom.rs
-crates/export/src/disk.rs
-crates/library/src/import.rs
-crates/library/src/listing.rs
-crates/library/src/volumes.rs
-crates/library/src/walk.rs
 
 # Dependencies, the toolchain and CI.
 **/Cargo.toml
