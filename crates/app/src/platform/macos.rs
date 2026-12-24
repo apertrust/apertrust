@@ -19,7 +19,7 @@
 
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS as _;
 use egui_winit::winit::window::{Window, WindowAttributes};
@@ -34,6 +34,9 @@ pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
     save_asked,
 };
+pub(crate) use super::no_hand_off as channel;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use menus::NativeMenus;
 
@@ -56,6 +59,9 @@ pub(crate) const CAPTION_BUTTONS: bool = false;
 
 /// The style of the caption buttons the app would draw ([`CAPTION_BUTTONS`]).
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Windows;
+
+/// The file manager is Finder.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Finder;
 
 /// Windows are placed in points, not pixels (`window::on_screen`).
 pub(crate) const PLACED_IN_POINTS: bool = true;

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use apertrust_base::folders::{self, Folders, Given};
 use apertrust_engine::gpu::SubmitGate;
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use eframe::egui;
 use egui_winit::winit::event::WindowEvent;
 use egui_winit::winit::event_loop::{ActiveEventLoop, EventLoopBuilder};
@@ -35,6 +35,9 @@ use crate::instance::Token;
 use crate::pointers::Sharp;
 
 pub(crate) use super::drawn_menus::NativeMenus;
+pub(crate) use super::no_hand_off as channel;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 pub(crate) use crate::android::{command_line_given as command_line, give_machine_id};
 
@@ -60,6 +63,9 @@ pub(crate) const CAPTION_BUTTONS: bool = false;
 
 /// The style of the caption buttons the app would draw ([`CAPTION_BUTTONS`]).
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Windows;
+
+/// The file manager, whatever it is, called Files.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Files;
 
 /// Windows are placed in pixels, kept on the monitor they overlap most.
 pub(crate) const PLACED_IN_POINTS: bool = false;

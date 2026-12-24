@@ -15,11 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Linux's part of the app's platform module: the Toolbar as the title bar with its own
-//! caption buttons, the system's browser, and the dialogs' X11 and Wayland parts.
+//! caption buttons, the system's browser, the dialogs' X11 and Wayland parts, and the
+//! second start's socket (`channel`).
 
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
 use egui_winit::winit::raw_window_handle::{HasDisplayHandle as _, RawDisplayHandle};
@@ -29,11 +30,15 @@ use crate::dialog_host::Form;
 use crate::instance::Token;
 use crate::pointers::Sharp;
 
+pub(crate) mod channel;
+
 pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
     save_asked,
 };
 pub(crate) use super::drawn_menus::NativeMenus;
+#[cfg(test)]
+pub(crate) use super::unix::odd_name;
 pub(crate) use super::unix::{owner, window_menu};
 
 /// The window is placed from the builder, by the window manager.
@@ -53,6 +58,9 @@ pub(crate) const CAPTION_BUTTONS: bool = true;
 
 /// libadwaita's round caption buttons, every desktop alike.
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Linux;
+
+/// The desktop's file manager, whatever it is, called Files.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Files;
 
 /// Windows are placed in pixels, kept on the monitor they overlap most.
 pub(crate) const PLACED_IN_POINTS: bool = false;

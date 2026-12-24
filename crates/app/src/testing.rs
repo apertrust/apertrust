@@ -28,6 +28,7 @@ pub mod hardware;
 pub mod help;
 pub mod history;
 pub mod import;
+pub mod instance;
 pub mod jobs;
 pub mod menus;
 pub mod metadata;

@@ -29,7 +29,8 @@
 //!   may bind only names under its own prefix (decision 144). `<hash>` is the first 16 hex
 //!   digits of BLAKE3 over the canonical path. Each end checks that the other runs as its
 //!   own user: the instance drops another user's connection unanswered, and a second start
-//!   sends nothing to another user's server.
+//!   sends nothing to another user's server. The pipe and the socket are the app's
+//!   platform module's (`platform::channel`); the message and what each end does are here.
 //! - **A second start** sends a [`HandOff`]: the format, its arguments, its paths made
 //!   absolute, its working folder, its activation token and its flags for one run. The
 //!   answer is [`Answer::Taken`] or [`Answer::Refused`] with the reason; another format is
@@ -111,10 +112,6 @@ pub enum Start {
     /// app runs as it would with no instance, saying why.
     Alone(String),
     /// The instance took its hand-off: it exits.
-    #[cfg_attr(
-        not(any(windows, target_os = "linux")),
-        allow(dead_code, reason = "macOS hands nothing off")
-    )]
     Taken,
     /// The hand-off ended without being taken, or on macOS the start was refused, saying
     /// why: it exits with status 1.
@@ -125,23 +122,12 @@ pub enum Start {
 /// channel, its hand-offs answered by `handler`; or, where an instance holds it, hands it
 /// `request()` and says how that went, or on macOS that it runs.
 pub fn start(user_data: &Path, request: impl FnOnce() -> HandOff, handler: Handler) -> Start {
-    start_as(user_data, request, handler, own_user())
+    start_as(user_data, request, handler, channel::own_user())
 }
 
-/// The user the process runs as, whose instance alone a start hands off to on Linux.
-#[cfg(target_os = "linux")]
-fn own_user() -> u32 {
-    apertrust_display::instance::user_id()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn own_user() -> u32 {
-    0
-}
-
-/// [`start`], handing off only to an instance running as `user` (on Linux).
-#[cfg(any(windows, target_os = "linux"))]
-fn start_as(
+/// [`start`], handing off only to an instance running as `user` (on Linux). Where the
+/// platform has no channel, as macOS, a start that finds the lock held is refused.
+pub(crate) fn start_as(
     user_data: &Path,
     request: impl FnOnce() -> HandOff,
     handler: Handler,
@@ -163,6 +149,9 @@ fn start_as(
             }
             Lock::Held => {}
             Lock::Unusable(why) => return Start::Alone(why),
+        }
+        if !channel::HANDS_OFF {
+            return Start::Ended(running_words(&canonical));
         }
         let hand_off = hand_off.get_or_insert_with(|| (request.take().expect("asked once"))());
         match channel::attempt(&canonical, hand_off, channel::FORMAT, user, deadline) {
@@ -193,27 +182,7 @@ fn start_as(
     }
 }
 
-/// [`start`] on macOS, which has no channel: a start that finds the lock held is refused.
-#[cfg(not(any(windows, target_os = "linux")))]
-fn start_as(
-    user_data: &Path,
-    _request: impl FnOnce() -> HandOff,
-    handler: Handler,
-    user: u32,
-) -> Start {
-    let canonical = match std::fs::canonicalize(user_data) {
-        Ok(canonical) => canonical,
-        Err(e) => return Start::Alone(format!("{}: {e}", user_data.display())),
-    };
-    match try_lock(&canonical.join(LOCK)) {
-        Lock::Taken(lock) => Start::Instance(Instance::begin(lock, &canonical, handler, user)),
-        Lock::Held => Start::Ended(running_words(&canonical)),
-        Lock::Unusable(why) => Start::Alone(why),
-    }
-}
-
 /// What a start refused on macOS says on stderr: the app runs on the folder `folder`.
-#[cfg(not(any(windows, target_os = "linux")))]
 fn running_words(folder: &Path) -> String {
     format!(
         "Apertrust is already running with the user data folder {}",
@@ -225,29 +194,28 @@ fn running_words(folder: &Path) -> String {
 /// served, until it is released or dropped.
 pub struct Instance {
     lock: Option<File>,
-    #[cfg(any(windows, target_os = "linux"))]
     channel: Option<channel::Served>,
 }
 
 impl Instance {
-    /// The instance on `canonical` once its `lock` is taken, its channel served by `handler`
-    /// for `user`. A channel that cannot be made leaves the instance without one, with a
-    /// warning: a second start then finds it not answering.
+    /// The instance on `canonical` once its `lock` is taken, its channel, where the platform
+    /// has one, served by `handler` for `user`. A channel that cannot be made leaves the
+    /// instance without one, with a warning: a second start then finds it not answering.
     fn begin(lock: File, canonical: &Path, handler: Handler, user: u32) -> Instance {
-        #[cfg(any(windows, target_os = "linux"))]
-        let channel = match channel::Served::bind(canonical, handler, user) {
-            Ok(served) => Some(served),
-            Err(e) => {
-                let folder = canonical.display();
-                tracing::warn!(target: "control", "no channel for a second start on {folder}: {e}");
-                None
+        let channel = if channel::HANDS_OFF {
+            match channel::Served::bind(canonical, handler, user) {
+                Ok(served) => Some(served),
+                Err(e) => {
+                    let folder = canonical.display();
+                    tracing::warn!(target: "control", "no channel for a second start on {folder}: {e}");
+                    None
+                }
             }
+        } else {
+            None
         };
-        #[cfg(not(any(windows, target_os = "linux")))]
-        let _ = (canonical, handler, user);
         Instance {
             lock: Some(lock),
-            #[cfg(any(windows, target_os = "linux"))]
             channel,
         }
     }
@@ -259,7 +227,6 @@ impl Instance {
     }
 
     fn close(&mut self) {
-        #[cfg(any(windows, target_os = "linux"))]
         if let Some(channel) = self.channel.take() {
             channel.stop();
         }
@@ -476,9 +443,14 @@ impl Join {
         join
     }
 
-    /// The interval of this platform's joins: [`JOIN`] on Windows, none elsewhere.
+    /// The interval of this platform's joins: [`JOIN`] where the file manager starts the
+    /// app once per file, as on Windows, none elsewhere.
     pub fn platform() -> Duration {
-        if cfg!(windows) { JOIN } else { Duration::ZERO }
+        if apertrust_base::process::ONE_START_PER_FILE {
+            JOIN
+        } else {
+            Duration::ZERO
+        }
     }
 
     /// A hand-off's `paths`, arrived `at`.
@@ -539,10 +511,10 @@ impl Join {
 }
 
 /// The channel of Windows and Linux: the second start's side, the instance's, and the
-/// message between them.
-#[cfg(any(windows, target_os = "linux"))]
-mod channel {
-    use std::ffi::{OsStr, OsString};
+/// message between them. The platform's channel, a socket or a pipe, is the platform
+/// module's, which says whether there is one (`HANDS_OFF`): none on macOS.
+pub(crate) mod channel {
+    use std::ffi::OsString;
     use std::io::{self, Read, Write};
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -550,13 +522,13 @@ mod channel {
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
+    use apertrust_base::process::{os_bytes, os_string};
+
     use super::{Answer, HandOff, Handler, Token};
 
-    #[cfg(target_os = "linux")]
-    pub use socket::{Listener, Stream, connect, wake};
-
-    #[cfg(windows)]
-    pub use pipe::{Listener, Stream, connect, wake};
+    pub(crate) use crate::platform::channel::{
+        HANDS_OFF, Listener, Stream, connect, hold_until_read, own_user, wake,
+    };
 
     /// The message's format, which both ends must speak: raised whenever a message changes.
     pub const FORMAT: u32 = 1;
@@ -575,7 +547,7 @@ mod channel {
     const MOST_BYTES: usize = 16 << 20;
 
     /// The first 16 hex digits of BLAKE3 over `canonical`, the user data folder's canonical
-    /// path: the channel's name for that folder.
+    /// path: the channel's id for that folder, which the platform's channel names it by.
     pub fn hash(canonical: &Path) -> String {
         let digest = blake3::hash(canonical.as_os_str().as_encoded_bytes());
         digest.to_hex()[..16].to_owned()
@@ -604,11 +576,11 @@ mod channel {
         user: u32,
         deadline: Instant,
     ) -> Attempt {
-        let (canonical, hand_off) = (canonical.to_owned(), hand_off.clone());
+        let (id, hand_off) = (hash(canonical), hand_off.clone());
         // The connection inside the deadline too: on Linux a full queue of connections
         // waiting on an instance that does not accept them holds the connect.
         let exchanged = within(deadline, move |turn| {
-            let mut stream = match connect(&canonical, user) {
+            let mut stream = match connect(&id, user) {
                 Ok(Some(stream)) => stream,
                 Ok(None) => return Err(Failed::NotOwn),
                 Err(_) => return Err(Failed::Unsent),
@@ -725,8 +697,8 @@ mod channel {
     pub struct Served {
         stop: Arc<AtomicBool>,
         thread: JoinHandle<()>,
-        /// What a connection of its own goes to, to wake the thread for the stop.
-        canonical: PathBuf,
+        /// The channel a connection of its own goes to, to wake the thread for the stop.
+        id: String,
         user: u32,
         serving: Arc<Mutex<Vec<JoinHandle<()>>>>,
     }
@@ -737,8 +709,9 @@ mod channel {
         /// the instance before, as Restart now's, may not have let it go yet.
         pub fn bind(canonical: &Path, handler: Handler, user: u32) -> io::Result<Served> {
             let deadline = Instant::now() + RETRY;
+            let id = hash(canonical);
             let mut listener = loop {
-                match Listener::bind(canonical, user) {
+                match Listener::bind(&id, user) {
                     Ok(listener) => break listener,
                     Err(e) if Listener::taken(&e) && Instant::now() < deadline => {
                         std::thread::sleep(RETRY_STEP);
@@ -767,13 +740,9 @@ mod channel {
                             .name("instance start".into())
                             .spawn(move || {
                                 let served = serve(&mut stream, &handler);
-                                // Until the second start has read the answer.
-                                #[cfg(windows)]
                                 if served.is_ok() {
-                                    let _ = stream.sync_all();
+                                    hold_until_read(&stream);
                                 }
-                                #[cfg(not(windows))]
-                                let _ = served;
                             });
                         match served {
                             Ok(served) => {
@@ -791,7 +760,7 @@ mod channel {
             Ok(Served {
                 stop,
                 thread,
-                canonical: canonical.to_owned(),
+                id,
                 user,
                 serving,
             })
@@ -802,7 +771,7 @@ mod channel {
         /// next instance can bind it.
         pub fn stop(self) {
             self.stop.store(true, Ordering::Release);
-            if wake(&self.canonical, self.user) {
+            if wake(&self.id, self.user) {
                 let _ = self.thread.join();
             }
             if let Ok(mut serving) = self.serving.lock() {
@@ -1000,167 +969,6 @@ mod channel {
             fields.push(field);
         }
         Ok(fields)
-    }
-
-    /// `text`'s bytes as the platform keeps them: Unix's bytes, Windows' UTF-16 units.
-    #[cfg(unix)]
-    fn os_bytes(text: &OsStr) -> Vec<u8> {
-        use std::os::unix::ffi::OsStrExt as _;
-        text.as_bytes().to_vec()
-    }
-
-    #[cfg(unix)]
-    fn os_string(bytes: Vec<u8>) -> io::Result<OsString> {
-        use std::os::unix::ffi::OsStringExt as _;
-        Ok(OsString::from_vec(bytes))
-    }
-
-    #[cfg(windows)]
-    fn os_bytes(text: &OsStr) -> Vec<u8> {
-        use std::os::windows::ffi::OsStrExt as _;
-        text.encode_wide().flat_map(u16::to_le_bytes).collect()
-    }
-
-    #[cfg(windows)]
-    fn os_string(bytes: Vec<u8>) -> io::Result<OsString> {
-        use std::os::windows::ffi::OsStringExt as _;
-        let (units, rest) = bytes.as_chunks::<2>();
-        if !rest.is_empty() {
-            return Err(garbled("an odd number of bytes"));
-        }
-        let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
-        Ok(OsString::from_wide(&units))
-    }
-
-    /// Linux's channel: an abstract Unix socket, which has no file, each end checking the
-    /// other's user (`SO_PEERCRED`).
-    #[cfg(target_os = "linux")]
-    pub mod socket {
-        use std::io;
-        use std::os::linux::net::SocketAddrExt as _;
-        use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
-        use std::path::Path;
-
-        use apertrust_display::instance::peer_user;
-
-        use super::RETRY;
-
-        pub type Stream = UnixStream;
-
-        /// The socket's address for the folder `canonical` and `user`, in the abstract
-        /// namespace: `apertrust-<uid>-<hash>`, or inside a snap, which may bind only names
-        /// under its own prefix, `snap.<SNAP_INSTANCE_NAME>.apertrust-<uid>-<hash>`.
-        pub fn address(canonical: &Path, user: u32) -> io::Result<SocketAddr> {
-            let snap = std::env::var("SNAP_INSTANCE_NAME").ok();
-            SocketAddr::from_abstract_name(name(canonical, user, snap.as_deref()))
-        }
-
-        /// The abstract name for the folder `canonical` and `user`, in the snap `snap` names
-        /// when it is set and not empty.
-        pub fn name(canonical: &Path, user: u32, snap: Option<&str>) -> String {
-            let name = format!("apertrust-{user}-{}", super::hash(canonical));
-            match snap.filter(|snap| !snap.is_empty()) {
-                Some(snap) => format!("snap.{snap}.{name}"),
-                None => name,
-            }
-        }
-
-        /// Connects to the instance on `canonical` and checks that its server runs as
-        /// `user`, before anything is sent: None where it does not.
-        pub fn connect(canonical: &Path, user: u32) -> io::Result<Option<Stream>> {
-            let stream = UnixStream::connect_addr(&address(canonical, user)?)?;
-            Ok((peer_user(&stream)? == user).then_some(stream))
-        }
-
-        /// Wakes the instance's thread waiting for a connection: whether it could be.
-        pub fn wake(canonical: &Path, user: u32) -> bool {
-            address(canonical, user)
-                .and_then(|address| UnixStream::connect_addr(&address))
-                .is_ok()
-        }
-
-        /// The instance's end of the socket.
-        pub struct Listener {
-            listener: UnixListener,
-            user: u32,
-        }
-
-        impl Listener {
-            /// Binds the socket, failing where another process, of any user, has its name.
-            pub fn bind(canonical: &Path, user: u32) -> io::Result<Listener> {
-                let listener = UnixListener::bind_addr(&address(canonical, user)?)?;
-                Ok(Listener { listener, user })
-            }
-
-            /// Whether `error`, a bind's, says another process has the name.
-            pub fn taken(error: &io::Error) -> bool {
-                error.kind() == io::ErrorKind::AddrInUse
-            }
-
-            /// The next connection, from the user's own account, each read and write limited
-            /// to [`RETRY`]; another user's is dropped unanswered, an error.
-            pub fn accept(&mut self) -> io::Result<Stream> {
-                let (stream, _) = self.listener.accept()?;
-                if !peer_user(&stream).is_ok_and(|peer| peer == self.user) {
-                    return Err(io::ErrorKind::PermissionDenied.into());
-                }
-                stream.set_read_timeout(Some(RETRY))?;
-                stream.set_write_timeout(Some(RETRY))?;
-                Ok(stream)
-            }
-        }
-    }
-
-    /// Windows' channel: a named pipe, open to the user's own account alone, its server
-    /// checked to run as the same user (`apertrust-display`).
-    #[cfg(windows)]
-    mod pipe {
-        use std::fs::File;
-        use std::io;
-        use std::path::Path;
-
-        use apertrust_display::instance::{PipeListener, connect_pipe, pipe_server_is_own};
-
-        pub type Stream = File;
-
-        /// The pipe's name for the folder `canonical`: `\\.\pipe\apertrust-<hash>`.
-        fn name(canonical: &Path) -> String {
-            format!(r"\\.\pipe\apertrust-{}", super::hash(canonical))
-        }
-
-        /// Connects to the instance on `canonical` and checks that its server runs as this
-        /// process's user: None where it does not.
-        pub fn connect(canonical: &Path, _user: u32) -> io::Result<Option<Stream>> {
-            let pipe = connect_pipe(&name(canonical))?;
-            let (own, _) = pipe_server_is_own(&pipe)?;
-            Ok(own.then_some(pipe))
-        }
-
-        /// Wakes the instance's thread waiting for a connection: whether it could be.
-        pub fn wake(canonical: &Path, _user: u32) -> bool {
-            connect_pipe(&name(canonical)).is_ok()
-        }
-
-        /// The instance's end of the pipe.
-        pub struct Listener(PipeListener);
-
-        impl Listener {
-            /// Creates the pipe as the first instance of its name.
-            pub fn bind(canonical: &Path, _user: u32) -> io::Result<Listener> {
-                PipeListener::bind(&name(canonical)).map(Listener)
-            }
-
-            /// Whether `error`, a bind's, says another process has the name: an instance of
-            /// it there already (`ERROR_ACCESS_DENIED`), or all busy (`ERROR_PIPE_BUSY`).
-            pub fn taken(error: &io::Error) -> bool {
-                matches!(error.raw_os_error(), Some(5 | 231))
-            }
-
-            /// The next second start's end of the pipe.
-            pub fn accept(&mut self) -> io::Result<Stream> {
-                self.0.accept()
-            }
-        }
     }
 }
 

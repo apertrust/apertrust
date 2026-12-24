@@ -14,63 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use std::io::{BufRead as _, BufReader, Read as _};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::io::Read as _;
 
 use super::*;
-
-/// A test's own user data folder, removed as it drops.
-struct Fixture {
-    root: PathBuf,
-    user_data: PathBuf,
-}
-
-impl Fixture {
-    fn new(name: &str) -> Fixture {
-        let root = std::env::temp_dir().join(format!("ai-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let user_data = root.join("u");
-        std::fs::create_dir_all(&user_data).unwrap();
-        Fixture { root, user_data }
-    }
-
-    fn canonical(&self) -> PathBuf {
-        std::fs::canonicalize(&self.user_data).unwrap()
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-/// A handler as the app's decides, with the user data folder's `cache` folder as the
-/// instance's: what it takes printed on stdout, for a test in another process.
-fn printing(cache: PathBuf, folder: PathBuf) -> Handler {
-    Arc::new(move |hand_off| {
-        if let Some(flags) = refused(&hand_off, &cache) {
-            return Answer::Refused(refused_words(&folder, &flags));
-        }
-        println!("got {:?} in {:?}", hand_off.arguments, hand_off.folder);
-        Answer::Taken
-    })
-}
-
-fn taking() -> Handler {
-    Arc::new(|_| Answer::Taken)
-}
-
-fn photo() -> HandOff {
-    HandOff {
-        arguments: vec!["IMG_2041.ARW".into()],
-        folder: PathBuf::from("/photos"),
-        ..HandOff::default()
-    }
-}
-
-const ROLE: &str = "APERTRUST_INSTANCE_TEST_ROLE";
-const ROOT: &str = "APERTRUST_INSTANCE_TEST_ROOT";
+use crate::testing::instance::{Fixture, ROLE, ROOT, photo, printing, second};
 
 /// A process of the app's tests, the instance or the lock's holder, as another test
 /// starts it: nothing without its role, so it passes as a test of its own. Never a
@@ -112,211 +59,6 @@ fn instance_process() {
     std::mem::forget(fixture);
 }
 
-/// The test executable itself, as [`instance_process`] in `role` on `fixture`, once it
-/// has said it is ready: its stdout, to read what it took.
-fn spawn(role: &str, fixture: &Fixture) -> (Child, BufReader<ChildStdout>) {
-    let mut child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "instance::tests::instance_process",
-            "--nocapture",
-        ])
-        .args(["--test-threads", "1", "-q"])
-        .env(ROLE, role)
-        .env(ROOT, &fixture.root)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut out = BufReader::new(child.stdout.take().unwrap());
-    let ready = line(&mut out, "ready");
-    assert_eq!(ready, "ready");
-    (child, out)
-}
-
-/// The next line of `out` that starts with `start`.
-fn line(out: &mut BufReader<ChildStdout>, start: &str) -> String {
-    loop {
-        let mut line = String::new();
-        assert_ne!(
-            out.read_line(&mut line).unwrap(),
-            0,
-            "ended before {start:?}"
-        );
-        if let Some(found) = line.trim_end().find(start) {
-            return line.trim_end()[found..].to_owned();
-        }
-    }
-}
-
-/// Ends a process [`spawn`] started, its stdin closed.
-fn end(mut child: Child) {
-    drop(child.stdin.take());
-    child.wait().unwrap();
-}
-
-fn second(fixture: &Fixture, hand_off: HandOff) -> Start {
-    start(&fixture.user_data, || hand_off, taking())
-}
-
-/// The first start is the instance; a second, in another process, hands it its
-/// arguments and working folder, and is taken.
-#[cfg(any(windows, target_os = "linux"))]
-#[test]
-fn a_second_start_is_taken() {
-    let fixture = Fixture::new("taken");
-    let (child, mut out) = spawn("serve", &fixture);
-    assert!(matches!(second(&fixture, photo()), Start::Taken));
-    assert_eq!(
-        line(&mut out, "got"),
-        r#"got ["IMG_2041.ARW"] in "/photos""#
-    );
-    end(child);
-}
-
-/// On macOS a second start, in another process, is refused: Apertrust is already
-/// running with that folder.
-#[cfg(not(any(windows, target_os = "linux")))]
-#[test]
-fn a_second_start_is_refused_on_macos() {
-    let fixture = Fixture::new("macos");
-    let (child, _out) = spawn("serve", &fixture);
-    let Start::Ended(why) = second(&fixture, photo()) else {
-        panic!("not refused");
-    };
-    assert!(why.contains("already running"), "{why}");
-    end(child);
-}
-
-/// A start with `--conf` while the instance runs is refused, saying so; and one naming
-/// another cache folder; the instance's own cache folder is taken.
-#[cfg(any(windows, target_os = "linux"))]
-#[test]
-fn a_start_with_flags_for_one_run_is_refused() {
-    let fixture = Fixture::new("refused");
-    let (child, mut out) = spawn("serve", &fixture);
-    let conf = HandOff {
-        one_run: vec!["--conf".into(), "ui.theme=light".into()],
-        ..photo()
-    };
-    let Start::Ended(why) = second(&fixture, conf) else {
-        panic!("not refused");
-    };
-    assert!(why.contains("already running"), "{why}");
-    assert!(why.contains("--conf ui.theme=light"), "{why}");
-    let other = HandOff {
-        cache: Some(fixture.root.join("elsewhere")),
-        ..photo()
-    };
-    let Start::Ended(why) = second(&fixture, other) else {
-        panic!("not refused");
-    };
-    assert!(why.contains("--cache-dir"), "{why}");
-    let own = HandOff {
-        cache: Some(fixture.user_data.join("cache")),
-        ..photo()
-    };
-    assert!(matches!(second(&fixture, own), Start::Taken));
-    line(&mut out, "got");
-    end(child);
-}
-
-/// A start that finds the lock held and no channel tries for two seconds, then says
-/// the instance is not answering.
-#[cfg(any(windows, target_os = "linux"))]
-#[test]
-fn a_second_start_with_no_answer_gives_up() {
-    let fixture = Fixture::new("silent");
-    let (child, _out) = spawn("hold", &fixture);
-    let began = Instant::now();
-    let Start::Ended(why) = second(&fixture, photo()) else {
-        panic!("not ended");
-    };
-    assert!(why.contains("not answering"), "{why}");
-    assert!(began.elapsed() >= channel::RETRY, "{:?}", began.elapsed());
-    end(child);
-}
-
-/// Another build's format is refused, saying another version runs.
-#[cfg(any(windows, target_os = "linux"))]
-#[test]
-fn another_format_is_refused() {
-    let fixture = Fixture::new("format");
-    let (child, _out) = spawn("serve", &fixture);
-    let attempted = channel::attempt(
-        &fixture.canonical(),
-        &photo(),
-        channel::FORMAT + 1,
-        own_user(),
-        Instant::now() + channel::RETRY,
-    );
-    let channel::Attempt::Answered(Answer::Refused(why)) = attempted else {
-        panic!("not refused: {attempted:?}");
-    };
-    assert!(why.contains("another version"), "{why}");
-    end(child);
-}
-
-/// Restart now's release leaves the folder to the next start, which becomes the
-/// instance; until then a start on it is a second start, taken where there is a
-/// channel, refused on macOS.
-#[test]
-fn a_released_instance_leaves_the_folder_to_the_next_start() {
-    let fixture = Fixture::new("release");
-    let Start::Instance(first) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    let next = second(&fixture, photo());
-    if cfg!(any(windows, target_os = "linux")) {
-        assert!(matches!(next, Start::Taken));
-    } else {
-        assert!(matches!(next, Start::Ended(_)));
-    }
-    first.release();
-    let Start::Instance(next) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    drop(next);
-}
-
-/// A start whose channel's name is still taken, as by the instance before it while it
-/// ends, tries again until it is free, for 2 s at most, then serves it.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_name_still_taken_is_tried_again() {
-    let fixture = Fixture::new("taken-name");
-    let address = channel::socket::address(&fixture.canonical(), own_user()).unwrap();
-    let before = std::os::unix::net::UnixListener::bind_addr(&address).unwrap();
-    let let_go = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(300));
-        drop(before);
-    });
-    let began = Instant::now();
-    let Start::Instance(instance) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    assert!(began.elapsed() >= Duration::from_millis(300));
-    let_go.join().unwrap();
-    assert!(matches!(second(&fixture, photo()), Start::Taken));
-    drop(instance);
-}
-
-/// An instance killed leaves nothing behind but its lock file, which the system has
-/// unlocked: the next start is the instance, and serves at once.
-#[cfg(any(windows, target_os = "linux"))]
-#[test]
-fn a_killed_instance_leaves_the_folder_to_the_next_start() {
-    let fixture = Fixture::new("killed");
-    let (mut child, _out) = spawn("serve", &fixture);
-    child.kill().unwrap();
-    child.wait().unwrap();
-    let Start::Instance(instance) = second(&fixture, photo()) else {
-        panic!("not the instance");
-    };
-    assert!(matches!(second(&fixture, photo()), Start::Taken));
-    drop(instance);
-}
-
 /// The lock file holds nothing, the channel's name included.
 #[test]
 fn the_lock_file_holds_nothing() {
@@ -329,139 +71,10 @@ fn the_lock_file_holds_nothing() {
     drop(instance);
 }
 
-/// An instance of the test's own on `fixture`, in this process: the lock held, the
-/// socket of `user`'s name served by `serve` for each connection, what each served
-/// sent on the receiver it gives. Its thread runs until the test process ends.
-#[cfg(target_os = "linux")]
-fn fake_instance(
-    fixture: &Fixture,
-    user: u32,
-    serve: fn(&mut channel::Stream) -> usize,
-) -> (File, mpsc::Receiver<usize>) {
-    let Lock::Taken(lock) = try_lock(&fixture.user_data.join(LOCK)) else {
-        panic!("not locked");
-    };
-    let address = channel::socket::address(&fixture.canonical(), user).unwrap();
-    let listener = std::os::unix::net::UnixListener::bind_addr(&address).unwrap();
-    let (served, each) = mpsc::channel();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let _ = served.send(serve(&mut stream.unwrap()));
-        }
-    });
-    (lock, each)
-}
-
-/// The instance's greeting, as it writes it.
-#[cfg(target_os = "linux")]
-fn greeting() -> Vec<u8> {
-    let mut hello = Vec::new();
-    let fields = [
-        channel::MAGIC.to_vec(),
-        channel::FORMAT.to_le_bytes().to_vec(),
-        1u32.to_le_bytes().to_vec(),
-    ];
-    channel::write_frame(&mut hello, &fields).unwrap();
-    hello
-}
-
-/// A hand-off sent whole whose answer never comes is not sent again: the start ends,
-/// saying it cannot tell whether it was taken.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_hand_off_sent_whole_is_never_sent_again() {
-    use std::io::Write as _;
-    let fixture = Fixture::new("unanswered");
-    let (_lock, served) = fake_instance(&fixture, own_user(), |stream| {
-        stream.write_all(&greeting()).unwrap();
-        channel::read_frame(stream).map_or(0, |fields| fields.len())
-    });
-    let Start::Ended(why) = second(&fixture, photo()) else {
-        panic!("not ended");
-    };
-    assert!(why.contains("answer did not come"), "{why}");
-    assert!(served.recv_timeout(channel::RETRY).unwrap() > 0, "sent");
-    assert!(served.try_recv().is_err(), "sent once");
-}
-
-/// The two seconds bound the whole hand-off, not each read: an instance that greets a
-/// byte at a time, each well inside the limit, is given up on once they have passed.
-#[cfg(target_os = "linux")]
-#[test]
-fn one_deadline_bounds_the_whole_hand_off() {
-    use std::io::Write as _;
-    let fixture = Fixture::new("slow");
-    let (_lock, _served) = fake_instance(&fixture, own_user(), |stream| {
-        for byte in greeting() {
-            if stream.write_all(&[byte]).is_err() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(200));
-        }
-        0
-    });
-    let began = Instant::now();
-    let Start::Ended(why) = second(&fixture, photo()) else {
-        panic!("not ended");
-    };
-    assert!(why.contains("not answering"), "{why}");
-    let took = began.elapsed();
-    assert!(
-        took >= channel::RETRY && took < channel::RETRY + Duration::from_secs(1),
-        "{took:?}"
-    );
-}
-
-/// A second start sends nothing to a server of another user: here one whose name is
-/// that user's, run by this one, which its credentials give away.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_second_start_sends_nothing_to_another_user() {
-    let fixture = Fixture::new("other");
-    let other = own_user().wrapping_add(1);
-    let (_lock, served) = fake_instance(&fixture, other, |stream| {
-        let mut received = Vec::new();
-        let _ = stream.read_to_end(&mut received);
-        received.len()
-    });
-    let Start::Ended(why) = start_as(&fixture.user_data, photo, taking(), other) else {
-        panic!("sent");
-    };
-    assert!(why.contains("another user's"), "{why}");
-    // Connected, then closed with nothing written.
-    assert_eq!(served.recv_timeout(channel::RETRY), Ok(0));
-}
-
-/// The instance drops a connection from another user unanswered: here an instance that
-/// takes only another user's, reached by this one.
-#[cfg(target_os = "linux")]
-#[test]
-fn the_instance_drops_another_user_s_connection() {
-    let fixture = Fixture::new("peer");
-    let other = own_user().wrapping_add(1);
-    let asked = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let noted = Arc::clone(&asked);
-    let handler: Handler = Arc::new(move |_| {
-        noted.store(true, std::sync::atomic::Ordering::SeqCst);
-        Answer::Taken
-    });
-    let Start::Instance(instance) = start_as(&fixture.user_data, photo, handler, other) else {
-        panic!("not the instance");
-    };
-    let address = channel::socket::address(&fixture.canonical(), other).unwrap();
-    let mut stream = std::os::unix::net::UnixStream::connect_addr(&address).unwrap();
-    stream.set_read_timeout(Some(channel::RETRY)).unwrap();
-    let mut greeting = Vec::new();
-    assert_eq!(stream.read_to_end(&mut greeting).unwrap(), 0, "no greeting");
-    assert!(!asked.load(std::sync::atomic::Ordering::SeqCst));
-    drop(instance);
-}
-
 /// An exchange is waited for no later than its deadline, whatever its reads do, as on
 /// Windows' pipe, which has no timeouts: given up as unsent while nothing was being
 /// sent, its thread then sending nothing, or sent without an answer; a quick one gives
 /// its answer.
-#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn an_exchange_is_waited_for_no_later_than_its_deadline() {
     use channel::{Failed, within};
@@ -491,7 +104,6 @@ fn an_exchange_is_waited_for_no_later_than_its_deadline() {
 
 /// Release waits for the threads serving starts, for a while at most: those that end
 /// in time are joined, one that never would is left behind at the deadline.
-#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn release_waits_for_the_starts_served_for_a_while() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -518,19 +130,15 @@ fn release_waits_for_the_starts_served_for_a_while() {
     );
 }
 
-/// Every field of a hand-off comes through, a path that is not UTF-8 among them on
-/// Linux; another format is told by its first two fields alone.
-#[cfg(any(windows, target_os = "linux"))]
+/// Every field of a hand-off comes through, a path that is not UTF-8 among them on Unix;
+/// another format is told by its first two fields alone.
 #[test]
 fn a_hand_off_comes_through_whole() {
     use channel::{
         MOST_FIELDS, Request, answer_fields, answer_of, hand_off_of, read_frame, request_fields,
         write_frame,
     };
-    #[cfg(unix)]
-    let odd: OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xff]);
-    #[cfg(not(unix))]
-    let odd: OsString = "ä".into();
+    let odd = crate::platform::odd_name();
     let hand_off = HandOff {
         arguments: vec!["-d".into(), "gpu".into(), odd.clone(), "".into()],
         folder: PathBuf::from(odd),
@@ -631,8 +239,7 @@ fn the_flags_for_one_run_are_refused() {
 }
 
 /// The hash is BLAKE3's first 16 hex digits over the canonical path, the same for every
-/// way of writing the folder.
-#[cfg(any(windows, target_os = "linux"))]
+/// way of writing the folder; through a link too, which Unix's tests check.
 #[test]
 fn the_hash_is_of_the_canonical_path() {
     use channel::hash;
@@ -644,35 +251,6 @@ fn the_hash_is_of_the_canonical_path() {
     let roundabout = fixture.user_data.join("..").join("u");
     let canonical = std::fs::canonicalize(roundabout).unwrap();
     assert_eq!(hash(&canonical), hash(&fixture.canonical()));
-    #[cfg(unix)]
-    {
-        let link = fixture.root.join("link");
-        std::os::unix::fs::symlink(&fixture.user_data, &link).unwrap();
-        assert_eq!(
-            hash(&std::fs::canonicalize(link).unwrap()),
-            hash(&fixture.canonical())
-        );
-    }
-}
-
-/// Outside a snap the abstract name is `apertrust-<uid>-<hash>`; inside one, with
-/// `SNAP_INSTANCE_NAME` set and not empty, it sits under the snap's own prefix.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_snap_instance_name_prefixes_the_socket_name() {
-    use channel::socket::name;
-    let path = Path::new("/home/ana/.config/apertrust");
-    let plain = format!("apertrust-1000-{}", channel::hash(path));
-    assert_eq!(name(path, 1000, None), plain);
-    assert_eq!(name(path, 1000, Some("")), plain);
-    assert_eq!(
-        name(path, 1000, Some("apertrust")),
-        format!("snap.apertrust.{plain}")
-    );
-    assert_eq!(
-        name(path, 1000, Some("apertrust-nightly")),
-        format!("snap.apertrust-nightly.{plain}")
-    );
 }
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
@@ -749,8 +327,8 @@ fn every_open_comes_however_many_arrive_at_once() {
     assert_eq!(windows.take(at(2300)), Some(hand_offs(&[&["c"]])));
 }
 
-/// Elsewhere each hand-off once the window shows opens at once, alone; an instance with
-/// nothing of its own to open waits for nothing.
+/// Off Windows each hand-off once the window shows opens at once, alone; an instance with
+/// nothing of its own to open waits for nothing. The platform's interval is its tests'.
 #[test]
 fn hand_offs_open_at_once_off_windows() {
     let started = Instant::now();
@@ -762,8 +340,4 @@ fn hand_offs_open_at_once_off_windows() {
     assert_eq!(join.take(at(100)), Some(hand_offs(&[&["a"]])));
     join.arrive(paths(&["b"]), at(150));
     assert_eq!(join.take(at(150)), Some(hand_offs(&[&["b"]])));
-    assert_eq!(
-        Join::platform(),
-        if cfg!(windows) { JOIN } else { Duration::ZERO }
-    );
 }

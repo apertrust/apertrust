@@ -16,8 +16,10 @@
 
 //! What macOS, Linux and Android share of the base's platform module: Unix's mode bits,
 //! its error codes, its paths, which reach any length as they are, its reads, which are
-//! buffered and drop the cache's pages once the file is open, and its devices, which tell
-//! a volume's mount point.
+//! buffered and drop the cache's pages once the file is open, its devices, which tell a
+//! volume's mount point, and what its processes hand each other: text as bytes, command
+//! lines counted in characters, no console windows, and one start for all the files a
+//! program is asked to open.
 
 use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::io;
@@ -131,3 +133,34 @@ pub(crate) fn open_unbuffered(options: &mut OpenOptions) {
 /// A read shorter than asked is not yet the file's end: the next read says.
 #[cfg(any(feature = "fs", test))]
 pub(crate) const SHORT_READ_ENDS: bool = false;
+
+/// `text`'s bytes, as Unix keeps them.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn os_bytes(text: &std::ffi::OsStr) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt as _;
+    text.as_bytes().to_vec()
+}
+
+/// The text of `bytes`, whatever they are: Unix's text is bytes.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn os_string(bytes: Vec<u8>) -> io::Result<std::ffi::OsString> {
+    use std::os::unix::ffi::OsStringExt as _;
+    Ok(std::ffi::OsString::from_vec(bytes))
+}
+
+/// `argument`'s characters, a name that is not UTF-8 counted as its lossy text: a bound
+/// kept alike with Windows', where the system counts none.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn argument_length(argument: &std::ffi::OsStr) -> usize {
+    argument.to_string_lossy().chars().count()
+}
+
+/// Nothing: a program started here opens no window of its own.
+#[cfg(any(feature = "process", test))]
+pub(crate) fn no_window(command: &mut std::process::Command) {
+    let _ = command;
+}
+
+/// The file manager starts a program once with every file it opens.
+#[cfg(any(feature = "process", test))]
+pub(crate) const ONE_START_PER_FILE: bool = false;

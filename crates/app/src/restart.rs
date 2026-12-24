@@ -48,6 +48,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use apertrust_base::process;
 use eframe::egui::os::OperatingSystem;
 
 /// `--safe-mode`: the app starts with the graphics card and API at Automatic for this run,
@@ -159,21 +160,6 @@ impl Open {
     }
 }
 
-/// The characters `argument` takes on a command line: on Windows its UTF-16 units, as
-/// `CreateProcess` counts them; elsewhere, where [`MOST_CHARACTERS`] is only a bound kept
-/// alike, its characters, a name that is not UTF-8 counted as its lossy text.
-fn characters(argument: &OsStr) -> usize {
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt as _;
-        argument.encode_wide().count()
-    }
-    #[cfg(not(windows))]
-    {
-        argument.to_string_lossy().chars().count()
-    }
-}
-
 /// The new start's command line after the program's name: this run's `flags`, then
 /// `--safe-mode` where `safe`, then what is `open`; of photos alone, the active one alone,
 /// first, where all of them would take the line past [`MOST_CHARACTERS`].
@@ -186,7 +172,7 @@ pub fn arguments(flags: &[OsString], safe: bool, open: &Open) -> Vec<OsString> {
     let length = |arguments: &[OsString]| -> usize {
         arguments
             .iter()
-            .map(|argument| characters(argument) + 3)
+            .map(|argument| process::argument_length(argument) + 3)
             .sum()
     };
     if length(&arguments) + length(&opened) > MOST_CHARACTERS
@@ -434,7 +420,7 @@ pub fn command(relaunch: &Relaunch) -> Command {
             command
                 .envs(environment.values.iter().map(|(name, value)| (name, value)))
                 .env(environment.arguments, command_line(&relaunch.arguments));
-            no_window(&mut command);
+            process::no_window(&mut command);
         }
     }
     command
@@ -477,19 +463,6 @@ pub fn command_line(arguments: &[OsString]) -> OsString {
     }
     line.into()
 }
-
-/// The program started with no console window of its own, as a script the app starts on
-/// Windows would otherwise open.
-#[cfg(windows)]
-fn no_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt as _;
-    /// `CREATE_NO_WINDOW`, of `CreateProcess`'s creation flags.
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn no_window(_: &mut Command) {}
 
 /// Starts `relaunch`, not waiting for the app: `launch::run`'s last step, once this one has
 /// saved everything. Through the Mac's `open`, which answers at once, its answer is waited

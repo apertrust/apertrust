@@ -15,12 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Windows' part of the app's platform module: the Toolbar as the title bar with its own
-//! caption buttons, the shadow of the frameless window, and the dialogs' owner.
+//! caption buttons, the shadow of the frameless window, the dialogs' owner, and the second
+//! start's named pipe (`channel`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::dpi::PhysicalPosition;
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::windows::{
@@ -32,6 +33,8 @@ use egui_winit::winit::window::{Window, WindowAttributes};
 use crate::dialog_host::Form;
 use crate::instance::Token;
 use crate::pointers::Sharp;
+
+pub(crate) mod channel;
 
 pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, asked, command_line, find_folders, give_machine_id,
@@ -58,6 +61,9 @@ pub(crate) const CAPTION_BUTTONS: bool = true;
 
 /// Windows 11's caption buttons.
 pub(crate) const CAPTION_STYLE: CaptionStyle = CaptionStyle::Windows;
+
+/// The file manager is File Explorer.
+pub(crate) const FILE_MANAGER: FileManager = FileManager::Explorer;
 
 /// Windows are placed in pixels, kept on the monitor they overlap most.
 pub(crate) const PLACED_IN_POINTS: bool = false;
@@ -168,15 +174,29 @@ pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
     Some(exe.parent()?.join(crate::package::FILE))
 }
 
+/// A name beyond ASCII, which Windows keeps as UTF-16.
+#[cfg(test)]
+pub(crate) fn odd_name() -> std::ffi::OsString {
+    "ä".into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::instance::{JOIN, Join};
     use crate::launch::{arguments, arguments_in, handed};
 
     #[test]
     fn the_kind_file_is_beside_the_executable() {
         let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
         assert!(file.ends_with("package-kind") && file.starts_with("/x/bin"));
+    }
+
+    /// Hand-offs join within [`JOIN`], since Explorer starts the app
+    /// once per file.
+    #[test]
+    fn hand_offs_join_on_windows() {
+        assert_eq!(Join::platform(), JOIN);
     }
 
     /// A drive-relative path is the second start's drive's: handed over absolute, it is
