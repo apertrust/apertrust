@@ -541,6 +541,25 @@ fn a_name_is_trimmed_and_one_that_leaves_no_file_name_is_written_as_underscore()
     ));
 }
 
+/// Two names that differ only in case, whose file names are one file on macOS's and
+/// Windows' default disks, take two file names on every system: the second is numbered by
+/// the names compared as text, so a folder written on Linux holds the same two files on a
+/// Mac.
+#[test]
+fn names_that_differ_only_in_case_take_two_file_names_on_every_system() {
+    let folder = tempfile::tempdir().unwrap();
+    let dir = folder.path();
+    let mut upper = bright_interiors();
+    upper.name = "Warm".to_owned();
+    let first = presets::write(dir, &upper, BUILD).unwrap();
+    let mut lower = bright_interiors();
+    lower.name = "warm".to_owned();
+    let second = presets::write(dir, &lower, BUILD).unwrap();
+    assert_eq!(first, dir.join("Warm.appreset"));
+    assert_eq!(second, dir.join("warm 2.appreset"));
+    assert_eq!(file_names(dir), ["Warm.appreset", "warm 2.appreset"]);
+}
+
 /// A name the file system takes for another's file, as APFS takes `Cafe\u{301}` and
 /// `Caf\u{e9}` for one, is numbered rather than written over it.
 #[test]
