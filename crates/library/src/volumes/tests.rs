@@ -450,9 +450,6 @@ fn a_network_mount_that_does_not_answer_gives_no_free_space() {
     );
 }
 
-/// Held by each test that holds the system's list's read, which is one for every test.
-static LIST_HELD: Mutex<()> = Mutex::new(());
-
 /// The reads of the system's list running.
 fn lists_running() -> usize {
     (RUNNING.lock().unwrap().iter())
@@ -476,7 +473,9 @@ fn lists_ended() {
 /// list's thread ends once it comes.
 #[test]
 fn a_list_of_the_volumes_that_does_not_come_holds_back_no_read() {
-    let _held = LIST_HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let _held = crate::testing::LIST_HELD
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
     let list = Path::new(LIST);
     let folder = TempDir::new().unwrap();
     let wait = Duration::from_millis(200);
@@ -507,7 +506,9 @@ fn a_list_of_the_volumes_that_does_not_come_holds_back_no_read() {
 /// waits for that and is told the volumes, never none.
 #[test]
 fn a_list_of_the_volumes_in_progress_holds_back_no_other_caller() {
-    let _held = LIST_HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    let _held = crate::testing::LIST_HELD
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
     let list = Path::new(LIST);
     let wait = Duration::from_secs(5);
     crate::listing::stall::hold(list);

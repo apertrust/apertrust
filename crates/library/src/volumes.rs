@@ -252,6 +252,10 @@ pub fn volume_for<'a>(path: &Path, mounts: &'a [Mount]) -> Option<&'a Mount> {
 /// does not come in time or an earlier read has run past the wait without answering,
 /// which is logged once while it still has not come.
 pub fn mounts() -> Option<Vec<Mount>> {
+    #[cfg(test)]
+    let _shared = crate::testing::LIST_HELD
+        .read()
+        .unwrap_or_else(PoisonError::into_inner);
     mounts_waiting(NETWORK_WAIT)
 }
 
@@ -551,6 +555,10 @@ pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
 /// on a thread of their own (`bounded`), waited for `NETWORK_WAIT` at most together, and
 /// `None` where they do not answer in time.
 pub fn free_space(path: &Path) -> Option<FreeSpace> {
+    #[cfg(test)]
+    let _shared = crate::testing::LIST_HELD
+        .read()
+        .unwrap_or_else(PoisonError::into_inner);
     free_space_waiting(path, NETWORK_WAIT)
 }
 
