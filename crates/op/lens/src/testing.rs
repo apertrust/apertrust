@@ -14,14 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the crate's tests share: Fujifilm's, Sony's and DNGs' profiles as `apertrust-raw`
-//! reads them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to
+//! What the crate's tests share: Fujifilm's, Sony's, DNGs' and Olympus's profiles as
+//! `apertrust-raw` reads them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to
 //! III layout and a DNG with a FixVignetteRadial, which no corpus raw holds, the photos they
 //! belong to, and parameters over the schema's defaults.
 
 use apertrust_plugin::{
-    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern,
-    SonyCorrection, Value,
+    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
+    ParamValues, Pattern, SonyCorrection, Value,
 };
 
 use crate::{EMBEDDED_METADATA, SCHEMA};
@@ -284,6 +284,50 @@ pub fn dng_profiles() -> [(&'static str, DngCorrection); 2] {
     ]
 }
 
+/// The OM-1 Mark II with an M.12-40mm F2.8, the corpus's ORF: barrel distortion
+/// to the corner, its radius 1, and chromatic aberration, red's 2.4e-4 at the centre.
+pub fn om_1_mark_ii() -> OlympusCorrection {
+    OlympusCorrection {
+        has_dist: true,
+        dist: [-0.02000282, 0.011160127, -0.0031677452, 1.0],
+        has_ca: true,
+        ca: [
+            0.00023722649,
+            1.9729137e-5,
+            6.520748e-5,
+            3.298126e-6,
+            -0.00011630853,
+            -0.0001507004,
+        ],
+    }
+}
+
+/// The E-M1 Mark III's 80 MP high resolution shot with an M.12-40mm F2.8: pincushion
+/// distortion with the corner's radius 0.98977, and chromatic aberration.
+pub fn e_m1_mark_iii() -> OlympusCorrection {
+    OlympusCorrection {
+        has_dist: true,
+        dist: [0.0070190723, 0.006152451, -0.0027516, 0.9897748],
+        has_ca: true,
+        ca: [
+            -0.00017784665,
+            1.2479508e-5,
+            9.1975075e-5,
+            0.00036968506,
+            -0.00019826888,
+            -0.00017192023,
+        ],
+    }
+}
+
+/// Every Olympus profile the tests sweep, with a name for their messages.
+pub fn olympus_profiles() -> [(&'static str, OlympusCorrection); 2] {
+    [
+        ("OM-1 Mark II", om_1_mark_ii()),
+        ("E-M1 Mark III", e_m1_mark_iii()),
+    ]
+}
+
 /// Every profile of every type that corrects something, as the image context carries
 /// them.
 pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
@@ -296,7 +340,10 @@ pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
     let dng = dng_profiles()
         .into_iter()
         .map(|(name, dng)| (name, LensCorrection::Dng(dng)));
-    fujifilm.chain(sony).chain(dng).collect()
+    let olympus = olympus_profiles()
+        .into_iter()
+        .map(|(name, olympus)| (name, LensCorrection::Olympus(olympus)));
+    fujifilm.chain(sony).chain(dng).chain(olympus).collect()
 }
 
 /// A raw of `size` carrying `corrections`, with a colour filter array unless
@@ -357,6 +404,11 @@ pub fn sony_photo(size: [u32; 2], sony: &SonyCorrection) -> ImageContext {
 /// A colour raw of `size` with a DNG's `dng`.
 pub fn dng_photo(size: [u32; 2], dng: &DngCorrection) -> ImageContext {
     corrected_photo(size, &LensCorrection::Dng(dng.clone()))
+}
+
+/// A colour raw of `size` with Olympus's `olympus`.
+pub fn olympus_photo(size: [u32; 2], olympus: &OlympusCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Olympus(olympus.clone()))
 }
 
 /// A colour raw of `size` carrying `corrections`.

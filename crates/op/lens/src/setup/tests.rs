@@ -20,7 +20,8 @@ use apertrust_plugin::Value;
 use super::*;
 use crate::testing::{
     X_T3_SIZE, dng_photo, dng_profiles, dng_vignette, every_profile, fine_tuned, fujifilm_photo,
-    leica_q2, photo, pixel_4a, profiles, sony_photo, sony_profiles, x_t3,
+    leica_q2, olympus_photo, olympus_profiles, om_1_mark_ii, photo, pixel_4a, profiles, sony_photo,
+    sony_profiles, x_t3,
 };
 use crate::{ALL, MODIFY_FLAGS, modify_flags_of};
 
@@ -257,6 +258,70 @@ fn dt_init_coeffs_md_v2_dng(
     }
 }
 
+/// What `_init_coeffs_md_v2` fills for Olympus, restated line by line from
+/// `lens.cc:2668-2733` and `2783-2821` in f32 over zeroed tables.
+fn dt_init_coeffs_md_v2_olympus(
+    olympus: &OlympusCorrection,
+    [ft_d, _, ft_r, ft_b]: [f32; 4],
+    flags: u32,
+    size: [u32; 2],
+) -> Restated {
+    let (mut drs, mut dk2, mut dk4, mut dk6) = (1.0f32, 0.0f32, 0.0f32, 0.0f32);
+    if olympus.has_dist {
+        drs = olympus.dist[3];
+        dk2 = olympus.dist[0];
+        dk4 = olympus.dist[1];
+        dk6 = olympus.dist[2];
+    }
+    let [mut car0, mut car2, mut car4, mut cab0, mut cab2, mut cab4] = [0.0f32; 6];
+    if olympus.has_ca {
+        car0 = olympus.ca[0];
+        car2 = olympus.ca[1];
+        car4 = olympus.ca[2];
+        cab0 = olympus.ca[3];
+        cab2 = olympus.ca[4];
+        cab4 = olympus.ca[5];
+    }
+    let mut knots_dist = [0.0f32; 16];
+    let mut knots_vig = [0.0f32; 16];
+    let mut cor_rgb = [[0.0f32; 16]; 3];
+    let mut vig = [0.0f32; 16];
+    let nc = 16;
+    for i in 0..nc {
+        let r = i as f32 / (nc - 1) as f32;
+        knots_dist[i] = r;
+        knots_vig[i] = r;
+        if flags & DISTORTION != 0 {
+            let rs2 = (r * drs).powf(2.0);
+            let r_cor = drs * (1.0 + rs2 * (dk2 + rs2 * (dk4 + rs2 * dk6)));
+            for row in &mut cor_rgb {
+                row[i] = ft_d * (r_cor - 1.0) + 1.0;
+            }
+        } else {
+            for row in &mut cor_rgb {
+                row[i] = 1.0;
+            }
+        }
+        if flags & TCA != 0 {
+            let rd = cor_rgb[1][i] * r;
+            let rd2 = rd.powf(2.0);
+            if r > 0.0 {
+                cor_rgb[0][i] += ft_r * rd * (car0 + rd2 * (car2 + rd2 * car4)) / r;
+                cor_rgb[2][i] += ft_b * rd * (cab0 + rd2 * (cab2 + rd2 * cab4)) / r;
+            }
+        }
+        vig[i] = 1.0;
+    }
+    let scale = dt_scale(&mut knots_dist, &mut cor_rgb, nc, size);
+    Restated {
+        knots_dist,
+        knots_vig,
+        cor_rgb,
+        vig,
+        scale,
+    }
+}
+
 /// The fine-tune sets the sweeps take: darktable's defaults, none, twice, test
 /// `lens-fuji-finetune`'s, and each alone.
 const FINE: [[f32; 4]; 7] = [
@@ -454,6 +519,121 @@ fn the_pixel_4a_s_identity_corrects_nothing() {
     }
 }
 
+/// Every Olympus profile the tables are swept over: the corpus's two, and the OM-1 Mark
+/// II's chromatic aberration alone, its distortion "0 0 0 1", and its distortion alone.
+fn every_olympus() -> Vec<(&'static str, OlympusCorrection)> {
+    let ca_alone = OlympusCorrection {
+        has_dist: false,
+        dist: [0.0, 0.0, 0.0, 1.0],
+        ..om_1_mark_ii()
+    };
+    let dist_alone = OlympusCorrection {
+        has_ca: false,
+        ca: [0.0; 6],
+        ..om_1_mark_ii()
+    };
+    let mut every = olympus_profiles().to_vec();
+    every.extend([
+        ("OM-1 Mark II's chromatic aberration alone", ca_alone),
+        ("OM-1 Mark II's distortion alone", dist_alone),
+    ]);
+    every
+}
+
+#[test]
+fn olympus_tables_are_darktables_to_the_bit() {
+    for (name, olympus) in every_olympus() {
+        for size in SIZES {
+            let image = olympus_photo(size, &olympus);
+            for fine in FINE {
+                for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+                    let params = fine_tuned(fine, 1.0, flags as u32);
+                    let committed = commit(&params, &image).unwrap();
+                    let dt = dt_init_coeffs_md_v2_olympus(&olympus, fine, *bits, size);
+                    let case = format!("{name}, {size:?}, {fine:?}, {}", MODIFY_FLAGS[flags]);
+                    let s = &committed.splines;
+                    assert_eq!(s.nc, 16, "{case}");
+                    assert_eq!(s.knots_dist, dt.knots_dist, "{case}");
+                    assert_eq!(s.cor_rgb, dt.cor_rgb, "{case}");
+                    assert_eq!(s.knots_vig, dt.knots_vig, "{case}");
+                    assert_eq!(s.vig, dt.vig, "{case}");
+                    assert_eq!(committed.flags, *bits, "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// Olympus's tables at darktable's defaults, worked by hand: the OM-1 Mark II's green at
+/// the corner 1 + dk2 + dk4 + dk6 before the automatic scale, its radius 1; red's input
+/// radius at the corner `Rin · (1 + car0 + car2 Rin² + car4 Rin⁴)`, blue's likewise; no
+/// vignetting, so its fine-tune changes nothing and its slot is 0; and the TCA fine-tunes
+/// moving red and blue alone.
+#[test]
+fn olympus_tables_are_the_specs() {
+    let om_1 = om_1_mark_ii();
+    let image = olympus_photo(X_T3_SIZE, &om_1);
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let dt = dt_init_coeffs_md_v2_olympus(&om_1, [1.0; 4], 7, X_T3_SIZE);
+    let s = &committed.splines;
+    let [dk2, dk4, dk6, _] = om_1.dist;
+    let corner = 1.0 + dk2 + dk4 + dk6;
+    assert!((corner - 0.98799).abs() < 1e-5, "{corner}");
+    assert!((s.cor_rgb[1][15] * dt.scale - corner).abs() < 1e-6);
+    // Barrel distortion: the spline falls with the radius, so the automatic scale is its
+    // value at the shorter edge's midpoint, 0.555 of the half-diagonal on a 3:2 photo.
+    let at_edge = {
+        let r2 = 0.555f32 * 0.555;
+        1.0 + r2 * (dk2 + r2 * (dk4 + r2 * dk6))
+    };
+    assert!(
+        (dt.scale - at_edge).abs() < 1e-3,
+        "{} against {at_edge}",
+        dt.scale
+    );
+    let [car0, car2, car4, cab0, cab2, cab4] = om_1.ca;
+    for (c, [k0, k2, k4]) in [(0, [car0, car2, car4]), (2, [cab0, cab2, cab4])] {
+        let rd = corner;
+        let expected = rd * (1.0 + k0 + rd * rd * (k2 + rd * rd * k4));
+        assert!(
+            (s.cor_rgb[c][15] * dt.scale - expected).abs() < 1e-6,
+            "{c}: {} against {expected}",
+            s.cor_rgb[c][15] * dt.scale
+        );
+    }
+    assert!(s.vig.iter().all(|&value| value == 1.0));
+    assert_eq!(committed.corrections_done(), DISTORTION | TCA);
+    // The vignetting's fine-tune is not read.
+    let no_vignetting = commit(&fine_tuned([1.0, 0.0, 1.0, 1.0], 1.0, ALL), &image).unwrap();
+    assert_eq!(no_vignetting.splines, committed.splines);
+    assert_eq!(
+        committed.tangents[1],
+        Splines {
+            nc: 16,
+            ..Splines::zero()
+        }
+    );
+    // Without the TCA fine-tunes the three channels' tables are equal, and the centre's
+    // entry is the same in all three whatever they are, as darktable adds nothing at r = 0.
+    let tca_off = commit(&fine_tuned([1.0, 1.0, 0.0, 0.0], 1.0, ALL), &image).unwrap();
+    let t = &tca_off.splines;
+    assert_eq!(t.cor_rgb[0], t.cor_rgb[1]);
+    assert_eq!(t.cor_rgb[2], t.cor_rgb[1]);
+    assert_eq!(tca_off.corrections_done(), DISTORTION);
+    assert_eq!(s.cor_rgb[0][0], s.cor_rgb[1][0]);
+    assert_eq!(s.cor_rgb[2][0], s.cor_rgb[1][0]);
+
+    // The E-M1 Mark III's corner radius 0.98977 scales its whole table.
+    let e_m1 = crate::testing::e_m1_mark_iii();
+    let dt = dt_init_coeffs_md_v2_olympus(&e_m1, [1.0; 4], 7, X_T3_SIZE);
+    let committed = commit(
+        &fine_tuned([1.0; 4], 1.0, ALL),
+        &olympus_photo(X_T3_SIZE, &e_m1),
+    );
+    let s = &committed.unwrap().splines;
+    assert_eq!(s.cor_rgb[1][0] * dt.scale, e_m1.dist[3]);
+}
+
 /// Sony's tables at darktable's defaults, worked by hand: the ILCE-7RM5's last knot, 15.5
 /// fifteenths of the half-diagonal, scaled by the automatic scale, its vignetting
 /// 2^(0.5 − 2^(13312 / 8192 − 1)), and the ILCE-6400's distortion of 2156 · 2⁻¹⁴ at its
@@ -553,14 +733,17 @@ fn fine_tunes_of_0_give_tables_of_1() {
 }
 
 #[test]
-fn sonys_and_dngs_fine_tunes_of_0_give_tables_of_1() {
+fn sonys_dngs_and_olympus_fine_tunes_of_0_give_tables_of_1() {
     let sony = sony_profiles()
         .into_iter()
         .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
     let dng = every_dng()
         .into_iter()
         .map(|(name, dng)| (name, LensCorrection::Dng(dng)));
-    for (name, correction) in sony.chain(dng) {
+    let olympus = every_olympus()
+        .into_iter()
+        .map(|(name, olympus)| (name, LensCorrection::Olympus(olympus)));
+    for (name, correction) in sony.chain(dng).chain(olympus) {
         let image = photo(X_T3_SIZE, Some(correction), false);
         let committed = commit(&fine_tuned([0.0; 4], 1.0, ALL), &image).unwrap();
         let s = &committed.splines;

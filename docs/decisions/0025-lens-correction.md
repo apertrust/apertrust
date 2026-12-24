@@ -18,7 +18,7 @@ darktable corrects lenses from two sources: the corrections many raws embed (Son
 - **Only manual vignette** comes with the manual vignette (planned), its gain then a copy. Until then the operation refuses it, and a manual vignette's strength above 0, as not ported.
 - **Corrections done:** the operation crate offers a pure port of `_check_corrections_md`; the session computes it when the tool's values or the photo change and reports it with the tool's state.
 - **The tool is switched** ([0032](0032-tools-off-until-first-touched.md)): off on a new photo, as darktable's lens correction is, and on with darktable's `reload_defaults` values, every correction, at its first change.
-- **Golden cases** take raws from darktable's tests and from the raw.pixls.us corpus, so all five types are compared with darktable, rendered by 5.8.0's darktable-cli (0166): Fujifilm's, Sony's and a DNG's cases built, their input what darktable's module reads (0168), the other two types' planned.
+- **Golden cases** take raws from darktable's tests and from the raw.pixls.us corpus, so all five types are compared with darktable, rendered by 5.8.0's darktable-cli (0166): Fujifilm's, Sony's, a DNG's and Olympus's cases built, their input what darktable's module reads (0168), Panasonic's planned.
 
 **lensfun's database** (planned): its lookup and interpolation ported to Rust, its database built in and read directly, its models in a Slang kernel, the lens named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-built-in-and-the-lens-from-rawlers-exif.md)).
 

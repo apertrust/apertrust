@@ -19,12 +19,12 @@
 //! embedded-metadata method, version 2 (`_init_coeffs_md_v2`, `lens.cc:2498-2822`): the
 //! splines from the raw's corrections and the fine-tunes, the automatic scale, and their
 //! tangents by the four fine-tunes; and the kernel's uniforms and table
-//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). A DNG's, Sony's and
-//! Fujifilm's corrections are ported so far.
+//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). A DNG's, Sony's, Fujifilm's
+//! and Olympus's corrections are ported so far.
 
 use apertrust_plugin::{
-    DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, NotPorted, ParamValues,
-    SonyCorrection,
+    DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, NotPorted, OlympusCorrection,
+    ParamValues, SonyCorrection,
 };
 
 use crate::spline::{Scalar, interpolate};
@@ -43,7 +43,7 @@ pub const KNOTS: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Splines<S = f32> {
     /// The knots the kernel reads, darktable's `nc`: Sony's own, at most 16, and 16 for
-    /// Fujifilm and a DNG.
+    /// Fujifilm, a DNG and Olympus.
     pub nc: usize,
     pub knots_dist: [S; KNOTS],
     /// Red, green and blue.
@@ -220,8 +220,7 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// darktable's `commit_params` and `_commit_params_md` with version 2 for `params` on
 /// `image`. `NotPorted` for the Lensfun method, only manual vignette, the manual vignette
 /// correction, embedded metadata on a photo without corrections (which darktable gives
-/// Lensfun's method while the module has not been set, and copies after), and the
-/// corrections of Olympus raws, until its build task. Version 1 of the
+/// Lensfun's method while the module has not been set, and copies after). Version 1 of the
 /// embedded algorithm is not in the schema (`docs/ports/lens.md`, Deliberate differences,
 /// 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
@@ -254,9 +253,7 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         Some(LensCorrection::Sony(correction)) => sony(fine, bits, correction),
         Some(LensCorrection::Fujifilm(fuji)) => fujifilm(fine, bits, fuji),
         Some(LensCorrection::Dng(correction)) => dng(fine, bits, correction),
-        Some(LensCorrection::Olympus(_)) => {
-            return Err(not_ported("Olympus's embedded corrections"));
-        }
+        Some(LensCorrection::Olympus(correction)) => olympus(fine, bits, correction),
     };
     autoscale(&mut splines, [image.width, image.height]);
     let scale_md = params.float("scale_md");
@@ -426,6 +423,58 @@ fn dng(fine: [Dual; SLOTS], bits: u32, dng: &DngCorrection) -> Splines<Dual> {
             let dvig = k0 * pw2 + k1 * pw4 + k2 * pw6 + k3 * r.powf(8.0) + k4 * r.powf(10.0);
             splines.vig[i] = of(1.0) / (of(1.0) + ft_v * of(dvig));
         }
+    }
+    splines
+}
+
+/// `_init_coeffs_md_v2`'s Olympus branch (`lens.cc:2668-2733`) with the fine-tunes `[ft_d,
+/// ft_v, ft_r, ft_b]` and the parameters' flag bits: 16 knots at `r = i / 15` for both
+/// splines; with distortion on, the polynomial's `r_cor = drs · (1 + rs2 (dk2 + rs2 (dk4 +
+/// rs2 · dk6)))`, `rs2 = (r · drs)²`, as `ft_d · (r_cor − 1) + 1` for every channel, else 1;
+/// with TCA on, red's `ft_r · rd (car0 + rd² (car2 + rd² · car4)) / r` added at the input
+/// radius `rd` of green's table, and blue's likewise, from the second knot; no vignetting.
+/// Without `has_dist` the polynomial is `drs` 1 and the rest 0, without `has_ca` the
+/// chromatic aberration 0.
+fn olympus(fine: [Dual; SLOTS], bits: u32, olympus: &OlympusCorrection) -> Splines<Dual> {
+    let [ft_d, _, ft_r, ft_b] = fine;
+    let of = Dual::of;
+    let [dk2, dk4, dk6, drs] = if olympus.has_dist {
+        olympus.dist
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
+    let [car0, car2, car4, cab0, cab2, cab4] = if olympus.has_ca {
+        olympus.ca.map(of)
+    } else {
+        [of(0.0); 6]
+    };
+    let mut splines = Splines::zero();
+    splines.nc = KNOTS;
+    for i in 0..KNOTS {
+        let r = i as f32 / (KNOTS - 1) as f32;
+        splines.knots_dist[i] = of(r);
+        splines.knots_vig[i] = of(r);
+        let distortion = if bits & DISTORTION != 0 {
+            // `powf(r * drs, 2)`, which the compiler makes a product, as here.
+            let rs2 = (r * drs) * (r * drs);
+            let r_cor = drs * (1.0 + rs2 * (dk2 + rs2 * (dk4 + rs2 * dk6)));
+            ft_d * of(r_cor - 1.0) + of(1.0)
+        } else {
+            of(1.0)
+        };
+        for row in &mut splines.cor_rgb {
+            row[i] = distortion;
+        }
+        if bits & TCA != 0 && r > 0.0 {
+            // The knot's input radius, green's table at it.
+            let rd = splines.cor_rgb[1][i] * of(r);
+            let rd2 = rd * rd;
+            splines.cor_rgb[0][i] =
+                splines.cor_rgb[0][i] + ft_r * rd * (car0 + rd2 * (car2 + rd2 * car4)) / of(r);
+            splines.cor_rgb[2][i] =
+                splines.cor_rgb[2][i] + ft_b * rd * (cab0 + rd2 * (cab2 + rd2 * cab4)) / of(r);
+        }
+        splines.vig[i] = of(1.0);
     }
     splines
 }
