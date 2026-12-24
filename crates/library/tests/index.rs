@@ -83,6 +83,25 @@ fn an_edited_photo_has_its_version_and_hash() {
     );
 }
 
+/// A folder whose photos' paths are past 260 characters, deep in folders: their sidecars
+/// are written, listed and read as anywhere else.
+#[test]
+fn a_folder_past_260_characters_is_indexed_as_any_other() {
+    let root = TempDir::new().unwrap();
+    let dir = apertrust_base::testing::deep_folder(root.path(), 300);
+    edited(&dir, "DSCF0001.RAF", &document("0.5"));
+    raw(&dir, "DSCF0002.RAF");
+    let path = sidecar::path_for(&dir.join("DSCF0001.RAF"));
+    assert!(path.as_os_str().len() > 300);
+
+    let index = build(&dir);
+
+    assert_eq!(read(&index, "DSCF0001.RAF").version, 1);
+    assert_eq!(index.photos[1].sidecar, Sidecar::None);
+    assert_eq!(index.counts().unreadable, 0);
+    assert_eq!(sidecar::read(&path).unwrap(), document("0.5"));
+}
+
 #[test]
 fn a_sidecar_without_entries_is_no_edit() {
     let dir = TempDir::new().unwrap();
