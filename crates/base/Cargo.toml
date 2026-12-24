@@ -35,6 +35,9 @@ cache = ["fs"]
 # darktable's variables and the person's folders they read (decision 85), for the export's
 # path and the import's patterns: the export and the library.
 variables = ["dep:directories", "dep:thiserror"]
+# The system's machine id (decision 47), which the library's clock hashes with the user's
+# folder, for the library alone.
+machine = ["dep:machine-uid"]
 # The downloader (decision 129): a pinned file fetched, resumed, retried and checked
 # against its size and SHA-256, and a short answer read, over HTTPS with rustls on ring,
 # for the crates that download alone.
@@ -75,8 +78,19 @@ tracing-subscriber = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
-# The read past the system's cache, and macOS's sync where a share refuses `F_FULLFSYNC`.
+# The read past the system's cache, macOS's sync where a share refuses `F_FULLFSYNC`, and
+# on Linux a network mount's space (`statvfs`), which `sysinfo` asks of a local mount alone
+# (decision 85).
 rustix = { workspace = true, optional = true }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# The system's machine id, `machine`'s; Android, which it does not cover, gives a
+# command-line program none.
+machine-uid = { workspace = true, optional = true }
+
+[target.'cfg(not(target_os = "android"))'.dev-dependencies]
+# The `machine` module, which the tests build without its feature.
+machine-uid.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
 # The `fs` module, which the tests build without its feature.

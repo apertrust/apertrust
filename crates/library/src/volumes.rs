@@ -48,6 +48,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use apertrust_base::settings::Platform;
 use serde::{Deserialize, Serialize};
 
 /// A volume a person would import from.
@@ -108,13 +109,11 @@ pub enum System {
 }
 
 impl System {
-    /// The system this build runs on; Linux's rules elsewhere.
-    pub const THIS: System = if cfg!(target_os = "macos") {
-        System::MacOs
-    } else if cfg!(windows) {
-        System::Windows
-    } else {
-        System::Linux
+    /// The system this build runs on; Linux's rules on Android.
+    pub const THIS: System = match Platform::THIS {
+        Platform::Mac => System::MacOs,
+        Platform::Windows => System::Windows,
+        Platform::Linux | Platform::Android => System::Linux,
     };
 
     /// The mount point of the volume the system starts from, never a drive Import lists:
@@ -296,11 +295,10 @@ fn listed() -> Vec<Mount> {
             id: disk.id(),
         })
         .collect();
-    if cfg!(target_os = "linux") {
-        match fs::read_to_string("/proc/self/mountinfo") {
-            Ok(table) => mounts.extend(network_mounts(&table)),
-            Err(error) => tracing::warn!("the network mounts cannot be listed: {error}"),
-        }
+    match apertrust_base::fs::mount_table() {
+        Some(Ok(table)) => mounts.extend(network_mounts(&table)),
+        Some(Err(error)) => tracing::warn!("the network mounts cannot be listed: {error}"),
+        None => {}
     }
     mounts
 }
@@ -356,24 +354,20 @@ fn is_network(mount: &Mount) -> bool {
 }
 
 /// `mount` with its space and identity asked of the system, as `sysinfo` asks a local
-/// one's. A blocking call that never returns where the share does not answer: made by
-/// [`bounded`]. What it cannot ask is left as it is.
-fn asked(mount: Mount) -> Mount {
+/// one's, where the system's list has not ([`apertrust_base::fs::ask_mount`]: on Linux). A
+/// blocking call that never returns where the share does not answer: made by [`bounded`].
+/// What it cannot ask is left as it is.
+fn asked(mut mount: Mount) -> Mount {
     #[cfg(test)]
     crate::listing::stall::wait(&mount.mount_point);
-    #[cfg(target_os = "linux")]
-    let mount = {
-        use std::os::unix::fs::MetadataExt;
-        let mut mount = mount;
-        if let Ok(stat) = rustix::fs::statvfs(&mount.mount_point) {
-            mount.total = stat.f_frsize.saturating_mul(stat.f_blocks);
-            mount.available = stat.f_frsize.saturating_mul(stat.f_bavail);
-        }
-        if let Ok(meta) = fs::metadata(&mount.mount_point) {
-            mount.id = Some(meta.dev());
-        }
-        mount
-    };
+    let facts = apertrust_base::fs::ask_mount(&mount.mount_point);
+    if let Some(space) = facts.space {
+        mount.total = space.total;
+        mount.available = space.available;
+    }
+    if let Some(device) = facts.device {
+        mount.id = Some(device);
+    }
     mount
 }
 

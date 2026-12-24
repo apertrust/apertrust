@@ -225,13 +225,13 @@ impl MachineId {
     /// The machine of a clock no machine made: the steps a version 1 edit reads as.
     pub const UNKNOWN: MachineId = MachineId(0);
 
-    /// This machine's id, worked out once a run: the system's machine id, read through
-    /// `machine-uid` (`/var/lib/dbus/machine-id`, else `/etc/machine-id`, on Linux, the
-    /// hardware UUID on macOS, the registry's `MachineGuid` on Windows), hashed with the
-    /// user's home folder ([`MachineId::from_system`]); or the two a program gave
-    /// ([`MachineId::give_system`]), as Android's app gives `ANDROID_ID` and its files
-    /// folder. Where the system's id cannot be read, as by the CLI on Android, which has
-    /// none, a random id for this run, with a warning.
+    /// This machine's id, worked out once a run: the system's machine id, read through the
+    /// base's `machine::system_id` with `machine-uid` (`/var/lib/dbus/machine-id`, else
+    /// `/etc/machine-id`, on Linux, the hardware UUID on macOS, the registry's `MachineGuid`
+    /// on Windows), hashed with the user's home folder ([`MachineId::from_system`]); or the
+    /// two a program gave ([`MachineId::give_system`]), as Android's app gives `ANDROID_ID`
+    /// and its files folder. Where the system's id cannot be read, as by the CLI on Android,
+    /// which has none, a random id for this run, with a warning.
     pub fn current() -> MachineId {
         *CURRENT.get_or_init(|| match GIVEN.get() {
             Some((system, user)) => MachineId::worked_out(Ok(system.clone()), user),
@@ -306,18 +306,10 @@ impl MachineId {
     }
 }
 
-/// The system's machine id, through `machine-uid`.
-#[cfg(not(target_os = "android"))]
+/// The system's machine id ([`apertrust_base::machine::system_id`]): none on Android,
+/// where the app gives its own ([`MachineId::give_system`]).
 fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
-    machine_uid::get()
-}
-
-/// The system's machine id: none on Android, which `machine-uid` does not cover and which
-/// gives a command-line program none it can read; the app gives its own
-/// ([`MachineId::give_system`]).
-#[cfg(target_os = "android")]
-fn system_machine_id() -> Result<String, Box<dyn std::error::Error>> {
-    Err("Android gives none".into())
+    apertrust_base::machine::system_id()
 }
 
 /// A system machine id that names a machine: not empty, and not systemd's

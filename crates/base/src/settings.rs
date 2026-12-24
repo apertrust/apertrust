@@ -356,6 +356,9 @@ pub enum Platform {
 }
 
 impl Platform {
+    /// The platform this build is for.
+    pub const THIS: Platform = crate::platform::PLATFORM;
+
     /// Its id in the schema, Rust's `std::env::consts::OS`.
     pub const fn id(self) -> &'static str {
         match self {

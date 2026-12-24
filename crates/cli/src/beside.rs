@@ -176,16 +176,14 @@ pub(crate) fn run(path: &Path, options: Options, engine: engine::Options) -> Res
     result
 }
 
-/// `path` linked into `folder` under its own name, so its edit is written there.
+/// `path` linked into `folder` under its own name, so its edit is written there: copied on
+/// Windows ([`apertrust_base::fs::link_or_copy`]).
 pub(crate) fn linked(path: &Path, folder: &Path) -> Result<PathBuf> {
     let path = path
         .canonicalize()
         .with_context(|| format!("{}", path.display()))?;
     let link = folder.join(path.file_name().context("a raw file")?);
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&path, &link)?;
-    #[cfg(not(unix))]
-    std::fs::copy(&path, &link)?;
+    apertrust_base::fs::link_or_copy(&path, &link)?;
     Ok(link)
 }
 

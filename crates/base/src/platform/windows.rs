@@ -15,27 +15,109 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Windows' part of the base's platform module: its attributes, its verbatim paths, the
-//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING` and the platform folder's
-//! name.
+//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING`, a volume's root and the
+//! platform folder's name.
 
 #[cfg(any(feature = "fs", test))]
 use std::fs::File;
-use std::fs::{self, OpenOptions, Permissions};
-#[cfg(any(feature = "fs", test))]
+use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::io;
-#[cfg(any(feature = "fs", test))]
-use std::path::Path;
+use std::os::windows::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
 #[cfg(any(feature = "fs", test))]
 use std::time::Duration;
 
 #[cfg(any(feature = "fs", test))]
-use crate::fs::Retry;
+use crate::fs::{MountFacts, Retry};
+use crate::settings::Platform;
+
+/// Windows.
+pub(crate) const PLATFORM: Platform = Platform::Windows;
+
+/// The system's machine id, through `machine-uid`.
+#[cfg(any(feature = "machine", test))]
+pub(crate) fn machine_id() -> Result<String, Box<dyn std::error::Error>> {
+    machine_uid::get()
+}
+
+/// None: the system's list of disks holds every mount.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn mount_table() -> Option<io::Result<String>> {
+    None
+}
+
+/// Nothing: the system's list of disks has asked every mount it gives.
+#[cfg(any(feature = "fs", test))]
+pub(crate) fn ask_mount(point: &std::path::Path) -> MountFacts {
+    let _ = point;
+    MountFacts::default()
+}
 
 /// Always: a folder's read-only attribute means something else on Windows, so it is not
 /// asked.
 pub(crate) fn writable(metadata: &fs::Metadata) -> bool {
     let _ = metadata;
     true
+}
+
+/// None: Windows gives no device number cheaply, so a folder on another volume is walked
+/// as any other.
+pub(crate) fn device(path: &Path) -> Option<u64> {
+    let _ = path;
+    None
+}
+
+/// None, as [`device`], with no call.
+pub(crate) fn entry_device(entry: &fs::DirEntry) -> Option<u64> {
+    let _ = entry;
+    None
+}
+
+/// The mount point of the volume `path` is on: its root, a drive's (`E:\`) or a share's
+/// (`\\server\share\`). None for a path with no root.
+pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let root: PathBuf = (path.components())
+        .take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
+        .collect();
+    (!root.as_os_str().is_empty()).then_some(root)
+}
+
+/// NTFS and FAT volumes fold a name's case.
+pub(crate) const CASE_INSENSITIVE: bool = true;
+
+/// The extensions of folders the system's file manager shows as one file: none.
+pub(crate) const PACKAGE_EXTENSIONS: &[&str] = &[];
+
+/// Whether the hidden attribute is set on the folder `entry` names, from the directory
+/// listing's own data; a folder whose attributes cannot be read is shown.
+pub(crate) fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
+    /// `FILE_ATTRIBUTE_HIDDEN` in `winnt.h`.
+    const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+    entry
+        .metadata()
+        .is_ok_and(|meta| meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0)
+}
+
+/// None: the Mac's file flags are not Windows'.
+pub(crate) fn file_flags(metadata: &fs::Metadata) -> Option<u32> {
+    let _ = metadata;
+    None
+}
+
+/// The file's attributes, `dwFileAttributes`.
+pub(crate) fn file_attributes(metadata: &fs::Metadata) -> Option<u32> {
+    Some(metadata.file_attributes())
+}
+
+/// Nothing: a new folder takes its parent's permissions.
+pub(crate) fn owner_only(builder: &mut DirBuilder) {
+    let _ = builder;
+}
+
+/// A copy of `original` at `link`: a symbolic link needs a privilege or developer mode.
+pub(crate) fn link_or_copy(original: &Path, link: &Path) -> io::Result<()> {
+    fs::copy(original, link).map(|_| ())
 }
 
 /// Nothing: Windows has no mode bits to create a file with.
@@ -65,7 +147,7 @@ pub(crate) fn unsupported(error: &io::Error) -> bool {
 /// `path` made absolute and verbatim, `\\?\C:\…` or `\\?\UNC\server\share\…`; `None` for one
 /// that is verbatim already or cannot be made absolute.
 #[cfg(any(feature = "fs", test))]
-pub(crate) fn verbatim(path: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn verbatim(path: &Path) -> Option<PathBuf> {
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::path::{Component, Prefix};

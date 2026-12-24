@@ -73,7 +73,8 @@ const FAILED_ENTRIES: usize = 16;
 /// or volume, a card's or a backup disk's, is a tree as any folder is.
 pub fn tree_root(pattern: &str, places: &Places) -> Option<PathBuf> {
     let system_drive = crate::volumes::system_drive();
-    tree_root_as(pattern, places, cfg!(windows), &system_drive)
+    let windows = crate::volumes::System::THIS == crate::volumes::System::Windows;
+    tree_root_as(pattern, places, windows, &system_drive)
 }
 
 /// [`tree_root`] as on Windows where `windows`, its system drive `system_drive`, else as on

@@ -32,7 +32,7 @@ Code for one platform, behind `#[cfg(target_os = …)]`, `cfg(windows)`, `cfg(un
 
 Every other crate calls the base's functions. Within a `platform` module:
 
-- **One file per platform,** `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`, and one per family for what several share, `unix.rs` and `apple.rs`. The module's root holds the only cfg lines.
+- **One file per platform,** `macos.rs`, `windows.rs`, `linux.rs` and `android.rs`, and one per family for what several share, named for what they have in common: `unix.rs`, `apple.rs`, `linux_kernel.rs` (Linux and Android), `desktop.rs`, or the part's name. A platform's file re-exports its families'. The module's root holds the only cfg lines.
 - **The same functions on every platform,** so callers have no cfg. A platform with nothing to do does nothing, or says it can't ([Unsupported is never success](#unsupported-is-never-success)).
 - **Thin:** only what the operating system decides. The logic around it stays in shared code, which every platform's tests run.
 - **Tests that expect different things per platform** go in the module's tests, one file per platform, never as a cfg line in a shared test.
