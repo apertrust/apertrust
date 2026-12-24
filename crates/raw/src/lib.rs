@@ -129,7 +129,8 @@ pub struct RawImage {
     /// 24); `None` if the file records none.
     pub iso: Option<f32>,
     /// The corrections the file records for its lens, as darktable reads them (decision
-    /// 25); `None` where darktable finds none. Sony's and Fujifilm's are read so far.
+    /// 25); `None` where darktable finds none. A DNG's, Sony's and Fujifilm's are read so
+    /// far.
     pub lens_correction: Option<LensCorrection>,
     /// The exposure the camera held back from the raw in a highlight-preserving mode, in
     /// EV, as darktable estimates it from the maker notes (its
