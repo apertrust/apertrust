@@ -431,6 +431,8 @@ pub fn photo(
             orientation: 0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: [].into(),
         }),
         ..ImageContext::full(size[0], size[1])

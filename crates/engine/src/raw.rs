@@ -19,9 +19,9 @@
 
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
-    AppliedWhiteBalance, Camera, CatSource, DngCorrection, FujifilmCorrection, ImageContext,
-    LensCorrection, OlympusCorrection, PanasonicCorrection, Pattern, PipeKind, SonyCorrection,
-    WarpInterpolator, WhiteBalancePreset,
+    AppliedWhiteBalance, Camera, CatSource, DngCorrection, ExifLens, FujifilmCorrection,
+    ImageContext, LensCorrection, OlympusCorrection, PanasonicCorrection, Pattern, PipeKind,
+    SonyCorrection, WarpInterpolator, WhiteBalancePreset,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -89,6 +89,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
             orientation: flip_bits(raw.orientation),
             focal_length: raw.focal_length,
             crop_factor: raw.crop_factor,
+            exif_lens: exif_lens(&raw.exif_lens),
+            shading_compensation: raw.shading_compensation,
             white_balance_presets: raw
                 .white_balance_presets
                 .iter()
@@ -139,6 +141,17 @@ fn flip_bits(orientation: apertrust_raw::Orientation) -> u8 {
         Orientation::Transverse => FLIP_Y | FLIP_X | SWAP_XY,
         // EXIF's 8: darktable's ORIENTATION_ROTATE_CCW_90_DEG.
         Orientation::Rotate270 => FLIP_X | SWAP_XY,
+    }
+}
+
+/// What the EXIF says of the camera and the lens, value for value.
+fn exif_lens(lens: &apertrust_raw::ExifLens) -> ExifLens {
+    ExifLens {
+        maker: lens.maker.clone(),
+        model: lens.model.clone(),
+        lens: lens.lens.clone(),
+        aperture: lens.aperture,
+        focus_distance: lens.focus_distance,
     }
 }
 
@@ -286,7 +299,10 @@ mod tests {
     const D65: u16 = 21;
     const D50: u16 = 23;
 
-    fn raw(color_matrices: &[(Illuminant, Mat3)], dng_color: Option<DngColor>) -> RawImage {
+    pub(super) fn raw(
+        color_matrices: &[(Illuminant, Mat3)],
+        dng_color: Option<DngColor>,
+    ) -> RawImage {
         RawImage {
             format: "DNG",
             camera: RawCamera {
@@ -549,5 +565,39 @@ mod tests {
         assert_eq!(xyz_to_camera(&fallen_back), Some(UNDER_D65));
         // rawler's, darktable's standard matrix, not an embedded one.
         assert!(!embedded(&fallen_back));
+    }
+}
+
+/// The lens's identity and the shading flag, which lensfun's method reads.
+#[cfg(test)]
+mod lens_identity_tests {
+    use super::tests::raw;
+    use super::*;
+
+    #[test]
+    fn the_lens_s_identity_and_the_shading_flag_are_copied_value_for_value() {
+        let mut raw = raw(&[], None);
+        raw.exif_lens = apertrust_raw::ExifLens {
+            maker: "Panasonic".to_owned(),
+            model: "DC-S5M2".to_owned(),
+            lens: "SAMYANG 35-150mm F2-2.8".to_owned(),
+            aperture: 5.6,
+            focus_distance: 3.32,
+        };
+        for shading in [true, false] {
+            raw.shading_compensation = shading;
+            let camera = image_context(&raw).camera.unwrap();
+            assert_eq!(
+                camera.exif_lens,
+                ExifLens {
+                    maker: "Panasonic".to_owned(),
+                    model: "DC-S5M2".to_owned(),
+                    lens: "SAMYANG 35-150mm F2-2.8".to_owned(),
+                    aperture: 5.6,
+                    focus_distance: 3.32,
+                }
+            );
+            assert_eq!(camera.shading_compensation, shading);
+        }
     }
 }
