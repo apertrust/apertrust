@@ -87,7 +87,7 @@ fn find_tool_opens_in_the_tab_bar_s_place_and_escape_gives_the_tab_back() {
     let found = harness.get_by_role_and_label(Role::Button, "Vignetting");
     let said = found.accesskit_node().description().unwrap_or_default();
     assert!(said.starts_with("in Effects"), "{said}");
-    harness.get_by_role_and_label(Role::Status, "1 tool");
+    harness.get_by_role_and_label(Role::Status, "2 tools");
     assert!(harness.query_by_label("Type a tool’s name.").is_none());
 
     // Escape closes the search at once, giving back the tab shown before.

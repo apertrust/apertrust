@@ -61,7 +61,7 @@ These are the rules for every change, in short; each names the standard in [stan
 ## darktable
 
 32. darktable is the migration's reference, never a dependency: you MUST NOT load or link darktable modules (decision 2).
-33. A port MUST read darktable's source at the reference release's tag, never a newer checkout (decision 3), and follows four steps: its spec, its kernel, its golden and gradient checks, its provenance. Before porting, read [standards/darktable.md](standards/darktable.md) and follow the `port-module` skill.
+33. A port MUST read darktable's source at the reference release's tag, or at a newer release's the maintainer names for it, never a newer checkout (decision 3), and follows four steps: its spec, its kernel, its golden and gradient checks, its provenance. Before porting, read [standards/darktable.md](standards/darktable.md) and follow the `port-module` skill.
 34. Image quality MUST be judged by golden-image ΔE2000 tests with per-case tolerances, never by eye; a change to a baseline is a deliberate, reviewed decision.
 
 ## Tests
@@ -76,7 +76,7 @@ These are the rules for every change, in short; each names the standard in [stan
 
 40. No C or C++ library MAY be compiled into Apertrust or shipped with it unless no Rust option exists and the maintainer grants its exception (decision 5).
 41. Every dependency MUST pass `cargo deny check`, every licence GPLv3-compatible. Before adding a dependency, a font or an icon, read [standards/licences.md](standards/licences.md).
-42. Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) MUST start with the GPLv3 header in [standards/licences.md](standards/licences.md#the-licence-header); a file that ports darktable code keeps darktable's copyright line.
+42. Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) MUST start with the GPLv3 header in [standards/licences.md](standards/licences.md#the-licence-header); a file that ports darktable code keeps darktable's copyright line. `crates/lensfun`'s files carry lensfun's LGPL-3.0 header instead (decision 165).
 
 ## Writing
 
