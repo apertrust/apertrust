@@ -1605,6 +1605,16 @@ pub const CASES: &[Case] = &[
         include_str!("../cases/lens-fuji-tca.xmp"),
         &["filmicrgb", "exposure"],
     ),
+    lens(
+        // Test 0145, edited: its lens entry written as params version 10, set, with every
+        // correction, every fine-tune 1 and the image scale 1, and the manual vignette
+        // correction, which applies its gain before them: strength 0.5, radius 0.3,
+        // steepness 0.7.
+        "lens-vignette",
+        "xtransIV.raf",
+        include_str!("../cases/lens-vignette.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
     // Lens correction on Sony's corrections, which darktable's test images do not carry
     // (`hlrecovery.arw`'s fail darktable's own check), so on raw.pixls.us corpus raws
     // (decision 25). Their sidecars are test 0145's history without its rawprepare and
