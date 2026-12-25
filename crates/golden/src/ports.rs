@@ -41,6 +41,7 @@ mod filmicrgb;
 mod flip;
 mod grain;
 mod hazeremoval;
+mod lens;
 mod primaries;
 mod rgbcurve;
 mod rgblevels;
@@ -74,6 +75,9 @@ use filmicrgb::{filmicrgb_gradient, filmicrgb_perturbed, filmicrgb_settings};
 use flip::flip_values;
 use grain::{grain_gradient, grain_inputs, grain_prepare, grain_settings};
 use hazeremoval::hazeremoval_settings;
+use lens::{
+    LENS_GRADIENT, lens_in_range, lens_perturbed, lens_step, lens_synthetic_context, lens_values,
+};
 use primaries::{PRIMARIES_GRADIENT, primaries_inputs, primaries_settings};
 use rgbcurve::{rgbcurve_gradient, rgbcurve_inputs, rgbcurve_instances, rgbcurve_prepare};
 use rgblevels::{
@@ -117,7 +121,9 @@ pub fn kernel_inputs(case: &Case) -> Result<Option<KernelInputs>> {
 /// ambient light, depth and transmission do, bloom's and soften's, whose box means do,
 /// filmic rgb's, whose highlight reconstruction does, and Tones', whose guide and anchors
 /// do (decision 131); orientation's and rotate and perspective's and crop's, which move
-/// pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
+/// pixels; colorin's, whose setup reads the raw's camera from the plan's image context;
+/// and lens correction's, which moves pixels in two passes from the raw's corrections in
+/// it.
 /// `None` for the cases the harness dispatches as one kernel.
 pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
     match case.operation {
@@ -146,6 +152,7 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
         "ashift" => Ok(Some(ashift_values(case.xmp)?)),
         "crop" => Ok(Some(crop_values(case.xmp)?)),
         "colorin" => Ok(Some(colorin_values(case.xmp)?)),
+        "lens" => Ok(Some(lens_values(case.xmp)?)),
         "tones" => Ok(Some(apertrust_operations::tones::values(&tones_shifts(
             case,
         )?))),
@@ -169,10 +176,17 @@ pub fn plan_instances(case: &Case) -> Result<Option<Vec<ParamValues>>> {
 /// `rendered`: darktable's, but for crop's, which is `input` cut to the window once
 /// `rendered` is found there (decision 128).
 pub fn expected(case: &Case, input: &Image, rendered: Image) -> Result<Image> {
-    match case.operation {
-        "crop" => crop_expected(case, input, &rendered),
-        _ => Ok(rendered),
+    if expected_from_input(case) {
+        crop_expected(case, input, &rendered)
+    } else {
+        Ok(rendered)
     }
+}
+
+/// Whether a case's expected output is cut from its own input, not darktable's render:
+/// crop's (decision 128), whose comparison then checks its window alone.
+pub fn expected_from_input(case: &Case) -> bool {
+    case.operation == "crop"
 }
 
 /// The operations whose cases `--add` puts on both sides of the whole pipeline, those
@@ -260,7 +274,9 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
 /// The image context of a case's plan over its input, `width` × `height`: for the tone
 /// equalizer with its raw's camera metadata from rawler, since it measures its radius on
 /// the raw's readout, as darktable's `piece->iwidth` is the pipe's input, the raw before
-/// its crop, and for colorin, which reads its matrix and colour filters; haze removal reads
+/// its crop, for colorin, which reads its matrix and colour filters, and for lens
+/// correction, which reads its corrections, its automatic scale taking darktable's input
+/// size, `width` × `height`, as darktable's `p_width` and `p_height`; haze removal reads
 /// only the pipe's scale, 1 here, rotate and perspective the warp interpolator its
 /// darktable settings name, and crop only the pipe's kind, an export's, besides the size,
 /// darktable's input to it. No photo mode is on (`ImageContext::photo_mode`, decision
@@ -273,13 +289,23 @@ pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext
     if matches!(case.operation, "hazeremoval" | "ashift" | "crop") {
         return Ok(full);
     }
-    let path = crate::render::images_dir()?.join(case.image);
+    let path = crate::render::image_file(&crate::render::images_dir()?, case.image)?;
     let raw = apertrust_raw::decode_file(&path)
         .with_context(|| format!("decoding {}", path.display()))?;
     Ok(ImageContext {
         camera: apertrust_engine::raw::image_context(&raw).camera,
         ..full
     })
+}
+
+/// The image context of a case's plan over the gradient check's synthetic sweep, `width` ×
+/// `height`, which is no raw: the tone equalizer measures its radius on the sweep itself.
+/// A lens case's sweep carries the corrections of its raw, which no image is read for.
+pub fn synthetic_context(case: &Case, width: u32, height: u32) -> ImageContext {
+    match case.operation {
+        "lens" => lens_synthetic_context(width, height),
+        _ => ImageContext::full(width, height),
+    }
 }
 
 /// The operations among [`ADDABLE`] that move pixels: the whole pipeline then crops the
@@ -334,6 +360,7 @@ pub fn perturbed_values(case: &Case, index: usize, delta: f32) -> Result<ParamVa
         "filmicrgb" => filmicrgb_perturbed(case.xmp, index, delta),
         "colorequal" => colorequal_perturbed(case.xmp, index, delta),
         "tones" => tones_perturbed(case, index, delta),
+        "lens" => lens_perturbed(case.xmp, index, delta),
         "soften" => {
             // The schema's units: the amount in percent, which the kernel's derivative
             // entry points report.
@@ -367,6 +394,9 @@ pub fn gradient_step(case: &Case) -> Option<f32> {
         // miss by 5.5e-6; at 3e-2 they pass at 1.7e-4, and at 4.7e-5 on its own image
         // (docs/ports/grain.md, Gradients).
         "grain" if case.name == "grain-agx" => Some(3e-2),
+        // Lens correction with only TCA on, whose distortion fine-tune moves only the
+        // chromatic aberration's knots (docs/ports/lens.md, Gradients).
+        "lens" => lens_step(case.xmp),
         _ => None,
     }
 }
@@ -399,6 +429,7 @@ pub fn gradient_parameters(case: &Case) -> &'static [&'static str] {
         "soften" => &SOFTEN_GRADIENT,
         "ashift" => &ASHIFT_GRADIENT,
         "tones" => &apertrust_operations::tones::PARAMETERS,
+        "lens" => &LENS_GRADIENT,
         _ => &[],
     }
 }
@@ -444,6 +475,7 @@ pub fn sweep_blind(case: &Case, parameter: &str) -> Option<&'static str> {
 pub fn perturbed_in_range(case: &Case, index: usize, delta: f32) -> Result<bool> {
     match case.operation {
         "rgblevels" => rgblevels_in_range(case, index, delta),
+        "lens" => lens_in_range(case.xmp, index, delta),
         _ => Ok(true),
     }
 }
