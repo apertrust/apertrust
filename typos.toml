@@ -12,6 +12,12 @@ extend-exclude = [
   "crates/raw/tests/corpus/",
   # darktable's white balance presets, its file unchanged (decision 45).
   "data/wb_presets.json",
+  # lensfun's database, its files unchanged: makers, models and lens names.
+  "data/lensfun/",
+  # lensfun's answers to the lookup, dumped by tools/lensfun-dump/, and the queries it
+  # answers: makers, models, lens names and code points.
+  "crates/lensfun/tests/fixtures/",
+  "tools/lensfun-dump/queries.tsv",
   # Written by tools: tools/build-kernels.sh from the Slang, tools/credits.sh from
   # Cargo.lock, with the components' licences as their authors wrote them.
   "crates/**/generated/",
@@ -27,6 +33,8 @@ extend-ignore-re = [
   '\b[0-9a-f]{7,40}\b',
   # A word ending in a Unicode escape, as Caf\u{e9}, read only up to it.
   '\b[A-Za-z]+\\u\{[0-9A-Fa-f]{1,6}\}',
+  # A Unicode escape's code point, as \u{03BA}.
+  '\\u\{[0-9A-Fa-f]{1,6}\}',
   # MSVC's flag naming an object file, -FoFILE, as tools/stand-in-cc.sh reads it.
   '[-/?]Fo',
 ]

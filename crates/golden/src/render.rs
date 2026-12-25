@@ -23,6 +23,8 @@ use anyhow::{Context, Result, ensure};
 
 use crate::cases::Case;
 use crate::darktable::{DarktableCli, Reference};
+use crate::module_input;
+use crate::pfm::Image;
 use crate::xmp::{copy_blend_params, disable_operation, switch_off};
 
 /// Bump when the darktable-cli options in `DarktableCli::render` change.
@@ -128,9 +130,45 @@ pub fn images_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// A case's image: `name` as `Case::image` gives it, a file of the darktable integration
+/// images in `images`, or, with a folder in it (`<Make>/<Model>/<file>`), a raw of the
+/// raw.pixls.us corpus ([`corpus_dir`]). A file that is not there is an error that says
+/// where it was looked for and how to get it, never a skip.
+pub fn image_file(images: &Path, name: &str) -> Result<PathBuf> {
+    find_image(images, name, corpus_dir)
+}
+
+/// [`image_file`], with the corpus folder as `corpus` finds it, which is asked only for a
+/// corpus raw.
+fn find_image(
+    images: &Path,
+    name: &str,
+    corpus: impl FnOnce() -> Result<PathBuf>,
+) -> Result<PathBuf> {
+    let from_corpus = name.contains('/');
+    let path = if from_corpus {
+        corpus()?.join(name)
+    } else {
+        images.join(name)
+    };
+    ensure!(
+        path.is_file(),
+        "the case's image {name} is not at {}: {}",
+        path.display(),
+        if from_corpus {
+            "fetch the raw.pixls.us corpus with tools/fetch-raw-corpus.sh \
+             (or point APERTRUST_RAW_CORPUS at it)"
+        } else {
+            "it is one of darktable's integration-test images (APERTRUST_TEST_IMAGES)"
+        }
+    );
+    Ok(path)
+}
+
 /// The key of a case's renders of `raw` from its two sidecars: the version of the
 /// darktable its reference names, the render options, the sidecars, the raw and the
-/// case's settings, so a case on master never shares the release's renders.
+/// case's settings, so a case on master or the next release never shares the release's
+/// renders.
 fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
     let mut hasher = DefaultHasher::new();
     (
@@ -151,9 +189,13 @@ fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
 /// Renders the case's input and expected output, with its darktable settings, or returns
 /// them from the cache when the darktable version, sidecars, raw and settings are
 /// unchanged. `darktable` is the reference release's; a case on master renders with the
-/// master build `DARKTABLE_MASTER_CLI` names (decision 27).
+/// master build `DARKTABLE_MASTER_CLI` names (decision 27), and a case on the next release
+/// with its package, which `DARKTABLE_NEXT_CLI` names (decision 166). The input is what
+/// darktable's module reads (decision 168): its render with the module off, and where the
+/// module's geometry reads only a region of it, that region rendered alone in its place
+/// ([`module_input`]), cached as a render of its own.
 pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Result<References> {
-    let image = images.join(case.image);
+    let image = image_file(images, case.image)?;
     let raw = std::fs::read(&image).with_context(|| format!("reading {}", image.display()))?;
 
     let mut xmp_on = case.xmp.to_owned();
@@ -167,47 +209,89 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
 
     let key = case_key(case, &xmp_on, &xmp_off, &raw);
     let dir = cache_root().join(case.name).join(format!("{key:016x}"));
-    let references = References {
+    let rendered = References {
         input: dir.join("input.pfm"),
         expected: dir.join("expected.pfm"),
     };
-    if references.input.is_file() && references.expected.is_file() {
+    if rendered.input.is_file() && rendered.expected.is_file() {
         tracing::trace!(target: "golden", "{}: cached, {}", case.name, dir.display());
-        return Ok(references);
+    } else {
+        let darktable = case_darktable(darktable, case)?;
+        let working = WorkDir::new(&dir)?;
+        for (xmp, name, target) in [
+            (&xmp_off, "off", &rendered.input),
+            (&xmp_on, "on", &rendered.expected),
+        ] {
+            publish(
+                &render_sidecar(&darktable, case, &image, working.path(), xmp, name)?,
+                target,
+            )?;
+        }
     }
 
-    let master;
+    let size = Image::size(&rendered.input)?.map(|side| side as u32);
+    let Some(region) = module_input::module_region(case, size)? else {
+        return Ok(rendered);
+    };
+    let xmp_region = module_input::region_sidecar(&xmp_off, region, size)?;
+    let mut hasher = DefaultHasher::new();
+    (key, &xmp_region).hash(&mut hasher);
+    let region_dir = dir.join(format!("region-{:016x}", hasher.finish()));
+    let references = References {
+        input: region_dir.join("input.pfm"),
+        expected: rendered.expected,
+    };
+    if references.input.is_file() {
+        return Ok(references);
+    }
+    let darktable = case_darktable(darktable, case)?;
+    let working = WorkDir::new(&region_dir)?;
+    let work = working.path();
+    let alone = render_sidecar(&darktable, case, &image, work, &xmp_region, "region")?;
+    let mut input = Image::read(&rendered.input)?;
+    module_input::paste(&mut input, region, &Image::read(&alone)?)?;
+    let output = work.join("input.pfm");
+    input.write(&output)?;
+    publish(&output, &references.input)?;
+    Ok(references)
+}
+
+/// The darktable-cli that renders `case`: `darktable`, the reference release's, or the
+/// build its reference names, its version checked.
+fn case_darktable(darktable: &DarktableCli, case: &Case) -> Result<DarktableCli> {
     let darktable = match case.reference {
-        Reference::Release => darktable,
-        Reference::Master => {
-            master = DarktableCli::locate_master()?;
-            &master
-        }
+        Reference::Release => darktable.clone(),
+        Reference::Master | Reference::Next => DarktableCli::locate_for(case.reference)?,
     };
     darktable.ensure_version()?;
-    let working = WorkDir::new(&dir)?;
-    let work = working.path();
-    for (xmp, name, target) in [
-        (&xmp_off, "off", &references.input),
-        (&xmp_on, "on", &references.expected),
-    ] {
-        let sidecar = work.join(format!("{name}.xmp"));
-        std::fs::write(&sidecar, xmp)?;
-        let output = work.join(format!("{name}.pfm"));
-        darktable
-            .render(
-                &image,
-                &sidecar,
-                &output,
-                &work.join(format!("config-{name}")),
-                "LIN_REC2020",
-                case.conf,
-                None,
-            )
-            .with_context(|| format!("darktable-cli failed to render {}", sidecar.display()))?;
-        publish(&output, target)?;
-    }
-    Ok(references)
+    Ok(darktable)
+}
+
+/// Renders `xmp`, written into `work` as `name`, of `image` with the case's settings to a
+/// linear Rec2020 PFM in `work`, whose path it returns.
+fn render_sidecar(
+    darktable: &DarktableCli,
+    case: &Case,
+    image: &Path,
+    work: &Path,
+    xmp: &str,
+    name: &str,
+) -> Result<PathBuf> {
+    let sidecar = work.join(format!("{name}.xmp"));
+    std::fs::write(&sidecar, xmp)?;
+    let output = work.join(format!("{name}.pfm"));
+    darktable
+        .render(
+            image,
+            &sidecar,
+            &output,
+            &work.join(format!("config-{name}")),
+            "LIN_REC2020",
+            case.conf,
+            None,
+        )
+        .with_context(|| format!("darktable-cli failed to render {}", sidecar.display()))?;
+    Ok(output)
 }
 
 /// A renderer owns only its unique directory, including while another cache miss runs.
@@ -258,17 +342,58 @@ pub(crate) fn publish(source: &Path, target: &Path) -> std::io::Result<()> {
 mod work_tests {
     use super::*;
 
-    /// A case's renders on master never share the release's: its reference's version is
-    /// in its key, and the release's keys are what they were before master's came.
+    /// A case's image is a darktable test image by its file name and a corpus raw by its
+    /// path, each looked for in its own folder, and a missing one is an error naming the
+    /// file and how to get it.
     #[test]
-    fn a_case_s_key_differs_between_the_two_references() {
+    fn a_case_s_image_is_found_in_its_own_folder_or_reported_missing() {
+        let root =
+            std::env::temp_dir().join(format!("apertrust-golden-image-{}", std::process::id()));
+        let (images, corpus) = (root.join("images"), root.join("corpus"));
+        std::fs::create_dir_all(corpus.join("Sony/ILCE-7M4")).unwrap();
+        std::fs::create_dir_all(&images).unwrap();
+        std::fs::write(images.join("mire1.cr2"), b"").unwrap();
+        std::fs::write(corpus.join("Sony/ILCE-7M4/a.ARW"), b"").unwrap();
+        let find = |name| find_image(&images, name, || Ok(corpus.clone()));
+
+        assert_eq!(find("mire1.cr2").unwrap(), images.join("mire1.cr2"));
+        assert_eq!(
+            find("Sony/ILCE-7M4/a.ARW").unwrap(),
+            corpus.join("Sony/ILCE-7M4/a.ARW")
+        );
+
+        let error = format!("{:#}", find("mire2.cr2").unwrap_err());
+        assert!(
+            error.contains("mire2.cr2") && error.contains("APERTRUST_TEST_IMAGES"),
+            "{error}"
+        );
+        let error = format!("{:#}", find("Sony/ILCE-7M4/b.ARW").unwrap_err());
+        assert!(
+            error.contains("b.ARW") && error.contains("fetch-raw-corpus.sh"),
+            "{error}"
+        );
+        // No corpus at all is the corpus's own error, and a darktable image never asks.
+        let no_corpus = |name| find_image(&images, name, || Err(anyhow::anyhow!("no corpus")));
+        assert!(no_corpus("Sony/ILCE-7M4/a.ARW").is_err());
+        assert!(no_corpus("mire1.cr2").is_ok());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A case's renders on master or the next release never share the release's or each
+    /// other's: its reference's version is in its key, and the release's keys are what they
+    /// were before the others came.
+    #[test]
+    fn a_case_s_key_differs_between_the_references() {
         let release = *crate::cases::find("exposure").unwrap();
-        let master = Case {
-            reference: Reference::Master,
+        let on = |reference| Case {
+            reference,
             ..release
         };
         let key = |case: &Case| case_key(case, "on", "off", b"raw");
+        let (master, next) = (on(Reference::Master), on(Reference::Next));
         assert_ne!(key(&release), key(&master));
+        assert_ne!(key(&release), key(&next));
+        assert_ne!(key(&master), key(&next));
         let mut hasher = DefaultHasher::new();
         (
             crate::darktable::REFERENCE_VERSION,

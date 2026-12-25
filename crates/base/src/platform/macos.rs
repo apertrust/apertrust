@@ -85,6 +85,15 @@ pub(crate) fn file_attributes(metadata: &fs::Metadata) -> Option<u32> {
 #[cfg(any(feature = "folders", test))]
 pub(crate) const FOLDER_IN_LOWER_CASE: bool = false;
 
+/// The folder the package keeps its resources in for the executable `exe`, beside its
+/// kind's file (`folders::package_resources`): `Contents/Resources/` of the app bundle
+/// whose `Contents/MacOS` holds it.
+#[cfg(any(feature = "folders", test))]
+pub(crate) fn package_resources(exe: &std::path::Path) -> Result<std::path::PathBuf, &'static str> {
+    let folder = exe.parent().ok_or("the program is in no folder")?;
+    Ok(folder.join("../Resources"))
+}
+
 /// Asks the system not to keep the pages of what is written through `file`: `F_NOCACHE`.
 #[cfg(any(feature = "fs", test))]
 pub(crate) fn uncache_writes(file: &File) -> io::Result<()> {

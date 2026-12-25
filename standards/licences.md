@@ -31,7 +31,7 @@ Bundled fonts and Lucide's icons are the other licences (decisions 36 and 64):
 
 ## The licence header
 
-Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) starts with this header, from the [GPLv3 header template](https://github.com/licenses/license-templates/blob/master/templates/gpl3-header.txt), as `//` comments (`#` after the shebang in shell scripts), followed by a blank line:
+Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`, `.cpp`) starts with this header, from the [GPLv3 header template](https://github.com/licenses/license-templates/blob/master/templates/gpl3-header.txt), as `//` comments (`#` after the shebang in shell scripts), followed by a blank line:
 
 ```text
 Apertrust, a free, non-destructive, cross-platform raw photo editor
@@ -52,6 +52,25 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ```
 
 - **A file that ports darktable code** keeps darktable's copyright as a third line, with the years from the darktable source file it ports, e.g. `Copyright (C) 2009-2026  darktable developers (ported from src/iop/exposure.c)`.
+- **`crates/lensfun`** (decision 165), the port of lensfun's library, carries the GNU Lesser General Public License, version 3 only, as lensfun does. It is the one exception to the GPLv3 header: the header check expects this header there, and accepts it nowhere else. Its copyright lines are lensfun's, from the notice of the source file it ports, then the port's own; a file that ports none, such as a test, carries the port's own alone:
+
+  ```text
+  apertrust-lensfun, a Rust port of the lensfun library
+  Copyright (C) 2007 by Andrew Zabolotny (ported from libs/lensfun/database.cpp)
+  Copyright (C) 2026  Apertrust developers
+
+  This library is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Lesser General Public License as
+  published by the Free Software Foundation, version 3 of the License.
+
+  This library is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Lesser General Public License for more details.
+
+  You should have received a copy of the GNU Lesser General Public License
+  along with this library.  If not, see <http://www.gnu.org/licenses/>.
+  ```
 - **Generated WGSL** gets its Slang source's header from `tools/build-kernels.sh`.
 - **pre-commit's `license-headers` hook** (`tools/check-license-headers.sh`) checks every source file, in CI too.
 - **Markdown documents** have no header.

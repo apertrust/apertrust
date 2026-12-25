@@ -1,0 +1,63 @@
+// apertrust-lensfun, a Rust port of the lensfun library
+// Copyright (C) 2007 by Andrew Zabolotny (ported from include/lensfun/lensfun.h.in)
+// Copyright (C) 2026  Apertrust developers
+//
+// This library is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Lesser General Public License as
+// published by the Free Software Foundation, version 3 of the License.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public License
+// along with this library.  If not, see <http://www.gnu.org/licenses/>.
+
+//! lensfun 0.3.4's library, ported to Rust: the version lens correction's Lensfun method
+//! follows, the one darktable 5.8.0 links (decision 165; `docs/ports/lens-lensfun.md`).
+//!
+//! It holds no data. [`Database::from_files`] reads any database of lensfun's version 1
+//! from the bytes it is given, as lensfun's `lfDatabase::Load` reads each file, and keeps
+//! its mounts, cameras and lenses in lensfun's sorted order, ties included, which decides
+//! a lookup's first match.
+//!
+//! Its modules, one concept each:
+//!
+//! - `database`: the reader, `database.cpp`'s element handlers;
+//! - `markup`: GLib's `GMarkup` as lensfun drives it, over quick-xml's events;
+//! - `mount`, `camera`, `lens`: the entries, their checks and their comparators;
+//! - `name`: the numbers a lens's name gives, `GuessParameters`' three patterns;
+//! - `strings`: lensfun's multi-language strings and `_lf_strcmp`;
+//! - `sorted`: lensfun's sorted arrays, `_lf_ptr_array_insert_sorted` and
+//!   `_lf_ptr_array_insert_unique`;
+//! - `atof`: C's `atof` and `atoi` in the C locale, as lensfun reads numbers.
+//!
+//! Everything is in f32 where lensfun's fields are floats. The lookup, the
+//! interpolation of the calibrations and the modifier come with the next build tasks.
+
+mod atof;
+mod camera;
+mod database;
+mod lens;
+mod markup;
+mod mount;
+mod name;
+mod sorted;
+mod strings;
+
+pub use camera::Camera;
+pub use database::{Database, Error, ErrorKind};
+pub use lens::{
+    CalibCrop, CalibDistortion, CalibFov, CalibRealFocal, CalibTca, CalibVignetting, CropMode,
+    DistortionModel, Lens, LensType, TcaModel, VignettingModel,
+};
+pub use mount::Mount;
+pub use strings::MlStr;
+
+/// The oldest database version lensfun 0.3.4 reads, `LF_MIN_DATABASE_VERSION`: a file
+/// whose `<lensdatabase>` names no version reads as version 0.
+pub const MIN_DATABASE_VERSION: i32 = 0;
+
+/// The newest database version lensfun 0.3.4 reads, `LF_MAX_DATABASE_VERSION`.
+pub const MAX_DATABASE_VERSION: i32 = 1;

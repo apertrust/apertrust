@@ -88,6 +88,8 @@ fn every_collapsible_group_keeps_its_id() {
             ("import", "metadata"),
             ("import", "naming"),
             ("import", "source"),
+            ("lens_correction", "fine_tuning"),
+            ("lens_correction", "manual_vignette_correction"),
             ("levels", "options"),
             ("metadata", "basic"),
             ("metadata", "camera"),
