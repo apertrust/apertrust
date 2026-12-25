@@ -28,11 +28,12 @@
 //! - `build`, behind the `build` feature, which only the binaries' build-dependencies turn
 //!   on: `build::version()`, which reads the version and the banner's versions in a
 //!   binary's own build script for `program!()`, so that a commit rebuilds no library.
-//! - `folders`, behind the `folders` feature, which only the binaries turn on: `Folders`,
-//!   the user data folder and how it was chosen, by `--user-data-dir` or its aliases, by
-//!   `APERTRUST_USER_DATA_DIR` or as the platform's, and the cache folder, by
-//!   `--cache-dir` or `--cachedir`, `APERTRUST_CACHE_DIR`, in a user data folder given or as the
-//!   platform's: the one place that decides them.
+//! - `folders`, behind the `folders` feature, which the binaries and lens correction turn
+//!   on: `Folders`, the user data folder and how it was chosen, by `--user-data-dir` or its
+//!   aliases, by `APERTRUST_USER_DATA_DIR` or as the platform's, and the cache folder, by
+//!   `--cache-dir` or `--cachedir`, `APERTRUST_CACHE_DIR`, in a user data folder given or as
+//!   the platform's: the one place that decides them; and `resources`, the folder a package
+//!   ships beside the program, or the repository's `data/` for a build run from it.
 //! - `jobs`, behind the `jobs` feature, which the engine and the library turn on:
 //!   darktable's control jobs, its queues, priorities, workers, progress and cancel
 //!   (decision 57), knowing nothing of images or the GPU.

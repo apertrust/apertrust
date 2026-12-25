@@ -1,0 +1,1584 @@
+# Written by tools/lensfun-dump/ (its README there): lensfun-dump names data/lensfun
+# with lensfun 0.3.4 and GLib 2.90.1. Each lens's model alone through GuessParameters: MINF MAXF MINA MODEL.
+18	18	5.5999999	7Artisans 18mm f/5.6 Full Frame
+18	18	6.30000019	7Artisans 18mm f/6.3 II
+35	35	0.949999988	7Artisans 35mm f/0.95
+35	35	1.39999998	7Artisans 35mm f/1.4 APS-C (manual)
+60	60	2.79999995	7Artisans 60mm f/2.8 II APS-C
+0	0	0	AEE SD19 & compatibles
+4.25	4.25	1.79999995	iPhone XS back camera 4.25mm f/1.8 & compatibles
+6	6	2.4000001	iPhone XS back camera 6mm f/2.4 & compatibles
+80	80	2.79999995	MC Volna-3 80mm f/2.8
+10	10	8	AstrHori 10mm f/8
+500	500	8	Beroflex 1:8 500mm
+400	400	6.30000019	Beroflex 400mm f/6.3
+0	0	0	Canon DIGITAL IXUS 400 & compatibles (Standard)
+0	0	0	Canon DIGITAL IXUS 400 & compatibles, with Tiffen MegaPlus 0.56 converter
+0	0	0	Canon DIGITAL IXUS 80 IS & compatibles (Standard)
+0	0	0	Canon DIGITAL IXUS i & compatibles (Standard)
+0	0	0	Canon DIGITAL IXUS II & compatibles (Standard)
+100	200	4.5	Canon EF 100-200mm f/4.5A
+100	300	4.5	Canon EF 100-300mm f/4.5-5.6 USM
+100	300	5.5999999	Canon EF 100-300mm f/5.6L
+100	400	4.5	Canon EF 100-400mm f/4.5-5.6L IS II USM
+100	400	4.5	Canon EF 100-400mm f/4.5-5.6L IS II USM
+0	0	0	Canon EF 100-400mm f/4.5-5.6L IS II USM + 1.4x extender
+100	400	4.5	Canon EF 100-400mm f/4.5-5.6L IS USM
+100	400	4.5	Canon EF 100-400mm f/4.5-5.6L IS USM
+100	100	2.79999995	Canon EF 100mm f/2.8 Macro
+100	100	2.79999995	Canon EF 100mm f/2.8 Macro USM
+100	100	2.79999995	Canon EF 100mm f/2.8L Macro IS USM
+100	100	2.79999995	Canon EF 100mm f/2.8L Macro IS USM
+11	24	4	Canon EF 11-24mm f/4L USM
+135	135	2.79999995	Canon EF 135mm f/2.8 Soft Focus
+135	135	2	Canon EF 135mm f/2L
+14	14	2.79999995	Canon EF 14mm f/2.8L II USM
+15	15	2.79999995	Canon EF 15mm f/2.8 Fisheye
+16	35	2.79999995	Canon EF 16-35mm f/2.8L II USM
+16	35	2.79999995	Canon EF 16-35mm f/2.8L III USM
+16	35	2.79999995	Canon EF 16-35mm f/2.8L USM
+16	35	4	Canon EF 16-35mm f/4L IS USM
+17	35	2.79999995	Canon EF 17-35mm f/2.8L USM
+17	40	4	Canon EF 17-40mm f/4L USM
+20	35	3.5	Canon EF 20-35mm f/3.5-4.5 USM
+200	200	2.79999995	Canon EF 200mm f/2.8L II USM
+200	200	2.79999995	Canon EF 200mm f/2.8L USM
+20	20	2.79999995	Canon EF 20mm f/2.8 USM
+22	55	4	Canon EF 22-55mm f/4-5.6 USM
+24	105	3.5	Canon EF 24-105mm f/3.5-5.6 IS STM
+24	105	4	Canon EF 24-105mm f/4L IS II USM
+24	105	4	Canon EF 24-105mm f/4L IS II USM
+24	105	4	Canon EF 24-105mm f/4L IS USM
+24	105	4	Canon EF 24-105mm f/4L IS USM
+24	70	2.79999995	Canon EF 24-70mm f/2.8L II USM
+24	70	2.79999995	Canon EF 24-70mm f/2.8L USM
+24	70	4	Canon EF 24-70mm f/4L IS USM
+24	70	4	Canon EF 24-70mm f/4L IS USM
+24	85	3.5	Canon EF 24-85mm f/3.5-4.5 USM
+24	85	3.5	Canon EF 24-85mm f/3.5-4.5 USM
+24	24	1.39999998	Canon EF 24mm f/1.4L II USM
+24	24	1.39999998	Canon EF 24mm f/1.4L USM
+24	24	2.79999995	Canon EF 24mm f/2.8
+24	24	2.79999995	Canon EF 24mm f/2.8 IS USM
+28	105	3.5	Canon EF 28-105mm f/3.5-4.5 II USM
+28	135	3.5	Canon EF 28-135mm f/3.5-5.6 IS USM
+28	300	3.5	Canon EF 28-300mm f/3.5-5.6L IS USM
+28	70	2.79999995	Canon EF 28-70mm f/2.8L USM
+28	80	3.5	Canon EF 28-80mm f/3.5-5.6 USM
+28	80	3.5	Canon EF 28-80mm f/3.5-5.6 USM IV
+28	90	4	Canon EF 28-90mm f/4-5.6 USM
+28	28	1.79999995	Canon EF 28mm f/1.8
+28	28	1.79999995	Canon EF 28mm f/1.8 USM
+28	28	2.79999995	Canon EF 28mm f/2.8
+28	28	2.79999995	Canon EF 28mm f/2.8
+300	300	2.79999995	Canon EF 300mm f/2.8L IS II USM
+300	300	2.79999995	Canon EF 300mm f/2.8L IS II USM
+0	0	0	Canon EF 300mm f/2.8L IS II USM + EF 1.4x extender III
+0	0	0	Canon EF 300mm f/2.8L IS II USM + EF 1.4x extender III
+0	0	0	Canon EF 300mm f/2.8L IS II USM + EF 2.0x extender III
+0	0	0	Canon EF 300mm f/2.8L IS II USM + EF 2.0x extender III
+300	300	2.79999995	Canon EF 300mm f/2.8L IS USM
+300	300	2.79999995	Canon EF 300mm f/2.8L IS USM
+0	0	0	Canon EF 300mm f/2.8L IS USM + 1.4x extender
+0	0	0	Canon EF 300mm f/2.8L IS USM + 2x extender
+0	0	0	Canon EF 300mm f/2.8L IS USM +1.4x extender III
+0	0	0	Canon EF 300mm f/2.8L IS USM +2x III extender
+300	300	4	Canon EF 300mm f/4L IS USM
+0	0	0	Canon EF 300mm f/4L IS USM + 1.4x extender
+35	105	3.5	Canon EF 35-105mm f/3.5-4.5
+35	105	3.5	Canon EF 35-105mm f/3.5-4.5
+35	105	4.5	Canon EF 35-105mm f/4.5-5.6
+35	135	4	Canon EF 35-135mm f/4-5.6 USM
+35	70	3.5	Canon EF 35-70mm f/3.5-4.5
+35	80	4	Canon EF 35-80mm f/4-5.6 III
+35	35	1.39999998	Canon EF 35mm f/1.4L USM
+35	35	2	Canon EF 35mm f/2
+35	35	2	Canon EF 35mm f/2 IS USM
+35	35	2	Canon EF 35mm f/2 IS USM
+400	400	5.5999999	Canon EF 400mm f/5.6L USM
+0	0	0	Canon EF 400mm f/5.6L USM + 1.4x extender
+40	40	2.79999995	Canon EF 40mm f/2.8 STM
+50	200	3.5	Canon EF 50-200mm f/3.5-4.5L
+50	200	3.5	Canon EF 50-200mm f/3.5-4.5L
+500	500	4	Canon EF 500mm f/4L IS II USM
+500	500	4	Canon EF 500mm f/4L IS II USM
+0	0	0	Canon EF 500mm f/4L IS II USM + EF 1.4x extender III
+0	0	0	Canon EF 500mm f/4L IS II USM + EF 1.4x extender III
+0	0	0	Canon EF 500mm f/4L IS II USM + EF 2.0x extender III
+0	0	0	Canon EF 500mm f/4L IS II USM + EF 2.0x extender III
+50	50	1.20000005	Canon EF 50mm f/1.2L USM
+50	50	1.39999998	Canon EF 50mm f/1.4 USM
+50	50	1.39999998	Canon EF 50mm f/1.4 USM
+50	50	1.79999995	Canon EF 50mm f/1.8
+50	50	1.79999995	Canon EF 50mm f/1.8
+50	50	1.79999995	Canon EF 50mm f/1.8 MkII
+50	50	1.79999995	Canon EF 50mm f/1.8 MkII
+50	50	1.79999995	Canon EF 50mm f/1.8 MkII
+50	50	1.79999995	Canon EF 50mm f/1.8 STM
+50	50	1.79999995	Canon EF 50mm f/1.8 STM
+50	50	2.5	Canon EF 50mm f/2.5 Compact Macro
+55	200	4.5	Canon EF 55-200mm f/4.5-5.6
+70	200	2.79999995	Canon EF 70-200mm f/2.8L IS II USM
+0	0	0	Canon EF 70-200mm f/2.8L IS II USM + EF 2x extender III
+70	200	2.79999995	Canon EF 70-200mm f/2.8L IS USM
+70	200	2.79999995	Canon EF 70-200mm f/2.8L IS USM
+0	0	0	Canon EF 70-200mm f/2.8L IS USM + EF 1.4x extender
+0	0	0	Canon EF 70-200mm f/2.8L IS USM + EF 2x II extender
+70	200	2.79999995	Canon EF 70-200mm f/2.8L USM
+70	200	4	Canon EF 70-200mm f/4L IS USM
+70	200	4	Canon EF 70-200mm f/4L IS USM
+70	200	4	Canon EF 70-200mm f/4L USM
+0	0	0	Canon EF 70-200mm f/4L USM + EF 1.4x extender
+70	210	3.5	Canon EF 70-210mm f/3.5-4.5 USM
+70	210	4	Canon EF 70-210mm f/4
+70	300	4	Canon EF 70-300mm f/4-5.6 IS II USM
+70	300	4	Canon EF 70-300mm f/4-5.6 IS USM
+70	300	4	Canon EF 70-300mm f/4-5.6L IS USM
+70	300	4	Canon EF 70-300mm f/4-5.6L IS USM
+70	300	4.5	Canon EF 70-300mm f/4.5-5.6 DO IS USM
+75	300	4	Canon EF 75-300mm f/4-5.6 III USM
+75	300	4	Canon EF 75-300mm f/4-5.6 IS USM
+75	300	4	Canon EF 75-300mm F4-5.6 III
+8	15	4	Canon EF 8-15mm f/4L Fisheye USM
+80	200	2.79999995	Canon EF 80-200mm f/2.8L
+80	200	4.5	Canon EF 80-200mm f/4.5-5.6
+85	85	1.20000005	Canon EF 85mm f/1.2L II USM
+85	85	1.20000005	Canon EF 85mm f/1.2L USM
+85	85	1.39999998	Canon EF 85mm f/1.4L IS USM
+85	85	1.79999995	Canon EF 85mm f/1.8 USM
+90	300	4.5	Canon EF 90-300mm f/4.5-5.6
+11	22	4	Canon EF-M 11-22mm f/4-5.6 IS STM
+15	45	3.5	Canon EF-M 15-45mm f/3.5-6.3 IS STM
+18	55	3.5	Canon EF-M 18-55mm f/3.5-5.6 IS STM
+22	22	2	Canon EF-M 22mm f/2 STM
+28	28	3.5	Canon EF-M 28mm f/3.5 Macro IS STM
+32	32	1.39999998	Canon EF-M 32mm f/1.4 STM
+55	200	4.5	Canon EF-M 55-200mm f/4.5-6.3 IS STM
+10	18	4.5	Canon EF-S 10-18mm f/4.5-5.6 IS STM
+10	22	3.5	Canon EF-S 10-22mm f/3.5-4.5 USM
+15	85	3.5	Canon EF-S 15-85mm f/3.5-5.6 IS USM
+17	55	2.79999995	Canon EF-S 17-55mm f/2.8 IS USM
+17	85	4	Canon EF-S 17-85mm f/4-5.6 IS USM
+18	135	3.5	Canon EF-S 18-135mm f/3.5-5.6 IS
+18	135	3.5	Canon EF-S 18-135mm f/3.5-5.6 IS STM
+18	135	3.5	Canon EF-S 18-135mm f/3.5-5.6 IS USM
+18	200	3.5	Canon EF-S 18-200mm f/3.5-5.6 IS
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6 II
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6 III
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6 IS
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6 IS II
+18	55	3.5	Canon EF-S 18-55mm f/3.5-5.6 IS STM
+24	24	2.79999995	Canon EF-S 24mm f/2.8 STM
+55	250	4	Canon EF-S 55-250mm f/4-5.6 IS
+55	250	4	Canon EF-S 55-250mm f/4-5.6 IS II
+55	250	4	Canon EF-S 55-250mm f/4-5.6 IS STM
+60	60	2.79999995	Canon EF-S 60mm f/2.8 Macro USM
+200	200	2.79999995	Canon FD 200mm f/2.8 S.S.C.
+50	50	1.39999998	Canon FD 50mm f/1.4 S.S.C.
+100	100	2.79999995	Canon FDn 100mm 1:2.8
+100	100	2.79999995	Canon FDn 100mm f/2.8
+135	135	2.79999995	Canon FDn 135mm 1:2.8
+200	200	4	Canon FDn 200mm 1:4
+24	24	2.79999995	Canon FDn 24mm 1:2.8
+28	28	2.79999995	Canon FDn 28mm f/2.8
+50	50	1.39999998	Canon FDn 50mm 1:1.4
+50	50	1.39999998	Canon FDn 50mm 1:1.4
+50	50	1.79999995	Canon FDn 50mm 1:1.8
+0	0	0	Canon G7 X & compatibles
+0	0	0	Canon IXUS 125 HS & compatibles
+0	0	0	Canon IXUS 220 HS & compatibles, with CHDK's DNG
+0	0	0	Canon IXY 220F & compatibles
+135	135	3.5	Canon Lens FL 135mm F3.5
+50	50	1.39999998	Canon Lens FL 50mm F1.4
+0	0	0	Canon PowerShot A1200 & compatibles (Standard)
+0	0	0	Canon PowerShot A4000 IS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot A495 & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot A510 & compatibles (Standard)
+0	0	0	Canon PowerShot A610 & compatibles (Standard)
+0	0	0	Canon PowerShot A610 & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot A640 & compatibles
+0	0	0	Canon PowerShot A640 & compatibles, with WC-DC58N
+0	0	0	Canon PowerShot A650 IS & compatibles (Standard)
+0	0	0	Canon PowerShot A70 & compatibles (Standard)
+0	0	0	Canon PowerShot A720 IS & compatibles (Standard)
+0	0	0	Canon PowerShot A80 & compatibles (Standard)
+0	0	0	Canon PowerShot A80 & compatibles, with Tiffen 0.56x converter
+0	0	0	Canon PowerShot A80 & compatibles, with Tiffen 2x converter
+0	0	0	Canon PowerShot G1 & compatibles (Standard)
+0	0	0	Canon PowerShot G1 X Mark III & compatibles (Standard)
+0	0	0	Canon PowerShot G11 & compatibles (Standard)
+0	0	0	Canon PowerShot G12 & compatibles (Standard)
+0	0	0	Canon PowerShot G15 & compatibles (Standard)
+0	0	0	Canon PowerShot G16 & compatibles
+0	0	0	Canon PowerShot G1X & compatibles (Standard)
+0	0	0	Canon PowerShot G1X Mark II & compatibles
+0	0	0	Canon PowerShot G2 & compatibles (Standard)
+0	0	0	Canon PowerShot G2 & compatibles, with Geobartic 0.5x converter
+0	0	0	Canon PowerShot G3 & compatibles (Standard)
+0	0	0	Canon PowerShot G3 & compatibles, with WC-DC58N
+0	0	0	Canon PowerShot G3 X & compatibles
+0	0	0	Canon PowerShot G7 & compatibles (Standard)
+0	0	0	Canon PowerShot G9 X & compatibles
+0	0	0	Canon PowerShot Pro1 & compatibles (Standard)
+0	0	0	Canon PowerShot Pro90 IS & compatibles (Standard)
+0	0	0	Canon PowerShot S1 IS & compatibles (Standard)
+0	0	0	Canon PowerShot S100 & compatibles
+0	0	0	Canon PowerShot S110 & compatibles
+0	0	0	Canon PowerShot S120 & compatibles
+0	0	0	Canon PowerShot S2 IS & compatibles (Standard)
+0	0	0	Canon PowerShot S2 IS & compatibles, with TC-DC58B
+0	0	0	Canon PowerShot S30 & compatibles (Standard)
+0	0	0	Canon PowerShot S5 IS & compatibles (Standard)
+0	0	0	Canon PowerShot S5 IS & compatibles, with TC-DC58B
+0	0	0	Canon PowerShot S70 & compatibles (Standard)
+0	0	0	Canon PowerShot S70 & compatibles, with TC-DC10 2x converter
+0	0	0	Canon PowerShot S90 & compatibles (Standard)
+0	0	0	Canon PowerShot S95 & compatibles
+0	0	0	Canon PowerShot SD200 & compatibles (Standard)
+0	0	0	Canon PowerShot SD500 & compatibles (Standard)
+0	0	0	Canon PowerShot SD950 IS & compatibles (Standard)
+0	0	0	Canon PowerShot SX10 IS
+0	0	0	Canon PowerShot SX150 IS & compatibles (Standard)
+0	0	0	Canon PowerShot SX150 IS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX160 IS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX220 HS & compatibles (Standard)
+0	0	0	Canon PowerShot SX220 HS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX260 HS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX30 IS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX50 HS & compatibles
+0	0	0	Canon PowerShot SX510 HS & compatibles
+0	0	0	Canon PowerShot SX510 HS & compatibles, with CHDK's DNG
+0	0	0	Canon PowerShot SX60 HS & compatibles
+0	0	0	Canon PowerShot SX710 HS & compatibles, with CHDK's DNG
+10	20	4	Canon RF 10-20mm f/4L IS STM
+100	400	5.5999999	Canon RF 100-400mm F5.6-8 IS USM
+100	500	4.5	Canon RF 100-500mm F4.5-7.1L IS USM
+100	100	2.79999995	Canon RF 100mm F2.8L Macro IS USM
+135	135	1.79999995	Canon RF 135mm F1.8L IS USM
+14	35	4	Canon RF 14-35mm F4 L IS USM
+15	30	4.5	Canon RF 15-30mm F4.5-6.3 IS STM
+15	35	2.79999995	Canon RF 15-35mm F2.8L IS USM
+16	16	2.79999995	Canon RF 16mm F2.8 STM
+200	800	6.30000019	Canon RF 200-800mm F6.3-9 IS USM
+200	800	6.30000019	Canon RF 200-800mm F6.3-9 IS USM
+24	105	4	Canon RF 24-105mm F4-7.1 IS STM
+24	105	4	Canon RF 24-105mm F4L IS USM
+24	240	4	Canon RF 24-240mm F4-6.3 IS USM
+24	50	4.5	Canon RF 24-50mm F4.5-6.3 IS STM
+24	70	2.79999995	Canon RF 24-70mm F2.8L IS USM
+24	24	1.39999998	Canon RF 24mm F1.4 L VCM
+24	24	1.79999995	Canon RF 24mm F1.8 MACRO IS STM
+24	24	1.79999995	Canon RF 24mm F1.8 MACRO IS STM
+28	70	2	Canon RF 28-70mm F2 L USM
+28	70	2.79999995	Canon RF 28-70mm F2.8 IS STM
+28	28	2.79999995	Canon RF 28mm F2.8 STM
+35	35	1.39999998	Canon RF 35mm F1.4 L VCM
+35	35	1.79999995	Canon RF 35mm F1.8 MACRO IS STM
+45	45	1.20000005	Canon RF 45mm F1.2 STM
+50	50	1.20000005	Canon RF 50mm F1.2 L USM
+50	50	1.39999998	Canon RF 50mm F1.4 L VCM
+50	50	1.79999995	Canon RF 50mm F1.8 STM
+600	600	11	Canon RF 600mm F11 IS STM
+70	200	2.79999995	Canon RF 70-200mm F2.8L IS USM
+70	200	4	Canon RF 70-200mm F4L IS USM
+800	800	11	Canon RF 800mm F11 IS STM
+85	85	1.20000005	Canon RF 85mm F1.2L USM
+85	85	2	Canon RF 85mm F2 MACRO IS STM
+10	18	4.5	Canon RF-S 10-18mm F4.5-6.3 IS STM
+18	150	3.5	Canon RF-S 18-150mm F3.5-6.3 IS STM
+18	45	4.5	Canon RF-S 18-45mm F4.5-6.3 IS STM
+0	0	0	Canon RF-S55-210mm F5-7.1 IS STM
+24	24	3.5	Canon TS-E 24mm f/3.5L
+24	24	3.5	Canon TS-E 24mm f/3.5L
+45	45	2.79999995	Canon TS-E 45mm f/2.8
+90	90	2.79999995	Canon TS-E 90mm f/2.8
+0	0	0	EF-S18-55mm f/4-5.6 IS STM
+0	0	0	EF35mm f/1.4L II USM (750)
+0	0	0	G5 X Mark II & compatibles
+0	0	0	DSC-F707 & compatibles (Standard)
+0	0	0	DSC-F707 & compatibles, macro at 1 inch lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 12 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 16 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 2 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 20 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 24 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 32 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 4 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 6 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, macro at 8 inches lens-to-subject
+0	0	0	DSC-F707 & compatibles, with Sakar 1858W
+0	0	0	DSC-F707 & compatibles, with VCL-HGD0758 wide angle
+0	0	0	DSC-F828 & compatibles (Standard)
+0	0	0	DSC-F828 & compatibles, at 2 feet lens-to-subject
+0	0	0	DSC-H1 & compatibles (Standard)
+0	0	0	DSC-H1 & compatibles, with VCL-DH0758 0.7x converter
+0	0	0	DSC-H1 & compatibles, with VCL-DH1758 1.7x converter
+0	0	0	DSC-R1 & compatibles (Standard)
+0	0	0	DSC-RX1R & compatibles
+0	0	0	DSC-S60 & compatibles (Standard)
+0	0	0	DSC-S85 & compatibles (Standard)
+0	0	0	DSC-S85 & compatibles, with VCL-MHG07a converter
+0	0	0	DSC-T1 & compatibles (Standard)
+0	0	0	DSC-V1 & compatibles (Standard)
+0	0	0	DSC-V1 & compatibles, with VCL-DEH07V converter
+0	0	0	DSC-V1 & compatibles, with VCL-DEH17V converter
+0	0	0	DSC-W1 & compatibles (Standard)
+0	0	0	EX-P600 & compatibles (Standard)
+0	0	0	EX-P600 & compatibles, with WC-DC58A
+0	0	0	EX-Z4 & compatibles (Standard)
+0	0	0	EX-Z750 & compatibles (Standard)
+0	0	0	QV-3500EX & compatibles (Standard)
+0	0	0	QV-3500EX & compatibles, with Raynox 0.66x
+35	35	2.79999995	Auto Chinon 35mm f/2.8
+75	205	3.79999995	Chinon 75-205mm f/3.8
+35	35	2	Contax G Planar T* 2/35
+21	21	2.79999995	Zeiss 21mm f/2.8 Distagon
+28	28	2.79999995	Zeiss 28mm f/2.8 Distagon
+24	24	2	24mm 1:2.0 Macro
+19	35	3.5	Cosina 19-35mm f/3.5-4.5 MC
+50	50	2	Cosina Cosinon-S 50mm 1:2
+135	135	3.5	Cosinon-T 135mm 1:3.5
+28	28	2.79999995	Cosinon-W 28mm 1:2.8
+35	35	2.79999995	Cosinon-W 35mm 1:2.8
+15	15	1.70000005	DJI MFT 15mm F1.7 ASPH
+0	0	0	FC2103 & compatibles
+0	0	0	FC3411 & compatibles
+0	0	0	FC3582 & compatibles
+0	0	0	FC6310 & compatibles
+0	0	0	FC6310R & compatibles
+0	0	0	Mavic Pro FC220 & compatibles
+0	0	0	Phantom 3 Pro
+0	0	0	Phantom Vision FC200 & compatibles
+35	35	1.70000005	Fotasy M3517 35mm f/1.7
+35	35	1.70000005	35mm f/1.7
+0	0	0	FinePix 2800 ZOOM & compatibles (Standard)
+0	0	0	FinePix F11 & compatibles (Standard)
+0	0	0	FinePix F200EXR & compatibles (Standard)
+0	0	0	FinePix F601 ZOOM & compatibles (Standard)
+0	0	0	FinePix F770EXR & compatibles (Standard)
+0	0	0	FinePix F810 & compatibles (Standard)
+0	0	0	FinePix F810 & compatibles, with WL-FXE01 (full wide)
+0	0	0	FinePix HS20EXR & compatibles (Standard)
+0	0	0	FinePix S5500 & compatibles (Standard)
+0	0	0	FinePix S5600
+0	0	0	FinePix S602 ZOOM & compatibles (Standard)
+0	0	0	FinePix S9000 & compatibles (Standard)
+0	0	0	Fujifilm FinePix A370
+0	0	0	Fujifilm X-S1
+0	0	0	Fujifilm XQ1
+0	0	0	GF110mmF2 R LM WR
+0	0	0	GF23mmF4 R LM WR
+0	0	0	GF35-70mmF4.5-5.6 WR
+0	0	0	GF45mmF2.8 R WR
+0	0	0	GF50mmF3.5 R LM WR
+0	0	0	GF55mmF1.7 R WR
+0	0	0	GF63mmF2.8 R WR
+0	0	0	GF80mmF1.7 R WR
+0	0	0	GFX100RF & compatibles (Standard)
+0	0	0	X10 & compatibles (Standard)
+0	0	0	X100 & compatibles (Standard)
+0	0	0	X100 & compatibles, with TCL-X100
+0	0	0	X100V & compatibles
+0	0	0	X70 & compatibles (Standard)
+0	0	0	XC15-45mmF3.5-5.6 OIS PZ
+0	0	0	XC16-50mmF3.5-5.6 OIS
+0	0	0	XC16-50mmF3.5-5.6 OIS II
+0	0	0	XC35mmF2
+0	0	0	XC50-230mmF4.5-6.7 OIS
+0	0	0	XC50-230mmF4.5-6.7 OIS II
+0	0	0	XF10 & compatibles (Standard)
+0	0	0	XF10-24mmF4 R OIS
+0	0	0	XF10-24mmF4 R OIS WR
+0	0	0	XF100-400mmF4.5-5.6 R LM OIS WR
+0	0	0	XF100-400mmF4.5-5.6 R LM OIS WR + 1.4x converter
+0	0	0	XF14mmF2.8 R
+0	0	0	XF16-50mmF2.8-4.8 R LM WR
+0	0	0	XF16-55mmF2.8 R LM WR
+0	0	0	XF16-55mmF2.8 R LM WR II
+0	0	0	XF16-80mmF4 R OIS WR
+0	0	0	XF16mmF1.4 R WR
+0	0	0	XF16mmF2.8 R WR
+0	0	0	XF18-135mmF3.5-5.6R LM OIS WR
+0	0	0	XF18-55mmF2.8-4 R LM OIS
+0	0	0	XF18mmF2 R
+0	0	0	XF23mmF1.4 R
+0	0	0	XF23mmF1.4 R LM WR
+0	0	0	XF23mmF2 R WR
+0	0	0	XF27mmF2.8 R WR
+0	0	0	XF30mmF2.8 R LM WR Macro
+0	0	0	XF33mmF1.4 R LM WR
+0	0	0	XF35mmF1.4 R
+0	0	0	XF35mmF2 R WR
+0	0	0	XF50-140mmF2.8 R LM OIS WR
+0	0	0	XF50mmF2 R WR
+0	0	0	XF55-200mmF3.5-4.8 R LM OIS
+0	0	0	XF56mmF1.2 R
+0	0	0	XF56mmF1.2 R APD
+0	0	0	XF56mmF1.2 R WR
+0	0	0	XF60mmF2.4 R Macro
+0	0	0	XF70-300mmF4-5.6 R LM OIS WR
+0	0	0	XF70-300mmF4-5.6 R LM OIS WR + 1.4x
+0	0	0	XF90mmF2 R LM WR
+8	20	1	Fisheye 8-20mm f/1.0
+10	100	1	Panoramic 10-100mm f/1.0
+10	1000	1	Rectilinear 10-1000mm f/1.0
+0	0	0	Git2 & compatibles
+0	0	0	GoPro Hero3+ black & compatibles
+0	0	0	HD2 & compatibles
+0	0	0	HERO10 Black & compatibles
+0	0	0	HERO11 Black & compatibles
+0	0	0	HERO4
+0	0	0	HERO4 black
+0	0	0	L1D-20c & compatibles
+0	0	0	L2D-20c & compatibles
+0	0	0	Honor 6A & compatibles
+0	0	0	Huawei P10 Lite & compatibles
+0	0	0	Huawei P20 Pro & compatibles
+0	0	0	P30 Pro
+11	11	4	Irix 11mm f/4 G
+15	15	2.4000001	Irix 15mm f/2.4
+35	35	2.4000001	Elegant 35mm F/2.4
+85	85	1.5	Helios-40 85mm f/1.5
+58	58	2	Helios-44 58mm 1:2
+50	50	3.5	Industar-50-2 3.5/50
+135	135	3.5	Jupiter-37AM MC 3.5/135
+58	58	2	MC Helios-44M-4 58mm 1:2
+58	58	2	MC Helios-44M-4 58mm 1:2
+1000	1000	10	MC MTO 11CA 10/1000
+37	37	2.79999995	MIR-1B 37mm f/2.8
+37	37	2.79999995	MIR-1B 37mm f/2.8
+0	0	0	Kodak CX6330 & compatibles
+0	0	0	DiMAGE 7 & compatibles (Standard)
+0	0	0	DiMAGE 7 & compatibles, with ACW-100 converter
+0	0	0	DiMAGE G400 & compatibles (Standard)
+0	0	0	DiMAGE X & compatibles (Standard)
+0	0	0	DiMAGE Z1 & compatibles (Standard)
+0	0	0	DiMAGE Z1 & compatibles, with ZCW-100
+0	0	0	DiMAGE Z10 & compatibles (Standard)
+0	0	0	DiMAGE Z10 & compatibles, with ZCW-200
+0	0	0	DiMAGE Z2 & compatibles (Standard)
+0	0	0	DiMAGE Z2 & compatibles, with ZCW-100
+0	0	0	DiMAGE Z3 & compatibles (Standard)
+20	20	2.79999995	KM 20mm f/2.8
+24	105	3.5	KM 24-105mm f/3.5-4.5 AF D
+28	100	3.5	KM 28-100mm f/3.5-5.6 AF D
+80	200	2.79999995	KM 80-200mm f/2.8
+0	0	0	Digilux 2 & compatibles (Standard)
+0	0	0	DMC-FX7 & compatibles (Standard)
+0	0	0	DMC-FZ10 & compatibles (Standard)
+0	0	0	DMC-FZ200 & compatibles (Standard)
+0	0	0	DMC-FZ28 & compatibles (Standard)
+0	0	0	DMC-FZ3 & compatibles (Standard)
+0	0	0	DMC-FZ30 & compatibles (Standard)
+0	0	0	DMC-FZ5 & compatibles (Standard)
+0	0	0	DMC-LX1 & compatibles (Standard)
+0	0	0	DMC-LX10 & compatibles (Standard)
+0	0	0	DMC-LX100 & compatibles
+0	0	0	DMC-LX3 & compatibles (Standard)
+0	0	0	DMC-LX5 & compatibles (Standard)
+0	0	0	DMC-LX7 & compatibles (Standard)
+0	0	0	DMC-LZ2 & compatibles (Standard)
+0	0	0	DMC-TZ100 & compatibles
+0	0	0	DMC-TZ70 & compatibles
+0	0	0	FZ1000 & compatibles
+0	0	0	FZ150 & compatibles
+0	0	0	FZ2000 & compatibles
+0	0	0	Leica X Vario 18.0-46.0 mm f/3.5-6.4
+43	43	2	APO-Summicron 1:2/43 Asph.
+75	75	2	APO-Summicron-M 1:2/75 Asph.
+35	35	2	APO-Summicron-SL 1:2/35 Asph.
+50	50	2	APO-Summicron-SL 1:2/50 Asph.
+28	28	2.79999995	Elmarit-M 1:2.8/28 Asph.
+90	90	2.79999995	Elmarit-M 1:2.8/90
+18	18	2.79999995	Elmarit-TL 1:2.8/18 Asph.
+0	0	0	LEICA Q (Typ 116) & compatibles
+0	0	0	LEICA Q2 & compatibles
+28	28	2	Summicron-M 1:2/28 Asph.
+35	35	2	Summicron-M 1:2/35 Asph.
+50	50	2	Summicron-M 1:2/50
+23	23	2	Summicron-TL 1:2/23 Asph.
+35	35	1.39999998	Summilux-TL 1:1.4/35 Asph.
+24	90	2.79999995	Vario-Elmarit-SL 1:2.8-4/24-90 ASPH.
+24	70	2.79999995	Vario-Elmarit-SL 1:2.8/24-70 Asph.
+0	0	0	LG G4 & compatibles
+50	50	2.79999995	Industar-61 L/Z MC 50mm f/2.8
+120	120	32	120mm f/32.0-4.0
+150	150	32	150mm f/32.0-3.5
+35	35	22	35mm f/22.0-3.5
+35	35	3.5	Mamiya 35mm f/3.5
+55	110	4.5	Mamiya 55-110mm f/4.5
+80	80	2.79999995	Mamiya 80mm f/2.8
+55	55	1.79999995	Mamiya/Sekor SX 55mm f/1.8
+33	33	1.39999998	E 33mm F1.4 STM NEO
+25	25	1.79999995	Meike 25mm f/1.8
+28	28	2.79999995	Meike 28mm f/2.8
+35	35	1.70000005	Meike 35mm f/1.7
+50	50	2	Meike 50mm f/2.0
+50	50	1.20000005	Meike 50mm F1.2
+85	85	1.79999995	Meike 85mm f/1.8
+35	35	1.79999995	MEKE SL 35mm F1.8 STM PRO
+35	35	2	Meke FF 35mm f/2.0
+85	85	1.79999995	MEKE SL 85mm F1.8 STM PRO
+50	50	2.79999995	Domiplan 50mm f/2.8
+40	40	4.5	Helioplan 40mm f/4.5
+30	30	3.5	Lydith 30mm f/3.5
+29	29	2.79999995	Orestegon 29mm f/2.8
+200	200	4	Orestegor 200mm f/4
+50	50	1.79999995	Oreston 50mm f/1.8
+100	100	2.79999995	Orestor 100mm f/2.8
+135	135	2.79999995	Orestor 135mm f/2.8
+100	300	4.5	Minolta AF 100-300mm f/4.5-5.6 APO (D)
+135	135	2.79999995	Minolta AF 135mm f/2.8
+17	35	2.79999995	Minolta AF 17-35mm f/2.8-4 (D)
+17	35	2.79999995	Minolta AF 17-35mm F2.8-4 (D)
+28	75	2.79999995	Minolta AF 28-75mm F2.8 (D)
+35	105	3.5	Minolta AF 35-105mm f/3.5-4.5
+35	70	4	Minolta AF 35-70mm F4
+50	50	1.39999998	Minolta AF 50mm f/1.4
+50	50	1.70000005	Minolta AF 50mm f/1.7
+50	50	2.79999995	Minolta AF 50mm f/2.8 Macro
+50	50	1.39999998	Minolta AF 50mm F1.4 [New]
+70	210	4	Minolta AF 70-210mm f/4 Macro
+85	85	1.39999998	Minolta AF 85mm f/1.4G (D)
+50	50	1.39999998	Minolta MC Rokkor-PG 50mm 1:1.4
+135	135	2.79999995	Minolta MD 135mm f/2.8
+24	24	2.79999995	Minolta MD 24mm f/2.8
+28	28	2.79999995	Minolta MD 28mm f/2.8
+35	35	2.79999995	Minolta MD 35mm 1/2.8
+45	45	2	Minolta MD 45mm f/2
+50	50	1.39999998	Minolta MD 50mm f/1.4
+50	50	1.39999998	Minolta MD Rokkor 50mm 1:1.4
+24	105	3.5	Minolta/Sony AF 24-105mm f/3.5-4.5 (D)
+28	28	2.79999995	Miranda 28mm f/2.8 MC
+50	50	0.949999988	Mitakon Speedmaster 50mm f/0.95 III
+0	0	0	Mitakon wide MC f=24mm 1:2.8
+500	500	8	MTO-500 500mm f/8 mirror lens
+10	10	2.79999995	1 Nikkor 10mm f/2.8
+18.5	18.5	1.79999995	1 Nikkor 18.5mm f/1.8
+32	32	1.20000005	1 Nikkor 32mm f/1.2
+10	10	2.79999995	1 Nikkor AW 10mm f/2.8
+11	27.5	3.5	1 Nikkor AW 11-27.5mm f/3.5-5.6
+10	30	3.5	1 Nikkor VR 10-30mm f/3.5-5.6
+30	110	3.79999995	1 Nikkor VR 30-110mm f/3.8-5.6
+200	500	5.5999999	200-500mm F5.6 174
+0	0	0	Coolpix A & compatibles
+0	0	0	Coolpix P330 & compatibles (Standard)
+0	0	0	Coolpix P60 & compatibles (Standard)
+0	0	0	Coolpix P7000 & compatibles
+0	0	0	Coolpix P7800 & compatibles
+0	0	0	Coolpix S3300 & compatibles
+0	0	0	E4800 & compatibles (Standard)
+0	0	0	E5000 & compatibles (Standard)
+0	0	0	E5000 & compatibles, with WC-E68 (full wide)
+0	0	0	E5400 & compatibles (Standard)
+0	0	0	E5400 & compatibles, with WC-E80
+0	0	0	E5700 & compatibles (Standard)
+0	0	0	E5700 & compatibles, with TC-E15ED (full tele)
+0	0	0	E5700 & compatibles, with WC-E80 (full wide)
+0	0	0	E7900 & compatibles (Standard)
+0	0	0	E8400 & compatibles (Standard)
+0	0	0	E8400 & compatibles, with WC-E75
+0	0	0	E8800 & compatibles (Standard)
+0	0	0	E8800 & compatibles, with WM-E80
+0	0	0	E950 & compatibles (Standard)
+0	0	0	E990 & compatibles (Standard)
+0	0	0	E990 & compatibles, with WC-E63
+0	0	0	E995 & compatibles (Standard)
+0	0	0	E995 & compatibles, with TC-E2
+0	0	0	E995 & compatibles, with WC-E24
+0	0	0	E995 & compatibles, with WC-E63
+55	55	3.5	Nikkor 55mm f/3.5 Micro
+85	85	2	Nikkor AI-S 85mm f/2.0
+100	400	4.5	Nikkor Z 100-400mm f/4.5-5.6 VR S
+135	135	1.79999995	Nikkor Z 135mm f/1.8 S Plena
+14	24	2.79999995	Nikkor Z 14-24mm f/2.8 S
+14	30	4	Nikkor Z 14-30mm f/4 S
+180	600	5.5999999	Nikkor Z 180-600mm f/5.6-6.3 VR
+20	20	1.79999995	Nikkor Z 20mm f/1.8 S
+24	105	4	Nikkor Z 24-105mm f/4-7.1
+24	120	4	Nikkor Z 24-120mm f/4 S
+24	200	4	Nikkor Z 24-200mm f/4-6.3 VR
+24	70	2.79999995	Nikkor Z 24-70mm f/2.8 S
+24	70	2.79999995	Nikkor Z 24-70mm f/2.8 S II
+24	70	4	Nikkor Z 24-70mm f/4 S
+24	24	1.79999995	Nikkor Z 24mm f/1.8 S
+26	26	2.79999995	Nikkor Z 26mm f/2.8
+28	400	4	Nikkor Z 28-400mm f/4-8 VR
+28	75	2.79999995	Nikkor Z 28-75mm f/2.8
+28	28	2.79999995	Nikkor Z 28mm f/2.8
+35	35	1.39999998	Nikkor Z 35mm f/1.4
+35	35	1.79999995	Nikkor Z 35mm f/1.8 S
+400	400	4.5	Nikkor Z 400mm f/4.5 VR S
+40	40	2	Nikkor Z 40mm f/2
+50	50	1.20000005	Nikkor Z 50mm f/1.2 S
+50	50	1.39999998	Nikkor Z 50mm f/1.4
+50	50	1.79999995	Nikkor Z 50mm f/1.8 S
+600	600	6.30000019	Nikkor Z 600mm f/6.3 VR S
+70	180	2.79999995	Nikkor Z 70-180mm f/2.8
+70	200	2.79999995	Nikkor Z 70-200mm f/2.8 VR S
+85	85	1.20000005	Nikkor Z 85mm f/1.2 S
+85	85	1.79999995	Nikkor Z 85mm f/1.8 S
+12	28	3.5	Nikkor Z DX 12-28mm f/3.5-5.6 PZ VR
+16	50	2.79999995	Nikkor Z DX 16-50mm f/2.8 VR
+16	50	3.5	Nikkor Z DX 16-50mm f/3.5-6.3 VR
+18	140	3.5	Nikkor Z DX 18-140mm f/3.5-6.3 VR
+24	24	1.70000005	Nikkor Z DX 24mm f/1.7
+50	250	4.5	Nikkor Z DX 50-250mm f/4.5-6.3 VR
+105	105	2.79999995	Nikkor Z MC 105mm f/2.8 VR S
+50	50	2.79999995	Nikkor Z MC 50mm f/2.8
+105	105	2	Nikon AF DC-Nikkor 105mm f/2D
+135	135	2	Nikon AF DC-Nikkor 135mm f/2D
+10.5	10.5	2.79999995	Nikon AF DX Fisheye-Nikkor 10.5mm f/2.8G ED
+10.5	10.5	2.79999995	Nikon AF DX Fisheye-Nikkor 10.5mm f/2.8G ED
+105	105	2.79999995	Nikon AF Micro-Nikkor 105mm f/2.8D
+60	60	2.79999995	Nikon AF Micro-Nikkor 60mm f/2.8D
+105	105	2.79999995	Nikon AF Nikkor 105mm f/2.8D
+14	14	2.79999995	Nikon AF Nikkor 14mm f/2.8D ED
+180	180	2.79999995	Nikon AF Nikkor 180mm f/2.8D IF-ED
+20	20	2.79999995	Nikon AF Nikkor 20mm f/2.8D
+20	20	2.79999995	Nikon AF Nikkor 20mm f/2.8D
+24	24	2.79999995	Nikon AF Nikkor 24mm f/2.8D
+24	24	2.79999995	Nikon AF Nikkor 24mm f/2.8D 54
+28	28	1.39999998	Nikon AF Nikkor 28mm f/1.4D
+28	28	2.79999995	Nikon AF Nikkor 28mm f/2.8D 62
+300	300	4	Nikon AF Nikkor 300mm f/4 IF-ED
+35	70	2.79999995	Nikon AF Nikkor 35-70mm f/2.8
+35	35	2.79999995	Nikon AF Nikkor 35mm f/2.8 PC "black knob"
+35	35	2	Nikon AF Nikkor 35mm f/2D 66
+50	50	1.39999998	Nikon AF Nikkor 50mm f/1.4D
+50	50	1.79999995	Nikon AF Nikkor 50mm f/1.8D
+50	50	1.79999995	Nikon AF Nikkor 50mm f/1.8D
+70	210	4	Nikon AF Nikkor 70-210mm f/4-5.6
+85	85	1.79999995	Nikon AF Nikkor 85mm f/1.8 21
+85	85	1.79999995	Nikon AF Nikkor 85mm f/1.8D
+80	400	4.5	Nikon AF VR Zoom-Nikkor 80-400mm f/4.5-5.6D ED
+18	35	3.5	Nikon AF Zoom-Nikkor 18-35mm f/3.5-4.5D IF-ED
+18	35	3.5	Nikon AF Zoom-Nikkor 18-35mm f/3.5-4.5D IF-ED
+20	35	2.79999995	Nikon AF Zoom-Nikkor 20-35mm f/2.8D IF
+24	50	3.29999995	Nikon AF Zoom-Nikkor 24-50mm f/3.3-4.5
+24	50	3.29999995	Nikon AF Zoom-Nikkor 24-50mm f/3.3-4.5D
+24	85	2.79999995	Nikon AF Zoom-Nikkor 24-85mm f/2.8-4D IF
+24	85	2.79999995	Nikon AF Zoom-Nikkor 24-85mm f/2.8-4D IF
+28	105	3.5	Nikon AF Zoom-Nikkor 28-105mm f/3.5-4.5D IF
+28	200	3.5	Nikon AF Zoom-Nikkor 28-200mm f/3.5-5.6D IF
+28	200	3.5	Nikon AF Zoom-Nikkor 28-200mm f/3.5-5.6G IF-ED
+28	200	3.5	Nikon AF Zoom-Nikkor 28-200mm f/3.5-5.6G IF-ED
+28	70	3.5	Nikon AF Zoom-Nikkor 28-70mm f/3.5-4.5D
+28	80	3.29999995	Nikon AF Zoom-Nikkor 28-80mm f/3.3-5.6G
+28	85	3.5	Nikon AF Zoom-Nikkor 28-85mm f/3.5-4.5
+35	70	2.79999995	Nikon AF Zoom-Nikkor 35-70mm f/2.8D
+35	70	3.29999995	Nikon AF Zoom-Nikkor 35-70mm f/3.3-4.5 N
+70	180	4.5	Nikon AF Zoom-Nikkor 70-180mm f/4.5-5.6D ED Micro
+70	210	4	Nikon AF Zoom-Nikkor 70-210mm f/4
+70	210	4	Nikon AF Zoom-Nikkor 70-210mm f/4
+70	300	4	Nikon AF Zoom-Nikkor 70-300mm f/4-5.6D ED
+70	300	4	Nikon AF Zoom-Nikkor 70-300mm f/4-5.6G
+80	200	2.79999995	Nikon AF Zoom-Nikkor 80-200mm f/2.8 ED
+80	200	2.79999995	Nikon AF Zoom-Nikkor 80-200mm f/2.8D ED
+80	400	4.5	Nikon AF Zoom-Nikkor 80-400mm f/4.5-5.6D ED VR 183
+10	20	4.5	Nikon AF-P DX Nikkor 10-20mm f/4.5-5.6G VR
+18	55	3.5	Nikon AF-P DX Nikkor 18-55mm f/3.5-5.6G VR
+70	300	4.5	Nikon AF-P DX Nikkor 70-300mm f/4.5-6.3G ED VR
+70	300	4.5	Nikon AF-P Nikkor 70-300mm f/4.5-5.6E ED VR
+40	40	2.79999995	Nikon AF-S DX Micro Nikkor 40mm f/2.8G
+10	24	3.5	Nikon AF-S DX Nikkor 10-24mm f/3.5-4.5G ED
+16	80	2.79999995	Nikon AF-S DX Nikkor 16-80mm f/2.8-4E ED VR
+18	140	3.5	Nikon AF-S DX Nikkor 18-140mm f/3.5-5.6G ED VR
+18	300	3.5	Nikon AF-S DX Nikkor 18-300mm f/3.5-5.6G ED VR
+18	300	3.5	Nikon AF-S DX Nikkor 18-300mm f/3.5-6.3G ED VR
+35	35	1.79999995	Nikon AF-S DX Nikkor 35mm f/1.8G
+35	35	1.79999995	Nikon AF-S DX Nikkor 35mm f/1.8G
+55	200	4	Nikon AF-S DX Nikkor 55-200mm f/4-5.6G ED VR II
+55	300	4.5	Nikon AF-S DX Nikkor 55-300mm f/4.5-5.6G ED VR
+18	55	3.5	Nikon AF-S DX VR Nikkor 18-55mm f/3.5-5.6G II
+18	200	3.5	Nikon AF-S DX VR Zoom-Nikkor 18-200mm f/3.5-5.6G IF-ED
+18	200	3.5	Nikon AF-S DX VR Zoom-Nikkor 18-200mm f/3.5-5.6G IF-ED II
+12	24	4	Nikon AF-S DX Zoom-Nikkor 12-24mm f/4G IF-ED
+16	85	3.5	Nikon AF-S DX Zoom-Nikkor 16-85mm f/3.5-5.6G ED VR
+17	55	2.79999995	Nikon AF-S DX Zoom-Nikkor 17-55mm f/2.8G IF-ED
+18	105	3.5	Nikon AF-S DX Zoom-Nikkor 18-105mm f/3.5-5.6G ED VR
+18	135	3.5	Nikon AF-S DX Zoom-Nikkor 18-135mm f/3.5-5.6G IF-ED
+18	55	3.5	Nikon AF-S DX Zoom-Nikkor 18-55mm f/3.5-5.6G ED
+18	55	3.5	Nikon AF-S DX Zoom-Nikkor 18-55mm f/3.5-5.6G VR
+18	70	3.5	Nikon AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED
+55	200	4	Nikon AF-S DX Zoom-Nikkor 55-200mm f/4-5.6G ED
+60	60	2.79999995	Nikon AF-S Micro Nikkor 60mm f/2.8G ED
+60	60	2.79999995	Nikon AF-S Micro Nikkor 60mm f/2.8G ED
+105	105	1.39999998	Nikon AF-S Nikkor 105mm f/1.4E ED
+16	35	4	Nikon AF-S Nikkor 16-35mm f/4G ED VR
+18	35	3.5	Nikon AF-S Nikkor 18-35mm f/3.5-4.5G ED
+200	500	5.5999999	Nikon AF-S Nikkor 200-500mm f/5.6E ED VR
+20	20	1.79999995	Nikon AF-S Nikkor 20mm f/1.8G ED
+24	120	4	Nikon AF-S Nikkor 24-120mm f/4G ED VR 170
+24	70	2.79999995	Nikon AF-S Nikkor 24-70mm f/2.8E ED VR 170
+0	0	0	Nikon AF-S Nikkor 24-85 mm f/3.5-4.5G ED VR
+24	24	1.79999995	Nikon AF-S Nikkor 24mm f/1.8G ED
+28	28	1.79999995	Nikon AF-S Nikkor 28mm f/1.8G
+300	300	4	Nikon AF-S Nikkor 300mm f/4D IF-ED
+300	300	4	Nikon AF-S Nikkor 300mm f/4E PF ED VR
+35	35	1.39999998	Nikon AF-S Nikkor 35mm f/1.4G
+35	35	1.79999995	Nikon AF-S Nikkor 35mm f/1.8G ED
+500	500	5.5999999	Nikon AF-S Nikkor 500mm f/5.6E PF ED VR
+50	50	1.39999998	Nikon AF-S Nikkor 50mm f/1.4G
+50	50	1.39999998	Nikon AF-S Nikkor 50mm f/1.4G 160
+50	50	1.79999995	Nikon AF-S Nikkor 50mm f/1.8G
+50	50	1.79999995	Nikon AF-S Nikkor 50mm f/1.8G 176
+58	58	1.39999998	Nikon AF-S Nikkor 58mm f/1.4G
+600	600	4	Nikon AF-S Nikkor 600mm f/4E FL ED VR
+0	0	0	Nikon AF-S Nikkor 600mm f/4E FL ED VR + converter TC-14EIII
+600	600	4	Nikon AF-S Nikkor 600mm f/4G ED VR
+70	200	2.79999995	Nikon AF-S Nikkor 70-200mm f/2.8E FL ED VR 164
+0	0	0	Nikon AF-S Nikkor 70-200mm f/2.8G ED VR II + 2x extender
+70	200	2.79999995	Nikon AF-S Nikkor 70-200mm f/2.8G ED VR II 162
+80	400	4.5	Nikon AF-S Nikkor 80-400mm f/4.5-5.6G ED VR
+800	800	5.5999999	Nikon AF-S Nikkor 800mm f/5.6E FL ED VR
+85	85	1.39999998	Nikon AF-S Nikkor 85mm f/1.4G
+85	85	1.79999995	Nikon AF-S Nikkor 85mm f/1.8G 179
+105	105	2.79999995	Nikon AF-S VR Micro-Nikkor 105mm f/2.8G IF-ED 138
+400	400	2.79999995	Nikon AF-S VR Nikkor 400mm f/2.8G ED
+0	0	0	Nikon AF-S VR Nikkor 400mm f/2.8G ED + converter TC-14EIII
+0	0	0	Nikon AF-S VR Nikkor 400mm f/2.8G ED + converter TC-20EIII
+500	500	4	Nikon AF-S VR Nikkor 500mm f/4G ED
+200	400	4	Nikon AF-S VR Zoom-Nikkor 200-400mm f/4G IF-ED
+24	120	3.5	Nikon AF-S VR Zoom-Nikkor 24-120mm f/3.5-5.6G IF-ED
+70	200	2.79999995	Nikon AF-S VR Zoom-Nikkor 70-200mm f/2.8G IF-ED
+70	200	2.79999995	Nikon AF-S VR Zoom-Nikkor 70-200mm f/2.8G IF-ED
+70	200	4	Nikon AF-S VR Zoom-Nikkor 70-200mm f/4G IF-ED
+70	300	4.5	Nikon AF-S VR Zoom-Nikkor 70-300mm f/4.5-5.6G IF-ED
+70	300	4.5	Nikon AF-S VR Zoom-Nikkor 70-300mm f/4.5-5.6G IF-ED
+14	24	2.79999995	Nikon AF-S Zoom-Nikkor 14-24mm f/2.8G ED 146
+17	35	2.79999995	Nikon AF-S Zoom-Nikkor 17-35mm f/2.8D IF-ED
+17	35	2.79999995	Nikon AF-S Zoom-Nikkor 17-35mm f/2.8D IF-ED
+24	70	2.79999995	Nikon AF-S Zoom-Nikkor 24-70mm f/2.8G ED
+24	85	3.5	Nikon AF-S Zoom-Nikkor 24-85mm f/3.5-4.5G IF-ED
+28	300	3.5	Nikon AF-S Zoom-Nikkor 28-300mm f/3.5-5.6G ED VR
+80	200	4.5	Nikon AI 80-200mm f/4.5 Zoom New
+15	15	3.5	Nikon AI Nikkor 15mm f/3.5
+45	45	2.79999995	Nikon AI Nikkor 45mm f/2.8 GN
+55	55	1.20000005	Nikon AI Nikkor 55mm f/1.2
+6	6	2.79999995	Nikon AI-S Fisheye-Nikkor 6mm f/2.8
+105	105	2.5	Nikon AI-S Nikkor 105mm f/2.5
+135	135	2	Nikon AI-S Nikkor 135mm f/2
+135	135	2.79999995	Nikon AI-S Nikkor 135mm f/2.8
+135	135	3.5	Nikon AI-S Nikkor 135mm f/3.5
+180	180	2.79999995	Nikon AI-S Nikkor 180mm f/2.8 ED
+180	180	2.79999995	Nikon AI-S Nikkor 180mm f/2.8 ED
+200	200	4	Nikon AI-S Nikkor 200mm f/4
+20	20	2.79999995	Nikon AI-S Nikkor 20mm f/2.8
+24	24	2	Nikon AI-S Nikkor 24mm f/2
+24	24	2.79999995	Nikon AI-S Nikkor 24mm f/2.8
+28	28	2	Nikon AI-S Nikkor 28mm f/2
+28	28	2.79999995	Nikon AI-S Nikkor 28mm f/2.8
+28	28	3.5	Nikon AI-S Nikkor 28mm f/3.5 PC (unshifted)
+300	300	4.5	Nikon AI-S Nikkor 300mm f/4.5
+35	35	1.39999998	Nikon AI-S Nikkor 35mm f/1.4
+35	35	2	Nikon AI-S Nikkor 35mm f/2
+400	400	3.5	Nikon AI-S Nikkor 400mm f/3.5
+0	0	0	Nikon AI-S Nikkor 400mm f/3.5 + TC14B teleconverter
+500	500	8	Nikon AI-S Nikkor 500mm f/8 Reflex
+500	500	8	Nikon AI-S Nikkor 500mm f/8 Reflex
+50	50	1.20000005	Nikon AI-S Nikkor 50mm f/1.2
+50	50	1.39999998	Nikon AI-S Nikkor 50mm f/1.4
+50	50	1.39999998	Nikon AI-S Nikkor 50mm f/1.4
+50	50	1.79999995	Nikon AI-S Nikkor 50mm f/1.8
+50	50	1.79999995	Nikon AI-S Nikkor 50mm f/1.8
+55	55	2.79999995	Nikon AI-S Nikkor 55mm f/2.8 Micro
+55	55	2.79999995	Nikon AI-S Nikkor 55mm f/2.8 Micro
+58	58	1.20000005	Nikon AI-S Nikkor 58mm f/1.2 Noct
+50	135	3.5	Nikon AI-S Zoom-Nikkor 50-135mm f/3.5
+70	210	4.5	Nikon AI-S Zoom-Nikkor 70-210mm f/4.5-5.6
+100	100	2.79999995	Nikon Lens Series E 100mm f/2.8
+28	28	2.79999995	Nikon Lens Series E 28mm f/2.8
+50	50	1.79999995	Nikon Lens Series E 50mm f/1.8
+50	50	2	Nikon Nikkor 50mm f/2
+20	20	3.5	Nikon Nikkor AI 20mm f/3.5
+43	86	3.5	Nikon Zoom-NIKKOR Auto 43-86mm F3.5
+10	30	3.5	1 Nikkor VR 10-30mm f/3.5-5.6 PD-ZOOM
+0	0	0	Coolpix P1000 & compatibles
+0	0	0	C-50Z & compatibles (Standard)
+0	0	0	C2040Z & compatibles (Standard)
+0	0	0	C2040Z & compatibles, with WCON-08B
+0	0	0	C4000Z & compatibles (Standard)
+0	0	0	C4000Z & compatibles, with A-28 iS/L converter
+0	0	0	C5060WZ & compatibles (Standard)
+0	0	0	C7000Z & compatibles (Standard)
+0	0	0	C700UZ & compatibles (Standard)
+0	0	0	C750UZ & compatibles (Standard)
+0	0	0	C8080WZ & compatibles (Standard)
+0	0	0	C860L & compatibles (Standard)
+0	0	0	M.40-150mm F2.8 + MC-14
+0	0	0	Olympus 9mm Body Cap Lens Fisheye
+0	0	0	Olympus E-10 & compatibles (Standard)
+0	0	0	Olympus E-10 & compatibles, macro (full tele): 12 inches lens-to-subject
+0	0	0	Olympus E-10 & compatibles, macro (full tele): 16 inches lens-to-subject
+0	0	0	Olympus E-10 & compatibles, macro (full tele): 20 inches lens-to-subject
+0	0	0	Olympus E-10 & compatibles, macro (full tele): 8 inches lens-to-subject
+0	0	0	Olympus E-10 & compatibles, with B-300 (full tele)
+0	0	0	Olympus E-10 & compatibles, with WCON-08B
+0	0	0	OLYMPUS M.12-200mm F3.5-6.3
+0	0	0	OLYMPUS M.30mm F3.5 Macro
+0	0	0	OLYMPUS M.40-150mm F2.8
+0	0	0	OLYMPUS M.8-25mm F4.0
+14	42	3.5	Olympus M.Zuiko Digital 14-42mm f/3.5-5.6 II
+17	17	1.79999995	Olympus M.Zuiko Digital 17mm f/1.8
+17	17	2.79999995	Olympus M.Zuiko Digital 17mm f/2.8 Pancake
+25	25	1.79999995	Olympus M.Zuiko Digital 25mm f/1.8
+45	45	1.79999995	Olympus M.Zuiko Digital 45mm f/1.8
+12	100	4	Olympus M.Zuiko Digital ED 12-100mm f/4.0 IS Pro
+12	40	2.79999995	Olympus M.Zuiko Digital ED 12-40mm f/2.8 Pro
+12	50	3.5	Olympus M.Zuiko Digital ED 12-50mm f/3.5-6.3 EZ
+12	12	2	Olympus M.Zuiko Digital ED 12mm f/2.0
+14	150	4	Olympus M.Zuiko Digital ED 14-150mm f/4.0-5.6
+14	150	4	Olympus M.Zuiko Digital ED 14-150mm f/4.0-5.6 II
+14	42	3.5	Olympus M.Zuiko Digital ED 14-42mm f/3.5-5.6
+14	42	3.5	Olympus M.Zuiko Digital ED 14-42mm f/3.5-5.6 EZ
+14	42	3.5	Olympus M.Zuiko Digital ED 14-42mm f/3.5-5.6 II R
+14	42	3.5	Olympus M.Zuiko Digital ED 14-42mm f/3.5-5.6 L
+17	17	1.20000005	Olympus M.Zuiko Digital ED 17mm f/1.2 Pro
+25	25	1.20000005	Olympus M.Zuiko Digital ED 25mm f/1.2 Pro
+40	150	4	Olympus M.Zuiko Digital ED 40-150mm f/4.0-5.6 R
+45	45	1.20000005	Olympus M.Zuiko Digital ED 45mm f/1.2 Pro
+60	60	2.79999995	Olympus M.Zuiko Digital ED 60mm f/2.8 Macro
+7	14	2.79999995	Olympus M.Zuiko Digital ED 7-14mm f/2.8 Pro
+75	300	4.80000019	Olympus M.Zuiko Digital ED 75-300mm f/4.8-6.7 II
+75	75	1.79999995	Olympus M.Zuiko Digital ED 75mm f/1.8
+8	8	1.79999995	Olympus M.Zuiko Digital ED 8mm f/1.8 Fisheye Pro
+9	18	4	Olympus M.Zuiko Digital ED 9-18mm f/4.0-5.6
+12	45	4	OLYMPUS OM 12-45mm F4.0
+0	0	0	Olympus OM-System Zuiko Auto-S 50 mm f/1.8 (Vers. S/N 5хххххх)
+0	0	0	Olympus Tough TG-4 & compatibles
+0	0	0	Olympus Tough TG-5
+11	22	2.79999995	Olympus Zuiko Digital 11-22mm f/2.8-3.5
+14	45	3.5	Olympus Zuiko Digital 14-45mm f/3.5-5.6
+14	54	2.79999995	Olympus Zuiko Digital 14-54mm f/2.8-3.5
+25	25	2.79999995	Olympus Zuiko Digital 25mm f/2.8
+35	35	3.5	Olympus Zuiko Digital 35mm f/3.5 Macro
+40	150	3.5	Olympus Zuiko Digital 40-150mm f/3.5-4.5
+70	300	4	Olympus Zuiko Digital 70-300mm F4.0-5.6
+12	60	2.79999995	Olympus Zuiko Digital ED 12-60mm f/2.8-4.0 SWD
+14	35	2	Olympus Zuiko Digital ED 14-35mm F2.0 SWD
+14	42	3.5	Olympus Zuiko Digital ED 14-42mm f/3.5-5.6
+40	150	4	Olympus Zuiko Digital ED 40-150mm f/4.0-5.6
+50	200	2.79999995	Olympus Zuiko Digital ED 50-200mm f/2.8-3.5
+50	200	2.79999995	Olympus Zuiko Digital ED 50-200mm f/2.8-3.5 SWD
+0	0	0	Olympus Zuiko Digital ED 50-200mm f/2.8-3.5 SWD + EC-14 1.4x extender
+0	0	0	Olympus Zuiko Digital ED 50-200mm f/2.8-3.5 SWD + EC-20 2x extender
+50	50	2	Olympus Zuiko Digital ED 50mm f/2.0 Macro
+7	14	4	Olympus Zuiko Digital ED 7-14mm f/4.0
+9	18	4	Olympus Zuiko Digital ED 9-18mm f/4.0-5.6
+35	100	2	Olympus Zuiko Digital Pro ED 35-100mm F2.0
+17	17	1.79999995	OM 17mm F1.8 II
+0	0	0	Stylus 1 & compatibles
+0	0	0	Stylus Epic & compatibles (Standard)
+0	0	0	Stylus V & compatibles (Standard)
+0	0	0	XZ-1 & compatibles (Standard)
+50	50	1.79999995	Zuiko Auto-S 50mm f/1.8
+12	100	4	OM 12-100mm F4.0
+12	45	4	OM 12-45mm F4.0
+14	42	3.5	OM 14-42mm F3.5-5.6 EZ
+20	20	1.39999998	OM 20mm F1.4
+40	150	4	OM 40-150mm F4.0
+40	150	4	OM 40-150mm F4.0-5.6 R
+75	300	4.80000019	OM 75-300mm F4.8-6.7 II
+15	15	4	Opteka 15mm f/4 Wide Macro 1:1
+0	0	0	DC-ZS200 & compatibles
+0	0	0	DMC-FZ45 & compatibles (Standard)
+0	0	0	DMC-LF1 & compatibles
+25	25	1.39999998	Leica D Summilux 25mm F1.4 Asph.
+14	150	3.5	Leica D Vario-Elmar 14-150mm f/3.5-5.6 Asph. OIS
+0	0	0	LEICA DG 10-25/F1.7
+0	0	0	LEICA DG 100-400/F4.0-6.3
+0	0	0	LEICA DG 12-60/F2.8-4.0
+0	0	0	LEICA DG 50-200/F2.8-4.0
+0	0	0	LEICA DG 8-18/F2.8-4.0
+45	45	2.79999995	Leica DG Macro-Elmarit 45mm f/2.8
+0	0	0	LEICA DG NOCTICRON 42.5/F1.2\x20
+15	15	1.70000005	Leica DG Summilux 15mm f/1.7 Asph.
+25	25	1.39999998	Leica DG Summilux 25mm f/1.4 Asph.
+25	25	1.39999998	Leica DG Summilux 25mm f/1.4 II
+0	0	0	LEICA DG SUMMILUX 9/F1.7
+14	14	2.5	Lumix G 14mm f/2.5 Asph.
+14	14	2.5	Lumix G 14mm f/2.5 Asph. + GWC1 0.79x
+14	14	2.5	Lumix G 14mm f/2.5 II
+20	20	1.70000005	Lumix G 20mm f/1.7 Asph.
+20	20	1.70000005	Lumix G 20mm f/1.7 II Asph.
+25	25	1.70000005	Lumix G 25mm f/1.7 Asph.
+42.5	42.5	1.70000005	Lumix G 42.5mm f/1.7
+30	30	2.79999995	Lumix G Macro 30mm f/2.8
+0	0	0	LUMIX G VARIO 100-300/F4.0-5.6II
+100	300	4	Lumix G Vario 100-300mm f/4.0-5.6 Mega OIS
+12	32	3.5	Lumix G Vario 12-32mm f/3.5-5.6 Asph. Mega OIS
+12	60	3.5	Lumix G Vario 12-60mm f/3.5-5.6 Asph. Power OIS
+14	140	3.5	Lumix G Vario 14-140mm f/3.5-5.6
+14	140	3.5	Lumix G Vario 14-140mm f/3.5-5.6 II
+14	42	3.5	Lumix G Vario 14-42mm f/3.5-5.6 II Asph. Mega OIS
+14	45	3.5	Lumix G Vario 14-45mm f/3.5-5.6 Asph. Mega OIS
+0	0	0	LUMIX G VARIO 35-100/F2.8
+0	0	0	LUMIX G VARIO 35-100/F2.8II
+35	100	4	Lumix G Vario 35-100mm f/4.0-5.6 Asph. Mega OIS
+45	150	4	Lumix G Vario 45-150mm f/4.0-5.6 Asph. Mega OIS
+45	200	4	Lumix G Vario 45-200mm f/4.0-5.6 II
+45	200	4	Lumix G Vario 45-200mm f/4.0-5.6 Mega OIS
+7	14	4	Lumix G Vario 7-14mm f/4.0 Asph.
+14	140	4	Lumix G Vario HD 14-140mm f/4.0-5.8 Asph. Mega OIS
+12	35	2.79999995	Lumix G X Vario 12-35mm f/2.8 Asph. Power OIS
+12	35	2.79999995	Lumix G X Vario 12-35mm f/2.8 II Asph. Power OIS
+14	42	3.5	Lumix G X Vario PZ 14-42mm f/3.5-5.6 Asph. Power OIS
+14	42	3.5	Lumix G X Vario PZ 14-42mm f/3.5-5.6 Asph. Power OIS + GWC1 0.79x
+45	175	4	Lumix G X Vario PZ 45-175mm f/4.0-5.6 Asph. Power OIS
+100	100	2.79999995	LUMIX S 100mm F2.8 MACRO
+0	0	0	Lumix S 14-28/F4-5.6
+0	0	0	Lumix S 16-35/F4
+0	0	0	LUMIX S 18-40/F4.5-6.3
+0	0	0	Lumix S 20-60/F3.5-5.6
+0	0	0	LUMIX S 24-105/F4
+0	0	0	LUMIX S 24-60/F2.8
+0	0	0	Lumix S 24/F1.8
+0	0	0	LUMIX S 28-200/F4-7.1
+0	0	0	Lumix S 35/F1.8
+0	0	0	Lumix S 40/F2
+0	0	0	Lumix S 50/F1.4
+0	0	0	LUMIX S 50/F1.8
+0	0	0	Lumix S 70-300/F4.5-5.6
+0	0	0	Lumix S 85/F1.8
+50	50	1.79999995	Pentacon 50mm f/1.8
+50	50	1.79999995	Pentacon 50mm f/1.8 auto multi coating
+29	29	2.79999995	Pentacon electric 2.8/29mm
+8.5	8.5	1.89999998	01 Standard Prime 8.5mm f/1.9 AL [IF]
+16	50	2.79999995	HD Pentax DA* 16-50mm f/2.8 ED PLM AW
+15	30	2.79999995	HD Pentax-D FA 15-30mm f/2.8 ED SDM WR
+150	450	4.5	HD Pentax-D FA 150-450mm f/4.5-5.6 ED DC AW
+24	70	2.79999995	HD Pentax-D FA 24-70mm f/2.8 ED SDM WR
+28	105	3.5	HD Pentax-D FA 28-105mm f/3.5-5.6 ED DC WR
+70	200	2.79999995	HD Pentax-D FA* 70-200mm f/2.8 ED DC AW
+16	85	3.5	HD Pentax-DA 16-85mm f/3.5-5.6 ED DC WR
+18	50	4	HD Pentax-DA 18-50mm f/4-5.6 DC WR RE
+20	40	2.79999995	HD Pentax-DA 20-40mm f/2.8-4 ED Limited DC WR
+21	21	3.20000005	HD Pentax-DA 21mm f/3.2 ED AL Limited
+55	300	4	HD Pentax-DA 55-300mm f/4-5.8 ED WR
+55	300	4.5	HD Pentax-DA 55-300mm f/4.5-6.3 ED PLM WR RE
+70	70	2.4000001	HD Pentax-DA 70mm f/2.4 Limited
+11	18	2.79999995	HD Pentax-DA* 11-18mm f/2.8 ED DC AW
+0	0	0	Pentax Optio 230GS & compatibles (Standard)
+0	0	0	Pentax Optio 430 & compatibles (Standard)
+0	0	0	Pentax Optio 43WR & compatibles (Standard)
+0	0	0	Pentax Optio 750Z & compatibles (Standard)
+50	50	1.39999998	Pentax SMC Takumar 50mm f/1.4
+28	80	3.5	Pentax-F 28-80mm f/3.5-4.5
+60	250	4	smc Pentax DA* 60-250mm f/4 [IF] SDM
+60	250	4	smc PENTAX DA* 60-250mm F4 [IF] SDM
+30	30	2.79999995	smc Pentax K 30mm f/2.8
+135	135	2.5	smc Pentax Takumar 135mm f/2.5 (V2/43812)
+28	28	2.79999995	smc Pentax-A 28mm 1:2.8
+50	50	1.39999998	smc Pentax-A 50mm f/1.4
+50	50	1.70000005	smc Pentax-A 50mm f/1.7
+50	50	1.70000005	smc Pentax-A 50mm f/1.7
+100	100	2.79999995	smc Pentax-D FA Macro 100mm f/2.8 WR
+100	100	2.79999995	smc Pentax-D FA Macro 100mm f/2.8 WR
+12	24	4	smc Pentax-DA 12-24mm f/4 ED AL IF
+14	14	2.79999995	smc PENTAX-DA 14mm F2.8 ED[IF]
+15	15	4	smc Pentax-DA 15mm f/4 ED AL Limited
+16	45	4	smc Pentax-DA 16-45mm f/4 ED AL
+17	70	4	smc Pentax-DA 17-70mm f/4 AL [IF] SDM
+18	135	3.5	smc Pentax-DA 18-135mm f/3.5-5.6 ED AL IF DC WR
+18	250	3.5	smc Pentax-DA 18-250mm f/3.5-6.3 ED AL [IF]
+18	55	3.5	smc Pentax-DA 18-55mm f/3.5-5.6 AL
+18	55	3.5	smc Pentax-DA 18-55mm f/3.5-5.6 AL II L WR
+21	21	3.20000005	smc Pentax-DA 21mm f/3.2 AL Limited
+35	35	2.4000001	smc Pentax-DA 35mm f/2.4 AL
+35	35	2.4000001	smc Pentax-DA 35mm f/2.4 AL
+35	35	2.79999995	smc Pentax-DA 35mm f/2.8 Macro Limited
+40	40	2.79999995	smc Pentax-DA 40mm f/2.8 Limited
+40	40	2.79999995	smc Pentax-DA 40mm f/2.8 XS
+50	200	4	smc Pentax-DA 50-200mm f/4-5.6 DA ED
+50	50	1.79999995	smc Pentax-DA 50mm f/1.8
+50	50	1.79999995	smc Pentax-DA 50mm f/1.8
+55	300	4	smc Pentax-DA 55-300mm f/4-5.8 ED
+70	70	2.4000001	smc Pentax-DA 70mm f/2.4 Limited
+10	17	3.5	smc Pentax-DA Fish-Eye 10-17mm f/3.5-4.5 ED IF
+18	50	4	smc Pentax-DA L 18-50mm f/4-5.6 DC WR RE
+18	50	4	smc Pentax-DA L 18-50mm f/4-5.6 DC WR RE
+50	200	4	smc Pentax-DA L 50-200mm f/4-5.6 ED WR
+50	200	4	smc Pentax-DA L 50-200mm f/4-5.6 ED WR
+55	300	4	smc Pentax-DA L 55-300mm f/4-5.8 ED
+16	50	2.79999995	smc Pentax-DA* 16-50mm f/2.8 ED AL IF SDM
+50	135	2.79999995	smc Pentax-DA* 50-135mm f/2.8 ED IF SDM
+55	55	1.39999998	smc Pentax-DA* 55mm f/1.4 SDM
+28	28	2.79999995	smc Pentax-F 28mm f/2.8
+35	80	4	smc Pentax-F 35-80mm f/4-5.6
+35	70	3.5	smc Pentax-F ZOOM 35-70mm f/3.5-4.5
+28	70	4	smc Pentax-FA 28-70mm f/4 AL
+28	28	2.79999995	smc Pentax-FA 28mm f/2.8 AL
+28	28	2.79999995	smc Pentax-FA 28mm f/2.8 AL
+31	31	1.79999995	smc Pentax-FA 31mm f/1.8 AL Limited
+31	31	1.79999995	smc Pentax-FA 31mm f/1.8 AL Limited
+43	43	1.89999998	smc Pentax-FA 43mm f/1.9 Limited
+43	43	1.89999998	smc Pentax-FA 43mm f/1.9 Limited
+50	50	1.39999998	smc Pentax-FA 50mm f/1.4
+50	50	1.39999998	smc Pentax-FA 50mm f/1.4
+50	50	1.70000005	smc Pentax-FA 50mm f/1.7
+77	77	1.79999995	smc Pentax-FA 77mm f/1.8 Limited
+135	135	3.5	smc Pentax-M 135mm f/3.5
+150	150	3.5	smc Pentax-M 150mm f/3.5
+200	200	4	smc Pentax-M 200mm f/4
+28	28	3.5	smc Pentax-M 28mm 1:3.5
+28	28	2.79999995	smc Pentax-M 28mm f/2.8
+35	35	2	smc Pentax-M 35mm 1:2
+50	50	1.39999998	smc Pentax-M 50mm f/1.4
+50	50	1.70000005	smc Pentax-M 50mm f/1.7
+50	50	2	smc Pentax-M 50mm f/2
+75	150	4	smc Pentax-M 75-150mm f/4
+80	200	4.5	smc Pentax-M 80-200mm f/4.5
+100	100	4	smc Pentax-M Macro 1:4 100mm
+50	50	4	smc Pentax-M Macro 1:4 50mm
+28	28	3.5	Super-Multi-Coated Takumar 28mm f/3.5
+400	400	5.5999999	Super-Multi-Coated Takumar 400mm f/5.6
+50	50	1.39999998	Super-Takumar 50mm f/1.4
+55	55	1.79999995	Super-Takumar 55mm f/1.8
+135	135	2.5	Takumar 135mm f/2.5 Bayonet
+35	35	1.39999998	Pergear 35mm f/1.4
+60	60	2.79999995	Pergear 60mm f/2.8 MK2 Macro
+7.5	7.5	2.79999995	Pergear 7.5mm f/2.8
+0	0	0	Auto Petri 1:2.8 f=28mm
+55	55	1.79999995	Auto Petri 55mm f/1.8
+35	80	4	Quantaray M-AF 35-80mm F4-5.6
+0	0	0	Caplio GX & compatibles (Standard)
+0	0	0	Caplio GX & compatibles, with DW-4
+0	0	0	Caplio RR30 & compatibles (Standard)
+0	0	0	GR Digital & compatibles (Standard)
+50	50	2	Ricoh 50mm 1:2.0
+0	0	0	Ricoh GR & compatibles
+0	0	0	Ricoh GR IV & compatibles
+50	50	1.39999998	Ricoh XR Rikenon 1:1.4 50mm
+50	50	2	Rikenon P 50mm f/2
+21	21	2.4000001	HD PENTAX-D FA 21mm F2.4 ED Limited DC WR
+0	0	0	Ricoh GR III & compatibles + GW-4
+0	0	0	Ricoh GR IIIx & compatibles
+0	0	0	Rollei Rolleinar MC f/2.8 28mm
+0	0	0	Rollei Rolleinar MC f/4 21mm
+0	0	0	EX2F & compatibles (Standard)
+9	27	3.5	NX-M 9-27mm F3.5-5.6
+9	9	3.52999997	NX-M 9mm F3.53.5-5.6
+0	0	0	Samsung Galaxy S21 ultrawide
+10	10	3.5	Samsung NX 10mm f/3.5 Fisheye
+16	50	2	Samsung NX 16-50mm f/2-2.8 S
+16	50	3.5	Samsung NX 16-50mm f/3.5-5.6 PZ ED OIS
+16	16	2.4000001	Samsung NX 16mm f/2.4 Pancake
+18	55	3.5	Samsung NX 18-55mm f/3.5-5.6 OIS
+20	50	3.5	Samsung NX 20-50mm f/3.5-5.6 ED
+20	20	2.79999995	Samsung NX 20mm f/2.8 Pancake
+30	30	2	Samsung NX 30mm f/2 Pancake
+45	45	1.79999995	Samsung NX 45mm f/1.8 2D/3D
+50	150	2.79999995	Samsung NX 50-150mm F2.8 S
+50	200	4	Samsung NX 50-200mm f/4-5.6
+0	0	0	Samsung S7 wide angle lens cover
+0	0	0	Samsung S8 wide angle lens
+0	0	0	SM-G950F
+0	0	0	WB2000 & compatibles (Standard)
+10	10	2.79999995	Samyang 10mm f/2.8 ED AS NCS CS
+12	12	2	Samyang 12mm f/2.0 NCS CS
+12	12	2.79999995	Samyang 12mm f/2.8 Fish-Eye ED AS NCS
+12	12	3.0999999	Samyang 12mm f/3.1 VDSLR ED AS NCS Fish-eye
+135	135	2	Samyang 135mm f/2 ED UMC
+14	14	2.79999995	Samyang 14mm f/2.8 AE ED AS IF UMC
+14	14	2.79999995	Samyang 14mm f/2.8 AE ED AS IF UMC
+16	16	2	Samyang 16mm f/2.0 ED AS UMC CS
+20	20	1.79999995	Samyang 20mm f/1.8 ED AS UMC
+24	24	1.39999998	Samyang 24mm f/1.4 ED AS IF UMC
+35	35	1.39999998	Samyang 35mm f/1.4 AS UMC
+35	35	1.39999998	Samyang 35mm f/1.4 AS UMC
+0	0	0	Samyang 35mm T1.5 Cine Lens
+500	500	6.30000019	Samyang 500mm f/6.3 MC IF Mirror Lens
+50	50	1.39999998	Samyang 50mm f/1.4 AS UMC
+7.5	7.5	3.5	Samyang 7.5mm f/3.5 UMC Fish-eye MFT
+800	800	8	Samyang 800mm f/8 Mirror DX
+85	85	1.39999998	Samyang 85mm f/1.4 IF UMC Aspherical
+8	8	2.79999995	Samyang 8mm f/2.8 UMC Fish-eye
+8	8	3.5	Samyang 8mm f/3.5 Fish-Eye CS
+12	12	2	Samyang AF 12mm f/2.0
+14	14	2.79999995	Samyang AF 14mm f/2.8
+18	18	2.79999995	Samyang AF 18mm f/2.8
+24	24	1.79999995	Samyang AF 24mm f/1.8
+24	24	2.79999995	Samyang AF 24mm f/2.8
+35	35	1.79999995	Samyang AF 35mm f/1.8
+35	35	2.79999995	Samyang AF 35mm f/2.8
+45	45	1.79999995	Samyang AF 45mm f/1.8
+75	75	1.79999995	Samyang AF 75mm f/1.8
+85	85	1.39999998	Samyang AF 85mm f/1.4
+24	24	3.5	Samyang T-S 24mm f/3.5 ED AS UMC
+10	10	3.5	Samyang XP 10mm f/3.5
+18	55	3.5	D-Xenon 1:3.5-5.6 18-55mm AL
+50	200	4	D-Xenon 1:4-5.6 50-200mm AL
+0	0	0	Schneider 28mm Digitar f/2.8
+0	0	0	Schneider 80mm Xenotar f/2.8
+110	110	2.79999995	Schneider LS 110mm f/2.8
+55	55	2.79999995	Schneider LS 55mm f/2.8
+80	80	2.79999995	Schneider LS 80mm f/2.8
+35	35	4	Curtagon 35mm f/4
+28	28	2.79999995	PC-Super-Angulon 28mm f/2.8
+28	28	4	Retina-Curtagon 1:4/28mm
+28	28	4	Retina-Curtagon 28mm f/4
+35	35	2.79999995	Retina-Curtagon 35mm f/2.8
+85	85	4	Retina-Tele-Arton 85mm f/4
+135	135	4	Retina-Tele-Xenar 135mm f/4
+50	50	1.89999998	Retina-Xenon 50mm f/1.9
+90	90	3.5	Tele-Xenar 90mm f/3.5
+100	400	5	100-400mm F5-6.3 DG OS HSM | Contemporary 017
+0	0	0	100-400mm F5-6.3 DG OS HSM | Contemporary 017 extender +1.4x
+105	105	1.39999998	105mm F1.4 DG HSM | Art 018
+105	105	2.79999995	105mm F2.8 DG DN MACRO | Art 020
+14	24	2.79999995	14-24mm F2.8 DG DN | Art 019
+16	28	2.79999995	16-28mm F2.8 DG DN | Contemporary 022
+16	300	3.5	16-300mm F3.5-6.7 DC OS | Contemporary 025
+17	17	4	17mm F4 DG DN | Contemporary 023
+20	200	3.5	20-200mm F3.5-6.3 DG | Contemporary 025
+20	20	2	20mm F2 DG DN | Contemporary 022
+24	70	2.79999995	24-70mm F2.8 DG DN II | Art 024
+24	70	2.79999995	24-70mm F2.8 DG DN | Art 019
+24	24	2	24mm F2 DG DN | Contemporary 021
+24	24	3.5	24mm F3.5 DG DN | Contemporary 021
+28	70	2.79999995	28-70mm F2.8 DG DN | Contemporary 021
+35	35	1.20000005	35mm F1.2 DG DN | Art 019
+35	35	2	35mm F2 DG DN | Contemporary 020
+40	40	1.39999998	40mm F1.4 DG HSM | Art 018
+45	45	2.79999995	45mm F2.8 DG DN | Contemporary 019
+0	0	0	60-600mm f/4.5-6.3 DG OS HSM | Sports 018 +1.4x extender
+65	65	2	65mm F2 DG DN | Contemporary 020
+70	200	2.79999995	70-200mm F2.8 DG OS HSM | Sports 018
+85	85	1.39999998	85mm F1.4 DG DN | Art 020
+90	90	2.79999995	90mm F2.8 DG DN | Contemporary 021
+30	30	2.79999995	E 30mm f/2.8
+10	18	2.79999995	Sigma 10-18mm F2.8 DC DN | Contemporary 023
+10	20	3.5	Sigma 10-20mm f/3.5 EX DC HSM
+10	20	3.5	Sigma 10-20mm f/3.5 EX DC HSM
+10	20	4	Sigma 10-20mm f/4-5.6 EX DC HSM
+10	20	4	Sigma 10-20mm f/4-5.6 EX DC HSM
+100	300	4	Sigma 100-300mm f/4 APO EX DG HSM
+100	300	4	Sigma 100-300mm f/4 APO EX DG HSM
+0	0	0	Sigma 100-300mm f/4 APO EX DG HSM + Kenko Teleplus PRO 300 AF 1.4x DGX extender
+105	105	2.79999995	Sigma 105mm f/2.8 EX DG OS HSM Macro
+105	105	2.79999995	Sigma 105mm f/2.8 EX DG OS HSM Macro
+10	10	2.79999995	Sigma 10mm f/2.8 EX DC Fisheye HSM
+10	10	2.79999995	Sigma 10mm f/2.8 EX DC Fisheye HSM
+12	24	4.5	Sigma 12-24mm f/4.5-5.6 EX DG Aspherical HSM
+12	24	4	Sigma 12-24mm F4 DG HSM | A
+12	24	4.5	Sigma 12-24mm F4.5-5.6 II DG HSM
+14	14	1.79999995	Sigma 14mm f/1.8 DG HSM | A
+14	14	2.79999995	Sigma 14mm f/2.8 EX
+14	14	2.79999995	Sigma 14mm f/2.8 EX Aspherical HSM
+14	14	3.5	Sigma 14mm f/3.5 EX
+15	30	3.5	Sigma 15-30mm f/3.5-4.5 EX DG Aspherical
+15	30	3.5	Sigma 15-30mm f/3.5-4.5 EX DG Aspherical
+150	500	5	Sigma 150-500mm f/5-6.3 APO DG OS HSM
+150	600	5	Sigma 150-600mm f/5-6.3 DG OS HSM | C
+150	600	5	Sigma 150-600mm f/5-6.3 DG OS HSM | C
+150	600	5	Sigma 150-600mm f/5-6.3 DG OS HSM | C
+150	150	2.79999995	Sigma 150mm f/2.8 EX DG APO HSM Macro
+150	150	2.79999995	Sigma 150mm f/2.8 EX DG APO HSM Macro
+150	150	2.79999995	Sigma 150mm f/2.8 EX DG APO HSM Macro
+0	0	0	Sigma 150mm f/2.8 EX DG APO HSM Macro extender + 1.4x TC
+15	15	2.79999995	Sigma 15mm f/2.8 EX DG Diagonal Fisheye
+16	16	1.39999998	Sigma 16mm f/1.4 DC DN | Contemporary 017
+16	16	1.39999998	Sigma 16mm f/1.4 DC DN | Contemporary C 017
+17	35	2.79999995	Sigma 17-35mm f/2.8-4 EX DG
+17	35	2.79999995	Sigma 17-35mm F2.8-4 EX DG  Aspherical HSM
+17	40	1.79999995	Sigma 17-40mm F1.8 DC | Art 025
+17	50	2.79999995	Sigma 17-50mm f/2.8 EX DC HSM
+17	50	2.79999995	Sigma 17-50mm f/2.8 EX DC OS HSM
+17	70	2.79999995	Sigma 17-70mm f/2.8-4 DC Macro OS HSM
+17	70	2.79999995	Sigma 17-70mm f/2.8-4 DC MACRO OS HSM Contemporary
+17	70	2.79999995	Sigma 17-70mm f/2.8-4.5 DC Macro
+17	70	2.79999995	Sigma 17-70mm f/2.8-4.5 DC Macro
+18	125	3.5	Sigma 18-125mm f/3.5-5.6 DC
+18	125	3.5	Sigma 18-125mm f/3.5-5.6 DC
+18	200	3.5	Sigma 18-200mm f/3.5-6.3 DC
+18	200	3.5	Sigma 18-200mm f/3.5-6.3 DC Macro OS HSM
+18	200	3.5	Sigma 18-200mm f/3.5-6.3 II DC OS HSM
+18	250	3.5	Sigma 18-250mm f/3.5-6.3 DC OS Macro HSM
+18	300	3.5	Sigma 18-300mm f/3.5-6.3 DC Macro OS HSM
+18	35	1.79999995	Sigma 18-35mm f/1.8 DC HSM [A]
+18	50	2.79999995	Sigma 18-50mm f/2.8 EX DC
+18	50	2.79999995	Sigma 18-50mm f/2.8 EX DC
+18	50	3.5	Sigma 18-50mm f/3.5-5.6 DC
+18	50	2.79999995	Sigma 18-50mm F2.8 DC DN | Contemporary 021
+180	180	2.79999995	Sigma 180mm f/2.8 EX DG OS HSM APO Macro
+180	180	5.5999999	Sigma 180mm f/5.6 APO Macro
+19	19	2.79999995	Sigma 19mm f/2.8 DN
+19	19	2.79999995	Sigma 19mm f/2.8 DN
+19	19	2.79999995	Sigma 19mm f/2.8 EX DN
+19	19	2.79999995	Sigma 19mm f/2.8 EX DN
+20	20	1.39999998	Sigma 20mm f/1.4 DG HSM | Art 015
+20	20	1.79999995	Sigma 20mm f/1.8 EX DG
+24	105	4	Sigma 24-105mm f/4.0 DG OS HSM [A]
+24	35	2	Sigma 24-35mm f/2 DG HSM | Art 015
+24	60	2.79999995	Sigma 24-60mm f/2.8 EX DG
+24	60	2.79999995	Sigma 24-60mm f/2.8 EX DG
+24	70	2.79999995	Sigma 24-70mm f/2.8 EX DG Macro
+24	70	2.79999995	Sigma 24-70mm f/2.8 IF EX DG HSM
+24	70	2.79999995	Sigma 24-70mm f/2.8 IF EX DG HSM
+24	70	2.79999995	Sigma 24-70mm F2.8 DG OS HSM | Art 017
+24	24	1.39999998	Sigma 24mm f/1.4 DG HSM | [A] Art 015
+24	24	2.79999995	Sigma 24mm f/2.8 Super Wide II
+24	24	1.39999998	Sigma 24mm F1.4 DG HSM | A
+28	300	3.5	Sigma 28-300mm f/3.5-6.3 Macro ASP IF
+28	70	2.79999995	Sigma 28-70mm f/2.8 AF
+28	70	2.79999995	Sigma 28-70mm f/2.8 EX DG
+28	28	1.79999995	Sigma 28mm f/1.8 EX DG
+28	28	1.39999998	Sigma 28mm F1.4 DG HSM | A
+28	28	1.39999998	Sigma 28mm F1.4 DG HSM | A
+30	30	1.39999998	SIGMA 30mm f/1.4 DC DN | Contemporary C 016
+30	30	1.39999998	Sigma 30mm f/1.4 EX DC HSM
+30	30	1.39999998	Sigma 30mm f/1.4 EX DC HSM
+30	30	2.79999995	Sigma 30mm f/2.8 EX DN
+30	30	1.39999998	Sigma 30mm F1.4 DC HSM | Art 013
+35	35	1.39999998	Sigma 35mm f/1.4 DG HSM | A
+0	0	0	Sigma 35–80mm f/4–5.6 DL-II AF
+4.5	4.5	2.79999995	Sigma 4.5mm f/2.8 EX DC HSM circular fisheye
+50	100	1.79999995	Sigma 50-100mm f/1.8 DC HSM Art
+50	150	2.79999995	Sigma 50-150mm f/2.8 APO EX DC HSM II
+50	150	2.79999995	Sigma 50-150mm f/2.8 APO EX DC HSM II
+50	150	2.79999995	Sigma 50-150mm f/2.8 APO EX DC OS HSM
+50	500	4	Sigma 50-500mm f/4-6.3 EX DG HSM
+50	500	4.5	Sigma 50-500mm f/4.5-6.3 APO DG OS HSM
+50	50	1.39999998	Sigma 50mm f/1.4 DG HSM [A]
+50	50	1.39999998	Sigma 50mm f/1.4 EX DG HSM
+50	50	1.39999998	Sigma 50mm f/1.4 EX DG HSM
+55	200	4	Sigma 55-200mm f/4-5.6 DC
+56	56	1.39999998	Sigma 56mm F1.4 DC DN | C 018
+56	56	1.39999998	Sigma 56mm F1.4 DC DN | Contemporary 018
+60	600	4.5	Sigma 60-600mm f/4.5-6.3 DG OS HSM | S
+60	60	2.79999995	Sigma 60mm f/2.8 DN
+60	60	2.79999995	Sigma 60mm f/2.8 DN
+70	200	2.79999995	Sigma 70-200mm f/2.8 APO EX HSM
+70	200	2.79999995	Sigma 70-200mm f/2.8 EX DG APO OS HSM
+70	200	2.79999995	Sigma 70-200mm f/2.8 EX DG APO OS HSM
+70	200	2.79999995	Sigma 70-200mm f/2.8 EX DG Macro HSM II
+70	300	4	Sigma 70-300mm f/4-5.6 APO Macro Super II
+70	300	4	Sigma 70-300mm f/4-5.6 DG Macro
+70	300	4	Sigma 70-300mm f/4-5.6 DG OS
+70	300	4	Sigma 70-300mm f/4-5.6 DL Macro
+70	70	2.79999995	Sigma 70mm f/2.8 DG Macro | Art 018
+70	70	2.79999995	Sigma 70mm f/2.8 EX DG Macro
+8	16	4.5	Sigma 8-16mm f/4.5-5.6 DC HSM
+8	16	4.5	Sigma 8-16mm f/4.5-5.6 DC HSM
+80	400	4.5	Sigma 80-400mm f/4.5-5.6 EX DG OS
+85	85	1.39999998	Sigma 85mm f/1.4 EX DG HSM
+85	85	1.39999998	Sigma 85mm f/1.4 EX DG HSM
+85	85	1.39999998	Sigma 85mm F1.4 DG HSM | A Art 016
+8	8	3.5	Sigma 8mm f/3.5 EX DG Circular
+8	8	3.5	Sigma 8mm f/3.5 EX DG Circular
+8	8	3.5	Sigma 8mm f/3.5 EX DG Circular
+90	90	2.79999995	Sigma 90mm f/2.8 Macro AF
+0	0	0	Sigma DP2 & compatibles (Standard)
+8	8	4	SLR Magic 8mm f/4
+0	0	0	MC Soligor C/D Wide-Auto 1:2.8 f=24mm
+24	24	2	Carl Zeiss Distagon T* 24mm F2 ZA SSM (SAL24F20Z)
+135	135	1.79999995	Carl Zeiss Sonnar T* 135mm F1.8 ZA (SAL135F18Z)
+16	35	2.79999995	Carl Zeiss Vario-Sonnar T* 16-35mm f/2.8 ZA SSM II (SAL1635Z2)
+24	70	2.79999995	Carl Zeiss Vario-Sonnar T* 24-70mm f/2.8 ZA SSM II (SAL2470Z2)
+0	0	0	DSC-HX300 & compatibles (Standard)
+0	0	0	DSC-RX0M2
+0	0	0	DSC-RX100 & compatibles (Standard)
+0	0	0	DSC-RX100 II & compatibles
+0	0	0	DSC-RX100 III & compatibles
+0	0	0	DSC-RX100 VI & compatibles
+10	18	4	E 10-18mm f/4 OSS
+10	18	4	E 10-18mm f/4 OSS
+11	11	1.79999995	E 11mm f/1.8
+15	15	1.39999998	E 15mm F1.4 G
+16	55	2.79999995	E 16-55mm f/2.8 G
+16	70	4	E 16-70mm f/4 ZA OSS
+16	16	2.79999995	E 16mm f/2.8
+18	135	3.5	E 18-135mm f/3.5-5.6 OSS
+18	200	3.5	E 18-200mm f/3.5-6.3 OSS
+18	200	3.5	E 18-200mm f/3.5-6.3 OSS LE
+18	55	3.5	E 18-55mm f/3.5-5.6 OSS
+20	20	2.79999995	E 20mm f/2.8
+24	24	1.79999995	E 24mm f/1.8 ZA
+30	30	3.5	E 30mm f/3.5 Macro
+35	35	1.79999995	E 35mm f/1.8 OSS
+50	50	1.79999995	E 50mm f/1.8 OSS
+55	210	4.5	E 55-210mm f/4.5-6.3 OSS
+70	350	4.5	E 70-350mm f/4.5-6.3 G OSS
+16	50	3.5	E PZ 16-50mm f/3.5-5.6 OSS I/II
+18	105	4	E PZ 18-105mm f/4 G OSS
+100	400	4.5	FE 100-400mm f/4.5-5.6 GM OSS
+12	24	4	FE 12-24mm f/4 G
+14	14	1.79999995	FE 14mm f/1.8 GM
+16	35	2.79999995	FE 16-35mm f/2.8 GM
+16	35	4	FE 16-35mm f/4 ZA OSS
+16	16	1.79999995	FE 16mm f/1.8 G
+20	70	4	FE 20-70mm f/4 G
+200	600	5.5999999	FE 200-600mm f/5.6-6.3 G OSS
+20	20	1.79999995	FE 20mm f/1.8 G
+21	21	2.79999995	FE 21mm f/2.8
+24	105	4	FE 24-105mm f/4 G OSS
+24	240	3.5	FE 24-240mm f/3.5-6.3 OSS
+24	70	2.79999995	FE 24-70mm f/2.8 GM
+24	70	2.79999995	FE 24-70mm f/2.8 GM II
+24	70	4	FE 24-70mm f/4 ZA OSS
+24	70	4	FE 24-70mm f/4 ZA OSS
+24	24	1.39999998	FE 24mm f/1.4 GM
+24	24	2.79999995	FE 24mm f/2.8 G
+28	60	4	FE 28-60mm f/4-5.6
+28	70	3.5	FE 28-70mm f/3.5-5.6 OSS
+28	28	2	FE 28mm f/2
+35	35	1.39999998	FE 35mm f/1.4 GM (SEL35F14GM)
+35	35	1.39999998	FE 35mm f/1.4 ZA
+35	35	1.79999995	FE 35mm f/1.8
+35	35	2.79999995	FE 35mm f/2.8 ZA
+40	40	2.5	FE 40mm f/2.5 G
+50	50	1.20000005	FE 50mm f/1.2 GM
+50	50	1.39999998	FE 50mm f/1.4 GM
+50	50	1.79999995	FE 50mm f/1.8
+50	50	2.5	FE 50mm f/2.5 G
+50	50	2.79999995	FE 50mm f/2.8 Macro
+50	50	2.79999995	FE 50mm f/2.8 Macro
+55	55	1.79999995	FE 55mm f/1.8 ZA
+70	200	2.79999995	FE 70-200mm f/2.8 GM OSS
+70	200	4	FE 70-200mm f/4 G OSS
+70	300	4.5	FE 70-300mm f/4.5-5.6 G OSS
+85	85	1.39999998	FE 85mm f/1.4 GM
+85	85	1.79999995	FE 85mm f/1.8
+90	90	2.79999995	FE 90mm f/2.8 Macro G OSS
+100	100	2.79999995	Minolta/Sony AF 100mm F2.8 Macro (D)
+500	500	8	Minolta/Sony AF 500mm F8 Reflex
+18	70	3.5	Minolta/Sony AF DT 18-70mm f/3.5-5.6 (D)
+28	75	2.79999995	Sony 28-75mm F2.8 SAM (SAL2875)
+35	35	1.39999998	Sony 35mm F1.4 G (SAL35F14G)
+50	50	1.39999998	Sony 50mm f/1.4 (SAL50F14)
+70	300	4.5	Sony 70-300mm f/4.5-5.6 G SSM II (SAL70300G2)
+85	85	2.79999995	Sony 85mm F2.8 SAM (SAL85F28)
+16	105	3.5	Sony AF DT 16-105mm f/3.5-5.6
+18	250	3.5	Sony AF DT 18-250mm f/3.5-6.3 (SAL18250)
+30	30	2.79999995	Sony AF DT 30mm f/2.8 SAM Macro (SAL30M28)
+55	200	4	Sony AF DT 55-200mm f/4-5.6 SAM (SAL55200-2)
+50	50	1.39999998	Sony Carl Zeiss Planar T* 50mm F1.4 ZA SSM (SALF0F14Z)
+16	50	2.79999995	Sony DT 16-50mm f/2.8 SSM (SAL1650)
+18	135	3.5	Sony DT 18-135mm f/3.5-5.6 SAM (SAL18135)
+18	55	3.5	Sony DT 18-55mm f/3.5-5.6 SAM (SAL1855)
+35	35	1.79999995	Sony DT 35mm f/1.8 SAM (SAL35F18)
+50	50	1.79999995	Sony DT 50mm f/1.8 SAM
+55	300	4.5	Sony DT 55-300mm f/4.5-5.6 SAM (SAL55300)
+0	0	0	Sony RX10 & compatibles
+0	0	0	Sony RX10II & compatibles
+0	0	0	Sony RX10III & compatibles
+0	0	0	Sony Xperia Z3 & compatibles
+0	0	0	VCL-ECF1 fisheye converter
+0	0	0	VCL-ECU1 ultra wide converter
+0	0	0	ZV-1 & compatibles
+35	35	2.79999995	Auto-D-Quinaron 35mm f/2.8
+135	135	2.79999995	Auto-D-Tele-Quinar 135mm f/2.8
+85	85	2.79999995	Culminar 85mm f/2.8
+28	28	2.79999995	Sun Wide YS-28 28mm f/2.8
+24	40	3.5	Sun Wide Zoom Macro 24-40mm f/3.5
+14	150	3.5	14-150mm F/3.5-5.8 DiIII C001:
+18	300	3.5	18-300mm F3.5-6.3 DiIII-A VC VXD B061X
+17	28	2.79999995	E 17-28mm F2.8-2.8
+18	300	3.5	E 18-300mm F3.5-6.3 B061
+20	20	2.79999995	E 20mm F2.8 F050
+24	24	2.79999995	E 24mm F2.8
+28	200	2.79999995	E 28-200mm F2.8-5.6 A071
+28	75	2.79999995	E 28-75mm F2.8-2.8
+35	35	2.79999995	E 35mm F2.8 F053
+50	400	4.5	E 50-400mm F4.5-6.3 A067
+70	180	2.79999995	E 70-180mm F2.8 A056
+70	180	2.79999995	E 70-180mm F2.8 A065
+70	300	4.5	E 70-300mm F4.5-6.3 A047
+10	24	3.5	Tamron 10-24mm F/3.5-4.5 Di II VC HLD B023
+100	400	4.5	Tamron 100-400mm F/4.5-6.3 Di VC USD A035
+16	300	3.5	Tamron 16-300mm f/3.5-6.3 Di II VC PZD Macro B016
+16	300	3.5	Tamron 16-300mm f/3.5-6.3 Di II VC PZD Macro B016
+17	35	2.79999995	Tamron 17-35mm f/2.8-4 Di OSD (A037)
+17	70	2.79999995	Tamron 17-70mm F2.8 B070 Z/RF/X/E
+18	200	3.5	Tamron 18-200mm f/3.5-6.3 Di II VC
+18	200	3.5	Tamron 18-200mm f/3.5-6.3 Di III VC
+18	300	3.5	Tamron 18-300mm F3.5-6.3 B061 RF
+200	200	3.5	Tamron 200mm f/3.5 CT-200 BBAR
+28	300	3.5	Tamron 28-300mm f/3.5-6.3 Di VC PZD A010
+35	100	2.79999995	Tamron 35-100mm F2.8 A078 Z / E
+35	150	2.79999995	Tamron 35-150mm f/2.8-4.0 Di VC OSD A043
+35	70	3.5	Tamron 35-70mm f/3.5 CF Macro
+70	180	2.79999995	Tamron 70-180mm F2.8 A065 Z/E
+70	300	4.5	Tamron 70-300mm F/4.5-6.3 Di III RXD A047Z/E
+17	50	2.79999995	Tamron AF 17-50mm f/2.8 XR Di-II LD (Model A16)
+18	200	3.5	Tamron AF 18-200mm f/3.5-6.3 XR Di II LD Aspherical (IF) Macro
+18	200	3.5	Tamron AF 18-200mm f/3.5-6.3 XR Di II LD Aspherical (IF) Macro A14
+18	250	3.5	Tamron AF 18-250mm f/3.5-6.3 Di II LD Aspherical (IF) Macro
+18	270	3.5	Tamron AF 18-270mm F/3.5-6.3 Di II VC LD Aspherical (IF) Macro
+18	270	3.5	Tamron AF 18-270mm F/3.5-6.3 Di II VC PZD
+18	270	3.5	Tamron AF 18-270mm f/3.5-6.3 Di II VC PZD
+18	400	3.5	Tamron AF 18-400mm f/3.5-6.3 Di II VC HLD (B028)
+19	35	3.5	Tamron AF 19-35mm f/3.5-4.5
+28	300	3.5	Tamron AF 28-300mm f/3.5-6.3 XR Di LD Aspherical (IF)
+28	300	3.5	Tamron AF 28-300mm f/3.5-6.3 XR Di VC LD Aspherical (IF) Macro (A20)
+70	300	4	Tamron AF 70-300mm f/4-5.6 LD Macro 1:2
+70	300	4	Tamron AF 70-300mm F4-5.6 LD Macro 1:2
+80	210	4.5	Tamron AF 80-210mm f/4.5-5.6 280D
+11	20	2.79999995	Tamron E 11-20mm F2.8 DiIII-A RXD B060X RF
+150	500	5	Tamron E 150-500mm F/5-6.7 Di III VC VXD A057Z
+28	75	2.79999995	Tamron E 28-75mm F/2.8 Di III VXD G2 A063Z
+35	150	2	Tamron E 35-150mm f/2-2.8 2.0-2.8 Di III VXD A058Z
+15	30	2.79999995	Tamron SP 15-30mm f/2.8 Di VC USD (A012)
+15	30	2.79999995	Tamron SP 15-30mm f/2.8 Di VC USD G2 (A041)
+24	70	2.79999995	Tamron SP 24-70mm f/2.8 Di VC USD
+24	70	2.79999995	Tamron SP 24-70mm F/2.8 Di VC USD G2 (A032)
+35	35	1.39999998	Tamron SP 35mm f/1.4 Di USD
+35	35	1.79999995	Tamron SP 35mm f/1.8 Di VC USD F012
+45	45	1.79999995	Tamron SP 45mm F/1.8 Di VC USD
+70	200	2.79999995	Tamron SP 70-200mm f/2.8 Di VC USD A009
+70	200	2.79999995	Tamron SP 70-200mm F/2.8 Di VC USD G2
+70	300	4	Tamron SP 70-300mm f/4-5.6 Di USD
+70	300	4	Tamron SP 70-300mm f/4-5.6 Di VC USD (A005)
+85	85	1.79999995	Tamron SP 85mm f/1.8 Di VC USD F016
+90	90	2.79999995	Tamron SP 90mm F/2.8 Di VC USD MACRO 1:1 F004
+90	90	2.79999995	Tamron SP 90mm f/2.8 Di VC USD Macro 1:1 F004
+10	24	3.5	Tamron SP AF 10-24mm f/3.5-4.5 Di II LD Aspherical (IF)
+11	18	4.5	Tamron SP AF 11-18mm f/4.5-5.6 Di-II LD Aspherical (IF)
+150	600	5	Tamron SP AF 150-600mm f/5-6.3 Di VC USD (A011)
+150	600	5	Tamron SP AF 150-600mm F/5-6.3 Di VC USD G2 (A022)
+17	35	2.79999995	Tamron SP AF 17-35mm f/2.8-4 Di LD Aspherical (IF)
+17	50	2.79999995	Tamron SP AF 17-50mm f/2.8 XR Di II LD Aspherical (IF)
+17	50	2.79999995	Tamron SP AF 17-50mm f/2.8 XR Di II VC LD Aspherical (IF)
+24	135	3.5	Tamron SP AF 24-135mm F/3.5-5.6 AD Aspherical (IF) Macro
+24	135	3.5	Tamron SP AF 24-135mm f/3.5-5.6 AD Aspherical (IF) Macro
+28	105	2.79999995	Tamron SP AF 28-105mm f/2.8 LD Aspherical IF
+28	75	2.79999995	Tamron SP AF 28-75mm f/2.8 XR Di LD Aspherical (IF) Macro
+60	60	2	Tamron SP AF 60mm f/2 Di II LD (IF) Macro 1:1
+70	200	2.79999995	Tamron SP AF 70-200mm f/2.8 Di LD (IF) Macro (A001)
+90	90	2.79999995	Tamron SP AF 90mm f/2.8 Di Macro 1:1
+90	90	2.79999995	Tamron SP AF 90mm F2.8 (172E)
+20	20	2	E 20mm f/2
+28	28	2.79999995	RMC Tokina 28mm f/2.8
+11	16	2.79999995	Tokina 11-16mm f/2.8 AT-X 116 AF Pro DX
+11	16	2.79999995	Tokina 11-16mm f/2.8 AT-X 116 AF Pro DX
+12	24	4	Tokina 12-24mm f/4 AT-X 124 AF Pro DX
+17	17	3.5	Tokina 17mm f/3.5 AT-X 17 AF Pro
+17	17	3.5	Tokina 17mm f/3.5 AT-X 17 AF Pro
+17	17	3.5	Tokina 17mm f/3.5 AT-X 17 AF Pro
+17	17	3.5	Tokina 17mm f/3.5 RMC II
+19	35	3.5	Tokina 19-35mm f/3.5-4.5 AF 193
+20	35	3.5	Tokina 20-35mm f/3.5-4.5 AF-235 II
+28	70	2.79999995	Tokina 28-70mm f/2.8 AT-X 287 Pro SV
+500	500	8	Tokina 500mm f/8 RMC Mirror Lens
+80	200	4.5	Tokina 80-200mm f/4.5-5.6 SZ-X
+100	100	2.79999995	Tokina AF 100mm f/2.8 AT-X Pro D M100 Macro
+11	20	2.79999995	Tokina AF 11-20mm f/2.8 AT-X Pro DX
+12	28	4	Tokina AF 12-28mm f/4 AT-X Pro DX
+16	28	2.79999995	Tokina AF 16-28mm f/2.8 AT-X Pro SD FX
+28	80	2.79999995	Tokina AF 28-80mm f/2.8 AT-X 280 Pro
+80	200	2.79999995	Tokina AF 80-200mm f/2.8 AT-X 828 Pro
+11	20	2.79999995	Tokina AT-X 11-20 F2.8 PRO DX Aspherical 11-20mm f/2.8
+11	16	2.79999995	Tokina AT-X 116 PRO DX II (AF 11-16mm f/2.8)
+14	20	2	Tokina AT-X 14-20 F2 PRO DX
+24	70	2.79999995	Tokina AT-X 24-70mm f/2.8 PRO FX
+80	400	4.5	Tokina AT-X AF SD 80-400mm f/4.5-5.6
+100	100	2.79999995	Tokina AT-X M100 100mm f/2.8 Pro D Macro AF
+35	35	2.79999995	Tokina AT-X M35 PRO DX (AF 35mm f/2.8 Macro)
+11	16	2.79999995	Tokina atx-i 11-16mm F2.8 CF
+11	20	2.79999995	Tokina ATX-i 11-20mm F2.8 CF
+135	135	2.79999995	Tokina TELE-AUTO 135mm f/2.8
+28	28	2.79999995	Tosner MC 28mm f/2.8
+50	50	1.39999998	50mm F1.4 Tilt
+27	27	2.79999995	AF 27mm f/2.8
+23	23	1.79999995	E 23mm F1.8
+35	35	1.79999995	TTArtisan 35mm f/1.8
+0	0	0	TTARTISAN 40mmF2.0Z
+50	50	2	TTArtisan 50mm f/2
+7.5	7.5	2	TTArtisan 7.5mm f/2 Fisheye
+23	23	1.39999998	TTArtisan APS-C 23mm F1.4
+25	25	2	TTArtisan APS-C 25mm f/2.0
+35	35	1.39999998	TTArtisan APS-C 35mm F1.4
+12	12	2.79999995	Laowa 12mm f/2.8 Zero-D
+15	15	2	Laowa 15mm f/2.0 Zero-D
+15	15	4	Laowa 15mm f/4 Wide Angle Macro
+17	17	1.79999995	Laowa 17mm f/1.8 C-Dreamer
+60	60	2.79999995	Laowa 60mm f/2.8 2X Ultra-Macro
+7.5	7.5	2	Laowa 7.5mm f/2.0
+85	85	5.5999999	Laowa 85mm f/5.6 2X Ultra Macro APO
+9	9	2.79999995	Laowa 9mm f/2.8 Zero-D
+9	9	5.5999999	Laowa 9mm f/5.6 FF RL
+10	10	2	Laowa C&D-Dreamer MFT 10mm F2.0
+10	10	2.79999995	Laowa FF 10mm f/2.8 C&D Dreamer
+0	0	0	23mmF1.4XM
+13	13	1.39999998	AF 13mm f/1.4 XF
+27	27	1.20000005	AF 27mm f/1.2 XF
+1.39999998	1.39999998	56	AF 56/1.4 XF
+15	15	1.70000005	Viltrox 15mm F1.7 E
+16	16	1.79999995	Viltrox 16mm F1.8 FE
+23	23	1.39999998	Viltrox 23mm F1.4 E
+25	25	1.70000005	Viltrox 25mm F1.7 E
+35	35	1.70000005	Viltrox 35mm F1.7 E
+14	14	4	Viltrox AF 14mm f/4.0 Z/FE
+20	20	2.79999995	Viltrox AF 20mm f/2.8 Z
+24	24	1.79999995	Viltrox AF 24mm f/1.8 Z
+33	33	1.39999998	Viltrox AF 33mm f/1.4 XF
+35	35	1.79999995	Viltrox AF 35mm f/1.8 Z
+50	50	1.79999995	Viltrox AF 50mm f/1.8 Z
+56	56	1.20000005	Viltrox AF 56mm f/1.2 E/Z
+85	85	1.79999995	Viltrox AF 85mm f/1.8 Z
+9	9	2.79999995	Viltrox AF 9mm f/2.8 Z/E
+20	20	1.79999995	Viltrox PFU RBMH 20mm f/1.8 ASPH
+100	100	3.5	Vivitar 100mm f/3.5 AF Macro
+70	210	3.5	Vivitar Series One 70-210mm 1:3.5 SN 22...
+35	35	2	35mm f/2
+50	50	2	APO-Lanthar 50mm F2 Aspherical
+50	50	2.79999995	Color-Skopar X 1:2.8/50
+25	25	0.949999988	Nokton 25mm f/0.95 II
+35	35	3.4000001	Skoparex 1:3.4/35
+20	20	3.5	Voigtlander Color Skopar 20mm F3.5 SLII Aspherical
+50	50	1.79999995	Voigtlander Color-Ultron 50mm f/1.8
+10	10	5.5999999	Voigtlander Heliar-Hyper Wide 10mm F5.6
+28	28	1.5	Voigtlander Nokton 28mm F1.5 Aspherical
+58	58	1.39999998	Voigtlander Nokton 58mm F1.4 SLII
+58	58	1.39999998	Voigtlander Nokton 58mm F1.4 SLII
+15	15	4.5	Voigtlander Super Wide-Heliar 15mm f/4.5 III
+40	40	2	Voigtlander Ultron 40mm f/2 SLII Aspherical
+55	55	2	Yashica DSB 55mm f/2
+50	50	1.70000005	Yashica ML 50mm f/1.7
+50	50	2	Yashica ML 50mm f/2
+55	55	4	Yashica ML 55mm F/4 Macro
+0	0	0	YN11mm F/1.8S DA DSM WL
+25	25	1.70000005	Yongnuo 25mm f/1.7 II
+33	33	1.39999998	Yongnuo YN 33mm F/1.4S DA DSM WL Pro
+35	35	2	Yongnuo YN 35mm f/2
+35	35	2	Yongnuo YN 35mm f/2
+50	50	1.79999995	Yongnuo YN 50mm f/1.8
+50	50	1.79999995	Yongnuo YN 50mm f/1.8 II
+21	21	2.79999995	Carl Zeiss Distagon T* 2.8/21 ZF.2
+35	35	2	Carl Zeiss Distagon T* 2/35 ZF.2
+18	18	3.5	Carl Zeiss Distagon T* 3.5/18 ZF.2
+18	18	3.5	Carl Zeiss Distagon T* 3.5/18 ZF.2
+0	0	0	Carl Zeiss Jena 1Q Biotar 1:2 f=58mm T
+58	58	2	Carl Zeiss Jena Biotar 58mm f/2
+20	20	4	Carl Zeiss Jena Flektogon 20mm f/4
+35	35	2.4000001	Carl Zeiss Jena Flektogon 35mm f/2.4
+50	50	1.79999995	Carl Zeiss Jena Pancolar 50mm f/1.8
+135	135	3.5	Carl Zeiss Jena Sonnar 135mm f/3.5
+50	50	2.79999995	Carl Zeiss Jena Tessar 50mm f/2.8
+135	135	4	Carl Zeiss Jena Triotar-v2 135mm f/4
+50	50	1.39999998	Carl Zeiss Planar T* 1.4/50 ZF.2
+50	50	1.39999998	Carl Zeiss Planar T* 1.4/50 ZF.2
+180	180	2.79999995	Carl Zeiss Sonnar T* 180mm f/2.8 MMJ
+18	18	4	Distagon 18mm f/4
+28	28	2.79999995	Distagon 28mm f/2.8 MMJ
+21	21	2.79999995	E 21mm F2.8
+25	25	2	E 25mm f/2
+50	50	2	E 50mm F2
+85	85	1.79999995	E 85mm F1.8
+0	0	0	Lumia 1020
+0	0	0	Lumia 950
+50	50	1.70000005	Planar 50mm f/1.7 AEJ
+85	85	2.79999995	Sonnar 85mm f/2.8 AEJ
+0	0	0	Standard
+32	32	1.79999995	Touit 1.8/32
+12	12	2.79999995	Touit 2.8/12
+50	50	2.79999995	Touit 2.8/50M
+18	18	2.79999995	Zeiss Batis 2.8/18
+25	25	2	ZEISS Batis 2/25
+25	25	2.79999995	Zeiss Distagon T* 25mm f/2.8 ZF.2
+100	100	2	Zeiss Makro-Planar T* 2/100 ZF.2
+50	50	1.39999998	Zeiss Milvus 1.4/50
+85	85	1.39999998	Zeiss Otus 85mm f/1.4
+16	16	2.79999995	Zenitar MC 16mm f/2.8

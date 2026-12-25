@@ -1,0 +1,19 @@
+[package]
+name = "apertrust-lensfun"
+description = "A Rust port of the lensfun 0.3.4 library: its database reader and lookup, in lensfun's order"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# lensfun's own licence, version 3 alone (decision 165), not the workspace's.
+license = "LGPL-3.0-only"
+repository.workspace = true
+# Not yet published; when it is, under a name of its own (docs/ports/lens-lensfun.md).
+publish = false
+
+# quick-xml alone, and no workspace crate, so the crate can be published on its own
+# (decision 165).
+[dependencies]
+quick-xml.workspace = true
+
+[lints]
+workspace = true

@@ -52,10 +52,11 @@ repos:
       # The fixers leave alone what must stay byte for byte: the generated WGSL, as
       # tools/build-kernels.sh writes it; the fonts' licence, shipped unchanged with its
       # CR LF (.gitattributes); the library's fixtures, darktable's sidecars among them;
-      # the Windows edit icons, drawn on one line with no newline at its end; and
-      # darktable's data files, as darktable has them (decision 45).
+      # the Windows edit icons, drawn on one line with no newline at its end;
+      # darktable's data files, as darktable has them (decision 45); and lensfun's
+      # database and licence, as lensfun has them.
       - id: end-of-file-fixer
-        exclude: &verbatim ^(crates/.+/generated/[^/]+\.wgsl|crates/ui/assets/fonts/OFL\.txt|crates/library/tests/fixtures/.+|crates/raw/tests/corpus/exif-tags\.txt|crates/app/assets/icons/svg/apertrust-apxmp-windows(-small)?\.svg|data/wb_presets\.json)$
+        exclude: &verbatim ^(crates/.+/generated/[^/]+\.wgsl|crates/ui/assets/fonts/OFL\.txt|crates/library/tests/fixtures/.+|crates/raw/tests/corpus/exif-tags\.txt|crates/app/assets/icons/svg/apertrust-apxmp-windows(-small)?\.svg|data/wb_presets\.json|data/lensfun/.+|licences/LGPL-3\.0\.txt)$
       - id: fix-byte-order-marker
         exclude: *verbatim
       # LF everywhere, as .gitattributes checks text out.
@@ -114,7 +115,7 @@ repos:
         name: Licence headers
         entry: tools/check-license-headers.sh
         language: system
-        files: \.(rs|wgsl|slang|sh)$
+        files: \.(rs|wgsl|slang|sh|cpp)$
       # The design system's and the app's sources, less the gallery and the viewport
       # spike's section, tools for developers (docs/gui.md, build order step 6).
       - id: ui-strings

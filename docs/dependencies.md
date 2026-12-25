@@ -21,7 +21,7 @@ This document says how a dependency is chosen and tracked, which libraries Apert
 | Area | Dependency | Detail |
 | --- | --- | --- |
 | Raw decoding | rawler (LGPL-2.1, pure Rust), pinned by a corpus test on 40 samples (decision 23) | [Raw decoding: rawler](#raw-decoding-rawler) |
-| Lens correction | lensfun's database and models, ported to Rust and run in a Slang kernel in Phase 3 (decision 5) | [Lens correction](#lens-correction-lensfuns-database-and-models) |
+| Lens correction | lensfun's database, shipped as files beside the program, and its models, ported to Rust over quick-xml and run in a Slang kernel; the database's reader, its read from the package, checked by hash, and its lookup built, the rest planned (decisions 5 and 165) | [Lens correction](#lens-correction-lensfuns-database-and-models) |
 | Colour management | moxcms behind a small interface in `apertrust-color`, to be validated against lcms2 in CI, never shipped | [Colour management](#colour-management-moxcms-validated-against-lcms2) |
 | Metadata | XMP by `apertrust-library`'s `xmp` module on quick-xml; EXIF by rawler (decision 50) | [Metadata](#metadata-xmp-by-apertrusts-own-layer-exif-by-rawler) |
 | Images other than raws | A Rust decoder per format in `apertrust-raw`, by tier; planned (decision 111) | [Images other than raws, planned](#images-other-than-raws-planned) |
@@ -124,13 +124,15 @@ Raw decoding uses rawler, a decoder in Rust from the dnglab project (decision 23
 
 #### Lens correction: lensfun's database and models
 
-Distortion, chromatic aberration and vignetting corrections use lensfun's lens database and correction models. Under decision 5 they are not called through FFI: lensfun's lookup and interpolation are ported to Rust, and its models run in a Slang kernel, in Phase 3.
+Distortion, chromatic aberration and vignetting corrections use lensfun's lens database and correction models. Under decision 5 they are not called through FFI: lensfun 0.3.4's lookup and interpolation are ported to Rust in a crate of their own, `apertrust-lensfun`, with no Apertrust dependency, and its models run in a Slang kernel, in Phase 3 (decision 165; `docs/ports/lens-lensfun.md`). The `lensfun` crate on crates.io ports lensfun's development line, database version 2, not the 0.3.4 darktable links, and is not used.
 
 - **It is what darktable's lens correction module uses,** so corrections match darktable in the golden tests and the same database applies.
-- **The database updates on its own,** so new lenses need no app release. Its licence, CC BY-SA, and the library's, LGPL, are both compatible with GPLv3.
+- **The database ships as files beside the program** (decision 165): darktable 5.8.0's macOS package's version 1 snapshot, 56 XML files, unchanged in `data/lensfun/` and in each package's resources folder, read at run time by `apertrust-op-lens`'s `lensfun::database`, as darktable's packages ship it. The binary holds each file's name and SHA-256, never its contents, and a file missing or changed makes the Lensfun method unavailable. Nothing is downloaded or read from the system, so the same build renders a lens the same way on every computer. New lenses arrive with a release that moves the snapshot forward.
+- **Its reader** is Apertrust's own, `apertrust-lensfun`'s `database` module, over quick-xml: quick-xml's second user after the XMP layer (Metadata, below), so no new dependency.
+- **The licences:** the database is CC BY-SA 3.0, which is not among the licences compatible with GPLv3. It is shipped unmodified as a separate work under its own licence and credited, in files beside the program rather than in the binary, an aggregate beside the GPL code, as darktable's packages and Linux distributions ship it. The library's LGPL-3.0 code is ported into `apertrust-lensfun` under LGPL-3.0-only, lensfun's own, with lensfun's copyright lines and LGPL's header: the one exception to the GPLv3 header rule (decision 165).
 - **Embedded corrections come first.** Correction data some cameras store in their raws is supported alongside lensfun, as in darktable's lens module, including how it chooses between the two sources; the tool lets the user pick the source (`docs/ports/lens.md`).
-- **Where the embedded data comes from:** Sony's raw IFD, Fujifilm's FujiIFD and maker note, OM System's maker note, and a DNG's OpcodeList3. `apertrust-raw` reads them over rawler's public TIFF and maker-note parsers, with darktable's checks, into the image context's `Camera::lens_correction`, as darktable stores them; the operation computes everything from them (decision 25).
-- **Why not lensfun itself:** it needs GLib, and darktable's GPU path asks it for a corrected coordinate for every pixel on the CPU, then uploads the map, about 1.4 GB per render at 60 MP. Porting the lookup keeps the database, and the models on the GPU keep the pipeline GPU-resident and differentiable.
+- **Where the embedded data comes from:** Fujifilm's FujiIFD and maker note, Sony's raw IFD, a DNG's OpcodeList3, Olympus's and OM System's maker note and Panasonic's IFD0, read now. `apertrust-raw` reads them over rawler's public TIFF and maker-note parsers, with darktable's checks, into the image context's `Camera::lens_correction`, as darktable stores them; the operation computes everything from them (decision 25).
+- **Why not lensfun itself:** it needs GLib, and darktable asks it for corrected coordinates on the CPU, on a coarse grid it then uploads for its GPU path (5.8.0). Porting the lookup keeps the database, and the models on the GPU keep the pipeline GPU-resident and differentiable.
 
 #### Colour management: moxcms, validated against lcms2
 
@@ -149,7 +151,7 @@ The pure-Rust moxcms is used behind a small colour-management interface in `aper
 The app reads and writes XMP and tags (decision 50). It needs:
 
 - EXIF reading;
-- maker-note lens identification for lensfun;
+- maker-note lens identification for lensfun, which takes rawler's lens names (decision 165);
 - embedded raw previews;
 - XMP sidecars read and written (its own edits, ratings, labels and keywords, including those in darktable's XMP files);
 - metadata in exported files.
