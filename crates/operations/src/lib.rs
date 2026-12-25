@@ -34,6 +34,7 @@ pub use apertrust_op_flip as flip;
 pub use apertrust_op_grain as grain;
 pub use apertrust_op_hazeremoval as hazeremoval;
 pub use apertrust_op_highlights as highlights;
+pub use apertrust_op_lens as lens;
 pub use apertrust_op_primaries as primaries;
 pub use apertrust_op_rawprepare as rawprepare;
 pub use apertrust_op_rgbcurve as rgbcurve;
@@ -57,6 +58,7 @@ pub const OPERATIONS: &[&dyn Operation] = &[
     &temperature::Temperature,
     &highlights::Highlights,
     &demosaic::Demosaic,
+    &lens::Lens,
     &hazeremoval::HazeRemoval,
     &ashift::Ashift,
     &flip::Flip,
@@ -88,6 +90,7 @@ pub const KERNELS: &[Kernel] = &[
     temperature::KERNEL,
     highlights::KERNEL,
     demosaic::KERNEL,
+    lens::KERNEL,
     hazeremoval::KERNEL,
     ashift::KERNEL,
     flip::KERNEL,

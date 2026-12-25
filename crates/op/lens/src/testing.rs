@@ -1,0 +1,311 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! What the crate's tests share: Fujifilm's and Sony's profiles as `apertrust-raw` reads
+//! them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`) and an X-Trans I to III
+//! layout, the photos they belong to, and parameters over the schema's defaults.
+
+use apertrust_plugin::{
+    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, SonyCorrection,
+    Value,
+};
+
+use crate::{EMBEDDED_METADATA, SCHEMA};
+
+/// `xtransIV.raf`'s developed size, darktable's tests 0145 and 0146.
+pub const X_T3_SIZE: [u32; 2] = [6240, 4160];
+
+/// An X-Trans IV or V profile from its tags' values: the knots in 1420ths, distortion and
+/// chromatic aberration in 65536ths, vignetting in 2048ths, as Exiv2 reads them.
+fn x_trans_iv(
+    distortion: [i32; 9],
+    ca_r: [i32; 9],
+    ca_b: [i32; 9],
+    vignetting: [i32; 9],
+) -> FujifilmCorrection {
+    let knots = [502, 710, 870, 1004, 1123, 1230, 1328, 1420, 1506];
+    let mut fuji = FujifilmCorrection {
+        nc: 9,
+        cropf: 1.0,
+        ..FujifilmCorrection::default()
+    };
+    for i in 0..9 {
+        fuji.knots[i] = knots[i] as f32 / 1420.0;
+        fuji.distortion[i] = distortion[i] as f32 / 65536.0;
+        fuji.ca_r[i] = ca_r[i] as f32 / 65536.0;
+        fuji.ca_b[i] = ca_b[i] as f32 / 65536.0;
+        fuji.vignetting[i] = vignetting[i] as f32 / 2048.0;
+    }
+    fuji
+}
+
+/// The X-T3 with a Sigma 18-50mm F2.8 DC DN, `xtransIV.raf`: barrel distortion, its
+/// vignetting down to 40% past the corner.
+pub fn x_t3() -> FujifilmCorrection {
+    x_trans_iv(
+        [
+            -90947, -181789, -267578, -345684, -414736, -469789, -506315, -518421, -530526,
+        ],
+        [2, 2, 2, 2, 2, 0, 0, -6, -6],
+        [4, 4, 6, 8, 8, 12, 18, 24, 24],
+        [
+            200014, 195174, 189615, 183157, 176751, 167906, 151037, 106023, 81680,
+        ],
+    )
+}
+
+/// The X-H2S's: pincushion distortion, its last two knots equal.
+pub fn x_h2s() -> FujifilmCorrection {
+    x_trans_iv(
+        [
+            42210, 72315, 99789, 127263, 154842, 182947, 211789, 241894, 241894,
+        ],
+        [48, 42, 38, 32, 26, 22, 16, 10, 10],
+        [-30, -24, -16, -10, -4, 2, 10, 14, 14],
+        [
+            198406, 193642, 184771, 175127, 167103, 159055, 151802, 144581, 144581,
+        ],
+    )
+}
+
+/// The X-T5's: the strongest barrel distortion of the corpus.
+pub fn x_t5() -> FujifilmCorrection {
+    x_trans_iv(
+        [
+            -50631, -109473, -169052, -229157, -293789, -363578, -439684, -524842, -610000,
+        ],
+        [52, 46, 42, 40, 38, 40, 44, 54, 54],
+        [20, 36, 46, 56, 60, 58, 46, 38, 38],
+        [
+            194360, 185588, 178329, 172676, 167103, 163075, 158275, 153412, 153412,
+        ],
+    )
+}
+
+/// The X100VI's: a fixed lens with no distortion, only chromatic aberration and
+/// vignetting.
+pub fn x100vi() -> FujifilmCorrection {
+    x_trans_iv(
+        [0; 9],
+        [47, 41, 37, 31, 26, 22, 18, 12, -27],
+        [-27, -24, -14, -6, 2, 10, 16, 24, 0],
+        [
+            195995, 188001, 179167, 170292, 160639, 152631, 143788, 137338, 137338,
+        ],
+    )
+}
+
+/// An X-Trans I to III layout as darktable reads it, which no corpus raw has: 11 knots
+/// from 0 to 1.1, the first carrying no chromatic aberration, in a 1.25× crop mode.
+pub fn x_trans_i() -> FujifilmCorrection {
+    let mut fuji = FujifilmCorrection {
+        nc: 11,
+        cropf: 1.25,
+        ..FujifilmCorrection::default()
+    };
+    for i in 0..11 {
+        let t = i as f32 / 10.0;
+        fuji.knots[i] = 0.88 * t;
+        fuji.distortion[i] = -2.5 * t * t;
+        if i > 0 {
+            fuji.ca_r[i] = 1e-4 * t;
+            fuji.ca_b[i] = -2e-4 * t;
+        }
+        fuji.vignetting[i] = 100.0 - 35.0 * t * t;
+    }
+    fuji
+}
+
+/// Every Fujifilm profile the tests sweep, with a name for their messages.
+pub fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
+    [
+        ("X-T3", x_t3()),
+        ("X-H2S", x_h2s()),
+        ("X-T5", x_t5()),
+        ("X100VI", x100vi()),
+        ("X-Trans I to III", x_trans_i()),
+    ]
+}
+
+/// A Sony profile from its tags' values after their counts, `nc` of each.
+fn sony(distortion: &[i16], ca_r: &[i16], ca_b: &[i16], vignetting: &[i16]) -> SonyCorrection {
+    let mut sony = SonyCorrection {
+        nc: distortion.len() as u32,
+        ..SonyCorrection::default()
+    };
+    let nc = distortion.len();
+    sony.distortion[..nc].copy_from_slice(distortion);
+    sony.ca_r[..nc].copy_from_slice(ca_r);
+    sony.ca_b[..nc].copy_from_slice(ca_b);
+    sony.vignetting[..nc].copy_from_slice(vignetting);
+    sony
+}
+
+/// The ILCE-7RM5 with an FE 50mm F1.2 GM, the corpus's lossless large ARW: 16 knots, the
+/// strongest vignetting of the corpus, its brightness 0.49 at the last knot.
+pub fn ilce_7rm5() -> SonyCorrection {
+    sony(
+        &[
+            3, 0, -5, -12, -22, -32, -46, -58, -70, -77, -79, -70, -48, -4, 61, 168,
+        ],
+        &[
+            0, 0, 0, 128, 128, 128, 128, 256, 256, 256, 256, 256, 256, 256, 256, 256,
+        ],
+        &[
+            -256, -128, -128, 0, 0, 0, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+        ],
+        &[
+            0, 576, 1280, 2048, 2912, 3808, 4768, 5792, 6816, 7840, 8832, 9824, 10752, 11648,
+            12480, 13312,
+        ],
+    )
+}
+
+/// The ILCE-6400 with an E PZ 18-105mm F4 G OSS: 11 knots, pincushion distortion of 13%
+/// at the last knot.
+pub fn ilce_6400() -> SonyCorrection {
+    sony(
+        &[29, 29, 58, 144, 259, 417, 633, 891, 1222, 1639, 2156],
+        &[
+            -1280, -1408, -1536, -1536, -1664, -1536, -1536, -1536, -1664, -1664, -1664,
+        ],
+        &[
+            0, -128, -256, -384, -512, -640, -640, -768, -896, -1024, -1152,
+        ],
+        &[0, 320, 768, 1376, 2080, 2816, 3744, 4992, 6528, 8384, 10592],
+    )
+}
+
+/// The ILCE-1 with an FE 135mm F1.8 GM: 16 knots, little distortion.
+pub fn ilce_1() -> SonyCorrection {
+    sony(
+        &[1, 1, 3, 5, 10, 15, 22, 31, 40, 49, 61, 73, 85, 98, 111, 124],
+        &[
+            0, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -256, -256, -256, -256,
+            -384,
+        ],
+        &[
+            -512, -512, -512, -512, -512, -512, -512, -512, -512, -384, -384, -384, -256, -256,
+            -256, -128,
+        ],
+        &[
+            0, 8, 48, 112, 200, 320, 456, 616, 792, 992, 1208, 1448, 1696, 1960, 2240, 2512,
+        ],
+    )
+}
+
+/// Every Sony profile the tests sweep, with a name for their messages.
+pub fn sony_profiles() -> [(&'static str, SonyCorrection); 3] {
+    [
+        ("ILCE-7RM5", ilce_7rm5()),
+        ("ILCE-6400", ilce_6400()),
+        ("ILCE-1", ilce_1()),
+    ]
+}
+
+/// Every profile of both makers, as the image context carries them.
+pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
+    let fujifilm = profiles()
+        .into_iter()
+        .map(|(name, fuji)| (name, LensCorrection::Fujifilm(fuji)));
+    let sony = sony_profiles()
+        .into_iter()
+        .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
+    fujifilm.chain(sony).collect()
+}
+
+/// A raw of `size` carrying `corrections`, with a colour filter array unless
+/// `monochrome`.
+pub fn photo(
+    size: [u32; 2],
+    corrections: Option<LensCorrection>,
+    monochrome: bool,
+) -> ImageContext {
+    ImageContext {
+        camera: Some(Camera {
+            make: "Fujifilm".to_owned(),
+            model: String::new(),
+            alias: String::new(),
+            width: size[0],
+            height: size[1],
+            cfa: (!monochrome).then(|| Pattern {
+                width: 6,
+                height: 6,
+                values: vec![1; 36],
+            }),
+            black: Pattern {
+                width: 1,
+                height: 1,
+                values: vec![0.0],
+            },
+            white: 1.0,
+            white_balance: None,
+            xyz_to_camera: None,
+            embedded_matrix: false,
+            crop: [0, 0, size[0], size[1]],
+            declared: [0, 0, size[0], size[1]],
+            exposure_bias: 0.0,
+            iso: 0.0,
+            linear_response_limit: 1.0,
+            user_crop: None,
+            lens_correction: corrections,
+            highlight_preservation: 0.0,
+            orientation: 0,
+            focal_length: 0.0,
+            crop_factor: 0.0,
+            white_balance_presets: [].into(),
+        }),
+        ..ImageContext::full(size[0], size[1])
+    }
+}
+
+/// A colour raw of `size` with Fujifilm's `fuji`.
+pub fn fujifilm_photo(size: [u32; 2], fuji: &FujifilmCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Fujifilm(fuji.clone()))
+}
+
+/// A colour raw of `size` with Sony's `sony`.
+pub fn sony_photo(size: [u32; 2], sony: &SonyCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Sony(sony.clone()))
+}
+
+/// A colour raw of `size` carrying `corrections`.
+pub fn corrected_photo(size: [u32; 2], corrections: &LensCorrection) -> ImageContext {
+    photo(size, Some(corrections.clone()), false)
+}
+
+/// The embedded-metadata method over the schema's defaults, then `extra`.
+pub fn params(extra: &[(&str, Value)]) -> ParamValues {
+    let mut values = SCHEMA.defaults();
+    values.set("method", Value::Choice(EMBEDDED_METADATA));
+    for &(name, value) in extra {
+        values.set(name, value);
+    }
+    SCHEMA.resolve(&values).unwrap()
+}
+
+/// The fine-tunes `[distortion, vignetting, TCA red, TCA blue]` and image scale over
+/// [`params`].
+pub fn fine_tuned(fine: [f32; 4], scale_md: f32, flags: u32) -> ParamValues {
+    params(&[
+        ("cor_dist_ft", Value::Float(fine[0])),
+        ("cor_vig_ft", Value::Float(fine[1])),
+        ("cor_ca_r_ft", Value::Float(fine[2])),
+        ("cor_ca_b_ft", Value::Float(fine[3])),
+        ("scale_md", Value::Float(scale_md)),
+        ("modify_flags", Value::Choice(flags)),
+    ])
+}

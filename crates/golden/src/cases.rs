@@ -39,7 +39,8 @@ pub struct Case {
     pub name: &'static str,
     /// The module under test, as darktable names its operation.
     pub operation: &'static str,
-    /// Raw file name in the darktable integration-test images.
+    /// The raw: a file name in the darktable integration-test images, or, to compare a
+    /// camera they lack, its path in the raw.pixls.us corpus, `Make/Model/file`.
     pub image: &'static str,
     /// The darktable sidecar with the module's history entry.
     pub xmp: &'static str,
@@ -54,9 +55,10 @@ pub struct Case {
     /// context's.
     pub conf: &'static [&'static str],
     pub tolerance: Tolerance,
-    /// The darktable-cli its references render with: the reference release's, or for an
+    /// The darktable-cli its references render with: the reference release's; for an
     /// operation ported from a commit of darktable's master, that commit's nightly build
-    /// (decision 27), checked against its version and hashed into the case's cache key.
+    /// (decision 27); for Lens correction, the next release's package (decision 166).
+    /// Each is checked against its version, which is hashed into the case's cache key.
     pub reference: Reference,
 }
 
@@ -1555,7 +1557,101 @@ pub const CASES: &[Case] = &[
         "colorin-blue-mapping",
         include_str!("../cases/colorin-blue-mapping.xmp"),
     ),
+    // Lens correction's embedded-metadata method on Fujifilm's corrections: darktable's
+    // tests 0145 and 0146 on `xtransIV.raf`, an X-T3 with a Sigma 18-50mm F2.8 DC DN,
+    // rendered by darktable 5.8.0, which the port follows (decision 166). Lens correction
+    // runs in camera RGB, before colorin, and its per-channel warps do not commute with
+    // colorin's matrix, so each sidecar's colorin is edited to the linear Rec2020 input
+    // profile, an identity, as the tone equalizer's are: both renders, and the operation's
+    // input, are then camera RGB. Every later operation must commute with it: exposure's
+    // black offset (-0.000244) does not commute with the vignetting's gain, and filmic rgb
+    // is a tone mapper, so both are off. The X-T3's orientation is normal, so the flip after
+    // it moves nothing (docs/ports/lens.md, Test plan).
+    lens(
+        // Test 0145-lens-metadata-xtransIV-modversion-6: params version 6, embedded
+        // metadata, every correction, both fine-tunes 1, not modified. darktable migrates it
+        // to version 1 of the embedded algorithm with `has_been_set` false, and so renders
+        // the photo's defaults with the method kept: version 2, every correction, every
+        // fine-tune 1, the image scale 1.
+        "lens-fuji",
+        "xtransIV.raf",
+        include_str!("../cases/lens-fuji.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    lens(
+        // Test 0146-lens-metadata-xtransIV-modversion-7: params version 7, its scale
+        // fine-tune 0.97232, which darktable's migration leaves unset, so it renders as
+        // test 0145. Colour calibration mixes the channels after colorin, so it is off too.
+        "lens-fuji-v7",
+        "xtransIV.raf",
+        include_str!("../cases/lens-fuji-v7.xmp"),
+        &["filmicrgb", "exposure", "channelmixerrgb"],
+    ),
+    lens(
+        // Test 0145, edited: its lens entry written as params version 10, set, with every
+        // correction, the distortion fine-tune 1.5, vignetting 0.5, TCA red 2 (the top of
+        // its range), TCA blue 0.5, and the image scale 1.05.
+        "lens-fuji-finetune",
+        "xtransIV.raf",
+        include_str!("../cases/lens-fuji-finetune.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    lens(
+        // Test 0145, edited: its lens entry written as params version 10, set, with only
+        // TCA and every fine-tune 1, where Fujifilm's knots still move with the distortion,
+        // which is off.
+        "lens-fuji-tca",
+        "xtransIV.raf",
+        include_str!("../cases/lens-fuji-tca.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    // Lens correction on Sony's corrections, which darktable's test images do not carry
+    // (`hlrecovery.arw`'s fail darktable's own check), so on raw.pixls.us corpus raws
+    // (decision 25). Their sidecars are test 0145's history without its rawprepare and
+    // demosaic entries, the X-T3's crop and levels and its X-Trans method, so darktable
+    // takes its defaults for the raw; colorin keeps the linear Rec2020 input profile, and
+    // the same operations are off. Both raws' orientation is normal.
+    lens(
+        // The ILCE-7RM5's lossless large ARW with an FE 50mm F1.2 GM: 16 knots, the
+        // corpus's strongest vignetting. Test 0145's lens entry, not set, so darktable's
+        // defaults for the photo: every correction, every fine-tune 1, the image scale 1.
+        "lens-sony",
+        "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW",
+        include_str!("../cases/lens-sony.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    lens(
+        // The ILCE-6400 with an E PZ 18-105mm F4 G OSS: 11 knots, pincushion distortion of
+        // 13% at the last. `lens-fuji-finetune`'s lens entry, set: distortion 1.5,
+        // vignetting 0.5, TCA red 2, TCA blue 0.5, the image scale 1.05. Its ARW is lossy,
+        // which the case's input, darktable's render, does not see: only its tags are read.
+        "lens-sony-11",
+        "Sony/ILCE-6400/DSC00087.ARW",
+        include_str!("../cases/lens-sony-11.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
 ];
+
+/// A Lens correction case on `image`, with the later operations `disable` names off,
+/// rendered by darktable's next release (decision 166), at [`LENS`].
+const fn lens(
+    name: &'static str,
+    image: &'static str,
+    xmp: &'static str,
+    disable: &'static [&'static str],
+) -> Case {
+    Case {
+        name,
+        operation: "lens",
+        image,
+        xmp,
+        disable,
+        unmask_like: None,
+        conf: &[],
+        tolerance: LENS,
+        reference: Reference::Next,
+    }
+}
 
 /// A colorin case on darktable's 40D chart, its option set in `xmp`, at darktable's
 /// tolerance.
@@ -1604,6 +1700,20 @@ const fn ashift(
 pub const ASHIFT: Tolerance = Tolerance {
     over_max: 3,
     ..Tolerance::DARKTABLE
+};
+
+/// Lens correction's tolerance: its maths is darktable 5.8.0's in f32, so the warp differs
+/// only in the last bits of each channel's position, from the GPU's and darktable's
+/// release build's fusing and fast maths, which move a sample by up to 2.2e-5 where the
+/// image's edges are sharp. On the cases' input, darktable's input to the module
+/// (decision 168), that is a mean ΔE2000 below 1e-4 on the M4 and a max of 0.0145 for
+/// Fujifilm's cases, about a third of the max allowed, for GPUs that fuse differently;
+/// `lens-sony`'s far corner reaches 0.0452, the same last bits at a larger radius. The
+/// mean allowed is a fiftieth of the max (docs/ports/lens.md, Golden results).
+pub const LENS: Tolerance = Tolerance {
+    mean: 0.001,
+    max: 0.05,
+    over_max: 0,
 };
 
 /// The tone equalizer's tolerance, for smoothing up to 1.5: its maths is darktable's but
