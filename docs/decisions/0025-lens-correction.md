@@ -20,7 +20,7 @@ darktable corrects lenses from two sources: the corrections many raws embed (Son
 - **The tool is switched** ([0032](0032-tools-off-until-first-touched.md)): off on a new photo, as darktable's lens correction is, and on with darktable's `reload_defaults` values, every correction, at its first change.
 - **Golden cases** take raws from darktable's tests and from the raw.pixls.us corpus, so all five types are compared with darktable, rendered by 5.8.0's darktable-cli (0166): Fujifilm's, Sony's, a DNG's, Olympus's and Panasonic's cases built, their input what darktable's module reads (0168).
 
-**lensfun's database** (planned): its lookup and interpolation ported to Rust, its database shipped as files beside the program and read directly, its models in a Slang kernel, the lens named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-beside-the-program-and-the-lens-from-rawlers-exif.md)).
+**lensfun's database** (its reader and its files beside the program built, the rest planned): its lookup and interpolation ported to Rust, its database shipped as files beside the program and read directly, its models in a Slang kernel, the lens named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-beside-the-program-and-the-lens-from-rawlers-exif.md)).
 
 ## Options considered
 

@@ -54,7 +54,7 @@ impl Database {
     /// refused file's entries before the error and goes on with the next file; this reader
     /// refuses the whole database instead. A file cut off inside an element is not refused,
     /// as lensfun, which never ends its parse, does not refuse it: its entries before the
-    /// cut are read. The hashes Apertrust holds (planned) are what refuse such a copy.
+    /// cut are read. The hashes Apertrust holds are what refuse such a copy.
     pub fn from_files<'a>(
         files: impl IntoIterator<Item = (&'a str, &'a [u8])>,
     ) -> Result<Database, Error> {
