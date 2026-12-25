@@ -645,12 +645,17 @@ dependencies = [
 name = "apertrust-op-lens"
 version = "0.0.0"
 dependencies = [
+ "apertrust-base",
  "apertrust-color",
  "apertrust-engine",
+ "apertrust-lensfun",
  "apertrust-op-flip",
  "apertrust-op-lens",
  "apertrust-plugin",
  "pollster",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

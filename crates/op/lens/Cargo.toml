@@ -9,8 +9,19 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The package's resources folder, which holds lensfun's database (decision 165).
+apertrust-base = { workspace = true, features = ["folders"] }
 apertrust-color.workspace = true
+# lensfun's library, ported: the Lensfun method's database reader.
+apertrust-lensfun.workspace = true
 apertrust-plugin.workspace = true
+# Each file of lensfun's database checked against the SHA-256 the build wrote.
+sha2.workspace = true
+thiserror.workspace = true
+
+# The table of lensfun's database's files and their SHA-256s (`build.rs`).
+[build-dependencies]
+sha2.workspace = true
 
 [features]
 # The Fujifilm profiles and photos the crate's tests share (`testing`), for its GPU tests
@@ -24,6 +35,8 @@ apertrust-engine = { workspace = true, features = ["testing"] }
 apertrust-op-flip.workspace = true
 apertrust-op-lens = { workspace = true, features = ["testing"] }
 pollster.workspace = true
+# The database's tests read copies of its files in folders of their own.
+tempfile.workspace = true
 
 [lints]
 workspace = true
