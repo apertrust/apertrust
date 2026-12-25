@@ -22,9 +22,9 @@
 //! the ranges' ends; a tiled render equals the untiled one bit for bit, and a tile's
 //! pixels read nothing outside its region; its derivatives are finite differences of the
 //! two-pass render; the engine runs both passes and the derivatives as these tests do;
-//! and at the identity it leaves the plan. Over the corpus's Fujifilm, Sony, DNG and
-//! Olympus profiles, odd sizes, scales and tile grids off the workgroup's. CI runs them on
-//! software GPUs.
+//! and at the identity it leaves the plan. Over the corpus's Fujifilm, Sony, DNG, Olympus
+//! and Panasonic profiles, odd sizes, scales and tile grids off the workgroup's. CI runs
+//! them on software GPUs.
 
 use std::sync::OnceLock;
 
@@ -33,8 +33,9 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipeline};
 use apertrust_op_flip::Flip;
 use apertrust_op_lens::testing::{
-    MANUAL_VIGNETTE, corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo,
-    ilce_6400, leica_q2, om_1_mark_ii, only_vignette, pixel_4a, vignetted, x_t3, x_t5,
+    MANUAL_VIGNETTE, corrected_photo, dc_gh6, dc_s5m2, dng_vignette, every_profile, fine_tuned,
+    fujifilm_photo, ilce_6400, leica_q2, om_1_mark_ii, only_vignette, pixel_4a, vignetted, x_t3,
+    x_t5,
 };
 use apertrust_op_lens::{
     self as lens, ALL, DISTORTION, Lens, MODIFY_FLAG_BITS, TCA, Uniforms, VIGNETTING,
@@ -47,8 +48,8 @@ use apertrust_plugin::{
 
 /// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
 /// distortion, the ILCE-6400's, the strongest pincushion, in 11 knots, the Leica Q2's
-/// three planes, a DNG's FixVignetteRadial, and the OM-1 Mark II's polynomials.
-fn slow_profiles() -> [(&'static str, LensCorrection); 6] {
+/// three planes, a DNG's FixVignetteRadial, the OM-1 Mark II's polynomials and the GH6's.
+fn slow_profiles() -> [(&'static str, LensCorrection); 8] {
     [
         ("X-T3", LensCorrection::Fujifilm(x_t3())),
         ("X-T5", LensCorrection::Fujifilm(x_t5())),
@@ -56,6 +57,8 @@ fn slow_profiles() -> [(&'static str, LensCorrection); 6] {
         ("Leica Q2", LensCorrection::Dng(leica_q2())),
         ("a DNG's vignette", LensCorrection::Dng(dng_vignette())),
         ("OM-1 Mark II", LensCorrection::Olympus(om_1_mark_ii())),
+        ("DC-GH6", LensCorrection::Panasonic(dc_gh6())),
+        ("DC-S5M2", LensCorrection::Panasonic(dc_s5m2())),
     ]
 }
 
@@ -297,8 +300,8 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
     let vignetting = modify_flags_of(VIGNETTING);
     let warp = modify_flags_of(DISTORTION | TCA);
     // Fujifilm's passes: its vignetting table holds 0 past its knots, so the vignetting
-    // runs, dividing by 1 where the image lies. Sony's, a DNG's and Olympus's tables are
-    // all 1, so none runs.
+    // runs, dividing by 1 where the image lies. Sony's, a DNG's, Olympus's and Panasonic's
+    // tables are all 1, so none runs.
     for (name, fine, flags, passes) in [
         (
             "every correction at 0",
@@ -316,9 +319,10 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
     ] {
         for (profile, corrections) in every_profile() {
             let passes: &[&str] = match corrections {
-                LensCorrection::Sony(_) | LensCorrection::Dng(_) | LensCorrection::Olympus(_) => {
-                    &[]
-                }
+                LensCorrection::Sony(_)
+                | LensCorrection::Dng(_)
+                | LensCorrection::Olympus(_)
+                | LensCorrection::Panasonic(_) => &[],
                 _ => passes,
             };
             for size in SIZES {
@@ -351,7 +355,7 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
 /// The `vignette` pass alone, with the positions kept: each pixel divided by the
 /// vignetting's brightness at it, all four channels, at every scale and from a buffer
 /// off the stage's corner. A DNG without FixVignetteRadial, the Leica Q2, and an Olympus
-/// raw, which records no vignetting, run no pass and copy.
+/// or Panasonic raw, which records no vignetting, run no pass and copy.
 #[test]
 fn the_vignetting_divides_each_pixel_by_its_brightness() {
     let size = SIZES[1];

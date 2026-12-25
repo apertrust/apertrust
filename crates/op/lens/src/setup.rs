@@ -20,12 +20,12 @@
 //! splines from the raw's corrections and the fine-tunes, the automatic scale, and their
 //! tangents by the four fine-tunes; the manual vignette correction and its spline
 //! (`_init_vignette_spline`), for every method; and the kernel's uniforms and table
-//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). A DNG's, Sony's, Fujifilm's
-//! and Olympus's corrections are ported so far, and the only manual vignette method.
+//! (`docs/ports/lens.md`, Setup on the CPU and Gradients): a DNG's, Sony's, Fujifilm's,
+//! Olympus's and Panasonic's corrections, and the only manual vignette method.
 
 use apertrust_plugin::{
     DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, NotPorted, OlympusCorrection,
-    ParamValues, SonyCorrection,
+    PanasonicCorrection, ParamValues, SonyCorrection,
 };
 
 use crate::spline::{Scalar, interpolate};
@@ -47,7 +47,7 @@ pub const VIGNETTE_ENTRIES: usize = 512;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Splines<S = f32> {
     /// The knots the kernel reads, darktable's `nc`: Sony's own, at most 16, and 16 for
-    /// Fujifilm, a DNG and Olympus.
+    /// Fujifilm, a DNG, Olympus and Panasonic.
     pub nc: usize,
     pub knots_dist: [S; KNOTS],
     /// Red, green and blue.
@@ -314,8 +314,8 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// `image`, and the manual vignette correction every method applies. The only manual
 /// vignette method corrects nothing but by that gain: no knots, no flags. `NotPorted` for
 /// the Lensfun method and embedded metadata on a photo without corrections (which
-/// darktable gives Lensfun's method while the module has not been set, and copies after),
-/// and Panasonic's corrections, until their build task. Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
+/// darktable gives Lensfun's method while the module has not been set, and copies after).
+/// Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
 /// Deliberate differences, 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
     let vignette = manual_vignette(params);
@@ -354,9 +354,7 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         Some(LensCorrection::Fujifilm(fuji)) => fujifilm(fine, bits, fuji),
         Some(LensCorrection::Dng(correction)) => dng(fine, bits, correction),
         Some(LensCorrection::Olympus(correction)) => olympus(fine, bits, correction),
-        Some(LensCorrection::Panasonic(_)) => {
-            return Err(not_ported("Panasonic's embedded corrections"));
-        }
+        Some(LensCorrection::Panasonic(correction)) => panasonic(fine, bits, correction),
     };
     autoscale(&mut splines, [image.width, image.height]);
     let scale_md = params.float("scale_md");
@@ -577,6 +575,45 @@ fn olympus(fine: [Dual; SLOTS], bits: u32, olympus: &OlympusCorrection) -> Splin
                 splines.cor_rgb[0][i] + ft_r * rd * (car0 + rd2 * (car2 + rd2 * car4)) / of(r);
             splines.cor_rgb[2][i] =
                 splines.cor_rgb[2][i] + ft_b * rd * (cab0 + rd2 * (cab2 + rd2 * cab4)) / of(r);
+        }
+        splines.vig[i] = of(1.0);
+    }
+    splines
+}
+
+/// `_init_coeffs_md_v2`'s Panasonic branch (`lens.cc:2735-2781`) with the fine-tunes `[ft_d,
+/// ft_v, ft_r, ft_b]` and the parameters' flag bits: 16 knots at `r = i / 15` for both
+/// splines; with distortion on, the input radius `rd` of the output radius `r` by two
+/// fixed-point steps of `rd = r / f(rd)` from `rd = r`, `f = 1 + scale (a rd² + b rd⁴ + c
+/// rd⁶)` (`r` itself where `f` is not above 1e-6), and `ft_d · (rd / r − 1) + 1` for every
+/// channel, 1 at the centre; else 1. No chromatic aberration or vignetting: the TCA and
+/// vignetting fine-tunes are not read.
+fn panasonic(fine: [Dual; SLOTS], bits: u32, panasonic: &PanasonicCorrection) -> Splines<Dual> {
+    let [ft_d, ..] = fine;
+    let of = Dual::of;
+    let PanasonicCorrection { a, b, c, scale } = *panasonic;
+    let mut splines = Splines::zero();
+    splines.nc = KNOTS;
+    for i in 0..KNOTS {
+        let r = i as f32 / (KNOTS - 1) as f32;
+        splines.knots_dist[i] = of(r);
+        splines.knots_vig[i] = of(r);
+        let distortion = if bits & DISTORTION != 0 {
+            let mut rd = r;
+            for _ in 0..2 {
+                let rd2 = rd * rd;
+                let rd4 = rd2 * rd2;
+                let rd6 = rd4 * rd2;
+                let f = 1.0 + scale * (a * rd2 + b * rd4 + c * rd6);
+                rd = if f > 1e-6 { r / f } else { r };
+            }
+            let dr = if r > 0.0 { rd / r } else { 1.0 };
+            ft_d * of(dr - 1.0) + of(1.0)
+        } else {
+            of(1.0)
+        };
+        for row in &mut splines.cor_rgb {
+            row[i] = distortion;
         }
         splines.vig[i] = of(1.0);
     }

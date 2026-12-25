@@ -20,8 +20,8 @@ use apertrust_plugin::Value;
 use super::*;
 use crate::testing::{
     X_T3_SIZE, dng_photo, dng_profiles, dng_vignette, every_profile, fine_tuned, fujifilm_photo,
-    leica_q2, olympus_photo, olympus_profiles, om_1_mark_ii, photo, pixel_4a, profiles, sony_photo,
-    sony_profiles, x_t3,
+    leica_q2, olympus_photo, olympus_profiles, om_1_mark_ii, panasonic_photo, panasonic_profiles,
+    photo, pixel_4a, profiles, sony_photo, sony_profiles, x_t3,
 };
 use crate::{ALL, MODIFY_FLAGS, modify_flags_of};
 
@@ -308,6 +308,58 @@ fn dt_init_coeffs_md_v2_olympus(
             if r > 0.0 {
                 cor_rgb[0][i] += ft_r * rd * (car0 + rd2 * (car2 + rd2 * car4)) / r;
                 cor_rgb[2][i] += ft_b * rd * (cab0 + rd2 * (cab2 + rd2 * cab4)) / r;
+            }
+        }
+        vig[i] = 1.0;
+    }
+    let scale = dt_scale(&mut knots_dist, &mut cor_rgb, nc, size);
+    Restated {
+        knots_dist,
+        knots_vig,
+        cor_rgb,
+        vig,
+        scale,
+    }
+}
+
+/// What `_init_coeffs_md_v2` fills for Panasonic, restated line by line from
+/// `lens.cc:2735-2781` and `2783-2821` in f32 over zeroed tables.
+fn dt_init_coeffs_md_v2_panasonic(
+    panasonic: &PanasonicCorrection,
+    [ft_d, _, _, _]: [f32; 4],
+    flags: u32,
+    size: [u32; 2],
+) -> Restated {
+    let a = panasonic.a;
+    let b = panasonic.b;
+    let c = panasonic.c;
+    let sc = panasonic.scale;
+    let mut knots_dist = [0.0f32; 16];
+    let mut knots_vig = [0.0f32; 16];
+    let mut cor_rgb = [[0.0f32; 16]; 3];
+    let mut vig = [0.0f32; 16];
+    let nc = 16;
+    for i in 0..nc {
+        let r = i as f32 / (nc - 1) as f32;
+        knots_dist[i] = r;
+        knots_vig[i] = r;
+        if flags & DISTORTION != 0 {
+            let mut rd = r;
+            for _k in 0..2 {
+                let rd2 = rd * rd;
+                let rd4 = rd2 * rd2;
+                let rd6 = rd4 * rd2;
+                let f = 1.0f32 + sc * (a * rd2 + b * rd4 + c * rd6);
+                rd = if f > 1e-6f32 { r / f } else { r };
+            }
+            let dr = if r > 0.0f32 { rd / r } else { 1.0f32 };
+            let fine = ft_d * (dr - 1.0f32) + 1.0f32;
+            for row in &mut cor_rgb {
+                row[i] = fine;
+            }
+        } else {
+            for row in &mut cor_rgb {
+                row[i] = 1.0;
             }
         }
         vig[i] = 1.0;
@@ -634,6 +686,98 @@ fn olympus_tables_are_the_specs() {
     assert_eq!(s.cor_rgb[1][0] * dt.scale, e_m1.dist[3]);
 }
 
+#[test]
+fn panasonic_tables_are_darktables_to_the_bit() {
+    for (name, panasonic) in panasonic_profiles() {
+        for size in SIZES {
+            let image = panasonic_photo(size, &panasonic);
+            for fine in FINE {
+                for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+                    let params = fine_tuned(fine, 1.0, flags as u32);
+                    let committed = commit(&params, &image).unwrap();
+                    let dt = dt_init_coeffs_md_v2_panasonic(&panasonic, fine, *bits, size);
+                    let case = format!("{name}, {size:?}, {fine:?}, {}", MODIFY_FLAGS[flags]);
+                    let s = &committed.splines;
+                    assert_eq!(s.nc, 16, "{case}");
+                    assert_eq!(s.knots_dist, dt.knots_dist, "{case}");
+                    assert_eq!(s.cor_rgb, dt.cor_rgb, "{case}");
+                    assert_eq!(s.knots_vig, dt.knots_vig, "{case}");
+                    assert_eq!(s.vig, dt.vig, "{case}");
+                    assert_eq!(committed.flags, *bits, "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// Panasonic's tables at darktable's defaults, worked by hand: the GH6's input radius at
+/// the corner solves `Rd · f(Rd) = 1` to within the two fixed-point steps' error, `f(Rd) =
+/// 1 + scale (a Rd² + b Rd⁴ + c Rd⁶)`; barrel distortion, so the automatic scale is the
+/// table's value at the shorter edge's midpoint, and the S5M2's pincushion its value at
+/// the corner; the three channels' tables equal, no vignetting, and the vignetting's and
+/// TCA's fine-tunes, whose slots are 0, changing nothing.
+#[test]
+fn panasonic_tables_are_the_specs() {
+    let gh6 = crate::testing::dc_gh6();
+    let image = panasonic_photo(X_T3_SIZE, &gh6);
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let dt = dt_init_coeffs_md_v2_panasonic(&gh6, [1.0; 4], 7, X_T3_SIZE);
+    let s = &committed.splines;
+    let f = |rd: f32| {
+        let rd2 = rd * rd;
+        1.0 + gh6.scale * (gh6.a * rd2 + gh6.b * rd2 * rd2 + gh6.c * rd2 * rd2 * rd2)
+    };
+    assert!((f(1.0) - 1.0153).abs() < 1e-4, "{}", f(1.0));
+    let corner = s.cor_rgb[1][15] * dt.scale;
+    assert!((corner * f(corner) - 1.0).abs() < 1e-5, "{corner}");
+    assert!(corner < 1.0 / f(1.0) + 1e-3 && corner > 1.0 / f(1.0) - 1e-3);
+    let at_edge = {
+        let srr = 4160.0f32 / 6240.0f32.hypot(4160.0);
+        dt_spline(
+            &dt.knots_dist.map(|k| k / dt.scale),
+            &s.cor_rgb[1].map(|v| v * dt.scale),
+            16,
+            srr,
+        )
+    };
+    assert!(
+        (dt.scale - at_edge).abs() < 1e-6,
+        "{} against {at_edge}",
+        dt.scale
+    );
+    assert_eq!(s.cor_rgb[0], s.cor_rgb[1]);
+    assert_eq!(s.cor_rgb[2], s.cor_rgb[1]);
+    assert!(s.vig.iter().all(|&value| value == 1.0));
+    assert_eq!(committed.corrections_done(), DISTORTION);
+    for fine in [[1.0, 0.0, 0.0, 0.0], [1.0, 2.0, 0.5, 2.0]] {
+        let other = commit(&fine_tuned(fine, 1.0, ALL), &image).unwrap();
+        assert_eq!(other.splines, committed.splines, "{fine:?}");
+    }
+    for slot in 1..SLOTS {
+        assert_eq!(
+            committed.tangents[slot],
+            Splines {
+                nc: 16,
+                ..Splines::zero()
+            },
+            "{slot}"
+        );
+    }
+
+    // The S5M2's pincushion: the table rises to the corner, where the automatic scale is
+    // its value.
+    let s5m2 = crate::testing::dc_s5m2();
+    let dt = dt_init_coeffs_md_v2_panasonic(&s5m2, [1.0; 4], 7, X_T3_SIZE);
+    let committed = commit(
+        &fine_tuned([1.0; 4], 1.0, ALL),
+        &panasonic_photo(X_T3_SIZE, &s5m2),
+    )
+    .unwrap();
+    let corner = committed.splines.cor_rgb[1][15];
+    assert!((corner - 1.0).abs() < 1e-6, "{corner}");
+    assert!(dt.scale > 1.0, "{}", dt.scale);
+}
+
 /// Sony's tables at darktable's defaults, worked by hand: the ILCE-7RM5's last knot, 15.5
 /// fifteenths of the half-diagonal, scaled by the automatic scale, its vignetting
 /// 2^(0.5 − 2^(13312 / 8192 − 1)), and the ILCE-6400's distortion of 2156 · 2⁻¹⁴ at its
@@ -733,7 +877,7 @@ fn fine_tunes_of_0_give_tables_of_1() {
 }
 
 #[test]
-fn sonys_dngs_and_olympus_fine_tunes_of_0_give_tables_of_1() {
+fn sonys_dngs_olympus_and_panasonic_fine_tunes_of_0_give_tables_of_1() {
     let sony = sony_profiles()
         .into_iter()
         .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
@@ -743,7 +887,10 @@ fn sonys_dngs_and_olympus_fine_tunes_of_0_give_tables_of_1() {
     let olympus = every_olympus()
         .into_iter()
         .map(|(name, olympus)| (name, LensCorrection::Olympus(olympus)));
-    for (name, correction) in sony.chain(dng).chain(olympus) {
+    let panasonic = panasonic_profiles()
+        .into_iter()
+        .map(|(name, panasonic)| (name, LensCorrection::Panasonic(panasonic)));
+    for (name, correction) in sony.chain(dng).chain(olympus).chain(panasonic) {
         let image = photo(X_T3_SIZE, Some(correction), false);
         let committed = commit(&fine_tuned([0.0; 4], 1.0, ALL), &image).unwrap();
         let s = &committed.splines;

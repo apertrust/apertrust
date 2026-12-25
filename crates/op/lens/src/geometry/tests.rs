@@ -21,8 +21,8 @@ use apertrust_plugin::LensCorrection;
 use super::*;
 use crate::setup::{Splines, commit};
 use crate::testing::{
-    X_T3_SIZE, corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo, ilce_7rm5,
-    ilce_6400, leica_q2, om_1_mark_ii, x_t3, x_t5, x_trans_i,
+    X_T3_SIZE, corrected_photo, dc_gh6, dc_s5m2, dng_vignette, every_profile, fine_tuned,
+    fujifilm_photo, ilce_7rm5, ilce_6400, leica_q2, om_1_mark_ii, x_t3, x_t5, x_trans_i,
 };
 use crate::{ALL, DISTORTION, MODIFY_FLAG_BITS, TCA, interpolate};
 
@@ -200,7 +200,14 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
     let sony = [ilce_7rm5(), ilce_6400()].map(LensCorrection::Sony);
     let dng = [leica_q2(), dng_vignette()].map(LensCorrection::Dng);
     let olympus = [LensCorrection::Olympus(om_1_mark_ii())];
-    for corrections in fujifilm.into_iter().chain(sony).chain(dng).chain(olympus) {
+    let panasonic = [dc_gh6(), dc_s5m2()].map(LensCorrection::Panasonic);
+    for corrections in fujifilm
+        .into_iter()
+        .chain(sony)
+        .chain(dng)
+        .chain(olympus)
+        .chain(panasonic)
+    {
         for setting in SETTINGS {
             let geometry = lens(&corrections, size, setting);
             for scale in SCALES {

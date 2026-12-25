@@ -18,8 +18,8 @@ use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
 use crate::testing::{
-    MANUAL_VIGNETTE, X_T3_SIZE, fine_tuned, fujifilm_photo, om_1_mark_ii, only_vignette, params,
-    photo, vignetted, x_t3,
+    MANUAL_VIGNETTE, X_T3_SIZE, dc_gh6, fine_tuned, fujifilm_photo, om_1_mark_ii, only_vignette,
+    params, photo, vignetted, x_t3,
 };
 
 #[test]
@@ -76,6 +76,11 @@ fn defaults_follow_the_photo() {
                 Some(LensCorrection::Olympus(om_1_mark_ii())),
                 false,
             ),
+            EMBEDDED_METADATA,
+            ALL,
+        ),
+        (
+            photo(X_T3_SIZE, Some(LensCorrection::Panasonic(dc_gh6())), false),
             EMBEDDED_METADATA,
             ALL,
         ),
