@@ -727,8 +727,9 @@ flowchart TD
    - The reader: an RW2's IFD0 0x0119, else another TIFF's 0xf119, through `GenericTiffReader`, 32 bytes as sixteen little-endian `int16`, darktable's nibble check and arithmetic, into `LensCorrection::Panasonic`. Unit tests of the check and the arithmetic, and of hand-made files: an RW2's 0x0119, the same bytes in a TIFF's 0xf119, Panasonic's replacing Sony's, correction off leaving Sony's, a TIFF's 0x0119 and an RW2's 0xf119 unread, a tag of 31 bytes. The corpus's GH6 and two S5M2 raws held to Exiv2's dump.
    - The setup's tables, restated from `_init_coeffs_md_v2` to the bit over the three RW2s' profiles, four sizes, seven sets of fine-tunes and every option of `modify_flags`; their tangents against central differences; the maps, taps and GPU tests over the GH6's and the S5M2's profiles.
    - The cases `lens-panasonic` and `lens-panasonic-s5m2`, their synthetic sweeps with the raws' corrections, `run`, `gradient` and `gradient --synthetic`, the S5M2's distortion sweep-blind (Gradients); results into this spec.
+   - The tool's Vignetting, TCA red and TCA blue drawn disabled on a Panasonic raw, as Olympus's Vignetting is, with unit tests of the conditions and the reason.
 
-   Files: `crates/raw/src/{lens.rs, lens/panasonic.rs}` and `crates/raw/tests/`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, `crates/op/lens/src/{setup.rs, testing.rs}` and its tests, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-panasonic*.xmp`, this spec.
+   Files: `crates/raw/src/{lens.rs, lens/panasonic.rs}` and `crates/raw/tests/`, `crates/plugin/src/image.rs`, `crates/engine/src/raw.rs`, `crates/op/lens/src/{setup.rs, testing.rs}` and its tests, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-panasonic*.xmp`, `crates/tools/src/processing/lens_correction.rs` and its tests, this spec.
 
 **Later:**
 

@@ -278,20 +278,22 @@ const LENSFUN_NOT_PORTED: &str = "lensfun_not_ported";
 
 /// Whether `control` is a fine-tune of a correction the raw's data does not hold, which
 /// moving changes nothing of: Distortion on a DNG without WarpRectilinear, Vignetting on a
-/// DNG without FixVignetteRadial and on an Olympus raw, which records no vignetting, and
-/// TCA red and TCA blue on a DNG, whose warp carries its chromatic aberration, and on an
-/// Olympus raw without its chromatic aberration data. darktable's `gui_changed` hides the
-/// DNG's, and the tool draws them disabled, as decision 30 has every control but
-/// Exposure's two camera rows.
+/// DNG without FixVignetteRadial and on an Olympus or Panasonic raw, which records no
+/// vignetting, and TCA red and TCA blue on a DNG, whose warp carries its chromatic
+/// aberration, on an Olympus raw without its chromatic aberration data and on a Panasonic
+/// raw, which records none. darktable's `gui_changed` hides the DNG's and shows the others
+/// live, and the tool draws them disabled, as decision 30 has every control but Exposure's
+/// two camera rows.
 fn not_recorded(control: &str, image: &ImageContext) -> bool {
     match (control, recorded(image)) {
         ("distortion", Some(Recorded::Dng(dng))) => !dng.has_warp,
         ("vignetting", Some(Recorded::Dng(dng))) => !dng.has_vignette,
-        ("vignetting", Some(Recorded::Olympus(_))) => true,
+        ("vignetting", Some(Recorded::Olympus(_) | Recorded::Panasonic(_))) => true,
         ("fine_tune_tca_red" | "fine_tune_tca_blue", Some(Recorded::Dng(_))) => true,
         ("fine_tune_tca_red" | "fine_tune_tca_blue", Some(Recorded::Olympus(olympus))) => {
             !olympus.has_ca
         }
+        ("fine_tune_tca_red" | "fine_tune_tca_blue", Some(Recorded::Panasonic(_))) => true,
         _ => false,
     }
 }

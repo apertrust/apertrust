@@ -409,7 +409,7 @@ fn n5_embedded_metadata_held_by_a_pasted_edit_is_not_applied_without_corrections
 // N6: the fine-tunes' conditions.
 
 /// The conditions are the tool's own (`lens_correction/tests.rs`, Sony, Fujifilm, DNG with
-/// and without each opcode, Olympus with and without chromatic aberration data); here each
+/// and without each opcode, Olympus with and without chromatic aberration data, Panasonic); here each
 /// reason a control gives for being disabled has its words in every language.
 #[test]
 fn n6_the_reason_a_control_is_disabled_has_its_words() {
