@@ -435,9 +435,3 @@ What darktable's page has that the tool does not:
 - **Row ids:** N, a letter no page uses.
 - **In `TOOLS`:** before Rotate and Perspective; the workspaces place it.
 - **Auto adjust leaves it off** for now. Turning it on where the raw carries corrections or the database finds the lens is planned with Auto adjust's straightening step, since a lens's distortion bends the lines straightening reads (#2243).
-
-### Open questions
-
-Each with options and a recommendation; until answered, the page holds the recommendation.
-
-1. **The fields' lists:** darktable's lists of values with typing, as designed; typing alone, a plainer row; or lists alone, darktable's choices without free values. **Recommended:** both, as darktable's editable comboboxes (decision 107 left it to the port).
