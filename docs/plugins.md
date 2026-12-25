@@ -135,6 +135,8 @@ Built for exposure, temperature, channelmixerrgb and rgbcurve, whose sidecar ent
 
 A warp that clamps its positions to its bounds and mirrors its taps at them does, rotate and perspective's. Crop's window, a translation with no pass, and orientation's turn, whose output is exactly what it reads, do not. An export at a size makes the whole stage before its resample where every geometry before the resample does or is of whole pixels. So the whole-image passes there cover the stage they are laid out as (decision 153; `docs/engine.md`, Size and resampling).
 
+**A text parameter's choices** (decision 165, planned): `Operation::text_choices(param, params, image)` returns the values a text parameter's tool can offer, `None` by default. Lens correction's crate answers it for `camera` and `lens` from lensfun's database, which `apertrust-tools` cannot reach, and the session reports the lists with the tool's state ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+
 ### Parameters
 
 Parameters cross the interface as data (decision 21): names mapped to numbers, whole numbers, choices or booleans, checked against the schema.
@@ -211,6 +213,7 @@ Decision 21. The image context carries:
   - It is none, a light of its own or White Balance's, darktable's `_cat_source`, which White Balance's handed-over state reads.
   - The session asks every instance (`Operation::cat_source`, which `channelmixerrgb` answers from its parameters as `_cat_proxy_source` does) and puts the most of the answers in the context it hands the tools, a plan's context keeping none;
 - the lens corrections the raw carries, `lens_correction`, as darktable's `exif_correction_type` and `exif_correction_data` hold them (decision 25);
+- planned: what darktable's Lensfun method reads of the EXIF, `exif_lens` (`ExifLens`): the maker and model as written, rawler's lens name, the focal length, the aperture, the focus distance and the crop factor (decision 165);
 - a DNG's default user crop, `user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right as fractions of the image, `None` where it has none, from which crop's defaults start (decision 24);
 - for an operation that reads it, the raw's histogram (`raw_histogram`, decision 87), counted by the engine, not the decoder;
 - planned (decision 111):

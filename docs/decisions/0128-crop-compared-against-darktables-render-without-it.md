@@ -28,4 +28,4 @@ Apertrust renders a window of the photo as the whole photo's pixels there: its t
 
 - `crop_expected` and `cut_to_window` in `crates/golden/src/ports/crop.rs` check and cut, through `ports::expected` for the golden cases; at full size the exit test leaves crop out of darktable's history (`ports::darktable_adds`) and cuts its render.
 - [docs/ports/crop.md](../ports/crop.md) gives the measurements and the difference; [testing.md](../testing.md) and [crates.md](../crates.md) describe the cut.
-- A later operation whose `modify_roi_in` asks for part of its input meets the same dependence of demosaic on the region; its port measures it and follows this decision or records its own.
+- A later operation whose `modify_roi_in` asks for part of its input meets the same dependence of demosaic on the region. Its golden cases take darktable's input to its module, the region rendered alone ([0168](0168-a-golden-cases-input-is-what-darktables-module-reads.md)); Apertrust's pipeline renders the region from the whole photo's demosaic, as here.
