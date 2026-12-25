@@ -17,15 +17,15 @@
 //! The operating system's services as the base reaches them (decision 164): a folder's
 //! write bits and a new file's mode, the long form of a path, the rename Windows refuses
 //! for a moment, the read and the sync past the system's cache, the case of the platform
-//! folder's name, the flags that hide a folder or keep a file's data elsewhere, the Mac's
-//! packages, a file's device and its volume's mount point, whether volumes fold a name's
-//! case, a folder for its owner alone, a link or a copy, the platform's name, Linux's
-//! mount table and a network mount's space, the system's machine id, and for `process`
-//! the file manager's command, a program's console window, an argument's length and a
-//! text's bytes as the system has them, and whether the file manager starts a program
-//! once per file; for `testing`, a file's mode set and read, a link, a name that is not
-//! text, a file hidden by the system's flag and the variable a home is found by; and for
-//! the base's own tests, what they expect of each platform.
+//! folder's name, the package's resources folder, the flags that hide a folder or keep a
+//! file's data elsewhere, the Mac's packages, a file's device and its volume's mount
+//! point, whether volumes fold a name's case, a folder for its owner alone, a link or a
+//! copy, the platform's name, Linux's mount table and a network mount's space, the
+//! system's machine id, and for `process` the file manager's command, a program's console
+//! window, an argument's length and a text's bytes as the system has them, and whether the
+//! file manager starts a program once per file; for `testing`, a file's mode set and read,
+//! a link, a name that is not text, a file hidden by the system's flag and the variable a
+//! home is found by; and for the base's own tests, what they expect of each platform.
 //!
 //! Code for one platform lives here only: `macos.rs`, `windows.rs`, `linux.rs` and
 //! `android.rs`, each giving the same constants and functions, `unix.rs` for what macOS,

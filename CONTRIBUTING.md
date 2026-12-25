@@ -70,7 +70,7 @@ pre-commit run --hook-stage manual --from-ref main --to-ref HEAD   # every check
 
 ## Licence headers
 
-Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) starts with the GPLv3 header given in [standards/licences.md](standards/licences.md#the-licence-header). A file that ports darktable code also keeps darktable's copyright line, with the years of the file it ports.
+Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`, `.cpp`) starts with the GPLv3 header given in [standards/licences.md](standards/licences.md#the-licence-header). A file that ports darktable code also keeps darktable's copyright line, with the years of the file it ports.
 
 ## Sign-off
 
