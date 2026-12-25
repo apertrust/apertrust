@@ -8169,7 +8169,7 @@ A tooltip appears over a section's header: its title, its empty space and a slot
   - **Built:** the Complete workspace's tabs by editing stage, each list in editing order, Raw's in processing order. A test holds the file's lists as decision 38 records them, for the tools built, each tool in exactly one of its tabs, Scopes in the five it pins it in:
     - Adjust: White Balance, Colour Calibration, Exposure, Dynamic Range (the edit's tone mapper), the Tone Equalizer, Haze Removal, Levels, Curves, Colour Balance, Colour Equalizer and Primaries;
     - Detail: nothing yet, so it is drawn disabled;
-    - Geometry: Rotate and Perspective, Crop and Orientation;
+    - Geometry: Lens Correction, Rotate and Perspective, Crop and Orientation;
     - Effects: Vignetting, Grain and Soften;
     - Raw: Raw Black/White Point, Highlight Reconstruction, Demosaic and Output Colour Profile;
     - Collections then Export in Photos, and in History its own History section ([history.md](history.md#in-the-app)).
