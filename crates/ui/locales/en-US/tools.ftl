@@ -96,6 +96,11 @@ tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these 
 
 tool-rotate_and_perspective-action-auto-promise = Automatically analyze line structure in image. Ctrl+click for an additional edge enhancement, Shift+click for an additional detail enhancement, Ctrl+Shift+click for both.
 
+## Lens correction
+
+tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners, from the corrections the raw carries.
+tool-lens_correction-control-radius-promise = Radius of uncorrected center.
+
 ## Orientation
 
 tool-orientation-action-rotate_90_anticlockwise-label = Rotate 90° counterclockwise

@@ -12,6 +12,7 @@ darktable is the migration's reference, never a dependency (decision 2). This st
 
 - **The reference is darktable's latest stable release, currently 5.6.2** (decision 3): port from the source at its tag, `release-` and the number, not a newer checkout.
 - **The number lives in `REFERENCE_VERSION`** (`crates/golden/src/darktable.rs`, read by the harness, `tools/compare-cpu.sh` and the `port-module` skill's `$DT_TAG`) and in each operation manifest's provenance. Prose, commands and comments say "the reference release".
+- **A port the maintainer names may take a newer release** ahead of the project's move to it (decision 3): Lens correction is ported from 5.8.0, its cases rendered by 5.8.0's darktable-cli, named by `DARKTABLE_NEXT_CLI` (decision 166). The whole project's move to 5.8.0 is planned.
 - **Two exceptions are ported from darktable's master** at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it (planned):
   - masks and retouch, in Phase 4 after the migration (decision 74);
   - White Balance's and Colour Calibration's processing, ahead of 5.8.0's tag, at `19b8bd7bcd` (decision 27).
