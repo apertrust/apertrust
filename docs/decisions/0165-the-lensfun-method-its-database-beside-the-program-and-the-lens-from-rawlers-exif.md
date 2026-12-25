@@ -1,4 +1,4 @@
-# 0165. The Lensfun method: its database built in, and the lens from rawler's EXIF
+# 0165. The Lensfun method: its database beside the program, and the lens from rawler's EXIF
 
 ## Context
 
@@ -11,21 +11,28 @@ Lens correction's second source is lensfun's database ([0025](0025-lens-correcti
 - which method a new instance takes;
 - how the per-pixel maps run on the GPU and still match darktable.
 
-Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against lensfun 0.3.4, which reads database version 1, and refuses 0.3.95 and later at compile time. Its macOS package bundles a version 1 snapshot taken from lensfun's update server when the package is built: 57 files with the timestamp 1796670971. Its Linux build reads the system's database and the person's own lensfun folder. The database is CC BY-SA 3.0 and the library LGPL-3.0. The spec is `docs/ports/lens-lensfun.md`.
+Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against lensfun 0.3.4, which reads database version 1, and refuses 0.3.95 and later at compile time. Its macOS package bundles a version 1 snapshot taken from lensfun's update server when the package is built: 57 files with the timestamp 1796670971, copied from Homebrew's `share/lensfun` (`packaging/macosx/3_make_hb_darktable_package.sh`). Its Windows package installs lensfun's `share/lensfun/version_1` (`cmake/windows-macros.cmake`). Linux distributions ship the database as a package of its own, and darktable's Linux build reads it and the person's own lensfun folder. Every one of them reads the files at run time (`src/iop/lens.cc`, where the database is loaded). The database is CC BY-SA 3.0 and the library LGPL-3.0. The spec is `docs/ports/lens-lensfun.md`.
 
 ## Decision
 
-**The database is built in** (planned, awaiting the maintainer's approval of its licence, below):
+**The database ships as files beside the program,** read at run time (planned):
 
 - **Which:** darktable 5.8.0's macOS arm64 package's `share/lensfun/version_1`, the 56 XML files and `timestamp.txt`, unchanged: database version 1, 1,062 cameras and 1,582 lenses, 5,223,964 bytes of XML. It is the database the golden references read, so the lookups match darktable's exactly.
-- **Where:** `data/lensfun/`, with the CC BY-SA 3.0 legal code beside it, each file's SHA-256 in `data/README.md` ([0045](0045-a-top-level-data-folder.md)). `apertrust-op-lens` embeds the files at build time and hands their bytes to the lensfun crate, which parses them once on first use. Nothing is downloaded, and no system database, update folder or person's lensfun folder is read.
+- **In the repository:** `data/lensfun/`, with the CC BY-SA 3.0 legal code beside it, each file's SHA-256 in `data/README.md` ([0045](0045-a-top-level-data-folder.md)).
+- **In each package:** the same files and the legal code, unmodified, in a `lensfun/` folder of the package's resources: `Contents/Resources/lensfun/` in the macOS bundle, `lensfun\` beside `apertrust.exe` on Windows, `share/<name>/lensfun/` of the prefix on Linux (`/usr/share/<name>/lensfun/` from the `.deb` and the `.rpm`), the APK's assets on Android. These are the folders that hold `package-kind` (`docs/packaging.md`).
+- **The binary holds only their names and hashes,** never their contents: `apertrust-op-lens`'s build script writes each file's name and SHA-256 from `data/lensfun/` into a table the crate compiles in. On first use, `src/lensfun.rs` reads each listed file from the resources folder, checks its hash, and hands the bytes to the lensfun crate, which parses them once. A file the table does not list is never read.
+- **Where the resources folder is:** `apertrust-base`'s `folders` module finds it (`folders::resources`, planned), its platform part in base's `platform` module ([0164](0164-platform-code-only-in-platform-modules.md)), so the app, the CLI and the MCP server find the same files. A build run from the repository, `cargo run`, the tests and the golden harness among them, reads the repository's `data/lensfun/`, whose path the build knows.
+- **A file missing or changed** makes the Lensfun method unavailable, and the tool says why, naming the file. As where the lookup finds no lens, the operation makes no Lensfun correction, and the CLI and the MCP server report it as an error, never as a render that succeeded (AGENTS.md rule 20). The embedded method reads nothing from the database and is never affected.
+- **The same edit renders the same with one build on every computer:** the hash check refuses any database but the one the build was made with. That is decision 45's reason for embedding data, kept by other means; this is the one exception to decision 45.
+- **Nothing else is read:** nothing is downloaded, and no system database, lensfun update folder or person's lensfun folder is read.
 - **Updates** come with a release: moving `data/lensfun/` to a newer snapshot is a reviewed data change, like `wb_presets.json`'s. It goes with the reference release, since it moves the golden references.
-- **The licence:** the files are shipped unmodified, as a separate work under their own licence, credited in `CREDITS.md` and `licences/`. CC BY-SA 3.0 is not one of the licences compatible with GPLv3. So the database stays in its own files, an aggregate beside the GPL code, as darktable's packages and Linux distributions ship it. This waits on the maintainer's approval, which slice 11 needs.
+- **Later, planned** (#2241): a database update between releases and a person's own lensfun profiles, each recorded by the edit that uses it, so the edit still renders the same on every computer.
+- **The licence:** CC BY-SA 3.0 is not one of the licences compatible with GPLv3. The files are shipped unmodified, as a separate work under their own licence, credited in `CREDITS.md` and `licences/`. Kept as files beside the program and read at run time, they stay an aggregate beside the GPL code, not part of a combined work with it, as darktable's packages and Linux distributions ship them.
 
 **lensfun's library is ported into a crate of its own, `apertrust-lensfun`** (planned, `crates/lensfun`), so that it can later be published on its own:
 
 - **No Apertrust dependency:** not `apertrust-base`, `apertrust-plugin` or `apertrust-color`. Its one dependency is quick-xml. Its layer rule in the root `Cargo.toml`'s `[workspace.metadata.crate-deps]` allows no workspace crate. The `apertrust-op-*` rule's `may` gains `apertrust-lensfun`, which lens correction alone uses.
-- **No data:** the crate reads any version 1 database from the bytes it is given (`Database::from_files`). Apertrust's pinned copy stays in `data/lensfun/`, and the operation embeds it.
+- **No data:** the crate reads any version 1 database from the bytes it is given (`Database::from_files`). Apertrust's pinned copy stays in `data/lensfun/`, and the operation reads it from the package's resources folder.
 - **A plain Rust API,** lensfun 0.3.4's, in f32 as lensfun computes:
   - `Database`: the cameras, lenses and mounts in lensfun's sorted order, `find_cameras_ext(maker, model)`, `find_lenses(camera, maker, model, flags)`;
   - `Lens`: `interpolate_distortion`, `interpolate_tca`, `interpolate_vignetting`, `real_focal_length`, `guess_parameters`;
@@ -63,6 +70,8 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 
 ## Options considered
 
+- **Embedded in the binary,** as decision 45 embeds every other data file: no folder to find and no file that can go missing, but CC BY-SA 3.0 content compiled into the GPL program is a combined work rather than an aggregate, which darktable's packages avoid by shipping the files beside the program.
+- **Read from the package with no hash check:** simpler, but a distribution or a person could change a file, and one edit would render differently on two computers with one build (decision 45's reason).
 - **Downloaded on first use,** pinned through the downloader ([0129](0129-downloads-pinned-files-through-one-downloader-on-rustls-with-ring.md)): the same pinned bytes, but no lens correction offline or before a download, and a question and a wait for 0.5 MB compressed.
 - **Updated from lensfun's server:** new lenses between releases, but its "latest" is not a fixed URL (0129), and the same edit would render differently by the day its database was fetched, against the principle that an edit looks the same on every computer.
 - **The system's database,** as darktable on Linux: differs per computer, and absent on macOS, Windows and Android.
@@ -79,7 +88,8 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 
 - `docs/ports/lens-lensfun.md` holds the spec and its build tasks 11 to 20 and 22; `docs/ports/lens.md` points to it.
 - `crates/lensfun` arrives with slice 11, with its layer rule, its line in `docs/crates.md` and its licence once approved.
-- `data/lensfun/` and its rows in `data/README.md` arrive with slice 11, once the licence is approved; `licences/` and `CREDITS.md` credit the database and lensfun.
+- `data/lensfun/` and its rows in `data/README.md` arrive with slice 11, with `apertrust-op-lens`'s build script and its table of hashes and `apertrust-base`'s `folders::resources`; `licences/` and `CREDITS.md` credit the database and lensfun.
+- Each package carries `lensfun/` in its resources folder from slice 11: `packaging/Packager.toml`'s resources, `packaging/linux/rpm.toml`, the snap from the tarball and the APK's assets (`docs/packaging.md`). The data folder decision 45 keeps out of packages gains this one exception.
 - `apertrust-plugin` gains `Camera::exif_lens`, `Camera::shading_compensation` and `Operation::text_choices`; `apertrust-raw`'s `tags.rs` the maker notes' focus distances, Panasonic's lens type and the shading compensation.
-- `docs/dependencies.md` describes the database as built in, its licence an aggregate, the library's port as its own crate, and quick-xml's second user.
+- `docs/dependencies.md` describes the database as files beside the program, checked by hash, its licence an aggregate, the library's port as its own crate, and quick-xml's second user.
 - Open: a person's own lens profiles, and a database newer than a release's (the spec's Open questions).

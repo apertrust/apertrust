@@ -182,7 +182,7 @@ flowchart LR
 - **Sidecars are the truth** (decision 46). Edits, ratings and albums live in files people can see and copy; each folder tree's index is per computer and rebuilt from them. Details: [library.md](library.md).
 - **Widgets only emit commands** (decision 58). No client touches engine state; the engine never depends on UI code ([below](#the-engineui-boundary)).
 - **Code a person can read** (decision 119). One concept to a module, tests beside what they test, every rule written once, classifying matches exhaustive; a long file, function or struct split along its concepts or carrying its reason. Code for one platform lives only in `apertrust-display`, the base's `platform` module or the app's (decision 164). Details: [standards/code.md](../standards/code.md).
-- **Data files in `data/`** (decision 45), darktable's verbatim, each embedded at build time by the one crate that parses it, never read from an installed folder. Details: [engine.md, Data files](engine.md#data-files).
+- **Data files in `data/`** (decision 45), darktable's verbatim, each embedded at build time by the one crate that parses it, never read from an installed folder; the one exception is Lensfun's database, shipped as files beside the program for its licence and checked against the hashes the binary holds (decision 165). Details: [engine.md, Data files](engine.md#data-files).
 
 ### The engine–UI boundary
 

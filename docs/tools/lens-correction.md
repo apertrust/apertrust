@@ -73,7 +73,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 - **Built (0.2, Phase 3), the binding of the embedded method:** Correction method, listing Embedded metadata only on a raw that carries corrections and Lensfun database drawn disabled; Corrections; and the Fine-tuning group, closed at first, with Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while the method is Embedded metadata. The tool is switched, background only, not safe to copy and not in styles, in Geometry first. A fine-tune the raw's data cannot move is drawn disabled, for Sony, Fujifilm, DNG and Olympus raws, a DNG's included, where the controls table has them hidden: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. Panasonic's rows come with its port. Its three manual vignette parameters are fixed at the operation's default, off, until their rows are built.
 - **Planned for 0.2 (Phase 3),** each part its own pull requests:
   1. **The rest of the embedded method:** the Corrections done readout, Manual vignette correction with Show vignette correction, Only manual vignette and Image scale's automatic scale. Only manual vignette is left out of Correction method until its operation is built, so a raw without embedded corrections defaults to Lensfun database, which is not ported: the tool then binds nothing, and its method row shows Lensfun database chosen and disabled. The automatic scale waits for the compute's readout (decision 19), which a built compute needs. Panasonic's distortion joins with its port (task 21).
-  2. **The Lensfun method:** the built-in database (decision 165), the lens list rows over `Operation::text_choices`, the fields line, Target geometry, Scale, Mode and TCA, then the shading warning (task 22). Until it lands, and while the database's licence awaits the maintainer's approval (decision 165), Lensfun database stays drawn disabled.
+  2. **The Lensfun method:** the database shipped beside the program (decision 165), the lens list rows over `Operation::text_choices`, the fields line, Target geometry, Scale, Mode and TCA, then the shading warning (task 22). Until it lands, Lensfun database stays drawn disabled.
 - **Not planned:** darktable's "use latest algorithm" check box, shown only for an edit made with version 1 of the embedded algorithm (rule 12). The import of darktable's edits leaves such a module out, naming it (decision 51).
 
 ### Where the code and tests are
@@ -265,7 +265,7 @@ Every state is drawn where it lives (decision 118): on the tool's rows, never a 
 - **darktable's trouble messages,** shown in the module's header, are not mirrored there: Apertrust's states are drawn on the rows they concern (decision 118). Its "camera/lens not found" names neither which one failed nor a step in Apertrust, and its tooltip says scale, target geometry and the TCA override work without a profile, which its render does not bear out. The warning lines replace it, as White Balance's warnings replace darktable's (decision 27). Its "vignetting may be overcorrected" keeps darktable's words, on its own line.
 - **An export** of a photo in any state reported not applied above posts one problem notice per export job, "Lens Correction not applied to 3 photos: lens not found", with Show in the jobs window as its action, and the CLI's export answers with an error for each such photo (`AGENTS.md`, rule 20).
 - **Screen readers** hear the warning line as a live region, once, assertively, as the state begins, and as the description of the row it is about.
-- **Loading:** the built-in database is parsed once, on first use, off the interface's thread. Until it is parsed, a lens list opened says "Reading lens profiles…" in place of its entries. Nothing waits for it to render a photo whose tool is off.
+- **Loading:** the database's files are read, checked against the binary's hashes and parsed once, on first use, off the interface's thread. Until it is parsed, a lens list opened says "Reading lens profiles…" in place of its entries. Nothing waits for it to render a photo whose tool is off.
 
 
 ### Menus and the Toolbar
@@ -416,7 +416,7 @@ What darktable's page has that the tool does not:
 5. **Corrections done is never blank:** it reads None while the tool is off or nothing applies, where darktable leaves it blank until its preview pipe has run.
 6. **Distance's unit is shown,** "m", where darktable labels the field "d".
 7. **Scale's tooltip** says what the slider is, "Scale of the corrected image.", where darktable's says "auto scale", which is its button's job.
-8. **The Lensfun database is built in** (decision 165), with no system database, update folder or `lensfun-update-data`, where darktable on Linux reads the system's and the person's. New lenses come with a release.
+8. **The Lensfun database ships with Apertrust** (decision 165), as unmodified files beside the program, as darktable's packages ship it, but with no system database, update folder or `lensfun-update-data`, where darktable on Linux reads the system's and the person's. New lenses come with a release.
 9. **Show vignette correction** is darktable's showmask under the words of decision 134.
 
 ### Design choices
@@ -430,7 +430,7 @@ What darktable's page has that the tool does not:
 - **The lens list row** is a new row kind: its value text, its options the session's from `Operation::text_choices`, too many to be a definition's options (rule 8). Its list is drawn on every platform and filters to a flat list of matches, since a thousand lenses need a search that AppKit's type-select cannot give.
 - **Disabled while nothing is found,** not live as 5.8.0 has them: a live row that changes nothing would present a correction as possible that the render does not make (decision 30; rule 20).
 - **Settled by decision 165:**
-  - **The database** is built in: darktable 5.8.0's macOS package's version 1 files embedded, nothing downloaded, no system copy, no updates between releases and no Settings row. So the page has no download state, and the not-found messages point to the lists alone.
+  - **The database** ships as darktable 5.8.0's macOS package's version 1 files, beside the program and checked against hashes the binary holds (decision 165): nothing downloaded, no system copy, no updates between releases and no Settings row. So the page has no download state, and the not-found messages point to the lists alone.
   - **The lens's identity** is rawler's EXIF lens name, with darktable's renamings, and the focus distance from the maker notes, else 1000 m.
   - **Kept values:** the camera, lens and three fields default per photo through `ProcessingTool::defaults`; only values set by hand are kept; `has_been_set` is a fixed parameter the binding writes ([The lens follows the photo](#the-lens-follows-the-photo)).
 - **Row ids:** N, a letter no page uses.
