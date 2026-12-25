@@ -51,7 +51,7 @@ This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION
 **New image data, read in `apertrust-raw` over rawler** ([0025](0025-lens-correction.md)):
 
 - **Panasonic's distortion:** `LensCorrection::Panasonic { a, b, c, scale }` from IFD0's tag 0x0119 (`GenericTiffReader`), sixteen little-endian `i16`, valid when the low nibble of entry 7 is 1, as darktable's `_check_lens_correction_data` decodes it; else, in a TIFF darktable exported, IFD0's 0xf119 (built).
-- **The camera's shading compensation:** `Camera::shading_compensation`, from Panasonic's maker note 0x008a or Olympus's CameraSettings 0x050c. It is used only by Lensfun's warning (planned).
+- **The camera's shading compensation:** `Camera::shading_compensation`, from Panasonic's maker note 0x008a or Olympus's CameraSettings 0x050c. It is read, and used only by Lensfun's warning (planned).
 - **A DNG's OpcodeList3 GainMap** is applied by demosaic and rawprepare in 5.8.0, not by lens. So it is outside this port. It joins those ports at the move.
 
 ## Options considered
