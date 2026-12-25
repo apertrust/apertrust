@@ -11,6 +11,10 @@ Apertrust is free software under the GNU General Public License, version 3 or la
 
 Apertrust's image processing is ported from [darktable](https://www.darktable.org), by the darktable developers, under the GNU General Public License, version 3 or later. darktable is the reference each port is checked against, and these of its modules are ported so far: raw black/white point, white balance, highlight reconstruction, demosaic, exposure, input color profile, AgX, output color profile, color calibration, tone equalizer, color balance rgb, rgb levels, rgb curve, grain and vignetting. So are its export's JPEG and PNG formats, and the sRGB profile its exports embed. Apertrust carries darktable's white balance presets, `data/wb_presets.json`, unchanged under the same licence; their values began as UFRaw's, by Udi Fuchs.
 
+## lensfun
+
+Apertrust's lens corrections read [lensfun](https://lensfun.github.io)'s database: lensfun's database of cameras, mounts and lenses, by the lensfun developers and all the people who send profiles for it, which began as Tom Niemann's open PTLens database. Apertrust carries the copy darktable 5.8.0's package ships, `data/lensfun/`, unchanged and as files apart from the program, under the Creative Commons Attribution-ShareAlike 3.0 licence; its legal code is `data/lensfun/COPYING`.
+
 ## The Independent JPEG Group
 
 This software is based in part on the work of the Independent JPEG Group: Apertrust writes JPEG files with jpeg-encoder, whose forward DCT is the group's.
