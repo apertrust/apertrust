@@ -22,7 +22,7 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7), a DNG's (Slices, 8) and Olympus's (Slices, 9). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7, 8 and 9), and so are its kernel in two passes and its registration (Slices, 4). Its four Fujifilm golden cases, two Sony ones, a DNG's and an Olympus one are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7, 8 and 9; Golden results). The Lens Correction tool binds its embedded-metadata controls (Correction method, Corrections and Fine-tuning; `docs/tools/lens-correction.md`), and its Corrections done readout, manual vignette rows and Image scale's automatic scale are still to come.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7), a DNG's (Slices, 8) and Olympus's (Slices, 9). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7, 8 and 9), and so are its kernel in two passes and its registration (Slices, 4), and the manual vignette correction with the only manual vignette method (Slices, 10). Its five Fujifilm golden cases, two Sony ones, a DNG's and an Olympus one are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7, 8 and 9; Golden results). The Lens Correction tool binds its embedded-metadata controls (Correction method, Corrections and Fine-tuning; `docs/tools/lens-correction.md`), and its Corrections done readout, manual vignette rows and Image scale's automatic scale are still to come.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
@@ -349,7 +349,7 @@ On test 0145's X-T3 data, emulated in f32 at 6240 × 4160 (the case's real size 
 
 ### The manual vignette's spline
 
-`_init_vignette_spline`, in f64, stored as f32: `spline[i] = v + mul · tanh(b · (1 − i / 511))` for i from 0 to 511, with `v = v_steepness`, `b = 1 + 10 · v_radius`, `mul = −v / tanh(b)`. It is 0 at the centre and `v` at the corner. Its strength is `2 · v_strength`.
+`_init_vignette_spline`, in f64, stored as f32: `spline[i] = v + mul · tanh(b · (1 − i / 511))` for i from 0 to 511, with `v = v_steepness`, `b = 1 + 10 · v_radius`, `mul = −v / tanh(b)`. It is 0 at the centre and `v` at the corner. Its strength is `2 · v_strength`. `ManualVignette::spline` builds it where the strength is above 0, and the kernel's table holds it after the splines' six rows, 2,048 bytes; the uniforms hold `2 · v_strength`, or 0 where it is off.
 
 ### The corrections done
 
@@ -380,8 +380,8 @@ In processing order:
 
 **Two passes for the render, one for the derivatives** (decision 167), as darktable's two loops:
 
-- **`vignette`,** per pixel over the input region: steps 1 (the manual vignette's gain, planned, task 10) and 3, into image-shaped scratch of the input region, 16 bytes a pixel, each value rounded as darktable's buffer rounds it. `prepare` leaves it out where neither applies (strength 0 and the vignetting flag off), and `main` then reads the input.
-- **`main`,** the warp: step 4 per channel from the scratch.
+- **`vignette`,** per pixel over the input region: steps 1 (the manual vignette's gain, its 512-entry spline in the table after the splines' rows and `2 · v_strength` in the uniforms) and 3, into image-shaped scratch of the input region, 16 bytes a pixel, each value rounded as darktable's buffer rounds it. `prepare` leaves it out where neither applies (strength 0 and the vignetting flag off), and `main` then reads the input. Where step 2 copies (no knots, the flags none, or the only manual vignette method), `vignette` alone runs, step 1 into the output, with no knots and no flags in its uniforms, so the derivative entry points bound as it give 0, every fine-tune's derivative there.
+- **`main`,** the warp: step 4 per channel from the scratch. It runs wherever step 2 does not copy, the manual vignette on or not: where the tables keep every position and every brightness, it is the identity at the manual vignette's strength 0 and runs no pass, but with the gain it runs, as darktable runs it, so the fine-tunes' derivatives are there.
 - **`lens_forward_diff` and `lens_backward`,** the warp pass's derivative entry points, are bound as `main` is, as the engine binds an operation's derivatives (decision 11), so they read the scratch `main` samples. At each of the 48 taps a pixel they recompute step 3's brightness `sf` and its tangents, and move the tap's value `s = v / sf` by `−s · dsf / sf`, its derivative. So the four fine-tunes' derivatives are exact through both passes, and no tangent image is held. Their primal is `main`'s, bit for bit, since every tap's value is the one `main` reads.
 
 The kernel binds the image `main` samples at binding 0, the input's place: the scratch, or the operation's input where `vignette` does not run. `vignette` writes the scratch at binding 1, the output's place. So both passes are image to image, and the derivative entry points, which read binding 0, take whichever `main` took.
@@ -555,6 +555,7 @@ Under decision 11 (a slot only where the output pass's derivative entry points e
 | `lens-fuji-v7` | 1e-3 | 1.5e-3 | 7.9e-5 | 6.6e-6 | 5.3e-5 |
 | `lens-fuji-finetune` | 1e-3 | 1.0e-3 | 1.5e-4 | 1.9e-3 | 1.3e-4 |
 | `lens-fuji-tca` | 0.1 | 1.1e-3 | 0 (no vignetting) | 3.9e-4 | 0 |
+| `lens-vignette` | 1e-3 | 1.6e-4 | 7.1e-5 | 6.5e-4 | 4.7e-5 |
 | `lens-sony` | 1e-3 | 1.1e-4 | 4.1e-5 | 1.7e-3 | 3.2e-5 |
 | `lens-sony-11` | 1e-3 | 4.1e-4 | 5.0e-7 | 3.5e-4 | 1.6e-6 |
 | `lens-dng` | 1e-3 | 2.6e-3 | 0 (no vignetting) | skipped, sweep-blind (2.5e-2) | 0 |
@@ -586,7 +587,7 @@ In `crates/golden/cases/`, rendered by darktable 5.8.0's darktable-cli (`Referen
 
 ### Golden results
 
-Rendered by darktable 5.8.0's official macOS arm64 package, run on the Apple M4 (Metal). Each case's size is darktable's input to lens and the automatic scale's W × H: the Fujifilm cases' 6250 × 4168 (26 MP), `lens-sony`'s 9568 × 6376 (61 MP), `lens-sony-11`'s 6026 × 4024 (24 MP), `lens-dng`'s 8368 × 5584 (47 MP) and `lens-olympus`'s 5208 × 3912 (20 MP).
+Rendered by darktable 5.8.0's official macOS arm64 package, run on the Apple M4 (Metal). Each case's size is darktable's input to lens and the automatic scale's W × H: the Fujifilm cases' 6250 × 4168 (26 MP), `lens-vignette`'s among them, `lens-sony`'s 9568 × 6376 (61 MP), `lens-sony-11`'s 6026 × 4024 (24 MP), `lens-dng`'s 8368 × 5584 (47 MP) and `lens-olympus`'s 5208 × 3912 (20 MP).
 
 Each case's input is darktable's input to the module (decision 168): its render with lens off, with lens's input region, the bounds, replaced by darktable's render of that region alone, through a crop of it (`crates/golden/src/module_input.rs`).
 
@@ -596,6 +597,7 @@ Each case's input is darktable's input to the module (decision 168): its render 
 | `lens-fuji-v7` | 6043 × 4163 at 103, 2 | below 0.0001 | 0.0111 | 0 | 0.0013, 17.99, 42,174 |
 | `lens-fuji-finetune` | 5695 × 3973 at 277, 97 | below 0.0001 | 0.0145 | 0 | 0.0023, 14.82, 53,257 |
 | `lens-fuji-tca` | the whole image | below 0.0001 | 0.0011 | 0 | the same: its input is the off render |
+| `lens-vignette` | 6043 × 4163 at 103, 2 | below 0.0001 | 0.0116 | 0 | not measured |
 | `lens-sony` | 9565 × 6375 at 1, 0 | below 0.0001 | 0.0452 | 0 | 0.1708, 23.21, 42,415,570 |
 | `lens-sony-11` | 5383 × 3596 at 321, 213 | below 0.0001 | 0.0050 | 0 | 0.1783, 15.32, 18,077,568 |
 | `lens-dng` | 8008 × 5580 at 179, 1 | below 0.0001 | 0.0432 | 0 | 0.1974, 35.61, 31,660,910 |
@@ -609,7 +611,7 @@ Each case's input is darktable's input to the module (decision 168): its render 
 - On both Sony ARWs, darktable renders the region otherwise throughout, not only at its edges, in the pattern of its Bayer demosaic (the raw's default): green, and red at its own photosites, equal the whole render to about 1e-8 on average, while interpolated red and blue differ, by up to 0.21 and 0.29 on the 7RM5 and 0.12 and 0.04 on the 6400, 3e-4 on average. On the whole off render both cases are far off, by a mean of 0.17 and a max of 23 ΔE2000; on the region's render they pass at `LENS`. The Leica Q2's DNG, Bayer too, is the same: a mean of 0.20 and a max of 36 on the whole off render, and `LENS` on the region's. The OM-1 Mark II's ORF, Bayer too, differs on the whole off render only near the region's edges (37,968 pixels over 0.05, a max of 35), as the X-T3's does, and passes at `LENS` on the region's. Which step of darktable's pipe makes the region change the interpolation is not traced.
 - Apertrust's own pipeline renders the region from the whole photo's demosaic, as crop's does (decision 128), so its render differs from darktable's there by the last column above.
 
-**What is left, on darktable's input:** the last bits of each sample's position, from Metal's fast maths and fusing in the kernel, and from darktable's release build (`-ffast-math`) on the CPU. 5.5% of the output values equal darktable's bit for bit, the rest differ by at most 2.2e-5 (3.6e-4 relative, at a sharp edge), so the max ΔE2000 is 0.0145. `lens-sony`'s 0.0452 comes from the same last bits at 61 MP, where the corner's radius is 5,747 pixels, half as far again as the X-T3's, on the ARW's finest dark texture: its 111 pixels above a third of that max all lie in the frame's top right, at least 4 pixels from an edge, at values about 0.05 whose neighbours differ by as much. A move of a few thousandths of a pixel there gives it. `lens-dng`'s 0.0432 at 47 MP, its 95th percentile 0.0001, is the same last bits at a corner radius of 5,031 pixels, and `lens-olympus`'s 0.0404 at 20 MP the same on the OM-1's fine texture. `LENS` allows about three times the Fujifilm cases' max and a ninth over `lens-sony`'s, for GPUs that fuse differently (Direct3D 12's `mad`, Precision), and a mean a fiftieth of its max.
+**What is left, on darktable's input:** the last bits of each sample's position, from Metal's fast maths and fusing in the kernel, and from darktable's release build (`-ffast-math`) on the CPU. 5.5% of the output values equal darktable's bit for bit, the rest differ by at most 2.2e-5 (3.6e-4 relative, at a sharp edge), so the max ΔE2000 is 0.0145. The manual vignette's gain adds nothing measurable: `lens-vignette`, `lens-fuji`'s settings with a gain of up to 1.7 at the corner, reaches 0.0116 against `lens-fuji`'s 0.0115. `lens-sony`'s 0.0452 comes from the same last bits at 61 MP, where the corner's radius is 5,747 pixels, half as far again as the X-T3's, on the ARW's finest dark texture: its 111 pixels above a third of that max all lie in the frame's top right, at least 4 pixels from an edge, at values about 0.05 whose neighbours differ by as much. A move of a few thousandths of a pixel there gives it. `lens-dng`'s 0.0432 at 47 MP, its 95th percentile 0.0001, is the same last bits at a corner radius of 5,031 pixels, and `lens-olympus`'s 0.0404 at 20 MP the same on the OM-1's fine texture. `LENS` allows about three times the Fujifilm cases' max and a ninth over `lens-sony`'s, for GPUs that fuse differently (Direct3D 12's `mad`, Precision), and a mean a fiftieth of its max.
 
 **Timing** at 26 MP on the M4, whole renders by GPU timestamps, the median of 100 after a 2-second warm-up, over three runs: every correction 65.5 to 66.7 ms, the engine's cut of the input to the region about 10 ms, `vignette` about 10 ms and `main` about 45 ms of it; only TCA, `main` alone with no cut, 43.5 to 45.7 ms. That matches the kernel's own timings above (Per pixel).
 
@@ -621,6 +623,7 @@ Each case's input is darktable's input to the module (decision 168): its render 
   - no Fujifilm raw's vignetting reaches past its last knot (`cropf` times the last knot at least 1; decision 25);
   - a synthetic FixVignetteRadial list and an X-Trans I to III layout read as darktable reads them;
   - truncated and malformed tags give none without a panic, an Olympus maker note cut short or an OM System one in big-endian order among them, where rawler's parse panics.
+- **The manual vignette:** its spline restated from `_init_vignette_spline` to the bit, read as `_calc_vignette_spline` reads it; its gain per pixel on the GPU against its CPU form, with and without the vignetting; the only manual vignette method as one pass, its derivatives 0 through the engine; only manual vignette at strength 0 out of the plan.
 - **The setup:** each type's tables restated from 5.8.0's arithmetic in f32, `hypot` and `mul_add` included (the X-T3's automatic scale among them); the corrections done with only TCA on reporting no distortion; fine-tunes 0 and `scale_md` 1 give tables of 1 for every type; `NotPorted` for version 1 and Lensfun; `ports/lens.rs`' migrations of versions 6 and 7, `has_been_set` false resolving to the defaults, and `_get_method`'s fallback.
 - **The maps:**
   - `backward` equals the kernel's green positions on a grid;
@@ -655,7 +658,7 @@ flowchart TD
     t6 --> t7["7. Sony (built)"]
     t7 --> t8["8. DNG (built)"]
     t8 --> t9["9. Olympus (built)"]
-    t9 --> t10["10. Manual vignette"]
+    t9 --> t10["10. Manual vignette (built)"]
     t6 --> t21["21. Panasonic"]
 ```
 
@@ -672,14 +675,14 @@ flowchart TD
    - `prepare`'s one pass, `main`: the uniforms (`Uniforms`, 1,360 bytes: `w2`, `h2`, `r` and `1 / scale_md`, the output's and the input's origins, the input's size, `nc`, the flags, the bounds, the interpolator, then each slot's tangents of the distortion's knots, the three channels' values and the vignetting's values) and one table (`Splines::bytes`, 384 bytes: the distortion's knots, red's, green's and blue's values, the vignetting's knots and values, rows of 16 f32); no pass where nothing changes;
    - `geometry`, the `LensGeometry`: identity extent, `input_region` as `_modify_roi_in_md`, `forward` and `backward` as the point maps, and a tile's region holding every tap clamped to and mirrored at the bounds; none where the warp moves no pixel;
    - `corrections_done(params, image)` for the tool's readout (Setup, The corrections done), the option of `modify_flags` the bits name;
-   - `NotPorted` for Lensfun, only manual vignette, the manual vignette's strength above 0, embedded metadata without corrections, the other types and warp interpolators other than bicubic, until their tasks;
+   - `NotPorted` for Lensfun, embedded metadata without corrections, the other types and warp interpolators other than bicubic, until their tasks (only manual vignette and the manual vignette's strength above 0 were refused until task 10);
    - 5.8.0's arithmetic throughout: `f32::hypot` for every radius (the automatic scale's corner, `centre`'s `1 / hypot(w2, h2)`, the radii of `input_region`, `forward` and `backward`), the spline's last step `dx.mul_add(dydx, y0)` with the slope divided first, and `corrections_done`'s distortion where green varies from its first entry;
    - unit tests restating darktable 5.8.0's arithmetic over five profiles, every option of `modify_flags`, seven sets of fine-tunes and four sizes, the tangents against central differences, the corrections done on the photos' tables and on tables made by hand, the regions against `_modify_roi_in_md` restated at four scales, every tap of 37 × 23 tiles at `_process_md`'s fused positions, and forward then backward within half a pixel.
 
    The `Operation` implementation comes with the kernel (task 4), as rotate and perspective's did. Files: `crates/op/lens/{Cargo.toml, src/lib.rs, src/setup.rs, src/geometry.rs, src/spline.rs}` with their tests, the root `Cargo.toml` (`[workspace.dependencies]`).
 3. **The warp interpolator** (built): darktable's bilinear, bicubic, lanczos2 and lanczos3, `_compute_upsampling_kernel`'s taps and `_mirror`, as a Slang module with its Rust reference, in `apertrust-color` (decision 65; `docs/engine.md`, Geometry, Interpolation). `dt_interpolation_compute_sample`, one channel at a stride, comes with task 4. Files: `crates/color/slang/interpolation.slang`, `crates/color/src/interpolation.rs`, `crates/color/src/lib.rs`.
 4. **The kernel and registration** (built).
-   - Two passes (Per pixel; decision 167): `vignette`, step 3 per input pixel into image-shaped scratch (step 1 joins it in task 10), left out where vignetting is off; `main`, step 4 per channel through the interpolator from the scratch, or from the input without it, clamped to and mirrored at the bounds from the uniforms, positions with 5.8.0's `fma`, radii with the refined hypot, the spline's last step fused.
+   - Two passes (Per pixel; decision 167): `vignette`, step 3 per input pixel into image-shaped scratch (step 1 joined it in task 10), left out where vignetting is off; `main`, step 4 per channel through the interpolator from the scratch, or from the input without it, clamped to and mirrored at the bounds from the uniforms, positions with 5.8.0's `fma`, radii with the refined hypot, the spline's last step fused.
    - The four slots' `lens_forward_diff` and `lens_backward` on the warp pass, bound as `main` is, recomputing step 3's brightness and its tangents at each tap (Per pixel).
    - Each channel `dt_interpolation_compute_sample`'s sum, from `Pixel4c`'s taps and indices, in `lens.slang` (decision 166).
    - The generated WGSL; `Lens`, the `Operation`, in `OPERATIONS` and `KERNELS`; order.md's row; crates.md's crate table.
@@ -708,7 +711,14 @@ flowchart TD
    - The case `lens-olympus`, its synthetic sweep with the OM-1's corrections, `run`, `gradient` and `gradient --synthetic` at the step 1e-2 (Gradients); results into this spec.
 
    Files: `crates/raw/src/{lens.rs, lens/olympus.rs, lens/testing.rs}`, `crates/raw/tests/{lens.rs, corpus/lens-exiv2.txt}`, `crates/op/lens/src/{setup.rs, testing.rs}` and its tests, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-olympus.xmp`, this spec.
-10. **The manual vignette and only manual vignette** (decision 25): the spline table, the gain in the `vignette` pass (the derivative entry points need no change: the gain is in the scratch and no slot), the spline read with `fma`, the only-manual-vignette method as the gain then a copy, with no geometry, `lens-vignette`. Files: `crates/op/lens/{src/setup.rs, slang/lens.slang, generated/lens.wgsl}`, `crates/golden/src/{cases.rs, ports.rs, ports/lens.rs}`, `crates/golden/cases/lens-vignette.xmp`, this spec.
+10. **The manual vignette and only manual vignette** (built; decision 25; Golden results).
+   - `ManualVignette` in the setup: the 512-entry spline of `_init_vignette_spline` in f64, stored as f32, after the splines' rows in the table, and `2 · v_strength` in the uniforms; on where the strength is above 0, in both methods ported.
+   - The gain in the `vignette` pass, the spline read with `fma` as `_calc_vignette_spline` reads it, before the vignetting's division; the pass runs with the gain even with the vignetting off. The derivative entry points need no change, the gain being in the scratch and in no slot, but where the `vignette` pass alone writes the output, with no knots, they give 0.
+   - The only manual vignette method: no knots, no flags and no geometry, the gain then a copy as one pass, writing the output; its corrections done none, as `_commit_params_vig` sets them.
+   - Unit tests: the spline and its reading restated from darktable to the bit over five settings, the passes and tables of every method and setting with the gain, and only manual vignette on photos with and without corrections. GPU tests: the gain per pixel against its CPU form, with and without the vignetting, at two scales and from a buffer off the stage's corner; the derivatives with the gain against finite differences; the engine's render and derivatives with it, and the gain alone with derivatives 0; only manual vignette at strength 0 out of the plan.
+   - The case `lens-vignette`, `run`, `gradient` and `gradient --synthetic`; results into this spec.
+
+   Files: `crates/op/lens/{src/lib.rs, src/setup.rs, src/testing.rs, slang/lens.slang, generated/lens.wgsl}` and its tests, `crates/golden/src/{cases.rs, ports/lens.rs}`, `crates/golden/cases/lens-vignette.xmp`, this spec.
 21. **Panasonic** (new in 5.8.0; after task 6, numbered after Lensfun's tasks): the reader (IFD0's 0x0119, else 0xf119, through `GenericTiffReader`, darktable's nibble check and arithmetic, with a test of 0xf119 on an RW2's bytes copied into a TIFF's IFD0), `LensCorrection::Panasonic`, the setup's tables, the cases `lens-panasonic` and `lens-panasonic-s5m2`, results. Files as task 7's, `lens-panasonic*.xmp`.
 
 **Later:**
