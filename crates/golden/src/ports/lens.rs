@@ -26,7 +26,7 @@ use apertrust_operations::lens::{
 };
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    ParamValues, Pattern, SonyCorrection, Value,
+    PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value,
 };
 
 use super::words;
@@ -288,8 +288,9 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
 
 /// The maker, the model, the mosaic's side (6 for X-Trans, 2 for Bayer) and the
 /// corrections of a lens case's raw `image`: the Sony cases' two ARWs, the DNG case's
-/// Leica Q2, the Olympus case's OM-1 Mark II and `xtransIV.raf`, the Fujifilm cases'. A
-/// lens case on another raw needs its own entry here.
+/// Leica Q2, the Olympus case's OM-1 Mark II, the Panasonic cases' GH6 and S5M2 and
+/// `xtransIV.raf`, the Fujifilm cases'. A lens case on another raw needs its own entry
+/// here.
 fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrection) {
     match image {
         ILCE_7RM5 => ("Sony", "ILCE-7RM5", 2, LensCorrection::Sony(ilce_7rm5())),
@@ -300,6 +301,18 @@ fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrectio
             "OM-1MarkII",
             2,
             LensCorrection::Olympus(om_1_mark_ii()),
+        ),
+        DC_GH6 => (
+            "Panasonic",
+            "DC-GH6",
+            2,
+            LensCorrection::Panasonic(panasonic([1012, -626, 114, -32])),
+        ),
+        DC_S5M2 => (
+            "Panasonic",
+            "DC-S5M2",
+            2,
+            LensCorrection::Panasonic(panasonic([328, -372, -122, -167])),
         ),
         XTRANS_IV => ("Fujifilm", "X-T3", 6, LensCorrection::Fujifilm(x_t3())),
         other => panic!("no synthetic corrections for the lens case's raw {other}"),
@@ -318,6 +331,10 @@ const LEICA_Q2: &str = "Leica/Q2/L1000750.DNG";
 
 /// The Olympus case's raw, from the raw.pixls.us corpus.
 const OM_1_MARK_II: &str = "OM System/OM-1 Mark II/20mp-12bit.orf";
+
+/// The Panasonic cases' raws, from the raw.pixls.us corpus.
+const DC_GH6: &str = "Panasonic/DC-GH6/1-1.RW2";
+const DC_S5M2: &str = "Panasonic/DC-S5M2/P1126458_mechanical.RW2";
 
 /// Sony's corrections of `nc` knots, as `apertrust-raw` reads its ARW tags: the
 /// distortion in 2⁻¹⁴, chromatic aberration in 2⁻²¹ and vignetting in 2⁻¹³ steps.
@@ -421,6 +438,18 @@ fn om_1_mark_ii() -> OlympusCorrection {
             -0.00011630853,
             -0.0001507004,
         ],
+    }
+}
+
+/// Panasonic's corrections as `apertrust-raw` reads an RW2's DistortionInfo, from its
+/// values `v[8]`, `v[4]`, `v[11]` and `v[5]`: a, b and c in 32768ths, and the scale
+/// `1 / (1 + v[5] / 32768)`.
+fn panasonic([a, b, c, scale]: [i16; 4]) -> PanasonicCorrection {
+    PanasonicCorrection {
+        a: f32::from(a) / 32768.0,
+        b: f32::from(b) / 32768.0,
+        c: f32::from(c) / 32768.0,
+        scale: 1.0 / (1.0 + f32::from(scale) / 32768.0),
     }
 }
 
@@ -567,7 +596,7 @@ mod tests {
     fn every_case_runs_as_a_plan_on_the_next_release() {
         let is_lens = |case: &Case| case.operation == "lens";
         let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 9);
+        assert_eq!(lens.len(), 11);
         for case in cases::CASES {
             assert_eq!(
                 case.reference == Reference::Next,
@@ -584,7 +613,8 @@ mod tests {
                 let moved = perturbed_values(case, index, 1e-3).unwrap();
                 let (_, value) = fine_tune(&plan_values(case).unwrap().unwrap(), index).unwrap();
                 assert_eq!(moved.float(slot), value + 1e-3);
-                let blind = case.name == "lens-dng" && *slot == "cor_dist_ft";
+                let blind = matches!(case.name, "lens-dng" | "lens-panasonic-s5m2")
+                    && *slot == "cor_dist_ft";
                 assert_eq!(sweep_blind(case, slot).is_some(), blind, "{}", case.name);
             }
             let step = match case.name {
