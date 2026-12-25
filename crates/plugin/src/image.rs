@@ -629,7 +629,7 @@ pub struct Camera {
     pub user_crop: Option<[f32; 4]>,
     /// The corrections the raw records for its lens, as darktable reads them, its
     /// `exif_correction_type` and `exif_correction_data` (decision 25); `None` where
-    /// darktable finds none. A DNG's, Sony's, Fujifilm's and Olympus's are read so far.
+    /// darktable finds none: a DNG's, Sony's, Fujifilm's, Olympus's or Panasonic's.
     pub lens_correction: Option<LensCorrection>,
     /// The exposure the camera held back from the raw in a highlight-preserving mode, in
     /// EV, as darktable's `exif_highlight_preservation` estimates it from the maker notes
@@ -681,6 +681,7 @@ pub enum LensCorrection {
     Fujifilm(FujifilmCorrection),
     Dng(DngCorrection),
     Olympus(OlympusCorrection),
+    Panasonic(PanasonicCorrection),
 }
 
 /// A Sony raw's DistortionCorrParams, ChromaticAberrationCorrParams and
@@ -751,6 +752,17 @@ pub struct OlympusCorrection {
     pub has_ca: bool,
     /// car0, car2, car4, cab0, cab2 and cab4.
     pub ca: [f32; 6],
+}
+
+/// A Panasonic raw's DistortionInfo, tag 0x0119 of an RW2's IFD0, darktable's `panasonic`
+/// (new in 5.8.0): the output radius is `Ru = Rd + scale · (a Rd³ + b Rd⁵ + c Rd⁷)` for the
+/// input radius `Rd`, both normalised to the half-diagonal.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PanasonicCorrection {
+    pub a: f32,
+    pub b: f32,
+    pub c: f32,
+    pub scale: f32,
 }
 
 /// Values repeating from the top-left of the mosaic, row by row: a CFA's colours (0

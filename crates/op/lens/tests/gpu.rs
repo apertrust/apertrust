@@ -363,7 +363,7 @@ fn the_vignetting_divides_each_pixel_by_its_brightness() {
             let committed = lens::commit(&params, &image).unwrap();
             let no_vignette = match &corrections {
                 LensCorrection::Dng(dng) => !dng.has_vignette,
-                LensCorrection::Olympus(_) => true,
+                LensCorrection::Olympus(_) | LensCorrection::Panasonic(_) => true,
                 LensCorrection::Sony(_) | LensCorrection::Fujifilm(_) => false,
             };
             assert_eq!(committed.keeps_brightness(), no_vignette, "{name}");

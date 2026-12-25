@@ -314,8 +314,8 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// `image`, and the manual vignette correction every method applies. The only manual
 /// vignette method corrects nothing but by that gain: no knots, no flags. `NotPorted` for
 /// the Lensfun method and embedded metadata on a photo without corrections (which
-/// darktable gives Lensfun's method while the module has not been set, and copies after).
-/// Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
+/// darktable gives Lensfun's method while the module has not been set, and copies after),
+/// and Panasonic's corrections, until their build task. Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
 /// Deliberate differences, 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
     let vignette = manual_vignette(params);
@@ -354,6 +354,9 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         Some(LensCorrection::Fujifilm(fuji)) => fujifilm(fine, bits, fuji),
         Some(LensCorrection::Dng(correction)) => dng(fine, bits, correction),
         Some(LensCorrection::Olympus(correction)) => olympus(fine, bits, correction),
+        Some(LensCorrection::Panasonic(_)) => {
+            return Err(not_ported("Panasonic's embedded corrections"));
+        }
     };
     autoscale(&mut splines, [image.width, image.height]);
     let scale_md = params.float("scale_md");

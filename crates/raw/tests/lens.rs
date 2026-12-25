@@ -17,8 +17,8 @@
 //! Holds the lens corrections the decoder reads to what darktable reads (decision
 //! 25): `corpus/lens-exiv2.txt` is Exiv2's dump of the tags, and darktable's checks and
 //! arithmetic from `_check_dng_opcodes` and `_check_lens_correction_data` are restated here
-//! over it, so rawler's parse meets Exiv2's and the reader meets darktable's. A DNG's,
-//! Sony's, Fujifilm's and Olympus's so far.
+//! over it, so rawler's parse meets Exiv2's and the reader meets darktable's: a DNG's,
+//! Sony's, Fujifilm's, Olympus's and Panasonic's.
 //!
 //! Needs the raw corpus (`tools/fetch-raw-corpus.sh`) and darktable's integration
 //! images (`APERTRUST_TEST_IMAGES`): `cargo test --release -p apertrust-raw -- --ignored`.
@@ -27,7 +27,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use apertrust_raw::{
-    DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, SonyCorrection,
+    DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, PanasonicCorrection,
+    SonyCorrection,
 };
 
 const LIST: &str = include_str!("corpus/files.sha256");
@@ -126,6 +127,23 @@ fn the_corpus_reads_as_darktable_reads_it() {
             other => panic!("{orf}: {other:?}"),
         }
     }
+    // The three RW2s carry Panasonic's distortion: the GH6's barrel, to 1.5% at the
+    // corner, the S5M2's two pincushions, to 0.5%.
+    for (rw2, corner) in [
+        ("Panasonic/DC-GH6/1-1.RW2", 1.015_3),
+        ("Panasonic/DC-S5M2/P1126458_mechanical.RW2", 0.994_9),
+        ("Panasonic/DC-S5M2/P1126473_96MP.RW2", 0.995_0),
+    ] {
+        assert!(names.contains(&rw2));
+        match darktable(rw2) {
+            Some(LensCorrection::Panasonic(read)) => {
+                // The corner's output radius over its input radius.
+                let f = 1.0 + read.scale * (read.a + read.b + read.c);
+                assert!((f - corner).abs() < 5e-5, "{rw2}: {f}");
+            }
+            other => panic!("{rw2}: {other:?}"),
+        }
+    }
 }
 
 /// The GoPro HERO5 Black's GPR, which rawler cannot decode.
@@ -174,25 +192,28 @@ fn check(name: &str, read: Option<LensCorrection>) -> Option<LensCorrection> {
 }
 
 /// What darktable's `_check_dng_opcodes` and `_check_lens_correction_data` store for a
-/// raw's tags: a DNG's opcodes, then Sony's, then Fujifilm's, then Olympus's, the later
-/// replacing the earlier, though no corpus file holds two.
+/// raw's tags: a DNG's opcodes, then Sony's, then Fujifilm's, then Olympus's, then
+/// Panasonic's, the later replacing the earlier, though no corpus file holds two.
 fn darktable(name: &str) -> Option<LensCorrection> {
     let dng = darktable_dng(name);
     let sony = darktable_sony(name);
     let fuji = darktable_fujifilm(name);
     let olympus = darktable_olympus(name);
+    let panasonic = darktable_panasonic(name);
     let found = [
         dng.is_some(),
         sony.is_some(),
         fuji.is_some(),
         olympus.is_some(),
+        panasonic.is_some(),
     ];
     assert!(
         found.iter().filter(|&&found| found).count() <= 1,
         "{name} holds two"
     );
-    olympus
-        .map(LensCorrection::Olympus)
+    panasonic
+        .map(LensCorrection::Panasonic)
+        .or(olympus.map(LensCorrection::Olympus))
         .or(fuji.map(LensCorrection::Fujifilm))
         .or(sony.map(LensCorrection::Sony))
         .or(dng.map(LensCorrection::Dng))
@@ -408,4 +429,28 @@ fn darktable_olympus(name: &str) -> Option<OlympusCorrection> {
         }
     }
     (olympus.has_dist || olympus.has_ca).then_some(olympus)
+}
+
+/// What darktable's `_check_lens_correction_data` stores for Panasonic's DistortionInfo,
+/// restated in its own indices: `Exif.PanasonicRaw.0x0119`, else `Exif.Image.0xf119`, of 32
+/// bytes, as sixteen little-endian `int16`, correcting where the low nibble of `v[7]` is 1.
+fn darktable_panasonic(name: &str) -> Option<PanasonicCorrection> {
+    let tags = tags(name);
+    let pos = tags
+        .get("PanasonicRaw.0x0119")
+        .or_else(|| tags.get("Image.0xf119"))?;
+    if pos.len() != 32 {
+        return None;
+    }
+    let buf: Vec<u8> = pos.iter().map(|byte| byte.parse().unwrap()).collect();
+    let v: Vec<i16> = buf
+        .chunks(2)
+        .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    ((v[7] & 0x0f) == 1).then(|| PanasonicCorrection {
+        scale: 1.0 / (1.0 + v[5] as f32 / 32768.0),
+        a: v[8] as f32 / 32768.0,
+        b: v[4] as f32 / 32768.0,
+        c: v[11] as f32 / 32768.0,
+    })
 }
