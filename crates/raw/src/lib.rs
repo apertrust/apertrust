@@ -55,7 +55,8 @@ mod white_balance_presets;
 
 pub use exif::{DateTime, Direction, Exif, Resolution, Speed};
 pub use lens::{
-    DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, SonyCorrection,
+    DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, PanasonicCorrection,
+    SonyCorrection,
 };
 pub use preview::{
     Embedded, PREVIEW_VERSION, Preview, read_embedded_file, read_jpeg, read_preview,
@@ -129,7 +130,8 @@ pub struct RawImage {
     /// 24); `None` if the file records none.
     pub iso: Option<f32>,
     /// The corrections the file records for its lens, as darktable reads them (decision
-    /// 25); `None` where darktable finds none. Only Fujifilm's are read so far.
+    /// 25); `None` where darktable finds none: a DNG's, Sony's, Fujifilm's, Olympus's or
+    /// Panasonic's.
     pub lens_correction: Option<LensCorrection>,
     /// The exposure the camera held back from the raw in a highlight-preserving mode, in
     /// EV, as darktable estimates it from the maker notes (its

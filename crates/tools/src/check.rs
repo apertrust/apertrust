@@ -659,7 +659,9 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
     }
 }
 
-/// Sweeps `tool`'s binding over `image`: at its defaults it must set nothing; with
+/// Sweeps `tool`'s binding over `image`: at its defaults it must set nothing, but for a
+/// switched tool whose being on plans nothing ([`ProcessingTool::planned_while_on`]),
+/// which is bound only while on and may set what plans its operation there; with
 /// each control alone across its range, and with every control at one end of its range
 /// together, it must set only parameters it owns, each within its schema. With each
 /// control alone across its range, its follow writes ([`ProcessingTool::follow`]) must name
@@ -679,7 +681,8 @@ pub fn sweep(
     let defaults = tool.defaults(image);
     let base = Base::new(operations, image);
     let mut problems = Vec::new();
-    if !tool.bind(&ToolValues::new(), image, &base).is_empty() {
+    let plans_itself = definition.switched && !tool.planned_while_on();
+    if !plans_itself && !tool.bind(&ToolValues::new(), image, &base).is_empty() {
         problems.push("at its defaults it sets parameters".to_owned());
     }
     let mut tries: Vec<(String, ToolValues)> = Vec::new();

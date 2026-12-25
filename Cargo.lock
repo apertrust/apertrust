@@ -457,6 +457,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-lensfun"
+version = "0.0.0"
+dependencies = [
+ "quick-xml 0.42.0",
+]
+
+[[package]]
 name = "apertrust-library"
 version = "0.0.0"
 dependencies = [
@@ -635,6 +642,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-op-lens"
+version = "0.0.0"
+dependencies = [
+ "apertrust-color",
+ "apertrust-engine",
+ "apertrust-op-flip",
+ "apertrust-op-lens",
+ "apertrust-plugin",
+ "pollster",
+]
+
+[[package]]
 name = "apertrust-op-primaries"
 version = "0.0.0"
 dependencies = [
@@ -733,6 +752,7 @@ dependencies = [
  "apertrust-op-grain",
  "apertrust-op-hazeremoval",
  "apertrust-op-highlights",
+ "apertrust-op-lens",
  "apertrust-op-primaries",
  "apertrust-op-rawprepare",
  "apertrust-op-rgbcurve",

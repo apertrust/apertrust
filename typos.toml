@@ -12,6 +12,8 @@ extend-exclude = [
   "crates/raw/tests/corpus/",
   # darktable's white balance presets, its file unchanged (decision 45).
   "data/wb_presets.json",
+  # lensfun's database, its files unchanged: makers, models and lens names.
+  "data/lensfun/",
   # Written by tools: tools/build-kernels.sh from the Slang, tools/credits.sh from
   # Cargo.lock, with the components' licences as their authors wrote them.
   "crates/**/generated/",

@@ -955,7 +955,7 @@ name = "Complete"
 id = "adjust"
 
 [order]
-adjust = ["exposure", "retouch", "lens_correction"]
+adjust = ["exposure", "retouch", "chromatic_aberrations"]
 "#;
     let file = sent.0.join("elsewhere.toml");
     std::fs::write(&file, text).expect("a file");
@@ -974,7 +974,7 @@ adjust = ["exposure", "retouch", "lens_correction"]
     assert!(!shown.contains(&"retouch"));
     let mut window = host.draw(OperatingSystem::Nix);
     window.run();
-    let text = "Complete 2 names 2 tools this version doesn’t have, Retouch and Lens correction: they were left out";
+    let text = "Complete 2 names 2 tools this version doesn’t have, Retouch and Chromatic aberrations: they were left out";
     window.get_by_role_and_label(Role::Button, text);
     // Until the window closes: not in the next one.
     window.get_by_role_and_label(Role::Button, "Cancel").click();
