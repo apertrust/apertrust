@@ -226,7 +226,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         Err(EditError::Param { .. })
     ));
     assert!(matches!(
-        set(("lens", 0), "distortion", Value::Float(0.0)),
+        set(("no_such_operation", 0), "distortion", Value::Float(0.0)),
         Err(EditError::UnknownOperation(_))
     ));
     assert_eq!(set(("exposure", 0), "black", Value::Float(0.02)), Ok(()));

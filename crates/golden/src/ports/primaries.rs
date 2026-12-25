@@ -120,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sweep_blind_parameters_are_the_primaries_one_light_s_x_and_a_black_at_0() {
+    fn the_sweep_blind_parameters_are_the_primaries_one_light_s_x_a_black_at_0_and_a_dng_s_warp() {
         // The synthetic sweep skips them; the cases check them, the primaries' all four
         // slots.
         let mut blind = Vec::new();
@@ -139,6 +139,7 @@ mod tests {
                 ("primaries", "green_purity"),
                 ("rgblevels-average", "black"),
                 ("channelmixerrgb-from-wb-unprepared", "x"),
+                ("lens-dng", "cor_dist_ft"),
             ]
         );
     }
