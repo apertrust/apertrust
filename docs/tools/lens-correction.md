@@ -434,10 +434,10 @@ What darktable's page has that the tool does not:
   - **Kept values:** the camera, lens and three fields default per photo through `ProcessingTool::defaults`; only values set by hand are kept; `has_been_set` is a fixed parameter the binding writes ([The lens follows the photo](#the-lens-follows-the-photo)).
 - **Row ids:** N, a letter no page uses.
 - **In `TOOLS`:** before Rotate and Perspective; the workspaces place it.
+- **Auto adjust leaves it off** for now. Turning it on where the raw carries corrections or the database finds the lens is planned with Auto adjust's straightening step, since a lens's distortion bends the lines straightening reads (#2243).
 
 ### Open questions
 
 Each with options and a recommendation; until answered, the page holds the recommendation.
 
-1. **Whether the Toolbar's Auto adjust turns Lens Correction on** where the raw carries corrections or the database finds the lens. It would make the best starting point better, and darktable has nothing like it. **Recommended:** not in 0.2; decided with the auto adjust's next step.
-2. **The fields' lists:** darktable's lists of values with typing, as designed; typing alone, a plainer row; or lists alone, darktable's choices without free values. **Recommended:** both, as darktable's editable comboboxes (decision 107 left it to the port).
+1. **The fields' lists:** darktable's lists of values with typing, as designed; typing alone, a plainer row; or lists alone, darktable's choices without free values. **Recommended:** both, as darktable's editable comboboxes (decision 107 left it to the port).
