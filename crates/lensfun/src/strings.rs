@@ -14,8 +14,13 @@
 // You should have received a copy of the GNU Lesser General Public License
 // along with this library.  If not, see <http://www.gnu.org/licenses/>.
 
-//! lensfun's strings: its multi-language strings (`lfMLstr`, `lf_mlstr_add`) and its
-//! comparison of names (`_lf_strcmp`), on GLib's Unicode functions.
+//! lensfun's strings: its multi-language strings (`lfMLstr`, `lf_mlstr_add`), its
+//! comparisons of names (`_lf_strcmp`, `_lf_mlstrcmp`) and its fuzzy match of a searched
+//! name against a database's (`lfFuzzyStrCmp`), on GLib's Unicode functions.
+
+use self::casefold::CASEFOLD;
+use crate::atof::is_c_space;
+use crate::sorted::insert_sorted;
 
 /// A multi-language string, lensfun's `lfMLstr`: a default string, then any number of
 /// translations, each a language code and its string, as the database's `lang` attribute
@@ -98,6 +103,17 @@ impl MlStr {
     }
 }
 
+impl MlStr {
+    /// The default string, then each translation's string, up to the first empty one, as
+    /// `_lf_mlstrcmp` and `lfFuzzyStrCmp::Compare` walk a multi-language string: an empty
+    /// default string walks none.
+    pub(crate) fn variants(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.as_str())
+            .chain(self.translations().map(|(_, value)| value))
+            .take_while(|value| !value.is_empty())
+    }
+}
+
 impl std::fmt::Debug for MlStr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut list = f.debug_list();
@@ -148,6 +164,174 @@ pub(crate) fn lf_strcmp(s1: Option<&str>, s2: Option<&str>) -> i32 {
     }
 }
 
+/// `_lf_mlstrcmp(s1, s2)`: 0 where `s1` equals, by [`lf_strcmp`], the default string or a
+/// translation of `s2`; otherwise `s1` against the default string. No string sorts first.
+pub(crate) fn lf_mlstrcmp(s1: Option<&str>, s2: Option<&MlStr>) -> i32 {
+    let (s1, s2) = match (s1, s2) {
+        (None, None) => return 0,
+        (None, Some(_)) => return -1,
+        (Some(_), None) => return 1,
+        (Some(s1), Some(s2)) => (s1, s2),
+    };
+    let mut first = None;
+    for variant in s2.variants() {
+        let cmp = lf_strcmp(Some(s1), Some(variant));
+        if cmp == 0 {
+            return 0;
+        }
+        first.get_or_insert(cmp);
+    }
+    first.unwrap_or(0)
+}
+
+/// `lfFuzzyStrCmp`: a searched name, split into its words, matched against names of the
+/// database by the words they share.
+pub(crate) struct FuzzyStrCmp {
+    /// The pattern's words, case-folded and sorted.
+    pattern_words: Vec<String>,
+    /// Whether every word of the pattern must be in a match, lensfun's default, or a match
+    /// of fewer words scores less (`LF_SEARCH_LOOSE`).
+    match_all_words: bool,
+}
+
+impl FuzzyStrCmp {
+    /// `lfFuzzyStrCmp(pattern, allwords)`.
+    pub(crate) fn new(pattern: Option<&str>, match_all_words: bool) -> FuzzyStrCmp {
+        FuzzyStrCmp {
+            pattern_words: pattern.map(split).unwrap_or_default(),
+            match_all_words,
+        }
+    }
+
+    /// `Compare(match)`: the words of `matched` the pattern's words are found among, in
+    /// one walk over both sorted lists, scored `200 × found / (pattern words + match
+    /// words)`, so 100 where the two have the same words. With every word required, 0 as
+    /// soon as one is missing. 0 where either has no words.
+    pub(crate) fn compare(&self, matched: &str) -> i32 {
+        let match_words = split(matched);
+        if match_words.is_empty() || self.pattern_words.is_empty() {
+            return 0;
+        }
+        let len = match_words.len() as isize;
+        let mut mi: isize = 0;
+        let mut score = 0;
+        for pattern_word in &self.pattern_words {
+            let old_mi = mi;
+            while mi < len {
+                match pattern_word.as_str().cmp(&match_words[mi as usize]) {
+                    std::cmp::Ordering::Equal => {
+                        score += 1;
+                        break;
+                    }
+                    // The lists are sorted, so the word is not in the match.
+                    std::cmp::Ordering::Less => {
+                        if self.match_all_words {
+                            return 0;
+                        }
+                        mi = old_mi - 1;
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => mi += 1,
+                }
+            }
+            if self.match_all_words {
+                if mi >= len {
+                    return 0;
+                }
+                mi += 1;
+            } else if mi >= len {
+                mi = old_mi;
+            } else {
+                mi += 1;
+            }
+        }
+        (score * 200) / (self.pattern_words.len() + match_words.len()) as i32
+    }
+
+    /// `Compare(lfMLstr match)`: the best score of the default string and its translations,
+    /// stopping at 100 or more; 0 for no string.
+    pub(crate) fn compare_ml(&self, matched: Option<&MlStr>) -> i32 {
+        let mut best = 0;
+        for variant in matched.into_iter().flat_map(MlStr::variants) {
+            let score = self.compare(variant);
+            if score > best {
+                best = score;
+                if best >= 100 {
+                    break;
+                }
+            }
+        }
+        best
+    }
+}
+
+/// `lfFuzzyStrCmp::Split`: the words of `text`, each a run of digits and points, of
+/// punctuation or of other characters, white space between them dropped, as C's character
+/// classes read bytes in the C locale. A word of one punctuation mark, or the one letter
+/// "f" or "F", is dropped, but not "+" or "*". Each word is case-folded as GLib folds it and
+/// put in its place by lensfun's sorted insert, in byte order.
+pub(crate) fn split(text: &str) -> Vec<String> {
+    let bytes = text.as_bytes();
+    let mut words: Vec<String> = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        while at < bytes.len() && is_c_space(bytes[at]) {
+            at += 1;
+        }
+        if at == bytes.len() {
+            break;
+        }
+        let word = at;
+        at += 1;
+        let first = bytes[word];
+        if first.is_ascii_digit() {
+            while at < bytes.len() && (bytes[at].is_ascii_digit() || bytes[at] == b'.') {
+                at += 1;
+            }
+        } else if first.is_ascii_punctuation() {
+            while at < bytes.len() && bytes[at].is_ascii_punctuation() {
+                at += 1;
+            }
+        } else {
+            while at < bytes.len()
+                && !is_c_space(bytes[at])
+                && !bytes[at].is_ascii_digit()
+                && !bytes[at].is_ascii_punctuation()
+            {
+                at += 1;
+            }
+        }
+        let solitary = at - word == 1
+            && (first.is_ascii_punctuation() || first.eq_ignore_ascii_case(&b'f'))
+            && first != b'*'
+            && first != b'+';
+        if solitary {
+            continue;
+        }
+        // Words end only at ASCII bytes, so each is whole UTF-8.
+        let folded = casefold(&text[word..at]);
+        insert_sorted(&mut words, folded, |a, b| match a.cmp(b) {
+            std::cmp::Ordering::Less => -1,
+            std::cmp::Ordering::Equal => 0,
+            std::cmp::Ordering::Greater => 1,
+        });
+    }
+    words
+}
+
+/// GLib's `g_utf8_casefold`: each character's full case folding where it differs from its
+/// lower case, else [`glib_tolower`].
+pub(crate) fn casefold(text: &str) -> String {
+    let mut folded = String::with_capacity(text.len());
+    for c in text.chars() {
+        match CASEFOLD.binary_search_by_key(&c, |&(from, _)| from) {
+            Ok(at) => folded.push_str(CASEFOLD[at].1),
+            Err(_) => folded.push(glib_tolower(c)),
+        }
+    }
+    folded
+}
+
 /// One side of `_lf_strcmp`: the characters as it reads them, with a NUL at the end.
 struct Reader<'a> {
     rest: std::str::Chars<'a>,
@@ -190,15 +374,21 @@ impl<'a> Reader<'a> {
 /// GLib's `g_unichar_isspace`: tab, line feed, form feed and carriage return, and every
 /// space, line and paragraph separator. Rust's white space is those and the vertical tab
 /// and the next-line character, which GLib leaves out.
-fn glib_isspace(c: char) -> bool {
+pub(crate) fn glib_isspace(c: char) -> bool {
     c != '\u{0b}' && c != '\u{85}' && c.is_whitespace()
 }
 
 /// GLib's `g_unichar_tolower`, the first character of the full lower case, as GLib takes
-/// the first of a special case's characters ("İ" lower-cases to "i").
-fn glib_tolower(c: char) -> char {
+/// the first of a special case's characters ("İ" lower-cases to "i"). GLib lower-cases
+/// only uppercase and titlecase letters, so the Roman numerals Ⅰ to Ⅿ and the circled
+/// letters Ⓐ to Ⓩ, which Unicode gives a lower case too, stay as they are.
+pub(crate) fn glib_tolower(c: char) -> char {
+    if matches!(c, '\u{2160}'..='\u{216f}' | '\u{24b6}'..='\u{24cf}') {
+        return c;
+    }
     c.to_lowercase().next().unwrap_or(c)
 }
 
+mod casefold;
 #[cfg(test)]
 mod tests;

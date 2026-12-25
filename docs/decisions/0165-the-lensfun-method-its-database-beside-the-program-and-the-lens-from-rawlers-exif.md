@@ -50,7 +50,7 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 - The focus distance comes from Canon's, Nikon's, Olympus's and Sony's maker notes, and Panasonic's lens type as text, read through `tags.rs` where rawler's parsers reach them. Without a distance, 1000 m, as darktable's own fallback.
 - Most of rawler's differences from Exiv2's names are the maker's prefix, which lensfun's lookup does not need. It searches with the maker unset, and its fuzzy match asks only that every searched word be in the database's name.
 - A corpus test holds the camera and lens the lookup chooses from rawler's names against the choice from darktable's names, and the spec lists every raw where they differ.
-- Where nothing is found, the operation makes no Lensfun correction and the tool says so. The person picks the camera and the lens from the database's lists, the lenses from the whole database where the camera is unknown, as darktable 5.8.0's page offers. The pick is stored in the edit's `camera` and `lens` and used as it is afterwards. A correction still needs a camera the database knows, since its crop factor comes from it.
+- Where nothing is found, the operation makes no Lensfun correction and the tool says so. The person picks the camera and the lens from the database's lists, as darktable 5.8.0's page offers. Where the camera is unknown the lens list is empty, as darktable's is, since lensfun finds no lens with neither a camera nor a name, and a typed lens name finds its matches on every mount, as darktable's find lens does. The pick is stored in the edit's `camera` and `lens` and used as it is afterwards. A correction still needs a camera the database knows, since its crop factor comes from it.
 
 **The default method stays darktable's:** embedded metadata where the raw carries corrections, else Lensfun (`reload_defaults`), with darktable's defaults for every Lensfun field, the automatic scale included.
 
@@ -89,7 +89,7 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 ## Consequences
 
 - `docs/ports/lens-lensfun.md` holds the spec and its build tasks 11 to 20 and 22; `docs/ports/lens.md` points to it.
-- `crates/lensfun` holds the port, with its layer rule, its entry in `docs/crates.md` and its LGPL-3.0-only licence and headers; its database reader is built, the lookup and the modifier are to come (slices 12 and 14).
+- `crates/lensfun` holds the port, with its layer rule, its entry in `docs/crates.md` and its LGPL-3.0-only licence and headers; its database reader and its lookup are built (slices 11 and 12), the modifier is to come (slice 14).
 - `data/lensfun/` holds the database, with its rows in `data/README.md`; `licences/` and `CREDITS.md` credit the database and lensfun. `apertrust-op-lens`'s build script writes the table of hashes, `lensfun::database` reads and checks the files, and `apertrust-base`'s `folders::resources` finds them (slice 11).
 - Each package carries `lensfun/` in its resources folder, and `licences/LGPL-3.0.txt` in its licences: `packaging/Packager.toml`'s resources, `packaging/linux/rpm.toml`, the snap beside its own kind, the zip, the tarball and the APK's assets, copied by `tools/package.sh` (`docs/packaging.md`). The data folder decision 45 keeps out of packages gains this one exception.
 - `apertrust-plugin` gains `Camera::exif_lens`, `Camera::shading_compensation` and `Operation::text_choices`; `apertrust-raw`'s `tags.rs` the maker notes' focus distances, Panasonic's lens type and the shading compensation.
