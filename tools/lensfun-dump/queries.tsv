@@ -1,0 +1,245 @@
+# The queries `lensfun-dump lookup` answers into crates/lensfun/tests/fixtures/lookup.txt,
+# one a line, tab-separated, with \t, \n, \\ and \xHH escapes in a field:
+#   cameras MAKER MODEL FLAGS           FindCamerasExt (maker, model, flags)
+#   lenses MOUNT CROP MAKER MODEL FLAGS FindLenses (a camera of that mount and crop factor,
+#                                       maker, model, flags); MOUNT "-" is no camera
+#   chain MAKER MODEL LENS FLAGS        FindCamerasExt (maker, model, 0)'s first, then
+#                                       FindLenses (it, NULL, lens, flags), as darktable's
+#                                       reload_defaults searches
+# An empty MAKER, MODEL or LENS is none, as lensfun reads an empty one. FLAGS: 1 is
+# LF_SEARCH_LOOSE, 2 LF_SEARCH_SORT_AND_UNIQUIFY.
+
+# The corpus (crates/raw/tests/corpus/files.sha256): Make and Model as IFD0 writes them,
+# trimmed, with rawler's lens name, then, where it differs, Exiv2's as the variables corpus
+# describes it (docs/ports/variables.md): the maker before Canon's, Nikon F's, Olympus's,
+# Samsung's and Sigma's lenses.
+chain	Canon	Canon EOS 5D Mark III	EF70-200mm f/2.8L IS II USM	0
+chain	Canon	Canon EOS 5D Mark III	Canon EF 70-200mm f/2.8L IS II USM	0
+chain	Apple	iPhone 12 Pro	iPhone 12 Pro back triple camera 4.2mm f/1.6	0
+chain	Canon	Canon EOS 5D Mark II		0
+chain	Canon	Canon EOS 5D Mark IV	24-70mm	0
+chain	Canon	Canon EOS 5D Mark IV	Sigma 24-70mm f/2.8 IF EX DG HSM	0
+chain	Canon	Canon EOS 7D Mark II	EF 50mm f/1.4 USM	0
+chain	Canon	Canon EOS 7D Mark II	Canon EF 50mm f/1.4 USM	0
+chain	Canon	Canon EOS 90D	EF-S 18-55mm f/3.5-5.6 IS	0
+chain	Canon	Canon EOS 90D	Canon EF-S 18-55mm f/3.5-5.6 IS	0
+chain	Canon	Canon EOS M50	EF-M 18-150mm f/3.5-6.3 IS STM	0
+chain	Canon	Canon EOS R5	50mm f/1.4 DG HSM | A	0
+chain	Canon	Canon EOS R5	Sigma 50mm f/1.4 DG HSM | A	0
+chain	Canon	Canon EOS R6m2	EF 50mm f/1.8 II	0
+chain	FUJIFILM	GFX 50S	GF63mmF2.8 R WR	0
+chain	FUJIFILM	X-E4	XF27mmF2.8 R WR	0
+chain	FUJIFILM	X-H2S	XF16-80mmF4 R OIS WR	0
+chain	FUJIFILM	X-T5	XF18mmF2 R	0
+chain	FUJIFILM	X100VI		0
+chain	Google	Pixel 4a		0
+chain	Leica Camera AG	LEICA M MONOCHROM (Typ 246)	Summarit-M 1:2.4/50	0
+chain	LEICA CAMERA AG	LEICA Q2	28.0 mm f/1.7	0
+chain	NIKON CORPORATION	NIKON D5100	AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED	0
+chain	NIKON CORPORATION	NIKON D5100	Nikon AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED	0
+chain	NIKON CORPORATION	NIKON D850	35mm F1.4 DG HSM	0
+chain	NIKON CORPORATION	NIKON D850	Sigma 35mm F1.4 DG HSM	0
+chain	NIKON CORPORATION	NIKON Z 6	Nikkor Z 24-70mm f/4 S	0
+chain	NIKON CORPORATION	NIKON Z 9	Nikkor Z 14-30mm f/4 S	0
+chain	OM Digital Solutions	OM-1MarkII	M.Zuiko Digital ED 12-40mm F2.8 Pro	0
+chain	OLYMPUS CORPORATION	E-M1MarkIII	M.Zuiko Digital ED 12-40mm F2.8 Pro	0
+chain	OLYMPUS CORPORATION	E-M1MarkIII	Olympus M.Zuiko Digital ED 12-40mm F2.8 Pro	0
+chain	Panasonic	DC-GH6		0
+chain	Panasonic	DC-S5M2	SAMYANG 35-150mm F2-2.8	0
+chain	RICOH IMAGING COMPANY, LTD.	PENTAX K-1 Mark II		0
+chain	RICOH IMAGING COMPANY, LTD.	PENTAX K-3 Mark III	Sigma 18-200mm F3.5-6.3 DC Macro HSM	0
+chain	Phase One A/S	IQ3 100MP		0
+chain	SAMSUNG	NX1	NX 16-50mm F2-2.8 S ED OIS	0
+chain	SAMSUNG	NX1	Samsung NX 16-50mm F2-2.8 S ED OIS	0
+chain	SONY	ILCE-1	FE 135mm F1.8 GM	0
+chain	SONY	ILCE-6400	E PZ 18-105mm F4 G OSS	0
+chain	SONY	ILCE-7RM5	FE 50mm F1.2 GM	0
+# darktable's test images: mire1.cr2 (tests 0097 and 0151) and hlrecovery.arw (test 0096).
+chain	Canon	Canon EOS 40D	EF100mm f/2.8 Macro USM	0
+chain	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	0
+chain	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	2
+chain	SONY	DSC-RX100M3		0
+chain	SONY	DSC-RX100M3	24-70mm F1.8-2.8	0
+chain	Canon	Canon EOS 40D	Unknown Lens (169)	0
+
+# Cameras: the maker and the model each fuzzy, every word required unless loose.
+cameras	Canon	Canon EOS 40D	0
+cameras		Canon EOS 40D	0
+cameras	Samsung		0
+cameras	canon	eos 40d	0
+cameras	Canon	EOS 40D	0
+cameras	Canon	40D	0
+cameras	Canon	EOS 40D Mark II	0
+cameras	Canon	EOS 40D Mark II	1
+cameras	Nikon	D850	0
+cameras	NIKON CORPORATION	NIKON D850	0
+cameras		NIKON D850	0
+cameras		ILCE-7RM5	0
+cameras		Alpha 7R V	0
+cameras	Sony	RX100 III	0
+cameras		DSC-RX100M3	0
+cameras	Olympus	E-M1MarkIII	0
+cameras	Olympus	E-M1 Mark III	0
+cameras	OM Digital Solutions	OM-1MarkII	0
+cameras	Panasonic	DMC-TZ70	0
+cameras	Panasonic	TZ70	0
+cameras	Olympus	µ-mini Digital	0
+cameras	Olympus	\xc2\xb5-mini	0
+cameras	Fujifilm	X100	0
+cameras	Fujifilm	X100	1
+cameras	Pentax	K-3 Mark III	0
+cameras	Ricoh	GR	0
+cameras	Leica	Q2	0
+cameras	Zenit	\xd0\x97\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x82	0
+cameras	\xd0\x9a\xd0\x9c\xd0\x97		0
+cameras	Generic		0
+cameras	Generisch		0
+cameras	  Canon  	  EOS   40D  	0
+cameras	Canon	EOS--40D	0
+cameras	Canon	EOS-40D	0
+cameras	Canon	eos40d	0
+cameras	f	f	0
+cameras	Canon	f	0
+cameras	Canon	-	0
+cameras	Canon	+	0
+cameras	Canon	 	0
+cameras	Canon	1.4	0
+cameras	Canon	EOS 5D	0
+cameras	Canon	EOS 5D	2
+cameras	Unknown maker	Unknown model	0
+cameras	Unknown maker	Unknown model	1
+cameras	Canon	Unknown model	1
+cameras	Sony	widescreen mode	0
+cameras	Sony	DSC-RX100	0
+cameras	Hasselblad	CFV-50c/Flash Sync	0
+cameras	Hasselblad	 CFV-50c/Flash Sync	0
+cameras	Strasse	stra\xc3\x9fe	0
+cameras	\xc3\x9f		0
+cameras			0
+
+# Lenses on a camera's mount and crop factor alone. The EF 100mm's own mount, a mount
+# whose compatible mounts list it, a fixed-lens camera's mount, a mount with no <mount>
+# entry, and none.
+lenses	Canon EF-S	1.622		EF100mm f/2.8 Macro USM	0
+lenses	Canon EF	1		EF100mm f/2.8 Macro USM	0
+lenses	Canon EF-M	1.6		EF100mm f/2.8 Macro USM	0
+lenses	Canon RF	1		EF100mm f/2.8 Macro USM	0
+lenses	Sony E	1		EF100mm f/2.8 Macro USM	0
+lenses	canon ef	1		EF100mm f/2.8 Macro USM	0
+lenses	  Canon   EF  	1		EF100mm f/2.8 Macro USM	0
+lenses	-	0		EF100mm f/2.8 Macro USM	0
+lenses	-	1.622		EF100mm f/2.8 Macro USM	0
+lenses	No such mount	1		EF100mm f/2.8 Macro USM	0
+lenses	sonyRX100III	2.73			0
+lenses	sonyRX100III	2.73		24-70mm F1.8-2.8	0
+lenses	sonyRX100III	2.73		fixed lens	0
+lenses	sonyRX100III	2.73		festes Objektiv	0
+lenses	fujix100v2	1.53			0
+lenses	fujix100v2	1.53			2
+# The crop factor's bands against the lens's 1.0 and 1.6: at least 1.41, 1.31, 1.21, 1.11,
+# 1.01, 1 and 0.96 times it, and below, and the pattern's 0.01 and 0.
+lenses	Canon EF	1.5		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.35		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.25		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.15		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.05		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.97		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.959		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.5		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.01		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0		Canon EF 50mm f/1.4 USM	0
+# Each band's bound itself, where lensfun's float crop factor meets the double product,
+# and just below it.
+lenses	Canon EF	1.41		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.405		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.31		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.305		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.21		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.205		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.11		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.105		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.01		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	1.005		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.999		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.96		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF	0.955		Canon EF 50mm f/1.4 USM	0
+lenses	Canon EF-S	2.3		EF-S 18-55mm	0
+lenses	Canon EF-S	2.1		EF-S 18-55mm	0
+lenses	Canon EF-S	1.94		EF-S 18-55mm	0
+lenses	Canon EF-S	1.6		EF-S 18-55mm	0
+lenses	Canon EF-S	1.55		EF-S 18-55mm	0
+# The name's focal and aperture range, each against the lens's, by lensfun's three
+# patterns, and names that give none.
+lenses	Canon EF-S	1.622		18-55mm f/3.5-5.6	0
+lenses	Canon EF-S	1.622		18-55mm	0
+lenses	Canon EF-S	1.622		18-55mm f/4	0
+lenses	Canon EF-S	1.622		1:3.5-5.6 18-55mm	0
+lenses	Canon EF-S	1.622		3.5-5.6/18-55	0
+lenses	Canon EF-S	1.622		50mm	0
+lenses	Canon EF-S	1.622		50mm f/1.8	0
+lenses	Canon EF-S	1.622		50mm f/1.4	0
+lenses	Canon EF-S	1.622		f/1.4	0
+lenses	Canon EF-S	1.622		100mm	0
+lenses	Canon EF-S	1.622		EF 1.4x extender	0
+lenses	Canon EF-S	1.622		Canon EF 70-200mm f/2.8L IS II USM + EF 1.4x III	0
+lenses	Canon EF	1		Canon EF 300mm f/2.8L IS II USM + EF 1,4×-Konv. III	0
+lenses	Leica M	1		Summarit-M 1:2.4/50	0
+lenses	Leica M	1		Summicron-M 1:2/35 ASPH.	0
+# The maker: equal by _lf_mlstrcmp, a translation's included, else no match.
+lenses	Canon EF	1	Canon	EF 50mm f/1.4 USM	0
+lenses	Canon EF	1	canon	EF 50mm f/1.4 USM	0
+lenses	Canon EF	1	Sigma	EF 50mm f/1.4 USM	0
+lenses	Canon EF	1	Canon		0
+lenses	M42	1	\xd0\x9a\xd0\x9c\xd0\x97		0
+lenses	M42	1	Zenit		0
+lenses	-	0	Generisch		0
+# Fuzzy names: words split by character class, "f" and lone punctuation dropped but "+"
+# and "*", case folded, every word required unless loose.
+lenses	Canon EF	1		EF50mm f1.4 USM	0
+lenses	Canon EF	1		ef 50 mm F/1.4 usm	0
+lenses	Canon EF	1		EF 50mm f/1.4 USM II	0
+lenses	Canon EF	1		EF 50mm f/1.4 USM II	1
+lenses	Canon EF	1		50mm 1.4	0
+lenses	Canon EF	1		50	0
+lenses	Canon EF	1		50	2
+lenses	Fujifilm X	1.53		50mm	3
+lenses	Canon EF	1		f	0
+lenses	Canon EF	1		-	0
+lenses	Canon EF	1		+	0
+lenses	Canon EF	1		*	0
+lenses	Nikon F AF	1.5		Zoom-Nikkor	0
+lenses	Nikon F AF	1.5		zoom nikkor	0
+lenses	Nikon F AF	1		AF-S Nikkor 50mm f/1.4G	0
+lenses	Pentax KAF2	1.53		smc PENTAX-DA* 50-135mm F2.8 ED [IF] SDM	0
+lenses	Pentax KAF2	1.53		DA* 50-135mm	0
+lenses	Pentax KAF2	1.53		DA 50-135mm	0
+lenses	Pentax KAF2	1.53		DA+ 50-135mm	0
+lenses	Sony E	1.5		E PZ 18-105mm F4 G OSS	2
+lenses	Sony E	1		FE 24-70mm F2.8 GM	0
+lenses	Sony E	1		FE 24-70mm F2.8 GM	2
+lenses	Fujifilm X	1.53		XF18mmF2 R	0
+lenses	Fujifilm X	1.53		XF 18mm F2 R	0
+lenses	Micro 4/3 System	2		M.Zuiko Digital ED 12-40mm F2.8 Pro	0
+lenses	Micro 4/3 System	2		M.Zuiko Digital ED 12-40mm F2.8 Pro	2
+lenses	Micro 4/3 System	2		Zuiko Pro	1
+lenses	Nikon F AF	1		Nikkor AF 35mm f/2.8 PC \xe2\x80\x9eschwarzer Knauf\xe2\x80\x9c	0
+lenses	Canon EF	1		Stra\xc3\x9fe	0
+lenses	Canon EF	1		STRASSE	0
+lenses	Canon EF	1		Unknown Lens (169)	0
+lenses	Canon EF	1		Unknown (0x0821)	0
+lenses	Canon EF	1		(65535)	0
+# One name at two crop factors: uniquified, the better score keeps its place, a tie
+# keeps the first.
+lenses	Canon EF	3		Canon EF 100-400mm f/4.5-5.6L IS II USM	2
+lenses	Canon EF-S	1.613		Canon EF 100-400mm f/4.5-5.6L IS II USM	2
+lenses	Canon EF-S	1.613		Canon EF 100-400mm f/4.5-5.6L IS II USM	0
+lenses	Canon EF-S	1.613		EF 100-400mm	2
+# The menus darktable fills: every lens of a camera's mounts, and none without a camera.
+lenses	Samsung NX	1.53			2
+lenses	Hasselblad X	0.79			2
+lenses	Pentax Q	5.53			2
+lenses	-	0			2
+lenses	-	0			0
+lenses	-	0		Summarit-M	2
+lenses	-	0		fixed lens	2
