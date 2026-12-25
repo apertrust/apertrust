@@ -12,6 +12,7 @@ members = [
     "crates/export",
     "crates/golden",
     "crates/gpu-memory",
+    "crates/lensfun",
     "crates/library",
     "crates/mcp",
     "crates/operations",
@@ -38,6 +39,7 @@ apertrust-engine = { path = "crates/engine" }
 apertrust-export = { path = "crates/export" }
 apertrust-golden = { path = "crates/golden" }
 apertrust-gpu-memory = { path = "crates/gpu-memory" }
+apertrust-lensfun = { path = "crates/lensfun" }
 apertrust-library = { path = "crates/library" }
 apertrust-mcp = { path = "crates/mcp" }
 apertrust-op-agx = { path = "crates/op/agx" }
@@ -229,8 +231,9 @@ todo = "warn"
 # against: `may`, the workspace crates it may depend on, or "any" for a binary, which puts
 # the others together; `never`, the crates it may not depend on, whatever `may` says;
 # `why`, the rule, named when a manifest breaks it. "apertrust-op-*" stands for every
-# operation crate. Each `may` but apertrust-base's own names apertrust-base, the
-# foundations below every crate (decision 43). A crate with no rule fails, so a new crate
+# operation crate. Each `may` but apertrust-base's own and apertrust-lensfun's names
+# apertrust-base, the foundations below every crate (decision 43); apertrust-lensfun stands
+# apart, to be published on its own (decision 165). A crate with no rule fails, so a new crate
 # states its place when it lands (decision 65).
 [workspace.metadata.crate-deps.apertrust]
 may = "any"
@@ -276,8 +279,12 @@ may = ["apertrust-base"]
 why = "shared colour maths, under the operations (decision 65)"
 
 [workspace.metadata.crate-deps."apertrust-op-*"]
-may = ["apertrust-plugin", "apertrust-color", "apertrust-base"]
-why = "an operation is its kernel, setup, manifest and schema behind the interface, its shared maths in apertrust-color (decisions 20 and 65)"
+may = ["apertrust-plugin", "apertrust-color", "apertrust-base", "apertrust-lensfun"]
+why = "an operation is its kernel, setup, manifest and schema behind the interface, its shared maths in apertrust-color, lens correction's port of lensfun in apertrust-lensfun (decisions 20, 65 and 165)"
+
+[workspace.metadata.crate-deps.apertrust-lensfun]
+may = []
+why = "the port of lensfun's library depends on no workspace crate, apertrust-base included, so it can be published on its own (decision 165)"
 
 [workspace.metadata.crate-deps.apertrust-operations]
 may = ["apertrust-op-*", "apertrust-plugin", "apertrust-base"]

@@ -13,7 +13,10 @@ Apertrust's image processing is ported from [darktable](https://www.darktable.or
 
 ## lensfun
 
-Apertrust's lens corrections read [lensfun](https://lensfun.github.io)'s database: lensfun's database of cameras, mounts and lenses, by the lensfun developers and all the people who send profiles for it, which began as Tom Niemann's open PTLens database. Apertrust carries the copy darktable 5.8.0's package ships, `data/lensfun/`, unchanged and as files apart from the program, under the Creative Commons Attribution-ShareAlike 3.0 licence; its legal code is `data/lensfun/COPYING`.
+Apertrust's lens corrections read [lensfun](https://lensfun.github.io)'s database, and the crate that reads it, `apertrust-lensfun`, ports lensfun 0.3.4's library to Rust.
+
+- **The library:** lensfun is by Andrew Zabolotny and is maintained by the lensfun developers, with contributions from Niels Kristian Bech Jensen, Pascal de Bruijn, Thomas Modes and Torsten Bronger, and thanks to Pablo d'Angelo for the idea of an open lens database and to the PanoTools team, whose maths it borrows: Helmut Dersch, Daniel M. German, Kevin Kratzke, Rik Littlefield, Fulvio Senore, Jim Watters, Thomas Rauscher, Pablo d'Angelo, Bret McKee and Robert Platt. `apertrust-lensfun` is under the GNU Lesser General Public License, version 3, as lensfun is; its text is `licences/LGPL-3.0.txt`.
+- **The database:** lensfun's database of cameras, mounts and lenses, by the lensfun developers and all the people who send profiles for it, which began as Tom Niemann's open PTLens database. Apertrust carries the copy darktable 5.8.0's package ships, `data/lensfun/`, unchanged and as files apart from the program, under the Creative Commons Attribution-ShareAlike 3.0 licence; its legal code is `data/lensfun/COPYING`.
 
 ## The Independent JPEG Group
 
