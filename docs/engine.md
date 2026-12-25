@@ -466,7 +466,7 @@ Operations whose maths depends on position (the CFA pattern, vignetting, lens co
 - For a raw, the camera's metadata: sensor size, CFA pattern, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit.
 - The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is in darktable's spelling where darktable's differs from rawler's (decision 27).
 - The camera's white balance presets from darktable's `wb_presets.json` (`white_balance_presets`, darktable's `dt_wb_data` for the camera in the file's order, looked up by `apertrust-raw`, decision 27).
-- The lens corrections the raw carries (`lens_correction`, darktable's four types as darktable stores them, decision 25).
+- The lens corrections the raw carries (`lens_correction`, darktable 5.8.0's types as darktable stores them, Fujifilm's read and the others planned, decisions 25 and 166).
 - A DNG's default user crop (`user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right), from which crop's defaults start (decision 24).
 - For `prepare` alone, the pipe's output profile as matrices to and from XYZ D50, `None` meaning the working profile (decision 26).
 - Planned (decision 111): what the image is, `kind`, `Raw`, `Ldr` or `Hdr` as darktable's flags, `camera` set exactly for a raw. For an image that is not a raw there is also its file's own colour description, `profile`, which colorin's `defaults` reads.
@@ -677,7 +677,7 @@ darktable's warp interpolators, computed in the kernel in fp32 from storage buff
 - `pixel4c`, where `dt_interpolation_compute_pixel4c` reads for a position, its columns and rows from the position truncated toward zero and mirrored at the edges (`_mirror`), none where the truncation falls outside the image, and its weights;
 - `interpolate`, its sum in darktable's order, the kernel reading its own input binding through `IPixels4c`. A position between −1 and 0 reads a pixel to the right of, or below, its taps, as darktable's does.
 
-It is differentiable in the position and writes no local at a run-time index (decision 10). `apertrust_color::interpolation` restates it on the CPU, the reference a test kernel holds it to on the GPU (`crates/color/tests/interpolation.rs`). Rotate and Perspective's kernel samples through it, and lens correction's is to; `dt_interpolation_compute_sample`, lens correction's one channel at a time, comes with lens correction.
+It is differentiable in the position and writes no local at a run-time index (decision 10). `apertrust_color::interpolation` restates it on the CPU, the reference a test kernel holds it to on the GPU (`crates/color/tests/interpolation.rs`). Rotate and Perspective's kernel samples through it. Lens correction's sums each channel from its taps and indices in its own kernel, `dt_interpolation_compute_sample`'s one channel at a time (`crates/op/lens/slang/lens.slang`).
 
 Never hardware filtering:
 
@@ -858,7 +858,7 @@ In this order (decision 16):
    - haze removal's full-resolution estimate with geometry after the operation (decision 15). The planner offers `ImageContext::full_resolution` only in a plan without geometry, so on a photo orientation turns haze removal's viewport falls back to its own scale, up to 5.0 mean ΔE2000 from the export downscaled at test 0166's strength. A photo the right way up has no geometry and keeps it. Haze Removal at camera RGB 14 comes before orientation at 16, and its estimate reads the whole developed image the downscale reads, which a geometry after it leaves as it is until crop. So the condition widens to geometry after the operation, with a test that the full-resolution part's result with the test-only quarter turn after it equals the one without, bit for bit.
 3. **Crop.** Built: its operation ([ports/crop.md](ports/crop.md)), and the engine's prerequisites, the viewport's downscale writing the first region alone ([What is built](#what-is-built)) and the whole-image passes before a window covering it ([Whole-image passes before a crop](#whole-image-passes-before-a-crop)). Built too: its tool ([tools/crop.md](tools/crop.md)), with its frame on the photo, its photo mode's `uncropped` view planning the live frame whole.
 4. **Rotate and Perspective,** with spike G1, the warp interpolators (decision 123) and an export at a size through it (decision 16; sub-issue 10, #519). Built: its operation and kernel, its regions and tiles through its geometry, bit-identical to the untiled export, the export at a size through it (`crates/engine/tests/geometry.rs`). Also built: spike G1's measurement, `preview --change`, run on the M4, WARP and lavapipe, and the scale held through a geometry drag, which G1 settled (#1135; [Drags](#drags)).
-5. **Lens correction,** its embedded-metadata method first, its data read by `apertrust-raw` (decision 25; `docs/ports/lens.md`), lensfun's later (decision 5).
+5. **Lens correction,** its embedded-metadata method first, its data read by `apertrust-raw` (decision 25; `docs/ports/lens.md`), then the Lensfun method, its database built in (decision 165; `docs/ports/lens-lensfun.md`).
 
 #### Tests
 
