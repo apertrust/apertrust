@@ -99,6 +99,7 @@ tool-rotate_and_perspective-action-auto-promise = Automatically analyze line str
 ## Lens correction
 
 tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners, from the corrections the raw carries.
+tool-lens_correction-control-radius-promise = Radius of uncorrected center.
 
 ## Orientation
 

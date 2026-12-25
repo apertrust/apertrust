@@ -768,7 +768,7 @@ tool-white_balance-picker-spot-promise = Make an area neutral: drag over somethi
 tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
 
 ## Lens correction (docs/tools/lens-correction.md): darktable's lens correction, its
-## labels and tooltips in British English, for the embedded method.
+## labels and tooltips in British English, for the embedded method and the manual vignette.
 
 tool-lens_correction-title = Lens Correction
     .search = lens correction|vignette|chromatic aberrations|distortion
@@ -779,6 +779,7 @@ tool-lens_correction-control-method-full = Correction method
 tool-lens_correction-control-method-promise = Select a correction method based either on data and algorithms provided by the Lensfun project, or on embedded metadata provided by the camera or software vendor.
 tool-lens_correction-control-method-option-embedded_metadata = Embedded metadata
 tool-lens_correction-control-method-option-lensfun_database = Lensfun database
+tool-lens_correction-control-method-option-only_manual_vignette = Only manual vignette
 tool-lens_correction-control-corrections-label = Corrections
 tool-lens_correction-control-corrections-full = Corrections
 tool-lens_correction-control-corrections-promise = Which corrections to apply.
@@ -806,8 +807,19 @@ tool-lens_correction-control-fine_tune_tca_blue-promise = Tune the TCA blue corr
 tool-lens_correction-control-image_scale-label = Image scale
 tool-lens_correction-control-image_scale-full = Image scale
 tool-lens_correction-control-image_scale-promise = Image scaling.
+tool-lens_correction-collapsible-manual_vignette_correction = Manual vignette correction
+tool-lens_correction-control-strength-label = Strength
+tool-lens_correction-control-strength-full = Strength
+tool-lens_correction-control-strength-promise = Amount of the applied optical vignetting correction.
+tool-lens_correction-control-radius-label = Radius
+tool-lens_correction-control-radius-full = Radius
+tool-lens_correction-control-radius-promise = Radius of uncorrected centre.
+tool-lens_correction-control-steepness-label = Steepness
+tool-lens_correction-control-steepness-full = Steepness
+tool-lens_correction-control-steepness-promise = Steepness of the correction effect outside of radius.
 tool-lens_correction-unavailable-not_recorded = This photo’s corrections hold none.
 tool-lens_correction-unavailable-method_not_applied = The correction method can’t apply to this photo.
+tool-lens_correction-unavailable-lensfun_not_ported = Lensfun database isn’t available yet. Choose Only manual vignette to apply this.
 
 ## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
 ## perspective, its labels and tooltips in British English. The margins, which no row

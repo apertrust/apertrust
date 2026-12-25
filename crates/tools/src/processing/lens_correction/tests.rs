@@ -94,10 +94,19 @@ fn bind(image: &ImageContext, set: &[(&str, ControlValue)]) -> Vec<Setting> {
     LensCorrection.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
-/// The parameter `control` binds as it is.
+/// The parameter a manual vignette percentage `control` binds, as its fraction.
+fn percentage(control: &str) -> Option<&'static str> {
+    PERCENTAGES
+        .iter()
+        .find(|(id, _)| *id == control)
+        .map(|&(_, param)| param)
+}
+
+/// The parameter `control` binds, as it is or as the fraction of its percentage.
 fn param_of(control: &str) -> &'static str {
     BOUND
         .iter()
+        .chain(&PERCENTAGES)
         .find(|(id, _)| *id == control)
         .expect("a bound control")
         .1
@@ -120,8 +129,9 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 /// The page: Correction method, Corrections, then the embedded method's Fine-tuning group,
-/// closed at first, holding the five sliders. The manual vignette's rows, Corrections done
-/// and the Lensfun rows are not built.
+/// closed at first, holding the five sliders, then the Manual vignette correction group,
+/// closed at first, holding Strength, Radius and Steepness. Corrections done, Show vignette
+/// correction and the Lensfun rows are not built.
 #[test]
 fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     let shown: Vec<&str> = DEFINITION
@@ -138,6 +148,9 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
             "fine_tune_tca_red",
             "fine_tune_tca_blue",
             "image_scale",
+            "strength",
+            "radius",
+            "steepness",
         ]
     );
     let controls: Vec<&str> = CONTROLS.iter().map(|control| control.id).collect();
@@ -153,6 +166,14 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
                 ..
             })],
         }
+    ));
+    assert!(matches!(
+        ROWS[3],
+        Row::Group(Group {
+            id: "manual_vignette_correction",
+            kind: GroupKind::Collapsible,
+            ..
+        })
     ));
     assert_eq!(DEFINITION.tool.main_controls, ["method", "corrections"]);
 }
@@ -171,10 +192,10 @@ fn it_is_switched_background_only_and_not_safe_to_copy() {
     assert!(DEFINITION.auto_adjust.is_none());
 }
 
-/// It owns every parameter of `lens`, the manual vignette's three fixed at the
-/// operation's default; each fine-tune is its parameter's range and default, each choice
-/// the operation's, option for option, and its defaults bind the operation's for each
-/// photo (N1).
+/// It owns every parameter of `lens` and fixes none; each fine-tune is its parameter's
+/// range and default, each manual vignette percentage its parameter's times 100, each
+/// choice the operation's, option for option, and its defaults bind the operation's for
+/// each photo (N1).
 #[test]
 fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
     let schema = Lens.schema();
@@ -184,14 +205,7 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
     for param in &params {
         assert!(owned.contains(param), "{param}");
     }
-    assert_eq!(
-        LensCorrection.fixed(),
-        [
-            Owned::new(LENS, "v_strength"),
-            Owned::new(LENS, "v_radius"),
-            Owned::new(LENS, "v_steepness"),
-        ]
-    );
+    assert_eq!(LensCorrection.fixed(), []);
     for control in &CONTROLS {
         let ControlKind::Number {
             min, max, default, ..
@@ -207,18 +221,36 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
         else {
             panic!("{} is a float", control.id);
         };
-        assert_eq!((min, max), (low, high), "{}", control.id);
-        assert_eq!(default.to_bits(), darktable.to_bits(), "{}", control.id);
+        // A percentage shows its fraction times 100.
+        let factor = if percentage(control.id).is_some() {
+            PERCENT
+        } else {
+            1.0
+        };
+        assert_eq!((min, max), (low * factor, high * factor), "{}", control.id);
+        assert_eq!(
+            default.to_bits(),
+            (darktable * factor).to_bits(),
+            "{}",
+            control.id
+        );
     }
-    // The options are the operation's choices by place: the method's two first, and
+    // The options are the operation's choices by place: the method's three, and
     // Corrections' eight in the same order.
     let Kind::Choice { choices, .. } = schema.param("method").unwrap().kind else {
         panic!("method is a choice");
     };
-    assert_eq!(choices[..METHODS.len()], lens::METHODS[..METHODS.len()]);
+    assert_eq!(choices.len(), METHODS.len());
+    // darktable's names, which the operation's words abbreviate.
+    for (ours, theirs) in METHODS.iter().zip(choices) {
+        assert_eq!(
+            ours.replace("_database", "").replace("manual_", ""),
+            *theirs
+        );
+    }
     assert_eq!(
-        (EMBEDDED_METADATA, LENSFUN_DATABASE),
-        (lens::EMBEDDED_METADATA, lens::LENSFUN)
+        (EMBEDDED_METADATA, LENSFUN_DATABASE, ONLY_MANUAL_VIGNETTE),
+        (lens::EMBEDDED_METADATA, lens::LENSFUN, lens::ONLY_VIGNETTE)
     );
     let Kind::Choice { choices, default } = schema.param("modify_flags").unwrap().kind else {
         panic!("modify_flags is a choice");
@@ -240,8 +272,8 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
 }
 
 /// darktable's sliders (`src/iop/lens.cc`, the params at 118-160 and `gui_init`,
-/// 4869-5110): `docs/tools/lens-correction.md`'s slider table. None has a soft range, a
-/// factor or an offset.
+/// 4869-5110): `docs/tools/lens-correction.md`'s slider table. None has a soft range or an
+/// offset, and the manual vignette's three a factor of 100.
 #[test]
 fn its_sliders_are_darktable_s() {
     let darktable = [
@@ -250,6 +282,9 @@ fn its_sliders_are_darktable_s() {
         DarktableSlider::new("fine_tune_tca_red", (0.0, 2.0), 3),
         DarktableSlider::new("fine_tune_tca_blue", (0.0, 2.0), 3),
         DarktableSlider::new("image_scale", (0.1, 2.0), 4),
+        DarktableSlider::new("strength", (0.0, 1.0), 1).shown_as(100.0, 0.0),
+        DarktableSlider::new("radius", (0.0, 1.0), 1).shown_as(100.0, 0.0),
+        DarktableSlider::new("steepness", (0.0, 1.0), 1).shown_as(100.0, 0.0),
     ];
     let differences =
         crate::testing::slider_differences(&LensCorrection, &DEFINITION.defaults(), &darktable);
@@ -350,23 +385,157 @@ fn each_control_off_its_default_binds_its_parameter_as_it_is() {
     assert_eq!(settings, []);
     let settings = bind(&without, &[("corrections", ControlValue::Choice(5))]);
     assert_eq!(settings, []);
-    // The manual vignette's three are never set.
+    // The manual vignette's three are set only by their controls.
     let every: Vec<(&str, ControlValue)> = FINE_TUNES.iter().map(|&c| (c, number(1.5))).collect();
     let settings = bind(&image, &every);
     assert!(settings.iter().all(|s| !s.param.starts_with("v_")));
     assert_eq!(settings.len(), FINE_TUNES.len() + 1);
 }
 
+/// Each manual vignette control off its default binds its parameter as the fraction
+/// darktable stores, its percentage over 100, under every method that applies, and at its
+/// default binds nothing; Only manual vignette binds it alone, none of the hidden Corrections
+/// and Fine-tuning, and Lensfun database, not ported, binds nothing at all.
+#[test]
+fn each_manual_vignette_control_binds_its_fraction_under_every_method() {
+    let image = recording(Some(sony()));
+    let methods = [
+        (EMBEDDED_METADATA, true),
+        (ONLY_MANUAL_VIGNETTE, true),
+        (LENSFUN_DATABASE, false),
+    ];
+    for (method, applies) in methods {
+        let method_set = ("method", ControlValue::Choice(method));
+        let method_default = Setting::new(LENS, "method", Value::Choice(method));
+        for &(control, param) in &PERCENTAGES {
+            let settings = bind(&image, &[method_set.clone(), (control, number(25.0))]);
+            let expected = if applies {
+                vec![
+                    method_default,
+                    Setting::new(LENS, param, Value::Float(0.25)),
+                ]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(settings, expected, "{control} under {method}");
+            // At its default it writes nothing.
+            let default = LensCorrection
+                .defaults(&image)
+                .get(control)
+                .unwrap()
+                .clone();
+            let settings = bind(&image, &[method_set.clone(), (control, default)]);
+            assert_eq!(
+                settings,
+                if applies {
+                    vec![method_default]
+                } else {
+                    vec![]
+                }
+            );
+        }
+        // Everything set at once: Only manual vignette leaves Corrections and the fine-tunes
+        // out, the embedded method binds all of them.
+        let mut every = vec![method_set, ("corrections", ControlValue::Choice(5))];
+        every.extend(FINE_TUNES.iter().map(|&c| (c, number(1.5))));
+        every.extend(PERCENTAGES.iter().map(|&(c, _)| (c, number(80.0))));
+        let params: Vec<&str> = bind(&image, &every).iter().map(|s| s.param).collect();
+        let expected: &[&str] = match method {
+            EMBEDDED_METADATA => &[
+                "method",
+                "modify_flags",
+                "cor_dist_ft",
+                "cor_vig_ft",
+                "cor_ca_r_ft",
+                "cor_ca_b_ft",
+                "scale_md",
+                "v_strength",
+                "v_radius",
+                "v_steepness",
+            ],
+            ONLY_MANUAL_VIGNETTE => &["method", "v_strength", "v_radius", "v_steepness"],
+            _ => &[],
+        };
+        assert_eq!(params, expected, "method {method}");
+    }
+    // 100 % is the operation's top, and the fractions are exact: 0.5 for 50 %.
+    let settings = bind(
+        &image,
+        &[("radius", number(100.0)), ("steepness", number(0.0))],
+    );
+    assert_eq!(
+        settings,
+        [
+            embedded(),
+            Setting::new(LENS, "v_radius", Value::Float(1.0)),
+            Setting::new(LENS, "v_steepness", Value::Float(0.0)),
+        ]
+    );
+}
+
+/// The controls `rows` show while the tool's controls hold `values`, groups' rows among them,
+/// as darktable's `gui_changed` shows its widgets.
+fn shown(rows: &'static [Row], values: &Controls, out: &mut Vec<&'static str>) {
+    for row in rows {
+        match row {
+            Row::When { control, is, rows } => {
+                let found = DEFINITION.control(control).unwrap();
+                if found.is_one_of(values.get(control).unwrap(), is) {
+                    shown(rows, values, out);
+                }
+            }
+            Row::Group(group) => shown(group.rows, values, out),
+            _ => out.extend(row.controls()),
+        }
+    }
+}
+
+/// Only manual vignette hides Corrections and Fine-tuning, which the other methods show, and
+/// every method shows Manual vignette correction.
+#[test]
+fn only_manual_vignette_hides_corrections_and_fine_tuning() {
+    let image = recording(Some(sony()));
+    let page = |method: u32| {
+        let mut values = LensCorrection.defaults(&image);
+        values.set("method", ControlValue::Choice(method));
+        let mut out = Vec::new();
+        shown(DEFINITION.tool.tabs[0].rows, &values, &mut out);
+        out
+    };
+    let vignette = ["strength", "radius", "steepness"];
+    let embedded = [
+        "method",
+        "corrections",
+        "distortion",
+        "vignetting",
+        "fine_tune_tca_red",
+        "fine_tune_tca_blue",
+        "image_scale",
+    ];
+    let expected = |own: &[&'static str]| [own, &vignette].concat();
+    assert_eq!(page(EMBEDDED_METADATA), expected(&embedded));
+    // Lensfun's rows are not built: its page is Correction method and Corrections.
+    assert_eq!(page(LENSFUN_DATABASE), expected(&embedded[..2]));
+    assert_eq!(page(ONLY_MANUAL_VIGNETTE), expected(&embedded[..1]));
+}
+
 /// N5: Correction method lists Embedded metadata only on a raw that carries corrections,
-/// and Lensfun database always; every other choice every option.
+/// and Lensfun database and Only manual vignette always; every other choice every option.
 #[test]
 fn the_method_lists_what_the_photo_has() {
     for image in photos() {
         let options = LensCorrection.options("method", &image);
         if recorded(&image).is_some() {
-            assert_eq!(options, ["embedded_metadata", "lensfun_database"]);
+            assert_eq!(
+                options,
+                [
+                    "embedded_metadata",
+                    "lensfun_database",
+                    "only_manual_vignette"
+                ]
+            );
         } else {
-            assert_eq!(options, ["lensfun_database"]);
+            assert_eq!(options, ["lensfun_database", "only_manual_vignette"]);
         }
         // The list holds the photo's default.
         let default = METHODS[LensCorrection.defaults(&image).choice("method") as usize];
@@ -389,7 +558,13 @@ fn lensfun_database_is_refused_until_it_is_ported() {
             .check(&ControlValue::Choice(LENSFUN_DATABASE))
             .is_err()
     );
-    assert!(method.check(&ControlValue::Choice(2)).is_err());
+    // Only manual vignette is the operation's, and there is no fourth.
+    assert!(
+        method
+            .check(&ControlValue::Choice(ONLY_MANUAL_VIGNETTE))
+            .is_ok()
+    );
+    assert!(method.check(&ControlValue::Choice(3)).is_err());
 }
 
 /// N6: darktable 5.8.0's `gui_changed` shows each fine-tune by the kind of corrections the
@@ -483,8 +658,9 @@ fn the_fine_tunes_are_disabled_where_corrections_leaves_theirs_out() {
 
 /// While the method cannot apply, Lensfun database chosen or Embedded metadata on a raw
 /// that records none, every control but the method is disabled and says why, a fine-tune
-/// of a correction the raw lacks saying that first; on a raw that records corrections,
-/// Embedded metadata applies.
+/// of a correction the raw lacks saying that first and the manual vignette's saying that
+/// Lensfun database is not ported where it is chosen; on a raw that records corrections,
+/// Embedded metadata applies, and Only manual vignette applies to every raw.
 #[test]
 fn every_control_but_the_method_is_disabled_while_the_method_cannot_apply() {
     let without = recording(None);
@@ -493,11 +669,15 @@ fn every_control_but_the_method_is_disabled_while_the_method_cannot_apply() {
     lensfun.set("method", ControlValue::Choice(LENSFUN_DATABASE));
     let mut embedded = LensCorrection.defaults(&with);
     embedded.set("method", ControlValue::Choice(EMBEDDED_METADATA));
+    let mut only = LensCorrection.defaults(&with);
+    only.set("method", ControlValue::Choice(ONLY_MANUAL_VIGNETTE));
     for (image, values, applies) in [
         (&without, &LensCorrection.defaults(&without), false),
         (&without, &embedded, false),
         (&with, &lensfun, false),
         (&with, &embedded, true),
+        (&with, &only, true),
+        (&without, &only, true),
     ] {
         for control in CONTROLS.iter().map(|c| c.id) {
             let disabled = control != "method" && !applies;
@@ -508,8 +688,13 @@ fn every_control_but_the_method_is_disabled_while_the_method_cannot_apply() {
                 );
             }
             let why = LensCorrection.unavailable(control, values, image);
+            // The manual vignette's say Lensfun database is not ported where it is chosen,
+            // where Only manual vignette would apply them.
+            let manual = percentage(control).is_some();
             let expected = if not_recorded(control, image) {
                 Some("not_recorded")
+            } else if disabled && manual && values.choice("method") == LENSFUN_DATABASE {
+                Some("lensfun_not_ported")
             } else {
                 disabled.then_some("method_not_applied")
             };

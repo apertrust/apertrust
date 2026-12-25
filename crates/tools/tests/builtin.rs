@@ -315,7 +315,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "lens_correction",
-            "choice choice when group slider slider slider slider slider",
+            "choice when choice when group slider slider slider slider slider group slider slider slider",
         ),
         (
             "rotate_and_perspective",
