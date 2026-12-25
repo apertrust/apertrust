@@ -52,11 +52,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ```
 
 - **A file that ports darktable code** keeps darktable's copyright as a third line, with the years from the darktable source file it ports, e.g. `Copyright (C) 2009-2026  darktable developers (ported from src/iop/exposure.c)`.
-- **`crates/lensfun`** (planned, decision 165), the port of lensfun's library, carries the GNU Lesser General Public License, version 3 only, as lensfun does. It is the one exception to the GPLv3 header: the header check expects this header there, and accepts it nowhere else. Its copyright lines are lensfun's, from the source file it ports, then the port's own:
+- **`crates/lensfun`** (decision 165), the port of lensfun's library, carries the GNU Lesser General Public License, version 3 only, as lensfun does. It is the one exception to the GPLv3 header: the header check expects this header there, and accepts it nowhere else. Its copyright lines are lensfun's, from the notice of the source file it ports, then the port's own; a file that ports none, such as a test, carries the port's own alone:
 
   ```text
   apertrust-lensfun, a Rust port of the lensfun library
-  Copyright (C) 2007-2024  lensfun developers (ported from libs/lensfun/database.cpp)
+  Copyright (C) 2007 by Andrew Zabolotny (ported from libs/lensfun/database.cpp)
   Copyright (C) 2026  Apertrust developers
 
   This library is free software: you can redistribute it and/or modify

@@ -29,7 +29,7 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 - **Later, planned** (#2241): a database update between releases and a person's own lensfun profiles, each recorded by the edit that uses it, so the edit still renders the same on every computer.
 - **The licence:** CC BY-SA 3.0 is not one of the licences compatible with GPLv3. The files are shipped unmodified, as a separate work under their own licence, credited in `CREDITS.md` and `licences/`. Kept as files beside the program and read at run time, they stay an aggregate beside the GPL code, not part of a combined work with it, as darktable's packages and Linux distributions ship them.
 
-**lensfun's library is ported into a crate of its own, `apertrust-lensfun`** (planned, `crates/lensfun`), so that it can later be published on its own:
+**lensfun's library is ported into a crate of its own, `apertrust-lensfun`** (`crates/lensfun`), so that it can later be published on its own:
 
 - **No Apertrust dependency:** not `apertrust-base`, `apertrust-plugin` or `apertrust-color`. Its one dependency is quick-xml. Its layer rule in the root `Cargo.toml`'s `[workspace.metadata.crate-deps]` allows no workspace crate. The `apertrust-op-*` rule's `may` gains `apertrust-lensfun`, which lens correction alone uses.
 - **No data:** the crate reads any version 1 database from the bytes it is given (`Database::from_files`). Apertrust's pinned copy stays in `data/lensfun/`, and the operation reads it from the package's resources folder.
@@ -89,8 +89,8 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 ## Consequences
 
 - `docs/ports/lens-lensfun.md` holds the spec and its build tasks 11 to 20 and 22; `docs/ports/lens.md` points to it.
-- `crates/lensfun` arrives with slice 11, with its layer rule, its line in `docs/crates.md` and its LGPL-3.0-only licence and headers.
-- `data/lensfun/` and its rows in `data/README.md` arrive with slice 11, with `apertrust-op-lens`'s build script and its table of hashes and `apertrust-base`'s `folders::resources`; `licences/` and `CREDITS.md` credit the database and lensfun.
+- `crates/lensfun` holds the port, with its layer rule, its entry in `docs/crates.md` and its LGPL-3.0-only licence and headers; its database reader is built, the lookup and the modifier are to come (slices 12 and 14).
+- `data/lensfun/` holds the database, with its rows in `data/README.md`; `licences/` and `CREDITS.md` credit the database and lensfun. `apertrust-op-lens`'s build script and its table of hashes and `apertrust-base`'s `folders::resources` come with the rest of slice 11.
 - Each package carries `lensfun/` in its resources folder from slice 11: `packaging/Packager.toml`'s resources, `packaging/linux/rpm.toml`, the snap from the tarball and the APK's assets (`docs/packaging.md`). The data folder decision 45 keeps out of packages gains this one exception.
 - `apertrust-plugin` gains `Camera::exif_lens`, `Camera::shading_compensation` and `Operation::text_choices`; `apertrust-raw`'s `tags.rs` the maker notes' focus distances, Panasonic's lens type and the shading compensation.
 - `docs/dependencies.md` describes the database as files beside the program, checked by hash, its licence an aggregate, the library's port as its own crate, and quick-xml's second user.
