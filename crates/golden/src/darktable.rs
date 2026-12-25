@@ -39,8 +39,15 @@ pub const MASTER_COMMIT: &str = "19b8bd7bcdd8cb3547fb06415c540f1d32babf01";
 /// and keys those cases' renders by, as it does [`REFERENCE_VERSION`].
 pub const MASTER_VERSION: &str = "5.7.0+2603~g19b8bd7bcd";
 
-/// Which darktable a reference is rendered with (decision 27): the reference release, or
-/// the nightly build of [`MASTER_COMMIT`] for the operations ported from it.
+/// The release after the reference release that Lens correction is ported from
+/// (decision 166), ahead of the rest of the project: its cases render with darktable's
+/// official package of it, until the whole project moves to it and its references become
+/// the reference release's.
+pub const NEXT_VERSION: &str = "5.8.0";
+
+/// Which darktable a reference is rendered with (decisions 27 and 166): the reference
+/// release, the nightly build of [`MASTER_COMMIT`] for the operations ported from it, or
+/// the next release, [`NEXT_VERSION`], for Lens correction.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Reference {
     /// The reference release, [`REFERENCE_VERSION`], found as [`DarktableCli::locate`]
@@ -50,6 +57,9 @@ pub enum Reference {
     /// The nightly build of [`MASTER_COMMIT`], [`MASTER_VERSION`], named by
     /// `DARKTABLE_MASTER_CLI` alone.
     Master,
+    /// darktable's official package of [`NEXT_VERSION`], named by `DARKTABLE_NEXT_CLI`
+    /// alone (decision 166).
+    Next,
 }
 
 impl Reference {
@@ -58,6 +68,7 @@ impl Reference {
         match self {
             Reference::Release => REFERENCE_VERSION,
             Reference::Master => MASTER_VERSION,
+            Reference::Next => NEXT_VERSION,
         }
     }
 
@@ -66,6 +77,7 @@ impl Reference {
         let name = match self {
             Reference::Release => "the reference release",
             Reference::Master => "the master commit",
+            Reference::Next => "the next release",
         };
         let wanted = self.version();
         ensure!(
@@ -76,6 +88,8 @@ impl Reference {
     }
 }
 
+/// The references the raw stage's checks name on their command line: the release and
+/// master. The next release renders only Lens correction's cases (decision 166).
 impl std::str::FromStr for Reference {
     type Err = anyhow::Error;
 
@@ -148,11 +162,28 @@ impl DarktableCli {
         })
     }
 
+    /// Finds the darktable-cli of darktable's official package of [`NEXT_VERSION`]: only
+    /// where `DARKTABLE_NEXT_CLI` names it (decision 166), never on `PATH` or at an
+    /// install location, which may hold either release.
+    pub fn locate_next() -> Result<Self> {
+        let path = std::env::var_os("DARKTABLE_NEXT_CLI").with_context(|| {
+            format!(
+                "set DARKTABLE_NEXT_CLI to darktable-cli of darktable's official {NEXT_VERSION} \
+                 package, which Lens correction is ported from"
+            )
+        })?;
+        Ok(Self {
+            path: path.into(),
+            reference: Reference::Next,
+        })
+    }
+
     /// The darktable-cli of `reference`.
     pub fn locate_for(reference: Reference) -> Result<Self> {
         match reference {
             Reference::Release => Self::locate(),
             Reference::Master => Self::locate_master(),
+            Reference::Next => Self::locate_next(),
         }
     }
 
@@ -180,7 +211,7 @@ impl DarktableCli {
     }
 
     /// Fails unless this is the darktable its reference is pinned to: the reference
-    /// release, or the nightly build of the master commit.
+    /// release, the nightly build of the master commit, or the next release.
     pub fn ensure_version(&self) -> Result<()> {
         let version = self.version()?;
         self.reference
@@ -319,38 +350,60 @@ impl std::error::Error for LoaderRejected {}
 mod tests {
     use super::*;
 
-    /// Each darktable-cli is refused as the other: the reference release's where the
-    /// master commit's is needed, and the master build's where the release's is.
+    /// Each darktable-cli is refused as another: the reference release's where the master
+    /// commit's or the next release's is needed, and each of those where the release's is.
     #[test]
-    fn the_version_check_refuses_each_darktable_as_the_other() {
-        assert!(Reference::Release.check(REFERENCE_VERSION).is_ok());
-        assert!(Reference::Master.check(MASTER_VERSION).is_ok());
-        assert!(Reference::Release.check(MASTER_VERSION).is_err());
-        assert!(Reference::Master.check(REFERENCE_VERSION).is_err());
+    fn the_version_check_refuses_each_darktable_as_another() {
+        let references = [Reference::Release, Reference::Master, Reference::Next];
+        for reference in references {
+            for other in references {
+                let result = reference.check(other.version());
+                assert_eq!(
+                    result.is_ok(),
+                    reference == other,
+                    "{reference:?}, {other:?}"
+                );
+            }
+        }
+        assert_eq!(Reference::Release.version(), REFERENCE_VERSION);
+        assert_eq!(Reference::Next.version(), "5.8.0");
         // Another nightly, a later commit's, is not the master commit's.
         assert!(Reference::Master.check("5.7.0+2610~g0123456789").is_err());
+        // Nor is a later or a development build of the next release its package.
+        assert!(Reference::Next.check("5.8.1").is_err());
+        assert!(Reference::Next.check("5.9.0+12~g0123456789").is_err());
         let hash = MASTER_VERSION.rsplit("~g").next().unwrap();
         assert!(MASTER_COMMIT.starts_with(hash));
         assert_eq!("master".parse::<Reference>().unwrap(), Reference::Master);
         assert_eq!("release".parse::<Reference>().unwrap(), Reference::Release);
         assert!("5.6.2".parse::<Reference>().is_err());
+        // The raw stage's checks never render with the next release.
+        assert!("next".parse::<Reference>().is_err());
     }
 
-    /// The two darktable-cli builds this machine has, each refused as the other: needs
-    /// both, `DARKTABLE_MASTER_CLI` naming the master build.
+    /// The darktable-cli builds this machine has, each refused as another: needs all three,
+    /// `DARKTABLE_MASTER_CLI` naming the master build and `DARKTABLE_NEXT_CLI` the next
+    /// release's.
     #[test]
-    #[ignore = "needs darktable-cli of the reference release and DARKTABLE_MASTER_CLI"]
-    fn each_installed_darktable_is_refused_as_the_other() {
-        let release = DarktableCli::locate().unwrap();
-        let master = DarktableCli::locate_master().unwrap();
-        release.ensure_version().unwrap();
-        master.ensure_version().unwrap();
-        for (cli, other) in [(&release, Reference::Master), (&master, Reference::Release)] {
-            let swapped = DarktableCli {
-                reference: other,
-                ..cli.clone()
-            };
-            assert!(swapped.ensure_version().is_err(), "{}", cli.path.display());
+    #[ignore = "needs darktable-cli of the reference release, DARKTABLE_MASTER_CLI and DARKTABLE_NEXT_CLI"]
+    fn each_installed_darktable_is_refused_as_another() {
+        let installed = [
+            DarktableCli::locate().unwrap(),
+            DarktableCli::locate_master().unwrap(),
+            DarktableCli::locate_next().unwrap(),
+        ];
+        for cli in &installed {
+            cli.ensure_version().unwrap();
+            for other in [Reference::Release, Reference::Master, Reference::Next] {
+                if other == cli.reference {
+                    continue;
+                }
+                let swapped = DarktableCli {
+                    reference: other,
+                    ..cli.clone()
+                };
+                assert!(swapped.ensure_version().is_err(), "{}", cli.path.display());
+            }
         }
     }
 
