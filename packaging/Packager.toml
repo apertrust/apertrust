@@ -48,21 +48,25 @@ icons = [
 
 # The licences every package ships: the GPL, the components and their notices (also in
 # About), the fonts' OFL, which the binary compiles in, Lucide's, whose icons it draws,
-# and the components' licences in full, each with its own notice (tools/credits.sh).
-# In the bundle's Contents/Resources, beside the executable on Windows, in
-# usr/lib/apertrust in the AppImage and the .deb, which also has them in
+# the LGPL, apertrust-lensfun's, and the components' licences in full, each with its own
+# notice (tools/credits.sh). In the bundle's Contents/Resources, beside the executable on
+# Windows, in usr/lib/apertrust in the AppImage and the .deb, which also has them in
 # usr/share/doc/apertrust, the prefix's. The line marked macOS only is the bundle's asset
 # catalog with the edit's badge, which tools/package.sh compiles on macOS and leaves out
 # of the filled-in file elsewhere. The package-kind line is the bundle's and the installer's
-# kind (docs/packaging.md, The package's kind); the AppImage and the .deb have theirs below.
+# kind (docs/packaging.md, The package's kind), and the lensfun line lensfun's database,
+# its files and its legal code unmodified, beside it (decision 165); the AppImage and the
+# .deb have theirs below, in usr/share/<name>.
 resources = [
     { src = '@ROOT@/LICENSE', target = "LICENSE" },
     { src = '@ROOT@/CREDITS.md', target = "CREDITS.md" },
     { src = '@ROOT@/crates/ui/assets/fonts/OFL.txt', target = "licences/OFL.txt" },
     { src = '@ROOT@/crates/ui/assets/icons/LICENSE-Lucide', target = "licences/LICENSE-Lucide" },
+    { src = '@ROOT@/licences/LGPL-3.0.txt', target = "licences/LGPL-3.0.txt" },
     { src = '@ROOT@/licences/components.md', target = "licences/components.md" },
     { src = '@ASSETS@/Assets.car', target = "Assets.car" }, # macOS only
     { src = '@STAGE@/kind/resource', target = "package-kind" }, # macOS and Windows only
+    { src = '@ROOT@/data/lensfun', target = "lensfun" }, # macOS and Windows only
 ]
 
 # Every extension rawler decodes (apertrust_raw::extensions(), held to it by
@@ -133,8 +137,9 @@ depends = [
 ]
 
 # Besides the binaries in usr/bin: the prefix's share, the desktop file, the metadata,
-# the MIME types, the icons and the licences. No maintainer scripts: dpkg's triggers
-# refresh the desktop, MIME and icon caches.
+# the MIME types, the icons, the licences and lensfun's database, in
+# usr/share/<name>/lensfun. No maintainer scripts: dpkg's triggers refresh the desktop,
+# MIME and icon caches.
 [deb.files]
 '@PREFIX@/share' = "usr/share"
 '@STAGE@/kind/deb' = "usr/share/@PACKAGE@/package-kind"
@@ -155,9 +160,10 @@ excludedLibs = [
 ]
 
 # The desktop file under the binary's name, which cargo-packager links at the AppImage's
-# top, and the prefix's metadata, MIME types and icons.
+# top, the prefix's metadata, MIME types and icons, and lensfun's database beside the kind.
 [appimage.files]
 '@STAGE@/kind/appimage' = "usr/share/@PACKAGE@/package-kind"
+'@PREFIX@/share/@PACKAGE@/lensfun' = "usr/share/@PACKAGE@/lensfun"
 '@ROOT@/packaging/linux/org.apertrust.Apertrust.desktop' = "usr/share/applications/apertrust.desktop"
 '@PREFIX@/share/metainfo' = "usr/share/metainfo"
 '@PREFIX@/share/mime' = "usr/share/mime"

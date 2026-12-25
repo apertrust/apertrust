@@ -71,6 +71,16 @@
 //! ([`Folders::android`]; decision 122): the user data folder is its files folder and the
 //! cache folder `cache` in its no-backup folder, never Android's cache folder, which the
 //! system empties as storage runs low. The CLI run there over `adb` chooses as above.
+//!
+//! The **resources folder** holds what a package ships beside the program, read at run
+//! time: lensfun's database, `lensfun/` (decision 165), the one data folder a package has
+//! (decision 45). [`resources`] finds it: the folder the package keeps [`PACKAGE_KIND`]
+//! in, where that file is there ([`package_resources`]: `Contents/Resources/` of the macOS
+//! bundle, the executable's folder on Windows, `share/<name>/` of the prefix on Linux);
+//! else, for a build run from the repository, `cargo run`, the tests and the golden harness
+//! among them, the repository's `data/` itself. Nothing chooses it otherwise, and nothing
+//! of a system's or a person's folder is read. The Android app's are its APK's assets,
+//! which are no folder and which nothing reads yet: there it is an error saying so.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -393,6 +403,83 @@ impl Folders {
     pub fn cache_chosen(&self) -> CacheChosen {
         self.cache_chosen
     }
+}
+
+/// The file each package carries in its resources folder, holding the package's kind in
+/// one word (decision 149; `docs/packaging.md`, The package's kind), which also marks the
+/// folder as a package's.
+pub const PACKAGE_KIND: &str = "package-kind";
+
+/// Why the resources folder cannot be found: what is read from it is unavailable.
+#[derive(Debug, thiserror::Error)]
+pub enum ResourcesError {
+    #[error("cannot find the resources folder: the program's own path: {0}")]
+    Program(io::Error),
+    #[error("cannot find the resources folder: {0}")]
+    Unread(&'static str),
+    #[error(
+        "cannot find the resources folder: {} holds no {PACKAGE_KIND}, and the repository's data folder {} is missing",
+        package.display(),
+        repository.display()
+    )]
+    Missing {
+        package: PathBuf,
+        repository: PathBuf,
+    },
+}
+
+/// The folder the package of the executable `exe` keeps its resources in, beside its
+/// [`PACKAGE_KIND`] file, whether or not the executable is in a package:
+/// `Contents/Resources/` of the macOS bundle whose `Contents/MacOS` holds it, its own folder
+/// on Windows, and on Linux `share/<name>/` of the prefix whose `bin` holds it, `<name>` the
+/// executable's own (the AppImage's `usr/share/<name>/`, the `.deb`'s and the `.rpm`'s
+/// `/usr/share/<name>/`, the tarball's and the snap's `share/<name>/`).
+///
+/// # Errors
+///
+/// The reason where the platform keeps them in no folder, as the Android app's APK, whose
+/// assets they are, or where `exe` is in none.
+pub fn package_resources(exe: &Path) -> Result<PathBuf, ResourcesError> {
+    crate::platform::package_resources(exe).map_err(ResourcesError::Unread)
+}
+
+/// The resources folder of this run: the package's ([`package_resources`]) where it holds
+/// [`PACKAGE_KIND`], else the repository's `data/`, for a build run from the repository.
+/// Logged under `-d settings`. Found again at each call; its caller keeps what it reads.
+///
+/// # Errors
+///
+/// Where neither is there, as a program copied out of its package, or the platform keeps
+/// its resources in no folder: the reason, naming the folders looked in.
+pub fn resources() -> Result<PathBuf, ResourcesError> {
+    let exe = std::env::current_exe().map_err(ResourcesError::Program)?;
+    let (folder, from) = resources_for(&exe, &repository_data())?;
+    let shown = folder.display();
+    tracing::debug!(target: "settings", "resources folder: {shown}, from: {from}");
+    Ok(folder)
+}
+
+/// The repository's `data/`, two folders above this crate's, where it was built.
+fn repository_data() -> PathBuf {
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let top = crate_folder.parent().and_then(Path::parent);
+    top.unwrap_or(crate_folder).join("data")
+}
+
+/// [`resources`] for the executable `exe` and the repository's data folder `repository`,
+/// with where it came from, for the log.
+fn resources_for(exe: &Path, repository: &Path) -> Result<(PathBuf, &'static str), ResourcesError> {
+    let package = package_resources(exe)?;
+    if package.join(PACKAGE_KIND).is_file() {
+        return Ok((package, "the package"));
+    }
+    if repository.is_dir() {
+        return Ok((repository.to_owned(), "the repository"));
+    }
+    Err(ResourcesError::Missing {
+        package,
+        repository: repository.to_owned(),
+    })
 }
 
 /// A build's platform folders: its user data folder and its cache folder.

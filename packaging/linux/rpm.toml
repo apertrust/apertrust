@@ -20,6 +20,7 @@ release = "1"
 require-sh = false
 assets = [
     { source = "@PREFIX@/bin/*", dest = "/usr/bin/", mode = "755" },
+    # share's files, lensfun's database in share/<name>/lensfun among them.
     { source = "@PREFIX@/share/**/*", dest = "/usr/share/", mode = "644" },
     # The package's kind (docs/packaging.md, The package's kind).
     { source = "@STAGE@/kind/rpm", dest = "/usr/share/@PACKAGE@/package-kind", mode = "644" },

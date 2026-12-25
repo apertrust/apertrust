@@ -16,6 +16,7 @@ Some files are data rather than code. One is the settings schema, which build sc
 - **Provenance:** `data/README.md` gives each file's provenance, licence and readers, since JSON holds no comments; for a darktable file, the tag it was copied from, its git blob, its size and its SHA-256, under darktable's GPL-3.0-or-later. A test in the crate that embeds a darktable file holds its SHA-256, so a new release's file is a deliberate change.
 - **Embedded once:** each file is embedded, with `include_str!` or by a build script, by the one crate that parses it. Other crates reach what it parsed through that crate or the image context, so no binary holds a file twice and no two parsers drift.
 - **Never read at run time** from an installed folder, as darktable reads `share/darktable`. Files beside the binary, which a distribution, a person or a second install can change, would render one edit differently on two computers with one build (principle 2). `cargo run`, the tests and the golden harness also need nothing installed. The cost is binary size, about 6.4 MB once both darktable files ship; compressing them waits until packaged size matters.
+- **One exception, Lensfun's database** (`data/lensfun/`, [0165](0165-the-lensfun-method-its-database-beside-the-program-and-the-lens-from-rawlers-exif.md)): its licence, CC BY-SA 3.0, is not compatible with GPLv3, so its files ship unmodified beside the program, in each package's resources folder, and are read at run time, as darktable's packages ship them. The binary embeds each file's name and SHA-256, never its contents, and a file missing or changed makes the Lensfun method unavailable, so one build still renders an edit the same on every computer.
 - **What stays elsewhere:**
   - icons, fonts and locales in `apertrust-ui`, which owns them ([0036](0036-the-design-system.md));
   - kernels in their operation crates ([0020](0020-operations-as-native-plugins-one-crate-each.md));
@@ -34,3 +35,4 @@ Some files are data rather than code. One is the settings schema, which build sc
 
 - A port that needs a darktable data file copies it here at the reference release ([0003](0003-the-reference-is-darktables-latest-stable-release.md)) with its row and its checksum test.
 - Moving to a new darktable release compares `data/` file by file.
+- Packages hold no data folder but Lensfun's database's, `lensfun/` in their resources folder (`docs/packaging.md`).
