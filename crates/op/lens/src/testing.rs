@@ -17,7 +17,7 @@
 //! What the crate's tests share: Fujifilm's, Sony's, DNGs' and Olympus's profiles as
 //! `apertrust-raw` reads them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to
 //! III layout and a DNG with a FixVignetteRadial, which no corpus raw holds, the photos they
-//! belong to, and parameters over the schema's defaults.
+//! belong to, and parameters over the schema's defaults, the manual vignette's among them.
 
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
@@ -437,4 +437,29 @@ pub fn fine_tuned(fine: [f32; 4], scale_md: f32, flags: u32) -> ParamValues {
         ("scale_md", Value::Float(scale_md)),
         ("modify_flags", Value::Choice(flags)),
     ])
+}
+
+/// The manual vignette's strength, radius and steepness of the golden case
+/// `lens-vignette`.
+pub const MANUAL_VIGNETTE: [f32; 3] = [0.5, 0.3, 0.7];
+
+/// `values` with the manual vignette's strength, radius and steepness `vignette`.
+pub fn vignetted(values: &ParamValues, vignette: [f32; 3]) -> ParamValues {
+    let mut values = values.clone();
+    for (name, value) in ["v_strength", "v_radius", "v_steepness"]
+        .into_iter()
+        .zip(vignette)
+    {
+        values.set(name, Value::Float(value));
+    }
+    SCHEMA.resolve(&values).unwrap()
+}
+
+/// The only manual vignette method over the schema's defaults, with the manual vignette
+/// `vignette`.
+pub fn only_vignette(vignette: [f32; 3]) -> ParamValues {
+    vignetted(
+        &params(&[("method", Value::Choice(crate::ONLY_VIGNETTE))]),
+        vignette,
+    )
 }

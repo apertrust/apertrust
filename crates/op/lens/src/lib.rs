@@ -18,17 +18,20 @@
 //! Lens correction, ported from darktable (`src/iop/lens.cc`, `docs/ports/lens.md`): the
 //! embedded-metadata method, which corrects distortion, transverse chromatic aberration
 //! and vignetting from the corrections the raw records, each channel sampled at its own
-//! warped position.
+//! warped position; the only manual vignette method; and the manual vignette correction,
+//! which both apply first.
 //!
 //! On the CPU: the manifest and schema, the defaults from the photo, [`commit`],
 //! darktable's `commit_params` with version 2's tables for a DNG's, Sony's, Fujifilm's
-//! and Olympus's corrections, their automatic scale and their tangents by dual numbers ([`Dual`]), the
-//! [`LensGeometry`] of darktable's region and point maps with a tile's region holding
-//! every mirrored tap, `prepare`'s passes, uniforms and table, and the corrections done for
-//! the tool's readout. On the GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `_process_md` in
-//! its two loops, the vignetting then the warp through `apertrust-color`'s bicubic taps,
-//! with the warp's derivative entry points (decision 167). [`Lens`] is the operation,
-//! whose `defaults`, `prepare` and `geometry` are this crate's functions of those names.
+//! and Olympus's corrections, their automatic scale and their tangents by dual numbers
+//! ([`Dual`]), and the manual vignette's spline; the [`LensGeometry`] of darktable's
+//! region and point maps with a tile's region holding every mirrored tap, `prepare`'s
+//! passes, uniforms and table, and the corrections done for the tool's readout. On the
+//! GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `process` and `_process_md` in
+//! their two loops, the manual vignette's gain and the vignetting, then the warp through
+//! `apertrust-color`'s bicubic taps, with the warp's derivative entry points (decision
+//! 167). [`Lens`] is the operation, whose `defaults`, `prepare` and `geometry` are this
+//! crate's functions of those names.
 
 mod geometry;
 mod setup;
@@ -44,7 +47,9 @@ use apertrust_plugin::{
     Slot, Stage, Value, WarpInterpolator,
 };
 pub use geometry::LensGeometry;
-pub use setup::{Committed, KNOTS, Splines, Uniforms, commit, is_monochrome};
+pub use setup::{
+    Committed, KNOTS, ManualVignette, Splines, Uniforms, VIGNETTE_ENTRIES, commit, is_monochrome,
+};
 pub use spline::{Scalar, interpolate};
 
 /// Generated from `slang/lens.slang`, with its derivative entry points, which take four
@@ -254,15 +259,17 @@ pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u3
     Ok(modify_flags_of(commit(params, image)?.corrections_done()))
 }
 
-/// The render, darktable's two loops (decision 167): where the vignetting's flag is on,
-/// `vignette`, per pixel of the input buffer, dividing each pixel by its brightness into
-/// scratch of the input's size, 16 bytes a pixel, bound in the output's place; then
-/// `main`, the warp, writing the output region from that scratch, bound in the input's
-/// place, or from the input where `vignette` does not run. Both take the uniforms
-/// [`Uniforms`], the tangents among them, and the table, the splines
-/// ([`Splines::bytes`]). None where the render changes no pixel, its output then its
-/// input as it is. The output region is `ImageContext::output_region`, which the
-/// planner sets for a geometry; where the warp moves no pixel, or outside a plan, the
+/// The render, darktable's two loops (decision 167): where the vignetting's flag or the
+/// manual vignette is on, `vignette`, per pixel of the input buffer, applying the manual
+/// vignette's gain and dividing each pixel by its brightness, into scratch of the input's
+/// size, 16 bytes a pixel, bound in the output's place; then `main`, the warp, writing the
+/// output region from that scratch, bound in the input's place, or from the input where
+/// `vignette` does not run. Where the corrections copy ([`Committed::copies`]), as the
+/// only manual vignette method does, `vignette` alone, the gain then darktable's copy,
+/// writing the output. Both take the uniforms [`Uniforms`], the tangents among them, and
+/// the table ([`Committed::table`]). None where the render changes no pixel, its output
+/// then its input as it is. The output region is `ImageContext::output_region`, which
+/// the planner sets for a geometry; where the warp moves no pixel, or outside a plan, the
 /// input's own region. Warp interpolators other than bicubic are not ported yet
 /// (`docs/ports/lens.md`, Deliberate differences, 5).
 pub fn prepare(
@@ -279,13 +286,20 @@ pub fn prepare(
             readouts: Vec::new(),
         });
     }
-    if image.warp_interpolator != WarpInterpolator::Bicubic {
+    // The gain alone: no knots, no flags for the kernel, so the derivative entry points,
+    // bound as this pass, give 0, which is every fine-tune's derivative here.
+    let gain_only = committed.copies();
+    if !gain_only && image.warp_interpolator != WarpInterpolator::Bicubic {
         return Err(NotPorted {
             operation: MANIFEST.id,
             what: "warp interpolators other than bicubic",
         });
     }
-    let [x, y, width, height] = image.output_region.unwrap_or(input.region());
+    let [x, y, width, height] = if gain_only {
+        input.region()
+    } else {
+        image.output_region.unwrap_or(input.region())
+    };
     let [w2, h2, r] = Uniforms::centre(image.scale, input.extent);
     let uniforms = Uniforms {
         w2,
@@ -295,14 +309,19 @@ pub fn prepare(
         output_origin: [x, y],
         input_origin: input.origin,
         input_size: [input.width, input.height],
-        nc: committed.splines.nc as u32,
-        flags: committed.flags,
+        nc: if gain_only {
+            0
+        } else {
+            committed.splines.nc as u32
+        },
+        flags: if gain_only { 0 } else { committed.flags },
         bounds: input.bounds,
         interpolator: interpolator(image.warp_interpolator) as u32,
+        strength: committed.vignette.map_or(0.0, |vignette| vignette.factor()),
         tangents: committed.tangents,
     }
     .bytes();
-    let table = committed.splines.bytes();
+    let table = committed.table();
     let pass = |entry_point, size, bindings: [(u32, Resource); 2]| Pass {
         entry_point,
         kind: PassKind::PerPixel,
@@ -317,15 +336,28 @@ pub fn prepare(
         strips: None,
         bands: false,
     };
+    let input_size = Some([input.width, input.height]);
+    if gain_only {
+        return Ok(Prepared {
+            output: *input,
+            passes: vec![pass(
+                "vignette",
+                input_size,
+                [(0, Resource::Input), (1, Resource::Output)],
+            )],
+            scratch: Vec::new(),
+            readouts: Vec::new(),
+        });
+    }
     let mut passes = Vec::new();
     let mut scratch = Vec::new();
     let mut source = Resource::Input;
-    if committed.flags & VIGNETTING != 0 {
+    if committed.flags & VIGNETTING != 0 || committed.vignette.is_some() {
         scratch.push(Scratch::per_pixel(input, 16));
         source = Resource::Scratch(0);
         passes.push(pass(
             "vignette",
-            Some([input.width, input.height]),
+            input_size,
             [(0, Resource::Input), (1, source)],
         ));
     }

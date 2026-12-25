@@ -943,6 +943,7 @@ fn the_uniforms_are_laid_out_as_the_kernel_reads_them() {
         flags: 7,
         bounds: [8, 9, 10, 11],
         interpolator: 1,
+        strength: 0.75,
         tangents: committed.tangents,
     };
     let bytes = uniforms.bytes();
@@ -952,7 +953,24 @@ fn the_uniforms_are_laid_out_as_the_kernel_reads_them() {
     assert_eq!([float(0), float(4), float(8), float(12)], [w2, h2, r, 1.0]);
     assert_eq!(
         (16..80).step_by(4).map(word).collect::<Vec<_>>(),
-        [1, 2, 3, 4, 5, 6, 16, 7, 8, 9, 10, 11, 1, 0, 0, 0]
+        [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            16,
+            7,
+            8,
+            9,
+            10,
+            11,
+            1,
+            0.75f32.to_bits(),
+            0,
+            0
+        ]
     );
     // Slot 2's tangent, TCA red's: its red row is the second of its five.
     let red = 80 + 2 * 5 * 64 + 64;
@@ -966,4 +984,114 @@ fn the_uniforms_are_laid_out_as_the_kernel_reads_them() {
     assert_eq!(entry(0, 15), committed.splines.knots_dist[15]);
     assert_eq!(entry(3, 4), committed.splines.cor_rgb[2][4]);
     assert_eq!(entry(5, 9), committed.splines.vig[9]);
+}
+
+/// darktable's `_init_vignette_spline`, restated from `lens.cc:2243-2259`.
+fn dt_init_vignette_spline(v_radius: f32, v_steepness: f32) -> [f32; 512] {
+    let mut spline = [0.0; 512];
+    for (i, entry) in spline.iter_mut().enumerate() {
+        let radius = i as f64 / 511.0;
+        let v = f64::from(v_steepness);
+        let b = 1.0 + f64::from(v_radius) * 10.0;
+        let mul = -v / b.tanh();
+        *entry = (v + mul * (b * (1.0 - radius)).tanh()) as f32;
+    }
+    spline
+}
+
+/// darktable's `_calc_vignette_spline` and `_preprocess_vignette`'s gain, restated from
+/// `lens.cc:2261-2310`.
+fn dt_manual_gain(spline: &[f32; 512], v_strength: f32, radius: f32) -> f32 {
+    let value = if radius >= 1.0 {
+        spline[511]
+    } else {
+        let r = radius * 511.0;
+        let frac = r - r.trunc();
+        let i = r as usize;
+        (spline[i + 1] - spline[i]).mul_add(frac, spline[i])
+    };
+    (2.0 * v_strength * value).max(0.0)
+}
+
+/// The settings the manual vignette's tests take: the case's, the schema's defaults, and
+/// the ranges' ends.
+const MANUAL_VIGNETTES: [[f32; 3]; 5] = [
+    [0.5, 0.3, 0.7],
+    [0.25, 0.5, 0.5],
+    [1.0, 0.0, 1.0],
+    [1.0, 1.0, 0.0],
+    [0.01, 1.0, 1.0],
+];
+
+#[test]
+fn the_manual_vignettes_spline_is_darktables_to_the_bit() {
+    for [strength, radius, steepness] in MANUAL_VIGNETTES {
+        let vignette = ManualVignette {
+            strength,
+            radius,
+            steepness,
+        };
+        let spline = vignette.spline();
+        let dt = dt_init_vignette_spline(radius, steepness);
+        assert_eq!(
+            spline.map(f32::to_bits),
+            dt.map(f32::to_bits),
+            "{radius}, {steepness}"
+        );
+        // 0 at the centre, to f64's rounding, and the steepness at the corner, rising
+        // between.
+        assert!(spline[0].abs() < 1e-7, "{}", spline[0]);
+        assert_eq!(spline[511], steepness);
+        assert!(
+            spline.windows(2).all(|pair| pair[0] <= pair[1]),
+            "{radius}, {steepness}"
+        );
+        assert_eq!(vignette.factor(), 2.0 * strength);
+        // Read at every radius from the centre past the corner, entries and between.
+        for k in 0..=1200 {
+            let at = k as f32 / 1100.0;
+            assert_eq!(
+                vignette.gain(&spline, at).to_bits(),
+                dt_manual_gain(&dt, strength, at).to_bits(),
+                "{radius}, {steepness} at {at}"
+            );
+        }
+        assert_eq!(vignette.gain(&spline, 1.0), 2.0 * strength * steepness);
+    }
+}
+
+#[test]
+fn the_manual_vignette_is_on_above_strength_0_in_every_ported_method() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    for method in [crate::EMBEDDED_METADATA, crate::ONLY_VIGNETTE] {
+        for (strength, on) in [(0.0, false), (1e-6, true), (0.5, true), (1.0, true)] {
+            let mut params = fine_tuned([1.0; 4], 1.0, ALL);
+            params.set("method", Value::Choice(method));
+            params.set("v_strength", Value::Float(strength));
+            params.set("v_radius", Value::Float(0.3));
+            params.set("v_steepness", Value::Float(0.7));
+            let committed = commit(&params, &image).unwrap();
+            let expected = on.then_some(ManualVignette {
+                strength,
+                radius: 0.3,
+                steepness: 0.7,
+            });
+            assert_eq!(committed.vignette, expected, "{method}, {strength}");
+            assert_eq!(
+                committed.is_identity(),
+                !on && method == crate::ONLY_VIGNETTE
+            );
+            // The table carries the spline only with the gain on.
+            let table = committed.table();
+            assert_eq!(table.len(), if on { 384 + 2048 } else { 384 });
+            if let Some(vignette) = expected {
+                let entry = |i: usize| {
+                    let at = 384 + 4 * i;
+                    f32::from_le_bytes(table[at..at + 4].try_into().unwrap())
+                };
+                assert_eq!(entry(511), vignette.spline()[511]);
+                assert_eq!(entry(100), vignette.spline()[100]);
+            }
+        }
+    }
 }

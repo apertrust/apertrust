@@ -16,8 +16,8 @@
 
 //! Lens correction's kernel on a GPU adapter, hardware or software, needing no darktable
 //! (`docs/ports/lens.md`, Test plan), its passes run as `prepare` lists them: where the
-//! tables are 1 it copies its input bit for bit; the `vignette` pass divides each pixel by
-//! its brightness; each channel samples where the setup's splines say, green where the
+//! tables are 1 it copies its input bit for bit; the `vignette` pass applies the manual
+//! vignette's gain and divides each pixel by its brightness; each channel samples where the setup's splines say, green where the
 //! geometry's `backward` says, and a pixel lands where `forward` says; it stays finite at
 //! the ranges' ends; a tiled render equals the untiled one bit for bit, and a tile's
 //! pixels read nothing outside its region; its derivatives are finite differences of the
@@ -33,11 +33,12 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipeline};
 use apertrust_op_flip::Flip;
 use apertrust_op_lens::testing::{
-    corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo, ilce_6400, leica_q2,
-    om_1_mark_ii, pixel_4a, x_t3, x_t5,
+    MANUAL_VIGNETTE, corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo,
+    ilce_6400, leica_q2, om_1_mark_ii, only_vignette, pixel_4a, vignetted, x_t3, x_t5,
 };
 use apertrust_op_lens::{
-    self as lens, ALL, DISTORTION, Lens, TCA, Uniforms, VIGNETTING, modify_flags_of,
+    self as lens, ALL, DISTORTION, Lens, MODIFY_FLAG_BITS, TCA, Uniforms, VIGNETTING,
+    modify_flags_of,
 };
 use apertrust_plugin::{
     Extent, Geometry, ImageContext, ImageDesc, LensCorrection, ParamValues, PassHeader, Resource,
@@ -778,9 +779,22 @@ fn the_derivatives_are_finite_differences() {
     let (base_fine, base_scale) = SETTINGS[1];
     let mut checked = 0;
     for (name, corrections) in slow_profiles() {
-        for flags in [ALL, modify_flags_of(DISTORTION | TCA)] {
+        // The manual vignette's gain, in the image `main` samples, under the distortion
+        // and the vignetting: the slots whose totals the loss resolves. TCA's totals with
+        // the gain lie within the wander of their finite differences with the step, about
+        // 3% on the X-T3 (`docs/ports/lens.md`, Gradients), and its per-pixel derivatives
+        // are the positions', which the rows before check.
+        for (flags, vignette) in [
+            (ALL, None),
+            (modify_flags_of(DISTORTION | TCA), None),
+            (
+                modify_flags_of(DISTORTION | VIGNETTING),
+                Some(MANUAL_VIGNETTE),
+            ),
+        ] {
             let image = corrected_photo(size, &corrections);
             let base = fine_tuned(base_fine, base_scale, flags);
+            let base = vignette.map_or(base.clone(), |vignette| vignetted(&base, vignette));
             let committed = lens::commit(&base, &image).unwrap();
             let extent = stage(size, 1.0);
             let rendered = render(&base, &image, place, &pixels);
@@ -815,8 +829,8 @@ fn the_derivatives_are_finite_differences() {
                         let difference = (plus[k][c] - minus[k][c]) / (2.0 * step);
                         assert!(
                             (forward[k][c] - difference).abs() < 5e-3 + 2e-2 * difference.abs(),
-                            "{name}, flags {flags}, {parameter} at {at:?}, channel {c}: {} \
-                             against {difference}",
+                            "{name}, flags {flags}, {vignette:?}, {parameter} at {at:?}, \
+                             channel {c}: {} against {difference}",
                             forward[k][c]
                         );
                         analytic += f64::from(forward[k][c]);
@@ -831,9 +845,9 @@ fn the_derivatives_are_finite_differences() {
                 }
                 assert!(
                     (analytic - numeric).abs() <= 1e-2 * numeric.abs() + 1e-3,
-                    "{name}, flags {flags}, {parameter}: {analytic} against {numeric}"
+                    "{name}, flags {flags}, {vignette:?}, {parameter}: {analytic} against {numeric}"
                 );
-                if slot == 1 && flags != ALL {
+                if slot == 1 && MODIFY_FLAG_BITS[flags as usize] & VIGNETTING == 0 {
                     // Without the vignetting, its fine-tune moves nothing.
                     assert!(forward.iter().all(|pixel| pixel[..3] == [0.0; 3]));
                 }
@@ -854,11 +868,18 @@ fn the_engine_runs_both_passes_and_their_derivatives() {
     let pixels = noise(size[0] * size[1], 0xe9);
     let image = fujifilm_photo(size, &x_t3());
     let (fine, scale_md) = SETTINGS[1];
-    for (flags, passes) in [
-        (ALL, ["vignette", "main"].as_slice()),
-        (modify_flags_of(DISTORTION | TCA), &["main"]),
+    for (flags, vignette, passes) in [
+        (ALL, None, ["vignette", "main"].as_slice()),
+        (modify_flags_of(DISTORTION | TCA), None, &["main"]),
+        // The manual vignette's gain with the warp alone runs the `vignette` pass too.
+        (
+            modify_flags_of(DISTORTION | TCA),
+            Some(MANUAL_VIGNETTE),
+            &["vignette", "main"],
+        ),
     ] {
         let params = fine_tuned(fine, scale_md, flags);
+        let params = vignette.map_or(params.clone(), |vignette| vignetted(&params, vignette));
         let input = GpuImage::upload(&gpu.context, size[0], size[1], &pixels).unwrap();
         let instances = [Instance {
             operation: &Lens,
@@ -908,9 +929,134 @@ fn the_engine_runs_both_passes_and_their_derivatives() {
     }
 }
 
-/// At the identity, the corrections none, the fine-tunes 0 without vignetting, or the
-/// Pixel 4a's warp at darktable's defaults, the operation plans as if it were not there:
-/// the same passes, bindings, buffers and keys before a quarter turn, in every pipe.
+/// The manual vignette's gain, the `vignette` pass with the positions kept: red, green
+/// and blue times `1 + max(0, 2 · strength · S(ρ))`, alpha kept, then, with the
+/// vignetting's flag, divided by its brightness, at every scale and from a buffer off the
+/// stage's corner. Where the corrections copy, the only manual vignette method or the
+/// corrections none, that pass alone writes the output; with the vignetting, `main`
+/// follows at the identity's positions.
+#[test]
+fn the_manual_vignette_gains_each_pixel() {
+    let size = SIZES[0];
+    let image = fujifilm_photo(size, &x_t3());
+    let vignetting = modify_flags_of(VIGNETTING);
+    for setting in [MANUAL_VIGNETTE, [1.0, 0.0, 1.0], [0.25, 1.0, 0.2]] {
+        let vignette = lens::ManualVignette {
+            strength: setting[0],
+            radius: setting[1],
+            steepness: setting[2],
+        };
+        let spline = vignette.spline();
+        for (name, params, passes) in [
+            (
+                "only manual vignette",
+                only_vignette(setting),
+                ["vignette"].as_slice(),
+            ),
+            (
+                "the corrections none",
+                vignetted(&fine_tuned([1.0; 4], 1.0, 0), setting),
+                &["vignette"],
+            ),
+            (
+                "the vignetting",
+                vignetted(&fine_tuned([1.0; 4], 1.0, vignetting), setting),
+                &["vignette", "main"],
+            ),
+        ] {
+            let committed = lens::commit(&params, &image).unwrap();
+            assert!(lens::geometry(&params, &image).is_none(), "{name}");
+            for scale in [1.0, 0.5] {
+                let [w, h] = stage(size, scale).scaled;
+                let region = [3, 5, w - 7, h - 9];
+                let place = Place {
+                    input: region,
+                    bounds: region,
+                    output: region,
+                    scale,
+                };
+                let pixels = noise(region[2] * region[3], 0x7b);
+                let rendered = render(&params, &image, place, &pixels);
+                assert_eq!(rendered.passes, passes, "{name}");
+                let [w2, h2, r] = Uniforms::centre(scale, size);
+                for (k, (out, pixel)) in rendered.output.iter().zip(&pixels).enumerate() {
+                    let x = region[0] + k as u32 % region[2];
+                    let y = region[1] + k as u32 / region[2];
+                    let radius = (x as f32 - w2).hypot(y as f32 - h2);
+                    let gain = 1.0 + vignette.gain(&spline, radius * r);
+                    let sf = if committed.flags & VIGNETTING == 0 {
+                        1.0
+                    } else {
+                        committed.splines.vignetting(r * radius).max(1e-4)
+                    };
+                    for c in 0..4 {
+                        let gained = if c < 3 { gain * pixel[c] } else { pixel[c] };
+                        let expected = gained / sf;
+                        assert!(
+                            (out[c] - expected).abs() <= 2e-6 * expected.abs().max(1.0),
+                            "{name}, {setting:?}, scale {scale}, ({x}, {y}), channel {c}: {} \
+                             against {expected}",
+                            out[c]
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The engine runs the only manual vignette method as its one pass, writing the output,
+/// and its derivative entry points, bound as that pass, give 0: no slot moves the gain.
+#[test]
+fn the_engine_runs_the_gain_alone_with_no_derivative() {
+    let gpu = gpu();
+    let size = SIZES[1];
+    let pixels = noise(size[0] * size[1], 0x5c);
+    let image = fujifilm_photo(size, &x_t3());
+    for params in [
+        only_vignette(MANUAL_VIGNETTE),
+        vignetted(&fine_tuned([1.0; 4], 1.0, 0), MANUAL_VIGNETTE),
+    ] {
+        let input = GpuImage::upload(&gpu.context, size[0], size[1], &pixels).unwrap();
+        let instances = [Instance {
+            operation: &Lens,
+            params: params.clone(),
+            number: 0,
+            second_slot: false,
+        }];
+        let plan = pipeline::plan(
+            &instances,
+            &image,
+            input.desc(),
+            Pipe::Export,
+            &Limits::NONE,
+        )
+        .unwrap();
+        let mut engine = pollster::block_on(Pipeline::new(&gpu.context, plan, input)).unwrap();
+        engine.render(&gpu.context).unwrap();
+        let output = engine.output().download(&gpu.context).unwrap();
+        let rendered = render(&params, &image, Place::whole(size), &pixels);
+        assert_eq!(rendered.passes, ["vignette"]);
+        assert!(output == rendered.output, "the render");
+        assert!(output != pixels, "the gain");
+        let weights = noise(size[0] * size[1], 0x3a);
+        let out = GpuImage::new(&gpu.context, size[0], size[1]);
+        for mode in [Derivative::Backward, Derivative::ForwardDiff] {
+            let given = GpuImage::upload(&gpu.context, size[0], size[1], &weights).unwrap();
+            pollster::block_on(engine.derivative(&gpu.context, mode, &given, &out)).unwrap();
+            let derivatives = out.download(&gpu.context).unwrap();
+            assert!(
+                derivatives.iter().all(|pixel| *pixel == [0.0; 4]),
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+/// At the identity, the corrections none, the fine-tunes 0 without vignetting, the
+/// Pixel 4a's warp at darktable's defaults, or only manual vignette at strength 0, the
+/// operation plans as if it were not there: the same passes, bindings, buffers and keys
+/// before a quarter turn, in every pipe.
 #[test]
 fn an_identity_leaves_the_plan() {
     let size = SIZES[0];
@@ -934,6 +1080,7 @@ fn an_identity_leaves_the_plan() {
         ),
         (&pixel_4a, fine_tuned([1.0; 4], 1.0, ALL)),
         (&pixel_4a, fine_tuned([2.0; 4], 1.0, ALL)),
+        (&fujifilm, only_vignette([0.0, 0.3, 0.7])),
     ] {
         let with = [
             Instance {

@@ -17,7 +17,10 @@
 use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
-use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, om_1_mark_ii, params, photo, x_t3};
+use crate::testing::{
+    MANUAL_VIGNETTE, X_T3_SIZE, fine_tuned, fujifilm_photo, om_1_mark_ii, only_vignette, params,
+    photo, vignetted, x_t3,
+};
 
 #[test]
 fn the_manifest_is_darktables_place() {
@@ -113,14 +116,12 @@ fn what_is_not_ported_says_so() {
             "the Lensfun method",
         ),
         (
-            params(&[("method", Value::Choice(ONLY_VIGNETTE))]),
+            vignetted(
+                &params(&[("method", Value::Choice(LENSFUN))]),
+                MANUAL_VIGNETTE,
+            ),
             &fujifilm,
-            "the only manual vignette method",
-        ),
-        (
-            params(&[("v_strength", Value::Float(0.5))]),
-            &fujifilm,
-            "the manual vignette correction",
+            "the Lensfun method",
         ),
         (
             params(&[]),
@@ -288,6 +289,7 @@ fn prepare_writes_the_output_region_from_the_bounds() {
                 .any(|b| b.resource == Resource::Table(0))
         );
         assert_eq!(pass.tables, [committed.splines.bytes()]);
+        assert_eq!(pass.tables, [committed.table()]);
         assert_eq!(pass.params, vignette.params);
     }
     let [w2, h2, r] = Uniforms::centre(0.5, X_T3_SIZE);
@@ -303,6 +305,7 @@ fn prepare_writes_the_output_region_from_the_bounds() {
         flags: DISTORTION | TCA | VIGNETTING,
         bounds: [10, 6, 3100, 2070],
         interpolator: Interpolator::Bicubic as u32,
+        strength: 0.0,
         tangents: committed.tangents,
     };
     assert_eq!(pass.params, expected.bytes());
@@ -326,5 +329,156 @@ fn the_corrections_done_name_their_option() {
     ] {
         let option = corrections_done(&params, &image).unwrap();
         assert_eq!(MODIFY_FLAGS[option as usize], done);
+    }
+}
+
+/// The manual vignette's passes, for every method and kind of setting, by entry point,
+/// with what each binds at 0 and 1: its gain joins the `vignette` pass before the warp,
+/// which runs it even with the vignetting off; where the corrections copy, as the only
+/// manual vignette method does, it alone writes the output, with no knots and no flags;
+/// at strength 0 it is not there.
+#[test]
+fn the_manual_vignette_runs_in_the_vignette_pass() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let input = ImageDesc::rgba(X_T3_SIZE[0], X_T3_SIZE[1]);
+    let alone = vec![(
+        "vignette",
+        Resource::Input,
+        Resource::Output,
+        Some(X_T3_SIZE),
+    )];
+    let two = vec![
+        (
+            "vignette",
+            Resource::Input,
+            Resource::Scratch(0),
+            Some(X_T3_SIZE),
+        ),
+        ("main", Resource::Scratch(0), Resource::Output, None),
+    ];
+    let lanczos = ImageContext {
+        warp_interpolator: WarpInterpolator::Lanczos3,
+        ..image.clone()
+    };
+    let with = |values: ParamValues| vignetted(&values, MANUAL_VIGNETTE);
+    for (name, params, image, expected) in [
+        (
+            "only manual vignette",
+            only_vignette(MANUAL_VIGNETTE),
+            &image,
+            alone.clone(),
+        ),
+        // No warp, so any interpolator.
+        (
+            "only manual vignette, lanczos3",
+            only_vignette(MANUAL_VIGNETTE),
+            &lanczos,
+            alone.clone(),
+        ),
+        (
+            "only manual vignette at strength 0",
+            only_vignette([0.0, 0.3, 0.7]),
+            &image,
+            vec![],
+        ),
+        (
+            "the corrections none",
+            with(fine_tuned([1.0; 4], 1.0, 0)),
+            &image,
+            alone,
+        ),
+        (
+            "every correction",
+            with(fine_tuned([1.0; 4], 1.0, ALL)),
+            &image,
+            two.clone(),
+        ),
+        (
+            "the warp alone",
+            with(fine_tuned([1.0; 4], 1.0, modify_flags_of(DISTORTION | TCA))),
+            &image,
+            two.clone(),
+        ),
+        // The warp at the identity runs, as darktable runs it, so the fine-tunes'
+        // derivatives are there.
+        (
+            "nothing moved",
+            with(fine_tuned([0.0; 4], 1.0, modify_flags_of(DISTORTION | TCA))),
+            &image,
+            two,
+        ),
+    ] {
+        let prepared = prepare(&params, image, &input).unwrap();
+        let passes: Vec<_> = prepared
+            .passes
+            .iter()
+            .map(|pass| {
+                let at = |binding| {
+                    pass.bindings
+                        .iter()
+                        .find(|b| b.binding == binding)
+                        .map(|b| b.resource)
+                        .unwrap()
+                };
+                (pass.entry_point, at(0), at(1), pass.size)
+            })
+            .collect();
+        assert_eq!(passes, expected, "{name}");
+        let committed = commit(&params, image).unwrap();
+        let strength = params.float("v_strength");
+        assert_eq!(committed.vignette.is_some(), strength > 0.0, "{name}");
+        let scratch = if expected.len() == 2 {
+            vec![Scratch::per_pixel(&input, 16)]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(prepared.scratch, scratch, "{name}");
+        if expected.len() < 2 {
+            assert_eq!(prepared.output, input, "{name}");
+            assert!(geometry(&params, image).is_none(), "{name}");
+        }
+        for pass in &prepared.passes {
+            // The table: the splines, then the manual vignette's 512 entries.
+            assert_eq!(pass.tables, [committed.table()], "{name}");
+            assert_eq!(pass.tables[0].len(), 384 + 512 * 4, "{name}");
+            let word = |at: usize| u32::from_le_bytes(pass.params[at..at + 4].try_into().unwrap());
+            // The uniforms' strength, 2 · v_strength, and where the gain alone runs, no
+            // knots and no flags.
+            assert_eq!(f32::from_bits(word(68)), 2.0 * strength, "{name}");
+            if expected.len() == 1 {
+                assert_eq!([word(40), word(44)], [0, 0], "{name}");
+            }
+        }
+    }
+}
+
+/// The only manual vignette method corrects nothing but by the gain, as darktable's
+/// `_commit_params_vig`: its corrections done are none, whatever the photo carries, and it
+/// needs no corrections.
+#[test]
+fn only_manual_vignette_corrects_nothing_else() {
+    for image in [
+        fujifilm_photo(X_T3_SIZE, &x_t3()),
+        photo(X_T3_SIZE, None, false),
+        ImageContext::full(640, 480),
+    ] {
+        let params = only_vignette(MANUAL_VIGNETTE);
+        let committed = commit(&params, &image).unwrap();
+        assert_eq!(committed.flags, 0);
+        assert_eq!(committed.splines.nc, 0);
+        assert!(committed.copies());
+        assert_eq!(
+            committed.vignette,
+            Some(ManualVignette {
+                strength: 0.5,
+                radius: 0.3,
+                steepness: 0.7
+            })
+        );
+        assert_eq!(
+            MODIFY_FLAGS[corrections_done(&params, &image).unwrap() as usize],
+            "none"
+        );
+        assert!(geometry(&params, &image).is_none());
     }
 }
