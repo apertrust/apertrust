@@ -26,6 +26,7 @@ apertrust-op-flip.workspace = true
 apertrust-op-grain.workspace = true
 apertrust-op-hazeremoval.workspace = true
 apertrust-op-highlights.workspace = true
+apertrust-op-lens.workspace = true
 apertrust-op-primaries.workspace = true
 apertrust-op-rawprepare.workspace = true
 apertrust-op-rgbcurve.workspace = true

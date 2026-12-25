@@ -101,6 +101,16 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
+        "lens_correction",
+        "lens.cc",
+        [
+            "corrective",
+            "linear, RGB, scene-referred",
+            "geometric and reconstruction, RGB",
+            "linear, RGB, scene-referred",
+        ],
+    ),
+    (
         "rotate_and_perspective",
         "ashift.c",
         [
@@ -326,6 +336,11 @@ const TRANSLATED: &[(&str, &str, &str)] = &[
         "nieliniowe, RGB lub Lab, ekranocentryczny",
     ),
     ("geometric, RGB", "геометрична, RGB", "geometryczne, RGB"),
+    (
+        "geometric and reconstruction, RGB",
+        "геометрична і відновлювальна, RGB",
+        "geometryczne i rekonstrukcyjne, RGB",
+    ),
     (
         "frequential, RGB",
         "частотна, RGB",

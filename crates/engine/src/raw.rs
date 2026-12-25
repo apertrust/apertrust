@@ -20,8 +20,8 @@
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, CatSource, DngCorrection, FujifilmCorrection, ImageContext,
-    LensCorrection, OlympusCorrection, Pattern, PipeKind, SonyCorrection, WarpInterpolator,
-    WhiteBalancePreset,
+    LensCorrection, OlympusCorrection, PanasonicCorrection, Pattern, PipeKind, SonyCorrection,
+    WarpInterpolator, WhiteBalancePreset,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -176,6 +176,12 @@ fn lens_correction(correction: &apertrust_raw::LensCorrection) -> LensCorrection
             dist: c.dist,
             has_ca: c.has_ca,
             ca: c.ca,
+        }),
+        Raw::Panasonic(c) => LensCorrection::Panasonic(PanasonicCorrection {
+            a: c.a,
+            b: c.b,
+            c: c.c,
+            scale: c.scale,
         }),
     }
 }
@@ -370,7 +376,8 @@ mod tests {
     #[test]
     fn the_lens_corrections_are_copied_value_for_value() {
         use apertrust_raw::{
-            DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, SonyCorrection,
+            DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection,
+            PanasonicCorrection, SonyCorrection,
         };
         fn floats<const N: usize>(from: f32) -> [f32; N] {
             std::array::from_fn(|i| from + i as f32)
@@ -412,6 +419,12 @@ mod tests {
                 dist: floats(1.0),
                 has_ca: true,
                 ca: floats(10.0),
+            })),
+            Some(LensCorrection::Panasonic(PanasonicCorrection {
+                a: 1.0,
+                b: 2.0,
+                c: 3.0,
+                scale: 4.0,
             })),
         ];
         for correction in corrections {
