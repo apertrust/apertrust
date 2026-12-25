@@ -629,7 +629,7 @@ pub struct Camera {
     pub user_crop: Option<[f32; 4]>,
     /// The corrections the raw records for its lens, as darktable reads them, its
     /// `exif_correction_type` and `exif_correction_data` (decision 25); `None` where
-    /// darktable finds none. Only Fujifilm's are read so far.
+    /// darktable finds none. A DNG's, Sony's, Fujifilm's and Olympus's are read so far.
     pub lens_correction: Option<LensCorrection>,
     /// The exposure the camera held back from the raw in a highlight-preserving mode, in
     /// EV, as darktable's `exif_highlight_preservation` estimates it from the maker notes
