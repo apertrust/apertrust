@@ -1,8 +1,18 @@
-# The Fujifilm tags darktable reads for lens correction, as Exiv2 0.28.9 shows them, for
-# every RAF in files.sha256 and darktable's two X-Trans test images (darktable/, from
-# APERTRUST_TEST_IMAGES): one tag a line, file | tag | type and count | values. Made with
+# The tags darktable reads for lens correction, as Exiv2 0.28.9 shows them, for every
+# raw in files.sha256 that holds them and darktable's test images that do (darktable/,
+# from APERTRUST_TEST_IMAGES): one tag a line, file | tag | type and count | values.
+# Fujifilm's, for every RAF and darktable's two X-Trans images, made with
 #   exiv2 -pv -K Exif.Fujifilm.GeometricDistortionParams -K Exif.Fujifilm.ChromaticAberrationParams \
 #     -K Exif.Fujifilm.VignettingParams -K Exif.Fujifilm.CropMode FILE
+# Sony's, by group and name (SubImage1, the first SubIFD; Image, IFD0), made with
+#   exiv2 -u -pv -K Exif.SubImage1.DistortionCorrParams -K Exif.SubImage1.ChromaticAberrationCorrParams \
+#     -K Exif.SubImage1.VignettingCorrParams -K Exif.Image.0x7037 -K Exif.Image.0x7035 \
+#     -K Exif.Image.0x7032 FILE
+# which finds them in the four ARWs and darktable's hlrecovery.arw alone, in SubImage1.
+# A DNG's OpcodeList3, by group (SubImage1, the first SubIFD; Image, IFD0), its bytes as
+# stored, made with
+#   exiv2 -pv -K Exif.SubImage1.OpcodeList3 -K Exif.Image.OpcodeList3 FILE
+# which finds it in the Leica Q2's and the Pixel 4a's SubImage1 and the GoPro GPR's Image.
 Fujifilm/GFX 50S/20170525_0036TEST.RAF | GeometricDistortionParams | SRational 17 | 5160/8 967/2735 1368/2735 1675/2735 1934/2735 2162/2735 2369/2735 2558/2735 2735/2735 -23263/65536 -47578/65536 -71578/65536 -96000/65536 -120526/65536 -145578/65536 -170105/65536 -194736/65536
 Fujifilm/GFX 50S/20170525_0036TEST.RAF | ChromaticAberrationParams | SRational 25 | 5160/8 967/2735 1368/2735 1675/2735 1934/2735 2162/2735 2369/2735 2558/2735 2735/2735 6/65536 6/65536 6/65536 8/65536 8/65536 8/65536 8/65536 8/65536 4/65536 4/65536 4/65536 4/65536 2/65536 2/65536 2/65536 4/65536
 Fujifilm/GFX 50S/20170525_0036TEST.RAF | VignettingParams | SRational 17 | 5160/8 967/2735 1368/2735 1675/2735 1934/2735 2162/2735 2369/2735 2558/2735 2735/2735 201649/2048 199254/2048 196823/2048 194360/2048 192134/2048 189787/2048 187329/2048 185015/2048
@@ -22,6 +32,24 @@ Fujifilm/X100VI/DSCF0074.RAF | CropMode | Short 1 | 0
 Fujifilm/X100VI/DSCF0074.RAF | GeometricDistortionParams | SRational 19 | 4643/9 502/1420 710/1420 870/1420 1004/1420 1123/1420 1230/1420 1328/1420 1420/1420 1506/1420 0/65536 0/65536 0/65536 0/65536 0/65536 0/65536 0/65536 0/65536 0/65536
 Fujifilm/X100VI/DSCF0074.RAF | ChromaticAberrationParams | SRational 29 | 4643/9 502/1420 710/1420 870/1420 1004/1420 1123/1420 1230/1420 1328/1420 1420/1420 1506/1420 47/65536 41/65536 37/65536 31/65536 26/65536 22/65536 18/65536 12/65536 -27/65536 -27/65536 -24/65536 -14/65536 -6/65536 2/65536 10/65536 16/65536 24/65536 0/65536 4643/9
 Fujifilm/X100VI/DSCF0074.RAF | VignettingParams | SRational 19 | 4643/9 502/1420 710/1420 870/1420 1004/1420 1123/1420 1230/1420 1328/1420 1420/1420 1506/1420 195995/2048 188001/2048 179167/2048 170292/2048 160639/2048 152631/2048 143788/2048 137338/2048 137338/2048
+Google/Pixel 4a/PXL_20201121_100251397.dng | SubImage1.OpcodeList3 | Undefined 88 | 0 0 0 1 0 0 0 1 1 3 0 0 0 0 0 1 0 0 0 68 0 0 0 1 63 240 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 224 0 0 0 0 0 0 63 224 0 0 0 0 0 0
+GoPro/HERO5 Black/GOPR0020.GPR | Image.OpcodeList3 | Undefined 184 | 0 0 0 1 0 0 0 1 1 3 0 0 0 0 0 3 0 0 0 164 0 0 0 3 63 240 1 136 101 234 149 139 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 240 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 240 0 196 84 131 58 7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 224 0 0 0 0 0 0 63 224 0 0 0 0 0 0
+Leica/Q2/L1000750.DNG | SubImage1.OpcodeList3 | Undefined 184 | 0 0 0 1 0 0 0 1 1 3 0 0 0 0 0 0 0 0 0 164 0 0 0 3 63 239 252 230 128 151 102 78 191 168 131 134 44 106 196 34 191 185 36 183 151 9 41 28 63 172 102 201 94 229 195 190 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 239 249 221 116 152 96 232 191 168 43 131 153 219 12 173 191 185 59 56 230 115 244 57 63 172 83 119 196 74 146 255 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 239 249 66 9 218 156 28 191 167 138 161 86 161 68 199 191 185 115 228 178 21 72 110 63 172 74 190 180 58 223 98 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 63 224 0 0 0 0 0 0 63 224 0 0 0 0 0 0
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.DistortionCorrParams | SShort 17 | 16 1 1 3 5 10 15 22 31 40 49 61 73 85 98 111 124
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.ChromaticAberrationCorrParams | SShort 33 | 32 0 -128 -128 -128 -128 -128 -128 -128 -128 -128 -128 -256 -256 -256 -256 -384 -512 -512 -512 -512 -512 -512 -512 -512 -512 -384 -384 -384 -256 -256 -256 -128
+Sony/ILCE-1/A1_full_compressed.ARW | SubImage1.VignettingCorrParams | SShort 17 | 16 0 8 48 112 200 320 456 616 792 992 1208 1448 1696 1960 2240 2512
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.DistortionCorrParams | SShort 17 | 11 29 29 58 144 259 417 633 891 1222 1639 2156 0 0 0 0 0
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.ChromaticAberrationCorrParams | SShort 33 | 22 -1280 -1408 -1536 -1536 -1664 -1536 -1536 -1536 -1664 -1664 -1664 0 -128 -256 -384 -512 -640 -640 -768 -896 -1024 -1152 0 0 0 0 0 0 0 0 0 0
+Sony/ILCE-6400/DSC00087.ARW | SubImage1.VignettingCorrParams | SShort 17 | 11 0 320 768 1376 2080 2816 3744 4992 6528 8384 10592 0 0 0 0 0
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.DistortionCorrParams | SShort 17 | 16 3 0 -5 -12 -22 -32 -46 -58 -70 -77 -79 -70 -48 -4 61 168
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.ChromaticAberrationCorrParams | SShort 33 | 32 0 0 0 128 128 128 128 256 256 256 256 256 256 256 256 256 -256 -128 -128 0 0 0 -128 -128 -128 -128 -128 -128 -128 -128 -128 -128
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | SubImage1.VignettingCorrParams | SShort 17 | 16 0 576 1280 2048 2912 3808 4768 5792 6816 7840 8832 9824 10752 11648 12480 13312
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.DistortionCorrParams | SShort 17 | 16 3 0 -5 -12 -22 -32 -46 -57 -69 -76 -79 -70 -48 -4 62 168
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.ChromaticAberrationCorrParams | SShort 33 | 32 0 0 0 128 128 128 128 128 256 256 256 256 256 256 256 256 -256 -128 -128 0 0 0 -128 -128 -128 -128 -128 -128 -128 -128 -128 -128
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | SubImage1.VignettingCorrParams | SShort 17 | 16 0 576 1280 2048 2912 3808 4768 5792 6816 7840 8832 9824 10752 11648 12480 13312
+darktable/hlrecovery.arw | SubImage1.DistortionCorrParams | SShort 17 | 11 1265 1218 1083 860 562 209 -179 -580 -972 -1353 -1725 0 0 0 0 0
+darktable/hlrecovery.arw | SubImage1.ChromaticAberrationCorrParams | SShort 33 | 22 0 128 256 384 384 512 640 768 1024 1152 1024 0 1024 1152 1024 1024 896 640 512 512 512 640 0 0 0 0 0 0 0 0 0 0
+darktable/hlrecovery.arw | SubImage1.VignettingCorrParams | SShort 17 | 16 0 11 95 259 504 863 1276 1737 2246 2804 3378 3974 4587 5217 5868 6532
 darktable/mire1-xtrans.raf | CropMode | Short 1 | 0
 darktable/mire1-xtrans.raf | GeometricDistortionParams | SRational 19 | 3749/9 502/1420 710/1420 870/1420 1004/1420 1123/1420 1230/1420 1328/1420 1420/1420 1506/1420 -76842/65536 -154315/65536 -226631/65536 -290631/65536 -345684/65536 -387894/65536 -414736/65536 -421157/65536 -421157/65536
 darktable/mire1-xtrans.raf | ChromaticAberrationParams | SRational 29 | 3749/9 502/1420 710/1420 870/1420 1004/1420 1123/1420 1230/1420 1328/1420 1420/1420 1506/1420 -2/65536 -6/65536 -10/65536 -14/65536 -18/65536 -22/65536 -30/65536 -40/65536 -40/65536 46/65536 52/65536 58/65536 62/65536 68/65536 74/65536 80/65536 94/65536 94/65536 3749/9
