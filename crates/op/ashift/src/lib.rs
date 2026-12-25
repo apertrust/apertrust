@@ -28,19 +28,18 @@
 //! is the operation, whose `defaults`, `prepare` and `geometry` are this crate's
 //! functions of those names.
 
-mod dual;
 mod geometry;
 mod setup;
 #[cfg(test)]
 pub(crate) mod testing;
 
+pub use apertrust_color::dual::{Dual, SLOTS};
 use apertrust_color::interpolation::Interpolator;
 use apertrust_color::perspective::{Correction, Params, photo_lens};
 use apertrust_plugin::{
     Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
     ParamValues, Pass, Prepared, Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
 };
-pub use dual::{Dual, SLOTS};
 pub use geometry::AshiftGeometry;
 pub use setup::{Uniforms, tangents};
 

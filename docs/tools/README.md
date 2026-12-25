@@ -36,7 +36,7 @@ The Complete workspace's tabs group the tools by editing stage. A built tool has
 | --- | --- | --- |
 | Adjust | [White Balance](white-balance.md), [Colour Calibration](colour-calibration.md), [Exposure](exposure.md), Dynamic Range ([AgX](agx.md) and [Sigmoid](sigmoid.md)), [Tones](tones.md) (Essentials' alone, hidden in Complete), [Tone Equalizer](tone-equalizer.md), [Haze Removal](haze-removal.md), [Levels](levels.md), [Curves](curves.md), [Colour Balance](colour-balance.md), [Colour Equalizer](colour-equalizer.md), [Primaries](primaries.md) | Local contrast; Filmic and Spektrafilm as methods of Dynamic Range |
 | Detail | none | Denoise (profiled), Sharpen, Diffuse or sharpen, Retouch |
-| Geometry | [Rotate and Perspective](rotate-and-perspective.md), [Crop](crop.md), [Orientation](orientation.md) | Lens correction, Chromatic aberrations |
+| Geometry | [Lens Correction](lens-correction.md) (the embedded method), [Rotate and Perspective](rotate-and-perspective.md), [Crop](crop.md), [Orientation](orientation.md) | Chromatic aberrations; the rest of Lens Correction ([its row](#geometry)) |
 | Effects | [Vignetting](vignetting.md), [Grain](grain.md), [Soften](soften.md) | Bloom |
 | Raw | [Raw Black/White Point](raw-black-white-point.md), [Highlight Reconstruction](highlight-reconstruction.md), [Demosaic](demosaic.md), [Input Colour Profile](input-colour-profile.md), [Output Colour Profile](output-colour-profile.md) | none |
 | Photos and History | Collections, Styles, Export, History | Filters, Keywords and Metadata (Phase 3); Snapshots |
@@ -209,7 +209,7 @@ What changes the frame and corrects the lens: where the pixels land.
 
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
-| Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
+| Lens Correction | lens correction | `lens`, camera RGB 13 | Background only | Built in part, switched, not safe to copy and not in styles: the embedded method's Correction method, Corrections and Fine-tuning group (Distortion, Vignetting, TCA red, TCA blue), listing Embedded metadata only on a raw that carries corrections and Lensfun database drawn disabled; the fine-tunes shown and enabled by the kind of corrections the raw records. Planned (Phase 3), each its own pull requests: Image scale's automatic scale, the Corrections done readout, the manual vignette and Only manual vignette; the Lensfun method (its database shipped as files beside the program, lensfun's library a crate of its own, decision 165). Its operation's setup for Fujifilm, Sony, DNG and Olympus, the manual vignette and only manual vignette, and its kernel built, in two passes, and registered, its golden cases built on tests 0145 and 0146, two Sony corpus raws, a DNG corpus raw and an OM System corpus raw and passing ([port](../ports/lens.md#golden-results)); ported from darktable 5.8.0, ahead of the reference release (decisions 25, 166 and 167) | [page](lens-correction.md), [port](../ports/lens.md), [Lensfun](../ports/lens-lensfun.md) |
 | Rotate and Perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Built, switched: its page, its sliders and choices, the automatic crop's follow writes, the session's uncropped view, Freehand rotation turned on and off by its button and its cursor, and its gestures and crop area, sent and drawn by the app; its Straighten cursor, the automatic straightening, and its structure cursors and Auto the 0.2 follow-up, drawn disabled | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Crop | crop | `crop`, camera RGB 24.5 | Background only | Built, switched: its page, the Aspect list with typed ratios and the frame's way up, Size typed, Show guides kept, the Margins group, the last aspect kept across photos, and its frame on the photo, the Crop cursor and photo mode | [page](crop.md), [port](../ports/crop.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page without its guides widget; runs on every photo at auto, the photo's own orientation; presets left out | [page](orientation.md), [port](../ports/flip.md) |
@@ -255,7 +255,7 @@ A built-in workspace beside Complete (decision 96), `data/workspaces/essentials.
 | Photos | Collections, pinned; Metadata, Styles, Export |
 | Adjust | Scopes, pinned; White Balance, Exposure, Dynamic Range, Tones, Haze Removal, Levels, Curves, Colour Balance, Colour Equalizer |
 | Detail | Scopes, pinned; drawn disabled until its first tool |
-| Geometry | Scopes, pinned; Rotate and Perspective, Crop, Orientation |
+| Geometry | Scopes, pinned; Lens Correction, Rotate and Perspective, Crop, Orientation |
 | Effects | Scopes, pinned; Vignetting, Grain |
 | History | History |
 
@@ -608,6 +608,7 @@ A letter per tool and a number:
 | J | Rotate and Perspective |
 | X | Crop |
 | L | Tones |
+| N | Lens Correction |
 
 A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
 

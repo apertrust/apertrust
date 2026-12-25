@@ -57,7 +57,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     (
         "geometry",
         &[
-            "lens",
+            "lens_correction",
             "rotate_and_perspective",
             "crop",
             "orientation",
@@ -99,7 +99,12 @@ const ESSENTIALS_TABS: [(&str, &[&str]); 6] = [
     ("detail", &[]),
     (
         "geometry",
-        &["rotate_and_perspective", "crop", "orientation"],
+        &[
+            "lens_correction",
+            "rotate_and_perspective",
+            "crop",
+            "orientation",
+        ],
     ),
     ("effects", &["vignetting", "grain"]),
     ("history", &["history"]),
@@ -132,7 +137,12 @@ const SHARED_ORDER: [(&str, &[&str]); 7] = [
     ("detail", &["denoiseprofile", "sharpen"]),
     (
         "geometry",
-        &["lens", "rotate_and_perspective", "crop", "orientation"],
+        &[
+            "lens_correction",
+            "rotate_and_perspective",
+            "crop",
+            "orientation",
+        ],
     ),
     ("effects", &["vignetting", "grain", "soften"]),
     (
@@ -353,7 +363,12 @@ fn the_complete_workspace_orders_its_tools_as_the_shared_order_has_them() {
     let geometry = tab(&workspace.shown, "geometry");
     assert_eq!(
         geometry.order,
-        ["rotate_and_perspective", "crop", "orientation"]
+        [
+            "lens_correction",
+            "rotate_and_perspective",
+            "crop",
+            "orientation"
+        ]
     );
     assert_eq!(geometry.pinned, [SCOPES]);
     assert_eq!(workspace.holding("tones"), None);
