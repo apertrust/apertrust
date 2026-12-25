@@ -7,7 +7,7 @@
 Lens Correction is the tool `lens_correction`, version 1, switched. It is darktable 5.8.0's lens correction in the first pass (decisions 2 and 166). The person uses it to undo the lens's flaws: barrel or pincushion distortion, colour fringes towards the edges (transverse chromatic aberration, TCA) and darker corners (vignetting). Its header's tooltip says: "Corrects the lens's distortion, colour fringes and dark corners, from the corrections the raw carries or from the Lensfun database."
 
 - **Two sources,** chosen by Correction method (decision 25): the corrections the raw embeds (Sony, Fujifilm, DNG opcodes, Olympus and OM System, and Panasonic's distortion), and the Lensfun database of lens profiles. A third method, Only manual vignette, applies the manual vignette correction alone.
-- **Its tab** is Geometry in the Complete workspace, first, before Rotate and Perspective, in the pipeline's order (decisions 38 and 96).
+- **Its tab** is Geometry in the Complete and Essentials workspaces, first, before Rotate and Perspective, in the pipeline's order (decisions 38 and 96).
 - **Background only:** it moves pixels, so it is never offered on a layer (decision 16; [README](README.md#geometry)).
 - **The operation** is `lens` (camera RGB 13, [../ports/lens.md](../ports/lens.md)). An unedited photo does not run it.
 - **Switched** (decision 32): off on a new photo, as darktable's module is. Any write of a control turns it on, with darktable's `reload_defaults` values for the photo for every other control. `Enable` turns it off and keeps its values. Its reset turns it off and clears them.
@@ -439,6 +439,5 @@ What darktable's page has that the tool does not:
 
 Each with options and a recommendation; until answered, the page holds the recommendation.
 
-1. **Whether Lens Correction joins the Essentials workspace,** in Geometry before Rotate and Perspective. Photographers from commercial raw editors expect a lens profile there. **Recommended:** yes.
-2. **Whether the Toolbar's Auto adjust turns Lens Correction on** where the raw carries corrections or the database finds the lens. It would make the best starting point better, and darktable has nothing like it. **Recommended:** not in 0.2; decided with the auto adjust's next step.
-3. **The fields' lists:** darktable's lists of values with typing, as designed; typing alone, a plainer row; or lists alone, darktable's choices without free values. **Recommended:** both, as darktable's editable comboboxes (decision 107 left it to the port).
+1. **Whether the Toolbar's Auto adjust turns Lens Correction on** where the raw carries corrections or the database finds the lens. It would make the best starting point better, and darktable has nothing like it. **Recommended:** not in 0.2; decided with the auto adjust's next step.
+2. **The fields' lists:** darktable's lists of values with typing, as designed; typing alone, a plainer row; or lists alone, darktable's choices without free values. **Recommended:** both, as darktable's editable comboboxes (decision 107 left it to the port).

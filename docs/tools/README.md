@@ -255,7 +255,7 @@ A built-in workspace beside Complete (decision 96), `data/workspaces/essentials.
 | Photos | Collections, pinned; Metadata, Styles, Export |
 | Adjust | Scopes, pinned; White Balance, Exposure, Dynamic Range, Tones, Haze Removal, Levels, Curves, Colour Balance, Colour Equalizer |
 | Detail | Scopes, pinned; drawn disabled until its first tool |
-| Geometry | Scopes, pinned; Rotate and Perspective, Crop, Orientation |
+| Geometry | Scopes, pinned; Lens Correction, Rotate and Perspective, Crop, Orientation |
 | Effects | Scopes, pinned; Vignetting, Grain |
 | History | History |
 

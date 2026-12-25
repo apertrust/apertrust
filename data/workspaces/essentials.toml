@@ -99,6 +99,6 @@ adjust = [
     "colour_equalizer",
 ]
 detail = []
-geometry = ["rotate_and_perspective", "crop", "orientation"]
+geometry = ["lens_correction", "rotate_and_perspective", "crop", "orientation"]
 effects = ["vignetting", "grain"]
 history = ["history"]
