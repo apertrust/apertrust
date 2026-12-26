@@ -450,81 +450,104 @@ fn a_network_mount_that_does_not_answer_gives_no_free_space() {
     );
 }
 
-/// The reads of the system's list running.
-fn lists_running() -> usize {
+/// The reads by `key` running.
+fn lists_running(key: &Path) -> usize {
     (RUNNING.lock().unwrap().iter())
-        .filter(|(point, _)| point == Path::new(LIST))
+        .filter(|(point, _)| point == key)
         .count()
 }
 
-/// Waits for every read of the system's list to end once it is released.
-fn lists_ended() {
+/// Waits for every read by `key` to end once it is released.
+fn lists_ended(key: &Path) {
     let freed = Instant::now();
-    while lists_running() > 0 {
+    while lists_running(key) > 0 {
         assert!(freed.elapsed() < Duration::from_secs(5), "never freed");
         thread::sleep(Duration::from_millis(5));
     }
 }
 
-/// While the system's list of the volumes does not come, as where `sysinfo` asks a share
-/// that does not answer on macOS or Windows, a path's free space is none once the wait is
-/// past, never waited for longer, the list and the network mount sharing it; asked again,
-/// the volumes are not read, at once, and no second read of the list is started; the
-/// list's thread ends once it comes.
+/// The volumes a test's own list gives ([`held_list`]): the one that holds the temporary
+/// folder, so a free space asked of a test's folder that comes in time is never none, and a
+/// card.
+fn test_list() -> Vec<Mount> {
+    let temporary = std::env::temp_dir();
+    let root = temporary.ancestors().last().unwrap_or(&temporary);
+    let root = root.to_str().expect("a temporary folder named in UTF-8");
+    vec![
+        mount("System", root, "apfs", false),
+        mount("EOS_DIGITAL", "/Volumes/EOS_DIGITAL", "exfat", true),
+    ]
+}
+
+/// A test's own list of the volumes, in the system's place: it waits while `key` is held
+/// ([`crate::listing::stall`]), as the system's does where it asks a share that does not
+/// answer, then gives [`test_list`] at once. Each test reads its own by a key of its own,
+/// so what it times is its hold alone, never how long this machine's system takes to
+/// list the volumes, and no other test's read of the system's list, however slow, is among
+/// its reads.
+fn held_list(key: &str) -> Vec<Mount> {
+    crate::listing::stall::wait(Path::new(key));
+    test_list()
+}
+
+/// While a list of the volumes does not come, as the system's does not where `sysinfo`
+/// asks a share that does not answer on macOS or Windows, a path's free space is none once
+/// the wait is past, never waited for longer, the list and the network mount sharing it;
+/// asked again, the volumes are not read, at once, and no second read of the list is
+/// started; the list's thread ends once it comes.
 #[test]
 fn a_list_of_the_volumes_that_does_not_come_holds_back_no_read() {
-    let _held = crate::testing::LIST_HELD
-        .write()
-        .unwrap_or_else(PoisonError::into_inner);
-    let list = Path::new(LIST);
+    const KEY: &str = "the volumes' list that does not come";
+    let key = Path::new(KEY);
+    let list: fn() -> Vec<Mount> = || held_list(KEY);
     let folder = TempDir::new().unwrap();
     let wait = Duration::from_millis(200);
-    crate::listing::stall::hold(list);
+    crate::listing::stall::hold(key);
     let (sent, answer) = mpsc::channel();
     let started = Instant::now();
     {
         let inside = folder.path().to_owned();
-        thread::spawn(move || sent.send(free_space_waiting(&inside, wait)));
+        let read = move |wait| list_waiting(key, list, wait);
+        thread::spawn(move || sent.send(free_space_waiting(&inside, wait, read)));
     }
     let free = answer.recv_timeout(Duration::from_secs(2));
     let waited = started.elapsed();
     // Asked again once the read held is past the wait: taken for hung, so not started.
     let (sent, answer) = mpsc::channel();
-    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    thread::spawn(move || sent.send(list_waiting(key, list, wait)));
     let told = answer.recv_timeout(Duration::from_secs(2));
-    let running = lists_running();
-    crate::listing::stall::release(list);
+    let running = lists_running(key);
+    crate::listing::stall::release(key);
     assert_eq!(free, Ok(None));
     assert!(waited >= wait && waited < wait * 3, "waited {waited:?}");
     assert_eq!(told, Ok(None));
     assert_eq!(running, 1);
-    lists_ended();
+    lists_ended(key);
 }
 
-/// A read of the system's list in progress, slow but within the wait, as the card watch's
-/// may be as Import's Source lists the volumes, leaves another caller its own read: it
-/// waits for that and is told the volumes, never none.
+/// A read of a list of the volumes in progress, slow but within the wait, as the card
+/// watch's read of the system's may be while Import's Source lists the volumes, leaves
+/// another caller its own read: it waits for that and is told the volumes, never none.
 #[test]
 fn a_list_of_the_volumes_in_progress_holds_back_no_other_caller() {
-    let _held = crate::testing::LIST_HELD
-        .write()
-        .unwrap_or_else(PoisonError::into_inner);
-    let list = Path::new(LIST);
+    const KEY: &str = "the volumes' list in progress";
+    let key = Path::new(KEY);
+    let list: fn() -> Vec<Mount> = || held_list(KEY);
     let wait = Duration::from_secs(5);
-    crate::listing::stall::hold(list);
+    crate::listing::stall::hold(key);
     let (sent, first) = mpsc::channel();
-    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    thread::spawn(move || sent.send(list_waiting(key, list, wait)));
     let started = Instant::now();
-    while lists_running() == 0 {
+    while lists_running(key) == 0 {
         assert!(started.elapsed() < Duration::from_secs(2), "never started");
         thread::sleep(Duration::from_millis(5));
     }
     let (sent, second) = mpsc::channel();
-    thread::spawn(move || sent.send(mounts_waiting(wait)));
+    thread::spawn(move || sent.send(list_waiting(key, list, wait)));
     thread::sleep(Duration::from_millis(50));
-    crate::listing::stall::release(list);
+    crate::listing::stall::release(key);
     let (first, second) = (first.recv_timeout(wait * 2), second.recv_timeout(wait * 2));
-    assert!(matches!(first, Ok(Some(_))), "first: {first:?}");
-    assert!(matches!(second, Ok(Some(_))), "second: {second:?}");
-    lists_ended();
+    assert_eq!(first, Ok(Some(test_list())), "first");
+    assert_eq!(second, Ok(Some(test_list())), "second");
+    lists_ended(key);
 }
