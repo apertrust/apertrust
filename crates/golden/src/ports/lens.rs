@@ -368,6 +368,15 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     Ok(values)
 }
 
+/// Whether the case's lens entry renders the Lensfun method, so its references need
+/// darktable to read the database Apertrust's build reads
+/// ([`crate::darktable::DarktableCli::pinning_lensfun`]): its method is Lensfun, set or
+/// not, since an entry not set keeps its method (`_get_method`). An entry not set whose
+/// embedded metadata falls back to Lensfun on a raw without corrections is not told.
+pub(super) fn lens_reads_lensfun(xmp: &str) -> Result<bool> {
+    Ok(decode(xmp)?.method == LENSFUN as i32)
+}
+
 /// Fine-tune `index` of the case's values, or its default where the values are the
 /// photo's defaults, which are the schema's for every fine-tune.
 fn fine_tune(values: &ParamValues, index: usize) -> Result<(&'static str, f32)> {
