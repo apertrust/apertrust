@@ -1,0 +1,212 @@
+# The queries `lensfun-dump modifier` answers into crates/lensfun/tests/fixtures/modifier.txt,
+# one a line, tab-separated:
+#   lens MAKER MODEL CROP           the lens the lines after it ask about, by maker and model
+#                                   as written and crop factor
+#   modifier CROP W H FOCAL APERTURE DISTANCE SCALE TARGET FLAGS REVERSE SAMPLES
+#                                   lfModifier (lens, CROP, W, H), initialised with the rest
+# TARGET is lensfun's lfLensType: 0 unknown, 1 rectilinear, 2 fisheye, 3 panoramic,
+# 4 equirectangular, 5 orthographic, 6 stereographic, 7 equisolid, 8 Thoby. FLAGS are its
+# LF_MODIFY_* bits: 1 TCA, 2 vignetting, 8 distortion, 16 geometry, 32 scale, 59 the five
+# darktable asks for, -1 all. REVERSE is 1 for distort mode. SAMPLES, 7 or 3, is how many
+# points along each axis lensfun-dump.cpp's samples asks at, outside the image included.
+# The Synthetic lenses are crates/lensfun/tests/fixtures/synthetic.xml's.
+
+# The golden cases' lenses on the 40D (crop 1.6, 3888 x 2592), both modes: ptlens, poly3 TCA,
+# vignetting interpolated over distance; and the 40D's lens with its stored scale.
+lens	Canon	Canon EF 100mm f/2.8 Macro USM	1
+modifier	1.6	3888	2592	100	8	3.32	1	1	59	0	7
+modifier	1.6	3888	2592	100	8	3.32	1	1	59	1	7
+# Full frame, the same sensor as the calibration's, landscape, portrait, odd, at a pipe's
+# scale, and the degenerate sizes.
+modifier	1	6000	4000	100	2.8	0.5	1	1	59	0	7
+modifier	1	4000	6000	100	2.8	0.5	1	1	59	0	7
+modifier	1	5185	3457	100	4	1.2	1	1	59	1	7
+modifier	1	1500	1000	100	4	1.2	1	1	59	0	3
+modifier	1	1	1	100	4	1.2	1	1	59	0	3
+modifier	1	2	2	100	4	1.2	1	1	59	0	3
+# Distortion alone, nothing, and every flag.
+modifier	1.6	3888	2592	100	8	3.32	1	1	8	0	3
+modifier	1.6	3888	2592	100	8	3.32	1	1	0	0	3
+modifier	1.6	3888	2592	100	8	3.32	1	1	-1	1	3
+lens	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.605
+modifier	1.6	3888	2592	100	8	3.32	1.00347	1	59	0	7
+modifier	1.6	3888	2592	100	8	3.32	1.00347	1	59	1	7
+# A fixed lens's camera, both modes.
+lens	Sony	DSC-RX100 III & compatibles	2.73
+modifier	2.73	5472	3648	8.8	5.6	1000	1	1	59	0	7
+modifier	2.73	5472	3648	8.8	5.6	1000	1	1	59	1	7
+modifier	2.73	5472	3648	14	4	1000	1	1	59	0	3
+# poly5, 4:3, between its calibrations.
+lens	Canon	Canon PowerShot G12 & compatibles (Standard)	4.63
+modifier	4.63	3648	2736	10	4	1000	1	1	59	0	7
+modifier	4.63	3648	2736	10	4	1000	1	1	59	1	7
+# poly3, with a scale in both modes and the automatic one (0) inside Initialize.
+lens	Canon	Canon EF 50mm f/1.8	1.613
+modifier	1.613	3888	2592	50	8	1000	1	1	59	0	7
+modifier	1.613	3888	2592	50	8	1000	1	1	59	1	7
+modifier	1.613	3888	2592	50	8	1000	0.9	1	59	0	3
+modifier	1.613	3888	2592	50	8	1000	0.9	1	59	1	3
+modifier	1.613	3888	2592	50	8	1000	0	1	59	0	3
+modifier	1.613	3888	2592	50	8	1000	0	1	59	1	3
+# poly3 TCA with its c terms, on a camera of another crop factor than the calibration's.
+lens	Panasonic	Lumix G Vario 14-45mm f/3.5-5.6 Asph. Mega OIS	2
+modifier	2	4000	3000	20	5.6	2	1	1	59	0	7
+modifier	2	4000	3000	20	5.6	2	1	1	59	1	7
+modifier	1.53	6000	4000	20	5.6	2	1	1	59	0	3
+# Linear TCA.
+lens	Sony	E 24mm f/1.8 ZA	1.534
+modifier	1.534	6000	4000	24	4	1000	1	1	59	0	7
+modifier	1.534	6000	4000	24	4	1000	1	1	59	1	7
+# The inverses lensfun refuses: poly3 with k1 0 and linear TCA with a term of 0.
+lens	Synthetic	Synthetic zero terms 35mm	1
+modifier	1	6000	4000	35	22	1000	1	1	59	0	3
+modifier	1	6000	4000	35	22	1000	1	1	59	1	3
+# An optical centre off the image's, strong terms, vignetting whose polynomial goes
+# negative in the corners.
+lens	Synthetic	Synthetic strong 14mm	1
+modifier	1	6000	4000	14	2.8	1000	1	1	59	0	7
+modifier	1	6000	4000	14	2.8	1000	1	1	59	1	7
+modifier	1.5	4000	6000	14	2.8	1000	1	1	59	0	3
+# Every pair of projections, both modes: a lens of each type to every other target, and to
+# unknown, which adds none.
+lens	Canon	Canon EF 100mm f/2.8 Macro USM	1
+modifier	1	4000	3000	100	4	1	1	0	59	0	3
+modifier	1	4000	3000	100	4	1	1	0	59	1	3
+modifier	1	4000	3000	100	4	1	1	2	59	0	3
+modifier	1	4000	3000	100	4	1	1	2	59	1	3
+modifier	1	4000	3000	100	4	1	1	3	59	0	3
+modifier	1	4000	3000	100	4	1	1	3	59	1	3
+modifier	1	4000	3000	100	4	1	1	4	59	0	3
+modifier	1	4000	3000	100	4	1	1	4	59	1	3
+modifier	1	4000	3000	100	4	1	1	5	59	0	3
+modifier	1	4000	3000	100	4	1	1	5	59	1	3
+modifier	1	4000	3000	100	4	1	1	6	59	0	3
+modifier	1	4000	3000	100	4	1	1	6	59	1	3
+modifier	1	4000	3000	100	4	1	1	7	59	0	3
+modifier	1	4000	3000	100	4	1	1	7	59	1	3
+modifier	1	4000	3000	100	4	1	1	8	59	0	3
+modifier	1	4000	3000	100	4	1	1	8	59	1	3
+lens	Sony	VCL-ECF1 fisheye converter	1.534
+modifier	1.534	4000	3000	10	2.8	1000	1	0	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	0	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	1	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	1	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	3	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	3	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	4	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	4	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	5	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	5	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	6	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	6	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	7	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	7	59	1	3
+modifier	1.534	4000	3000	10	2.8	1000	1	8	59	0	3
+modifier	1.534	4000	3000	10	2.8	1000	1	8	59	1	3
+lens	Synthetic	Synthetic panoramic 24-35mm	1
+modifier	1	4000	3000	30	4	1000	1	0	59	0	3
+modifier	1	4000	3000	30	4	1000	1	0	59	1	3
+modifier	1	4000	3000	30	4	1000	1	1	59	0	3
+modifier	1	4000	3000	30	4	1000	1	1	59	1	3
+modifier	1	4000	3000	30	4	1000	1	2	59	0	3
+modifier	1	4000	3000	30	4	1000	1	2	59	1	3
+modifier	1	4000	3000	30	4	1000	1	4	59	0	3
+modifier	1	4000	3000	30	4	1000	1	4	59	1	3
+modifier	1	4000	3000	30	4	1000	1	5	59	0	3
+modifier	1	4000	3000	30	4	1000	1	5	59	1	3
+modifier	1	4000	3000	30	4	1000	1	6	59	0	3
+modifier	1	4000	3000	30	4	1000	1	6	59	1	3
+modifier	1	4000	3000	30	4	1000	1	7	59	0	3
+modifier	1	4000	3000	30	4	1000	1	7	59	1	3
+modifier	1	4000	3000	30	4	1000	1	8	59	0	3
+modifier	1	4000	3000	30	4	1000	1	8	59	1	3
+lens	Synthetic	Synthetic equirectangular 6-12mm	2
+modifier	2	4000	3000	9	4	1000	1	0	59	0	3
+modifier	2	4000	3000	9	4	1000	1	0	59	1	3
+modifier	2	4000	3000	9	4	1000	1	1	59	0	3
+modifier	2	4000	3000	9	4	1000	1	1	59	1	3
+modifier	2	4000	3000	9	4	1000	1	2	59	0	3
+modifier	2	4000	3000	9	4	1000	1	2	59	1	3
+modifier	2	4000	3000	9	4	1000	1	3	59	0	3
+modifier	2	4000	3000	9	4	1000	1	3	59	1	3
+modifier	2	4000	3000	9	4	1000	1	5	59	0	3
+modifier	2	4000	3000	9	4	1000	1	5	59	1	3
+modifier	2	4000	3000	9	4	1000	1	6	59	0	3
+modifier	2	4000	3000	9	4	1000	1	6	59	1	3
+modifier	2	4000	3000	9	4	1000	1	7	59	0	3
+modifier	2	4000	3000	9	4	1000	1	7	59	1	3
+modifier	2	4000	3000	9	4	1000	1	8	59	0	3
+modifier	2	4000	3000	9	4	1000	1	8	59	1	3
+lens	Synthetic	Synthetic orthographic 10-20mm	1.5
+modifier	1.5	4000	3000	14	2.8	1	1	0	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	0	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	1	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	1	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	2	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	2	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	3	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	3	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	4	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	4	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	6	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	6	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	7	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	7	59	1	3
+modifier	1.5	4000	3000	14	2.8	1	1	8	59	0	3
+modifier	1.5	4000	3000	14	2.8	1	1	8	59	1	3
+lens	Samyang	Samyang 8mm f/2.8 UMC Fish-eye	1.534
+modifier	1.534	4000	3000	8	4	1	1	0	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	0	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	1	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	1	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	2	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	2	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	3	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	3	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	4	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	4	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	5	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	5	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	7	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	7	59	1	3
+modifier	1.534	4000	3000	8	4	1	1	8	59	0	3
+modifier	1.534	4000	3000	8	4	1	1	8	59	1	3
+lens	Canon	Canon EF 8-15mm f/4L Fisheye USM	1
+modifier	1	4000	3000	15	4	1000	1	0	59	0	3
+modifier	1	4000	3000	15	4	1000	1	0	59	1	3
+modifier	1	4000	3000	15	4	1000	1	1	59	0	3
+modifier	1	4000	3000	15	4	1000	1	1	59	1	3
+modifier	1	4000	3000	15	4	1000	1	2	59	0	3
+modifier	1	4000	3000	15	4	1000	1	2	59	1	3
+modifier	1	4000	3000	15	4	1000	1	3	59	0	3
+modifier	1	4000	3000	15	4	1000	1	3	59	1	3
+modifier	1	4000	3000	15	4	1000	1	4	59	0	3
+modifier	1	4000	3000	15	4	1000	1	4	59	1	3
+modifier	1	4000	3000	15	4	1000	1	5	59	0	3
+modifier	1	4000	3000	15	4	1000	1	5	59	1	3
+modifier	1	4000	3000	15	4	1000	1	6	59	0	3
+modifier	1	4000	3000	15	4	1000	1	6	59	1	3
+modifier	1	4000	3000	15	4	1000	1	8	59	0	3
+modifier	1	4000	3000	15	4	1000	1	8	59	1	3
+lens	Synthetic	Synthetic Thoby 10.5mm	1
+modifier	1	4000	3000	10.5	4	1000	1	0	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	0	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	1	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	1	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	2	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	2	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	3	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	3	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	4	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	4	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	5	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	5	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	6	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	6	59	1	3
+modifier	1	4000	3000	10.5	4	1000	1	7	59	0	3
+modifier	1	4000	3000	10.5	4	1000	1	7	59	1	3
+# The fisheye at its shortest focal length, and the orthographic between its fields of view.
+lens	Canon	Canon EF 8-15mm f/4L Fisheye USM	1
+modifier	1	6000	4000	8	4	1000	1	1	59	0	7
+lens	Synthetic	Synthetic orthographic 10-20mm	1.5
+modifier	1.5	4000	3000	12	4	1	1	1	59	0	7

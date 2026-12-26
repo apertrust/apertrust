@@ -21,12 +21,22 @@ From the repository's root, over the database Apertrust ships:
 /tmp/lensfun-dump lookup data/lensfun tools/lensfun-dump/queries.tsv > crates/lensfun/tests/fixtures/lookup.txt
 /tmp/lensfun-dump names data/lensfun > crates/lensfun/tests/fixtures/names.txt
 /tmp/lensfun-dump unicode > crates/lensfun/tests/fixtures/unicode.txt
+/tmp/lensfun-dump interpolate data/lensfun crates/lensfun/tests/fixtures/synthetic.xml \
+  crates/lensfun/tests/fixtures/interpolate.tsv 2>/dev/null > crates/lensfun/tests/fixtures/interpolate.txt
+/tmp/lensfun-dump modifier data/lensfun crates/lensfun/tests/fixtures/synthetic.xml \
+  crates/lensfun/tests/fixtures/modifier.tsv 2>/dev/null > crates/lensfun/tests/fixtures/modifier.txt
+/tmp/lensfun-dump maps > crates/lensfun/tests/fixtures/maps.txt
 ```
 
 - **`lookup`:** each query of `queries.tsv` (its first lines say how they are written), then lensfun's answers in its order, with their scores: `FindCamerasExt`, `FindLenses` with the pattern `GuessParameters` fills, and a camera search followed by a lens search on its first camera, as darktable's defaults search. `crates/lensfun/tests/lookup.rs` holds the port to them.
 - **`names`:** each lens of the database, in its order, its model alone through `GuessParameters`: the focal range and the aperture the name gives.
 - **`unicode`:** every code point GLib's `g_unichar_tolower` or `g_utf8_casefold` changes, or `g_unichar_isspace` reads as white space, which lensfun's comparisons of names use. `crates/lensfun/src/strings/tests.rs` holds the port's to them for every code point.
+- **`interpolate`:** for each lens of `crates/lensfun/tests/fixtures/interpolate.tsv`, `InterpolateDistortion`, `InterpolateTCA`, `InterpolateFov` and `InterpolateRealFocal` at focal lengths on, between and beyond its calibrations, and `InterpolateVignetting` over focal lengths, apertures and distances.
+- **`modifier`:** for each query of `crates/lensfun/tests/fixtures/modifier.tsv`, an `lfModifier`'s constants, what `Initialize` returns, its callbacks in order with their priorities, functions and data, `GetAutoScale` both ways, and `ApplySubpixelGeometryDistortion` and the vignetting factor at a grid of pixels.
+- **`maps`:** each of lensfun's map functions called directly on a table of points: the twenty projections at three focal lengths, distortion and TCA forward and inverse, the scale and vignetting.
+
+`interpolate` and `modifier` read the database with `crates/lensfun/tests/fixtures/synthetic.xml` after it: made-up lenses for the paths the shipped database does not reach, such as calibrations out of order, of model `none`, a second model, zero terms and every lens type. The C++ reads `lfModifier`'s private members and static map functions by defining `private` as `public` around `lensfun.h`, and restates the callback structures of lensfun's private header, which Homebrew does not install; both are 0.3.4's. `InterpolateFov` is deprecated in 0.3.4, so the two commands print its warnings, sent to `/dev/null` above.
 
 The database is read file by file in name order with `lfDatabase::Load (filename)`, so no system database, update folder or person's lensfun folder is read. Each fixture's first lines name the command, lensfun's version and GLib's.
 
-A query added to `queries.tsv` needs the fixture written again, and the count in `every_lookup_answers_as_lensfun_does` raised. A line ends in no white space, since the pre-commit hooks strip it: a query ends with its flags.
+A query added to `queries.tsv` or the fixtures' `interpolate.tsv` or `modifier.tsv` needs its fixture written again, and the count its test asserts raised: `every_lookup_answers_as_lensfun_does`, `every_interpolation_answers_as_lensfun_s` or `every_modifier_answers_as_lensfun_s`; a point added to `maps`, the counts in `every_map_computes_as_lensfun_s`. A line ends in no white space, since the pre-commit hooks strip it: a query ends with its flags.
