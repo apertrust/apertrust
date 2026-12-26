@@ -397,7 +397,7 @@ pub(super) fn lens_in_range(xmp: &str, index: usize, delta: f32) -> Result<bool>
     let values = lens_values(xmp)?;
     let (name, value) = fine_tune(&values, index)?;
     let param = SCHEMA.param(name);
-    Ok(param.is_some_and(|param| param.check(Value::Float(value + delta)).is_ok()))
+    Ok(param.is_some_and(|param| param.check(&Value::Float(value + delta)).is_ok()))
 }
 
 /// The image context of the gradient check's synthetic sweep, `width` × `height`, for a

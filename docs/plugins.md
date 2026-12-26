@@ -54,8 +54,8 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 
 ### Built and planned
 
-- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; text parameters (decision 169) and `Operation::text_choices` (decision 165); the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `Operation::text_choices` (decision 165) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
 
 ### Checking a change
 
@@ -139,20 +139,20 @@ A warp that clamps its positions to its bounds and mirrors its taps at them does
 
 ### Parameters
 
-Parameters cross the interface as data (decision 21): names mapped to numbers, whole numbers, choices, booleans or, planned, text, checked against the schema.
+Parameters cross the interface as data (decision 21): names mapped to numbers, whole numbers, choices, booleans or text, checked against the schema.
 
 - A darktable port uses darktable's field names and ranges, an array's elements with an `_<index>` suffix, and darktable's scene-referred defaults where they differ from its introspection defaults.
 - A value set from the CLI, a script, MCP or the session protocol is rejected when out of range; one loaded from a saved edit is clamped with a warning, so a photo always opens.
 - Each built-in operation converts the values into its own typed settings.
 
-**Text** (decision 169, planned): `Kind::Text { default, max_bytes }`, its value `Value::Text(String)`, for darktable's `char[N]` fields, lens correction's `camera` and `lens` first, each at most 127 bytes.
+**Text** (decision 169, built): `Kind::Text { default, max_bytes }`, its value `Value::Text(String)`, for darktable's `char[N]` fields, lens correction's `camera` and `lens` first, each at most 127 bytes.
 
-- **The check** (`crates/plugin/src/params/text.rs`): at most `max_bytes` bytes of UTF-8 and no control character (`char::is_control`); the empty text is a value; nothing is trimmed or normalised, and values compare byte for byte.
-- **Refused or cut:** from a caller, a text too long is refused (`ParamError::TooLong`) and one with a control character too (`ParamError::Invalid`). From a saved edit, a text too long is cut at the last character boundary within `max_bytes`, with a warning, and one with a control character is left out.
+- **The check** (`apertrust_plugin::text`, `crates/plugin/src/params/text.rs`): at most `max_bytes` bytes of UTF-8 and no control character (`char::is_control`); the empty text is a value; nothing is trimmed or normalised, and values compare byte for byte.
+- **Refused or cut:** from a caller, a text too long is refused (`ParamError::TooLong`) and one with a control character too (`ParamError::Invalid`). From a saved edit, a text too long is cut at the last character boundary within `max_bytes` (`Param::clamp`, through `text::cut`), with a warning, and one with a control character is left out.
 - **As text:** `Param::parse` and `Param::text` take and give it as it is. The sidecar holds it as an attribute's text, escaped by the XMP layer.
 - **On the CPU alone:** `prepare` reads `ParamValues::text(name)` and writes only numbers for the kernels. The CLI's drag and reference matching pass text parameters by.
 - **Not `Copy`:** `Value` and `apertrust_tools::Setting` are `Clone`. `ParamValues::get` returns a clone, `iter` yields references, and `Param::check` and `Param::text` take a reference.
-- **A tool binds it** through a text control, `ControlKind::Text` and `ControlValue::Text`, with the same `max_bytes` (`Map::Same`). Lens Correction's lens list row draws it, its choices from `Operation::text_choices`.
+- **A tool binds it** through a text control, planned with Lens Correction's Lensfun rows: `ControlKind::Text` and `ControlValue::Text`, with the same `max_bytes` (`Map::Same`). Lens Correction's lens list row draws it, its choices from `Operation::text_choices`. Until then no control holds a text, and a tool that owns a text parameter fixes it (`ProcessingTool::fixed`).
 - **A darktable decoder** reads a `char[N]` up to its first NUL as UTF-8 and cuts it to `max_bytes`; bytes that are not UTF-8 refuse the entry (`NotPorted`, naming the field).
 - **An addition:** a text parameter or control raises no version. A build without it opens an edit holding it for viewing only (decision 43).
 

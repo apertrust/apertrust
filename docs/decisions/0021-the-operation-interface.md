@@ -19,7 +19,7 @@ Later operations bring statistics, geometry and the pipe's output profile. Each 
 
 **The slot** is the stage whose data the operation reads (raw, camera RGB, working space, display, output) plus darktable's order number ([0022](0022-pipeline-order-and-the-default-pipeline.md)). The stage fixes the buffer format the engine needs.
 
-**Parameters are data,** named by darktable's field names, each with darktable's range: numbers, whole numbers (`Kind::Int`, an `i64` with a range, parsing only whole numbers), choices, booleans and, planned, text (`Kind::Text`, at most a set number of UTF-8 bytes, decision 169). An array's elements are named with an `_<index>` suffix (`raw_black_level_separate_0`), so a shell needs no brackets.
+**Parameters are data,** named by darktable's field names, each with darktable's range: numbers, whole numbers (`Kind::Int`, an `i64` with a range, parsing only whole numbers), choices, booleans and text (`Kind::Text`, at most a set number of UTF-8 bytes, decision 169). An array's elements are named with an `_<index>` suffix (`raw_black_level_separate_0`), so a shell needs no brackets.
 
 - A value set from the CLI, a script, MCP or the session protocol outside its range is **refused** (`OutOfRange`, with its `min` and `max`), so a mistake shows and an agent can correct itself.
 - A value loaded from a saved edit is **clamped with a warning**, so a photo always opens.

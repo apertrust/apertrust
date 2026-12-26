@@ -442,7 +442,7 @@ fn each_manual_vignette_control_binds_its_fraction_under_every_method() {
             let settings = bind(&image, &[method_set.clone(), (control, number(25.0))]);
             let expected = if applies {
                 vec![
-                    method_default,
+                    method_default.clone(),
                     Setting::new(LENS, param, Value::Float(0.25)),
                 ]
             } else {
@@ -459,7 +459,7 @@ fn each_manual_vignette_control_binds_its_fraction_under_every_method() {
             assert_eq!(
                 settings,
                 if applies {
-                    vec![method_default]
+                    vec![method_default.clone()]
                 } else {
                     vec![]
                 }

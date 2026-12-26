@@ -188,7 +188,7 @@ mod tests {
                     min
                 }),
                 Kind::Choice { default, .. } => Value::Choice(1 - default),
-                Kind::Int { .. } | Kind::Bool { .. } => {
+                Kind::Int { .. } | Kind::Bool { .. } | Kind::Text { .. } => {
                     unreachable!("{} has a kind the schema does not use", param.name)
                 }
             };

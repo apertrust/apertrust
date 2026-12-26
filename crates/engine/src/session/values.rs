@@ -483,7 +483,7 @@ impl Open {
                     continue;
                 }
                 if let Some(value) = resolved.get(param.name) {
-                    edited |= defaults.get(param.name) != Some(value);
+                    edited |= defaults.get(param.name).as_ref() != Some(&value);
                     settings.push(Setting::new(manifest.id, param.name, value));
                 }
             }

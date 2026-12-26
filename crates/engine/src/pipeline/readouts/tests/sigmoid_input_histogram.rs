@@ -37,8 +37,8 @@ type Set = &'static [(&'static str, Value)];
 /// Sigmoid with its defaults but `set`.
 fn sigmoid(set: Set) -> Instance<'static> {
     let mut params = Sigmoid.schema().defaults();
-    for &(name, value) in set {
-        params.set(name, value);
+    for &(name, ref value) in set {
+        params.set(name, value.clone());
     }
     Instance {
         operation: &Sigmoid,

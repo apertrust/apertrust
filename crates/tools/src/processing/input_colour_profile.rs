@@ -589,8 +589,8 @@ mod tests {
                         .iter()
                         .map(|setting| {
                             assert_eq!((setting.operation, setting.param), (COLORIN, param));
-                            match setting.value {
-                                Value::Choice(i) => choices[i as usize],
+                            match &setting.value {
+                                &Value::Choice(i) => choices[i as usize],
                                 other => panic!("{other:?}"),
                             }
                         })

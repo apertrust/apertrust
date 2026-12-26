@@ -241,14 +241,14 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
         for control in &CONTROLS[1..] {
             let theirs = base.get(DEMOSAIC, param_of(control.id)).unwrap();
             let ours = defaults.get(control.id).unwrap();
-            let same = match (ours, theirs) {
+            let same = match (ours, &theirs) {
                 (ControlValue::Number(v), Value::Float(w)) if control.id == "sharp_centre" => {
                     *v == w * 100.0
                 }
-                (ControlValue::Number(v), Value::Float(w)) => *v == w,
-                (ControlValue::Number(v), Value::Int(w)) => *v == w as f32,
-                (ControlValue::Choice(v), Value::Choice(w)) => *v == w,
-                (ControlValue::Bool(v), Value::Bool(w)) => *v == w,
+                (ControlValue::Number(v), Value::Float(w)) => v == w,
+                (ControlValue::Number(v), Value::Int(w)) => *v == *w as f32,
+                (ControlValue::Choice(v), Value::Choice(w)) => v == w,
+                (ControlValue::Bool(v), Value::Bool(w)) => v == w,
                 _ => false,
             };
             assert!(same, "{}: {ours:?} against {theirs:?}", control.id);

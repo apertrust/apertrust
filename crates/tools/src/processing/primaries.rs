@@ -457,7 +457,7 @@ mod tests {
             settings
                 .iter()
                 .find(|setting| setting.param == param)
-                .map(|setting| setting.value)
+                .map(|setting| setting.value.clone())
         };
         assert_eq!(value("red_hue"), Some(Value::Float(9.5 / RAD_2_DEG)));
         assert_eq!(value("green_purity"), Some(Value::Float(1.235)));

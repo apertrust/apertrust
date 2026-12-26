@@ -197,7 +197,7 @@ mod tests {
         settings
             .iter()
             .find(|setting| setting.param == param)
-            .map(|setting| setting.value)
+            .map(|setting| setting.value.clone())
     }
 
     #[test]

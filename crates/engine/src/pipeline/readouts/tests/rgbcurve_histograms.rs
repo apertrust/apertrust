@@ -54,8 +54,8 @@ const SETUPS: [Set; 3] = [
 /// second and third through other points, with Middle grey in the centre `compensated`.
 fn instance(setup: Set, compensated: bool) -> Instance<'static> {
     let mut params = RgbCurve.schema().defaults();
-    for &(name, value) in setup {
-        params.set(name, value);
+    for &(name, ref value) in setup {
+        params.set(name, value.clone());
     }
     for (curve, [x, y]) in [[0.4, 0.6], [0.3, 0.2], [0.7, 0.9]].into_iter().enumerate() {
         params.set(&format!("curve_num_nodes_{curve}"), Value::Int(3));

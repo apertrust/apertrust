@@ -89,6 +89,13 @@ static SCHEMA: Schema = Schema {
                 max: 1.0,
             },
         },
+        Param {
+            name: "name",
+            kind: Kind::Text {
+                default: "",
+                max_bytes: 127,
+            },
+        },
     ],
 };
 
@@ -476,6 +483,99 @@ fn what_cannot_be_used_is_left_out_or_clamped_with_a_warning() {
     assert_eq!(values.get("curve"), None);
     // strength clamped; style, grain, curve and the mark on grain left out.
     assert_eq!(loaded.warnings.len(), 5, "{:?}", loaded.warnings);
+}
+
+/// A text of exactly `bytes` bytes ending on the four-byte "𝄞".
+fn ending_on_a_wide_character(bytes: usize) -> String {
+    format!("{}𝄞", "a".repeat(bytes - 4))
+}
+
+#[test]
+fn a_text_parameter_reads_back_exactly_escaped_as_the_xmp_escapes_it() {
+    for (text, written) in [
+        (
+            "R&D <\"x\"> 'y'",
+            r#"param:name="R&amp;D &lt;&quot;x&quot;&gt; &apos;y&apos;""#,
+        ),
+        ("Ø 35 € ", r#"param:name="Ø 35 € ""#),
+        (" ", r#"param:name=" ""#),
+        ("", r#"param:name="""#),
+    ]
+    .map(|(text, written)| (text.to_owned(), Some(written)))
+    .into_iter()
+    .chain([(ending_on_a_wide_character(127), None)])
+    {
+        let mut edit = Edit::default();
+        let value = Value::Text(text.clone());
+        edit.set_param(OPERATIONS, TOOLS, ("fake", 0), "name", value.clone())
+            .unwrap();
+        let xml = to_xml(&edit, OPERATIONS, TOOLS, BUILD);
+        if let Some(written) = written {
+            assert!(xml.contains(written), "{written} in {xml}");
+        }
+        let loaded = from_xml(&xml, OPERATIONS, TOOLS, &[]).unwrap();
+        assert!(
+            loaded.warnings.is_empty(),
+            "{text:?}: {:?}",
+            loaded.warnings
+        );
+        assert_eq!(loaded.edit, edit, "{text:?}");
+        assert_eq!(loaded.edit.params["fake"].get("name"), Some(value));
+        assert_eq!(loaded.newer, None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_saved_text_too_long_is_cut_with_a_warning_and_one_with_a_control_character_left_out() {
+    // 130 bytes, its last character spanning the 127th: cut before it.
+    let long = ending_on_a_wide_character(130);
+    let loaded = from_xml(
+        &version_0(&format!(r#"p:name="{long}""#)),
+        OPERATIONS,
+        TOOLS,
+        &[],
+    )
+    .unwrap();
+    let kept = "a".repeat(126);
+    assert_eq!(
+        loaded.edit.params["fake"].get("name"),
+        Some(Value::Text(kept.clone()))
+    );
+    assert_eq!(
+        loaded.warnings,
+        [format!(
+            "fake.name is 130 bytes, more than 127; cut to {kept:?}"
+        )]
+    );
+    // This build's own schema cannot hold what was written: a newer build's.
+    assert!(loaded.newer.is_some());
+    // A tab or a line end written as a character reference survives the XML's
+    // normalisation, and is refused.
+    for reference in ["&#9;", "&#xA;", "&#xD;"] {
+        let xml = version_0(&format!(r#"p:name="EF{reference}50mm" p:level="3""#));
+        let loaded = from_xml(&xml, OPERATIONS, TOOLS, &[]).unwrap();
+        let params = &loaded.edit.params["fake"];
+        assert_eq!(params.get("name"), None, "{reference}");
+        assert_eq!(params.get("level"), Some(Value::Int(3)), "{reference}");
+        assert_eq!(
+            loaded.warnings.len(),
+            1,
+            "{reference}: {:?}",
+            loaded.warnings
+        );
+    }
+    // From a caller, a text too long is refused, not cut.
+    let mut edit = Edit::default();
+    assert!(
+        edit.set_param(
+            OPERATIONS,
+            TOOLS,
+            ("fake", 0),
+            "name",
+            Value::Text("a".repeat(128))
+        )
+        .is_err()
+    );
 }
 
 #[test]

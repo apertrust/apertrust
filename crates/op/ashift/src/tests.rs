@@ -71,7 +71,7 @@ fn params(extra: &[(&str, Value)]) -> ParamValues {
         ("f_length", Value::Float(100.0)),
     ]
     .into_iter()
-    .chain(extra.iter().copied())
+    .chain(extra.iter().cloned())
     {
         values.set(name, value);
     }

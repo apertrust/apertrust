@@ -80,8 +80,8 @@ fn image(pattern: &Pattern<u32>) -> ImageContext {
 /// temperature at its defaults on `image` but `set`.
 fn temperature(image: &ImageContext, set: &[(&str, Value)]) -> Instance<'static> {
     let mut params = Temperature.defaults(image);
-    for &(name, value) in set {
-        params.set(name, value);
+    for &(name, ref value) in set {
+        params.set(name, value.clone());
     }
     Instance {
         operation: &Temperature,

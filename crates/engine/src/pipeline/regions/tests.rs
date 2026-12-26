@@ -97,7 +97,7 @@ fn an_export_with_high_quality_makes_its_whole_stage_before_finalscale_where_eac
     let with = |operation: &'static dyn Operation, values: &[(&str, Value)]| {
         let mut params = ParamValues::new();
         for (name, value) in values {
-            params.set(name, *value);
+            params.set(name, value.clone());
         }
         Instance {
             operation,

@@ -55,8 +55,8 @@ const SETUPS: [Set; 2] = [
 /// `rgblevels` with its defaults but `set`.
 fn rgblevels(set: Set) -> Instance<'static> {
     let mut params = RgbLevels.schema().defaults();
-    for &(name, value) in set {
-        params.set(name, value);
+    for &(name, ref value) in set {
+        params.set(name, value.clone());
     }
     Instance {
         operation: &RgbLevels,

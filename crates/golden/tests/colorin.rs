@@ -69,7 +69,7 @@ fn raw() -> ImageContext {
 fn prepare(image: &ImageContext, set: &[(&str, Value)]) -> Prepared {
     let mut values = ParamValues::new();
     for (name, value) in set {
-        values.set(name, *value);
+        values.set(name, value.clone());
     }
     let params = Colorin
         .schema()

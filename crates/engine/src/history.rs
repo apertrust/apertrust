@@ -1630,10 +1630,13 @@ impl Described {
                             (params.get(param.name)).or_else(|| base.get(id, param.name))
                         };
                         let (was, is) = (value(before)?, value(params)?);
-                        (was != is).then_some(ControlChange {
+                        if was == is {
+                            return None;
+                        }
+                        Some(ControlChange {
                             control: param.name,
-                            before: control_value(was),
-                            after: control_value(is),
+                            before: control_value(was)?,
+                            after: control_value(is)?,
                             mark: [None, None],
                         })
                     })
@@ -1648,13 +1651,16 @@ impl Described {
     }
 }
 
-/// An unowned parameter's value as a control's.
-fn control_value(value: Value) -> ControlValue {
+/// An unowned parameter's value as a control's; none for a text, which no control holds
+/// until a text control comes with Lens Correction's Lensfun rows (decision 169), and which
+/// only that tool's parameters, owned, are.
+fn control_value(value: Value) -> Option<ControlValue> {
     match value {
-        Value::Float(number) => ControlValue::Number(number),
-        Value::Int(number) => ControlValue::Number(number as f32),
-        Value::Choice(index) => ControlValue::Choice(index),
-        Value::Bool(flag) => ControlValue::Bool(flag),
+        Value::Float(number) => Some(ControlValue::Number(number)),
+        Value::Int(number) => Some(ControlValue::Number(number as f32)),
+        Value::Choice(index) => Some(ControlValue::Choice(index)),
+        Value::Bool(flag) => Some(ControlValue::Bool(flag)),
+        Value::Text(_) => None,
     }
 }
 
