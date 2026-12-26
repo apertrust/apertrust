@@ -132,7 +132,11 @@ fn the_sample_tool_holds_against_the_built_in_operations() {
 #[test]
 fn a_parameter_has_one_owner_and_must_exist() {
     let second = fake("second", &[Owned::new("exposure", "exposure")], Vec::new());
-    let unknown = fake("unknown", &[Owned::new("lens", "distortion")], Vec::new());
+    let unknown = fake(
+        "unknown",
+        &[Owned::new("no_such_operation", "distortion")],
+        Vec::new(),
+    );
     let no_param = fake("no_param", &[Owned::new("exposure", "gamma")], Vec::new());
     let twice = fake(
         "twice",
@@ -159,7 +163,7 @@ fn a_parameter_has_one_owner_and_must_exist() {
                     owner: "sample"
                 }
             ),
-            ("unknown", &ToolError::UnknownOperation("lens")),
+            ("unknown", &ToolError::UnknownOperation("no_such_operation")),
             (
                 "no_param",
                 &ToolError::UnknownParam {
@@ -202,7 +206,9 @@ fn a_parameter_has_one_owner_at_each_instance() {
     };
     assert_eq!(errors, [("second", &owned_twice)]);
     let value = Value::Float(0.5);
-    let at = |instance| Setting::new("rgbcurve", "curve_nodes_0_1_y", value).at_instance(instance);
+    let at = |instance| {
+        Setting::new("rgbcurve", "curve_nodes_0_1_y", value.clone()).at_instance(instance)
+    };
     assert_eq!(setting(&third, OPERATIONS, &at(2)), Ok(()));
     assert_eq!(
         setting(&third, OPERATIONS, &at(0)),

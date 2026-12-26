@@ -90,8 +90,8 @@ fn page() -> Vec<&'static Row> {
 /// darktable's stored values `values` of `sigmoid`, as the import hands them to the tool.
 fn darktable(values: &[(&str, Value)]) -> Params {
     let mut stored = ParamValues::new();
-    for &(param, value) in values {
-        stored.set(param, value);
+    for (param, value) in values {
+        stored.set(param, value.clone());
     }
     let mut params = Params::new();
     params.set(SIGMOID, 0, stored);
@@ -463,10 +463,10 @@ fn presets() -> [(&'static str, Vec<(&'static str, Value)>); 4] {
         .collect();
     let with = |from: &[(&'static str, Value)], changes: &[(&'static str, Value)]| {
         let mut preset = from.to_vec();
-        for &(param, value) in changes {
-            match preset.iter_mut().find(|(p, _)| *p == param) {
-                Some(held) => held.1 = value,
-                None => preset.push((param, value)),
+        for (param, value) in changes {
+            match preset.iter_mut().find(|(p, _)| p == param) {
+                Some(held) => held.1 = value.clone(),
+                None => preset.push((param, value.clone())),
             }
         }
         preset
@@ -612,13 +612,16 @@ fn off_a_step(params: &Params) -> Vec<&'static str> {
     let mut off = Vec::new();
     for row in &MAPPING {
         let param = row.param.param;
-        let back = bound.iter().find(|s| s.param == param).map(|s| s.value);
+        let back = bound
+            .iter()
+            .find(|s| s.param == param)
+            .map(|s| s.value.clone());
         let back = back.unwrap_or_else(|| default_of(param));
         let Some(held) = stored.get(param) else {
             continue;
         };
         if back != held {
-            let (Value::Float(back), Value::Float(held)) = (back, held) else {
+            let (&Value::Float(back), &Value::Float(held)) = (&back, &held) else {
                 panic!("{param}: {held:?} comes back {back:?}");
             };
             assert!(

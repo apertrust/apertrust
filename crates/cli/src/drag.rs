@@ -108,7 +108,7 @@ pub(crate) fn parse(value: &str, operations: &[&'static dyn Operation]) -> Resul
     let number = |text: &str| {
         let number = (text.trim().parse::<f32>().ok())
             .ok_or_else(|| format!("FROM:TO, two numbers, not '{range}'"))?;
-        (param.check(Value::Float(number)))
+        (param.check(&Value::Float(number)))
             .map(|()| number)
             .map_err(|error| error.to_string())
     };

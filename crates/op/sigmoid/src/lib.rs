@@ -328,8 +328,8 @@ mod tests {
     fn the_input_histogram_s_uniforms_move_only_with_what_it_reads() {
         let uniforms = |set: &[(&str, Value)], size: u32| {
             let mut values = ParamValues::new();
-            for &(name, value) in set {
-                values.set(name, value);
+            for (name, value) in set {
+                values.set(name, value.clone());
             }
             let params = SCHEMA.resolve(&values).unwrap();
             let prepared = prepare(&settings(&params), &RgbSpace::LINEAR_REC2020);
@@ -344,7 +344,12 @@ mod tests {
             ("hue_preservation", Value::Float(0.0)),
             ("purity", Value::Float(0.5)),
         ] {
-            assert_eq!(uniforms(&[unread], 8), defaults, "{}", unread.0);
+            assert_eq!(
+                uniforms(std::slice::from_ref(&unread), 8),
+                defaults,
+                "{}",
+                unread.0
+            );
         }
         for read in [
             ("red_inset", Value::Float(0.1)),
@@ -352,7 +357,12 @@ mod tests {
             ("base_primaries", Value::Choice(4)),
             ("color_processing", Value::Choice(1)),
         ] {
-            assert_ne!(uniforms(&[read], 8), defaults, "{}", read.0);
+            assert_ne!(
+                uniforms(std::slice::from_ref(&read), 8),
+                defaults,
+                "{}",
+                read.0
+            );
         }
         assert_ne!(uniforms(&[], 9), defaults);
     }

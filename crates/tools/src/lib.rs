@@ -85,7 +85,7 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// The built-in tools, in the order the session reports them and an edit saves them:
 /// Raw Black/White Point, Highlight Reconstruction, Demosaic, Dynamic Range and Output colour
 /// profile, in the Profile tab's order, Input Colour Profile among them after Demosaic;
-/// then White Balance, Rotate and Perspective, Orientation, Exposure, Colour Calibration, Tone Equalizer, Colour
+/// then White Balance, Lens Correction, Rotate and Perspective, Orientation, Exposure, Colour Calibration, Tone Equalizer, Colour
 /// balance, the Colour Equalizer, Curves, Levels, Haze Removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
@@ -99,6 +99,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::dynamic_range::DynamicRange,
     &processing::output_colour_profile::OutputColourProfile,
     &processing::white_balance::WhiteBalance,
+    &processing::lens_correction::LensCorrection,
     &processing::rotate_and_perspective::RotateAndPerspective,
     &processing::orientation::Orientation,
     &processing::exposure::Exposure,
@@ -865,7 +866,10 @@ pub trait ProcessingTool: Send + Sync {
     /// Whether a switched tool's being on plans the first instance of each operation it
     /// owns, at the operation's defaults where its binding sets nothing (decision 32):
     /// true, as provided. False for a tool each of whose instances runs only while its
-    /// binding sets it, as Levels', which runs none at its defaults (decision 150).
+    /// binding sets it, as Levels', which runs none at its defaults (decision 150), and
+    /// Lens correction's, whose binding sets its method at its defaults but sets nothing
+    /// where the method cannot apply to the photo. Such a tool, bound only while on, may
+    /// set parameters at its defaults ([`check::sweep`]).
     fn planned_while_on(&self) -> bool {
         true
     }
@@ -1013,8 +1017,9 @@ impl LabelValue {
 }
 
 /// One operation parameter's value: what a binding sets, and what the session reports
-/// for the parameters no tool owns.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// for the parameters no tool owns. `Clone`, not `Copy`, since a value may be a text
+/// (decision 169).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Setting {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub operation: Id,
@@ -1039,7 +1044,7 @@ impl Setting {
     }
 
     /// The same parameter of the operation's instance `instance` (decision 140).
-    pub const fn at_instance(self, instance: u32) -> Self {
+    pub fn at_instance(self, instance: u32) -> Self {
         Self { instance, ..self }
     }
 }

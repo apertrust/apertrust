@@ -61,7 +61,7 @@ These are the rules for every change, in short; each names the standard in [stan
 ## darktable
 
 32. darktable is the migration's reference, never a dependency: you MUST NOT load or link darktable modules (decision 2).
-33. A port MUST read darktable's source at the reference release's tag, never a newer checkout (decision 3), and follows four steps: its spec, its kernel, its golden and gradient checks, its provenance. Before porting, read [standards/darktable.md](standards/darktable.md) and follow the `port-module` skill.
+33. A port MUST read darktable's source at the reference release's tag, or at a newer release's the maintainer names for it, never a newer checkout (decision 3), and follows four steps: its spec, its kernel, its golden and gradient checks, its provenance. Before porting, read [standards/darktable.md](standards/darktable.md) and follow the `port-module` skill.
 34. Image quality MUST be judged by golden-image ΔE2000 tests with per-case tolerances, never by eye; a change to a baseline is a deliberate, reviewed decision.
 
 ## Tests
@@ -76,7 +76,7 @@ These are the rules for every change, in short; each names the standard in [stan
 
 40. No C or C++ library MAY be compiled into Apertrust or shipped with it unless no Rust option exists and the maintainer grants its exception (decision 5).
 41. Every dependency MUST pass `cargo deny check`, every licence GPLv3-compatible. Before adding a dependency, a font or an icon, read [standards/licences.md](standards/licences.md).
-42. Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) MUST start with the GPLv3 header in [standards/licences.md](standards/licences.md#the-licence-header); a file that ports darktable code keeps darktable's copyright line.
+42. Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`, `.cpp`) MUST start with the GPLv3 header in [standards/licences.md](standards/licences.md#the-licence-header); a file that ports darktable code keeps darktable's copyright line. `crates/lensfun`'s files carry lensfun's LGPL-3.0 header instead (decision 165).
 
 ## Writing
 
@@ -112,7 +112,7 @@ For anyone reviewing a pull request here, Codex and CodeRabbit included: review 
 
 ### Layout
 
-`apertrust-base` (logging, settings, folders, the disk cache, the downloader) is below every crate. Above it: `apertrust-color`, `apertrust-plugin` (the operation interface) and `apertrust-op-<id>` (one operation each, in `crates/op/<id>`), listed in darktable's order by `apertrust-operations`; `apertrust-raw` (rawler); `apertrust-tools` (tools bound to operation parameters, no egui, wgpu, engine or operation crate); `apertrust-library` and `apertrust-export` (no GPU); `apertrust-gpu-memory` (FFI, the GPU's memory); `apertrust-engine` (the GPU-resident pipeline and the session, no UI, never an operation crate). Beside the engine, on `apertrust-base` alone: `apertrust-ui` (the design system) and `apertrust-display` (FFI, the window's platform code). On top: `apertrust` (the desktop app, `crates/app`), and the headless `apertrust-cli`, `apertrust-mcp` and `apertrust-golden` (the harness), which never reach the app, the UI or the window. Each crate's role is in [docs/crates.md](docs/crates.md), its allowed dependencies in the root `Cargo.toml`'s `[workspace.metadata.crate-deps]`.
+`apertrust-base` (logging, settings, folders, the disk cache, the downloader) is below every crate. Above it: `apertrust-color`, `apertrust-plugin` (the operation interface) and `apertrust-op-<id>` (one operation each, in `crates/op/<id>`), listed in darktable's order by `apertrust-operations`; `apertrust-raw` (rawler); `apertrust-lensfun` (lensfun's port, LGPL-3.0, on no workspace crate); `apertrust-tools` (tools bound to operation parameters, no egui, wgpu, engine or operation crate); `apertrust-library` and `apertrust-export` (no GPU); `apertrust-gpu-memory` (FFI, the GPU's memory); `apertrust-engine` (the GPU-resident pipeline and the session, no UI, never an operation crate). Beside the engine, on `apertrust-base` alone: `apertrust-ui` (the design system) and `apertrust-display` (FFI, the window's platform code). On top: `apertrust` (the desktop app, `crates/app`), and the headless `apertrust-cli`, `apertrust-mcp` and `apertrust-golden` (the harness), which never reach the app, the UI or the window. Each crate's role is in [docs/crates.md](docs/crates.md), its allowed dependencies in the root `Cargo.toml`'s `[workspace.metadata.crate-deps]`.
 
 ### Checks
 

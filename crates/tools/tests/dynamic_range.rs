@@ -393,7 +393,14 @@ fn darktable_params(case: &golden::cases::Case) -> Vec<(&'static str, Value)> {
 /// The tool's controls set to darktable's parameters as darktable's sliders show them,
 /// unrounded: each number times its factor, the pivot in EV over the case's range.
 fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
-    let field = |name: &str| darktable.iter().find(|(n, _)| *n == name).unwrap().1;
+    let field = |name: &str| {
+        darktable
+            .iter()
+            .find(|(n, _)| *n == name)
+            .unwrap()
+            .1
+            .clone()
+    };
     let float = |name: &str| match field(name) {
         Value::Float(value) => value,
         other => panic!("{name} is {other:?}"),
@@ -533,7 +540,7 @@ fn a4_the_golden_cases_values_bind_to_darktable_s_parameters_bit_for_bit() {
         let instance = instances.iter().find(|i| id(i) == AGX).unwrap();
         let params = schema.resolve(&instance.params).unwrap();
         let mut set = 0;
-        for &(param, theirs) in &darktable {
+        for (param, theirs) in darktable.iter().cloned() {
             let ours = params.get(param).unwrap();
             set += usize::from(instance.params.get(param).is_some());
             match (ours, theirs) {
@@ -567,8 +574,8 @@ fn a4_the_golden_cases_values_bind_to_darktable_s_parameters_bit_for_bit() {
         );
         let ours = sweep_with(&mut bench, instance.params.clone());
         let mut direct = ParamValues::new();
-        for &(param, value) in &darktable {
-            direct.set(param, value);
+        for (param, value) in &darktable {
+            direct.set(param, value.clone());
         }
         let direct = sweep_with(&mut bench, direct);
         if missed.iter().any(|(case, _)| *case == name) {

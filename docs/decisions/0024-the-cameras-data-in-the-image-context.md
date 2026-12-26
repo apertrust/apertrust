@@ -28,7 +28,7 @@ darktable reads these in its own ways and matches its data files by its own spel
 - darktable's spellings where they differ from rawler's (`Z 6_2`, `OM System`, `GFX100S`) are applied to the names in `apertrust-raw`, so every user of darktable's data looks up by alias, then model.
 - ISO by darktable's rule as far as rawler's EXIF reaches: ISOSpeedRatings above 0 (its second value where it holds two); at 65535 or missing, the tag SensitivityType names, in Exiv2's order; then, at 0 or 65535, RecommendedExposureIndex for Sony and Canon only. Maker-note ISOs stay a recorded difference.
 
-**Lens corrections** the raw carries, as darktable stores them (`Camera::lens_correction`, an enum of darktable's Sony, Fujifilm, DNG and Olympus types holding `dt_image_correction_data_t`'s values after darktable's checks), read over rawler's public parsers ([0025](0025-lens-correction.md)). Every table and the automatic scale stay in the operation.
+**Lens corrections** the raw carries, as darktable stores them (`Camera::lens_correction`, an enum of darktable's Sony, Fujifilm, DNG, Olympus and Panasonic types holding `dt_image_correction_data_t`'s values after darktable's checks), read over rawler's public parsers ([0025](0025-lens-correction.md)). Every table and the automatic scale stay in the operation.
 
 **The exposure a highlight-preserving mode held back** (`Camera::highlight_preservation`), darktable's `exif_highlight_preservation`, estimated from the maker notes as darktable reads them through Exiv2 0.28, over rawler's public parsers; the exposure operation gives it back ([ports/exposure.md](../ports/exposure.md)).
 
@@ -55,4 +55,4 @@ darktable reads these in its own ways and matches its data files by its own spel
 ## Consequences
 
 - The three DNGs that failed the raw-stage checks match darktable.
-- Open: the lens's identity, focal length, aperture and distance, which join with Lensfun's method.
+- The lens's identity, focal length, aperture and distance join with Lensfun's method as `Camera::exif_lens`, named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-beside-the-program-and-the-lens-from-rawlers-exif.md)).

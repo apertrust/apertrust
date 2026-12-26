@@ -51,7 +51,7 @@ fn operation_settings(settings: &[Setting], instance: u32) -> rgblevels::Setting
     let operation = apertrust_operations::operation(RGB_LEVELS).unwrap();
     let mut params = ParamValues::new();
     for setting in settings.iter().filter(|s| s.instance == instance) {
-        params.set(setting.param, setting.value);
+        params.set(setting.param, setting.value.clone());
     }
     rgblevels::settings(&operation.schema().resolve(&params).unwrap())
 }

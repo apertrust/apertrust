@@ -329,8 +329,8 @@ mod tests {
                     .iter()
                     .map(|setting| {
                         assert_eq!((setting.operation, setting.param), (COLOROUT, TYPE_PARAM));
-                        match setting.value {
-                            Value::Choice(i) => PROFILE_TYPES[i as usize],
+                        match &setting.value {
+                            &Value::Choice(i) => PROFILE_TYPES[i as usize],
                             other => panic!("{other:?}"),
                         }
                     })

@@ -69,6 +69,8 @@ fn raw(late_correction: bool) -> (ImageContext, ImageDesc) {
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: [].into(),
             orientation: 0,
         }),
@@ -119,7 +121,7 @@ fn uniforms(prepared: &Prepared) -> Uniforms {
 fn prepared(image: &ImageContext, input: &ImageDesc, set: &[(&str, Value)]) -> Prepared {
     let mut values = ParamValues::new();
     for (name, value) in set {
-        values.set(name, *value);
+        values.set(name, value.clone());
     }
     let params = SCHEMA
         .resolve_over(&Colorin.defaults(image), &values)
@@ -219,7 +221,7 @@ fn blue_mapping_runs_on_a_colour_raw_without_the_late_correction() {
     let both = uniforms(&prepared(
         &image,
         &input,
-        &[set[0], ("normalize", Value::Choice(1))],
+        &[set[0].clone(), ("normalize", Value::Choice(1))],
     ));
     assert!(both.blue_mapping && both.clipping);
     // Not on a raw without colour filters, nor on an image that is not a raw: the

@@ -706,7 +706,7 @@ fn a_cancel_writes_back_a_change_before_its_gesture_that_no_write_included() {
         assert_eq!(held(&edit_of(&driven)), expected, "{name}");
         driven.writes();
         let written = if stepped {
-            expected
+            expected.clone()
         } else {
             (None, None, None)
         };

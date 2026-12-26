@@ -361,6 +361,9 @@ mod tests {
                 Kind::Int { default, min, max } => {
                     Value::Int(if default == min { max } else { min })
                 }
+                Kind::Text { .. } => {
+                    unreachable!("{} has a kind the schema does not use", param.name)
+                }
             };
             let mut values = ParamValues::new();
             values.set(param.name, moved);
@@ -419,6 +422,8 @@ mod tests {
                 highlight_preservation: 0.0,
                 focal_length: 0.0,
                 crop_factor: 0.0,
+                exif_lens: Default::default(),
+                shading_compensation: false,
                 white_balance_presets: [].into(),
                 orientation: 0,
                 iso: 0.0,

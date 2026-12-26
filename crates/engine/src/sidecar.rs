@@ -66,7 +66,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use apertrust_library::clock::{Clock, MachineId};
-use apertrust_plugin::{Operation, ParamValues};
+use apertrust_plugin::{Kind, Operation, ParamValues};
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{
     ControlValue, Mark, ProcessingDefinition, ProcessingTool, ToolValues, check,
@@ -1046,7 +1046,9 @@ fn read_operation(
                 let supported = schema.param(name).is_some_and(|param| {
                     param
                         .parse(text)
-                        .and_then(|value| param.clamp(value).map(|clamped| clamped == value))
+                        .and_then(|value| {
+                            param.clamp(value.clone()).map(|clamped| clamped == value)
+                        })
                         .unwrap_or(false)
                 });
                 if !supported {
@@ -1086,7 +1088,7 @@ fn read_operation(
             continue;
         }
         match param.parse(&text).and_then(|value| {
-            let clamped = param.clamp(value)?;
+            let clamped = param.clamp(value.clone())?;
             Ok((value, clamped))
         }) {
             Ok((value, clamped)) => {
@@ -1097,10 +1099,15 @@ fn read_operation(
                             parameter: name.clone(),
                         });
                     }
-                    warnings.push(format!(
-                        "{id}.{name} is {text}, out of range; set to {}",
-                        param.text(clamped)
-                    ));
+                    let shown = param.text(&clamped);
+                    warnings.push(if let Kind::Text { max_bytes, .. } = param.kind {
+                        format!(
+                            "{id}.{name} is {} bytes, more than {max_bytes}; cut to {shown:?}",
+                            text.len()
+                        )
+                    } else {
+                        format!("{id}.{name} is {text}, out of range; set to {shown}")
+                    });
                 }
                 edit.params
                     .entry(manifest.id.to_owned())

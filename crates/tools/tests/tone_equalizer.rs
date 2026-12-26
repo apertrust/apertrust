@@ -328,8 +328,8 @@ fn q4_the_golden_cases_values_bind_to_darktable_s_parameters() {
             .unwrap();
         for param in schema.params {
             let (a, b) = (ours.get(param.name), theirs.get(param.name));
-            match (a, b) {
-                (Some(Value::Float(a)), Some(Value::Float(b))) if param.name == "smoothing" => {
+            match (&a, &b) {
+                (&Some(Value::Float(a)), &Some(Value::Float(b))) if param.name == "smoothing" => {
                     assert!(
                         (a - b).abs() <= 2.0 * f32::EPSILON * b,
                         "{name}: σ is {a}, darktable's {b}"

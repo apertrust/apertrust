@@ -490,7 +490,7 @@ pub fn drivers(
         let set = tool.bind(&values.off_defaults(&defaults), image, &base);
         (set.iter())
             .find(|set| set.operation == operation && set.param == param && set.instance == 0)
-            .map(|set| set.value)
+            .map(|set| set.value.clone())
             .or_else(|| base.get(operation, param))
     };
     // The tool on at its defaults, and with each option of each choice chosen.
@@ -566,7 +566,7 @@ pub fn setting(
     schema
         .param(param)
         .ok_or(ToolError::UnknownParam { operation, param })?
-        .check(setting.value)
+        .check(&setting.value)
         .map_err(|source| ToolError::Param { operation, source })
 }
 
@@ -604,12 +604,12 @@ pub fn switched_defaults(
         .filter(|setting| {
             let default = base.get(setting.operation, setting.param);
             let one_step = ONE_STEP_FROM_DEFAULT.contains(&(setting.operation, setting.param));
-            match (default, setting.value) {
+            match (&default, &setting.value) {
                 (Some(Value::Float(default)), Value::Float(bound)) if one_step => {
                     default.to_bits().abs_diff(bound.to_bits()) > 1
                         || default.is_sign_negative() != bound.is_sign_negative()
                 }
-                _ => default != Some(setting.value),
+                _ => default.as_ref() != Some(&setting.value),
             }
         })
         .map(|setting| {
@@ -659,7 +659,9 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
     }
 }
 
-/// Sweeps `tool`'s binding over `image`: at its defaults it must set nothing; with
+/// Sweeps `tool`'s binding over `image`: at its defaults it must set nothing, but for a
+/// switched tool whose being on plans nothing ([`ProcessingTool::planned_while_on`]),
+/// which is bound only while on and may set what plans its operation there; with
 /// each control alone across its range, and with every control at one end of its range
 /// together, it must set only parameters it owns, each within its schema. With each
 /// control alone across its range, its follow writes ([`ProcessingTool::follow`]) must name
@@ -679,7 +681,8 @@ pub fn sweep(
     let defaults = tool.defaults(image);
     let base = Base::new(operations, image);
     let mut problems = Vec::new();
-    if !tool.bind(&ToolValues::new(), image, &base).is_empty() {
+    let plans_itself = definition.switched && !tool.planned_while_on();
+    if !plans_itself && !tool.bind(&ToolValues::new(), image, &base).is_empty() {
         problems.push("at its defaults it sets parameters".to_owned());
     }
     let mut tries: Vec<(String, ToolValues)> = Vec::new();
@@ -955,10 +958,10 @@ pub fn round_trip(
         let mut bound = base.params(operation).cloned().unwrap_or_default();
         let own = settings.iter();
         for setting in own.filter(|s| s.operation == operation && s.instance == instance) {
-            bound.set(setting.param, setting.value);
+            bound.set(setting.param, setting.value.clone());
         }
         for (param, value) in stored.iter() {
-            if reads(operation, param, &stored) && bound.get(param) != Some(value) {
+            if reads(operation, param, &stored) && bound.get(param).as_ref() != Some(value) {
                 problems.push(format!(
                     "{id}: {operation} {instance}'s {param} stored {value:?} comes back {:?}",
                     bound.get(param)

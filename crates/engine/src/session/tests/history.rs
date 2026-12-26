@@ -1026,6 +1026,7 @@ fn undo_takes_back_a_pending_set_and_a_drag() {
             .find(|s| (s.operation, s.param) == ("exposure", "black"))
             .unwrap()
             .value
+            .clone()
     };
     let undone = driven.run([Command::Undo]);
     assert_ne!(black(&undone), Value::Float(0.01));

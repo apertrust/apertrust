@@ -1,0 +1,56 @@
+# The lens's name and focus distance darktable 5.8.0 reads from each raw's EXIF, its
+# exif_lens and exif_focus_distance (src/common/exif.cc, _exif_decode_exif_data), for every
+# raw in files.sha256 and darktable's test images (darktable/, from APERTRUST_TEST_IMAGES):
+# file | lens | focus distance, as darktable-cli 5.8.0, darktable's official macOS arm64
+# package with its own Exiv2 0.28.9, expands them in an export's name. Made, for each file,
+# in a folder of its own and with a configuration folder of its own, with
+#   darktable-cli FILE 'OUT/$(EXIF.FOCUS.DISTANCE)@$(EXIF.LENS)@.jpg' --width 16 \
+#     --height 16 --apply-custom-presets false --core --disable-opencl \
+#     --configdir CONF --library :memory:
+# each "/" the name makes a folder of read back as "/". A raw darktable-cli exports no file
+# for is listed as file | unexported.
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | EF70-200mm f/2.8L IS II USM | 0.00
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | EF70-200mm f/2.8L IS II USM | 0.00
+Apple/iPhone 12 Pro/IMG_1361.DNG | unexported
+Canon/EOS 5D Mark II/09.canon.sraw1.cr2 | Unknown Lens (169) | 0.48
+Canon/EOS 5D Mark IV/B13A0729.CR2 | Sigma 24-70mm f/2.8 IF EX DG HSM *OR* Tamron SP 24-70mm f/2.8 Di VC USD | 0.92
+Canon/EOS 7D Mark II/capture000106.cr2 | Canon EF 50mm f/1.4 USM | 0.00
+Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3 | Canon EF-S 18-55mm f/3.5-5.6 IS | 0.00
+Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3 | Canon EF-M 18-150mm f/3.5-6.3 IS STM | 0.26
+Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3 | Sigma 50mm f/1.4 DG HSM | A | 0.57
+Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3 | Canon EF 50mm f/1.8 II | 0.00
+Fujifilm/GFX 50S/20170525_0036TEST.RAF | GF63mmF2.8 R WR | 0.00
+Fujifilm/X-E4/fuji_xe4_32_lossy.RAF | XF27mmF2.8 R WR | 0.00
+Fujifilm/X-H2S/IMG-20221005-0665.raf | XF16-80mmF4 R OIS WR | 0.00
+Fujifilm/X-T5/DSCF0021.RAF | XF18mmF2 R | 0.00
+Fujifilm/X100VI/DSCF0074.RAF |  | 0.00
+GoPro/HERO5 Black/GOPR0020.GPR |  | 0.00
+Google/Pixel 4a/PXL_20201121_100251397.dng |  | 4294967296.00
+Hasselblad/CFV-50c/20200215_BERLIN_OldNew_WestHafen_B0000420.3FR |  | 0.00
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Summarit-M 1:2.4/50 | 0.00
+Leica/Q2/L1000750.DNG | 28.0 mm f/1.7 | 0.00
+Nikon/D5100/00.nikon.12b-lossy-raw.nef | Nikon AF-S DX Zoom-Nikkor 18-70mm f/3.5-4.5G IF-ED | 0.40
+Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF | Sigma 35mm F1.4 DG HSM | 6.68
+Nikon/D850/Nikon-D850-14bit-compressed.NEF | Sigma 35mm F1.4 DG HSM | 6.68
+Nikon/Z 6/DSC_0750.NEF | Nikkor Z 24-70mm f/4 S | 0.88
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | Nikkor Z 14-30mm f/4 S | 11.72
+Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | Nikkor Z 14-30mm f/4 S | 11.72
+OM System/OM-1 Mark II/20mp-12bit.orf | Olympus M.Zuiko Digital ED 12-40mm F2.8 Pro | 3.22
+Olympus/E-M1MarkIII/_3160529.ORF | Olympus M.Zuiko Digital ED 12-40mm F2.8 Pro | 0.61
+Panasonic/DC-GH6/1-1.RW2 | LEICA DG 12-60/F2.8-4.0 | 0.00
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | SAMYANG 35-150mm F2-2.8 | 0.00
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | SAMYANG 35-150mm F2-2.8 | 0.00
+Pentax/K-1 Mark II/_IMG2387.DNG | HD PENTAX-D FA 24-70mm F2.8 ED SDM WR | 0.00
+Pentax/K-3 Mark III/IMGP9854.PEF | Unknown (0x0821) | 0.00
+Phase One/IQ3 100MP/Phase_One_IQ3_100MP_IIQ_S.IIQ | unexported
+Samsung/NX1/2016-07-23-142101_sam_9364.srw | NX 16-50mm F2-2.8 S | 0.00
+Sigma/DP1 Merrill/SDIM0555.X3F | unexported
+Sony/ILCE-1/A1_full_compressed.ARW | FE 135mm F1.8 GM | 34.69
+Sony/ILCE-6400/DSC00087.ARW | E PZ 18-105mm F4 G OSS | 4.38
+Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW | FE 50mm F1.2 GM | 49.08
+Sony/ILCE-7RM5/7RM5-LosslessCompressedSmall.ARW | unexported
+darktable/bayer4.crw | n/a | 4.94
+darktable/hlrecovery.arw | 24-70mm F1.8-2.8 | 0.00
+darktable/mire1-xtrans.raf | XF16-55mmF2.8 R LM WR | 0.00
+darktable/mire1.cr2 | Canon EF 100mm f/2.8 Macro USM | 3.32
+darktable/xtransIV.raf | SIGMA 18-50mm F2.8 DC DN | Contemporary 021 | 0.00

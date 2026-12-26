@@ -486,7 +486,9 @@ fn tool_commands_render_the_parameters_their_binding_derives() {
     driven.open(&path);
     let events = driven.run([set("brightness", ControlValue::Number(0.5), false)]);
     let exposure = ("exposure", "exposure", Value::Float(0.7 + 0.5));
-    assert!(frame(&driven.gpu, &events) == direct(&driven.gpu, &[], &[exposure]));
+    assert!(
+        frame(&driven.gpu, &events) == direct(&driven.gpu, &[], std::slice::from_ref(&exposure))
+    );
     assert!(values(&events).edited);
 
     // Grain joins the plan once its control leaves 0, at its own pipeline position.
@@ -652,7 +654,7 @@ fn a_session_renders_what_the_pipe_does_and_coalesces_a_drag() {
     let last = *drag.last().expect("a drag");
     let is_last = |e: &Event| match e {
         Event::Values(values) => values.settings.iter().any(|s| {
-            (s.operation, s.param, s.value) == ("exposure", "exposure", Value::Float(last))
+            (s.operation, s.param, &s.value) == ("exposure", "exposure", &Value::Float(last))
         }),
         _ => false,
     };

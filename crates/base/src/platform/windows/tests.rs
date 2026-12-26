@@ -44,3 +44,10 @@ fn a_link_refused_for_want_of_the_right_is_permission_denied() {
     let other = super::refused_link(io::Error::from_raw_os_error(2));
     assert_eq!(other.raw_os_error(), Some(2));
 }
+
+#[test]
+fn the_package_s_resources_are_beside_the_executable() {
+    let exe = std::path::Path::new(r"C:\x\bin\apertrust-nightly.exe");
+    let folder = crate::folders::package_resources(exe).unwrap();
+    assert_eq!(folder, std::path::Path::new(r"C:\x\bin"));
+}

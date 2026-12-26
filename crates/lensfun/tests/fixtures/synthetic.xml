@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Lenses of no real maker, read with the shipped database by both lensfun-dump and the
+    tests, for what the database holds no lens of: the orthographic and Thoby projections,
+    equirectangular and panoramic lenses with calibrations, fields of view, an optical centre
+    off the image's, calibrations listed out of order, models of none, the inverses lensfun
+    refuses, and vignetting too far from every setting. Their numbers are made up, within
+    the ranges real calibrations have.
+-->
+<lensdatabase version="1">
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic orthographic 10-20mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1.5</cropfactor>
+        <aspect-ratio>4:3</aspect-ratio>
+        <type>orthographic</type>
+        <center x="0.02" y="-0.015"/>
+        <calibration>
+            <distortion model="poly3" focal="10" k1="-0.03"/>
+            <distortion model="poly3" focal="20" k1="-0.01"/>
+            <field_of_view focal="10" fov="160"/>
+            <field_of_view focal="14" fov="130"/>
+            <field_of_view focal="20" fov="100"/>
+            <vignetting model="pa" focal="10" aperture="2.8" distance="1" k1="-0.5" k2="0.1" k3="-0.05"/>
+            <vignetting model="pa" focal="20" aperture="2.8" distance="1" k1="-0.3" k2="0.05" k3="-0.02"/>
+            <vignetting model="pa" focal="10" aperture="8" distance="1" k1="-0.2" k2="0.04" k3="-0.01"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic Thoby 10.5mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1</cropfactor>
+        <type>fisheye_thoby</type>
+        <calibration>
+            <distortion model="ptlens" focal="10.5" a="0.012" b="-0.034" c="0.021"/>
+            <field_of_view focal="10.5" fov="185"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic equirectangular 6-12mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>2</cropfactor>
+        <type>equirectangular</type>
+        <calibration>
+            <distortion model="ptlens" focal="6" a="0.004" b="-0.011" c="0.006"/>
+            <real-focal-length focal="6" real-focal="6.3"/>
+            <real-focal-length focal="9" real-focal="9.2"/>
+            <real-focal-length focal="12" real-focal="12.4"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic panoramic 24-35mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1</cropfactor>
+        <type>panoramic</type>
+        <calibration>
+            <distortion model="poly5" focal="24" k1="-0.06" k2="0.012"/>
+            <distortion model="poly5" focal="35" k1="-0.02" k2="0.004"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic spline 10-70mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <distortion model="none" focal="12"/>
+            <distortion model="ptlens" focal="30" a="0.006" b="-0.018" c="0.01"/>
+            <distortion model="ptlens" focal="10" a="0.031" b="-0.082" c="0.044"/>
+            <distortion model="ptlens" focal="70" a="-0.002" b="0.006" c="-0.004"/>
+            <distortion model="poly3" focal="40" k1="-0.007"/>
+            <distortion model="ptlens" focal="15" a="0.019" b="-0.051" c="0.027"/>
+            <distortion model="ptlens" focal="50" a="0.001" b="-0.003" c="0.002"/>
+            <distortion model="ptlens" focal="20" a="0.012" b="-0.034" c="0.018"/>
+            <tca model="none" focal="12"/>
+            <tca model="poly3" focal="20" vr="1.0002" vb="0.9997" cr="0.00012" cb="-0.00009" br="-0.0001" bb="0.00015"/>
+            <tca model="poly3" focal="10" vr="1.0004" vb="0.9994" cr="0.0003" cb="-0.0002" br="-0.0002" bb="0.0003"/>
+            <tca model="linear" focal="15" kr="1.0003" kb="0.9996"/>
+            <tca model="poly3" focal="50" vr="1.0001" vb="0.9999" cr="0.00004" cb="-0.00003" br="-0.00003" bb="0.00005"/>
+            <tca model="poly3" focal="30" vr="1.00015" vb="0.99975" cr="0.00008" cb="-0.00006" br="-0.00007" bb="0.0001"/>
+            <vignetting model="none" focal="12" aperture="4" distance="10"/>
+            <vignetting model="pa" focal="10" aperture="4" distance="10" k1="-0.6" k2="0.2" k3="-0.08"/>
+            <vignetting model="pa" focal="70" aperture="4" distance="10" k1="-0.3" k2="0.07" k3="-0.02"/>
+            <vignetting model="pa" focal="30" aperture="11" distance="1" k1="-0.15" k2="0.03" k3="-0.01"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic zero terms 35mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <distortion model="poly3" focal="35" k1="0"/>
+            <tca model="linear" focal="35" kr="1.0002" kb="0"/>
+            <vignetting model="pa" focal="35" aperture="22" distance="1000" k1="-0.2" k2="0.03" k3="-0.01"/>
+        </calibration>
+    </lens>
+    <lens>
+        <maker>Synthetic</maker>
+        <model>Synthetic strong 14mm</model>
+        <mount>Synthetic</mount>
+        <cropfactor>1</cropfactor>
+        <center x="-0.05" y="0.03"/>
+        <calibration>
+            <distortion model="ptlens" focal="14" a="0.09" b="-0.35" c="0.42"/>
+            <tca model="poly3" focal="14" vr="1.002" vb="0.997" cr="0.004" cb="-0.003" br="-0.002" bb="0.003"/>
+            <vignetting model="pa" focal="14" aperture="2.8" distance="1000" k1="-1.4" k2="0.3" k3="-0.2"/>
+        </calibration>
+    </lens>
+</lensdatabase>

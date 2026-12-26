@@ -49,7 +49,7 @@ fn operation_settings(settings: &[Setting], instance: u32) -> rgbcurve::Settings
     let operation = apertrust_operations::operation(RGB_CURVE).unwrap();
     let mut params = ParamValues::new();
     for setting in settings.iter().filter(|s| s.instance == instance) {
-        params.set(setting.param, setting.value);
+        params.set(setting.param, setting.value.clone());
     }
     rgbcurve::settings(&operation.schema().resolve(&params).unwrap())
 }

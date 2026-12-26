@@ -1,0 +1,514 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2019-2026  darktable developers (ported from src/iop/lens.cc)
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Lens correction, ported from darktable (`src/iop/lens.cc`, `docs/ports/lens.md`): the
+//! embedded-metadata method, which corrects distortion, transverse chromatic aberration
+//! and vignetting from the corrections the raw records, each channel sampled at its own
+//! warped position; the only manual vignette method; and the manual vignette correction,
+//! which both apply first.
+//!
+//! On the CPU: the manifest and schema, the defaults from the photo, [`commit`],
+//! darktable's `commit_params` with version 2's tables for a DNG's, Sony's, Fujifilm's,
+//! Olympus's and Panasonic's corrections, their automatic scale and their tangents by dual numbers
+//! ([`Dual`]), and the manual vignette's spline; the [`LensGeometry`] of darktable's
+//! region and point maps with a tile's region holding every mirrored tap, `prepare`'s
+//! passes, uniforms and table, and the corrections done for the tool's readout. On the
+//! GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `process` and `_process_md` in
+//! their two loops, the manual vignette's gain and the vignetting, then the warp through
+//! `apertrust-color`'s bicubic taps, with the warp's derivative entry points (decision
+//! 167). [`Lens`] is the operation, whose `defaults`, `prepare` and `geometry` are this
+//! crate's functions of those names.
+//!
+//! For the Lensfun method, whose render is not ported yet ([`NotPorted`]), [`lensfun`]
+//! reads lensfun's database once from the package's resources, each file checked against
+//! the SHA-256 its build script wrote, or says why it is unavailable (decision 165), and
+//! [`lensfun::defaults`] gives the method's defaults for the photo from it, darktable's
+//! `reload_defaults`, with the automatic scale the tool asks for
+//! ([`LENSFUN_AUTOSCALE`]).
+
+mod geometry;
+pub mod lensfun;
+mod setup;
+mod spline;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+
+pub use apertrust_color::dual::{Dual, SLOTS};
+use apertrust_color::interpolation::Interpolator;
+use apertrust_plugin::{
+    Binding, Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
+    Operation, Param, ParamValues, Pass, PassKind, Prepared, Provenance, Resource, Schema, Scratch,
+    Slot, Stage, Value, WarpInterpolator,
+};
+pub use geometry::LensGeometry;
+pub use setup::{
+    Committed, KNOTS, ManualVignette, Splines, Uniforms, VIGNETTE_ENTRIES, commit, is_monochrome,
+};
+pub use spline::{Scalar, interpolate};
+
+/// Generated from `slang/lens.slang`, with its derivative entry points, which take four
+/// parameters: the fine-tunes of distortion, vignetting, TCA red and TCA blue.
+pub const KERNEL: Kernel = Kernel {
+    name: "lens",
+    wgsl: include_str!("../generated/lens.wgsl"),
+    derivatives: true,
+};
+
+/// Lens correction's operation.
+pub struct Lens;
+
+impl Operation for Lens {
+    fn manifest(&self) -> &'static Manifest {
+        &MANIFEST
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &SCHEMA
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &KERNEL
+    }
+
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        defaults(image)
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        prepare(params, image, input)
+    }
+
+    fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
+    }
+
+    /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`].
+    fn computed(
+        &self,
+        id: &str,
+        params: &ParamValues,
+        image: &ImageContext,
+        _input: &ImageDesc,
+    ) -> Option<f32> {
+        (id == LENSFUN_AUTOSCALE)
+            .then(|| lensfun_autoscale(params, image))
+            .flatten()
+    }
+}
+
+/// The id of what [`Operation::computed`] gives: the Lensfun method's automatic scale,
+/// darktable's Scale's auto button (`_autoscale_pressed_lf`).
+pub const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
+
+pub static MANIFEST: Manifest = Manifest {
+    id: "lens",
+    version: 1,
+    // darktable's v5.0 order: after denoise (profiled) (9), before chromatic
+    // aberrations (13.5) and haze removal (14).
+    slot: Slot {
+        stage: Stage::CameraRgb,
+        order: 13.0,
+    },
+    second_slot: None,
+    domain: Domain::Scene,
+    // Background only: it moves pixels, and its maps carry layers' masks (decision 16).
+    layers: false,
+    differentiable: true,
+    // A gather whose reach is its geometry's input region.
+    radius: 0,
+    // darktable's lens correction has no `init` and no auto-applied preset.
+    default_enabled: false,
+    photo_mode_views: &[],
+    views: &[],
+    readouts: &[],
+    provenance: Some(Provenance {
+        darktable_module: "lens",
+        release: "5.8.0",
+        commit: "f3d053079a",
+        sources: &[
+            "src/iop/lens.cc",
+            "src/common/interpolation.c",
+            "src/common/math.h",
+        ],
+    }),
+};
+
+/// The correction methods, darktable's `dt_iop_lens_method_t`.
+pub const METHODS: [&str; 3] = ["embedded_metadata", "lensfun", "only_vignette"];
+pub const EMBEDDED_METADATA: u32 = 0;
+pub const LENSFUN: u32 = 1;
+pub const ONLY_VIGNETTE: u32 = 2;
+
+/// darktable's `dt_iop_lens_modify_flag_t`: the corrections' bits.
+pub const TCA: u32 = 1;
+pub const VIGNETTING: u32 = 1 << 1;
+pub const DISTORTION: u32 = 1 << 2;
+
+/// The corrections, darktable's `dt_iop_lens_modflag_t` in its order, named from its
+/// descriptions, and the bits of each.
+pub const MODIFY_FLAGS: [&str; 8] = [
+    "none",
+    "all",
+    "distortion_tca",
+    "distortion_vignetting",
+    "tca_vignetting",
+    "distortion",
+    "tca",
+    "vignetting",
+];
+pub const MODIFY_FLAG_BITS: [u32; 8] = [
+    0,
+    DISTORTION | TCA | VIGNETTING,
+    DISTORTION | TCA,
+    DISTORTION | VIGNETTING,
+    TCA | VIGNETTING,
+    DISTORTION,
+    TCA,
+    VIGNETTING,
+];
+pub const ALL: u32 = 1;
+pub const DISTORTION_VIGNETTING: u32 = 3;
+
+/// The option of [`MODIFY_FLAGS`] whose bits are `bits`, of the three corrections.
+pub fn modify_flags_of(bits: u32) -> u32 {
+    MODIFY_FLAG_BITS
+        .iter()
+        .position(|&each| each == bits & (DISTORTION | TCA | VIGNETTING))
+        .map_or(0, |index| index as u32)
+}
+
+/// The Lensfun method's modes, darktable's `dt_iop_lens_mode_t`: correct the lens's
+/// flaws, or add them.
+pub const MODES: [&str; 2] = ["correct", "distort"];
+pub const CORRECT: u32 = 0;
+pub const DISTORT: u32 = 1;
+
+/// The Lensfun method's target geometries, darktable's `dt_iop_lens_lenstype_t` in its
+/// order, which is lensfun's `lfLensType`, named from its descriptions. `unknown` is kept
+/// for an imported edit, never offered (`docs/ports/lens-lensfun.md`, Parameters).
+pub const TARGET_GEOMS: [&str; 9] = [
+    "unknown",
+    "rectilinear",
+    "fisheye",
+    "panoramic",
+    "equirectangular",
+    "orthographic",
+    "stereographic",
+    "equisolid",
+    "thoby",
+];
+pub const RECTILINEAR: u32 = 1;
+
+/// A Lensfun number darktable's introspection gives no range: any finite float, as its
+/// `float` without `$MIN` and `$MAX`.
+const fn unbounded(name: &'static str) -> Param {
+    Param::float(name, 0.0, -f32::MAX, f32::MAX)
+}
+
+/// A name of darktable's `char[128]`: text of at most 127 bytes, empty by default.
+const fn name(name: &'static str) -> Param {
+    Param {
+        name,
+        kind: Kind::Text {
+            default: "",
+            max_bytes: lensfun::defaults::NAME_BYTES,
+        },
+    }
+}
+
+/// darktable `dt_iop_lens_params_t` version 10, with its introspection's ranges and
+/// defaults: the Lensfun method's fields, then the embedded-metadata method's and the
+/// manual vignette's. Left out: version 1 of the embedded algorithm (`md_version`) and its
+/// `scale_md_v1`, and `has_been_set`, since an edit always holds its values
+/// (`docs/ports/lens.md`, Parameters). The camera's and the lens's names, `camera` and
+/// `lens`, are text of at most darktable's 127 bytes (decision 169), the names the lookup
+/// searches by.
+///
+/// The Lensfun method's fields are additions, so the version stays 1 (decision 43): an
+/// edit saved before them holds none, and each resolves over [`defaults`] for its photo,
+/// which renders the same, since its method is never Lensfun, which was not offered.
+pub static SCHEMA: Schema = Schema {
+    version: 1,
+    params: &[
+        Param {
+            name: "method",
+            kind: Kind::Choice {
+                default: LENSFUN,
+                choices: &METHODS,
+            },
+        },
+        Param {
+            name: "modify_flags",
+            kind: Kind::Choice {
+                default: ALL,
+                choices: &MODIFY_FLAGS,
+            },
+        },
+        Param {
+            name: "inverse",
+            kind: Kind::Choice {
+                default: CORRECT,
+                choices: &MODES,
+            },
+        },
+        Param::float("scale", 1.0, 0.1, 2.0),
+        unbounded("crop"),
+        unbounded("focal"),
+        unbounded("aperture"),
+        unbounded("distance"),
+        Param {
+            name: "target_geom",
+            kind: Kind::Choice {
+                default: RECTILINEAR,
+                choices: &TARGET_GEOMS,
+            },
+        },
+        name("camera"),
+        name("lens"),
+        Param::flag("tca_override", false),
+        Param::float("tca_r", 1.0, 0.99, 1.01),
+        Param::float("tca_b", 1.0, 0.99, 1.01),
+        Param::float("cor_dist_ft", 1.0, 0.0, 2.0),
+        Param::float("cor_vig_ft", 1.0, 0.0, 2.0),
+        Param::float("cor_ca_r_ft", 1.0, 0.0, 2.0),
+        Param::float("cor_ca_b_ft", 1.0, 0.0, 2.0),
+        Param::float("scale_md", 1.0, 0.1, 2.0),
+        Param::float("v_strength", 0.0, 0.0, 1.0),
+        Param::float("v_radius", 0.5, 0.0, 1.0),
+        Param::float("v_steepness", 0.5, 0.0, 1.0),
+    ],
+};
+
+/// darktable's `reload_defaults` (`lens.cc:3816-3953`): embedded metadata where the photo
+/// carries corrections, else Lensfun; every correction, but distortion and vignetting on a
+/// monochrome photo; and the Lensfun method's fields from the EXIF and lensfun's database
+/// ([`lensfun::defaults::reload_defaults`]). Where the database is unavailable, the
+/// Lensfun fields are those darktable gives when no camera is found: the EXIF's, scale 1,
+/// rectilinear.
+pub fn defaults(image: &ImageContext) -> ParamValues {
+    let mut values = SCHEMA.defaults();
+    let corrections = image
+        .camera
+        .as_ref()
+        .is_some_and(|camera| camera.lens_correction.is_some());
+    let method = if corrections {
+        EMBEDDED_METADATA
+    } else {
+        LENSFUN
+    };
+    let lensfun = lensfun::defaults::reload_defaults(lensfun::database().ok(), image);
+    values.set("method", Value::Choice(method));
+    values.set("modify_flags", Value::Choice(lensfun.modify_flags));
+    for (name, value) in [
+        ("scale", lensfun.scale),
+        ("crop", lensfun.crop),
+        ("focal", lensfun.focal),
+        ("aperture", lensfun.aperture),
+        ("distance", lensfun.distance),
+    ] {
+        values.set(name, Value::Float(value));
+    }
+    values.set("target_geom", Value::Choice(lensfun.target_geom));
+    values.set("camera", Value::Text(lensfun.camera));
+    values.set("lens", Value::Text(lensfun.lens));
+    values
+}
+
+/// darktable's automatic scale for the Lensfun method's `params` on `image`
+/// (`_autoscale_pressed_lf`): the first lens the lens's name finds on the camera the
+/// camera's name alone finds, or on every mount without one, at the full-resolution size,
+/// 1 where no lens is found. The names are the parameters' `camera` and `lens`. `None`
+/// where lensfun's database is unavailable.
+pub fn lensfun_autoscale(params: &ParamValues, image: &ImageContext) -> Option<f32> {
+    let database = lensfun::database().ok()?;
+    let camera = params.text("camera");
+    // darktable's tool searches the stored camera by its model alone; none without one.
+    let cameras = if camera.is_empty() {
+        Vec::new()
+    } else {
+        database.find_cameras_ext(None, Some(camera), apertrust_lensfun::Search::DEFAULT)
+    };
+    let camera = cameras.first().map(|found| found.entry);
+    Some(lensfun::defaults::autoscale(
+        database,
+        camera,
+        &lensfun::defaults::Autoscale {
+            lens: params.text("lens"),
+            modify_flags: params.choice("modify_flags"),
+            inverse: params.choice("inverse") == DISTORT,
+            crop: params.float("crop"),
+            focal: params.float("focal"),
+            aperture: params.float("aperture"),
+            distance: params.float("distance"),
+            target_geom: params.choice("target_geom"),
+        },
+        [image.width, image.height],
+    ))
+}
+
+/// The warp interpolator the image context names, as `apertrust-color` computes it.
+pub fn interpolator(choice: WarpInterpolator) -> Interpolator {
+    match choice {
+        WarpInterpolator::Bilinear => Interpolator::Bilinear,
+        WarpInterpolator::Bicubic => Interpolator::Bicubic,
+        WarpInterpolator::Lanczos2 => Interpolator::Lanczos2,
+        WarpInterpolator::Lanczos3 => Interpolator::Lanczos3,
+    }
+}
+
+/// Its maps for `params` on `image`: none where the warp moves no pixel, or where
+/// [`commit`] refuses the settings, which `prepare` reports. darktable's point maps return
+/// false only with no corrections or no flags; leaving the maps out where the positions
+/// are kept is decision 16's allowance ([`Committed::keeps_positions`]).
+pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensGeometry> {
+    let committed = commit(params, image).ok()?;
+    let moves = committed.splines.nc > 0 && committed.flags != 0 && !committed.keeps_positions();
+    moves.then(|| LensGeometry {
+        committed,
+        interpolator: interpolator(image.warp_interpolator),
+    })
+}
+
+/// The corrections done for the tool's readout (decision 25): darktable's
+/// `_check_corrections_md` on what `params` commit on `image`, as the option of
+/// [`MODIFY_FLAGS`] whose bits they are, which the readout shows.
+pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u32, NotPorted> {
+    Ok(modify_flags_of(commit(params, image)?.corrections_done()))
+}
+
+/// The render, darktable's two loops (decision 167): where the vignetting's flag or the
+/// manual vignette is on, `vignette`, per pixel of the input buffer, applying the manual
+/// vignette's gain and dividing each pixel by its brightness, into scratch of the input's
+/// size, 16 bytes a pixel, bound in the output's place; then `main`, the warp, writing the
+/// output region from that scratch, bound in the input's place, or from the input where
+/// `vignette` does not run. Where the corrections copy ([`Committed::copies`]), as the
+/// only manual vignette method does, `vignette` alone, the gain then darktable's copy,
+/// writing the output. Both take the uniforms [`Uniforms`], the tangents among them, and
+/// the table ([`Committed::table`]). None where the render changes no pixel, its output
+/// then its input as it is. The output region is `ImageContext::output_region`, which
+/// the planner sets for a geometry; where the warp moves no pixel, or outside a plan, the
+/// input's own region. Warp interpolators other than bicubic are not ported yet
+/// (`docs/ports/lens.md`, Deliberate differences, 5).
+pub fn prepare(
+    params: &ParamValues,
+    image: &ImageContext,
+    input: &ImageDesc,
+) -> Result<Prepared, NotPorted> {
+    let committed = commit(params, image)?;
+    if committed.is_identity() {
+        return Ok(Prepared {
+            output: *input,
+            passes: Vec::new(),
+            scratch: Vec::new(),
+            readouts: Vec::new(),
+        });
+    }
+    // The gain alone: no knots, no flags for the kernel, so the derivative entry points,
+    // bound as this pass, give 0, which is every fine-tune's derivative here.
+    let gain_only = committed.copies();
+    if !gain_only && image.warp_interpolator != WarpInterpolator::Bicubic {
+        return Err(NotPorted {
+            operation: MANIFEST.id,
+            what: "warp interpolators other than bicubic",
+        });
+    }
+    let [x, y, width, height] = if gain_only {
+        input.region()
+    } else {
+        image.output_region.unwrap_or(input.region())
+    };
+    let [w2, h2, r] = Uniforms::centre(image.scale, input.extent);
+    let uniforms = Uniforms {
+        w2,
+        h2,
+        r,
+        inv_scale_md: 1.0 / committed.scale_md,
+        output_origin: [x, y],
+        input_origin: input.origin,
+        input_size: [input.width, input.height],
+        nc: if gain_only {
+            0
+        } else {
+            committed.splines.nc as u32
+        },
+        flags: if gain_only { 0 } else { committed.flags },
+        bounds: input.bounds,
+        interpolator: interpolator(image.warp_interpolator) as u32,
+        strength: committed.vignette.map_or(0.0, |vignette| vignette.factor()),
+        tangents: committed.tangents,
+    }
+    .bytes();
+    let table = committed.table();
+    let pass = |entry_point, size, bindings: [(u32, Resource); 2]| Pass {
+        entry_point,
+        kind: PassKind::PerPixel,
+        params: uniforms.clone(),
+        tables: vec![table.clone()],
+        bindings: bindings
+            .into_iter()
+            .chain([(2, Resource::Uniforms), (3, Resource::Table(0))])
+            .map(|(binding, resource)| Binding::new(binding, resource))
+            .collect(),
+        size,
+        strips: None,
+        bands: false,
+    };
+    let input_size = Some([input.width, input.height]);
+    if gain_only {
+        return Ok(Prepared {
+            output: *input,
+            passes: vec![pass(
+                "vignette",
+                input_size,
+                [(0, Resource::Input), (1, Resource::Output)],
+            )],
+            scratch: Vec::new(),
+            readouts: Vec::new(),
+        });
+    }
+    let mut passes = Vec::new();
+    let mut scratch = Vec::new();
+    let mut source = Resource::Input;
+    if committed.flags & VIGNETTING != 0 || committed.vignette.is_some() {
+        scratch.push(Scratch::per_pixel(input, 16));
+        source = Resource::Scratch(0);
+        passes.push(pass(
+            "vignette",
+            input_size,
+            [(0, Resource::Input), (1, source)],
+        ));
+    }
+    passes.push(pass("main", None, [(0, source), (1, Resource::Output)]));
+    Ok(Prepared {
+        output: ImageDesc {
+            width,
+            height,
+            ..*input
+        },
+        passes,
+        scratch,
+        readouts: Vec::new(),
+    })
+}
+
+#[cfg(test)]
+mod tests;

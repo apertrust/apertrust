@@ -336,6 +336,9 @@ mod tests {
                     Value::Choice((current + 1) % choices.len() as u32)
                 }
                 Kind::Bool { default } => Value::Bool(!default),
+                Kind::Text { .. } => {
+                    unreachable!("{} has a kind the schema does not use", param.name)
+                }
             };
             let mut values = per_pixel();
             values.set(param.name, moved);
@@ -498,6 +501,8 @@ mod tests {
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: [].into(),
             orientation: 0,
         };

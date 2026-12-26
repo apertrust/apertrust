@@ -37,7 +37,7 @@ fn value(settings: &[Setting], param: &str) -> Option<Value> {
     settings
         .iter()
         .find(|setting| setting.param == param)
-        .map(|setting| setting.value)
+        .map(|setting| setting.value.clone())
 }
 
 #[test]
@@ -479,7 +479,7 @@ fn the_graph_draws_the_curve_the_operation_renders() {
         set.push((CURVE_SMOOTHING, ControlValue::Number(smoothing)));
         let mut params = apertrust_plugin::ParamValues::new();
         for setting in bind(&set) {
-            params.set(setting.param, setting.value);
+            params.set(setting.param, setting.value.clone());
         }
         let params = ToneEqual.schema().resolve(&params).unwrap();
         let prepared = toneequal::prepare(

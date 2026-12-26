@@ -1166,7 +1166,7 @@ fn w19_temperature_and_tint_past_the_sliders_are_applied_and_read_back() {
         // Green, 1 at the defaults too, sets nothing.
         let set: Vec<_> = (bound.iter())
             .filter(|setting| COEFFICIENTS.contains(&setting.param))
-            .map(|setting| (setting.param, setting.value))
+            .map(|setting| (setting.param, setting.value.clone()))
             .collect();
         let want: Vec<_> = ["red", "blue"]
             .map(|control| (control, Value::Float(values.number(control))))

@@ -49,7 +49,7 @@ fn planned(edit: &Edit) -> Vec<(&'static str, Vec<(String, Value)>)> {
             let params = instance
                 .params
                 .iter()
-                .map(|(name, value)| (name.to_owned(), value))
+                .map(|(name, value)| (name.to_owned(), value.clone()))
                 .collect();
             (instance.operation.manifest().id, params)
         })
@@ -226,7 +226,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         Err(EditError::Param { .. })
     ));
     assert!(matches!(
-        set(("lens", 0), "distortion", Value::Float(0.0)),
+        set(("no_such_operation", 0), "distortion", Value::Float(0.0)),
         Err(EditError::UnknownOperation(_))
     ));
     assert_eq!(set(("exposure", 0), "black", Value::Float(0.02)), Ok(()));
@@ -1026,7 +1026,7 @@ fn planned_with_grain(edit: &Edit) -> Vec<(&'static str, Vec<(String, Value)>)> 
             let params = instance
                 .params
                 .iter()
-                .map(|(name, value)| (name.to_owned(), value))
+                .map(|(name, value)| (name.to_owned(), value.clone()))
                 .collect();
             (instance.operation.manifest().id, params)
         })
@@ -1217,7 +1217,7 @@ fn planned_curves(edit: &Edit) -> (Vec<Numbered>, usize) {
     let planned = (curves.iter())
         .map(|instance| {
             let params = (instance.params.iter())
-                .map(|(name, value)| (name.to_owned(), value))
+                .map(|(name, value)| (name.to_owned(), value.clone()))
                 .collect();
             (instance.number, params)
         })
@@ -1285,7 +1285,11 @@ fn dynamic_range_runs_its_chosen_method_s_operation_alone() {
         (bound.into_iter())
             .filter(|i| ["agx", "sigmoid"].contains(&i.operation.manifest().id))
             .map(|i| {
-                let params = i.params.iter().map(|(n, v)| (n.to_owned(), v)).collect();
+                let params = i
+                    .params
+                    .iter()
+                    .map(|(n, v)| (n.to_owned(), v.clone()))
+                    .collect();
                 (i.operation.manifest().id, params)
             })
             .collect()

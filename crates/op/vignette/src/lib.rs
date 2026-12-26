@@ -168,7 +168,7 @@ mod tests {
                 }),
                 Kind::Choice { default, .. } => Value::Choice(if default == 0 { 1 } else { 0 }),
                 Kind::Bool { default } => Value::Bool(!default),
-                Kind::Int { .. } => {
+                Kind::Int { .. } | Kind::Text { .. } => {
                     unreachable!("{} has a kind the schema does not use", param.name)
                 }
             };

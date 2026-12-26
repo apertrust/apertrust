@@ -7,7 +7,7 @@ Testing is how Apertrust knows its images are right: image quality judged by mea
 ### The rules a change keeps
 
 - **Image quality is judged by golden-image ΔE2000 tests** with per-case tolerances, never by eye. A change to a baseline is a deliberate, reviewed decision, its size measured and stated.
-- **References are darktable-cli's, at the reference release,** pinned by one constant: the harness refuses another version (decision 3). They come from darktable's official build, never one compiled for the local CPU (decision 103). A machine that switches builds deletes `target/golden` first. The cases of an operation ported from a commit of darktable's master, `temperature` and `channelmixerrgb` first, render with that commit's nightly build instead, named by `DARKTABLE_MASTER_CLI` ([The golden-image harness](#the-golden-image-harness-during-the-migration)).
+- **References are darktable-cli's, at the reference release,** pinned by one constant: the harness refuses another version (decision 3). They come from darktable's official build, never one compiled for the local CPU (decision 103). A machine that switches builds deletes `target/golden` first. The cases of an operation ported from a commit of darktable's master, `temperature` and `channelmixerrgb` first, render with that commit's nightly build instead, named by `DARKTABLE_MASTER_CLI`, and Lens correction's with darktable's 5.8.0 package, named by `DARKTABLE_NEXT_CLI` ([The golden-image harness](#the-golden-image-harness-during-the-migration)).
 - **A case's tolerance is a mean ΔE2000, a max and a count of pixels over the max,** the count 0 by default. A count above 0 is only for geometry's pixels on the photo's edge, with its reason in the port spec.
 - **The whole pipeline's bar** is a mean ΔE2000 of at most 0.01 and at most 0.01% of pixels over 2.3 (decision 62).
 - **A departure from darktable is agreed and listed in its spec,** kept behind a setting only the golden harness reaches, with an invariant test and its size measured (decision 63).
@@ -60,7 +60,7 @@ cargo run --release -p apertrust-golden -- pipeline        # Phase 1's exit test
 cargo test --workspace
 ```
 
-`gradient --synthetic` needs no raws. `APERTRUST_TEST_IMAGES` names darktable's integration-test images, and `pipeline` also needs the raw.pixls.us corpus. [standards/testing.md](../standards/testing.md) has the rest.
+`gradient --synthetic` needs no raws. `APERTRUST_TEST_IMAGES` names darktable's integration-test images. `pipeline` needs the raw.pixls.us corpus, and a case may name one of its raws, `Make/Model/file`. [standards/testing.md](../standards/testing.md) has the rest.
 
 ## Details
 
@@ -157,6 +157,7 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
 
 - **References** come from darktable-cli at the reference release (decision 3), pinned by one constant: the harness refuses any other version.
   - darktable renders each case twice, with the module off and on, as full-resolution linear Rec2020 float images. The port runs on the first and must match the second, but for crop, which must match the first cut to its window, once darktable's second is found there (decision 128).
+  - The port's input is what darktable's module reads (decision 168). darktable's pipe computes only the region each module asks for, and darktable renders a region otherwise than the whole image: X-Trans's demosaic at its edges, the Sony cases' ARWs and the DNG case's Leica Q2 throughout. So where the operation's geometry reads only a region of its input (`Geometry::input_region` of its whole output, the untiled plan's bounds), darktable renders that region a third time, alone, through a crop of it appended to the off sidecar. That render replaces the region in the first (`crates/golden/src/module_input.rs`), cached as a render of its own under the case's key. Four of Lens correction's Fujifilm cases, both its Sony cases, its DNG case, its Olympus case, its GH6 case and `ashift-crop` read a region; crop keeps the first, since its expected output is cut from it. It assumes that no module enabled between the case's module and the crop changes the region the crop asks for, as none of the cases' does. A region that reaches the image's far side from inside, where no crop in darktable's f32 arithmetic gives it exactly, is an error, and so is a sidecar with a custom module order.
   - colorin, which darktable keeps on, is "off" at its identity, linear Rec2020 in with no gamut clipping or blue mapping.
   - Later tone mappers are switched off in both renders, and masks removed, so the two differ only by the module.
 - **darktable's official build renders them** (decision 103), never one compiled for the local CPU. darktable builds with `-O3 -ffast-math` and, unless `BINARY_PACKAGE_BUILD` is on, `-march=native`. On a Ryzen 7 8845HS such a build's tone equalizer mask differs by up to 0.06 EV. That fails the four filtered cases at means up to 0.0197 ΔE2000, where the official AppImage's passes them at 0.0013 at most. The harness checks the version, not the build, and its cache is not keyed by the build. So a machine that switches builds deletes `target/golden` first.
@@ -174,6 +175,12 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - `--white-balance` sets White Balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
   - Every other check, the exit test included, stays on the reference release, darktable's side given the moved operations' parameters as the reference release's equivalents (decision 62).
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
+- **A third darktable-cli for Lens correction** (decision 166): its cases, the `lens-*` ones, render with darktable's official 5.8.0 package, ahead of the reference release.
+  - It is installed apart (its own unpacked AppImage and wrapper, its own app folder, its own install folder) and named by `DARKTABLE_NEXT_CLI` alone, never looked for on `PATH` or at an install location.
+  - Its version is `NEXT_VERSION` (`5.8.0`) beside `REFERENCE_VERSION`. Each lens case declares `Reference::Next`; the harness refuses any other darktable-cli for it, and refuses 5.8.0's for the release's and master's cases, and hashes the version into the case's cache key.
+  - Where 5.8.0 holds the package's default location, as on the M4 (`/Applications/darktable.app`), `DARKTABLE_CLI` names 5.6.2's, installed elsewhere.
+  - The raw stage's checks and the exit test stay on the reference release; `raw-run --reference` takes `release` or `master` only.
+  - `NEXT_VERSION`, `Reference::Next` and `DARKTABLE_NEXT_CLI` go when the whole project moves to 5.8.0, and the lens cases become the release's.
 - **Where it runs:** locally, with renders cached in `target/`, because hosted CI cannot install the pinned darktable.
   - Hosted CI runs pre-commit's checks on one Linux runner for every pull request, and the tests on software GPUs, in three layers (decision 70):
     - lavapipe on Linux on every pull request that changes code or is labelled `full-ci`, and every night;
