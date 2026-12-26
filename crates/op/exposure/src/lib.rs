@@ -26,8 +26,8 @@
 
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 
 mod darktable;
@@ -237,7 +237,7 @@ impl Operation for Exposure {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let exposure = automatic_exposure(params, image, input)
             .unwrap_or_else(|| effective_exposure(params, image));
         let black = params.float("black");

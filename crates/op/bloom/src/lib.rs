@@ -29,7 +29,7 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, Operation, Param, ParamValues, PrepareError,
     Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
@@ -125,15 +125,15 @@ impl Operation for Bloom {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         // The scratch is laid out as the whole image at the pipe's scale (decision 16).
-        prepare(
+        Ok(prepare(
             &settings(params),
             input,
             image.whole_image(input),
             image.scale,
             &WorkingProfile::linear_rec2020(),
-        )
+        )?)
     }
 
     /// `threshold`, the one whole-image pass that reads the input, writes the lights of

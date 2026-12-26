@@ -58,13 +58,14 @@ pub trait Operation: Send + Sync {
     /// Turns parameter values into the passes to dispatch on `input`, with their
     /// uniforms, tables and scratch buffers, and the image they produce, as darktable's
     /// `commit_params` does. `params` hold a value for every parameter in the schema,
-    /// checked against it ([`Schema::resolve`]).
+    /// checked against it ([`Schema::resolve`]). It refuses with [`PrepareError`], for
+    /// what the port does not cover or what this install lacks.
     fn prepare(
         &self,
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted>;
+    ) -> Result<Prepared, PrepareError>;
 
     /// The profile `params` write the pipe's output in, as colorout reports its `type`'s
     /// (decision 26): the planner asks every instance before any `prepare` and hands the
@@ -476,6 +477,29 @@ pub struct NotPorted {
     pub what: Id,
 }
 
+/// Why [`Operation::prepare`] refuses (decision 170).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PrepareError {
+    /// A setting combination the port does not cover yet.
+    #[error(transparent)]
+    NotPorted(#[from] NotPorted),
+    /// Ported, but this install lacks what it needs to run.
+    #[error(transparent)]
+    Unavailable(#[from] Unavailable),
+}
+
+/// What an operation needs and this install lacks: a file it ships missing or not the
+/// build's, or a platform that does not provide it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
+#[error("{operation}: {what} cannot run: {why}")]
+pub struct Unavailable {
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub operation: Id,
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub what: Id,
+    pub why: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -527,6 +551,29 @@ mod tests {
         assert_eq!(
             Shift.tile_region(&input, [35, 26, 4, 3], bounds),
             [32, 24, 0, 0]
+        );
+    }
+
+    #[test]
+    fn a_refusal_says_whether_the_port_or_the_install_lacks_it() {
+        let not_ported: PrepareError = NotPorted {
+            operation: "lens",
+            what: "distort mode",
+        }
+        .into();
+        assert_eq!(
+            not_ported.to_string(),
+            "lens: distort mode is not ported yet"
+        );
+        let unavailable: PrepareError = Unavailable {
+            operation: "lens",
+            what: "the Lensfun method",
+            why: "lensfun's database is unavailable".to_owned(),
+        }
+        .into();
+        assert_eq!(
+            unavailable.to_string(),
+            "lens: the Lensfun method cannot run: lensfun's database is unavailable"
         );
     }
 }

@@ -18,8 +18,8 @@ use std::time::Duration;
 
 use apertrust_library::sidecar::RDF_NAMESPACE as RDF;
 use apertrust_plugin::{
-    Domain, ImageContext, Kernel, Kind, Manifest, NotPorted, Param, ParamValues, Prepared, Schema,
-    Slot, Stage, Value,
+    Domain, ImageContext, Kernel, Kind, Manifest, Param, ParamValues, PrepareError, Prepared,
+    Schema, Slot, Stage, Value,
 };
 use apertrust_tools::{
     ChoiceStyle, Control, ControlKind, ControlValue, Owned, ProcessingDefinition, Reset, Row,
@@ -123,7 +123,7 @@ impl Operation for Fake {
         _: &ParamValues,
         _: &apertrust_plugin::ImageContext,
         input: &apertrust_plugin::ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
     }
 }
@@ -168,7 +168,7 @@ impl Operation for Optional {
         params: &ParamValues,
         image: &apertrust_plugin::ImageContext,
         input: &apertrust_plugin::ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         Fake.prepare(params, image, input)
     }
 }

@@ -29,8 +29,8 @@
 //! would without it.
 
 use apertrust_plugin::{
-    Domain, Extent, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
-    Operation, Param, ParamValues, Pass, Prepared, Provenance, Schema, Slot, Stage,
+    Domain, Extent, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param,
+    ParamValues, Pass, PrepareError, Prepared, Provenance, Schema, Slot, Stage,
 };
 
 /// Generated from `slang/flip.slang`. It has no continuous parameter to differentiate.
@@ -248,7 +248,7 @@ impl Operation for Flip {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let orientation = orientation(params, image);
         if orientation == 0 {
             return Ok(Prepared {

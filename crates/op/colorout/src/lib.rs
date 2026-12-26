@@ -29,7 +29,7 @@ use apertrust_color::{
 };
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation,
-    OutputProfile, Param, ParamValues, Prepared, Provenance, Schema, Slot, Stage,
+    OutputProfile, Param, ParamValues, PrepareError, Prepared, Provenance, Schema, Slot, Stage,
 };
 
 /// Generated from `slang/colorout.slang`.
@@ -128,12 +128,13 @@ impl Operation for Colorout {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         if input.format != Format::Rgba {
             return Err(NotPorted {
                 operation: "colorout",
                 what: "images other than RGB",
-            });
+            }
+            .into());
         }
         let (to_xyz, curve) = profile(PROFILES[params.choice("type") as usize])?;
         let working = profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES);

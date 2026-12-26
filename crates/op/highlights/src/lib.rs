@@ -25,8 +25,8 @@
 
 use apertrust_plugin::{
     Binding, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation,
-    Param, ParamValues, Pass, PassKind, Pattern, Prepared, Provenance, Resource, Schema, Scratch,
-    Slot, Stage, Strips, Value,
+    Param, ParamValues, Pass, PassKind, Pattern, PrepareError, Prepared, Provenance, Resource,
+    Schema, Scratch, Slot, Stage, Strips, Value,
 };
 
 /// Generated from `slang/highlights.slang`.
@@ -137,16 +137,16 @@ impl Operation for Highlights {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let not_ported = |what| NotPorted {
             operation: "highlights",
             what,
         };
         if params.choice("mode") != OPPOSED {
-            return Err(not_ported("methods other than inpaint opposed"));
+            return Err(not_ported("methods other than inpaint opposed").into());
         }
         if input.format != Format::Mosaic {
-            return Err(not_ported("images other than a prepared mosaic"));
+            return Err(not_ported("images other than a prepared mosaic").into());
         }
         let camera = image.camera.as_ref();
         let cfa = camera
@@ -154,21 +154,19 @@ impl Operation for Highlights {
             .ok_or(not_ported("monochrome raws"))?;
         let repeats = |size: u32| size > 0 && 6 % size == 0;
         if !repeats(cfa.width) || !repeats(cfa.height) {
-            return Err(not_ported(
-                "colour patterns other than Bayer's and X-Trans's",
-            ));
+            return Err(not_ported("colour patterns other than Bayer's and X-Trans's").into());
         }
         let colors: Vec<u32> = (0..36)
             .map(|position| color(cfa, input, position % 6, position / 6))
             .collect();
         if colors.iter().any(|&c| c > 2) {
-            return Err(not_ported("colour filters other than red, green and blue"));
+            return Err(not_ported("colour filters other than red, green and blue").into());
         }
         let (width, height) = (input.width, input.height);
         // darktable's masks: a third of the mosaic, at least one superpixel.
         let (mask_width, mask_height) = (width / 3, height / 3);
         if mask_width == 0 || mask_height == 0 {
-            return Err(not_ported("mosaics under 3×3 photosites"));
+            return Err(not_ported("mosaics under 3×3 photosites").into());
         }
         let mask_stride = mask_width.next_multiple_of(8);
         let mask_size = mask_stride * mask_height.next_multiple_of(8);

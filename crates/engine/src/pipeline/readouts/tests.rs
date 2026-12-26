@@ -31,9 +31,9 @@ mod rgblevels_histograms;
 mod sigmoid_input_histogram;
 
 use apertrust_plugin::{
-    Binding, Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Pass, Prepared, ReadoutDecl, ReadoutPass, ReadoutPlace, Resource, Schema, Slot,
-    Stage, Value,
+    Binding, Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param,
+    ParamValues, Pass, PrepareError, Prepared, ReadoutDecl, ReadoutPass, ReadoutPlace, Resource,
+    Schema, Slot, Stage, Value,
 };
 
 use super::Asked;
@@ -218,7 +218,7 @@ impl Operation for Placed {
         params: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let gain = params.float("gain").to_le_bytes().to_vec();
         let mut prepared = Prepared::per_pixel(input, gain, Vec::new());
         let places = [(19, Resource::ReadoutPlaces)];
@@ -301,7 +301,7 @@ impl Operation for After {
         params: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let gain = params.float("gain").to_le_bytes().to_vec();
         Ok(Prepared::per_pixel(input, gain, Vec::new()))
     }

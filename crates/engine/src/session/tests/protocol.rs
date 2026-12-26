@@ -1744,6 +1744,11 @@ fn every_event() -> Vec<Event> {
                 operation: "demosaic",
                 what: "X-Trans",
             })),
+            SessionError::Plan(PlanError::Unavailable(apertrust_plugin::Unavailable {
+                operation: "lens",
+                what: "the Lensfun method",
+                why: "lensfun's database is unavailable: no resources folder".to_owned(),
+            })),
             SessionError::Plan(PlanError::Param {
                 operation: "exposure",
                 source: ParamError::WrongKind {
@@ -2938,6 +2943,24 @@ fn the_json_is_tagged_by_type() {
     assert_eq!(
         json(&Command::GoTo { step: Some(STEP) }),
         r#"{"type":"GoTo","data":{"step":"fedcba9876543210"}}"#
+    );
+    // A refusal names its kind, a client telling what is not ported from what this
+    // install lacks (decision 170).
+    let plan = |error: PlanError| serde_json::to_string(&error).unwrap();
+    assert_eq!(
+        plan(PlanError::NotPorted(NotPorted {
+            operation: "demosaic",
+            what: "X-Trans",
+        })),
+        r#"{"type":"NotPorted","data":{"operation":"demosaic","what":"X-Trans"}}"#
+    );
+    assert_eq!(
+        plan(PlanError::Unavailable(apertrust_plugin::Unavailable {
+            operation: "lens",
+            what: "the Lensfun method",
+            why: "no resources folder".to_owned(),
+        })),
+        r#"{"type":"Unavailable","data":{"operation":"lens","what":"the Lensfun method","why":"no resources folder"}}"#
     );
     // No timestamps is null.
     let scopes = every_event()

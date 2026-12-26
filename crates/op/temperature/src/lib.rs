@@ -36,8 +36,8 @@ use apertrust_color::white_balance::COEFFICIENT_MAX;
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest,
-    NotPorted, Operation, Param, ParamValues, Prepared, Provenance, ReadoutDecl, ReadoutValue,
-    Schema, Slot, Stage, Strips, Value,
+    NotPorted, Operation, Param, ParamValues, PrepareError, Prepared, Provenance, ReadoutDecl,
+    ReadoutValue, Schema, Slot, Stage, Strips, Value,
 };
 
 pub mod chroma_grid;
@@ -240,20 +240,20 @@ impl Operation for Temperature {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let not_ported = |what| NotPorted {
             operation: "temperature",
             what,
         };
         if input.format != Format::Mosaic {
-            return Err(not_ported("images other than a prepared mosaic"));
+            return Err(not_ported("images other than a prepared mosaic").into());
         }
         let (camera, cfa) = (image.camera.as_ref())
             .and_then(|camera| Some((camera, camera.cfa.as_ref()?)))
             .ok_or(not_ported("monochrome raws"))?;
         let size = (cfa.width * cfa.height) as usize;
         if size == 0 || size > MAX_PATTERN || cfa.values.len() != size {
-            return Err(not_ported("colour patterns larger than X-Trans's"));
+            return Err(not_ported("colour patterns larger than X-Trans's").into());
         }
         let (_, coefficients) = applied(params, camera);
         // `TemperatureParams` in the kernel: the pattern's size, the mosaic's corner on

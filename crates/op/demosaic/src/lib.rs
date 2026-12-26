@@ -30,8 +30,8 @@
 
 use apertrust_plugin::{
     Binding, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation,
-    Param, ParamValues, Pass, PassKind, Pattern, Prepared, Provenance, Resource, Schema, Scratch,
-    Slot, Stage, Value,
+    Param, ParamValues, Pass, PassKind, Pattern, PrepareError, Prepared, Provenance, Resource,
+    Schema, Scratch, Slot, Stage, Value,
 };
 
 /// Generated from `slang/demosaic.slang`.
@@ -240,13 +240,13 @@ impl Operation for Demosaic {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let not_ported = |what| NotPorted {
             operation: "demosaic",
             what,
         };
         if input.format != Format::Mosaic {
-            return Err(not_ported("images other than a prepared mosaic"));
+            return Err(not_ported("images other than a prepared mosaic").into());
         }
         let camera = image
             .camera
@@ -255,16 +255,16 @@ impl Operation for Demosaic {
         let sensor = sensor(image).ok_or(not_ported("sensors other than Bayer and X-Trans"))?;
         let cfa = camera.cfa.as_ref().ok_or(not_ported("monochrome raws"))?;
         if cfa.values.iter().any(|&c| c > 2) {
-            return Err(not_ported("colour filters other than red, green and blue"));
+            return Err(not_ported("colour filters other than red, green and blue").into());
         }
         if params.choice("green_eq") != 0 {
-            return Err(not_ported("green equilibration"));
+            return Err(not_ported("green equilibration").into());
         }
         if params.choice("color_smoothing") != 0 {
-            return Err(not_ported("colour smoothing"));
+            return Err(not_ported("colour smoothing").into());
         }
         if params.flag("cs_enabled") {
-            return Err(not_ported("capture sharpening"));
+            return Err(not_ported("capture sharpening").into());
         }
         // darktable `commit_params`: a method for the other kind of sensor falls back to
         // that sensor's default.
@@ -277,7 +277,7 @@ impl Operation for Demosaic {
         };
         // darktable switches to VNG below 16 photosites in either direction.
         if input.width < 16 || input.height < 16 {
-            return Err(not_ported("mosaics smaller than 16 photosites"));
+            return Err(not_ported("mosaics smaller than 16 photosites").into());
         }
         // The part of the declared image the pipe produces, on the readout: all of it,
         // or a tile (decision 13).
@@ -287,9 +287,9 @@ impl Operation for Demosaic {
         match chosen {
             "rcd" => Ok(rcd(cfa, input, &crop)),
             "markesteijn" => Ok(markesteijn(cfa, input, &crop)),
-            _ => Err(not_ported(
-                "demosaicing methods other than RCD and Markesteijn 1-pass",
-            )),
+            _ => {
+                Err(not_ported("demosaicing methods other than RCD and Markesteijn 1-pass").into())
+            }
         }
     }
 }

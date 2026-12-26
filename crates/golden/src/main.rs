@@ -1652,7 +1652,7 @@ impl apertrust_plugin::Operation for GrainAt {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, apertrust_plugin::NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, apertrust_plugin::PrepareError> {
         let settings = grain::Settings {
             offset: self.offset,
             ..grain::settings(params)

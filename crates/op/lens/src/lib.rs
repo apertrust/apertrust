@@ -54,8 +54,8 @@ pub use apertrust_color::dual::{Dual, SLOTS};
 use apertrust_color::interpolation::Interpolator;
 use apertrust_plugin::{
     Binding, Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
-    Operation, Param, ParamValues, Pass, PassKind, Prepared, Provenance, Resource, Schema, Scratch,
-    Slot, Stage, Value, WarpInterpolator,
+    Operation, Param, ParamValues, Pass, PassKind, PrepareError, Prepared, Provenance, Resource,
+    Schema, Scratch, Slot, Stage, Value, WarpInterpolator,
 };
 pub use geometry::{LensGeometry, LensfunGeometry};
 pub use setup::{
@@ -96,8 +96,8 @@ impl Operation for Lens {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
-        prepare(params, image, input)
+    ) -> Result<Prepared, PrepareError> {
+        Ok(prepare(params, image, input)?)
     }
 
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {

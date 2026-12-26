@@ -38,7 +38,8 @@ use apertrust_color::interpolation::Interpolator;
 use apertrust_color::perspective::{Correction, Params, photo_lens};
 use apertrust_plugin::{
     Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Pass, Prepared, Provenance, Schema, Slot, Stage, Value, WarpInterpolator,
+    ParamValues, Pass, PrepareError, Prepared, Provenance, Schema, Slot, Stage, Value,
+    WarpInterpolator,
 };
 pub use geometry::AshiftGeometry;
 pub use setup::{Uniforms, tangents};
@@ -76,8 +77,8 @@ impl Operation for Ashift {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
-        prepare(params, image, input)
+    ) -> Result<Prepared, PrepareError> {
+        Ok(prepare(params, image, input)?)
     }
 
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {

@@ -28,8 +28,8 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline};
 use apertrust_operations::tones::{self, Shifts, reference, response};
 use apertrust_plugin::{
-    Binding, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, ParamValues,
-    PassKind, Prepared, Resource, Schema,
+    Binding, ImageContext, ImageDesc, Kernel, Manifest, Operation, ParamValues, PassKind,
+    PrepareError, Prepared, Resource, Schema,
 };
 
 /// The relative error each channel must stay within (`docs/tools/tones.md`, Invariants).
@@ -269,7 +269,7 @@ impl Operation for Probe {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let mut prepared = tones::Tones.prepare(params, image, input)?;
         let main = prepared.passes.last_mut().expect("main");
         assert_eq!((main.entry_point, main.kind), ("main", PassKind::PerPixel));
@@ -398,7 +398,7 @@ impl Operation for GridProbe {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let mut prepared = tones::Tones.prepare(params, image, input)?;
         let main = prepared.passes.last_mut().expect("main");
         assert_eq!((main.entry_point, main.kind), ("main", PassKind::PerPixel));

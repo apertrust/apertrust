@@ -28,8 +28,9 @@ mod setup;
 pub use apertrust_color::RgbNorm;
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage,
+    Value,
 };
 pub use setup::*;
 
@@ -181,7 +182,7 @@ impl Operation for RgbLevels {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
         Ok(apertrust_plugin::Prepared {

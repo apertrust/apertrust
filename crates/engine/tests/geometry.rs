@@ -46,9 +46,9 @@ use apertrust_operations::soften::Soften;
 use apertrust_operations::toneequal::{self, ToneEqual};
 use apertrust_operations::vignette::Vignette;
 use apertrust_plugin::{
-    Domain, Extent, Format, Geometry, ImageContext, ImageDesc, Kernel, Manifest, NotPorted,
-    Operation, OutputProfile, ParamValues, Pass, PassKind, PipeKind, Prepared, Schema, Slot, Stage,
-    Strips, Value,
+    Domain, Extent, Format, Geometry, ImageContext, ImageDesc, Kernel, Manifest, Operation,
+    OutputProfile, ParamValues, Pass, PassKind, PipeKind, PrepareError, Prepared, Schema, Slot,
+    Stage, Strips, Value,
 };
 use common::fingerprint::{fnv, keys_before_geometry, structure};
 use common::raw::Raw;
@@ -151,7 +151,7 @@ impl Operation for Window {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         Ok(Prepared {
             output: *input,
             passes: Vec::new(),
@@ -239,7 +239,7 @@ impl Operation for Turn {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let params = [input.width, input.height, 0, 0]
             .iter()
             .flat_map(|word| word.to_le_bytes())
@@ -463,7 +463,7 @@ impl Operation for StripedTurn {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let mut prepared = Turn.prepare(params, image, input)?;
         for pass in &mut prepared.passes {
             pass.strips = Some(Strips::PER_PIXEL);
@@ -539,7 +539,7 @@ impl Operation for Uncovered {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         ToneEqual.prepare(params, image, input)
     }
 }
@@ -1840,7 +1840,7 @@ impl Operation for ByPipeKind {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let scaled_extent = match image.pipe {
             PipeKind::Export => input.extent,
             PipeKind::Viewport => [input.width, input.height],
@@ -2432,7 +2432,7 @@ impl Operation for Rotation {
         _: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let [x, y, width, height] = image
             .output_region
             .expect("a geometry is told its output region");
@@ -2715,7 +2715,7 @@ impl Operation for Told<'_> {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let own = input.bounds == input.region();
         self.seen.lock().unwrap().push((image.output_region, own));
         self.inner.prepare(params, image, input)
@@ -3501,7 +3501,7 @@ impl Operation for CropKernel {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let mut prepared = Crop.prepare(params, image, input)?;
         let [x, y, ..] = image.output_region.expect("a geometry's output region");
         let corner = [input.origin[0] - x, input.origin[1] - y];

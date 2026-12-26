@@ -37,8 +37,8 @@ use apertrust_operations::exposure::Exposure;
 use apertrust_operations::rawprepare::Rawprepare;
 use apertrust_operations::temperature::Temperature;
 use apertrust_plugin::{
-    Binding, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Manifest, NotPorted,
-    Operation, OutputProfile, ParamValues, Pass, PassKind, Pattern, Prepared, Resource, Schema,
+    Binding, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Manifest, Operation,
+    OutputProfile, ParamValues, Pass, PassKind, Pattern, PrepareError, Prepared, Resource, Schema,
     Scratch, Slot, Stage, Value,
 };
 
@@ -230,7 +230,7 @@ impl Operation for Unpack {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         assert_eq!(input.format, Format::Mosaic16);
         let params = [CROP[0], CROP[1], input.width, 0]
             .iter()
@@ -263,7 +263,7 @@ impl Operation for Spread {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let pass = |entry_point, bindings| Pass {
             entry_point,
             kind: PassKind::PerPixel,
@@ -618,7 +618,7 @@ impl Operation for Witness {
         _: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         self.prepared.lock().unwrap().push(image.output_profile);
         Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
     }
