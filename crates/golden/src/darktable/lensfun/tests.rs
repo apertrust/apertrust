@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::darktable::DarktableCli;
 
 /// A temporary folder of its own for a test, removed first.
 fn folder(name: &str) -> PathBuf {
@@ -128,4 +129,62 @@ fn the_sandbox_profile_names_each_lensfun_folder() {
             "{folder}"
         );
     }
+}
+
+/// The next release's package holds the database Apertrust's build reads, and the
+/// sandbox is what keeps Homebrew's lensfun 0.3.4 database out: a lens Homebrew's copy
+/// of February 2022 holds and darktable 5.8.0's does not, the Carl Zeiss Distagon T*
+/// 2,8/21 ZE, corrects the 40D's chart without the sandbox, and with it is not found,
+/// so lens copies its input, as with lens off. Needs `DARKTABLE_NEXT_CLI`,
+/// `APERTRUST_TEST_IMAGES` and Homebrew's lensfun with its database, on macOS.
+#[test]
+#[ignore = "needs DARKTABLE_NEXT_CLI, APERTRUST_TEST_IMAGES and Homebrew's lensfun on macOS"]
+fn the_sandbox_keeps_homebrew_s_lensfun_database_out() {
+    let pinned = DarktableCli::locate_next()
+        .unwrap()
+        .pinning_lensfun()
+        .unwrap();
+    assert!(pinned.lensfun_sandbox, "no {SANDBOX_EXEC}");
+    let homebrew = Path::new(LENSFUN_FOLDERS[0]);
+    assert!(homebrew.is_dir(), "no {}", homebrew.display());
+    let unsandboxed = DarktableCli {
+        lensfun_sandbox: false,
+        ..pinned.clone()
+    };
+    let case = crate::cases::find("lensfun-tca-override").unwrap();
+    let mut xmp = case.xmp.to_owned();
+    for operation in case.disable {
+        xmp = crate::xmp::disable_operation(&xmp, operation).unwrap();
+    }
+    let mut bytes = crate::xmp::module_params(&xmp, "lens").unwrap().bytes;
+    let lens = b"Carl Zeiss Distagon T* 2,8/21 ZE";
+    // Version 10's lens name, after nine words and the camera's 128 bytes.
+    let at = 9 * 4 + 128;
+    bytes[at..at + 128].fill(0);
+    bytes[at..at + lens.len()].copy_from_slice(lens);
+    let on = crate::xmp::set_params(&xmp, "lens", &bytes).unwrap();
+    let off = crate::xmp::disable_operation(&on, "lens").unwrap();
+    let images = crate::render::images_dir().unwrap();
+    let image = crate::render::image_file(&images, case.image).unwrap();
+    let work = folder("lensfun-sandbox");
+    let render = |cli: &DarktableCli, xmp: &str, name: &str| {
+        let sidecar = work.join(format!("{name}.xmp"));
+        std::fs::write(&sidecar, xmp).unwrap();
+        let output = work.join(format!("{name}.pfm"));
+        let config = work.join(format!("config-{name}"));
+        cli.render(&image, &sidecar, &output, &config, "LIN_REC2020", &[], None)
+            .unwrap();
+        crate::pfm::Image::read(&output).unwrap()
+    };
+    let copied = render(&pinned, &off, "off");
+    let found = render(&pinned, &on, "pinned");
+    let homebrew = render(&unsandboxed, &on, "unsandboxed");
+    assert!(
+        found.pixels == copied.pixels,
+        "the pinned render found the lens"
+    );
+    assert!(
+        homebrew.pixels != copied.pixels,
+        "Homebrew's database was not read"
+    );
 }
