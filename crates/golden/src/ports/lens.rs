@@ -21,13 +21,14 @@
 //! Parameter versions), and the image context of the gradient check's synthetic sweep.
 
 use anyhow::{Result, bail, ensure};
+use apertrust_operations::lens::lensfun::defaults::NAME_BYTES;
 use apertrust_operations::lens::{
     DISTORTION, EMBEDDED_METADATA, LENSFUN, MODES, MODIFY_FLAG_BITS, SCHEMA, TARGET_GEOMS, TCA,
     VIGNETTING, modify_flags_of,
 };
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value,
+    PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value, text,
 };
 
 use super::words;
@@ -153,14 +154,23 @@ fn size(version: u32) -> Option<usize> {
     })
 }
 
-/// A name of `bytes`, to its first NUL, as darktable's `dt_strlcpy_fixed_to_fixed` copies
-/// it and `commit_params` terminates it.
-fn name(bytes: &[u8]) -> String {
+/// The name `field` of `bytes`, to its first NUL, as darktable's `dt_strlcpy_fixed_to_fixed`
+/// copies it and `commit_params` terminates it, as UTF-8 cut to the schema's 127 bytes
+/// (decision 169). Bytes that are not UTF-8, or a control character, which a text
+/// parameter cannot hold, refuse the entry, naming the field.
+fn name(field: &str, bytes: &[u8]) -> Result<String> {
     let end = bytes
         .iter()
         .position(|&byte| byte == 0)
         .unwrap_or(bytes.len());
-    String::from_utf8_lossy(&bytes[..end.min(127)]).into_owned()
+    let Ok(name) = std::str::from_utf8(&bytes[..end]) else {
+        bail!("lens {field} {:?} is not UTF-8", &bytes[..end]);
+    };
+    ensure!(
+        !name.contains(char::is_control),
+        "lens {field} {name:?} holds a control character"
+    );
+    Ok(text::cut(name, NAME_BYTES).to_owned())
 }
 
 /// The params of the case's active `lens` entry, at any version `legacy_params` migrates,
@@ -212,8 +222,8 @@ fn decode(xmp: &str) -> Result<Params> {
         } else {
             int(base + 7)
         },
-        camera: name(&bytes[names..names + name_bytes]),
-        lens: name(&bytes[names + name_bytes..names + 2 * name_bytes]),
+        camera: name("camera", &bytes[names..names + name_bytes])?,
+        lens: name("lens", &bytes[names + name_bytes..names + 2 * name_bytes])?,
         tca_override: int(tca) != 0,
         tca_r,
         tca_b,
@@ -275,11 +285,9 @@ fn decode(xmp: &str) -> Result<Params> {
     Ok(decoded)
 }
 
-/// The schema's values for the case's lens entry. A set entry holds its values, but
-/// version 1 of the embedded algorithm, which is not ported (`docs/ports/lens.md`,
-/// Deliberate differences, 1), and the Lensfun method's, whose camera and lens are text,
-/// which the schema cannot hold yet (`docs/ports/lens-lensfun.md`, Parameters). One not
-/// set renders darktable's defaults for the photo with the method kept, `commit_params`'
+/// The schema's values for the case's lens entry. A set entry holds its values, its
+/// camera's and lens's names among them, but version 1 of the embedded algorithm, which is
+/// not ported (`docs/ports/lens.md`, Deliberate differences, 1). One not set renders darktable's defaults for the photo with the method kept, `commit_params`'
 /// `_get_method`: so it holds only a method other than embedded metadata, and the plan
 /// resolves the rest over `Operation::defaults`, darktable's `reload_defaults`, which gives
 /// embedded metadata where the photo carries corrections and Lensfun where it does not, as
@@ -302,14 +310,6 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     }
     if method == EMBEDDED_METADATA && params.md_version == MD_VERSION_1 {
         bail!("version 1 of lens correction's embedded algorithm is not ported");
-    }
-    if method == LENSFUN {
-        bail!(
-            "a set Lensfun entry's camera {:?} and lens {:?} are text, which lens's schema \
-             cannot hold yet",
-            params.lensfun.camera,
-            params.lensfun.lens
-        );
     }
     let flags = u32::try_from(params.modify_flags)
         .ok()
@@ -352,6 +352,8 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     ] {
         values.set(name, Value::Float(value));
     }
+    values.set("camera", Value::Text(lensfun.camera.clone()));
+    values.set("lens", Value::Text(lensfun.lens.clone()));
     values.set("tca_override", Value::Bool(lensfun.tca_override));
     for (name, value) in SLOTS.into_iter().zip(params.fine_tunes) {
         values.set(name, Value::Float(value));

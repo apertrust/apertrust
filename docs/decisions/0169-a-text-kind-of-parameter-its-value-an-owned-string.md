@@ -40,6 +40,8 @@ A value set from the CLI, a script, MCP or the session protocol that is too long
 
 **An older build** (decision 43): adding a text parameter or a text control is an addition, so neither the schema's version nor the tool's rises. A build without the kind, or without the parameter or control, reads an edit holding it as any parameter or control it lacks: left out with a warning, and the edit opened for viewing only, so a save never loses the name.
 
+**Built:** the kind in `apertrust-plugin`, with its check and cut in `apertrust_plugin::text`; lens correction's `camera` and `lens`, filled by `defaults(image)` and searched by the automatic scale; Lens Correction fixing both; and `ports/lens.rs`'s reading of darktable's names. **Planned:** the tools' text control, with the Lensfun rows.
+
 **Out of scope:** text over several lines, a general text field row, lists of texts, text in third-party plugins' declarative schemas (which comes with them), and a shared or interned string type.
 
 ## Options considered

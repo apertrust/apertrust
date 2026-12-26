@@ -305,6 +305,22 @@ fn darktable_s_lensfun_tests_render_the_photo_s_defaults() {
     }
 }
 
+/// Test 0151's entry, version 9, set: it holds its camera and its lens as text, read to
+/// their NULs, beside the rest, and the schema takes them.
+#[test]
+fn test_0151_s_entry_set_holds_its_names() {
+    let mut bytes = module_params(&sidecar(9, TEST_0151), "lens").unwrap().bytes;
+    // `has_been_set`, the last word of version 9.
+    let last = bytes.len() - 4;
+    bytes[last..].copy_from_slice(&1i32.to_le_bytes());
+    let values = lens_values(&with_params(9, &bytes)).unwrap();
+    assert_eq!(values.choice("method"), LENSFUN);
+    assert_eq!(values.text("camera"), "Canon EOS 40D");
+    assert_eq!(values.text("lens"), "Canon EF 100mm f/2.8 Macro USM");
+    assert_eq!(values.float("scale"), 1.003_467_8);
+    assert!(SCHEMA.resolve(&values).is_ok());
+}
+
 /// One field of a darktable params struct, as its typedef declares it.
 #[derive(Clone)]
 enum Field {
@@ -450,14 +466,15 @@ fn every_version_migrates_as_legacy_params_migrates_it() {
     }
 }
 
-/// A set entry holds its Lensfun values beside the rest; a set Lensfun entry is refused,
-/// since its camera and lens are text the schema cannot hold yet, and so are values
-/// darktable's enums do not have.
+/// A set entry holds its Lensfun values and names beside the rest, a set Lensfun entry's
+/// too; values darktable's enums do not have are refused.
 #[test]
-fn a_set_entry_holds_its_lensfun_values_and_a_set_lensfun_entry_is_refused() {
+fn a_set_entry_holds_its_lensfun_values_and_names() {
     let bytes = blob(&fields(10, 7, 1));
     let values = lens_values(&with_params(10, &bytes)).unwrap();
     assert_eq!(values.choice("method"), ONLY_VIGNETTE);
+    assert_eq!(values.text("camera"), "Canon EOS 40D");
+    assert_eq!(values.text("lens"), "Canon EF 8-15mm f/4L Fisheye USM");
     assert_eq!(values.choice("inverse"), 1);
     assert_eq!(values.choice("target_geom"), 7);
     assert!(values.flag("tca_override"));
@@ -474,16 +491,13 @@ fn a_set_entry_holds_its_lensfun_values_and_a_set_lensfun_entry_is_refused() {
         assert_eq!(values.float(name), value, "{name}");
     }
     assert!(SCHEMA.resolve(&values).is_ok());
-    // The Lensfun method, set: its names have nowhere to go.
+    // The Lensfun method, set, with its names.
     let mut lensfun = bytes.clone();
     lensfun[..4].copy_from_slice(&(LENSFUN as i32).to_le_bytes());
-    let refused = lens_values(&with_params(10, &lensfun))
-        .unwrap_err()
-        .to_string();
-    assert!(
-        refused.contains("Canon EF 8-15mm f/4L Fisheye USM"),
-        "{refused}"
-    );
+    let values = lens_values(&with_params(10, &lensfun)).unwrap();
+    assert_eq!(values.choice("method"), LENSFUN);
+    assert_eq!(values.text("lens"), "Canon EF 8-15mm f/4L Fisheye USM");
+    assert!(SCHEMA.resolve(&values).is_ok());
     // A mode or a target geometry darktable's enums do not have.
     for (word, value) in [(2, 2), (8, 9), (8, -1)] {
         let mut wrong = bytes.clone();
@@ -493,4 +507,45 @@ fn a_set_entry_holds_its_lensfun_values_and_a_set_lensfun_entry_is_refused() {
             "{word} {value}"
         );
     }
+}
+
+/// darktable's names as text: read to the first NUL, a field with none cut to 127 bytes on
+/// a character's boundary; bytes that are not UTF-8 or a control character refuse the
+/// entry, naming the field.
+#[test]
+fn darktable_s_names_are_read_as_text_or_refuse_the_entry() {
+    // The camera's field starts after the method and eight words of version 10.
+    let camera = 9 * 4;
+    let lens = camera + 128;
+    let with_camera = |name: &[u8]| {
+        let mut bytes = blob(&fields(10, 7, 1));
+        bytes[camera..lens].fill(0);
+        bytes[camera..camera + name.len()].copy_from_slice(name);
+        lens_values(&with_params(10, &bytes))
+    };
+    // Bytes after the first NUL are not the name's.
+    let values = with_camera(b"Canon EOS 40D\0junk \xff").unwrap();
+    assert_eq!(values.text("camera"), "Canon EOS 40D");
+    // An empty name, darktable's none.
+    assert_eq!(with_camera(b"").unwrap().text("camera"), "");
+    // 128 bytes and no NUL: cut to 127, before the two-byte character the 127th starts.
+    let full = [&[b'a'; 126][..], "é".as_bytes()].concat();
+    assert_eq!(full.len(), 128);
+    assert_eq!(with_camera(&full).unwrap().text("camera"), "a".repeat(126));
+    for (name, refused) in [
+        (&b"Canon \xff"[..], "not UTF-8"),
+        (b"Canon\tEOS", "control character"),
+        (b"Canon\nEOS", "control character"),
+    ] {
+        let error = with_camera(name).unwrap_err().to_string();
+        assert!(error.contains("lens camera"), "{error}");
+        assert!(error.contains(refused), "{error}");
+    }
+    // The lens's field the same.
+    let mut bytes = blob(&fields(10, 7, 1));
+    bytes[lens] = 0xff;
+    let error = lens_values(&with_params(10, &bytes))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("lens lens"), "{error}");
 }

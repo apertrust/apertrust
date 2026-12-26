@@ -109,7 +109,7 @@ The embedded-metadata method reads `method`, `modify_flags`, `cor_dist_ft`, `cor
 - the four fine-tunes, `scale_md` and the manual vignette's three, with darktable's introspection ranges and defaults;
 - `md_version`, `scale_md_v1` and `has_been_set` left out (fixed).
 
-The schema holds Lensfun's numeric fields under darktable's names. They are additions, so the version stays 1 (decision 43), and an edit saved before them takes them from the photo's defaults; the camera's and the lens's names wait for decision 169's text kind of parameter ([lens-lensfun.md](lens-lensfun.md#parameters)).
+The schema holds Lensfun's fields under darktable's names, the camera's and the lens's names as text (decision 169, [lens-lensfun.md](lens-lensfun.md#parameters)). They are additions, so the version stays 1 (decision 43), and an edit saved before them takes them from the photo's defaults.
 
 **Defaults from the image** (`Operation::defaults(image)`, as `reload_defaults`): `method` is `embedded_metadata` when the image context carries corrections and `lensfun` otherwise; `modify_flags` is `distortion_vignetting` on a monochrome image and `all` otherwise.
 
@@ -137,7 +137,7 @@ A return of −1 makes `dt_iop_legacy_params` report "auto init", which `dev_rea
 - Both migrate to `md_version` 1 with `has_been_set` false. So `commit_params` ignores them and renders `reload_defaults`' values with the method kept: version 2, every correction, every fine-tune 1, `scale_md` 1, manual vignette off.
 - Edited sidecars are version 10 with `has_been_set` true.
 
-`ports/lens.rs` decodes versions 2 to 10 and applies the migration exactly ([lens-lensfun.md](lens-lensfun.md#parameter-versions)). A set edit holds its values, and a set edit of version 1 of the embedded algorithm, or of the Lensfun method, whose camera and lens are names, is refused as not ported. An edit not set holds only its method, and only when the method is not embedded metadata. The plan resolves the rest over `Operation::defaults` for the photo, `reload_defaults`: that is `commit_params`' defaults with `_get_method`'s fallback, since the photo's default method is embedded metadata exactly where it carries corrections and Lensfun where it does not. So the kernel gets what darktable renders.
+`ports/lens.rs` decodes versions 2 to 10 and applies the migration exactly ([lens-lensfun.md](lens-lensfun.md#parameter-versions)). A set edit holds its values, its camera's and lens's names among them, and a set edit of version 1 of the embedded algorithm is refused as not ported, as is one whose names are not UTF-8 or hold a control character. An edit not set holds only its method, and only when the method is not embedded metadata. The plan resolves the rest over `Operation::defaults` for the photo, `reload_defaults`: that is `commit_params`' defaults with `_get_method`'s fallback, since the photo's default method is embedded metadata exactly where it carries corrections and Lensfun where it does not. So the kernel gets what darktable renders.
 
 ## The metadata
 

@@ -204,7 +204,8 @@ fn it_is_switched_background_only_and_not_safe_to_copy() {
 }
 
 /// It owns every parameter of `lens` and fixes the Lensfun method's, which no control sets
-/// until its rows are built, at the operation's values for the photo; each fine-tune is its parameter's
+/// until its rows are built, at the operation's values for the photo, the camera's and the
+/// lens's names the photo's; each fine-tune is its parameter's
 /// range and default, each manual vignette percentage its parameter's times 100, each
 /// choice the operation's, option for option, and its defaults bind the operation's for
 /// each photo (N1).
@@ -232,6 +233,8 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
             "aperture",
             "distance",
             "target_geom",
+            "camera",
+            "lens",
             "tca_override",
             "tca_r",
             "tca_b",
