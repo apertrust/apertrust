@@ -18,7 +18,7 @@ use super::*;
 use crate::testing::definition::{CONTRAST, PAGE, PAGE_CONTROLS, group, page_ending};
 use crate::testing::image;
 use crate::{ChoiceStyle, Control, ControlKind, ControlValue, ToolDefinition};
-use apertrust_plugin::Camera;
+use apertrust_plugin::{Camera, LensCorrection, SonyCorrection};
 
 /// `definition` with `main` its main controls.
 fn with_main(
@@ -189,6 +189,27 @@ static CASES: &[Case] = &[
         image,
         tabs: &[],
         shows: &["light_presets", "temperature", "tint", "warning"],
+        more: 1,
+    },
+    // Correction method and Corrections show first (decision 152). While Lensfun database
+    // is not ported Correction method still offers Embedded metadata and Only manual
+    // vignette (rule 6). The embedded method's Fine-tuning group and the Manual vignette
+    // correction group are one entry each of More's; Only manual vignette hides Corrections
+    // and Fine-tuning, leaving its group alone.
+    Case {
+        tool: "lens_correction",
+        set: &[],
+        image: corrected,
+        tabs: &[],
+        shows: &["method", "corrections"],
+        more: 2,
+    },
+    Case {
+        tool: "lens_correction",
+        set: &[("method", "only_manual_vignette")],
+        image: corrected,
+        tabs: &[],
+        shows: &["method"],
         more: 1,
     },
     whole("rotate_and_perspective", &[]),
@@ -455,6 +476,20 @@ fn biased() -> ImageContext {
         camera: Some(Camera {
             exposure_bias: -0.7,
             highlight_preservation: 1.0,
+            ..camera
+        }),
+        ..image
+    }
+}
+
+/// [`image`] on a raw that carries Sony's lens corrections, so Lens Correction lists
+/// Embedded metadata beside Lensfun database and shows its method.
+fn corrected() -> ImageContext {
+    let image = image();
+    let camera = image.camera.clone().unwrap();
+    ImageContext {
+        camera: Some(Camera {
+            lens_correction: Some(LensCorrection::Sony(SonyCorrection::default())),
             ..camera
         }),
         ..image

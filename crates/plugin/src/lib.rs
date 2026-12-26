@@ -73,10 +73,10 @@ mod raw_histogram;
 mod readout;
 
 pub use image::{
-    AppliedWhiteBalance, Camera, CatSource, Checkerboard, DngCorrection, Extent, Format,
+    AppliedWhiteBalance, Camera, CatSource, Checkerboard, DngCorrection, ExifLens, Extent, Format,
     FujifilmCorrection, ImageContext, ImageDesc, LensCorrection, OlympusCorrection, OperationView,
-    OutputProfile, Pattern, PhotoModeView, PipeKind, SonyCorrection, WarpInterpolator,
-    WhiteBalancePreset,
+    OutputProfile, PanasonicCorrection, Pattern, PhotoModeView, PipeKind, SonyCorrection,
+    WarpInterpolator, WhiteBalancePreset,
 };
 pub use manifest::{Domain, Manifest, Provenance, Slot, Stage, ViewDef};
 pub use operation::{

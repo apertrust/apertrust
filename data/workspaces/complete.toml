@@ -104,7 +104,7 @@ adjust = [
     "primaries",
 ]
 detail = []
-geometry = ["rotate_and_perspective", "crop", "orientation"]
+geometry = ["lens_correction", "rotate_and_perspective", "crop", "orientation"]
 effects = ["vignetting", "grain", "soften"]
 raw = ["raw_black_white_point", "highlight_reconstruction", "demosaic", "input_colour_profile", "output_colour_profile"]
 history = ["history"]

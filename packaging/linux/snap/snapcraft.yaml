@@ -67,10 +67,11 @@ parts:
     organize:
       share: usr/share
     parse-info: [usr/share/metainfo/@ID@.metainfo.xml]
-    # Never the tarball's kind: the snap has its own, in the part below.
-    prime: [-usr/share/@BINARY@/package-kind]
+    # Never the tarball's kind, nor its lensfun database, which share's organizing moves
+    # away from the kind: the snap has its own, in the part below.
+    prime: [-usr/share/@BINARY@/package-kind, -usr/share/@BINARY@/lensfun]
   # The snap's kind, share/<name>/package-kind, which tools/package.sh writes (docs/packaging.md,
-  # The package's kind).
+  # The package's kind), with lensfun's database beside it, share/<name>/lensfun.
   package-kind:
     plugin: dump
     source: kind

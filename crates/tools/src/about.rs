@@ -193,12 +193,13 @@ pub enum Line {
     LinearOrNonLinearRgbSceneReferred,
     NonLinearRgbOrLabDisplayReferred,
     GeometricRgb,
+    GeometricAndReconstructionRgb,
     FrequentialRgb,
     DefinedByProfile,
 }
 
 impl Line {
-    pub const ALL: [Line; 20] = [
+    pub const ALL: [Line; 21] = [
         Line::LinearRawSceneReferred,
         Line::LinearRaw,
         Line::ReconstructionRaw,
@@ -217,6 +218,7 @@ impl Line {
         Line::LinearOrNonLinearRgbSceneReferred,
         Line::NonLinearRgbOrLabDisplayReferred,
         Line::GeometricRgb,
+        Line::GeometricAndReconstructionRgb,
         Line::FrequentialRgb,
         Line::DefinedByProfile,
     ];
@@ -244,6 +246,7 @@ impl Line {
             Line::LinearOrNonLinearRgbSceneReferred => "linear or non-linear, RGB, scene-referred",
             Line::NonLinearRgbOrLabDisplayReferred => "non-linear, RGB or Lab, display-referred",
             Line::GeometricRgb => "geometric, RGB",
+            Line::GeometricAndReconstructionRgb => "geometric and reconstruction, RGB",
             Line::FrequentialRgb => "frequential, RGB",
             Line::DefinedByProfile => "defined by profile",
         }

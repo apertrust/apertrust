@@ -86,6 +86,8 @@ fn context(width: u32, height: u32) -> ImageContext {
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: [].into(),
             orientation: 0,
         }),

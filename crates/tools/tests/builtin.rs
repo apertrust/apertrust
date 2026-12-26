@@ -27,7 +27,10 @@
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Camera, CatSource, ImageContext, Pattern, PlaceStats, WhiteBalancePreset};
+use apertrust_plugin::{
+    Camera, CatSource, DngCorrection, ImageContext, LensCorrection, Pattern, PlaceStats,
+    SonyCorrection, WhiteBalancePreset,
+};
 use apertrust_tools::photo_modes::{PlaceRead, Placed};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
@@ -70,6 +73,8 @@ fn images() -> Vec<ImageContext> {
         highlight_preservation: 0.0,
         focal_length: 0.0,
         crop_factor: 0.0,
+        exif_lens: Default::default(),
+        shading_compensation: false,
         white_balance_presets: [].into(),
         orientation: 0,
     };
@@ -111,6 +116,23 @@ fn images() -> Vec<ImageContext> {
         // which Input Colour Profile lists in the camera table's place (decision 30).
         raw(Camera {
             embedded_matrix: true,
+            ..camera(bayer.clone(), 0.0)
+        }),
+        // Raws that carry lens corrections, which Lens Correction lists Embedded metadata
+        // for: Sony's, and a DNG's warp alone, whose fine-tunes it draws disabled by what
+        // the file records (decision 30).
+        raw(Camera {
+            lens_correction: Some(LensCorrection::Sony(SonyCorrection {
+                nc: 2,
+                ..SonyCorrection::default()
+            })),
+            ..camera(bayer.clone(), 0.0)
+        }),
+        raw(Camera {
+            lens_correction: Some(LensCorrection::Dng(DngCorrection {
+                has_warp: true,
+                ..DngCorrection::default()
+            })),
             ..camera(bayer.clone(), 0.0)
         }),
         raw(Camera {
@@ -292,6 +314,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "white_balance",
             "preset slider slider warning group slider slider slider toggle",
+        ),
+        (
+            "lens_correction",
+            "choice when choice when group slider slider slider slider slider group slider slider slider",
         ),
         (
             "rotate_and_perspective",
@@ -641,7 +667,12 @@ fn the_built_in_tools_offer_their_toolbar_items() {
 /// copy-safe and not in styles (`docs/tools/tones.md`).
 #[test]
 fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
-    let unsafe_to_copy = ["orientation", "raw_black_white_point", "white_balance"];
+    let unsafe_to_copy = [
+        "lens_correction",
+        "orientation",
+        "raw_black_white_point",
+        "white_balance",
+    ];
     let in_styles = [
         "dynamic_range",
         "colour_calibration",
@@ -710,7 +741,8 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
 /// does not run; Curves, darktable's rgbcurve, among them; and Tones, a tool over
 /// an operation of Apertrust's own, switched by decision 131.
-const SWITCHED: [&str; 13] = [
+const SWITCHED: [&str; 14] = [
+    "lens_correction",
     "rotate_and_perspective",
     "tone_equalizer",
     "colour_balance",
