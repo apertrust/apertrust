@@ -53,6 +53,18 @@ pub fn read(files: &[(String, Vec<u8>)]) -> Database {
 /// The shipped database, read once.
 pub static DATABASE: LazyLock<Database> = LazyLock::new(|| read(&files()));
 
+/// The shipped database with `tests/fixtures/synthetic.xml` read after it, as the helper's
+/// `interpolate` and `modifier` read them: lenses of no real maker for what the database
+/// lacks.
+pub static WITH_SYNTHETIC: LazyLock<Database> = LazyLock::new(|| {
+    let mut files = files();
+    files.push((
+        "synthetic.xml".to_owned(),
+        include_bytes!("../fixtures/synthetic.xml").to_vec(),
+    ));
+    read(&files)
+});
+
 /// A fixture's field as the helper escapes it: `\\`, `\t`, `\n` and `\xHH`.
 pub fn unescape(field: &str) -> String {
     let mut bytes = Vec::new();
@@ -74,4 +86,27 @@ pub fn unescape(field: &str) -> String {
         }
     }
     String::from_utf8(bytes).unwrap()
+}
+
+/// A number as the helper writes it, `%.9g` or `%.17g`, NaN as `nan` and the infinities as
+/// `inf` and `-inf`.
+pub fn number(field: &str) -> f64 {
+    match field {
+        "nan" => f64::NAN,
+        _ => field
+            .parse()
+            .unwrap_or_else(|_| panic!("not a number: {field}")),
+    }
+}
+
+/// A float as the helper writes it, `%.9g`, which reads back as the same float.
+pub fn float(field: &str) -> f32 {
+    number(field) as f32
+}
+
+/// A fixture's lines, its comments left out, each split at its tabs.
+pub fn lines(text: &str) -> impl Iterator<Item = Vec<&str>> {
+    text.lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.split('\t').collect())
 }
