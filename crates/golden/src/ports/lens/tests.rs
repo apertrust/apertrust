@@ -188,3 +188,309 @@ fn the_synthetic_corrections_are_the_case_s_raw_s() {
         assert_eq!(mosaic(&camera), mosaic(&synthetic), "{}", case.name);
     }
 }
+
+/// A sidecar whose one entry is `lens` at `version` with darktable's `params`, as its
+/// history writes them.
+fn sidecar(version: u32, params: &str) -> String {
+    format!(
+        r#"darktable:history_end="1">
+     <rdf:li darktable:num="0" darktable:operation="lens" darktable:enabled="1"
+      darktable:modversion="{version}" darktable:params="{params}"/>"#
+    )
+}
+
+/// darktable 5.8.0's integration tests' lens entries (`src/tests/integration` at its
+/// `release-5.8.0` tag): 0096-lensfun's, version 5, 0097-sigmoid's, version 6,
+/// 0103-almost-all's, version 7, and 0151-sigmoid-no-hue-preservation's, version 9.
+const TEST_0096: &str = "gz04eJyzZoCASY4N9kE79BzOnuFxNDbe7MDAUOXCCBR3CXbWDYowNDDwNWYYCAC3X8HT01NBTSE5P7cgsSQzKSe1mI6uaLCHYAYGAED1E7o=";
+const TEST_0097: &str = "gz04eJxjZGBgYGeAgEWFDfab5p63Z2A44QTkOj6sCnFgBDKcE/Py8xRc/YMVTAxcGOgPoPa7KRgaGOTmKqTpG+lZKPgmJhflK4QG+9LLFQ32qJiBAQBhDhbG";
+const TEST_0103: &str = "gz04eJxjZGBgYGeAgKmFDfab5p63Z2A44QTkOj6sCnFgBDKcE/Py8xRc/YMVTAxcGOgPoPa7KRgaGOTmKqTpG+lZ+Cj4JiYX5St4BiuEBvvSwxUN9qiYgQEAzUUXwQ==";
+const TEST_0151: &str = "gz04eJxjZGBgYGeAgEWFDfab5p63Z2A44QTkOj6sCnFgBDKcE/Py8xRc/YMVTAxcGOgPoPa7KRgaGOTmKqTpG+lZKPgmJhflK4QG+9LLFQ322DEDAyNcnoEBAEpFGQQ=";
+
+#[test]
+fn lensfun_s_corrections_become_darktable_s_as_legacy_params_turns_them() {
+    for (lensfun, darktable) in [
+        (0, 0),
+        // Test 0096's: TCA, vignetting, distortion, geometry and scale; all three.
+        (59, DISTORTION | TCA | VIGNETTING),
+        (0x01, TCA),
+        (0x02, VIGNETTING),
+        (0x08, DISTORTION),
+        (0x01 | 0x08, DISTORTION | TCA),
+        // lensfun's colour correction (0x04), geometry (0x10) and scale (0x20) are dropped.
+        (0x04, 0),
+        (0x10 | 0x20, 0),
+        // LF_MODIFY_ALL.
+        (-1, DISTORTION | TCA | VIGNETTING),
+    ] {
+        assert_eq!(
+            modflags_from_lensfun_mods(lensfun),
+            darktable as i32,
+            "{lensfun:#x}"
+        );
+    }
+    for lens_type in 0..=8 {
+        assert_eq!(lenstype_from_lensfun_lenstype(lens_type), lens_type);
+    }
+    for unknown in [-1, 9, 100] {
+        assert_eq!(lenstype_from_lensfun_lenstype(unknown), 0);
+    }
+}
+
+/// darktable's four tests that enable lens on its Lensfun method, each unset, so each
+/// renders the photo's defaults, the method kept.
+#[test]
+fn darktable_s_lensfun_tests_render_the_photo_s_defaults() {
+    let fortyd = |lens: &str, scale: f32| Lensfun {
+        inverse: 0,
+        scale,
+        crop: 1.622,
+        focal: 100.0,
+        aperture: 8.0,
+        distance: 3.32,
+        target_geom: 1,
+        camera: "Canon EOS 40D".to_owned(),
+        lens: lens.to_owned(),
+        tca_override: false,
+        tca_r: 1.0,
+        tca_b: 1.0,
+    };
+    for (version, params, lensfun) in [
+        (
+            5,
+            TEST_0096,
+            Lensfun {
+                inverse: 0,
+                scale: 1.002_001,
+                crop: 2.73,
+                focal: 8.8,
+                aperture: 5.6,
+                distance: 1000.0,
+                target_geom: 1,
+                camera: "DSC-RX100M3".to_owned(),
+                lens: "DSC-RX100 III & compatibles".to_owned(),
+                tca_override: false,
+                tca_r: 1.0,
+                tca_b: 1.0,
+            },
+        ),
+        (
+            6,
+            TEST_0097,
+            fortyd("Canon EF 100mm f/2.8 Macro USM", 1.003_467_8),
+        ),
+        (
+            7,
+            TEST_0103,
+            fortyd("Canon EF 100mm f/2.8L Macro IS USM", 1.003_466_2),
+        ),
+        (
+            9,
+            TEST_0151,
+            fortyd("Canon EF 100mm f/2.8 Macro USM", 1.003_467_8),
+        ),
+    ] {
+        let xmp = sidecar(version, params);
+        let decoded = decode(&xmp).unwrap();
+        assert_eq!(decoded.method, LENSFUN as i32, "v{version}");
+        // Test 0096's 59 is every correction, as the others store them.
+        assert_eq!(decoded.modify_flags, 7, "v{version}");
+        assert!(!decoded.has_been_set, "v{version}");
+        assert_eq!(decoded.lensfun, lensfun, "v{version}");
+        assert_eq!(decoded.fine_tunes, [1.0; 4], "v{version}");
+        assert_eq!(decoded.md_version, MD_VERSION_1 + 1, "v{version}");
+        let values = lens_values(&xmp).unwrap();
+        assert_eq!(values.choice("method"), LENSFUN, "v{version}");
+        assert_eq!(values.iter().count(), 1, "v{version}");
+    }
+}
+
+/// One field of a darktable params struct, as its typedef declares it.
+#[derive(Clone)]
+enum Field {
+    Int(i32),
+    Float(f32),
+    Name(&'static str, usize),
+}
+
+/// The bytes of `fields`, little-endian, each name padded with NULs to its size.
+fn blob(fields: &[Field]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for field in fields {
+        match field {
+            Field::Int(value) => bytes.extend(value.to_le_bytes()),
+            Field::Float(value) => bytes.extend(value.to_le_bytes()),
+            Field::Name(text, size) => {
+                let mut name = text.as_bytes().to_vec();
+                name.resize(*size, 0);
+                bytes.extend(name);
+            }
+        }
+    }
+    bytes
+}
+
+/// The fields of darktable's `dt_iop_lens_params_v{version}_t` (`lens.cc:430-1009`), in
+/// its typedef's order, with distinct values: the method 2 (only manual vignette) where it
+/// has one, corrections `flags`, `modified` or `has_been_set` `set`.
+fn fields(version: u32, flags: i32, set: i32) -> Vec<Field> {
+    use Field::{Float, Int, Name};
+    let names = if version == 2 { 52 } else { 128 };
+    let mut fields = Vec::new();
+    if version >= 6 {
+        fields.push(Int(2));
+    }
+    fields.extend([
+        Int(flags),
+        Int(1),
+        Float(1.25),
+        Float(1.5),
+        Float(35.0),
+        Float(4.0),
+        Float(2.5),
+        Int(7),
+        Name("Canon EOS 40D", names),
+        Name("Canon EF 8-15mm f/4L Fisheye USM", names),
+        Int(1),
+        Float(1.002),
+        Float(0.998),
+    ]);
+    match version {
+        2 | 3 => {}
+        4 | 5 => fields.push(Int(set)),
+        6 => fields.extend([Float(1.1), Float(0.9), Int(set)]),
+        7 => fields.extend([Float(1.1), Float(0.9), Float(0.97)]),
+        _ => {
+            fields.extend([
+                Float(1.1),
+                Float(0.9),
+                Float(1.2),
+                Float(0.8),
+                Float(0.97),
+                Int(1),
+                Float(1.05),
+            ]);
+            if version >= 9 {
+                fields.push(Int(set));
+            }
+            if version == 10 {
+                fields.extend([Float(0.4), Float(0.3), Float(0.6), Float(0.0), Float(0.0)]);
+            }
+        }
+    }
+    fields
+}
+
+#[test]
+fn every_version_migrates_as_legacy_params_migrates_it() {
+    for version in 2..=10 {
+        for set in [0, 1] {
+            // Versions 2 to 5 store lensfun's bits: 0x0b is TCA, vignetting and distortion.
+            let flags = if version <= 5 { 0x0b | 0x30 } else { 7 };
+            let bytes = blob(&fields(version, flags, set));
+            assert_eq!(Some(bytes.len()), size(version), "v{version}");
+            let decoded = decode(&with_params(version, &bytes)).unwrap();
+            let at = format!("v{version}, set {set}");
+            let method = if version >= 6 { 2 } else { LENSFUN as i32 };
+            assert_eq!(decoded.method, method, "{at}");
+            assert_eq!(decoded.modify_flags, 7, "{at}");
+            // Version 2 stored TCA red and blue swapped.
+            let (tca_r, tca_b) = if version == 2 {
+                (0.998, 1.002)
+            } else {
+                (1.002, 0.998)
+            };
+            assert_eq!(
+                decoded.lensfun,
+                Lensfun {
+                    inverse: 1,
+                    scale: 1.25,
+                    crop: 1.5,
+                    focal: 35.0,
+                    aperture: 4.0,
+                    distance: 2.5,
+                    target_geom: 7,
+                    camera: "Canon EOS 40D".to_owned(),
+                    lens: "Canon EF 8-15mm f/4L Fisheye USM".to_owned(),
+                    tca_override: true,
+                    tca_r,
+                    tca_b,
+                },
+                "{at}"
+            );
+            let has_been_set = match version {
+                2 | 3 => true,
+                7 | 8 => false,
+                _ => set != 0,
+            };
+            assert_eq!(decoded.has_been_set, has_been_set, "{at}");
+            let fine_tunes = match version {
+                2..=5 => [1.0; 4],
+                6 | 7 => [1.1, 0.9, 1.0, 1.0],
+                _ => [1.1, 0.9, 1.2, 0.8],
+            };
+            assert_eq!(decoded.fine_tunes, fine_tunes, "{at}");
+            let md_version = if version == 8 { MD_VERSION_1 } else { 1 };
+            assert_eq!(decoded.md_version, md_version, "{at}");
+            let scale_md = if version >= 8 { 1.05 } else { 1.0 };
+            assert_eq!(decoded.scale_md, scale_md, "{at}");
+            let vignette = if version == 10 {
+                [0.4, 0.3, 0.6]
+            } else {
+                [0.0, 0.5, 0.5]
+            };
+            assert_eq!(decoded.vignette, vignette, "{at}");
+        }
+    }
+    // A blob of another size is refused, and versions darktable does not migrate.
+    let v9 = blob(&fields(9, 7, 1));
+    assert!(decode(&with_params(10, &v9)).is_err());
+    for version in [1, 11] {
+        assert!(decode(&with_params(version, &v9)).is_err(), "v{version}");
+    }
+}
+
+/// A set entry holds its Lensfun values beside the rest; a set Lensfun entry is refused,
+/// since its camera and lens are text the schema cannot hold yet, and so are values
+/// darktable's enums do not have.
+#[test]
+fn a_set_entry_holds_its_lensfun_values_and_a_set_lensfun_entry_is_refused() {
+    let bytes = blob(&fields(10, 7, 1));
+    let values = lens_values(&with_params(10, &bytes)).unwrap();
+    assert_eq!(values.choice("method"), ONLY_VIGNETTE);
+    assert_eq!(values.choice("inverse"), 1);
+    assert_eq!(values.choice("target_geom"), 7);
+    assert!(values.flag("tca_override"));
+    for (name, value) in [
+        ("scale", 1.25),
+        ("crop", 1.5),
+        ("focal", 35.0),
+        ("aperture", 4.0),
+        ("distance", 2.5),
+        ("tca_r", 1.002),
+        ("tca_b", 0.998),
+        ("scale_md", 1.05),
+    ] {
+        assert_eq!(values.float(name), value, "{name}");
+    }
+    assert!(SCHEMA.resolve(&values).is_ok());
+    // The Lensfun method, set: its names have nowhere to go.
+    let mut lensfun = bytes.clone();
+    lensfun[..4].copy_from_slice(&(LENSFUN as i32).to_le_bytes());
+    let refused = lens_values(&with_params(10, &lensfun))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("Canon EF 8-15mm f/4L Fisheye USM"),
+        "{refused}"
+    );
+    // A mode or a target geometry darktable's enums do not have.
+    for (word, value) in [(2, 2), (8, 9), (8, -1)] {
+        let mut wrong = bytes.clone();
+        wrong[word * 4..word * 4 + 4].copy_from_slice(&i32::to_le_bytes(value));
+        assert!(
+            lens_values(&with_params(10, &wrong)).is_err(),
+            "{word} {value}"
+        );
+    }
+}
