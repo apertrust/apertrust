@@ -76,7 +76,8 @@
 //! time: lensfun's database, `lensfun/` (decision 165), the one data folder a package has
 //! (decision 45). [`resources`] finds it: the folder the package keeps [`PACKAGE_KIND`]
 //! in, where that file is there ([`package_resources`]: `Contents/Resources/` of the macOS
-//! bundle, the executable's folder on Windows, `share/<name>/` of the prefix on Linux);
+//! bundle, the executable's folder on Windows, `share/<name>/` of the prefix on Linux,
+//! or the tarball's `<name>/` in `XDG_DATA_HOME` where its installer puts `share/` there);
 //! else, for a build run from the repository, `cargo run`, the tests and the golden harness
 //! among them, the repository's `data/` itself. Nothing chooses it otherwise, and nothing
 //! of a system's or a person's folder is read. The Android app's are its APK's assets,
@@ -433,7 +434,8 @@ pub enum ResourcesError {
 /// `Contents/Resources/` of the macOS bundle whose `Contents/MacOS` holds it, its own folder
 /// on Windows, and on Linux `share/<name>/` of the prefix whose `bin` holds it, `<name>` the
 /// executable's own (the AppImage's `usr/share/<name>/`, the `.deb`'s and the `.rpm`'s
-/// `/usr/share/<name>/`, the tarball's and the snap's `share/<name>/`).
+/// `/usr/share/<name>/`, the tarball's and the snap's `share/<name>/`), or the tarball's
+/// `<name>/` in `XDG_DATA_HOME`, where its installer puts `share/` in another folder.
 ///
 /// # Errors
 ///

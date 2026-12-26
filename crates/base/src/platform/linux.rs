@@ -41,9 +41,29 @@ pub(crate) fn machine_id() -> Result<String, Box<dyn std::error::Error>> {
 /// kind's file (`folders::package_resources`): `share/<name>/` of the prefix whose `bin`
 /// holds it, `<name>` the package's, the app's executable name (the CLI's and the MCP
 /// server's less their `-cli` or `-mcp`), as the AppImage's `usr/`, the `.deb`'s and the
-/// `.rpm`'s `/usr`, the tarball's prefix and the snap's are laid out.
+/// `.rpm`'s `/usr`, the tarball's prefix and the snap's are laid out. The tarball's
+/// installer puts `share/` in `XDG_DATA_HOME` where that is another folder
+/// (`tools/install.sh`, `data_dir`), with its binaries in `~/.local/bin`, so for an
+/// executable there its `<name>/` is taken where the prefix's holds no kind's file and it
+/// holds one. Any other executable, a build or a test's, never reaches an installed
+/// tarball's folder.
 #[cfg(any(feature = "folders", test))]
 pub(crate) fn package_resources(exe: &std::path::Path) -> Result<std::path::PathBuf, &'static str> {
+    let data_home = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from);
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    resources_for(exe, data_home.as_deref(), home.as_deref())
+}
+
+/// [`package_resources`] with `XDG_DATA_HOME`'s value, `data_home`, read only where it is
+/// an absolute path, as the installer and the XDG specification read it, and the home
+/// folder, `home`, whose `.local/bin` the installer puts the binaries in, compared with
+/// the executable's folder after links are resolved, as the installer resolves it.
+#[cfg(any(feature = "folders", test))]
+fn resources_for(
+    exe: &std::path::Path,
+    data_home: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+) -> Result<std::path::PathBuf, &'static str> {
     let folder = exe.parent().ok_or("the program is in no folder")?;
     let name = exe
         .file_name()
@@ -53,7 +73,17 @@ pub(crate) fn package_resources(exe: &std::path::Path) -> Result<std::path::Path
         .iter()
         .find_map(|tool| name.strip_suffix(tool))
         .unwrap_or(name);
-    Ok(folder.join("../share").join(package))
+    let prefix = folder.join("../share").join(package);
+    let kind = crate::folders::PACKAGE_KIND;
+    let resolved = |path: &std::path::Path| std::fs::canonicalize(path).ok();
+    let installed_bin = home
+        .and_then(|home| resolved(&home.join(".local/bin")))
+        .is_some_and(|bin| resolved(folder) == Some(bin));
+    let installed = data_home
+        .filter(|data| installed_bin && data.is_absolute())
+        .map(|data| data.join(package))
+        .filter(|there| !prefix.join(kind).is_file() && there.join(kind).is_file());
+    Ok(installed.unwrap_or(prefix))
 }
 
 /// `/proc/self/mountinfo`, read: the network mounts `sysinfo`'s list leaves out.
@@ -92,7 +122,7 @@ mod tests {
             ("apertrust-nightly-mcp", "apertrust-nightly"),
         ] {
             let exe = Path::new("/x/bin").join(exe);
-            let folder = crate::folders::package_resources(&exe).unwrap();
+            let folder = super::resources_for(&exe, None, None).unwrap();
             assert!(
                 folder.ends_with(Path::new("bin/../share").join(package)),
                 "{}: {}",
@@ -100,5 +130,44 @@ mod tests {
                 folder.display()
             );
         }
+    }
+
+    /// A tarball installed with another `XDG_DATA_HOME` keeps `share/` there, its
+    /// binaries in `~/.local/bin`: for an executable there, its folder is taken where it
+    /// holds the kind's file and the prefix's does not. An executable anywhere else, a
+    /// build's or a test's, keeps its own prefix's, so it never reads or writes the
+    /// installed one.
+    #[test]
+    fn a_tarball_s_resources_are_found_in_its_data_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("home");
+        let bin = home.join(".local/bin");
+        let exe = bin.join("apertrust-cli");
+        let prefix = bin.join("../share/apertrust");
+        let data = root.path().join("data");
+        let installed = data.join("apertrust");
+        let kind = crate::folders::PACKAGE_KIND;
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&installed).unwrap();
+        let found =
+            |exe: &Path, data: Option<&Path>| super::resources_for(exe, data, Some(&home)).unwrap();
+        // Nothing installed in the data folder: the prefix's, as before.
+        assert_eq!(found(&exe, Some(&data)), prefix);
+        std::fs::write(installed.join(kind), "tarball\n").unwrap();
+        assert_eq!(found(&exe, Some(&data)), installed);
+        assert_eq!(found(&exe, None), prefix);
+        // Another executable: its own prefix's, even with the installed one there.
+        let build = root.path().join("target/debug");
+        std::fs::create_dir_all(&build).unwrap();
+        let other = build.join("apertrust");
+        assert_eq!(found(&other, Some(&data)), build.join("../share/apertrust"));
+        // ~/.local/bin reached through a link is the same folder.
+        let link = root.path().join("bin-link");
+        std::os::unix::fs::symlink(&bin, &link).unwrap();
+        assert_eq!(found(&link.join("apertrust"), Some(&data)), installed);
+        // A prefix that holds the kind's file wins.
+        std::fs::create_dir_all(&prefix).unwrap();
+        std::fs::write(prefix.join(kind), "tarball\n").unwrap();
+        assert_eq!(found(&exe, Some(&data)), prefix);
     }
 }
