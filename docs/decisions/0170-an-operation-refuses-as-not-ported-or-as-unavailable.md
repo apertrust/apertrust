@@ -8,7 +8,7 @@ The refusal reaches clients as `SessionError::Plan(PlanError::NotPorted(…))`, 
 
 ## Decision
 
-**`prepare` returns `PrepareError`,** an enum in `apertrust-plugin` (`crates/plugin/src/operation.rs`, beside `NotPorted`) with one variant for each cause, planned:
+**`prepare` returns `PrepareError`,** an enum in `apertrust-plugin` (`crates/plugin/src/operation.rs`, beside `NotPorted`) with one variant for each cause:
 
 ```rust
 pub enum PrepareError {
@@ -63,8 +63,8 @@ and for a file changed, "… lensfun's database is unavailable: its file slr-nik
 
 ## Consequences
 
-- `apertrust-plugin`: `PrepareError` and `Unavailable` in `operation.rs`, re-exported, with tests of both messages, `NotPorted`'s unchanged (planned).
+- `apertrust-plugin`: `PrepareError` and `Unavailable` in `operation.rs`, re-exported, with tests of both messages, `NotPorted`'s unchanged (built).
 - Every `impl Operation` changes its `prepare`'s signature, the operation crates, the golden harness's and the engine's test operations among them; a `prepare` body that returns `Err(NotPorted { … })` directly writes `.into()`. The compiler lists each.
-- `apertrust-engine`: `PlanError::Unavailable` and `From<PrepareError>` in `pipeline/plan.rs`; a planner test with an operation refusing as unavailable; the protocol test's sample (planned).
-- `apertrust-op-lens`: `lensfun::prepare` and `prepare_with` return `PrepareError`; the setup's test of what is not ported loses its database row, and a test over the four `lensfun::Unavailable` causes holds that each refuses as unavailable with its text in `why` and no "not ported" in the message (planned).
+- `apertrust-engine`: `PlanError::Unavailable` and `From<PrepareError>` in `pipeline/plan.rs`; a planner test with an operation refusing as unavailable; the protocol test's sample (built).
+- `apertrust-op-lens`: `lensfun::prepare` and `prepare_with` return `PrepareError`; the setup's test of what is not ported loses its database row, and a test over the four `lensfun::Unavailable` causes holds that each refuses as unavailable with its text in `why` and no "not ported" in the message (built).
 - [docs/plugins.md](../plugins.md#the-interface), [docs/engine.md](../engine.md#limits-and-errors), [docs/session-protocol.md](../session-protocol.md#where-it-lives) and [docs/ports/lens-lensfun.md](../ports/lens-lensfun.md#the-database) describe the refusal. The `port-module` skill's setup step names `Unavailable` beside `NotPorted`, a pull request to the agent kit once this lands.

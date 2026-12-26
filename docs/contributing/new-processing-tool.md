@@ -146,7 +146,7 @@ impl Operation for Vignette {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let prepared = prepare(&settings(params))?;
         Ok(Prepared::per_pixel(input, prepared.params(), Vec::new()))
     }
@@ -165,7 +165,7 @@ What each field means:
 
 ### 3.3 The CPU-side setup
 
-`src/setup.rs` turns parameter values into the kernel's uniform bytes and tables, as darktable's `commit_params` does. Vignette's has a typed `Settings`, a `prepare(&Settings) -> Result<…, NotPorted>`, and `PARAMS_SIZE`, the bytes of the kernel's parameter struct, which its tests check `prepare`'s output against. Return `NotPorted` for a mode the port does not cover yet: vignette does for dithering.
+`src/setup.rs` turns parameter values into the kernel's uniform bytes and tables, as darktable's `commit_params` does. Vignette's has a typed `Settings`, a `prepare(&Settings) -> Result<…, NotPorted>`, and `PARAMS_SIZE`, the bytes of the kernel's parameter struct, which its tests check `prepare`'s output against. Return `NotPorted` for a mode the port does not cover yet: vignette does for dithering. The operation's `prepare` returns `PrepareError`, which `?` makes from a `NotPorted`; an operation that is ported but lacks a file the install should give it refuses as `Unavailable` instead ([plugins.md](../plugins.md#the-interface), decision 170).
 
 Write the bytes field by field, little-endian, in the kernel struct's order. Lay that struct out in 16-byte steps: vectors as `float4` or `uint4`, scalars in groups of four or padded, as `VignetteParams` pads its flags with `pad1`.
 
