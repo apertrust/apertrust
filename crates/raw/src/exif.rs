@@ -51,8 +51,10 @@ pub struct Exif {
     /// Exiv2's later choices, Nikon's, Minolta's, Pentax's and Casio's maker-note tags, are
     /// not read (`docs/ports/ashift.md`, Deliberate differences).
     pub focal_length: Option<f32>,
-    /// SubjectDistance, in m; darktable prefers Nikon's, Olympus's, Canon's and Sony's
-    /// maker notes, which rawler does not read.
+    /// The focus distance in m, as darktable reads it: Canon's or Olympus's maker note
+    /// (`tags`), else SubjectDistance, else Sony's FocusPosition2 with the 35 mm equivalent
+    /// focal length. Nikon's lens data, which darktable reads first, is enciphered, and
+    /// rawler deciphers it only for its own use, so a Nikon raw gives SubjectDistance's.
     pub focus_distance: Option<f32>,
     /// ExposureProgram, MeteringMode, WhiteBalance and Flash, as the tags hold them.
     /// darktable prefers a maker note's white balance, which rawler does not read.
@@ -60,8 +62,9 @@ pub struct Exif {
     pub metering_mode: Option<u16>,
     pub white_balance: Option<u16>,
     pub flash: Option<u16>,
-    /// The lens: rawler's name for it from its lens data, or LensModel, with darktable's
-    /// changes to the name; darktable's comes from Exiv2's lens tables first.
+    /// The lens: Panasonic's LensType where its maker note has one, else rawler's name for
+    /// it from its lens data, or LensModel, with darktable's changes to the name;
+    /// darktable's comes from Exiv2's lens tables first.
     pub lens: Option<String>,
     /// The location from the GPS tags, in degrees, north and east positive, and the
     /// elevation in m, above sea level positive.
@@ -211,6 +214,46 @@ impl Exif {
     }
 }
 
+/// What darktable's lens correction reads from the EXIF to find the camera and the lens in
+/// lensfun's database and to set its defaults (`reload_defaults` in `src/iop/lens.cc`),
+/// beside the focal length and crop factor [`RawImage`](crate::RawImage) holds already:
+/// each empty or 0 where the file records none, as darktable's image holds them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ExifLens {
+    /// The camera's maker as IFD0's Make writes it, trimmed, darktable's `exif_maker`;
+    /// rawler's spelling where the file's IFD0 cannot be reached.
+    pub maker: String,
+    /// The camera's model as IFD0's Model writes it, trimmed, darktable's `exif_model`.
+    pub model: String,
+    /// The lens's name, [`Exif::lens`], darktable's `exif_lens`.
+    pub lens: String,
+    /// The f-number, [`Exif::aperture`], darktable's `exif_aperture`.
+    pub aperture: f32,
+    /// The focus distance in m, [`Exif::focus_distance`], darktable's
+    /// `exif_focus_distance`.
+    pub focus_distance: f32,
+}
+
+impl ExifLens {
+    /// The lens's identity in `exif`, with the camera's names rawler matched it by,
+    /// `make` and `model`, standing for IFD0's where they cannot be reached.
+    pub(crate) fn of(exif: &Exif, make: &str, model: &str) -> ExifLens {
+        ExifLens {
+            maker: exif
+                .make_written
+                .clone()
+                .unwrap_or_else(|| make.trim().to_owned()),
+            model: exif
+                .model_written
+                .clone()
+                .unwrap_or_else(|| model.trim().to_owned()),
+            lens: exif.lens.clone().unwrap_or_default(),
+            aperture: exif.aperture.unwrap_or(0.0),
+            focus_distance: exif.focus_distance.unwrap_or(0.0),
+        }
+    }
+}
+
 /// A date and time as a clock showed it: the camera's, with the offset from UTC it
 /// recorded where it did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -355,6 +398,17 @@ pub(crate) fn read(metadata: &RawMetadata, tags: Option<&Tags>) -> Exif {
     read.unique_image_id = tags.unique_image_id.clone().or(unique);
     read.focal_length_35mm = tags.focal_length_35mm;
     read.focal_length = read.focal_length.or(tags.canon_focal_length);
+    // darktable's focus distance: a maker note's before SubjectDistance, Sony's after it.
+    read.focus_distance = (tags.maker_focus_distance)
+        .or(read.focus_distance)
+        .or_else(|| sony_focus_distance(tags.sony_focus_position?, tags.focal_length_35mm?));
+    // darktable takes Panasonic's LensType before the lens's other names, an empty one
+    // included, and names a Sigma lens by LensMake as the file writes it.
+    let lens = match tags.panasonic_lens_type.as_deref() {
+        Some(lens_type) => Some(lens_type).filter(|lens| !lens.is_empty()),
+        None => exif.lens_model.as_deref(),
+    };
+    read.lens = lens.map(|lens| lens_name(lens, tags.lens_make.as_deref()));
     let crop = cropfactors::crop_factor(&Inputs {
         focal_length: read.focal_length.unwrap_or(0.0),
         focal_length_35mm: tags.focal_length_35mm.unwrap_or(0.0),
@@ -365,6 +419,17 @@ pub(crate) fn read(metadata: &RawMetadata, tags: Option<&Tags>) -> Exif {
     });
     read.crop_factor = (crop.is_finite() && crop > 0.0).then_some(crop);
     read
+}
+
+/// darktable's focus distance in m from Sony's FocusPosition2 and the 35 mm equivalent
+/// focal length (`exif.cc:2560-2573`), none for a position of 0, in its float and double
+/// steps.
+fn sony_focus_distance(position: u8, focal_length_35mm: f32) -> Option<f32> {
+    if position == 0 {
+        return None;
+    }
+    let exponent = f32::from(position) / 16.0 - 5.0;
+    Some(((2f64.powf(f64::from(exponent)) + 1.0) * f64::from(focal_length_35mm) / 1000.0) as f32)
 }
 
 /// Exiv2's `toFloat` of a rational: 0 for a denominator of 0.
@@ -700,7 +765,7 @@ mod tests {
     }
 
     /// The metadata rawler gives with `exif`, and no unique id.
-    fn metadata(exif: RawlerExif) -> RawMetadata {
+    pub(crate) fn metadata(exif: RawlerExif) -> RawMetadata {
         RawMetadata {
             exif,
             ..RawMetadata::default()
@@ -833,5 +898,159 @@ mod tests {
         // Nothing recorded: neither.
         let none = super::read(&metadata(RawlerExif::default()), Some(&Tags::default()));
         assert_eq!((none.focal_length, none.crop_factor), (None, None));
+    }
+}
+
+/// The lens's identity: its name, its focus distance and the names lensfun searches with.
+#[cfg(test)]
+mod lens_identity_tests {
+    use super::tests::metadata;
+    use super::*;
+
+    /// darktable's order: a maker note's distance before SubjectDistance, even a 0, and
+    /// Sony's only where neither gives one.
+    #[test]
+    fn reads_the_focus_distance_in_darktable_s_order() {
+        let subject = || RawlerExif {
+            subject_distance: Some(Rational { n: 25, d: 10 }),
+            ..RawlerExif::default()
+        };
+        let maker = Tags {
+            maker_focus_distance: Some(3.32),
+            ..Tags::default()
+        };
+        assert_eq!(
+            read(&metadata(subject()), Some(&maker)).focus_distance,
+            Some(3.32)
+        );
+        let zero = Tags {
+            maker_focus_distance: Some(0.0),
+            ..Tags::default()
+        };
+        assert_eq!(
+            read(&metadata(subject()), Some(&zero)).focus_distance,
+            Some(0.0)
+        );
+        // Sony's, the ILCE-1's 208 at 135 mm, darktable's 34.69 m.
+        let sony = Tags {
+            sony_focus_position: Some(208),
+            focal_length_35mm: Some(135.0),
+            ..Tags::default()
+        };
+        assert_eq!(
+            read(&metadata(subject()), Some(&sony)).focus_distance,
+            Some(2.5)
+        );
+        let none = RawlerExif::default();
+        assert_eq!(
+            read(&metadata(none.clone()), Some(&sony)).focus_distance,
+            Some(34.695)
+        );
+        // A position of 0, or no 35 mm equivalent, gives none.
+        let unset = Tags {
+            sony_focus_position: Some(0),
+            ..sony.clone()
+        };
+        assert_eq!(
+            read(&metadata(none.clone()), Some(&unset)).focus_distance,
+            None
+        );
+        let no_35mm = Tags {
+            focal_length_35mm: None,
+            ..sony
+        };
+        assert_eq!(read(&metadata(none), Some(&no_35mm)).focus_distance, None);
+    }
+
+    /// Sony's arithmetic, `(2^(p / 16 − 5) + 1) · f35 / 1000`.
+    #[test]
+    fn works_out_sony_s_focus_distance_as_darktable() {
+        assert_eq!(sony_focus_distance(156, 157.0), Some(4.381_664));
+        assert_eq!(sony_focus_distance(239, 50.0), Some(49.079_29));
+        assert_eq!(sony_focus_distance(80, 50.0), Some(0.1));
+        assert_eq!(sony_focus_distance(0, 50.0), None);
+    }
+
+    /// Panasonic's LensType comes before rawler's name, renamed as darktable renames it;
+    /// a blank one leaves no lens.
+    #[test]
+    fn panasonic_s_lens_type_comes_before_rawler_s_name() {
+        let named = || RawlerExif {
+            lens_model: Some("LUMIX G VARIO 12-60/F3.5-5.6".to_owned()),
+            ..RawlerExif::default()
+        };
+        let tags = |lens: &str| Tags {
+            panasonic_lens_type: Some(lens.to_owned()),
+            ..Tags::default()
+        };
+        let read_lens = |tags: &Tags| read(&metadata(named()), Some(tags)).lens;
+        assert_eq!(
+            read_lens(&tags("LEICA DG 12-60/F2.8-4.0")).as_deref(),
+            Some("LEICA DG 12-60/F2.8-4.0")
+        );
+        assert_eq!(
+            read_lens(&tags("TAMRON 28-75mm")).as_deref(),
+            Some("Tamron 28-75mm")
+        );
+        assert_eq!(read_lens(&tags("")), None);
+        assert_eq!(
+            read_lens(&Tags::default()).as_deref(),
+            Some("LUMIX G VARIO 12-60/F3.5-5.6")
+        );
+    }
+
+    /// darktable adds "Sigma " where LensMake, as Exiv2 gives it, is "SIGMA" exactly: an
+    /// X-T3's padded "SIGMA       " gives none.
+    #[test]
+    fn a_sigma_lens_is_named_by_lens_make_as_written() {
+        let exif = || RawlerExif {
+            lens_model: Some("18-50mm F2.8 DC DN | Contemporary 021".to_owned()),
+            lens_make: Some("SIGMA".to_owned()),
+            ..RawlerExif::default()
+        };
+        let lens = |make: &str| {
+            let tags = Tags {
+                lens_make: Some(make.to_owned()),
+                ..Tags::default()
+            };
+            read(&metadata(exif()), Some(&tags)).lens.unwrap()
+        };
+        assert_eq!(lens("SIGMA"), "Sigma 18-50mm F2.8 DC DN | Contemporary 021");
+        assert_eq!(
+            lens("SIGMA       "),
+            "18-50mm F2.8 DC DN | Contemporary 021"
+        );
+    }
+
+    /// The lens's identity takes IFD0's names, else the camera's names rawler matched.
+    #[test]
+    fn the_lens_s_identity_takes_ifd0_s_names_else_rawler_s() {
+        let exif = Exif {
+            make_written: Some("Canon".to_owned()),
+            model_written: Some("Canon EOS 40D".to_owned()),
+            lens: Some("EF100mm f/2.8 Macro USM".to_owned()),
+            aperture: Some(8.0),
+            focus_distance: Some(3.32),
+            ..Exif::default()
+        };
+        assert_eq!(
+            ExifLens::of(&exif, "Canon ", "EOS 40D"),
+            ExifLens {
+                maker: "Canon".to_owned(),
+                model: "Canon EOS 40D".to_owned(),
+                lens: "EF100mm f/2.8 Macro USM".to_owned(),
+                aperture: 8.0,
+                focus_distance: 3.32,
+            }
+        );
+        let unread = ExifLens::of(&Exif::default(), "SIGMA ", "DP1 Merrill");
+        assert_eq!(
+            (unread.maker.as_str(), unread.model.as_str()),
+            ("SIGMA", "DP1 Merrill")
+        );
+        assert_eq!(
+            (unread.lens.as_str(), unread.aperture, unread.focus_distance),
+            ("", 0.0, 0.0)
+        );
     }
 }

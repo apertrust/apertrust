@@ -1,0 +1,82 @@
+# The queries `lensfun-dump interpolate` answers into
+# crates/lensfun/tests/fixtures/interpolate.txt, one a line, tab-separated:
+#   lens MAKER MODEL CROP               the lens the lines after it ask about, by maker and
+#                                       model as written and crop factor
+#   auto                                the settings lensfun-dump.cpp's print_auto makes from
+#                                       the lens's calibrations
+#   focal FOCAL                         the interpolations by focal length at FOCAL
+#   vignetting FOCAL APERTURE DISTANCE  InterpolateVignetting there
+# The lenses cover every model, calibrations at the focal length, between them, on one side
+# only and one alone, models mixed, calibrations of model none and out of order, real focal
+# lengths and fields of view, and vignetting over focal length, aperture and distance with
+# its two cut-offs. The Synthetic lenses are crates/lensfun/tests/fixtures/synthetic.xml's.
+
+# ptlens and poly3 TCA, one calibration each; vignetting at five apertures and four
+# distances (the golden cases' lens).
+lens	Canon	Canon EF 100mm f/2.8 Macro USM	1
+auto
+# The 40D's lens: one calibration each, no vignetting.
+lens	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.605
+auto
+# Its full-frame entry: vignetting at eight apertures and ten distances.
+lens	Canon	Canon EF 100mm f/2.8L Macro IS USM	1
+auto
+# A zoom: seven ptlens and TCA calibrations, vignetting at four focal lengths.
+lens	Canon	Canon EF-S 18-55mm f/3.5-5.6 IS	1.622
+auto
+# poly3.
+lens	Canon	Canon EF 50mm f/1.8	1.613
+auto
+# poly5, on a 4:3 sensor.
+lens	Canon	Canon PowerShot G12 & compatibles (Standard)	4.63
+auto
+# poly3 TCA with its c terms, thirty-two calibrations.
+lens	Panasonic	Lumix G Vario 14-45mm f/3.5-5.6 Asph. Mega OIS	2
+auto
+# linear TCA.
+lens	Sony	E 24mm f/1.8 ZA	1.534
+auto
+# poly3 first, so ptlens skipped.
+lens	Tamron	Tamron 35-70mm f/3.5 CF Macro	1.53
+auto
+# A fixed lens, seven focal lengths of every correction.
+lens	Sony	DSC-RX100 III & compatibles	2.73
+auto
+# Real focal lengths.
+lens	Leica	DMC-LX5 & compatibles (Standard)	4.71
+auto
+lens	Samyang	Samyang 8mm f/2.8 UMC Fish-eye	1.534
+auto
+# Vignetting at five focal lengths, ten apertures and four distances.
+lens	Olympus	Olympus Zuiko Digital ED 14-42mm f/3.5-5.6	2
+auto
+lens	Canon	Canon EF 8-15mm f/4L Fisheye USM	1
+auto
+lens	Synthetic	Synthetic orthographic 10-20mm	1.5
+auto
+lens	Synthetic	Synthetic Thoby 10.5mm	1
+auto
+lens	Synthetic	Synthetic equirectangular 6-12mm	2
+auto
+lens	Synthetic	Synthetic panoramic 24-35mm	1
+auto
+# Calibrations out of order, of model none and of a second model; four on each side.
+lens	Synthetic	Synthetic spline 10-70mm	1
+auto
+focal	12
+focal	17.5
+focal	25
+focal	40
+focal	60
+vignetting	12	4	10
+vignetting	12.0001	4	10
+vignetting	40	4	10
+vignetting	40	2	3
+vignetting	30	11	1
+lens	Synthetic	Synthetic zero terms 35mm	1
+auto
+# Vignetting calibrated at f/22 only: f/1.4 lies farther than 1.
+vignetting	35	1.4	1000
+vignetting	35	5	1000
+lens	Synthetic	Synthetic strong 14mm	1
+auto

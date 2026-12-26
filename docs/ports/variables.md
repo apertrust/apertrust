@@ -118,7 +118,7 @@ Formats are C's, in the C locale ([Deliberate differences](#deliberate-differenc
 | `EXIF.CROP.FACTOR` | `%.1f` of the crop factor, from FocalLengthIn35mmFilm or the focal plane's resolution: 1.0 where the file has no tag to work it out from (`dt_image_init()`), 0.0 where a tag is there but gives none | `Exif::crop_factor`, 0.0 where it is none, either way |
 | `EXIF.FOCAL.LENGTH.EQUIV` | `%.1f` of the focal length times the crop factor, in float | the same |
 | `EXIF.FOCAL.LENGTH` | `%.1f` | the same |
-| `EXIF.FOCUS.DISTANCE` | `%.2f`, 0 where unknown | SubjectDistance ([EXIF](#the-exif-fields)) |
+| `EXIF.FOCUS.DISTANCE` | `%.2f`, 0 where unknown | the focus distance ([EXIF](#the-exif-fields)) |
 | `EXIF.FLASH.ICON`, `EXIF.FLASH` | ⚡ where Flash's bit 0 is set; yes, no, or "no info" without the tag | the same, in English |
 | `EXIF.METERING`, `EXIF.WHITEBALANCE` | Exiv2's names of MeteringMode, nothing for 0, and of the white balance | Exiv2 0.28's names restated |
 | `GPS.LONGITUDE`; `GPS.LATITUDE` | `E%010.6f` or W, `N%09.6f` or S; in the image information, prettier with `pretty_location` | the export's form |
@@ -190,10 +190,10 @@ The export fills it (`apertrust-engine`'s `names`) with:
 | `exposure_time` | `Exiv2::exposureTime()`, ExposureTime first; else 2^−ShutterSpeedValue | ExposureTime, else ShutterSpeedValue |
 | `aperture` | `Exiv2::fNumber()`, FNumber first; else 2^(ApertureValue / 2) | FNumber, else ApertureValue |
 | `focal_length` | `Exiv2::focalLength()`, FocalLength first | FocalLength |
-| `focus_distance` | Nikon's lens data, Olympus's and Canon's maker notes, then `Exiv2::subjectDistance()`, then Sony's | SubjectDistance only |
+| `focus_distance` | Nikon's lens data, Olympus's and Canon's maker notes, then `Exiv2::subjectDistance()`, then Sony's | Olympus's FocusInfo and Canon's FileInfo and ShotInfo, then SubjectDistance, then Sony's FocusPosition2, deciphered; Nikon's lens data is enciphered, and rawler deciphers it only for its own use |
 | `exposure_program`, `metering_mode`, `flash` | Exif.Photo's tags | the same tags |
 | `white_balance` | `Exiv2::whiteBalance()`: a maker note's first (Canon, Fujifilm, Nikon, Olympus, Panasonic, Sony and others), Exif.Photo.WhiteBalance last | Exif.Photo.WhiteBalance only |
-| `lens` | Canon's LensType or LensModel, Pentax's, Panasonic's, Olympus's, Nikon's lens id, then `Exiv2::lensName()`, LensModel as the last resort; then RF and RF-S named in full, NIKKOR, TAMRON and VILTROX capitalised, "Sigma " added with LensMake SIGMA | rawler's lens data, from the maker notes it reads, else LensModel; darktable's changes to the name restated |
+| `lens` | Canon's LensType or LensModel, Pentax's, Panasonic's, Olympus's, Nikon's lens id, then `Exiv2::lensName()`, LensModel as the last resort; then RF and RF-S named in full, NIKKOR, TAMRON and VILTROX capitalised, "Sigma " added with LensMake SIGMA | Panasonic's LensType, else rawler's lens data, from the maker notes it reads, else LensModel; darktable's changes to the name restated, "Sigma " added where LensMake as written is SIGMA, padding and all |
 | `latitude`, `longitude`, `elevation` | GPSLatitude and GPSLongitude with their refs, degrees + minutes / 60 + seconds / 3600 in double, negative S and W, 0/0 seconds read as 0; GPSAltitude negative unless its ref writes "0" | the same tags |
 | `artist`, `copyright`, `user_comment` | Artist (else Canon's OwnerName), Copyright, UserComment's comment (else ImageDescription), which the import takes as the creator, rights and description | Artist, Copyright, and UserComment where it is written as ASCII, as rawler reads it |
 
@@ -262,7 +262,7 @@ Then come the default metadata fields that are not internal, in their display or
   - two matches that overlap (`$(VAR//aa/b)` on "aaa") are replaced left to right, as bash replaces them, where darktable's `dt_util_str_replace()` fails;
   - a suffix longer than the value matches nothing, where darktable reads before its start.
 - **A name stops at its name characters:** after a name the parser wants an operation, a parameter or `)`. In an export, darktable's `$(NLFILE_NAME)` skips the infos-only NL and then reads FILE_NAME. Here it is an unknown variable, as are both names on their own.
-- **EXIF as far as rawler reaches** ([The EXIF fields](#the-exif-fields)): the focus distance, the white balance and the lens where darktable reads a maker note first.
+- **EXIF as far as rawler reaches** ([The EXIF fields](#the-exif-fields)): Nikon's focus distance, the white balance and the lens where darktable reads a maker note first.
 - **No crop factor is 0.0:** `Exif::crop_factor` is none both where the file has no tag to work it out from, where darktable's image keeps its 1.0, and where a tag gives none, where darktable's is 0.0.
 - **The metadata from the copy's fields** (decision 110):
   - a language alternative gives its `x-default` item alone. darktable's metadata, read from an XMP through Exiv2, holds the other languages' items after it, each with its `lang="…"`;
@@ -358,8 +358,8 @@ rawler reads neither the GoPro's GPR nor the Hasselblad's 3FR, which Apertrust t
 | The time taken, `$(EXIF.MSEC)` (`000`), the ISO, exposure, bias, exposure program, aperture, focal length, flash, metering mode, location, elevation (`nan` without one, as darktable), `$(EXIF.MODEL)` and `$(IMAGE.EXIF)` | 32 each | |
 | `$(EXIF.MAKER)` | 31 | the OM-1 Mark II: `RawImage::camera`'s, darktable's "OM System" where rawler's clean maker is "OM Digital Solutions" (decisions 24 and 27) |
 | `$(EXIF.WHITEBALANCE)` | 19 | 13 from maker notes, which Exiv2 prefers: Canon's "Auto (ambience priority)" and "Manual Temperature (Kelvin)", Nikon's "AUTO", "AUTO1" and "SUNNY", Olympus's, Sony's "Cloudy", and the Panasonics', which record no EXIF white balance |
-| `$(EXIF.FOCUS.DISTANCE)` | 18 | 14 from Canon's, Nikon's, Olympus's and Sony's maker notes, where rawler's EXIF has no SubjectDistance, so 0.00 |
-| `$(EXIF.LENS)` | 16 | Exiv2's lens tables: the maker's name before Canon's, Nikon F's, Olympus's and Sigma's lenses ("Canon EF 50mm f/1.4 USM", rawler's "EF 50mm f/1.4 USM"), but not before Nikon Z's or Sony's; its "Unknown Lens (169)", "Unknown (0x0821)" (rawler names the Sigma) and the 5D Mark IV's "Sigma 24-70mm … *OR* Tamron SP 24-70mm …" (rawler's EXIF has "24-70mm"); Panasonic's and Pentax's lens types, which rawler does not read; Samsung's shorter name |
+| `$(EXIF.FOCUS.DISTANCE)` | 27 | the 5 Nikons, whose distance is in Nikon's enciphered lens data, so 0.00; `apertrust-raw`'s `tests/identity.rs` holds every raw's to darktable-cli's |
+| `$(EXIF.LENS)` | 17 | Exiv2's lens tables: the maker's name before Canon's, Nikon F's, Olympus's and Sigma's lenses ("Canon EF 50mm f/1.4 USM", rawler's "EF 50mm f/1.4 USM"), but not before Nikon Z's or Sony's; its "Unknown Lens (169)", "Unknown (0x0821)" (rawler names the Sigma) and the 5D Mark IV's "Sigma 24-70mm … *OR* Tamron SP 24-70mm …" (rawler's EXIF has "24-70mm"); Pentax's lens type, which needs Exiv2's table; Samsung's shorter name |
 | `$(Xmp.dc.rights)`, `$(Xmp.dc.creator)` | 20, 14 | darktable-cli writes nothing for any raw: it runs with `write_sidecar_files=never` (`src/cli/main.c`), under which `dt_metadata_set_import()` takes no EXIF metadata. darktable's import at its default, "on import", takes Artist and Copyright, which Apertrust follows |
 
-Where darktable's value comes from a maker note, the gap is rawler's reach; none is closed by guessing at Exiv2's tables. The lens's name matters more to lens correction, whose Lensfun search darktable makes by it, than to a file's name, so the lens names are settled with the Lensfun port. A request to rawler for lens names from maker notes is to be filed upstream once Apertrust's repository is public.
+Where darktable's value comes from a maker note, the gap is rawler's reach; none is closed by guessing at Exiv2's tables. The lens's name matters more to lens correction, whose Lensfun search darktable makes by it, than to a file's name. The Lensfun method takes rawler's names as they are (decision 165): lensfun's search mostly does not need Exiv2's maker prefix, and a corpus test lists the raws where the lens it chooses differs ([lens-lensfun.md](lens-lensfun.md#the-lenss-identity)). A request to rawler for lens names from maker notes is to be filed upstream once Apertrust's repository is public.

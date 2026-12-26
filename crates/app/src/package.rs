@@ -17,8 +17,9 @@
 //! The package this install came in, which tools/package.sh writes beside the app as a
 //! file, `package-kind`, holding one word (decision 149, How an install knows its kind;
 //! docs/packaging.md, The package's kind). One binary goes into several packages, so the
-//! kind is never a constant built in, nor guessed from the folder the app runs in. Where
-//! the file is, which `platform::kind_file` says:
+//! kind is never a constant built in, nor guessed from the folder the app runs in. The
+//! file is in the package's resources folder, which
+//! `apertrust_base::folders::package_resources` says:
 //!
 //! - macOS: `Contents/Resources/package-kind` of the bundle;
 //! - Windows: beside the executable;
@@ -28,12 +29,14 @@
 //! A build from `cargo run` has no file, so no kind. The Android app's kind is an asset of
 //! its APK, which nothing reads yet, so an Android app offers no update check meanwhile.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use apertrust_base::folders;
 
 use crate::platform;
 
 /// The file's name in every package.
-pub(crate) const FILE: &str = "package-kind";
+pub(crate) const FILE: &str = folders::PACKAGE_KIND;
 
 /// The kind of package an install came in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,20 +115,24 @@ fn offers_check(kind: Option<PackageKind>, unread: bool) -> bool {
 /// The kind of the package the executable `exe` is in: None where its package has no file,
 /// or one holding a word that names no kind.
 fn kind_of(exe: &Path) -> Option<PackageKind> {
-    PackageKind::parse(&std::fs::read_to_string(platform::kind_file(exe)?).ok()?)
+    PackageKind::parse(&std::fs::read_to_string(kind_file(exe)?).ok()?)
+}
+
+/// Where the package kind's file is for the executable `exe`: in its package's resources
+/// folder. None where the platform keeps them in no folder, as the Android app's APK.
+fn kind_file(exe: &Path) -> Option<PathBuf> {
+    Some(folders::package_resources(exe).ok()?.join(FILE))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     /// An install, its kind file holding `text` (none: no file), and the executable's path
-    /// in it. Where each platform puts the file is `platform`'s to test.
+    /// in it. Where each platform puts the file is `apertrust-base`'s to test.
     fn install(root: &Path, text: Option<&str>) -> PathBuf {
         let exe = root.join("prefix/bin/apertrust");
-        let file = platform::kind_file(&exe).expect("the executable has a folder");
+        let file = kind_file(&exe).expect("the package keeps its resources in a folder");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         if let Some(text) = text {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
