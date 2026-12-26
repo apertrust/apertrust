@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use std::path::PathBuf;
+
 use apertrust_plugin::{Value, WarpInterpolator};
 
 use super::*;
@@ -450,30 +452,20 @@ fn the_warp_writes_the_output_region_at_the_pipe_s_scale() {
 fn what_is_not_ported_says_so() {
     let input = ImageDesc::rgba(600, 400);
     let image = ImageContext::full(600, 400);
-    let unavailable = Unavailable::Resources("no folder".to_owned());
     let lanczos = ImageContext {
         warp_interpolator: WarpInterpolator::Lanczos2,
         ..image.clone()
     };
     let distort = Value::Choice(DISTORT);
-    for (name, database, params, image, what) in [
-        (
-            "no database",
-            Err(&unavailable),
-            lensfun_params(lens("Lumix"), &[]),
-            &image,
-            "the Lensfun method without lensfun's database",
-        ),
+    for (name, params, image, what) in [
         (
             "distort mode",
-            Ok(database()),
             lensfun_params(lens("Lumix"), &[("inverse", distort.clone())]),
             &image,
             "the Lensfun method's distort mode",
         ),
         (
             "distort mode, vignetting alone",
-            Ok(database()),
             lensfun_params(
                 lens("Lumix"),
                 &[
@@ -486,16 +478,19 @@ fn what_is_not_ported_says_so() {
         ),
         (
             "a warp with Lanczos",
-            Ok(database()),
             lensfun_params(lens("Lumix"), &[]),
             &lanczos,
             "warp interpolators other than bicubic",
         ),
     ] {
-        let error = prepare_with(database, &params, image, &input).unwrap_err();
+        let Err(PrepareError::NotPorted(error)) =
+            prepare_with(Ok(database()), &params, image, &input)
+        else {
+            panic!("{name} is not refused as not ported");
+        };
         assert_eq!(error.operation, "lens", "{name}");
         assert_eq!(error.what, what, "{name}");
-        if database.is_ok() && what != "warp interpolators other than bicubic" {
+        if what != "warp interpolators other than bicubic" {
             assert!(geometry(&params, image).is_none(), "{name}");
         }
     }
@@ -512,6 +507,48 @@ fn what_is_not_ported_says_so() {
         &[("modify_flags", Value::Choice(modify_flags_of(VIGNETTING)))],
     );
     assert!(prepare_with(Ok(database()), &params, &lanczos, &input).is_ok());
+}
+
+#[test]
+fn an_unavailable_database_refuses_as_unavailable() {
+    // Each cause lensfun's database has to be unavailable, said as it is and never as
+    // not ported (decision 170).
+    let input = ImageDesc::rgba(600, 400);
+    let image = ImageContext::full(600, 400);
+    let params = lensfun_params(lens("Lumix"), &[]);
+    let folder = PathBuf::from("/Applications/Apertrust.app/Contents/Resources/lensfun");
+    for cause in [
+        Unavailable::Resources("no resources folder".to_owned()),
+        Unavailable::Missing {
+            file: "slr-nikon.xml",
+            folder: folder.clone(),
+            reason: "No such file or directory (os error 2)".to_owned(),
+        },
+        Unavailable::Changed {
+            file: "slr-nikon.xml",
+            folder,
+            found: "0f".to_owned(),
+            expected: "a5",
+        },
+        Unavailable::Refused("slr-nikon.xml:3:1: an unclosed tag".to_owned()),
+    ] {
+        let error = prepare_with(Err(&cause), &params, &image, &input).unwrap_err();
+        let message = error.to_string();
+        assert_eq!(
+            error,
+            PrepareError::Unavailable(apertrust_plugin::Unavailable {
+                operation: "lens",
+                what: "the Lensfun method",
+                why: cause.to_string(),
+            }),
+            "{cause}"
+        );
+        assert_eq!(
+            message,
+            format!("lens: the Lensfun method cannot run: {cause}")
+        );
+        assert!(!message.contains("not ported"), "{message}");
+    }
 }
 
 #[test]

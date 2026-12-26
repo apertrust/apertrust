@@ -81,6 +81,16 @@ impl Unavailable {
             Unavailable::Resources(_) | Unavailable::Refused(_) => None,
         }
     }
+
+    /// The Lensfun method's refusal for it, which the CLI and the MCP server say as it
+    /// is (decision 170).
+    pub fn refusal(&self) -> apertrust_plugin::Unavailable {
+        apertrust_plugin::Unavailable {
+            operation: crate::MANIFEST.id,
+            what: "the Lensfun method",
+            why: self.to_string(),
+        }
+    }
 }
 
 /// lensfun's database, read on first use and shared from then on, or why it is

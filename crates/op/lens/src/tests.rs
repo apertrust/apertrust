@@ -136,11 +136,13 @@ fn what_is_not_ported_says_so() {
             "warp interpolators other than bicubic",
         ),
     ] {
-        let error = prepare(&params, image, &input).unwrap_err();
+        let Err(PrepareError::NotPorted(error)) = prepare(&params, image, &input) else {
+            panic!("{what} is not refused as not ported");
+        };
         assert_eq!(error.operation, "lens");
         assert_eq!(error.what, what);
         if what.starts_with("embedded metadata") {
-            assert_eq!(corrections_done(&params, image).unwrap_err().what, what);
+            assert_eq!(corrections_done(&params, image), Err(error.into()));
             assert!(geometry(&params, image).is_none(), "{what}");
         }
         // darktable computes the corrections done for the tool in every mode.

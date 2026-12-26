@@ -97,7 +97,7 @@ impl Operation for Lens {
         image: &ImageContext,
         input: &ImageDesc,
     ) -> Result<Prepared, PrepareError> {
-        Ok(prepare(params, image, input)?)
+        prepare(params, image, input)
     }
 
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
@@ -400,12 +400,9 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensGeomet
 /// [`MODIFY_FLAGS`] whose bits they are, which the readout shows: darktable's
 /// `_check_corrections_md` on what `params` commit on `image`, or for the Lensfun method
 /// what lensfun's `Initialize` adds ([`lensfun::Committed::corrections_done`]).
-pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u32, NotPorted> {
+pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u32, PrepareError> {
     if params.choice("method") == LENSFUN {
-        let database = lensfun::database().map_err(|_| NotPorted {
-            operation: MANIFEST.id,
-            what: "the Lensfun method without lensfun's database",
-        })?;
+        let database = lensfun::database().map_err(lensfun::Unavailable::refusal)?;
         return Ok(lensfun::commit(database, params, image).corrections_done(image));
     }
     Ok(modify_flags_of(commit(params, image)?.corrections_done()))
@@ -455,7 +452,7 @@ pub fn prepare(
     params: &ParamValues,
     image: &ImageContext,
     input: &ImageDesc,
-) -> Result<Prepared, NotPorted> {
+) -> Result<Prepared, PrepareError> {
     if params.choice("method") == LENSFUN {
         return lensfun::prepare(params, image, input);
     }
@@ -475,7 +472,8 @@ pub fn prepare(
         return Err(NotPorted {
             operation: MANIFEST.id,
             what: "warp interpolators other than bicubic",
-        });
+        }
+        .into());
     }
     let [x, y, width, height] = if gain_only {
         input.region()
