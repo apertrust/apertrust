@@ -55,7 +55,7 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 ### Built and planned
 
 - **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `Operation::text_choices` (decision 165) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `prepare`'s `PrepareError`, not ported or unavailable (decision 170); `Operation::text_choices` (decision 165) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
 
 ### Checking a change
 
@@ -118,6 +118,13 @@ pub trait Operation: Send + Sync {
         -> Result<Prepared, NotPorted>;
 }
 ```
+
+**How `prepare` refuses** (decision 170). Today it refuses with `NotPorted { operation, what }`, "{operation}: {what} is not ported yet", for a setting combination the port does not cover. Planned: it returns `PrepareError`, with two variants, each `#[from]` its type so `?` on a helper returning `NotPorted` still works:
+
+- `NotPorted(NotPorted)`, unchanged, for what the port does not cover yet: distort mode, a demosaic method, dithering;
+- `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation missing what the install should give it: a file it ships missing or not the build's, or a platform that gives none. Lens correction's Lensfun method refuses so when lensfun's database is unavailable, `why` the database's own reason naming the file ([lens-lensfun.md](ports/lens-lensfun.md#the-database)).
+
+The engine turns each into its own `PlanError` variant, so a client says which, never "not ported" for a broken install (rule 20).
 
 **darktable's parameters** (decision 51): `Operation::darktable_params(&DarktableParams) -> Result<ParamValues, DarktableParamsError>`, in `apertrust_plugin::darktable`, decodes a darktable blob of the operation's module into the schema's values. The blob is its `version` and `bytes` as darktable's history stores them, at any version darktable can store, and the decoding goes through darktable's `legacy_params` chain. Each operation implements it in its crate's `src/darktable.rs`; the default refuses with `NoDecoder`. It refuses:
 

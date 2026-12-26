@@ -1909,6 +1909,7 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 
 **Planned:**
 
+- **`prepare`'s refusals** (decision 170): `PrepareError`, `NotPorted` for a setting the port does not cover or `Unavailable { operation, what, why }` for a ported operation missing what the install should give it, as lens correction's Lensfun method without lensfun's database; `Operation::prepare` returns it.
 
 ### apertrust-color
 
