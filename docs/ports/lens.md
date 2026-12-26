@@ -109,7 +109,7 @@ The embedded-metadata method reads `method`, `modify_flags`, `cor_dist_ft`, `cor
 - the four fine-tunes, `scale_md` and the manual vignette's three, with darktable's introspection ranges and defaults;
 - `md_version`, `scale_md_v1` and `has_been_set` left out (fixed).
 
-The schema holds Lensfun's numeric fields under darktable's names. They are additions, so the version stays 1 (decision 43), and an edit saved before them takes them from the photo's defaults; the camera's and the lens's names wait for a text kind of parameter ([lens-lensfun.md](lens-lensfun.md#parameters)).
+The schema holds Lensfun's numeric fields under darktable's names. They are additions, so the version stays 1 (decision 43), and an edit saved before them takes them from the photo's defaults; the camera's and the lens's names wait for decision 169's text kind of parameter ([lens-lensfun.md](lens-lensfun.md#parameters)).
 
 **Defaults from the image** (`Operation::defaults(image)`, as `reload_defaults`): `method` is `embedded_metadata` when the image context carries corrections and `lensfun` otherwise; `modify_flags` is `distortion_vignetting` on a monochrome image and `all` otherwise.
 
