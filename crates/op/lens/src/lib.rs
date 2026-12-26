@@ -33,12 +33,15 @@
 //! 167). [`Lens`] is the operation, whose `defaults`, `prepare` and `geometry` are this
 //! crate's functions of those names.
 //!
-//! For the Lensfun method, whose render is not ported yet ([`NotPorted`]), [`lensfun`]
-//! reads lensfun's database once from the package's resources, each file checked against
-//! the SHA-256 its build script wrote, or says why it is unavailable (decision 165), and
-//! [`lensfun::defaults`] gives the method's defaults for the photo from it, darktable's
-//! `reload_defaults`, with the automatic scale the tool asks for
-//! ([`LENSFUN_AUTOSCALE`]).
+//! For the Lensfun method, [`lensfun`] reads lensfun's database once from the package's
+//! resources, each file checked against the SHA-256 its build script wrote, or says why it
+//! is unavailable (decision 165); [`lensfun::defaults`] gives the method's defaults for
+//! the photo from it, darktable's `reload_defaults`, with the automatic scale the tool
+//! asks for ([`LENSFUN_AUTOSCALE`]); and [`lensfun::prepare`] renders it in correct mode,
+//! darktable's `_commit_params_lf` and `_process_lf` with lensfun's maps computed at every
+//! pixel, in the same kernel's `lensfun_vignette` and `lensfun_main`, its region and point
+//! maps the [`LensfunGeometry`]. Distort mode and the projections are not ported yet
+//! ([`NotPorted`]).
 
 mod geometry;
 pub mod lensfun;
@@ -54,7 +57,7 @@ use apertrust_plugin::{
     Operation, Param, ParamValues, Pass, PassKind, Prepared, Provenance, Resource, Schema, Scratch,
     Slot, Stage, Value, WarpInterpolator,
 };
-pub use geometry::LensGeometry;
+pub use geometry::{LensGeometry, LensfunGeometry};
 pub use setup::{
     Committed, KNOTS, ManualVignette, Splines, Uniforms, VIGNETTE_ENTRIES, commit, is_monochrome,
 };
@@ -98,6 +101,10 @@ impl Operation for Lens {
     }
 
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        if params.choice("method") == LENSFUN {
+            return lensfun::geometry(params, image)
+                .map(|geometry| Box::new(geometry) as Box<dyn Geometry>);
+        }
         geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
     }
 
@@ -375,8 +382,9 @@ pub fn interpolator(choice: WarpInterpolator) -> Interpolator {
     }
 }
 
-/// Its maps for `params` on `image`: none where the warp moves no pixel, or where
-/// [`commit`] refuses the settings, which `prepare` reports. darktable's point maps return
+/// The embedded and the only manual vignette methods' maps for `params` on `image`: none
+/// where the warp moves no pixel, or where [`commit`] refuses the settings, which
+/// `prepare` reports; the Lensfun method's are [`lensfun::geometry`]. darktable's point maps return
 /// false only with no corrections or no flags; leaving the maps out where the positions
 /// are kept is decision 16's allowance ([`Committed::keeps_positions`]).
 pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensGeometry> {
@@ -388,14 +396,49 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensGeomet
     })
 }
 
-/// The corrections done for the tool's readout (decision 25): darktable's
-/// `_check_corrections_md` on what `params` commit on `image`, as the option of
-/// [`MODIFY_FLAGS`] whose bits they are, which the readout shows.
+/// The corrections done for the tool's readout (decision 25), as the option of
+/// [`MODIFY_FLAGS`] whose bits they are, which the readout shows: darktable's
+/// `_check_corrections_md` on what `params` commit on `image`, or for the Lensfun method
+/// what lensfun's `Initialize` adds ([`lensfun::Committed::corrections_done`]).
 pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u32, NotPorted> {
+    if params.choice("method") == LENSFUN {
+        let database = lensfun::database().map_err(|_| NotPorted {
+            operation: MANIFEST.id,
+            what: "the Lensfun method without lensfun's database",
+        })?;
+        return Ok(lensfun::commit(database, params, image).corrections_done(image));
+    }
     Ok(modify_flags_of(commit(params, image)?.corrections_done()))
 }
 
-/// The render, darktable's two loops (decision 167): where the vignetting's flag or the
+/// One pass of the kernel with `uniforms` and `table`, its images at bindings 0 and 1 as
+/// `images` names them, the uniforms at 2 and the table at 3, over `size`, the output's
+/// where `None`: every pass of both methods binds those four.
+fn pass(
+    entry_point: &'static str,
+    size: Option<[u32; 2]>,
+    uniforms: &[u8],
+    table: &[u8],
+    images: [(u32, Resource); 2],
+) -> Pass {
+    Pass {
+        entry_point,
+        kind: PassKind::PerPixel,
+        params: uniforms.to_vec(),
+        tables: vec![table.to_vec()],
+        bindings: images
+            .into_iter()
+            .chain([(2, Resource::Uniforms), (3, Resource::Table(0))])
+            .map(|(binding, resource)| Binding::new(binding, resource))
+            .collect(),
+        size,
+        strips: None,
+        bands: false,
+    }
+}
+
+/// The render of the Lensfun method is [`lensfun::prepare`]'s; of the others, darktable's
+/// two loops (decision 167): where the vignetting's flag or the
 /// manual vignette is on, `vignette`, per pixel of the input buffer, applying the manual
 /// vignette's gain and dividing each pixel by its brightness, into scratch of the input's
 /// size, 16 bytes a pixel, bound in the output's place; then `main`, the warp, writing the
@@ -413,6 +456,9 @@ pub fn prepare(
     image: &ImageContext,
     input: &ImageDesc,
 ) -> Result<Prepared, NotPorted> {
+    if params.choice("method") == LENSFUN {
+        return lensfun::prepare(params, image, input);
+    }
     let committed = commit(params, image)?;
     if committed.is_identity() {
         return Ok(Prepared {
@@ -458,20 +504,7 @@ pub fn prepare(
     }
     .bytes();
     let table = committed.table();
-    let pass = |entry_point, size, bindings: [(u32, Resource); 2]| Pass {
-        entry_point,
-        kind: PassKind::PerPixel,
-        params: uniforms.clone(),
-        tables: vec![table.clone()],
-        bindings: bindings
-            .into_iter()
-            .chain([(2, Resource::Uniforms), (3, Resource::Table(0))])
-            .map(|(binding, resource)| Binding::new(binding, resource))
-            .collect(),
-        size,
-        strips: None,
-        bands: false,
-    };
+    let pass = |entry_point, size, bindings| pass(entry_point, size, &uniforms, &table, bindings);
     let input_size = Some([input.width, input.height]);
     if gain_only {
         return Ok(Prepared {

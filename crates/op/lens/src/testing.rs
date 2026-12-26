@@ -18,14 +18,15 @@
 //! profiles as `apertrust-raw` reads them from the corpus
 //! (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to III layout and a DNG with a
 //! FixVignetteRadial, which no corpus raw holds, the photos they belong to, and parameters
-//! over the schema's defaults, the manual vignette's among them.
+//! over the schema's defaults, the manual vignette's among them; and the cameras and
+//! lenses of lensfun's database the Lensfun method's tests render ([`LENSFUN_LENSES`]).
 
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
     PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value,
 };
 
-use crate::{EMBEDDED_METADATA, SCHEMA};
+use crate::{EMBEDDED_METADATA, LENSFUN, SCHEMA};
 
 /// `xtransIV.raf`'s developed size, darktable's tests 0145 and 0146.
 pub const X_T3_SIZE: [u32; 2] = [6240, 4160];
@@ -515,4 +516,129 @@ pub fn only_vignette(vignette: [f32; 3]) -> ParamValues {
         &params(&[("method", Value::Choice(crate::ONLY_VIGNETTE))]),
         vignette,
     )
+}
+
+/// A camera and a lens of lensfun's database, by the names the Lensfun method searches
+/// for, at the settings the tests render them at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LensfunLens {
+    /// What the tests call it.
+    pub name: &'static str,
+    pub camera: &'static str,
+    pub lens: &'static str,
+    pub focal: f32,
+    pub aperture: f32,
+    pub distance: f32,
+    /// The index of [`TARGET_GEOMS`](crate::TARGET_GEOMS): the lens's own type, so no
+    /// projection is added.
+    pub target_geom: u32,
+}
+
+/// The cameras and lenses the Lensfun method's tests render, each map of correct mode
+/// among them: ptlens, poly3 and poly5 distortion, linear TCA and poly3 TCA without and
+/// with its square roots, devignetting interpolated over the distance, crop factors equal
+/// to the calibration's, above it and far above it, and a fisheye at its own projection.
+/// `lensfun::setup`'s tests hold which maps each gives.
+pub const LENSFUN_LENSES: [LensfunLens; 9] = [
+    LensfunLens {
+        name: "the 40D's EF 100mm, the L Macro IS at 1.605",
+        camera: "Canon EOS 40D",
+        lens: "Canon EF 100mm f/2.8 Macro USM",
+        focal: 100.0,
+        aperture: 8.0,
+        distance: 3.32,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the EF 100mm Macro USM between distances",
+        camera: "Canon EOS 5D Mark II",
+        lens: "Canon EF 100mm f/2.8 Macro USM",
+        focal: 100.0,
+        aperture: 4.0,
+        distance: 1.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the EF 70-200mm between focal lengths",
+        camera: "Canon EOS 5D Mark II",
+        lens: "Canon EF 70-200mm f/2.8L IS USM",
+        focal: 135.0,
+        aperture: 5.6,
+        distance: 1000.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the 40D's EF 50mm f/1.8 II, calibrated on full frame",
+        camera: "Canon EOS 40D",
+        lens: "Canon EF 50mm f/1.8 II",
+        focal: 50.0,
+        aperture: 8.0,
+        distance: 1000.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the PowerShot G12",
+        camera: "Canon PowerShot G12",
+        lens: "Canon PowerShot G12 & compatibles (Standard)",
+        focal: 7.0,
+        aperture: 4.0,
+        distance: 1000.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the Distagon 21mm",
+        camera: "Canon EOS 5D Mark II",
+        lens: "Carl Zeiss Distagon T* 2.8/21 ZF.2",
+        focal: 21.0,
+        aperture: 5.6,
+        distance: 10.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the RX100 III",
+        camera: "DSC-RX100M3",
+        lens: "DSC-RX100 III & compatibles",
+        focal: 8.8,
+        aperture: 5.6,
+        distance: 1000.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the Lumix 14-45mm",
+        camera: "DMC-G1",
+        // Searched without the name's last word, Panasonic's abbreviation for its
+        // stabiliser, which the spelling check takes for a typo: lensfun's fuzzy search
+        // finds the same lens.
+        lens: "Lumix G Vario 14-45mm f/3.5-5.6 Asph. Mega",
+        focal: 20.0,
+        aperture: 5.6,
+        distance: 1000.0,
+        target_geom: 1,
+    },
+    LensfunLens {
+        name: "the EF 8-15mm fisheye, equisolid",
+        camera: "Canon EOS 5D Mark II",
+        lens: "Canon EF 8-15mm f/4L Fisheye USM",
+        focal: 15.0,
+        aperture: 8.0,
+        distance: 1000.0,
+        target_geom: 7,
+    },
+];
+
+/// The Lensfun method for `lens` over the schema's defaults, every correction in correct
+/// mode at scale 1, then `extra`.
+pub fn lensfun_params(lens: &LensfunLens, extra: &[(&str, Value)]) -> ParamValues {
+    let mut values = SCHEMA.defaults();
+    values.set("method", Value::Choice(LENSFUN));
+    values.set("camera", Value::Text(lens.camera.to_owned()));
+    values.set("lens", Value::Text(lens.lens.to_owned()));
+    values.set("focal", Value::Float(lens.focal));
+    values.set("aperture", Value::Float(lens.aperture));
+    values.set("distance", Value::Float(lens.distance));
+    values.set("target_geom", Value::Choice(lens.target_geom));
+    for (name, value) in extra {
+        values.set(name, value.clone());
+    }
+    SCHEMA.resolve(&values).unwrap()
 }

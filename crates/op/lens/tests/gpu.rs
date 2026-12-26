@@ -23,8 +23,8 @@
 //! pixels read nothing outside its region; its derivatives are finite differences of the
 //! two-pass render; the engine runs both passes and the derivatives as these tests do;
 //! and at the identity it leaves the plan. Over the corpus's Fujifilm, Sony, DNG, Olympus
-//! and Panasonic profiles, odd sizes, scales and tile grids off the workgroup's. CI runs
-//! them on software GPUs.
+//! and Panasonic profiles, odd sizes, scales and tile grids off the workgroup's. The
+//! Lensfun method's passes are tested in `gpu/lensfun.rs`. CI runs them on software GPUs.
 
 use std::sync::OnceLock;
 
@@ -42,9 +42,13 @@ use apertrust_op_lens::{
     modify_flags_of,
 };
 use apertrust_plugin::{
-    Extent, Geometry, ImageContext, ImageDesc, LensCorrection, ParamValues, PassHeader, Resource,
-    Value,
+    Extent, Geometry, ImageContext, ImageDesc, LensCorrection, Operation, ParamValues, PassHeader,
+    Resource, Value,
 };
+
+/// The Lensfun method's passes.
+#[path = "gpu/lensfun.rs"]
+mod lensfun;
 
 /// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
 /// distortion, the ILCE-6400's, the strongest pincushion, in 11 knots, the Leica Q2's
@@ -68,6 +72,8 @@ struct Gpu {
     context: GpuContext,
     vignette: ImageKernel,
     main: ImageKernel,
+    lensfun_vignette: ImageKernel,
+    lensfun_main: ImageKernel,
     backward: ImageKernel,
     forward: ImageKernel,
 }
@@ -93,6 +99,8 @@ fn gpu() -> &'static Gpu {
             entry("lens_forward_diff"),
         );
         Gpu {
+            lensfun_vignette: entry("lensfun_vignette"),
+            lensfun_main: entry("lensfun_main"),
             context,
             vignette,
             main,
@@ -175,8 +183,8 @@ impl Place {
 }
 
 /// What one render leaves: the entry points it ran, its output, and what the derivative
-/// entry points read, bound as `main` is: the image `main` sampled, its header, uniforms
-/// and table.
+/// entry points read, bound as `main` or `lensfun_main` is: the image it sampled, its
+/// header, uniforms and table.
 struct Render {
     passes: Vec<&'static str>,
     output: Vec<[f32; 4]>,
@@ -245,6 +253,8 @@ fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f
         let kernel = match pass.entry_point {
             "vignette" => &gpu.vignette,
             "main" => &gpu.main,
+            "lensfun_vignette" => &gpu.lensfun_vignette,
+            "lensfun_main" => &gpu.lensfun_main,
             other => panic!("an entry point {other}"),
         };
         kernel.dispatch_with(
@@ -257,7 +267,7 @@ fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f
             None,
         );
         ran.passes.push(pass.entry_point);
-        if pass.entry_point == "main" {
+        if matches!(pass.entry_point, "main" | "lensfun_main") {
             ran.source = image_of(at(0)).clone();
             ran.header = header;
             ran.uniforms.clone_from(&pass.params);

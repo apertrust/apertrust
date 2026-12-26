@@ -57,7 +57,7 @@ pub struct Splines<S = f32> {
 }
 
 impl<S: Scalar> Splines<S> {
-    fn zero() -> Self {
+    pub(crate) fn zero() -> Self {
         Self {
             nc: 0,
             knots_dist: [S::of(0.0); KNOTS],
@@ -285,7 +285,7 @@ impl ManualVignette {
 
 /// The manual vignette correction `params` set: on where its strength is above 0, as
 /// darktable's `process` runs it.
-fn manual_vignette(params: &ParamValues) -> Option<ManualVignette> {
+pub(crate) fn manual_vignette(params: &ParamValues) -> Option<ManualVignette> {
     let strength = params.float("v_strength");
     (strength > 0.0).then(|| ManualVignette {
         strength,
@@ -313,7 +313,8 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// darktable's `commit_params` with `_commit_params_md`'s version 2 for `params` on
 /// `image`, and the manual vignette correction every method applies. The only manual
 /// vignette method corrects nothing but by that gain: no knots, no flags. `NotPorted` for
-/// the Lensfun method and embedded metadata on a photo without corrections (which
+/// the Lensfun method, whose setup is lensfun's (`crate::lensfun::commit`), and for
+/// embedded metadata on a photo without corrections (which
 /// darktable gives Lensfun's method while the module has not been set, and copies after).
 /// Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
 /// Deliberate differences, 1). `has_been_set` is always set: an edit holds its values.

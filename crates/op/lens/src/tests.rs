@@ -18,8 +18,8 @@ use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
 use crate::testing::{
-    MANUAL_VIGNETTE, X_T3_SIZE, dc_gh6, fine_tuned, fujifilm_photo, om_1_mark_ii, only_vignette,
-    params, photo, vignetted, x_t3,
+    LENSFUN_LENSES, MANUAL_VIGNETTE, X_T3_SIZE, dc_gh6, fine_tuned, fujifilm_photo, lensfun_params,
+    om_1_mark_ii, only_vignette, params, photo, vignetted, x_t3,
 };
 
 #[test]
@@ -116,17 +116,14 @@ fn what_is_not_ported_says_so() {
     let input = ImageDesc::rgba(X_T3_SIZE[0], X_T3_SIZE[1]);
     for (params, image, what) in [
         (
-            params(&[("method", Value::Choice(LENSFUN))]),
+            lensfun_params(&LENSFUN_LENSES[0], &[("inverse", Value::Choice(DISTORT))]),
             &fujifilm,
-            "the Lensfun method",
+            "the Lensfun method's distort mode",
         ),
         (
-            vignetted(
-                &params(&[("method", Value::Choice(LENSFUN))]),
-                MANUAL_VIGNETTE,
-            ),
+            lensfun_params(&LENSFUN_LENSES[0], &[("target_geom", Value::Choice(2))]),
             &fujifilm,
-            "the Lensfun method",
+            "the Lensfun method's projections",
         ),
         (
             params(&[]),
@@ -147,9 +144,14 @@ fn what_is_not_ported_says_so() {
         let error = prepare(&params, image, &input).unwrap_err();
         assert_eq!(error.operation, "lens");
         assert_eq!(error.what, what);
-        if what != "warp interpolators other than bicubic" {
+        if what.starts_with("embedded metadata") {
             assert_eq!(corrections_done(&params, image).unwrap_err().what, what);
             assert!(geometry(&params, image).is_none(), "{what}");
+        }
+        // darktable computes the corrections done for the tool in every mode.
+        if what.starts_with("the Lensfun method") {
+            assert!(corrections_done(&params, image).is_ok(), "{what}");
+            assert!(Lens.geometry(&params, image).is_none(), "{what}");
         }
     }
 }
