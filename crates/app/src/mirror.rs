@@ -1254,6 +1254,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             stage: None,
             worked: Vec::new(),
             unavailable: Vec::new(),
+            notes: Vec::new(),
         }
     });
     Values {

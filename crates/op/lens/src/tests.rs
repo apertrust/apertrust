@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
+use apertrust_plugin::{Format, Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
 use crate::testing::{
@@ -308,9 +308,12 @@ fn prepare_writes_the_output_region_from_the_bounds() {
     assert_eq!(maps.extent(X_T3_SIZE), X_T3_SIZE);
 }
 
+/// The corrections done name their option, which the operation gives as its computed
+/// value `corrections_done` (decision 171), and none where they refuse.
 #[test]
 fn the_corrections_done_name_their_option() {
     let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let input = ImageDesc::new(X_T3_SIZE[0], X_T3_SIZE[1], Format::Rgba);
     for (params, done) in [
         (fine_tuned([1.0; 4], 1.0, ALL), "all"),
         (
@@ -322,7 +325,17 @@ fn the_corrections_done_name_their_option() {
     ] {
         let option = corrections_done(&params, &image).unwrap();
         assert_eq!(MODIFY_FLAGS[option as usize], done);
+        let computed = Lens.computed(CORRECTIONS_DONE, &params, &image, &input);
+        assert_eq!(computed, Some(option as f32), "{done}");
     }
+    // Embedded metadata on a photo that records no corrections refuses, so none.
+    let params = fine_tuned([1.0; 4], 1.0, ALL);
+    let bare = photo(X_T3_SIZE, None, false);
+    assert!(corrections_done(&params, &bare).is_err());
+    assert_eq!(
+        Lens.computed(CORRECTIONS_DONE, &params, &bare, &input),
+        None
+    );
 }
 
 /// The manual vignette's passes, for every method and kind of setting, by entry point,

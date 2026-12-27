@@ -39,6 +39,8 @@ mod memory;
 mod metadata;
 mod mode_reading;
 mod mode_scroll;
+/// An operation's notes through the session (decision 171).
+mod notes;
 mod numbering;
 mod opening;
 mod photo_gestures;

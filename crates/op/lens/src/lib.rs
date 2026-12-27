@@ -111,7 +111,9 @@ impl Operation for Lens {
         geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
     }
 
-    /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`].
+    /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`];
+    /// [`CORRECTIONS_DONE`]: the option of [`MODIFY_FLAGS`] the corrections done name,
+    /// [`corrections_done`], none where it refuses.
     fn computed(
         &self,
         id: &str,
@@ -119,15 +121,22 @@ impl Operation for Lens {
         image: &ImageContext,
         _input: &ImageDesc,
     ) -> Option<f32> {
-        (id == LENSFUN_AUTOSCALE)
-            .then(|| lensfun_autoscale(params, image))
-            .flatten()
+        match id {
+            LENSFUN_AUTOSCALE => lensfun_autoscale(params, image),
+            // A whole number from 0 to 7, exact in an `f32`.
+            CORRECTIONS_DONE => corrections_done(params, image).ok().map(|done| done as f32),
+            _ => None,
+        }
     }
 }
 
 /// The id of what [`Operation::computed`] gives: the Lensfun method's automatic scale,
 /// darktable's Scale's auto button (`_autoscale_pressed_lf`).
 pub const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
+
+/// The id of what [`Operation::computed`] gives: the corrections done, for the tool's
+/// readout (decision 171), the option of [`MODIFY_FLAGS`] whose bits they are.
+pub const CORRECTIONS_DONE: &str = "corrections_done";
 
 pub static MANIFEST: Manifest = Manifest {
     id: "lens",

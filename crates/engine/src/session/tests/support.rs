@@ -38,8 +38,9 @@ pub(super) const BUILD: &str = "0.4.0+12~g1a2b3c4";
 /// exposure bias of −0.7 EV, one called `held.ARW` a bias of −⅔ EV and 1 EV held back
 /// by a highlight-preserving mode, one called `iso.ARW` records ISO 1600, which
 /// [`Sample`]'s look lists options for, one called `xtrans.ARW` has an X-Trans filter, one
-/// called `wide.ARW` is 1100 photosites wide, its image 1088 × 62, and one called
-/// `wide-xtrans.ARW` is both.
+/// called `wide.ARW` is 1100 photosites wide, its image 1088 × 62, one called
+/// `wide-xtrans.ARW` is both, and one called `shaded.ARW` records that the camera applied
+/// its own shading compensation.
 pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
     let mut image = testing::image();
     let x_trans = path.ends_with("xtrans.ARW") || path.ends_with("wide-xtrans.ARW");
@@ -85,6 +86,9 @@ pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError>
     }
     if let (true, Some(camera)) = (path.ends_with("iso.ARW"), &mut image.camera) {
         camera.iso = 1600.0;
+    }
+    if let (true, Some(camera)) = (path.ends_with("shaded.ARW"), &mut image.camera) {
+        camera.shading_compensation = true;
     }
     if let (true, Some(camera)) = (path.ends_with("held.ARW"), &mut image.camera) {
         camera.exposure_bias = -2.0 / 3.0;
@@ -216,11 +220,22 @@ impl Driven {
         tools: &'static [&'static dyn ProcessingTool],
         view: ViewOptions,
     ) -> Self {
+        Driven::among(gpu, OPERATIONS, tools, view)
+    }
+
+    /// An engine on `gpu` with `operations` in place of every operation's, rendering as
+    /// `view` says.
+    pub(super) fn among(
+        gpu: GpuContext,
+        operations: &'static [&'static dyn Operation],
+        tools: &'static [&'static dyn ProcessingTool],
+        view: ViewOptions,
+    ) -> Self {
         let (sent, saved) = outbox::channel(Arc::new(|| {}));
         let (tasks, inbox) = mpsc::channel();
         let (mut engine, _) = Engine::new(
             gpu.clone(),
-            OPERATIONS,
+            operations,
             tools,
             BUILD.to_owned(),
             view,

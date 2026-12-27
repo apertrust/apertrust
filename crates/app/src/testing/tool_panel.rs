@@ -91,6 +91,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         stage: None,
         worked: Vec::new(),
         unavailable: Vec::new(),
+        notes: Vec::new(),
     };
     state.presets = presets(tool, &state, &testing::image());
     report_availability(tool, &mut state);
