@@ -64,7 +64,7 @@ pub enum NoteKind {
 - **`Manifest` gains `notes: &'static [&'static str]`,** every id its `prepare` can give, empty for most operations.
 - **A note depends only on the parameters and the photo.** It reads neither the input's description nor the image context's fields that the planner sets for one plan: the pipe's kind, its scale, the output region, the window or the photo mode. So a viewport, a tile and an export of one edit give the same notes.
 - **A note changes no pixel.** The passes are the ones `prepare` would return without it.
-- **The engine** copies each `prepare`'s notes into its `PlannedOperation::notes`. `Plan::notes()` gives each instance's notes once, with its operation and instance, however many tiles the plan has.
+- **The engine** copies each `prepare`'s notes into its `PlannedOperation::notes`, or into `Plan::left_out_notes` for an instance the plan leaves out as having nothing to do, as the Lensfun method that copies its input. `Plan::notes()` gives each instance's notes once, with its operation and instance, however many tiles the plan has.
 
 **Lens correction's notes** (planned, `crates/op/lens/src/lensfun/notes.rs`). The Lensfun method's `prepare` gives at most one note that it did not apply, the first of these that holds, and then the shading warning:
 
