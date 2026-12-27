@@ -19,13 +19,22 @@
 // lensfun 0.3.4's maps for one pixel in correct mode, the part of the Lensfun method's
 // kernel that is a pure function (docs/ports/lens-lensfun.md, Per pixel): a pixel into
 // lensfun's first coordinate system and back, the coordinate maps darktable's
-// `_get_modifier` asks for, scale then distortion, TCA on red and blue, and
-// devignetting's factor. Each is apertrust-lensfun's restatement
+// `_get_modifier` asks for, the scale, the projection and the distortion, TCA on red and
+// blue, and devignetting's factor. Each is apertrust-lensfun's restatement
 // (crates/lensfun/src/maps.rs, modifier.rs), whose arithmetic lensfun writes in f32 but
-// for a few sums in double, here in f32. Reading the table and sampling stay in the
-// kernel, lens.slang. Projections and distort mode are not ported yet: `prepare` never
-// gives this module one.
+// for a few sums and the projections' trigonometry in double, here in f32: the
+// projections in forms that keep f32's precision where lensfun's would lose it in
+// single precision, and their trigonometry trig.slang's, within a few units whatever
+// the GPU's builtins and however a compiler folds its arithmetic, since the maps
+// magnify a platform's looser builtins into pixels (docs/ports/lens-lensfun.md,
+// Precision and special values). Where lensfun's
+// arithmetic gives a value that is not finite, a flag says so, told by comparisons
+// alone, never by testing for NaN or an infinity (AGENTS.md rule 25).
+// Reading the table and sampling stay in the kernel, lens.slang. Distort mode is not
+// ported yet: `prepare` never gives this module one.
 module lensfun;
+
+import trig;
 
 // The models of the maps, as `apertrust_op_lens::lensfun::Table` writes them: the
 // distortion's, then TCA's.
@@ -34,6 +43,43 @@ public static const float POLY5 = 2.0;
 public static const float PTLENS = 3.0;
 public static const float TCA_LINEAR = 1.0;
 public static const float TCA_POLY3 = 2.0;
+
+// The projections, `apertrust_lensfun::Projection::ALL`'s order from 1: 0 is none.
+static const int FISHEYE_RECT = 1;
+static const int PANORAMIC_RECT = 2;
+static const int ERECT_RECT = 3;
+static const int RECT_FISHEYE = 4;
+static const int PANORAMIC_FISHEYE = 5;
+static const int ERECT_FISHEYE = 6;
+static const int RECT_PANORAMIC = 7;
+static const int FISHEYE_PANORAMIC = 8;
+static const int ERECT_PANORAMIC = 9;
+static const int RECT_ERECT = 10;
+static const int FISHEYE_ERECT = 11;
+static const int PANORAMIC_ERECT = 12;
+static const int ORTHOGRAPHIC_ERECT = 13;
+static const int ERECT_ORTHOGRAPHIC = 14;
+static const int STEREOGRAPHIC_ERECT = 15;
+static const int ERECT_STEREOGRAPHIC = 16;
+static const int EQUISOLID_ERECT = 17;
+static const int ERECT_EQUISOLID = 18;
+static const int THOBY_ERECT = 19;
+static const int ERECT_THOBY = 20;
+
+// lensfun's stand-in for infinity in the projections, 1.6e16F.
+static const float STAND_IN = 1.6e16;
+// The largest finite f32.
+static const float FLT_MAX = 3.40282347e38;
+// The least f32 at or above π/2, the double lensfun compares a float angle with.
+static const float HALF_PI_ABOVE = 1.57079637;
+// cos(π/2) in double, which lensfun's maps take where an angle is π/2: not 0.
+static const float COS_HALF_PI = 6.12323400e-17;
+// The projections' EPSLN, 1e-10, as the least f32 above it, so that `v < EPSLN_ABOVE`
+// of a float is lensfun's `v <= EPSLN` in double.
+static const float EPSLN_ABOVE = 1.00000001e-10;
+// lensfun's two constants of Thoby's fisheye, r = k₁ · f · sin(k₂ · θ).
+static const float THOBY_K1 = 1.47;
+static const float THOBY_K2 = 0.713;
 
 // The modifier for one image size, `lfModifier`, with the callbacks `Initialize` added,
 // as the table holds them.
@@ -52,74 +98,431 @@ public struct Modifier
     // linear: kr and kb; poly3: vr, vb, cr and cb, then br and bb.
     public float4 tca;
     public float4 tca_b;
+    // The first and second projection maps, 0 for none, and their dist and inv_dist,
+    // the focal length in the first coordinate system and its inverse.
+    public float4 projection;
+    // 1 where darktable's NaN checks are on (`do_nan_checks`), else 0.
+    public float4 checks;
+    // What rounding NormScale, CenterX and CenterY to f32 left, then 0.
+    public float4 rounding;
+    // Where the second projection map sends the first's constant stand-in for infinity,
+    // ThobyERect's beyond the model's rim or StereographicERect's at the centre, and 1
+    // where that is finite: computed by the setup, as lensfun reduces the sine and the
+    // tangent of 10¹⁶ radians in double.
+    public float4 stand_in;
 };
+
+// A point of lensfun's first coordinate system, as lensfun's arithmetic gives it, with
+// whether that is finite (`finite`; the point then 0, so no infinity or NaN arises here)
+// and whether a projection gave its stand-in for infinity (`far`).
+public struct Point
+{
+    public float2 p;
+    public bool finite;
+    public bool far;
+};
+
+Point point_of(float2 p)
+{
+    Point q;
+    q.p = p;
+    q.finite = true;
+    q.far = false;
+    return q;
+}
+
+// Whether a · b stays finite in f32, a and b finite.
+bool fits(float a, float b)
+{
+    return abs(b) <= 1.0 || abs(a) <= FLT_MAX / abs(b);
+}
+
+// Whether a + b stays finite in f32, a and b finite.
+bool sums(float a, float b)
+{
+    return abs(a) <= FLT_MAX - abs(b);
+}
+
+// Whether a · b, both f32, is above `limit` in exact arithmetic, as lensfun's double
+// product of two floats is: the product rounded to f32 and its exact error from fma.
+bool exact_above(float a, float b, float limit)
+{
+    float q = a * b;
+    float e = fma(a, b, -q);
+    return q > limit || (q == limit && e > 0.0);
+}
+
+// atan2, within a few units (trig.slang), 0 at (0, 0) as libm gives it.
+float angle(float y, float x)
+{
+    return trig_atan2(y, x);
+}
 
 // A pixel of the image at the pipe's scale in lensfun's first coordinate system, where 1
 // is half the shorter side of the calibration's sensor: X · NormScale − CenterX, which
-// lensfun computes in double and rounds once, here fused.
+// lensfun computes in double and rounds once. Here each double is two floats, its
+// rounding and what that left: the fused product of the first, exact where it nearly
+// cancels, plus the second's. On the image's centre lines, where it does, a projection
+// near its pole multiplies the result by millions, so its rounding from f32's frame alone
+// would move the pixel by tens of pixels.
 public float2 normalized(float2 pixel, Modifier m)
 {
-    return float2(fma(pixel.x, m.frame.x, -m.frame.y), fma(pixel.y, m.frame.x, -m.frame.z));
+    float2 high = float2(fma(pixel.x, m.frame.x, -m.frame.y), fma(pixel.y, m.frame.x, -m.frame.z));
+    float2 low = float2(fma(pixel.x, m.rounding.x, -m.rounding.y),
+        fma(pixel.y, m.rounding.x, -m.rounding.z));
+    return high + low;
 }
 
-// A point of the first coordinate system as a pixel: (u + CenterX) · NormUnScale.
-public float2 pixel(float2 point, Modifier m)
+// A point of the first coordinate system as a pixel: (u + CenterX) · NormUnScale, not
+// finite where lensfun's double would not fit a float.
+public Point pixel(Point point, Modifier m)
 {
-    return float2((point.x + m.frame.y) * m.frame.w, (point.y + m.frame.z) * m.frame.w);
+    float2 u = point.p + m.frame.yz;
+    point.finite = point.finite && fits(u.x, m.frame.w) && fits(u.y, m.frame.w);
+    point.p = point.finite ? u * m.frame.w : float2(0.0);
+    return point;
+}
+
+// The direction an equirectangular point (x, y) gives, from its longitude φ = x / dist
+// and latitude a = y / dist, each product in f32 as lensfun takes them: (sin θ · sin φ,
+// cos θ, sin θ · cos φ) of lensfun's polar angle θ = π/2 − a and longitude φ, which its
+// folds of θ into [0, π] leave as they are. lensfun computes θ in double, whose cosine
+// near the equator f32 would lose; sin θ = cos a and cos θ = sin a keep it.
+float3 erect_direction(float2 p, float id)
+{
+    float2 a = trig_sincos(p.y * id);
+    float2 phi = trig_sincos(p.x * id);
+    return float3(a.y * phi.x, a.x, a.y * phi.y);
+}
+
+// The tail of the maps from a fisheye to equirectangular: the point at angle θ from the
+// axis, given by its sine and cosine, in the azimuth of (x, y) at radius r, lensfun's
+// `vx = cos θ`, `vy = sin θ · cos φ`, then (dist · atan2(vy, vx), dist · atan(sin θ ·
+// sin φ / √(vx² + vy²))), with cos φ = x / r and sin φ = y / r.
+float2 to_erect(float sin_theta, float cos_theta, float2 p, float r, float d)
+{
+    if (r == 0.0)
+        return float2(0.0);
+    float vy = sin_theta * p.x / r;
+    float w = sin_theta * p.y / r;
+    return float2(d * angle(vy, cos_theta), d * trig_atan(w / sqrt(cos_theta * cos_theta + vy * vy)));
+}
+
+// One of lensfun's twenty projection maps, ModifyCoord_Geom_<to>_<from>, from a point of
+// the target's projection to one of the lens's, with lensfun's dist `d` and inv_dist
+// `id`: finite false where lensfun's result is not (OrthographicERect's and
+// EquisolidERect's asin of a ratio above 1, ERectStereographic's division by 0), far
+// where it gives its stand-in for infinity.
+Point project(int kind, Point q, float d, float id)
+{
+    float x = q.p.x;
+    float y = q.p.y;
+    float2 o = q.p;
+    switch (kind)
+    {
+    case FISHEYE_RECT:
+    {
+        float r = sqrt(x * x + y * y);
+        float theta = r * id;
+        if (theta >= HALF_PI_ABOVE)
+        {
+            o = STAND_IN * q.p;
+            q.far = true;
+        }
+        else if (theta != 0.0)
+            o = (trig_tan(theta) / theta) * q.p;
+        break;
+    }
+    case RECT_FISHEYE:
+    {
+        float r = sqrt(x * x + y * y) * id;
+        o = (r == 0.0 ? 1.0 : trig_atan(r) / r) * q.p;
+        break;
+    }
+    case PANORAMIC_RECT:
+    {
+        float xs = x * id;
+        o = float2(d * trig_tan(xs), y / trig_cos(xs));
+        break;
+    }
+    case RECT_PANORAMIC:
+    {
+        float xs = d * trig_atan(x * id);
+        o = float2(xs, y * trig_cos(xs * id));
+        break;
+    }
+    case FISHEYE_PANORAMIC:
+    case FISHEYE_ERECT:
+    {
+        float r = sqrt(x * x + y * y);
+        float theta = r * id;
+        float s = theta == 0.0 ? id : trig_sin(theta) / r;
+        float vx = trig_cos(theta);
+        float vy = s * x;
+        float n = sqrt(vx * vx + vy * vy);
+        float along = d * angle(vy, vx);
+        o = kind == FISHEYE_PANORAMIC
+            ? float2(along, d * s * y / n)
+            : float2(along, d * trig_atan(s * y / n));
+        break;
+    }
+    case PANORAMIC_FISHEYE:
+    {
+        float phi = x * id;
+        float s = d * trig_sin(phi);
+        float r = sqrt(s * s + y * y);
+        float theta = r == 0.0 ? 0.0 : d * angle(r, d * trig_cos(phi)) / r;
+        o = float2(theta * s, theta * y);
+        break;
+    }
+    case ERECT_RECT:
+    {
+        // dist · tan φ and dist / (tan θ · cos φ) = dist · tan a / cos φ.
+        float phi = x * id;
+        o = float2(d * trig_tan(phi), d * trig_tan(y * id) / trig_cos(phi));
+        break;
+    }
+    case RECT_ERECT:
+        o = float2(d * angle(x, d), d * angle(y, sqrt(d * d + x * x)));
+        break;
+    case ERECT_FISHEYE:
+    {
+        float3 v = erect_direction(q.p, id);
+        float r = sqrt(v.x * v.x + v.y * v.y);
+        o = r == 0.0 ? float2(0.0) : (d * angle(r, v.z) / r) * v.xy;
+        break;
+    }
+    case ERECT_PANORAMIC:
+        o = float2(x, d * trig_tan(y * id));
+        break;
+    case PANORAMIC_ERECT:
+        o = float2(x, d * trig_atan(y * id));
+        break;
+    case ORTHOGRAPHIC_ERECT:
+    {
+        // θ = asin(r / dist): sin θ = r · inv_dist and cos θ = √(1 − sin² θ).
+        float r = sqrt(x * x + y * y);
+        q.finite = !(r < d && exact_above(r, id, 1.0));
+        float s = 1.0;
+        float c = COS_HALF_PI;
+        if (r < d)
+        {
+            s = min(r * id, 1.0);
+            c = sqrt((1.0 - s) * (1.0 + s));
+        }
+        o = to_erect(s, c, q.p, r, d);
+        break;
+    }
+    case ERECT_ORTHOGRAPHIC:
+        // dist · sin θ in the direction's azimuth: dist times its first two components.
+        o = d * erect_direction(q.p, id).xy;
+        break;
+    case STEREOGRAPHIC_ERECT:
+    {
+        // c = 2 atan(rh / 2): sin c / rh = 4 / (4 + rh²), cos c = (4 − rh²) / (4 + rh²).
+        float xs = x * id;
+        float ys = y * id;
+        float rh = sqrt(xs * xs + ys * ys);
+        if (rh < EPSLN_ABOVE)
+        {
+            o = float2(0.0, STAND_IN);
+            q.far = true;
+            break;
+        }
+        float t = 4.0 + rh * rh;
+        float latitude = trig_asin(clamp(4.0 * ys / t, -1.0, 1.0)) * d;
+        float cosc = fma(-rh, rh, 4.0);
+        if (cosc != 0.0 || abs(xs) >= EPSLN_ABOVE)
+            o = float2(angle(4.0 * xs, cosc) * d, latitude);
+        else
+        {
+            o = float2(STAND_IN, latitude);
+            q.far = true;
+        }
+        break;
+    }
+    case ERECT_STEREOGRAPHIC:
+    {
+        float lon = x * id;
+        float lat = y * id;
+        float cosphi = trig_cos(lat);
+        float below = fma(cosphi, trig_cos(lon), 1.0);
+        q.finite = below != 0.0;
+        float ksp = q.finite ? d * 2.0 / below : 0.0;
+        o = float2(ksp * cosphi * trig_sin(lon), ksp * trig_sin(lat));
+        break;
+    }
+    case EQUISOLID_ERECT:
+    {
+        // θ = 2 asin(r / 2dist): with q = sin(θ/2), sin θ = 2q · cos(θ/2), cos θ = 1 −
+        // 2q², and sin θ · x / r = x · inv_dist · cos(θ/2).
+        float r = sqrt(x * x + y * y);
+        q.finite = !(r < d * 2.0 && exact_above(r, id, 2.0));
+        if (r < d * 2.0)
+        {
+            float h = min(r * id * 0.5, 1.0);
+            float c2 = sqrt((1.0 - h) * (1.0 + h));
+            float c = 1.0 - 2.0 * h * h;
+            float vy = x * id * c2;
+            float w = y * id * c2;
+            o = float2(d * angle(vy, c), d * trig_atan(w / sqrt(c * c + vy * vy)));
+        }
+        else
+            o = to_erect(1.0, COS_HALF_PI, q.p, r, d);
+        break;
+    }
+    case ERECT_EQUISOLID:
+    {
+        // 1 + cos φ cos λ = 2 (cos²(φ/2) cos²(λ/2) + sin²(φ/2) sin²(λ/2)), with no
+        // cancellation near the antipode.
+        float lambda = x / d;
+        float phi = y / d;
+        float cc = trig_cos(0.5 * phi) * trig_cos(0.5 * lambda);
+        float ss = trig_sin(0.5 * phi) * trig_sin(0.5 * lambda);
+        float sum = 2.0 * (cc * cc + ss * ss);
+        if (sum < EPSLN_ABOVE)
+        {
+            o = float2(STAND_IN);
+            q.far = true;
+        }
+        else
+        {
+            float k1 = sqrt(2.0 / sum);
+            o = float2(d * k1 * trig_cos(phi) * trig_sin(lambda), d * k1 * trig_sin(phi));
+        }
+        break;
+    }
+    case THOBY_ERECT:
+    {
+        float r = sqrt(x * x + y * y);
+        float rho = r * id;
+        if (rho < -THOBY_K1 || rho > THOBY_K1)
+        {
+            o = float2(STAND_IN);
+            q.far = true;
+            break;
+        }
+        // asin(rho / k₁) as atan2(rho, √((k₁ − rho)(k₁ + rho))), exact near the rim.
+        float theta = angle(rho, sqrt((THOBY_K1 - rho) * (THOBY_K1 + rho))) / THOBY_K2;
+        o = to_erect(trig_sin(theta), trig_cos(theta), q.p, r, d);
+        break;
+    }
+    case ERECT_THOBY:
+    {
+        float3 v = erect_direction(q.p, id);
+        float h = sqrt(v.x * v.x + v.y * v.y);
+        float rho = (THOBY_K1 * d) * trig_sin(angle(h, v.z) * THOBY_K2);
+        o = h == 0.0 ? float2(rho, 0.0) : (rho / h) * v.xy;
+        break;
+    }
+    default:
+        break;
+    }
+    q.p = q.finite ? o : float2(0.0);
+    return q;
 }
 
 // The coordinate maps in lensfun's order of priority, the same for the three channels:
-// the scale (100), then the distortion (750), ModifyCoord_Scale and ModifyCoord_Dist_*.
-public float2 coordinates(float2 point, Modifier m)
+// the scale (100), the projection's one or two maps (500), then the distortion (750),
+// ModifyCoord_Scale, ModifyCoord_Geom_* and ModifyCoord_Dist_*. Where the first map of a
+// conversion through equirectangular gives its constant stand-in for infinity, the
+// second's image of it is the setup's; where StereographicERect gives its stand-in for
+// the longitude alone, on a circle's two points, the stand-in is kept.
+public Point coordinates(float2 point, Modifier m)
 {
-    float2 p = point * m.maps.x;
+    Point q = point_of(point * m.maps.x);
+    int first = int(m.projection.x);
+    int second = int(m.projection.y);
+    if (first != 0)
+        q = project(first, q, m.projection.z, m.projection.w);
+    bool constant = q.far && (first == THOBY_ERECT || (first == STEREOGRAPHIC_ERECT && q.p.x == 0.0));
+    if (second != 0 && constant)
+    {
+        q.finite = m.stand_in.z != 0.0;
+        q.far = false;
+        q.p = m.stand_in.xy;
+    }
+    else if (second != 0 && q.finite && !q.far)
+        q = project(second, q, m.projection.z, m.projection.w);
+    float2 p = q.p;
     float model = m.maps.y;
     float4 k = m.distortion;
-    float ru2 = p.x * p.x + p.y * p.y;
+    // Whether lensfun's f32 arithmetic stays finite, for a point a projection sent far.
+    bool ok = q.finite && fits(p.x, p.x) && fits(p.y, p.y) && sums(p.x * p.x, p.y * p.y);
+    float ru2 = ok ? p.x * p.x + p.y * p.y : 0.0;
     if (model == POLY3)
     {
         // Rd = Ru · (1 − k1 + k1 · Ru²).
-        p = p * (k.y + k.x * ru2);
+        ok = ok && fits(k.x, ru2);
+        float poly2 = k.y + k.x * ru2;
+        ok = ok && fits(p.x, poly2) && fits(p.y, poly2);
+        p = p * poly2;
     }
     else if (model == POLY5)
     {
         // Rd = Ru · (1 + k1 · Ru² + k2 · Ru⁴), the sum in double in lensfun, here the
         // smaller terms first.
-        p = p * (1.0 + (k.x * ru2 + k.y * ru2 * ru2));
+        ok = ok && fits(k.x, ru2) && fits(k.y * ru2, ru2) && fits(k.y, ru2);
+        float poly4 = 1.0 + (k.x * ru2 + k.y * ru2 * ru2);
+        ok = ok && fits(p.x, poly4) && fits(p.y, poly4);
+        p = p * poly4;
     }
     else if (model == PTLENS)
     {
         // Rd = Ru · (a · Ru³ + b · Ru² + c · Ru + d).
         float r = sqrt(ru2);
-        p = p * (k.x * ru2 * r + k.y * ru2 + k.z * r + k.w);
+        ok = ok && fits(k.x, ru2) && fits(k.x * ru2, r) && fits(k.y, ru2);
+        float poly3 = k.x * ru2 * r + k.y * ru2 + k.z * r + k.w;
+        ok = ok && fits(p.x, poly3) && fits(p.y, poly3);
+        p = p * poly3;
     }
-    return p;
+    q.finite = ok;
+    q.p = ok ? p : float2(0.0);
+    return q;
 }
 
 // TCA poly3 on one channel: Rd = Ru · (b · Ru² + c · Ru + v), with lensfun's branch that
 // skips the square roots where neither channel's c is set.
-float2 tca_poly3(float2 p, float v, float c, float b, bool roots)
+Point tca_poly3(Point q, float v, float c, float b, bool roots)
 {
-    float ru2 = p.x * p.x + p.y * p.y;
+    float2 p = q.p;
+    bool ok = q.finite && fits(p.x, p.x) && fits(p.y, p.y) && sums(p.x * p.x, p.y * p.y);
+    float ru2 = ok ? p.x * p.x + p.y * p.y : 0.0;
+    ok = ok && fits(b, ru2);
     float poly2 = roots ? b * ru2 + c * sqrt(ru2) + v : b * ru2 + v;
-    return p * poly2;
+    ok = ok && fits(p.x, poly2) && fits(p.y, poly2);
+    q.finite = ok;
+    q.p = ok ? p * poly2 : float2(0.0);
+    return q;
 }
 
 // TCA on red's position (`blue` false) or blue's, after every coordinate map,
 // ModifyCoord_TCA_Linear and ModifyCoord_TCA_Poly3; green is never moved.
-public float2 tca(float2 p, bool blue, Modifier m)
+public Point tca(Point q, bool blue, Modifier m)
 {
     float model = m.maps.z;
     if (model == TCA_LINEAR)
-        return p * (blue ? m.tca.y : m.tca.x);
+    {
+        float k = blue ? m.tca.y : m.tca.x;
+        q.finite = q.finite && fits(q.p.x, k) && fits(q.p.y, k);
+        q.p = q.finite ? q.p * k : float2(0.0);
+        return q;
+    }
     if (model == TCA_POLY3)
     {
         bool roots = !(m.tca.z == 0.0 && m.tca.w == 0.0);
         return blue
-            ? tca_poly3(p, m.tca.y, m.tca.w, m.tca_b.y, roots)
-            : tca_poly3(p, m.tca.x, m.tca.z, m.tca_b.x, roots);
+            ? tca_poly3(q, m.tca.y, m.tca.w, m.tca_b.y, roots)
+            : tca_poly3(q, m.tca.x, m.tca.z, m.tca_b.x, roots);
     }
-    return p;
+    return q;
+}
+
+// Whether darktable's NaN checks are on: then a channel whose position is not finite is
+// written 0.
+public bool nan_checks(Modifier m)
+{
+    return m.checks.x != 0.0;
 }
 
 // Whether devignetting is on.

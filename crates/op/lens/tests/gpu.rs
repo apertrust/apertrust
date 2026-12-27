@@ -50,6 +50,10 @@ use apertrust_plugin::{
 #[path = "gpu/lensfun.rs"]
 mod lensfun;
 
+/// The Lensfun method's projections.
+#[path = "gpu/projections.rs"]
+mod projections;
+
 /// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
 /// distortion, the ILCE-6400's, the strongest pincushion, in 11 knots, the Leica Q2's
 /// three planes, a DNG's FixVignetteRadial, the OM-1 Mark II's polynomials and the GH6's.
@@ -197,6 +201,22 @@ struct Render {
 /// The render of `params` on `image` from the input buffer `pixels` at `place`: every
 /// pass `prepare` lists, each binding at 0 and 1 the images it names.
 fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f32; 4]]) -> Render {
+    render_with(
+        |context, desc| lens::prepare(params, context, desc).unwrap(),
+        image,
+        place,
+        pixels,
+    )
+}
+
+/// The render of what `prepare` gives for `image` at `place`, from the input buffer
+/// `pixels`.
+fn render_with(
+    prepare: impl FnOnce(&ImageContext, &ImageDesc) -> apertrust_plugin::Prepared,
+    image: &ImageContext,
+    place: Place,
+    pixels: &[[f32; 4]],
+) -> Render {
     let gpu = gpu();
     let [ix, iy, iw, ih] = place.input;
     let desc = ImageDesc {
@@ -210,7 +230,7 @@ fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f
         output_region: Some(place.output),
         ..image.clone()
     };
-    let prepared = lens::prepare(params, &context, &desc).unwrap();
+    let prepared = prepare(&context, &desc);
     let input = GpuImage::upload(&gpu.context, iw, ih, pixels).unwrap();
     let [ox, oy, ow, oh] = place.output;
     let output = GpuImage::new(&gpu.context, ow, oh);

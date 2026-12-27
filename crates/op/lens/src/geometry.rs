@@ -25,7 +25,7 @@
 //! lensfun's modifier on the CPU.
 
 use apertrust_color::interpolation::Interpolator;
-use apertrust_lensfun::Modifier;
+use apertrust_lensfun::{CoordMap, LensType, Modifier};
 use apertrust_plugin::{Extent, Geometry};
 
 use crate::Uniforms;
@@ -263,8 +263,8 @@ impl Geometry for LensGeometry {
     }
 }
 
-/// The Lensfun method's maps of one commit with one warp interpolator, in correct mode
-/// with no projection: its operation returns none where they move no pixel
+/// The Lensfun method's maps of one commit with one warp interpolator, in correct mode,
+/// the projections among them: its operation returns none where they move no pixel
 /// ([`lensfun::geometry`]), so every map here moves them. Each builds lensfun's modifier
 /// for the size it is asked at, as darktable builds one for each call.
 #[derive(Debug, Clone, PartialEq)]
@@ -322,13 +322,64 @@ impl LensfunGeometry {
         bounds
     }
 
-    /// Whether each channel's map keeps the order of the points on a ray from the lens's
-    /// centre out to the farthest pixel of `output`, sampled every pixel. Correct mode's
-    /// maps without a projection, the scale, distortion and TCA, are radial about that
-    /// centre, so then each is one to one there and the border's positions bound the
-    /// interior's. At a small scale a distortion polynomial is read far beyond its
-    /// calibration and can turn back within the frame, which breaks it.
-    fn keeps_order(modifier: &Modifier, output: [u32; 4]) -> bool {
+    /// Whether the positions of `output`'s border bound those of its interior: where
+    /// every map is radial about the lens's centre and keeps the order of the points on
+    /// each ray from it ([`LensfunGeometry::keeps_order`]). Then an interior pixel lies on
+    /// the ray through it between two border pixels, and so does its position between
+    /// theirs. The scale, distortion and TCA are radial, and so is a projection between
+    /// two radial projections, rectilinear and the fisheyes, also through
+    /// equirectangular, where lensfun's f32 and double arithmetic leaves it radial to its
+    /// last bits, so it is checked along eight rays. A projection to or from panoramic or
+    /// equirectangular is not radial, and its maps wrap past their domain, so the border
+    /// bounds nothing there.
+    fn border_bounds(&self, modifier: &Modifier, output: [u32; 4]) -> bool {
+        let projects = modifier
+            .coord_maps()
+            .iter()
+            .any(|callback| matches!(callback.map, CoordMap::Geometry { .. }));
+        if !projects {
+            return Self::keeps_order(modifier, output, &[[1.0, 0.0]]);
+        }
+        let radial = |lens_type| {
+            matches!(
+                lens_type,
+                LensType::Rectilinear
+                    | LensType::Fisheye
+                    | LensType::FisheyeOrthographic
+                    | LensType::FisheyeStereographic
+                    | LensType::FisheyeEquisolid
+                    | LensType::FisheyeThoby
+            )
+        };
+        let lens = self
+            .committed
+            .lens
+            .as_ref()
+            .map_or(LensType::Unknown, |lens| lens.lens_type);
+        const D: f32 = std::f32::consts::FRAC_1_SQRT_2;
+        let rays = [
+            [1.0, 0.0],
+            [D, D],
+            [0.0, 1.0],
+            [-D, D],
+            [-1.0, 0.0],
+            [-D, -D],
+            [0.0, -1.0],
+            [D, -D],
+        ];
+        radial(lens)
+            && radial(self.committed.settings.target)
+            && Self::keeps_order(modifier, output, &rays)
+    }
+
+    /// Whether each channel's map keeps the order of the points on each ray from the
+    /// lens's centre in the directions `rays` out to the farthest pixel of `output`,
+    /// sampled every pixel: each radius above the last, every one finite. A radial map
+    /// that does is one to one there. At a small scale a distortion polynomial is read far
+    /// beyond its calibration and can turn back within the frame, and a projection gives
+    /// the same point beyond the horizon of an orthographic fisheye, lensfun's stand-in
+    /// for infinity or NaN past its domain, each of which breaks it.
+    fn keeps_order(modifier: &Modifier, output: [u32; 4], rays: &[[f32; 2]]) -> bool {
         let centre = [
             (modifier.center_x * modifier.norm_unscale) as f32,
             (modifier.center_y * modifier.norm_unscale) as f32,
@@ -336,18 +387,19 @@ impl LensfunGeometry {
         let [xoff, yoff, width, height] = output.map(|v| v as f32);
         let far = |low: f32, size: f32, c: f32| (low - c).abs().max((low + size - 1.0 - c).abs());
         let reach = far(xoff, width, centre[0]).hypot(far(yoff, height, centre[1]));
-        let mut last = [-1.0f32; 3];
-        for k in 0..=reach.ceil() as u32 + 1 {
-            let positions = Self::positions(modifier, centre[0] + k as f32, centre[1]);
-            for (last, [x, y]) in last.iter_mut().zip(positions) {
-                let radius = (x - centre[0]).hypot(y - centre[1]);
-                if radius.is_nan() || radius <= *last {
-                    return false;
-                }
-                *last = radius;
-            }
-        }
-        true
+        rays.iter().all(|[dx, dy]| {
+            let mut last = [-1.0f32; 3];
+            (0..=reach.ceil() as u32 + 1).all(|k| {
+                let [x, y] = [centre[0] + k as f32 * dx, centre[1] + k as f32 * dy];
+                let positions = Self::positions(modifier, x, y);
+                last.iter_mut().zip(positions).all(|(last, [x, y])| {
+                    let radius = (x - centre[0]).hypot(y - centre[1]);
+                    let rises = radius.is_finite() && radius > *last;
+                    *last = radius;
+                    rises
+                })
+            })
+        })
     }
 
     /// Green's y and red's x at `point` through `modifier`, as darktable's point maps read
@@ -408,11 +460,12 @@ impl Geometry for LensfunGeometry {
 
     /// Every pixel the tile's taps read, clamped to and mirrored at `bounds`, inside
     /// them (`tile_taps`), from the box of the border's positions at the pipe's scale.
-    /// Where a map turns back within the tile's reach, the border no longer bounds the
-    /// interior, and the region is the whole of `bounds`.
+    /// Where the border does not bound the interior's positions
+    /// (`LensfunGeometry::border_bounds`), as where a map turns back within the tile's
+    /// reach or a projection is not radial, the region is the whole of `bounds`.
     fn tile_region(&self, input: &Extent, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
         let modifier = self.modifier(pipe_size(input.scale, input.full), false);
-        if !Self::keeps_order(&modifier, output) {
+        if !self.border_bounds(&modifier, output) {
             return bounds;
         }
         tile_taps(

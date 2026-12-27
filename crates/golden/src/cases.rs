@@ -1876,9 +1876,9 @@ pub const LENS: Tolerance = Tolerance {
 /// and interpolates the positions between (decision 166). On these cases' lenses that grid
 /// misses lensfun's positions by at most 1.2e-3 px; on the grid's nodes, where darktable's
 /// positions are lensfun's, the ΔE2000 is the last bits of the GPU's arithmetic, at most
-/// 0.032 on the M4, and between them the cases reach a mean of 0.0008 and a max of 0.0566.
-/// The max allows about 1.8 times that, for GPUs that fuse differently, and the mean 2.5
-/// times (docs/ports/lens-lensfun.md, Golden results).
+/// 0.032 on the M4, and between them the cases reach a mean of 0.0009 and a max of 0.0607.
+/// The max allows about 1.6 times that, for GPUs that fuse differently, and the mean about
+/// twice (docs/ports/lens-lensfun.md, Golden results).
 pub const LENSFUN: Tolerance = Tolerance {
     mean: 0.002,
     max: 0.1,
