@@ -16,7 +16,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Lensfun method's maps against darktable's `_modify_roi_in_lf`,
-//! `_distort_transform_lf` and `_distort_backtransform_lf`, over the tests' lenses.
+//! `_distort_transform_lf` and `_distort_backtransform_lf`, over the tests' lenses in
+//! correct mode and in distort mode.
 
 use apertrust_color::interpolation::mirror;
 use apertrust_plugin::{ImageContext, Value};
@@ -24,8 +25,10 @@ use apertrust_plugin::{ImageContext, Value};
 use super::{SCALES, stage};
 use crate::geometry::LensfunGeometry;
 use crate::lensfun::{commit, geometry};
-use crate::testing::{LENSFUN_LENSES, LensfunLens, PROJECTED, Projected, lensfun_params};
-use crate::{DISTORT, VIGNETTING, modify_flags_of};
+use crate::testing::{
+    LENSFUN_LENSES, LensfunLens, NEWTON_LENSES, PROJECTED, Projected, lensfun_params,
+};
+use crate::{CORRECT, DISTORT, VIGNETTING, modify_flags_of};
 use apertrust_plugin::Geometry;
 
 /// The full-resolution photo the sweeps take, off any round size.
@@ -40,14 +43,30 @@ fn maps(lens: &LensfunLens, size: [u32; 2]) -> LensfunGeometry {
         .unwrap_or_else(|| panic!("{}: maps", lens.name))
 }
 
-/// The tests' lenses at image scale 1 and above it, which adds lensfun's scale map.
+/// The tests' lenses at image scale 1 and above it, which adds lensfun's scale map, in
+/// both modes.
 fn every_lens() -> impl Iterator<Item = (String, ParamsOf)> {
-    LENSFUN_LENSES.iter().flat_map(|lens| {
-        [1.0f32, 1.1].map(move |scale| {
-            (
-                format!("{}, scale {scale}", lens.name),
-                ParamsOf { lens, scale },
-            )
+    lenses_in(&LENSFUN_LENSES, &[CORRECT, DISTORT])
+}
+
+/// `lenses` at image scales 1 and 1.1 in each of `modes`.
+fn lenses_in(
+    lenses: &'static [LensfunLens],
+    modes: &'static [u32],
+) -> impl Iterator<Item = (String, ParamsOf)> {
+    lenses.iter().flat_map(move |lens| {
+        modes.iter().flat_map(move |&mode| {
+            [1.0f32, 1.1].map(move |scale| {
+                let named = if mode == DISTORT {
+                    "distort"
+                } else {
+                    "correct"
+                };
+                (
+                    format!("{}, scale {scale}, {named} mode", lens.name),
+                    ParamsOf { lens, scale, mode },
+                )
+            })
         })
     })
 }
@@ -55,11 +74,18 @@ fn every_lens() -> impl Iterator<Item = (String, ParamsOf)> {
 struct ParamsOf {
     lens: &'static LensfunLens,
     scale: f32,
+    mode: u32,
 }
 
 impl ParamsOf {
     fn maps(&self, size: [u32; 2]) -> LensfunGeometry {
-        let params = lensfun_params(self.lens, &[("scale", Value::Float(self.scale))]);
+        let params = lensfun_params(
+            self.lens,
+            &[
+                ("scale", Value::Float(self.scale)),
+                ("inverse", Value::Choice(self.mode)),
+            ],
+        );
         geometry(&params, &image(size)).unwrap()
     }
 }
@@ -175,7 +201,7 @@ fn dt_modify_roi_in_lf(
 
 #[test]
 fn the_input_region_is_darktables() {
-    for (name, lens) in every_lens() {
+    for (name, lens) in every_lens().chain(lenses_in(&NEWTON_LENSES, &[DISTORT])) {
         let maps = lens.maps(SIZE);
         for scale in SCALES {
             let input = stage(SIZE, scale);
@@ -251,7 +277,7 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
     // Tiles of 37 × 23 pixels, off the kernel's 16 × 16 workgroups, over the whole
     // output of a small stage, at several scales.
     let size = [601, 400];
-    for (name, lens) in every_lens() {
+    for (name, lens) in every_lens().chain(lenses_in(&NEWTON_LENSES, &[DISTORT])) {
         holds_every_tap(
             &name,
             &lens.maps(size),
@@ -280,11 +306,13 @@ const EXTENDER: LensfunLens = LensfunLens {
 fn a_tiles_region_holds_every_tap_where_the_map_folds() {
     let size = [600, 400];
     for lens in LENSFUN_LENSES.iter().chain([&EXTENDER]) {
-        for scale in [0.1f32, 0.25, 2.0] {
-            let maps = ParamsOf { lens, scale }.maps(size);
-            let name = format!("{}, scale {scale}", lens.name);
-            holds_every_tap(&name, &maps, size, &[1.0], [128, 128]);
-            holds_every_tap(&name, &maps, size, &[1.0], [37, 23]);
+        for mode in [CORRECT, DISTORT] {
+            for scale in [0.1f32, 0.25, 2.0] {
+                let maps = ParamsOf { lens, scale, mode }.maps(size);
+                let name = format!("{}, scale {scale}, mode {mode}", lens.name);
+                holds_every_tap(&name, &maps, size, &[1.0], [128, 128]);
+                holds_every_tap(&name, &maps, size, &[1.0], [37, 23]);
+            }
         }
     }
 }
@@ -450,13 +478,21 @@ fn the_maps_are_left_out_where_no_pixel_moves() {
             lensfun_params(lumix, &[("modify_flags", Value::Choice(0))]),
         ),
         (
-            "distort mode",
-            lensfun_params(lumix, &[("inverse", Value::Choice(DISTORT))]),
+            "devignetting alone in distort mode",
+            lensfun_params(
+                lumix,
+                &[
+                    ("inverse", Value::Choice(DISTORT)),
+                    ("modify_flags", Value::Choice(modify_flags_of(VIGNETTING))),
+                ],
+            ),
         ),
     ] {
         assert!(geometry(&params, &image(SIZE)).is_none(), "{name}");
     }
     assert!(geometry(&lensfun_params(lumix, &[]), &image(SIZE)).is_some());
+    let distort = lensfun_params(lumix, &[("inverse", Value::Choice(DISTORT))]);
+    assert!(geometry(&distort, &image(SIZE)).is_some());
     // A projection moves pixels even with no correction asked for, since darktable always
     // asks lensfun for the geometry.
     let projection = lensfun_params(

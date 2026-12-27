@@ -19,9 +19,9 @@
 //! and Per pixel): darktable 5.8.0's `_commit_params_lf` (`lens.cc:2123-2240`), the
 //! camera and the lens found by their stored names, the lens's TCA replaced by the
 //! override; `_get_modifier` (1012), lensfun's modifier for one image size; and
-//! `_process_lf` (1396) in correct mode, as `prepare`'s passes, `lensfun_vignette` and
-//! `lensfun_main` in `slang/lens.slang`, with the modifier in their table ([`Table`]),
-//! the projections among its maps. Distort mode is not ported yet.
+//! `_process_lf` (1396) in both modes, correct and distort, as `prepare`'s passes,
+//! `lensfun_vignette` and `lensfun_main` in `slang/lens.slang`, with the modifier in their
+//! table ([`Table`]), the projections and distort mode's inverses among its maps.
 
 use apertrust_lensfun::{
     CalibTca, CoordMap, Database, Lens as LfLens, LensType, Modifier, Modify, Projection, STAND_IN,
@@ -184,25 +184,30 @@ impl Committed {
 }
 
 /// The modifier in the kernel's table, `Modifier` in `slang/common/lensfun.slang`: four
-/// floats of its frame, four of devignetting, four naming the maps, four of the
+/// floats of its frame, four of vignetting, four naming the maps, four of the
 /// distortion's terms, eight of TCA's, four of the projection, four of the NaN checks,
-/// four of the frame's rounding and four of the stand-in's image, then 0 up to
-/// [`MODIFIER_FLOATS`]. Only the maps of correct mode: the scale, one or two
-/// projection maps, a distortion and TCA, each at most once, in lensfun's order.
+/// four of the frame's rounding, four of the stand-in's image and four of the mode, then
+/// 0 up to [`MODIFIER_FLOATS`]. Every map lensfun 0.3.4's `Initialize` adds, each at most
+/// once, in lensfun's order: in correct mode the scale, one or two projection maps, a
+/// distortion and TCA; in distort mode the distortion's inverse, the projection's maps,
+/// the scale and TCA's inverse.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Table {
     /// `NormScale`, `CenterX`, `CenterY` and `NormUnScale`, rounded to f32.
     pub frame: [f32; 4],
-    /// Devignetting's `k1`, `k2` and `k3`, and `1 / AspectRatioCorrection`.
+    /// Vignetting's `k1`, `k2` and `k3`, and `1 / AspectRatioCorrection`.
     pub vignetting: [f32; 4],
-    /// The scale map's factor, 1 without one; the distortion's model, 0 none, 1 poly3, 2
-    /// poly5 and 3 ptlens; TCA's, 0 none, 1 linear and 2 poly3; and 1 where devignetting
-    /// is on, else 0.
+    /// The scale map's factor, `1 / scale` in correct mode and `scale` in distort mode, 1
+    /// without one; the distortion's model, 0 none, 1 poly3, 2 poly5 and 3 ptlens, its
+    /// inverse in distort mode; TCA's, 0 none, 1 linear and 2 poly3, poly3's inverse in
+    /// distort mode; and 1 where vignetting is on, else 0.
     pub maps: [f32; 4],
-    /// poly3's `k1` and `1 − k1`, poly5's `k1` and `k2`, ptlens's `a`, `b`, `c` and `d =
-    /// 1 − a − b − c`, each rounded from double as lensfun rounds them.
+    /// poly3's `k1` and `1 − k1`, or in distort mode `1 / k1` and `(1 − k1) / k1` from it;
+    /// poly5's `k1` and `k2`; ptlens's `a`, `b`, `c` and `d = 1 − a − b − c`; each rounded
+    /// from double as lensfun rounds it.
     pub distortion: [f32; 4],
-    /// linear's `kr` and `kb`; poly3's `vr`, `vb`, `cr`, `cb`, `br` and `bb`.
+    /// linear's `kr` and `kb`, in distort mode `1 / kr` and `1 / kb`; poly3's `vr`, `vb`,
+    /// `cr`, `cb`, `br` and `bb`.
     pub tca: [f32; 8],
     /// The first and second projection maps, each its place in [`Projection::ALL`] from 1,
     /// 0 for none, then their `dist` and `inv_dist`, which lensfun gives both.
@@ -223,14 +228,39 @@ pub struct Table {
     /// 10¹⁶ radians there, which lensfun reduces in double and f32 cannot, so the setup
     /// computes it once for every pixel that reaches it.
     pub stand_in: [f32; 4],
+    /// 1 in distort mode, the callbacks lensfun adds with `reverse`, else 0; then 1 where a
+    /// coordinate or TCA map moves a pixel, so that `lensfun_main` runs and, in distort
+    /// mode, multiplies its output by vignetting's factor, else 0; two floats of 0. A
+    /// modifier with no callback that tells the modes apart, a projection alone, reads
+    /// as correct mode's, which renders the same.
+    pub mode: [f32; 4],
+}
+
+/// Where a coordinate map runs in the kernel's order (`coordinates` in
+/// `slang/common/lensfun.slang`), lensfun's priorities: correct mode's scale (100), the
+/// distortion's inverse (250), the projection's first and second maps (500), the
+/// distortion (750) and distort mode's scale (900).
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+enum Stage {
+    None,
+    ScaleFirst,
+    Undistort,
+    FirstProjection,
+    SecondProjection,
+    Distort,
+    ScaleLast,
+}
+
+/// Whether `reverse`, one callback's mode, agrees with the mode the callbacks before it
+/// gave, `mode`, which takes it where none did.
+fn agrees(mode: &mut Option<bool>, reverse: bool) -> bool {
+    *mode.get_or_insert(reverse) == reverse
 }
 
 impl Table {
-    /// The table of `modifier`'s callbacks in correct mode, the NaN checks off; `None` for
-    /// one the kernel does not hold yet: distort mode's inverses, a scale or a projection
-    /// after the distortion or a scale after a projection, or devignetting's reverse,
-    /// vignetting. Distort mode's scale alone, with no inverse before it, reads as correct
-    /// mode's: callers refuse distort mode first.
+    /// The table of `modifier`'s callbacks, the NaN checks off; `None` for callbacks no
+    /// `Initialize` adds: the two modes' maps mixed, a map twice, a map out of lensfun's
+    /// order, or two projection maps of different focal lengths.
     pub fn of(modifier: &Modifier) -> Option<Table> {
         let frame = [
             modifier.norm_scale,
@@ -245,80 +275,136 @@ impl Table {
             maps: [1.0, 0.0, 0.0, 0.0],
             ..Table::default()
         };
-        let mut distorted = false;
-        let mut projections = 0;
+        let mut reverse = None;
+        let mut stage = Stage::None;
         for callback in modifier.coord_maps() {
-            match callback.map {
-                // Correct mode's scale comes first, at priority 100.
-                CoordMap::Scale { factor } if !distorted && projections == 0 => {
+            let (next, mode) = match callback.map {
+                CoordMap::Scale { factor } => {
                     table.maps[0] = factor;
+                    match callback.priority {
+                        100 => (Stage::ScaleFirst, Some(false)),
+                        900 => (Stage::ScaleLast, Some(true)),
+                        _ => return None,
+                    }
                 }
-                // Then the projection's one or two maps, at 500, of one dist and inv_dist.
                 CoordMap::Geometry {
                     projection,
                     dist,
                     inv_dist,
-                } if !distorted && projections < 2 => {
-                    if projections == 1 && table.projection[2..] != [dist, inv_dist] {
-                        return None;
-                    }
+                } => {
+                    let next = if stage < Stage::FirstProjection {
+                        Stage::FirstProjection
+                    } else {
+                        if table.projection[2..] != [dist, inv_dist] {
+                            return None;
+                        }
+                        Stage::SecondProjection
+                    };
                     let kind = Projection::ALL
                         .iter()
                         .position(|each| *each == projection)
                         .expect("every projection is listed")
                         + 1;
-                    table.projection[projections] = kind as f32;
+                    let slot = usize::from(next == Stage::SecondProjection);
+                    table.projection[slot] = kind as f32;
                     table.projection[2..].copy_from_slice(&[dist, inv_dist]);
-                    projections += 1;
+                    (next, None)
                 }
                 CoordMap::DistPoly3 { k1 } => {
                     table.maps[1] = 1.0;
                     table.distortion = [k1, (1.0 - f64::from(k1)) as f32, 0.0, 0.0];
+                    (Stage::Distort, Some(false))
                 }
-                CoordMap::DistPoly5 { k1, k2 } => {
+                CoordMap::UnDistPoly3 { inv_k1 } => {
+                    table.maps[1] = 1.0;
+                    // `ModifyCoord_UnDist_Poly3`'s `(1 - 1.0 / inv_k1) * inv_k1`, a float.
+                    let inv_k1_64 = f64::from(inv_k1);
+                    let one_minus_k1_div_k1 = ((1.0 - 1.0 / inv_k1_64) * inv_k1_64) as f32;
+                    table.distortion = [inv_k1, one_minus_k1_div_k1, 0.0, 0.0];
+                    (Stage::Undistort, Some(true))
+                }
+                CoordMap::DistPoly5 { k1, k2 } | CoordMap::UnDistPoly5 { k1, k2 } => {
                     table.maps[1] = 2.0;
                     table.distortion = [k1, k2, 0.0, 0.0];
+                    let reverse = matches!(callback.map, CoordMap::UnDistPoly5 { .. });
+                    let next = if reverse {
+                        Stage::Undistort
+                    } else {
+                        Stage::Distort
+                    };
+                    (next, Some(reverse))
                 }
-                CoordMap::DistPtLens { a, b, c } => {
+                CoordMap::DistPtLens { a, b, c } | CoordMap::UnDistPtLens { a, b, c } => {
                     table.maps[1] = 3.0;
                     let d = (1.0 - f64::from(a) - f64::from(b) - f64::from(c)) as f32;
                     table.distortion = [a, b, c, d];
+                    let reverse = matches!(callback.map, CoordMap::UnDistPtLens { .. });
+                    let next = if reverse {
+                        Stage::Undistort
+                    } else {
+                        Stage::Distort
+                    };
+                    (next, Some(reverse))
                 }
-                CoordMap::Scale { .. }
-                | CoordMap::UnDistPoly3 { .. }
-                | CoordMap::UnDistPoly5 { .. }
-                | CoordMap::UnDistPtLens { .. }
-                | CoordMap::Geometry { .. } => return None,
+            };
+            if next <= stage || mode.is_some_and(|mode| !agrees(&mut reverse, mode)) {
+                return None;
             }
-            distorted |= table.maps[1] != 0.0;
+            stage = next;
         }
-        if projections == 2 {
+        if table.projection[1] != 0.0 {
             table.stand_in = stand_in(&table.projection);
         }
         for callback in modifier.subpixel_maps() {
-            match callback.map {
-                SubpixelMap::TcaLinear { kr, kb } => {
-                    table.maps[2] = 1.0;
-                    table.tca[..2].copy_from_slice(&[kr, kb]);
-                }
-                SubpixelMap::TcaPoly3 { terms } => {
-                    table.maps[2] = 2.0;
-                    table.tca[..6].copy_from_slice(&terms);
-                }
-                SubpixelMap::UnTcaLinear { .. } | SubpixelMap::UnTcaPoly3 { .. } => {
-                    return None;
-                }
+            if table.maps[2] != 0.0 {
+                return None;
             }
+            let (model, mode) = match callback.map {
+                SubpixelMap::TcaLinear { kr, kb } | SubpixelMap::UnTcaLinear { kr, kb } => {
+                    table.tca[..2].copy_from_slice(&[kr, kb]);
+                    let reverse = matches!(callback.map, SubpixelMap::UnTcaLinear { .. });
+                    (1.0, reverse)
+                }
+                SubpixelMap::TcaPoly3 { terms } | SubpixelMap::UnTcaPoly3 { terms } => {
+                    table.tca[..6].copy_from_slice(&terms);
+                    let reverse = matches!(callback.map, SubpixelMap::UnTcaPoly3 { .. });
+                    (2.0, reverse)
+                }
+            };
+            if !agrees(&mut reverse, mode) {
+                return None;
+            }
+            table.maps[2] = model;
         }
         for callback in modifier.colour_maps() {
-            if callback.map.reverse {
+            if table.maps[3] != 0.0 || !agrees(&mut reverse, callback.map.reverse) {
                 return None;
             }
             let [k1, k2, k3] = callback.map.terms;
             table.vignetting = [k1, k2, k3, callback.map.to_diagonal];
             table.maps[3] = 1.0;
         }
+        let warps = !modifier.coord_maps().is_empty() || !modifier.subpixel_maps().is_empty();
+        table.mode = [
+            f32::from(u8::from(reverse == Some(true))),
+            f32::from(u8::from(warps)),
+            0.0,
+            0.0,
+        ];
         Some(table)
+    }
+
+    /// Whether a coordinate or TCA map moves a pixel, so that `lensfun_main` runs.
+    pub fn warps(&self) -> bool {
+        self.mode[1] != 0.0
+    }
+
+    /// Whether `lensfun_vignette` multiplies by lensfun's factor: in correct mode
+    /// devignetting's, on the input before the warp; in distort mode vignetting's where
+    /// no map moves a pixel, so that the output is the input's pixel. In distort mode with
+    /// a warp, `lensfun_main` multiplies its output by it.
+    pub fn vignettes_input(&self) -> bool {
+        self.maps[3] != 0.0 && (self.mode[0] == 0.0 || !self.warps())
     }
 
     /// The kernel's table: [`MODIFIER_FLOATS`] floats of the modifier, then, with the
@@ -334,6 +420,7 @@ impl Table {
         floats.extend_from_slice(&self.checks);
         floats.extend_from_slice(&self.rounding);
         floats.extend_from_slice(&self.stand_in);
+        floats.extend_from_slice(&self.mode);
         floats.resize(MODIFIER_FLOATS, 0.0);
         if let Some(vignette) = vignette {
             floats.extend(vignette.spline());
@@ -377,18 +464,18 @@ pub fn pipe_size(scale: f32, extent: [u32; 2]) -> [f32; 2] {
     extent.map(|side| scale * side as f32)
 }
 
-/// The Lensfun method's maps for `params` on `image`: none where lensfun's database is
-/// unavailable, where the render copies, where its maps move no pixel (vignetting
-/// alone), or for what `prepare` does not port yet, distort mode.
+/// The Lensfun method's maps for `params` on `image`, in either mode: none where
+/// lensfun's database is unavailable, where the render copies, where its maps move no
+/// pixel (vignetting alone), or where the kernel's table cannot hold them, which `prepare`
+/// refuses.
 pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensfunGeometry> {
     let committed = commit(super::database().ok()?, params, image);
-    if committed.copies() || committed.settings.reverse {
+    if committed.copies() {
         return None;
     }
     let (modifier, _) = committed.modifier([image.width as f32, image.height as f32], false)?;
-    Table::of(&modifier)?;
-    let warps = !modifier.coord_maps().is_empty() || !modifier.subpixel_maps().is_empty();
-    warps.then(|| LensfunGeometry {
+    let table = Table::of(&modifier)?;
+    table.warps().then(|| LensfunGeometry {
         committed,
         interpolator: interpolator(image.warp_interpolator),
     })
@@ -407,22 +494,24 @@ pub fn prepare(
     prepare_with(super::database(), params, image, input)
 }
 
-/// The Lensfun method's render in correct mode, darktable's two loops (decision 167):
-/// where devignetting or the manual vignette is on, `lensfun_vignette`, per pixel of the
-/// input buffer, into scratch of the input's size, 16 bytes a pixel, bound in the
-/// output's place; then `lensfun_main`, every channel's position through lensfun's maps
-/// and sampled from that scratch, or from the input where `lensfun_vignette` does not
-/// run, writing the output region. Where no map moves a pixel, `lensfun_vignette` alone
-/// writes the output; where darktable copies (no lens, no maker or no crop factor), the
-/// manual vignette's gain alone. None where the render changes no pixel. Both take the
-/// embedded method's uniforms, with no knots and no flags, so the derivative entry points
-/// bound as `lensfun_main` give 0, and the table [`Table::bytes`].
+/// The Lensfun method's render in either mode, darktable's two loops (decision 167):
+/// where the manual vignette is on, or devignetting in correct mode, `lensfun_vignette`,
+/// per pixel of the input buffer, into scratch of the input's size, 16 bytes a pixel,
+/// bound in the output's place; then `lensfun_main`, every channel's position through
+/// lensfun's maps and sampled from that scratch, or from the input where
+/// `lensfun_vignette` does not run, writing the output region, in distort mode multiplied
+/// by vignetting's factor at the output pixel. Where no map moves a pixel,
+/// `lensfun_vignette` alone writes the output, with lensfun's factor in either mode;
+/// where darktable copies (no lens, no maker or no crop factor), the manual vignette's
+/// gain alone. None where the render changes no pixel. Both take the embedded method's
+/// uniforms, with no knots and no flags, so the derivative entry points bound as
+/// `lensfun_main` give 0, and the table [`Table::bytes`].
 ///
 /// # Errors
 ///
 /// `Unavailable` where lensfun's database is, its reason in `why`
-/// ([`Unavailable::refusal`]); `NotPorted` in distort mode and for warp interpolators
-/// other than bicubic.
+/// ([`Unavailable::refusal`]); `NotPorted` for warp interpolators other than bicubic, and
+/// for callbacks the kernel's table cannot hold, which no `Initialize` adds.
 pub fn prepare_with(
     database: Result<&Database, &Unavailable>,
     params: &ParamValues,
@@ -433,23 +522,21 @@ pub fn prepare_with(
     let committed = commit(database, params, image);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);
-    let (table, warps) = if committed.copies() {
-        (Table::default(), false)
+    let table = if committed.copies() {
+        Table::default()
     } else {
-        if committed.settings.reverse {
-            return Err(not_ported("the Lensfun method's distort mode").into());
-        }
         let (modifier, _) = committed
             .modifier(size, false)
             .expect("a lens where the render does not copy");
-        let mut table =
-            Table::of(&modifier).ok_or(not_ported("the Lensfun method's distort mode"))?;
+        let mut table = Table::of(&modifier).ok_or(not_ported(
+            "a combination of lensfun's maps the kernel's table does not hold",
+        ))?;
         table.checks[0] = if committed.nan_checks() { 1.0 } else { 0.0 };
-        let warps = !modifier.coord_maps().is_empty() || !modifier.subpixel_maps().is_empty();
-        (table, warps)
+        table
     };
-    let devignettes = table.maps[3] != 0.0;
-    if !warps && !devignettes && vignette.is_none() {
+    let warps = table.warps();
+    let vignettes_input = table.vignettes_input();
+    if !warps && table.maps[3] == 0.0 && vignette.is_none() {
         return Ok(Prepared {
             output: *input,
             passes: Vec::new(),
@@ -500,7 +587,7 @@ pub fn prepare_with(
     let mut passes = Vec::new();
     let mut scratch = Vec::new();
     let mut source = Resource::Input;
-    if devignettes || vignette.is_some() {
+    if vignettes_input || vignette.is_some() {
         scratch.push(Scratch::per_pixel(input, 16));
         source = Resource::Scratch(0);
         passes.push(pass(

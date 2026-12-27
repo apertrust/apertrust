@@ -558,12 +558,12 @@ mod tests {
     fn a_refusal_says_whether_the_port_or_the_install_lacks_it() {
         let not_ported: PrepareError = NotPorted {
             operation: "lens",
-            what: "distort mode",
+            what: "warp interpolators other than bicubic",
         }
         .into();
         assert_eq!(
             not_ported.to_string(),
-            "lens: distort mode is not ported yet"
+            "lens: warp interpolators other than bicubic is not ported yet"
         );
         let unavailable: PrepareError = Unavailable {
             operation: "lens",

@@ -209,25 +209,41 @@ fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f
     )
 }
 
-/// The input [`positions_match`] uploads for `output`: the geometry's region `bounds`
-/// where the adapter makes and binds a buffer that size, else the box of every tap the
-/// window's channels take: on lavapipe, which binds 128 MiB, for a window of the 6000 ×
-/// 4000 frame at pipe scale 1 whose border's positions leave the frame, so its region is
-/// the whole frame. The box holds lensfun's positions clamped into the bounds as the
-/// kernel clamps them, one not finite at the last column and row, widened by bicubic's
-/// taps, a pixel before and two after, and by a pixel more for the tolerance.
-fn input_of(
+/// The largest image the adapter makes and binds whole, in bytes: the limits the engine's
+/// `check_size` and `check_binding` hold an image's buffer to.
+fn binding_limit() -> u64 {
+    let limits = gpu().context.device.limits();
+    limits
+        .max_buffer_size
+        .min(limits.max_storage_buffer_binding_size)
+}
+
+/// The bytes of an image of `region`'s size, 16 a pixel.
+fn bytes_of([_, _, width, height]: [u32; 4]) -> u64 {
+    u64::from(width) * u64::from(height) * 16
+}
+
+/// The input a Lensfun method's test uploads for `output`, whose geometry's region is
+/// `bounds`: the bounds where the adapter binds an image that size ([`binding_limit`]),
+/// else the box of every tap the window's channels take, so a small adapter still renders
+/// every window whose taps it can bind: on lavapipe, which binds 128 MiB, a window of the
+/// 6000 × 4000 frame at pipe scale 1 whose region is the whole frame. The box holds
+/// lensfun's positions (`modifier`'s) clamped into the bounds as the kernel clamps them,
+/// one not finite at the last column and row, where the kernel's lies if its NaN checks
+/// are off or its f32 position is finite, widened by bicubic's taps, a pixel before and
+/// two after, and by a pixel more for the tolerance.
+/// `None` where even the box is more than the adapter binds, the window's taps reaching
+/// both ends of the bounds, which the engine, binding the bounds, refuses too: counted in
+/// `refused`, the windows and their channels.
+fn lensfun_input(
     modifier: &apertrust_lensfun::Modifier,
     output: [u32; 4],
     bounds: [u32; 4],
-) -> [u32; 4] {
-    let limits = gpu().context.device.limits();
-    let limit = limits
-        .max_buffer_size
-        .min(limits.max_storage_buffer_binding_size);
-    let bytes = |[_, _, w, h]: [u32; 4]| u64::from(w) * u64::from(h) * 16;
-    if bytes(bounds) <= limit {
-        return bounds;
+    refused: &mut (usize, usize),
+) -> Option<[u32; 4]> {
+    let limit = binding_limit();
+    if bytes_of(bounds) <= limit {
+        return Some(bounds);
     }
     let last = [bounds[2] - 1, bounds[3] - 1];
     let (mut lo, mut hi) = (last, [0, 0]);
@@ -259,13 +275,12 @@ fn input_of(
         hi[0] - lo[0] + 1,
         hi[1] - lo[1] + 1,
     ];
-    assert!(
-        bytes(tight) <= limit,
-        "the taps of {output:?} span {tight:?} of the bounds {bounds:?}, {} bytes, more than \
-         the adapter's {limit}",
-        bytes(tight)
-    );
-    tight
+    if bytes_of(tight) > limit {
+        refused.0 += 1;
+        refused.1 += 3 * (output[2] * output[3]) as usize;
+        return None;
+    }
+    Some(tight)
 }
 
 /// The render of what `prepare` gives for `image` at `place`, from the input buffer
