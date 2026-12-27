@@ -14,11 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the tests of several modules share: an adapter over the engine's synthetic session.
+//! What the tests of several modules share: an adapter over the engine's synthetic session,
+//! editing with the built-in tools or a test's own.
 
 use std::sync::mpsc;
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
+use apertrust_tools::ProcessingTool;
 
 use crate::access::Level;
 use crate::adapter::Adapter;
@@ -26,6 +28,14 @@ use crate::headless::Headless;
 
 /// An adapter granted `level` over a synthetic session, or none with no GPU adapter.
 pub fn adapter(level: Level) -> Option<Adapter> {
+    adapter_among(level, apertrust_tools::TOOLS)
+}
+
+/// [`adapter`] over a session editing with `tools`.
+pub fn adapter_among(
+    level: Level,
+    tools: &'static [&'static dyn ProcessingTool],
+) -> Option<Adapter> {
     let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
         eprintln!("no GPU adapter: a session needs one");
         return None;
@@ -34,7 +44,7 @@ pub fn adapter(level: Level) -> Option<Adapter> {
     let session = apertrust_engine::session::testing::start(
         gpu.clone(),
         apertrust_operations::OPERATIONS,
-        apertrust_tools::TOOLS,
+        tools,
         "0.1.0",
         move || {
             let _ = woken.send(());

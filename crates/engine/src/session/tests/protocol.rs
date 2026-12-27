@@ -1196,6 +1196,15 @@ fn every_event() -> Vec<Event> {
                     height: 72,
                     tiles: 1,
                     newer: false,
+                    notes: vec![ToolNote {
+                        tool: "lens_correction",
+                        note: apertrust_plugin::Note {
+                            id: "camera_not_found",
+                            kind: apertrust_plugin::NoteKind::NotApplied,
+                            text: "the Lensfun method: lensfun's database has no camera X-T3"
+                                .to_owned(),
+                        },
+                    }],
                 },
             },
         },
@@ -3049,6 +3058,36 @@ fn a_tool_s_notes_cross_the_wire() {
     older.as_object_mut().unwrap().remove("notes");
     let older: ToolState = serde_json::from_value(older).unwrap();
     assert!(older.notes.is_empty());
+}
+
+/// An exported photo's notes cross the wire, each with its tool and its note, which the
+/// sample's events, compared as text, cannot hold alone; a result written before notes
+/// reads as noting nothing (decision 171).
+#[test]
+fn an_exported_photo_s_notes_cross_the_wire() {
+    let result = every_event().into_iter().find_map(|event| match event {
+        Event::Export {
+            status: ExportStatus::Done { result, .. },
+            ..
+        } if matches!(result, PhotoResult::Written { .. }) => Some(result),
+        _ => None,
+    });
+    let result = result.expect("the sample's photo written");
+    let (json, read) = round_trip(&result);
+    assert_eq!(read, result);
+    assert!(
+        json.ends_with(
+            r#""notes":[{"tool":"lens_correction","note":{"id":"camera_not_found","kind":"NotApplied","text":"the Lensfun method: lensfun's database has no camera X-T3"}}]}}"#
+        ),
+        "{json}"
+    );
+    let mut older: serde_json::Value = serde_json::from_str(&json).unwrap();
+    older["data"].as_object_mut().unwrap().remove("notes");
+    let older: PhotoResult = serde_json::from_value(older).unwrap();
+    let PhotoResult::Written { notes, .. } = older else {
+        panic!("{older:?}");
+    };
+    assert!(notes.is_empty());
 }
 
 /// A text value, decision 169's, tagged as every other value, and a text too long

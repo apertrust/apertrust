@@ -214,6 +214,7 @@ pub use cache::{CACHE_READ, CACHE_REMOVE, CacheOptions, size_in_unit};
 pub(crate) use handle::{Inbox, Wake};
 pub use handle::{Sender, Session, ViewOptions};
 use history::{history_move, undo_or_redo};
+pub use notes::tool_notes;
 pub(crate) use open::Load;
 use open::{Decodes, Stage};
 pub(crate) use outbox::Outbox;

@@ -18,6 +18,8 @@ apertrust-base = { workspace = true, features = ["folders", "log"] }
 apertrust-engine.workspace = true
 apertrust-export.workspace = true
 apertrust-operations.workspace = true
+# The kinds of an operation's notes, which the results word (decision 171).
+apertrust-plugin.workspace = true
 apertrust-tools.workspace = true
 rmcp.workspace = true
 serde.workspace = true
@@ -33,6 +35,8 @@ apertrust-base = { workspace = true, features = ["build"] }
 [dev-dependencies]
 # A session whose raws are the tools crate's synthetic photo, for the MCP tools' tests.
 apertrust-engine = { workspace = true, features = ["testing"] }
+# Its `testing::UnknownCamera`, whose renders note that lensfun finds no camera.
+apertrust-tools = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
 
 [lints]

@@ -57,6 +57,7 @@ mod history;
 mod import;
 mod info;
 mod library;
+mod notes;
 mod preview;
 mod set_flags;
 mod sidecar_edit;

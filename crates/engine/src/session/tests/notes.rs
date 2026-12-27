@@ -557,7 +557,7 @@ fn time_the_plan(driven: &Driven) {
                 crate::session::values::UpTo::new(&bound.instances, &live, open.raw.sensor);
             let noted = crate::session::notes::noted(&mut plans, &engine.tools);
             assert_eq!(noted.len(), 1);
-            assert_eq!(noted[0].1.id, "shading_overcorrected");
+            assert_eq!(noted[0].note.id, "shading_overcorrected");
             let plan = plans.plan(lens::MANIFEST.id).expect("planned");
             assert!(plan.operations.iter().any(|op| op.id == "lens"));
         },

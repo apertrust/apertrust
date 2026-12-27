@@ -502,6 +502,44 @@ fn a_job_s_tiles_are_at_most_its_edge_and_the_budget_s() {
     assert_eq!(tiles(budget, Some(1024)), Some([64, 64]));
 }
 
+/// An export gives its plan's notes once, the same whole and in tiles (decision 171): Lens
+/// correction's Lensfun method on a camera lensfun's database lacks, which it renders
+/// uncorrected.
+#[test]
+fn an_export_gives_its_plan_s_notes_whole_and_in_tiles() {
+    use apertrust_operations::lens::{self, LENSFUN};
+    use apertrust_plugin::{Note, NoteKind, Value};
+
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let image = tools::image();
+    let mut instances = edit::instances(&Edit::default(), OPERATIONS, &[], &image)
+        .all()
+        .unwrap();
+    let mut params = ParamValues::new();
+    params.set("method", Value::Choice(LENSFUN));
+    params.set("camera", Value::Text(tools::UNKNOWN_CAMERA.to_owned()));
+    instances.push(Instance {
+        operation: &lens::Lens,
+        params,
+        number: 0,
+        second_slot: false,
+    });
+    instances.sort_by(|a, b| a.slot().pipeline_order(&b.slot()));
+    let note = Note {
+        id: "camera_not_found",
+        kind: NoteKind::NotApplied,
+        text: tools::UNKNOWN_CAMERA_NOTE.to_owned(),
+    };
+    for (tiling, tiled) in [(Tiling::Whole, false), (Tiling::Tiles([32, 32]), true)] {
+        let input = GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
+        let exported =
+            pollster::block_on(export(&gpu, &instances, &image, input, tiling)).expect("exported");
+        assert_eq!(exported.tiles > 1, tiled, "{tiling:?}");
+        assert_eq!(exported.notes, [("lens", 0, note.clone())], "{tiling:?}");
+    }
+}
+
 /// A tiled export's line adds up its renders, the GPU's times only where the device
 /// gave them all.
 #[test]

@@ -40,7 +40,7 @@ use apertrust_plugin::ImageContext;
 use apertrust_tools::{ControlValue, check};
 
 use crate::preview::{EXPOSURE, write_file};
-use crate::{OPERATIONS, TOOLS, beside, drag};
+use crate::{OPERATIONS, TOOLS, beside, drag, notes};
 
 /// What `preview --zoom` runs.
 pub(crate) struct Options {
@@ -211,6 +211,10 @@ struct Client {
     viewed: u64,
     /// The last command a frame or the values include ([`beside::told`]).
     told: u64,
+    /// The raw the run was asked for, which its notes name.
+    file: PathBuf,
+    /// The notes said on stderr (decision 171), each once however many values report it.
+    warned: notes::Warned,
 }
 
 impl Client {
@@ -231,6 +235,8 @@ impl Client {
                     self.frame = Some((frame, at));
                 }
                 Event::Values(values) => {
+                    self.warned
+                        .warn(&mut std::io::stderr(), &self.file, values.notes());
                     for tool in &values.tools {
                         self.enabled.insert(tool.tool.to_string(), tool.enabled);
                     }
@@ -551,16 +557,17 @@ pub(crate) fn run(path: &Path, options: Options, engine: engine::Options) -> Res
         }
         Ok(photo)
     });
-    let result = staged.and_then(|photo| zoom(&photo, &options, engine));
+    let result = staged.and_then(|photo| zoom(path, &photo, &options, engine));
     let _ = std::fs::remove_dir_all(&folder);
     result
 }
 
+/// [`run`] on `photo`, the link to the raw at `path` in the run's own folder.
 #[expect(
     clippy::too_many_lines,
     reason = "one timing run of the zoomed view, step by step: open, zoom, pans, changes, report"
 )]
-fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> {
+fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -> Result<()> {
     // The CLI writes no disk cache (decision 43).
     let (session, gpu, wakes) = Session::headless(
         &engine,
@@ -583,6 +590,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         view_only: false,
         viewed: 0,
         told: 0,
+        file: path.to_owned(),
+        warned: notes::Warned::default(),
     };
     client.session.send(Command::Open(photo.to_owned()));
     let (width, height) = options.bounds;

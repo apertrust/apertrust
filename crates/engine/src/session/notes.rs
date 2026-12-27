@@ -19,16 +19,16 @@
 //! instance renders whose operation's manifest lists notes, the values report plans the
 //! edit up to the last such operation, as for a computed value and sharing its plan
 //! ([`UpTo`]), and takes the plan's notes. Each goes to the tool that owns its instance's
-//! parameters, turns on that tool's warning of its id, and is warned of in the log once
-//! for the photo.
+//! parameters ([`tool_notes`], which an export's results and the CLI name them by too),
+//! turns on that tool's warning of its id, and is warned of in the log once for the photo.
 
 use std::collections::BTreeSet;
 
 use apertrust_plugin::Note;
 use apertrust_tools::ProcessingTool;
 
-use super::ToolState;
 use super::values::UpTo;
+use super::{ToolNote, ToolState};
 
 /// The notes the log has warned of for the open photo, each by its tool, its id and its
 /// text, so a values report warns only of one it has not.
@@ -39,7 +39,7 @@ pub(super) struct Logged(BTreeSet<(&'static str, &'static str, String)>);
 /// parameters, in pipeline order, from the plan up to the last of them whose operation's
 /// manifest lists notes. None where no instance's does, as for most edits, which then plan
 /// nothing for them; none where the plan fails, which the render reports.
-pub(super) fn noted(plans: &mut UpTo, tools: &[&dyn ProcessingTool]) -> Vec<(&'static str, Note)> {
+pub(super) fn noted(plans: &mut UpTo, tools: &[&dyn ProcessingTool]) -> Vec<ToolNote> {
     let last = (plans.instances.iter())
         .rev()
         .find(|instance| !instance.operation.manifest().notes.is_empty());
@@ -49,9 +49,24 @@ pub(super) fn noted(plans: &mut UpTo, tools: &[&dyn ProcessingTool]) -> Vec<(&'s
     let Some(plan) = plans.plan(last.operation.manifest().id) else {
         return Vec::new();
     };
-    (plan.notes().into_iter())
+    tool_notes(tools, plan.notes())
+}
+
+/// Each of `notes`, a plan's ([`Plan::notes`]) with its operation and its instance's
+/// number, named by the tool among `tools` that owns a parameter of that instance
+/// (decision 29), the first one listed, in their order; one no tool among them owns is
+/// left out, as no client can say whose it is.
+///
+/// [`Plan::notes`]: crate::pipeline::Plan::notes
+pub fn tool_notes<'n>(
+    tools: &[&dyn ProcessingTool],
+    notes: impl IntoIterator<Item = (&'n str, u32, &'n Note)>,
+) -> Vec<ToolNote> {
+    (notes.into_iter())
         .filter_map(|(operation, instance, note)| {
-            Some((owner(tools, operation, instance)?, note.clone()))
+            let tool = owner(tools, operation, instance)?;
+            let note = note.clone();
+            Some(ToolNote { tool, note })
         })
         .collect()
 }
@@ -71,12 +86,8 @@ fn owner(tools: &[&dyn ProcessingTool], operation: &str, instance: u32) -> Optio
 /// Puts each of `noted` in its tool's state among `states`, turning on the tool's warning
 /// of the note's id, and warns of it under `pipe` the first time for the photo. A tool off
 /// or hidden reports none: its instances do not render (decision 32).
-pub(super) fn report(
-    states: &mut [ToolState],
-    noted: Vec<(&'static str, Note)>,
-    logged: &mut Logged,
-) {
-    for (tool, note) in noted {
+pub(super) fn report(states: &mut [ToolState], noted: Vec<ToolNote>, logged: &mut Logged) {
+    for ToolNote { tool, note } in noted {
         let Some(state) = (states.iter_mut()).find(|state| state.tool == tool) else {
             continue;
         };

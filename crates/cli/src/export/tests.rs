@@ -273,3 +273,67 @@ fn a_preset_is_named_by_a_built_in_s_id_then_the_person_s_then_a_built_in_s_name
     assert!(export_preset("Web", None).is_err());
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+/// Through the session's job, a photo whose camera lensfun's database lacks is written
+/// uncorrected and the command succeeds, so its status is 0, with a warning line on
+/// stderr naming the photo, the tool and the Lensfun method's note (decision 171).
+#[test]
+fn the_job_writes_a_photo_whose_camera_lensfun_lacks_and_warns_of_it() {
+    use std::sync::mpsc;
+
+    use apertrust_engine::gpu::GpuOptions;
+    use apertrust_engine::session::Event;
+    use apertrust_export::settings::OnConflict;
+    use apertrust_tools::testing::{UNKNOWN_CAMERA_NOTE, UnknownCamera};
+
+    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
+        eprintln!("no GPU adapter: a session needs one");
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("apertrust-cli-notes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    // The session's raws are synthetic, whatever the file holds.
+    let photo = folder.join("a.ARW");
+    std::fs::write(&photo, b"synthetic").unwrap();
+    let (woken, wakes) = mpsc::channel();
+    let session = session::testing::start(gpu, OPERATIONS, &[&UnknownCamera], "0.1.0", move || {
+        let _ = woken.send(());
+    });
+    let until = |done: &dyn Fn(&Event) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(600);
+        while !session.events().iter().any(done) {
+            assert!(Instant::now() < deadline, "the session did not answer");
+            let _ = wakes.recv_timeout(Duration::from_millis(200));
+        }
+    };
+    // The tool on in the photo's edit, as a person turns it on, which the job exports.
+    let open = session.send(session::Command::Open(photo.clone()));
+    until(&|e| matches!(e, Event::Values(values) if values.live && values.through >= open));
+    let on = session.send(session::Command::Enable {
+        tool: "unknown_camera".to_owned(),
+        on: true,
+    });
+    until(&|e| matches!(e, Event::Values(values) if values.through >= on));
+    let out = folder.join("out");
+    let settings = ExportSettings {
+        path: format!("{}/$(FILE.NAME)", out.display()).replace('\\', "/"),
+        on_conflict: OnConflict::CreateUniqueFilename,
+        format: Format::Png(png::Options::default()),
+        size: Request::default(),
+    };
+    let mut warnings = Vec::new();
+    let files = [photo.clone()];
+    let places = Places::default();
+    run_job(&session, &wakes, &files, settings, places, &mut warnings).expect("exported");
+    assert!(out.join("a.png").is_file());
+    assert_eq!(
+        String::from_utf8(warnings).unwrap(),
+        format!(
+            "apertrust-cli: {}: warning: unknown_camera: {UNKNOWN_CAMERA_NOTE}\n",
+            photo.display()
+        )
+    );
+    drop(session);
+    let _ = std::fs::remove_dir_all(&folder);
+}

@@ -22,6 +22,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -36,7 +37,7 @@ use apertrust_engine::names::{self, Shot};
 use apertrust_engine::pipeline::{self, Limits, Pipe, Pipeline};
 use apertrust_engine::raw_histogram;
 use apertrust_engine::session::{
-    self, ExportSettings, ExportStatus, PhotoResult, Session, SessionError,
+    self, ExportSettings, ExportStatus, PhotoResult, Session, SessionError, tool_notes,
 };
 use apertrust_engine::settings::{self as engine, Source};
 use apertrust_engine::{raw, sidecar};
@@ -56,7 +57,7 @@ use apertrust_plugin::ImageDesc;
 
 use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
-use crate::{OPERATIONS, TOOLS, backend_named, places};
+use crate::{OPERATIONS, TOOLS, backend_named, notes, places};
 
 /// `export FILE...` and its flags.
 #[derive(Debug, clap::Args)]
@@ -305,8 +306,8 @@ fn export_all(
 }
 
 /// `export` through an in-process session's export job (decision 56; `docs/engine.md`,
-/// The CLI): `Export` sent, and each photo's result printed as the job reports it, until
-/// the job ends. A single photo's failure is the command's error, as before the job.
+/// The CLI): the session started, and the job run in it ([`run_job`]), its notes said on
+/// stderr.
 fn export_in_session(
     files: &[PathBuf],
     settings: ExportSettings,
@@ -322,13 +323,35 @@ fn export_in_session(
         apertrust_base::program!().version,
         None,
     )?;
+    run_job(
+        &session,
+        &wakes,
+        files,
+        settings,
+        places,
+        &mut std::io::stderr(),
+    )
+}
+
+/// `export`'s job in `session`, whose events `wakes` wakes this for: `Export` sent, and
+/// each photo's result printed as the job reports it, each note of a photo written said on
+/// `warnings` ([`notes::warn`]), until the job ends. A single photo's failure is the
+/// command's error, as before the job.
+fn run_job(
+    session: &Session,
+    wakes: &Receiver<()>,
+    files: &[PathBuf],
+    settings: ExportSettings,
+    places: Places,
+    warnings: &mut dyn Write,
+) -> Result<()> {
     let command = session.send(session::Command::Export {
         photos: files.to_vec(),
         settings,
         places,
     });
     let mut job = None;
-    let mut printed = Printed::new(files);
+    let mut printed = Printed::new(files, warnings);
     let mut ended = None;
     while ended.is_none() {
         // The session wakes this as events arrive; a look now and then besides, should
@@ -375,6 +398,8 @@ fn export_in_session(
 /// What `export` has printed of its job's photos.
 struct Printed<'a> {
     files: &'a [PathBuf],
+    /// Where the notes of the photos written are said: stderr, but in a test.
+    warnings: &'a mut dyn Write,
     /// When each photo began, for its line.
     started: Vec<Instant>,
     /// How many photos have ended.
@@ -387,9 +412,10 @@ struct Printed<'a> {
 }
 
 impl<'a> Printed<'a> {
-    fn new(files: &'a [PathBuf]) -> Self {
+    fn new(files: &'a [PathBuf], warnings: &'a mut dyn Write) -> Self {
         Self {
             files,
+            warnings,
             started: vec![Instant::now(); files.len()],
             done: 0,
             failed: 0,
@@ -422,6 +448,7 @@ impl<'a> Printed<'a> {
                 width,
                 height,
                 tiles,
+                notes,
                 ..
             } => {
                 let tiles = if tiles > 1 {
@@ -432,6 +459,7 @@ impl<'a> Printed<'a> {
                 let stored = DiskStored::Written(path);
                 let started = self.started[index];
                 println!("{}", stored_line(&stored, width, height, &tiles, started));
+                notes::warn(self.warnings, &self.files[index], &notes);
             }
             PhotoResult::Skipped { path, why } => {
                 println!("{}", skipped_line(&Skipped { path, why }));
@@ -546,12 +574,17 @@ fn export(
             String::new()
         };
         println!("{}", stored_line(&stored, width, height, &tiles, start));
+        if matches!(stored, DiskStored::Written(_)) {
+            let noted = (exported.notes.iter()).map(|(operation, i, note)| (*operation, *i, note));
+            notes::warn_of_plan(&mut std::io::stderr(), path, noted, TOOLS);
+        }
         return Ok(());
     }
     // The raw's histogram where an instance reads it, as an export counts it (decision 87).
     pollster::block_on(raw_histogram::fill(gpu, &instances, &mut image, &input))?;
     let pipe = resample.map_or(Pipe::Export, Pipe::Resampled);
     let plan = pipeline::plan(&instances, &image, input.desc(), pipe, &limits)?;
+    let noted = tool_notes(TOOLS, plan.notes());
     let (_, output_desc) = plan.output();
     let (width, height) = (output_desc.width, output_desc.height);
     // Each operation's passes, in dispatch order, to add their times up.
@@ -577,6 +610,9 @@ fn export(
         height,
     )?;
     println!("{}", stored_line(&stored, width, height, "", start));
+    if matches!(stored, DiskStored::Written(_)) {
+        notes::warn(&mut std::io::stderr(), path, &noted);
+    }
     Ok(())
 }
 

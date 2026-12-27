@@ -35,7 +35,7 @@ use apertrust_export::{Format, Places};
 use apertrust_tools::ControlValue;
 
 use crate::preview::EXPOSURE;
-use crate::{OPERATIONS, TOOLS};
+use crate::{OPERATIONS, TOOLS, notes};
 
 /// What `preview --beside-export` runs.
 pub(crate) struct Options {
@@ -72,6 +72,9 @@ struct Client {
     /// has ended.
     export: Option<(u64, Option<JobId>, bool)>,
     opened: bool,
+    /// The photo, which its notes' warning lines name.
+    file: PathBuf,
+    warned: notes::Warned,
 }
 
 impl Client {
@@ -90,6 +93,8 @@ impl Client {
                     });
                 }
                 Event::Values(values) => {
+                    self.warned
+                        .warn(&mut std::io::stderr(), &self.file, values.notes());
                     let control = values
                         .tools
                         .iter()
@@ -206,6 +211,8 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
         exposure: None,
         export: None,
         opened: false,
+        file: photo.to_owned(),
+        warned: notes::Warned::default(),
     };
     client.session.send(Command::Open(photo.to_owned()));
     let (width, height) = options.bounds;

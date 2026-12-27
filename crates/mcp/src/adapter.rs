@@ -25,7 +25,10 @@
 
 use std::collections::HashSet;
 
-use apertrust_engine::session::{Command, History, Note, StepId, StepSource, ToolState};
+use apertrust_engine::session::{
+    Command, History, Note, StepId, StepSource, ToolNote, ToolState, Values,
+};
+use apertrust_plugin::NoteKind;
 use apertrust_tools::{Control, ProcessingDefinition, ProcessingTool};
 use rmcp::model::{JsonObject, Tool};
 use serde::de::DeserializeOwned;
@@ -155,6 +158,7 @@ impl Adapter {
             "photo": photo.path,
             "view_only": photo.view_only.as_ref().map(ToString::to_string),
             "tools": tools,
+            "notes": notes(values),
             "history": steps(history),
             "through": values.through,
         }))
@@ -183,13 +187,12 @@ impl Adapter {
         let mut png = Vec::new();
         apertrust_export::png::write(image, &apertrust_export::png::Options::default(), &mut png)
             .map_err(|error| format!("The render failed: {error}."))?;
-        let through = self
-            .headless
-            .open_photo()
-            .map(|(_, values, _)| values.through);
+        let values = self.headless.open_photo().map(|(_, values, _)| values);
+        let through = values.map(|values| values.through);
+        let notes = values.map(notes).unwrap_or_default();
         Ok(Reply::Image {
             png,
-            json: json!({ "width": width, "height": height, "through": through }),
+            json: json!({ "width": width, "height": height, "notes": notes, "through": through }),
         })
     }
 
@@ -356,6 +359,26 @@ fn tool_state(definition: &ProcessingDefinition, state: &ToolState) -> Value {
         })
         .collect();
     json!({ "tool": state.tool, "on": state.enabled, "values": values })
+}
+
+/// What the operations of the open photo's tools note of its render (decision 171), as
+/// `get_state` and `render` give it: each note's tool, its kind and the operation's text, a
+/// result like any other, never an error.
+fn notes(values: &Values) -> Vec<Value> {
+    (values.notes().into_iter())
+        .map(|ToolNote { tool, note }| {
+            json!({ "tool": tool, "kind": kind(note.kind), "text": note.text })
+        })
+        .collect()
+}
+
+/// The word for a note of `kind`. Every kind reads as a warning, as the CLI words them:
+/// darktable-cli renders the photo uncorrected both where the lens is missing from
+/// lensfun's database and where the database itself is.
+fn kind(kind: NoteKind) -> &'static str {
+    match kind {
+        NoteKind::NotApplied | NoteKind::Unavailable | NoteKind::Warning => "warning",
+    }
 }
 
 /// The newest steps of `history`, newest first, each with its number, from 1, whether it
