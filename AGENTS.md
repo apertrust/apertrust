@@ -39,7 +39,7 @@ These are the rules for every change, in short; each names the standard in [stan
 17. The engine MUST NOT depend on UI code: every client reaches it through the session protocol, and widgets only emit commands.
 18. `unsafe` is denied workspace-wide; only the FFI crates, `apertrust-display` and `apertrust-gpu-memory`, MAY opt out, and the app's `android_main` is the one exception (decision 122).
 19. You SHOULD fix the code a lint reports, not silence it with `#[allow]` or a lint-config edit; where one must yield, `#[expect(lint, reason = …)]` says why ([standards/code.md](standards/code.md#lints)).
-20. You MUST NOT present unsupported, partial or placeholder behaviour as success: say so in the app, as an error from the CLI and in MCP results ([standards/code.md](standards/code.md#unsupported-is-never-success)).
+20. You MUST NOT present unsupported, partial or placeholder behaviour as success: say so in the app, as an error from the CLI and in MCP results; the one exception is an install file an operation ships that is missing or isn't the build's, said in a note, which the CLI and MCP give as a warning (decision 171; [standards/code.md](standards/code.md#unsupported-is-never-success)).
 21. A crate SHOULD be added only when its first real code lands and a module of an existing crate cannot do; its layer rule goes into the root `Cargo.toml`'s `[workspace.metadata.crate-deps]`.
 
 ## The GPU and kernels

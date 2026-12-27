@@ -49,6 +49,8 @@ Every other crate calls the base's functions. Within a `platform` module:
 
 Behaviour that is not supported, partial or a placeholder is never presented as success. The person is told, in the app (a disabled control with its reason in a tooltip, or a problem as a warning button), in the CLI (an error, a non-zero exit status) and in MCP results (an error, never an empty success). A command the session cannot carry out answers with its error, never silently.
 
+The one exception is an install file an operation ships that is missing or isn't the build's, said in a note (decision 171). The operation renders without what needs the file, the CLI prints the note as a warning and exits 0, and MCP results carry it, as darktable-cli renders a photo without lensfun's database. Any other unsupported, partial or placeholder behaviour stays an error in the CLI and MCP.
+
 ## The engine and the UI
 
 - **The engine never depends on UI code.** Every client (the desktop UI, the web UI, MCP, scripts) reaches it through the session protocol ([docs/session-protocol.md](../docs/session-protocol.md)).
