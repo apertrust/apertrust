@@ -34,7 +34,7 @@ pub struct Unavailable {
 
 **The engine:** `PlanError` gains `Unavailable(#[from] Unavailable)`, `#[error(transparent)]`, beside `NotPorted`, which stays for the planner's own refusals (the downscale's). `impl From<PrepareError> for PlanError` maps each variant to its own, by a match naming both with no wildcard, so the planner's two calls of `prepare` (`pipeline/builder.rs` and `pipeline/readouts.rs`) keep their `?`. On the wire it is `{"type":"Unavailable","data":{"operation":"lens","what":"the Lensfun method","why":"…"}}` inside `SessionError::Plan`, an addition; `NotPorted`'s JSON is unchanged.
 
-**Lens correction:** `prepare_with` maps lensfun's database being unavailable to `PrepareError::Unavailable(Unavailable { operation: "lens", what: "the Lensfun method", why })`, `why` the `lensfun::Unavailable`'s own text. Distort mode and warp interpolators other than bicubic stay `NotPorted`. So the CLI and the MCP server say, for a missing file:
+**Lens correction:** `prepare_with` maps lensfun's database being unavailable to `PrepareError::Unavailable(Unavailable { operation: "lens", what: "the Lensfun method", why })`, `why` the `lensfun::Unavailable`'s own text. Warp interpolators other than bicubic stay `NotPorted`. So the CLI and the MCP server say, for a missing file:
 
 ```text
 lens: the Lensfun method cannot run: lensfun's database is unavailable: cannot read its file slr-nikon.xml in /Applications/Apertrust.app/Contents/Resources/lensfun: No such file or directory (os error 2)
