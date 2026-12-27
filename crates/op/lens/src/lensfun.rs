@@ -31,6 +31,7 @@ mod setup;
 
 pub use setup::{
     Committed, MODIFIER_FLOATS, Table, commit, geometry, pipe_size, prepare, prepare_with,
+    shading_overcorrected_with,
 };
 
 use std::path::{Path, PathBuf};

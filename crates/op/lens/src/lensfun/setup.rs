@@ -36,8 +36,8 @@ use super::Unavailable;
 use super::defaults::{lens_type, lensfun_mods};
 use crate::setup::{ManualVignette, Splines, manual_vignette};
 use crate::{
-    DISTORT, DISTORTION, LensfunGeometry, MANIFEST, MODIFY_FLAG_BITS, SLOTS, TCA, Uniforms,
-    VIGNETTING, interpolator, is_monochrome, modify_flags_of, pass,
+    CORRECT, DISTORT, DISTORTION, LENSFUN, LensfunGeometry, MANIFEST, MODIFY_FLAG_BITS, SLOTS, TCA,
+    Uniforms, VIGNETTING, interpolator, is_monochrome, modify_flags_of, pass,
 };
 
 /// The floats of the table the modifier takes, before the manual vignette's spline: the
@@ -479,6 +479,40 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensfunGeo
         committed,
         interpolator: interpolator(image.warp_interpolator),
     })
+}
+
+/// Whether the Lensfun method corrects vignetting on a raw the camera already corrected,
+/// darktable 5.8.0's `_shading_overcorrected` (`lens.cc:383-403`), for an instance that is
+/// on, which its caller asks of: the method is Lensfun, its mode correct, its corrections
+/// ask for vignetting, the camera applied its own shading compensation
+/// (`Camera::shading_compensation`), and the corrections done include vignetting, so the
+/// lens has a vignetting calibration at these settings. Asked in darktable's order, so
+/// `database` is read only where the rest holds. It changes no pixel.
+///
+/// # Errors
+///
+/// `Unavailable` where the rest holds and lensfun's database is unavailable, as
+/// [`crate::corrections_done`] refuses (decision 170).
+pub fn shading_overcorrected_with<'a>(
+    database: impl FnOnce() -> Result<&'a Database, &'a Unavailable>,
+    params: &ParamValues,
+    image: &ImageContext,
+) -> Result<bool, PrepareError> {
+    let asked = MODIFY_FLAG_BITS
+        .get(params.choice("modify_flags") as usize)
+        .copied()
+        .unwrap_or(0);
+    let compensated = (image.camera.as_ref()).is_some_and(|camera| camera.shading_compensation);
+    if params.choice("method") != LENSFUN
+        || params.choice("inverse") != CORRECT
+        || asked & VIGNETTING == 0
+        || !compensated
+    {
+        return Ok(false);
+    }
+    let database = database().map_err(Unavailable::refusal)?;
+    let done = commit(database, params, image).corrections_done(image);
+    Ok(MODIFY_FLAG_BITS[done as usize] & VIGNETTING != 0)
 }
 
 /// The Lensfun method's render ([`prepare_with`]) over lensfun's database, read once.

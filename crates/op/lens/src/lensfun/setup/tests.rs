@@ -798,3 +798,125 @@ fn the_embedded_method_s_controls_change_nothing() {
     );
     assert_eq!(geometry(&tuned, &image), geometry(&plain, &image));
 }
+
+/// A colour photo of 600 × 400 whose camera applied its own shading compensation, or not.
+fn shading_compensated(on: bool) -> ImageContext {
+    let mut image = crate::testing::photo([600, 400], None, false);
+    image.camera.as_mut().unwrap().shading_compensation = on;
+    image
+}
+
+/// darktable 5.8.0's `_shading_overcorrected`: on only where every condition holds, each
+/// alone false turning it off, and lensfun's database read only where the rest holds, as
+/// darktable asks them in order. Without the database, it refuses as unavailable where it
+/// would be read, and is off where it is not (decision 170).
+#[test]
+fn the_shading_warning_needs_every_condition() {
+    let compensated = shading_compensated(true);
+    let lumix = |extra: &[(&str, Value)]| lensfun_params(lens("Lumix"), extra);
+    let asked = |bits| ("modify_flags", Value::Choice(modify_flags_of(bits)));
+    let method = |method| ("method", Value::Choice(method));
+    let unknown = ("lens", Value::Text("no such lens at all".to_owned()));
+    for (name, params, image, reads, warned) in [
+        ("every condition", lumix(&[]), &compensated, true, true),
+        (
+            "vignetting alone asked",
+            lumix(&[asked(VIGNETTING)]),
+            &compensated,
+            true,
+            true,
+        ),
+        (
+            "the manual vignette on too",
+            vignetted(&lumix(&[]), MANUAL_VIGNETTE),
+            &compensated,
+            true,
+            true,
+        ),
+        (
+            "distort mode",
+            lumix(&[("inverse", Value::Choice(DISTORT))]),
+            &compensated,
+            false,
+            false,
+        ),
+        (
+            "the embedded method",
+            lumix(&[method(crate::EMBEDDED_METADATA)]),
+            &compensated,
+            false,
+            false,
+        ),
+        (
+            "only manual vignette",
+            lumix(&[method(crate::ONLY_VIGNETTE)]),
+            &compensated,
+            false,
+            false,
+        ),
+        (
+            "vignetting not asked",
+            lumix(&[asked(DISTORTION | TCA)]),
+            &compensated,
+            false,
+            false,
+        ),
+        (
+            "no correction asked",
+            lumix(&[asked(0)]),
+            &compensated,
+            false,
+            false,
+        ),
+        (
+            "no vignetting calibration at these settings",
+            lensfun_params(lens("G12"), &[]),
+            &compensated,
+            true,
+            false,
+        ),
+        (
+            "no lens found",
+            lumix(&[unknown]),
+            &compensated,
+            true,
+            false,
+        ),
+        (
+            "shading compensation off",
+            lumix(&[]),
+            &shading_compensated(false),
+            false,
+            false,
+        ),
+        (
+            "no camera metadata",
+            lumix(&[]),
+            &ImageContext::full(600, 400),
+            false,
+            false,
+        ),
+    ] {
+        let read = || {
+            assert!(reads, "{name} reads lensfun's database");
+            Ok(database())
+        };
+        assert_eq!(
+            shading_overcorrected_with(read, &params, image),
+            Ok(warned),
+            "{name}"
+        );
+        assert_eq!(
+            crate::shading_overcorrected(&params, image),
+            Ok(warned),
+            "{name}"
+        );
+        let unavailable = Unavailable::Resources("no resources folder".to_owned());
+        let refused = PrepareError::Unavailable(unavailable.refusal());
+        assert_eq!(
+            shading_overcorrected_with(|| Err(&unavailable), &params, image),
+            if reads { Err(refused) } else { Ok(false) },
+            "{name} without lensfun's database"
+        );
+    }
+}

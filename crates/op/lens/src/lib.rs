@@ -41,7 +41,8 @@
 //! and in distort mode, darktable's `_commit_params_lf` and `_process_lf` with lensfun's
 //! maps, its projections and distort mode's Newton inverses among them, computed at every
 //! pixel, in the same kernel's `lensfun_vignette` and `lensfun_main`, its region and point
-//! maps the [`LensfunGeometry`].
+//! maps the [`LensfunGeometry`]. [`shading_overcorrected`] is its warning that vignetting
+//! may be corrected twice, darktable 5.8.0's, for the tool beside the corrections done.
 
 mod geometry;
 pub mod lensfun;
@@ -406,6 +407,23 @@ pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u3
         return Ok(lensfun::commit(database, params, image).corrections_done(image));
     }
     Ok(modify_flags_of(commit(params, image)?.corrections_done()))
+}
+
+/// The shading warning for the tool, darktable 5.8.0's "vignetting may be overcorrected"
+/// (`_shading_overcorrected`, `_display_errors`), for an instance that is on: whether the
+/// Lensfun method corrects in correct mode the vignetting the camera's shading
+/// compensation already corrected ([`lensfun::shading_overcorrected_with`] over lensfun's
+/// database, read only where the rest holds). False for every other method.
+///
+/// # Errors
+///
+/// `Unavailable` where the warning's other conditions hold and lensfun's database is
+/// unavailable, as [`corrections_done`] refuses (decision 170).
+pub fn shading_overcorrected(
+    params: &ParamValues,
+    image: &ImageContext,
+) -> Result<bool, PrepareError> {
+    lensfun::shading_overcorrected_with(lensfun::database, params, image)
 }
 
 /// One pass of the kernel with `uniforms` and `table`, its images at bindings 0 and 1 as
