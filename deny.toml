@@ -14,6 +14,10 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant merged into zbus 6; AccessKit's Linux bridge, and apertrust-display's colord calls with it, are still on zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names merged into zbus 6; AccessKit's Linux bridge, and apertrust-display's colord calls with it, are still on zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive merged into zbus 6; AccessKit's Linux bridge, and apertrust-display's colord calls with it, are still on zbus 5" },
+    # zbus 5 stops reading a connection on a header field it does not know; fixed only in
+    # zbus 6.9. On Linux a peer on the accessibility bus could cut the app off from it,
+    # and one on the system bus from colord. Remove it with the three above.
+    { id = "RUSTSEC-2026-0724", reason = "fixed only in zbus 6.9; AccessKit's Linux bridge, and apertrust-display's colord calls with it, are still on zbus 5" },
     # chrono is unmaintained, not vulnerable. rawler uses it for its metadata's dates, so
     # Apertrust keeps it until rawler moves off it; our own uses can move to jiff first.
     # Remove this when no crate in the tree needs chrono, here and in osv-scanner.toml.
