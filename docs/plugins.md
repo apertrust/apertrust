@@ -202,7 +202,7 @@ Readouts (decision 19), apart from the passes, are what an operation measures of
 
 ### Notes
 
-Decision 171. A note says something about a render that is made; a refusal (`PrepareError`) is for one that cannot be made. The interface and the plan are built; the session's report, the clients' and Lens correction's notes are planned.
+Decision 171. A note says something about a render that is made; a refusal (`PrepareError`) is for one that cannot be made. The interface, the plan and Lens correction's notes are built; the session's report and the clients' are planned.
 
 - **`prepare` returns them** in `Prepared::notes`, each a `Note { id, kind, text }` (`src/note.rs`). The manifest lists every id it can give (`Manifest::notes`), empty for most operations.
 - **The kinds** (`NoteKind`): `NotApplied`, what the parameters ask is left out since the photo lacks what it needs; `Unavailable`, left out since the install lacks it; `Warning`, applied as asked but maybe not what the person wants.
@@ -210,7 +210,7 @@ Decision 171. A note says something about a render that is made; a refusal (`Pre
 - **The plan keeps them** in each operation's `PlannedOperation::notes` (or, for an instance the plan leaves out as having nothing to do, as the Lensfun method that copies its input, in `Plan::left_out_notes`), and `Plan::notes()` gives each instance's once, with its operation and instance, however many tiles prepare it.
 - **The session is to report them** with the tool's state (`ToolState::notes`), turning on the tool's warning of the same id, and with an export's result for each photo. The CLI prints each as a warning and MCP results carry it ([engine.md](engine.md#limits-and-errors)).
 - **`text`** is the operation's own words, in English, for the log, the CLI and MCP. The app words a note from its locales, by its id.
-- Lens correction's Lensfun method is to be the first: `database_unavailable`, `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+- Lens correction's Lensfun method is the first: `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` (`crates/op/lens/src/lensfun/notes.rs`). Its manifest lists `database_unavailable` too, which it is to give once it renders without lensfun's database ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
 
 ### Statistics of the raw
 
