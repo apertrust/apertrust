@@ -24,11 +24,14 @@
 //! update folder or person's lensfun folder is. A file missing or changed makes the whole
 //! database [`Unavailable`], naming the file, so one build renders an edit the same on
 //! every computer. [`defaults`] searches it as darktable's `reload_defaults` does, and
-//! [`commit`] as `_commit_params_lf` does, for the render in either mode, [`prepare`].
+//! [`commit`] as `_commit_params_lf` does, for the render in either mode, [`prepare`],
+//! which gives its notes with it (`notes`, decision 171).
 
 pub mod defaults;
+mod notes;
 mod setup;
 
+pub use notes::NOTES;
 pub use setup::{
     Committed, MODIFIER_FLOATS, Table, commit, geometry, pipe_size, prepare, prepare_with,
     shading_overcorrected_with,

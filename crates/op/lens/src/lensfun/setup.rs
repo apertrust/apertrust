@@ -34,6 +34,7 @@ use apertrust_plugin::{
 
 use super::Unavailable;
 use super::defaults::{lens_type, lensfun_mods};
+use super::notes;
 use crate::setup::{ManualVignette, Splines, manual_vignette};
 use crate::{
     CORRECT, DISTORT, DISTORTION, LENSFUN, LensfunGeometry, MANIFEST, MODIFY_FLAG_BITS, SLOTS, TCA,
@@ -539,7 +540,8 @@ pub fn prepare(
 /// where darktable copies (no lens, no maker or no crop factor), the manual vignette's
 /// gain alone. None where the render changes no pixel. Both take the embedded method's
 /// uniforms, with no knots and no flags, so the derivative entry points bound as
-/// `lensfun_main` give 0, and the table [`Table::bytes`].
+/// `lensfun_main` give 0, and the table [`Table::bytes`]. Its notes say why it copies and
+/// warn where vignetting may be overcorrected (`notes::notes`); they change no pass.
 ///
 /// # Errors
 ///
@@ -554,6 +556,7 @@ pub fn prepare_with(
 ) -> Result<Prepared, PrepareError> {
     let database = database.map_err(Unavailable::refusal)?;
     let committed = commit(database, params, image);
+    let notes = notes::notes(database, params, image, &committed);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);
     let table = if committed.copies() {
@@ -576,7 +579,7 @@ pub fn prepare_with(
             passes: Vec::new(),
             scratch: Vec::new(),
             readouts: Vec::new(),
-            notes: Vec::new(),
+            notes,
         });
     }
     if warps && image.warp_interpolator != WarpInterpolator::Bicubic {
@@ -617,7 +620,7 @@ pub fn prepare_with(
             )],
             scratch: Vec::new(),
             readouts: Vec::new(),
-            notes: Vec::new(),
+            notes,
         });
     }
     let mut passes = Vec::new();
@@ -646,7 +649,7 @@ pub fn prepare_with(
         passes,
         scratch,
         readouts: Vec::new(),
-        notes: Vec::new(),
+        notes,
     })
 }
 

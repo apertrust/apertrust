@@ -43,6 +43,8 @@
 //! pixel, in the same kernel's `lensfun_vignette` and `lensfun_main`, its region and point
 //! maps the [`LensfunGeometry`]. [`shading_overcorrected`] is its warning that vignetting
 //! may be corrected twice, darktable 5.8.0's, for the tool beside the corrections done.
+//! Its `prepare` gives notes with its passes (decision 171): why it corrects nothing,
+//! where the camera or the lens is not detected or not found, and that warning.
 
 mod geometry;
 pub mod lensfun;
@@ -158,7 +160,8 @@ pub static MANIFEST: Manifest = Manifest {
             "src/common/math.h",
         ],
     }),
-    notes: &[],
+    // The Lensfun method's (decision 171).
+    notes: &lensfun::NOTES,
 };
 
 /// The correction methods, darktable's `dt_iop_lens_method_t`.

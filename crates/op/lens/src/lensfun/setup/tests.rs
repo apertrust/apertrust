@@ -16,7 +16,7 @@
 
 use std::path::PathBuf;
 
-use apertrust_plugin::{Value, WarpInterpolator};
+use apertrust_plugin::{NoteKind, Value, WarpInterpolator};
 
 use super::*;
 use crate::testing::{LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, lensfun_params, vignetted};
@@ -918,5 +918,273 @@ fn the_shading_warning_needs_every_condition() {
             if reads { Err(refused) } else { Ok(false) },
             "{name} without lensfun's database"
         );
+    }
+}
+
+/// `lens`'s parameters with the camera's name `camera` and the lens's `lens`, each kept
+/// where `None`.
+fn named(lens: &LensfunLens, camera: Option<&str>, name: Option<&str>) -> ParamValues {
+    let mut params = lensfun_params(lens, &[]);
+    for (param, value) in [("camera", camera), ("lens", name)] {
+        if let Some(value) = value {
+            params.set(param, Value::Text(value.to_owned()));
+        }
+    }
+    SCHEMA.resolve(&params).unwrap()
+}
+
+/// The ids of the notes `prepare` gives for `params` on `image`.
+fn noted(params: &ParamValues, image: &ImageContext) -> Vec<&'static str> {
+    let input = ImageDesc::rgba(image.width, image.height);
+    let prepared = prepare_with(Ok(database()), params, image, &input).unwrap();
+    prepared.notes.iter().map(|note| note.id).collect()
+}
+
+/// Each state of the tests' lenses gives its one note, the first that holds, and the
+/// render copies exactly where one says it is not applied; found, none.
+#[test]
+fn each_state_of_the_lenses_gives_its_one_note() {
+    let image = ImageContext::full(600, 400);
+    let (none, unknown_camera, unknown_lens) = (
+        Some(""),
+        Some("No such camera"),
+        Some("no such lens at all"),
+    );
+    for lens in &LENSFUN_LENSES {
+        for (state, camera, name, expected) in [
+            ("found", None, None, None),
+            ("no camera named", none, None, Some("camera_not_detected")),
+            ("nor a lens", none, none, Some("camera_not_detected")),
+            (
+                "no camera found",
+                unknown_camera,
+                None,
+                Some("camera_not_found"),
+            ),
+            (
+                "nor a lens named",
+                unknown_camera,
+                none,
+                Some("camera_not_found"),
+            ),
+            ("no lens named", None, none, Some("lens_not_detected")),
+            ("no lens found", None, unknown_lens, Some("lens_not_found")),
+        ] {
+            let params = named(lens, camera, name);
+            let what = format!("{}, {state}", lens.name);
+            assert_eq!(noted(&params, &image), Vec::from_iter(expected), "{what}");
+            let committed = commit(database(), &params, &image);
+            let note = notes::not_applied(&params, &committed);
+            assert_eq!(note.is_some(), committed.copies(), "{what}");
+            assert!(
+                note.is_none_or(|note| note.kind == NoteKind::NotApplied),
+                "{what}"
+            );
+        }
+    }
+}
+
+/// Each note's kind and words, the names searched for in them.
+#[test]
+fn each_note_says_what_is_missing() {
+    let image = ImageContext::full(600, 400);
+    let lumix = lens("Lumix");
+    let note = |params: &ParamValues, image: &ImageContext| {
+        let input = ImageDesc::rgba(600, 400);
+        let prepared = prepare_with(Ok(database()), params, image, &input).unwrap();
+        let [note] = prepared.notes.try_into().unwrap();
+        (note.id, note.kind, note.text)
+    };
+    let not_applied = |id, text: &str| (id, NoteKind::NotApplied, text.to_owned());
+    assert_eq!(
+        note(&named(lumix, Some(""), None), &image),
+        not_applied(
+            "camera_not_detected",
+            "the Lensfun method: the photo's metadata names no camera"
+        )
+    );
+    assert_eq!(
+        note(&named(lumix, Some("No such camera"), None), &image),
+        not_applied(
+            "camera_not_found",
+            "the Lensfun method: lensfun's database has no camera No such camera"
+        )
+    );
+    assert_eq!(
+        note(&named(lumix, None, Some("")), &image),
+        not_applied(
+            "lens_not_detected",
+            "the Lensfun method: the photo's metadata names no lens"
+        )
+    );
+    assert_eq!(
+        note(&named(lumix, None, Some("no such lens at all")), &image),
+        not_applied(
+            "lens_not_found",
+            "the Lensfun method: lensfun's database has no lens no such lens at all for the \
+             camera DMC-G1"
+        )
+    );
+    assert_eq!(
+        note(&lensfun_params(lumix, &[]), &shading_compensated(true)),
+        (
+            "shading_overcorrected",
+            NoteKind::Warning,
+            "the Lensfun method: vignetting may be overcorrected: the camera's shading \
+             compensation already corrected it in the raw data"
+                .to_owned()
+        )
+    );
+    // A lens with no maker copies too, which no lens of the database is.
+    let params = lensfun_params(lumix, &[]);
+    let mut makerless = commit(database(), &params, &image);
+    makerless.lens.as_mut().unwrap().maker = None;
+    let note = notes::not_applied(&params, &makerless).unwrap();
+    assert_eq!(
+        (note.id, note.text.as_str()),
+        (
+            "lens_not_found",
+            "the Lensfun method: lensfun's database names no maker for the lens Lumix G Vario \
+             14-45mm f/3.5-5.6 Asph. Mega"
+        )
+    );
+    // The manifest lists every id `prepare` gives, and the database's (task 27).
+    assert_eq!(
+        MANIFEST.notes,
+        [
+            "database_unavailable",
+            "camera_not_detected",
+            "camera_not_found",
+            "lens_not_detected",
+            "lens_not_found",
+            "shading_overcorrected",
+        ]
+    );
+}
+
+/// The shading warning comes after the note that the method is not applied, where both
+/// hold: with no camera the lens is searched on every mount, and the corrections done
+/// are its, copying or not, as darktable computes them. It holds where
+/// [`shading_overcorrected_with`] does, and only there.
+#[test]
+fn the_shading_warning_follows_its_conditions() {
+    let compensated = shading_compensated(true);
+    let lumix = lens("Lumix");
+    for (state, params, expected) in [
+        (
+            "found",
+            named(lumix, None, None),
+            &["shading_overcorrected"][..],
+        ),
+        (
+            "no camera named",
+            named(lumix, Some(""), None),
+            &["camera_not_detected", "shading_overcorrected"],
+        ),
+        (
+            "no lens found",
+            named(lumix, None, Some("no such lens at all")),
+            &["lens_not_found"],
+        ),
+        (
+            "no vignetting calibration",
+            named(lens("G12"), None, None),
+            &[],
+        ),
+        (
+            "distort mode",
+            lensfun_params(lumix, &[("inverse", Value::Choice(DISTORT))]),
+            &[],
+        ),
+    ] {
+        assert_eq!(noted(&params, &compensated), expected, "{state}");
+        let warned = expected.contains(&"shading_overcorrected");
+        let read = || Ok(database());
+        assert_eq!(
+            shading_overcorrected_with(read, &params, &compensated),
+            Ok(warned),
+            "{state}"
+        );
+        // Off where the camera did not compensate.
+        assert!(
+            !noted(&params, &shading_compensated(false)).contains(&"shading_overcorrected"),
+            "{state}"
+        );
+    }
+}
+
+/// A note changes no pass: where it says the method is not applied the render is
+/// `Committed::copies`' bypass, nothing or the manual vignette's gain from the empty
+/// table, whichever note it is; with the shading warning the render is the one the same
+/// photo gives with the camera's shading compensation off, which warns of nothing.
+#[test]
+fn the_passes_are_those_without_notes() {
+    let input = ImageDesc::rgba(600, 400);
+    let image = ImageContext::full(600, 400);
+    let prepare = |params: &ParamValues, image: &ImageContext| {
+        prepare_with(Ok(database()), params, image, &input).unwrap()
+    };
+    let without_notes = |prepared: Prepared| Prepared {
+        notes: Vec::new(),
+        ..prepared
+    };
+    let lumix = lens("Lumix");
+    for vignette in [None, Some(MANUAL_VIGNETTE)] {
+        let mut bypasses = Vec::new();
+        for (camera, name) in [
+            (Some(""), None),
+            (Some("No such camera"), None),
+            (None, Some("")),
+            (None, Some("no such lens at all")),
+        ] {
+            let mut params = named(lumix, camera, name);
+            if let Some(vignette) = vignette {
+                params = vignetted(&params, vignette);
+            }
+            let prepared = prepare(&params, &image);
+            assert!(!prepared.notes.is_empty(), "{camera:?}, {name:?}");
+            bypasses.push(without_notes(prepared));
+        }
+        let bypass = &bypasses[0];
+        assert!(bypasses.iter().all(|each| each == bypass), "{vignette:?}");
+        assert_eq!(bypass.output, input);
+        assert!(bypass.scratch.is_empty());
+        match vignette {
+            None => assert!(bypass.passes.is_empty()),
+            Some(vignette) => {
+                let [pass] = bypass.passes.as_slice() else {
+                    panic!("{:?}", passes(bypass));
+                };
+                assert_eq!(
+                    passes(bypass),
+                    [(
+                        "lensfun_vignette",
+                        Resource::Input,
+                        Resource::Output,
+                        Some([600, 400])
+                    )]
+                );
+                let gain = manual_vignette(&vignetted(&lensfun_params(lumix, &[]), vignette));
+                assert_eq!(pass.tables, [Table::default().bytes(gain.as_ref())]);
+            }
+        }
+    }
+    for params in [
+        lensfun_params(lumix, &[]),
+        vignetted(&lensfun_params(lumix, &[]), MANUAL_VIGNETTE),
+        named(lumix, Some(""), None),
+        vignetted(&named(lumix, Some(""), None), MANUAL_VIGNETTE),
+    ] {
+        let warned = prepare(&params, &shading_compensated(true));
+        assert!(
+            (warned.notes.iter()).any(|note| note.id == "shading_overcorrected"),
+            "{params:?}"
+        );
+        let plain = prepare(&params, &shading_compensated(false));
+        assert!(
+            (plain.notes.iter()).all(|note| note.id != "shading_overcorrected"),
+            "{params:?}"
+        );
+        assert_eq!(without_notes(warned), without_notes(plain), "{params:?}");
     }
 }
