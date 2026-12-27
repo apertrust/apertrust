@@ -343,6 +343,7 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
             },
         ],
         readouts: Vec::new(),
+        notes: Vec::new(),
     }
 }
 

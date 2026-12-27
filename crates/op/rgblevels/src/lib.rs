@@ -82,6 +82,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/rgblevels.cl",
         ],
     }),
+    notes: &[],
 };
 
 const fn level(name: &'static str, default: f32) -> Param {

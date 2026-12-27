@@ -113,6 +113,7 @@ mod tests {
         views: &[],
         readouts: &[],
         provenance: None,
+        notes: &[],
     };
 
     static SCHEMA: Schema = Schema {

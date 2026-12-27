@@ -888,6 +888,7 @@ impl apertrust_plugin::Operation for CompensatedUnfiltered {
             passes: prepared.passes(),
             scratch: prepared.scratch(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 }

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::darktable::{DarktableParams, DarktableParamsError};
 use crate::{
-    AppliedWhiteBalance, CatSource, Extent, ImageContext, ImageDesc, Kernel, Manifest,
+    AppliedWhiteBalance, CatSource, Extent, ImageContext, ImageDesc, Kernel, Manifest, Note,
     OutputProfile, ParamValues, ReadoutPass, ReadoutValue, Schema,
 };
 
@@ -290,6 +290,12 @@ pub struct Prepared {
     /// parameters (decision 19), which the engine plans in the viewport alone, after its
     /// whole-image passes; empty for most.
     pub readouts: Vec<ReadoutPass>,
+    /// What it tells about this render (decision 171), each one of [`Manifest::notes`]:
+    /// a correction its parameters ask that the photo or the install keeps it from
+    /// applying, or a warning. They depend on the parameters and the photo alone, never
+    /// on the input's description or the fields the planner sets for one plan, and change
+    /// no pass. Empty for most.
+    pub notes: Vec<Note>,
 }
 
 impl Prepared {
@@ -300,6 +306,7 @@ impl Prepared {
             passes: vec![Pass::per_pixel(params, tables)],
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         }
     }
 }

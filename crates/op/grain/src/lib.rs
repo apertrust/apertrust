@@ -72,6 +72,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/colorspaces_inline_conversions.h",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable `dt_iop_grain_params_t` version 2's continuous fields, by their names, with

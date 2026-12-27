@@ -583,6 +583,7 @@ pub fn prepare(
             passes: vec![main(0, 1, 2)],
             scratch: vec![Scratch { bytes: 16 }; 3],
             readouts: Vec::new(),
+            notes: Vec::new(),
         });
     }
 
@@ -855,6 +856,7 @@ pub fn prepare(
         passes,
         scratch: buffers,
         readouts: Vec::new(),
+        notes: Vec::new(),
     })
 }
 

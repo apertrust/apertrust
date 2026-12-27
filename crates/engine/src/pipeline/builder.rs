@@ -144,6 +144,7 @@ pub(super) fn build(
             tiled: None,
             resample: None,
             fitting: None,
+            left_out_notes: Vec::new(),
         },
         reserved: Vec::new(),
         limits: *limits,
@@ -557,6 +558,11 @@ impl Builder {
             && prepared.output == input
         {
             tracing::debug!(target: "pipe", "{id}: nothing to do, left out of the plan");
+            // What it tells of this render stays with the plan (decision 171).
+            if !prepared.notes.is_empty() {
+                let after = self.plan.operations.len();
+                (self.plan.left_out_notes).push((after, id, instance.number, prepared.notes));
+            }
             return Ok(());
         }
         for pass in &prepared.passes {
@@ -628,6 +634,7 @@ impl Builder {
         planned.first_round_overlap = operation.first_round_overlap(&params, &context, &input);
         planned.window = context.window;
         planned.full_resolution = full_resolution.map(|full| full.buffer);
+        planned.notes = std::mem::take(&mut prepared.notes);
         if let (Some(full), Some(whole)) = (full_resolution, &mut planned.whole_image) {
             whole.full_resolution = full_resolution_part(
                 full.key,
@@ -945,6 +952,7 @@ impl Builder {
             window: None,
             readouts: Vec::new(),
             readouts_too_large: false,
+            notes: Vec::new(),
         });
         (self.current, self.current_desc, self.key) = (output, output_desc, key);
         if let Some(place) = &mut self.slot {

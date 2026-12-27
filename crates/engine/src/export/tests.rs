@@ -626,6 +626,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
         views: &[],
         readouts: &[],
         provenance: None,
+        notes: &[],
     }
 }
 

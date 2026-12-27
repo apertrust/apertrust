@@ -69,6 +69,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/image.h",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable's flip bits, `dt_image_orientation_t` (`src/common/image.h`): the rows
@@ -256,6 +257,7 @@ impl Operation for Flip {
                 passes: Vec::new(),
                 scratch: Vec::new(),
                 readouts: Vec::new(),
+                notes: Vec::new(),
             });
         }
         let [width, height] = FlipGeometry(orientation).extent([input.width, input.height]);
@@ -271,6 +273,7 @@ impl Operation for Flip {
             )],
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 

@@ -80,6 +80,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/math.h",
         ],
     }),
+    notes: &[],
 };
 
 const fn choice(name: &'static str, default: u32, choices: &'static [&'static str]) -> Param {

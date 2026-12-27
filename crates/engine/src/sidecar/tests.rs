@@ -49,6 +49,7 @@ static MANIFEST: Manifest = Manifest {
     views: &[],
     readouts: &[],
     provenance: None,
+    notes: &[],
 };
 
 static SCHEMA: Schema = Schema {
@@ -148,6 +149,7 @@ static OPTIONAL: Manifest = Manifest {
     views: &[],
     readouts: &[],
     provenance: None,
+    notes: &[],
 };
 
 impl Operation for Optional {

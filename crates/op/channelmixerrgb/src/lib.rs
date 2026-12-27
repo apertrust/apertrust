@@ -82,6 +82,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/channelmixer.cl",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable's `COLOR_MIN` to `COLOR_MAX` for the mixer, and the range of colourfulness,

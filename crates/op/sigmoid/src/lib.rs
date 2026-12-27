@@ -70,6 +70,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/sigmoid.c", "data/kernels/sigmoid.cl"],
     }),
+    notes: &[],
 };
 
 /// A primary's attenuation, 0 to 0.99, and rotation, ±0.4 radians.

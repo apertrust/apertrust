@@ -65,6 +65,9 @@ pub struct Manifest {
     /// [`crate::Operation::readout`] decodes, with how many places its pass reads
     /// (decision 139): the tone equalizer's `mask_histogram`, of none. None for most.
     pub readouts: &'static [ReadoutDecl],
+    /// The ids of the notes its `prepare` can give (decision 171), each a
+    /// [`crate::Note`]'s, which its tool's warning of the same id shows. None for most.
+    pub notes: &'static [&'static str],
 }
 
 impl Manifest {

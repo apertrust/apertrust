@@ -14,9 +14,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+mod notes;
+
 use apertrust_plugin::{
     Binding, Checkerboard, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest,
-    NotPorted, Operation, OperationView, Param, ParamValues, Pass, PassKind, PrepareError,
+    NotPorted, Note, Operation, OperationView, Param, ParamValues, Pass, PassKind, PrepareError,
     Prepared, Schema, Scratch, Slot, Stage, Strips, Unavailable, Value,
 };
 
@@ -514,6 +516,11 @@ struct Fake {
     estimates: bool,
     /// What `prepare` refuses with, if it refuses.
     refuses: Option<PrepareError>,
+    /// The notes `prepare` gives with its passes (decision 171).
+    notes: Vec<Note>,
+    /// Runs no pass and keeps its input, as an operation with nothing to do with its
+    /// parameters, which the plan leaves out.
+    copies: bool,
 }
 
 static KERNEL: Kernel = Kernel {
@@ -590,6 +597,10 @@ impl Operation for Fake {
         if let (true, Some(full)) = (self.estimates, image.full_resolution) {
             (prepared.passes, prepared.scratch) = estimate(&full, input);
         }
+        if self.copies {
+            prepared.passes.clear();
+        }
+        prepared.notes = self.notes.clone();
         Ok(prepared)
     }
 
@@ -679,6 +690,7 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
             views: &[],
             readouts: &[],
             provenance: None,
+            notes: &[],
         })),
         output: None,
         demosaics: false,
@@ -689,6 +701,8 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
         tiles: false,
         estimates: false,
         refuses: None,
+        notes: Vec::new(),
+        copies: false,
     }
 }
 
@@ -2100,6 +2114,7 @@ static WIDEN: Manifest = Manifest {
     views: &[],
     readouts: &[],
     provenance: None,
+    notes: &[],
 };
 
 impl Geometry for Widen {

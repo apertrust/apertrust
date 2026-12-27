@@ -120,6 +120,7 @@ pub static MANIFEST: Manifest = Manifest {
             "src/common/exif.cc",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable's `DEFAULT_F_LENGTH`, shared with the tool through `apertrust-color`.
@@ -280,6 +281,7 @@ pub fn prepare(
         passes: Vec::new(),
         scratch: Vec::new(),
         readouts: Vec::new(),
+        notes: Vec::new(),
     };
     let Some(geometry) = geometry(params, image) else {
         return Ok(unchanged());
@@ -313,6 +315,7 @@ pub fn prepare(
         passes: vec![Pass::per_pixel(uniforms.bytes(), Vec::new())],
         scratch: Vec::new(),
         readouts: Vec::new(),
+        notes: Vec::new(),
     })
 }
 

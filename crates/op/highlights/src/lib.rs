@@ -66,6 +66,7 @@ static MANIFEST: Manifest = Manifest {
             "src/iop/hlreconstruct/segbased.c",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable's methods, by their enum's value.
@@ -301,6 +302,7 @@ impl Operation for Highlights {
             passes,
             scratch,
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 }

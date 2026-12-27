@@ -75,6 +75,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/box_filters.cc",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable `dt_iop_hazeremoval_params_t` version 3's sliders, by their field names,

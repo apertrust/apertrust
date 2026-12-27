@@ -421,6 +421,7 @@ pub fn prepare(
         passes,
         scratch,
         readouts: Vec::new(),
+        notes: Vec::new(),
     })
 }
 

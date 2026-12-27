@@ -77,6 +77,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/extended.cl",
         ],
     }),
+    notes: &[],
 };
 
 /// A hue, in radians, darktable's -π to π (as f32), default 0.
