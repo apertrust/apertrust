@@ -24,7 +24,8 @@
 //! - macOS: `Contents/Resources/package-kind` of the bundle;
 //! - Windows: beside the executable;
 //! - Linux: `share/<name>/package-kind` of the prefix the executable's `bin` is in, the
-//!   name the executable's own.
+//!   name the executable's own, or the tarball's `<name>/package-kind` in `XDG_DATA_HOME`
+//!   where its installer puts `share/` there.
 //!
 //! A build from `cargo run` has no file, so no kind. The Android app's kind is an asset of
 //! its APK, which nothing reads yet, so an Android app offers no update check meanwhile.
