@@ -56,7 +56,7 @@ use super::levels;
 use super::line_rows::{
     EndWords, action_row, buttons_row, end_items, line_row, once_row, runs_with_icon,
 };
-use super::page::{Rows, above_tabs, follows_setting, page};
+use super::page::{ControlField, Rows, above_tabs, follows_setting, page};
 use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
@@ -671,6 +671,18 @@ impl Rows for Page<'_> {
         (self.panels.refused_worked(tool, field))
             .filter(|why| !why.0.is_empty())
             .map(|why| (self.words).text(&messages::worked_refusal(tool, field, why.0)))
+    }
+
+    /// The number control `control` as the mirror reports it, which takes typing while it
+    /// can change the photo, and why the tool says it cannot where it does.
+    fn control_field(&self, control: &str) -> Option<ControlField> {
+        let shown = Shown::of(self.tool.definition(), self.state, control)?;
+        Some(ControlField {
+            value: shown.value,
+            range: (shown.min, shown.max),
+            live: shown.available && self.editable,
+            why: self.why_unavailable(control, shown.available),
+        })
     }
 
     fn own(&self, ui: &mut egui::Ui, row: &Row, changes: &mut Vec<Change>) {

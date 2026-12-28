@@ -18,7 +18,7 @@
 
 use super::{Control, ControlKind, DefinitionError, End, Track, Unit, is_id};
 #[cfg(doc)]
-use super::{Row, Slider};
+use super::{ProcessingDefinition, Row, Slider};
 use crate::values::ControlValue;
 
 /// One of darktable's own settings for a tool, as a row ([`Row::Setting`]).
@@ -48,8 +48,8 @@ pub struct SettingRow {
 }
 
 /// A line of fields ([`Row::Fields`], decision 107): two or three of a utility's number
-/// settings, or values a processing tool works out, a separator before each but the first
-/// and a unit after it.
+/// settings, or of a processing tool's number controls or values it works out, a separator
+/// before any but the first and a unit after it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fields {
     /// snake_case, unique among the tool's fields rows.
@@ -61,6 +61,10 @@ pub struct Fields {
     /// are not, its Set size row above naming the line.
     pub labelled: bool,
     pub fields: &'static [Field],
+    /// The controls its fields show ([`FieldOf::Control`]), in their order, as
+    /// [`Row::controls`] gives them: a slice of their ids, which the fields cannot lend.
+    /// [`ProcessingDefinition::check`] holds it to them.
+    pub controls: &'static [&'static str],
 }
 
 /// One field of a line of fields ([`Fields`]).
@@ -68,7 +72,7 @@ pub struct Fields {
 pub struct Field {
     /// What it shows and edits: a utility's setting or a value the tool works out.
     pub of: FieldOf,
-    /// Drawn before it, after the field before; none on the first.
+    /// Drawn before it, after the field before; none on the first, optional on the rest.
     pub before: Option<Separator>,
     /// Its unit, in its name to screen readers, and drawn after it, once after the last of
     /// fields side by side that share it, as `[w] × [h] px`.
@@ -96,6 +100,28 @@ pub enum FieldOf {
         /// ([`crate::messages::worked_refusal`]).
         refusals: &'static [&'static str],
     },
+    /// A number control of a processing tool's, shown as it holds it and set as a slider's
+    /// value field sets it, one change and one history step for each value typed. Its words
+    /// are the control's ([`crate::messages::label`] and the rest), its tooltip's start its
+    /// full name. A value of 0 or below typed is refused, not set: the field is drawn in its
+    /// error state while it has the focus with the reason as its tooltip
+    /// ([`crate::messages::field_refusal`]), and what was typed is put back when it loses
+    /// it. The control's range is where the value may be, so it may hold 0 where the photo
+    /// records none ([`FieldOf::Control::unknown`]). Lens correction's focal length, aperture
+    /// and distance are the first.
+    Control {
+        /// A number control of the tool's, in a field of no other row, with a range above 0
+        /// at its top.
+        control: &'static str,
+        /// Decimals it shows, at most: a value with fewer is written with fewer, so 5.6 is
+        /// "5.6" and 8 is "8".
+        decimals: u8,
+        /// Whether a value of 0 stands for a value the photo records none of: the field then
+        /// shows the warning state, its words
+        /// [`crate::messages::field_unknown`] saying the person is to type it. Its control's
+        /// range then starts at 0.
+        unknown: bool,
+    },
 }
 
 impl FieldOf {
@@ -103,7 +129,7 @@ impl FieldOf {
     pub fn setting(&self) -> Option<&SettingRow> {
         match self {
             FieldOf::Setting(setting) => Some(setting),
-            FieldOf::Worked { .. } => None,
+            FieldOf::Worked { .. } | FieldOf::Control { .. } => None,
         }
     }
 
@@ -111,7 +137,15 @@ impl FieldOf {
     pub fn worked(&self) -> Option<&'static str> {
         match *self {
             FieldOf::Worked { id, .. } => Some(id),
-            FieldOf::Setting(_) => None,
+            FieldOf::Setting(_) | FieldOf::Control { .. } => None,
+        }
+    }
+
+    /// Its id, for a control of the tool's.
+    pub fn control(&self) -> Option<&'static str> {
+        match *self {
+            FieldOf::Control { control, .. } => Some(control),
+            FieldOf::Setting(_) | FieldOf::Worked { .. } => None,
         }
     }
 }
@@ -124,6 +158,8 @@ pub enum Separator {
     Times,
     /// "@", before a resolution.
     At,
+    /// "f/", before an aperture's f-number.
+    FNumber,
 }
 
 impl Separator {
@@ -132,6 +168,7 @@ impl Separator {
         match self {
             Separator::Times => "×",
             Separator::At => "@",
+            Separator::FNumber => "f/",
         }
     }
 }
@@ -139,8 +176,9 @@ impl Separator {
 impl Fields {
     /// Whether it holds together (decision 107): a snake_case id and words, two or three
     /// fields, each a number setting kept under a key, holding together as a setting row
-    /// does, or a worked value with a snake_case id, with a separator before each but the
-    /// first. Which kind a tool may hold is its kind's check.
+    /// does, a worked value with a snake_case id, or a control with one, `controls` naming
+    /// the controls in order, with a separator before each but the first, which a control's
+    /// field may leave out. Which kind a tool may hold is its kind's check.
     pub(crate) fn check(&self) -> Result<(), DefinitionError> {
         let fails = DefinitionError::Fields(self.id);
         if !is_id(self.id) {
@@ -149,8 +187,19 @@ impl Fields {
         if self.words.is_empty() || !(2..=3).contains(&self.fields.len()) {
             return Err(fails);
         }
+        if (self.fields.iter().filter_map(|field| field.of.control()))
+            .ne(self.controls.iter().copied())
+        {
+            return Err(fails);
+        }
         for (at, field) in self.fields.iter().enumerate() {
-            if field.before.is_some() != (at > 0) {
+            // A separator before each but the first, which a control's field need not have.
+            let misplaced = if at == 0 {
+                field.before.is_some()
+            } else {
+                field.before.is_none() && field.of.control().is_none()
+            };
+            if misplaced {
                 return Err(fails);
             }
             match &field.of {
@@ -163,6 +212,10 @@ impl Fields {
                 }
                 FieldOf::Worked { id, .. } if !is_id(id) => return Err(DefinitionError::Id(id)),
                 FieldOf::Worked { .. } => {}
+                FieldOf::Control { control, .. } if !is_id(control) => {
+                    return Err(DefinitionError::Id(control));
+                }
+                FieldOf::Control { .. } => {}
             }
         }
         Ok(())

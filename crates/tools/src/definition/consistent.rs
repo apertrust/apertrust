@@ -24,13 +24,13 @@ use super::control::points_hold;
 use super::shortcut::check_shortcuts;
 use super::{
     AUTO_ADJUST, ActionEnd, AutoAdjust, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind,
-    DefinitionError, End, Face, Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU,
+    DefinitionError, End, Face, FieldOf, Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU,
     MOST_ON_TOOLBAR, ModeEnd, OpensIn, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
     Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider, TemperatureScale, ToolDefinition, Track,
     Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
-use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
+use super::{AdjustDef, ShortcutDef, ToolCursor};
 use crate::mapping::{Map, Mapping};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
@@ -89,8 +89,9 @@ impl ProcessingDefinition {
     /// reference row's picker writes no control, and its two settings are the tool's,
     /// each once. A last
     /// pick row names a picker of the tool that writes controls, once. A line of fields
-    /// holds values the tool works out, each once among its lines, whose ids are their own
-    /// ([`FieldOf::Worked`]). Each context menu
+    /// holds number controls of the tool's, each once among its lines and in a range above 0
+    /// at its top ([`FieldOf::Control`]), or values the tool works out, each once, whose ids
+    /// are their own ([`FieldOf::Worked`]). Each context menu
     /// item names one of its actions, once in its place, and no place holds more of
     /// them than it takes ([`check_menus`]). Each toolbar item names one of its actions,
     /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]).
@@ -237,7 +238,8 @@ impl ProcessingDefinition {
         let mut modes: Vec<(&str, Option<OpensIn>)> = Vec::new();
         let mut views = BTreeSet::new();
         // Its lines of fields' ids, and the values they work out.
-        let (mut lines, mut worked) = (BTreeSet::new(), BTreeSet::new());
+        let (mut lines, mut worked, mut shown_in_fields) =
+            (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
         for &Placed { row, ref at } in &placed {
             // A group with no rows has nothing behind it yet; rows following a control
             // must be rows.
@@ -625,16 +627,29 @@ impl ProcessingDefinition {
                     style: ChoiceStyle::Segmented,
                     ..
                 } => return Err(DefinitionError::SegmentedPreset(preset)),
-                // A processing tool's fields are values it works out, each once, in rows of
-                // ids of their own; fields of controls come with Lens correction's.
+                // A processing tool's fields are number controls of its own, shown by no other
+                // field and above 0 where they can be, or values it works out, each once, in
+                // rows of ids of their own.
                 Row::Fields(fields) => {
                     fields.check()?;
                     if !lines.insert(fields.id) {
                         return Err(DefinitionError::Fields(fields.id));
                     }
                     for field in fields.fields {
-                        let id = field.of.worked();
-                        if !id.is_some_and(|id| worked.insert(id)) {
+                        let holds = match field.of {
+                            FieldOf::Worked { id, .. } => worked.insert(id),
+                            FieldOf::Control {
+                                control, unknown, ..
+                            } => {
+                                let range = self.number_range(control);
+                                shown_in_fields.insert(control)
+                                    && range.is_some_and(|(min, max)| {
+                                        max > 0.0 && (min == 0.0 || !unknown)
+                                    })
+                            }
+                            FieldOf::Setting(_) => false,
+                        };
+                        if !holds {
                             return Err(DefinitionError::Fields(fields.id));
                         }
                     }
@@ -759,6 +774,7 @@ impl ProcessingDefinition {
                     (Row::Custom { .. }, _) => true,
                     // Its actions write it, whatever its kind.
                     (Row::Line { .. }, _) => true,
+                    (Row::Fields(_), ControlKind::Number { .. }) => true,
                     (Row::Choice { style, .. }, ControlKind::Choice { unported, .. }) => {
                         if *style == ChoiceStyle::Segmented && !unported.is_empty() {
                             return Err(DefinitionError::Segmented(id));

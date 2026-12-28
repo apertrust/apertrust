@@ -143,8 +143,8 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 /// The page: Correction method, Corrections, then the embedded method's Fine-tuning group,
 /// closed at first, holding the five sliders, the Lensfun method's rows in darktable's order,
 /// then the Manual vignette correction group, closed at first, holding Strength, Radius and
-/// Steepness. Corrections done, Show vignette correction and the line of three fields are
-/// not built: the fields' controls and the crop factor are kept with no row.
+/// Steepness. Corrections done and Show vignette correction are not built: the crop factor,
+/// which no row ever shows, is kept with no row.
 #[test]
 fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     let shown: Vec<&str> = DEFINITION
@@ -163,6 +163,9 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
             "image_scale",
             "camera_model",
             "lens_model",
+            "focal_length",
+            "aperture",
+            "distance",
             "target_geometry",
             "scale",
             "mode",
@@ -181,10 +184,7 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
         .filter(|id| !DEFINITION.kept.contains(id))
         .collect();
     assert_eq!(controls, shown);
-    assert_eq!(
-        DEFINITION.kept,
-        ["crop_factor", "focal_length", "aperture", "distance"]
-    );
+    assert_eq!(DEFINITION.kept, ["crop_factor"]);
     assert!(matches!(
         ROWS[2],
         Row::When {
@@ -562,13 +562,17 @@ fn only_manual_vignette_hides_corrections_and_fine_tuning() {
     ];
     let expected = |own: &[&'static str]| [own, &vignette].concat();
     assert_eq!(page(EMBEDDED_METADATA), expected(&embedded));
-    // Lensfun's rows that are built: Camera model, Lens model, Target geometry, Scale, Mode
-    // and TCA override; its two sliders show only while the override is on.
+    // Lensfun's rows that are built: Camera model, Lens model, the line of Focal length,
+    // Aperture and Distance, Target geometry, Scale, Mode and TCA override; its two sliders
+    // show only while the override is on.
     let lensfun = [
         &embedded[..2],
         &[
             "camera_model",
             "lens_model",
+            "focal_length",
+            "aperture",
+            "distance",
             "target_geometry",
             "scale",
             "mode",

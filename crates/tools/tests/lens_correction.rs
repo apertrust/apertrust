@@ -22,9 +22,9 @@
 //! Corrections None, N9, the tool not safe to copy, N14, on a layer, N16, the Lensfun
 //! controls and the methods that bind them, N17, Target geometry and Mode, and N18, TCA
 //! override on and off and on a monochrome raw. N2, the first
-//! step on `xtransIV.raf`, N7, Corrections done, N10 to N12 and N15, the lens list, the
-//! fields line and the warning lines, and N13, Show vignette correction, come with the
-//! parts that build them. The small raw and
+//! step on `xtransIV.raf`, N7, Corrections done, N10, N12 and N15, the lens list and the
+//! warning lines, and N13, Show vignette correction, come with the parts that build them;
+//! N11, the fields line, is held in the app's frame tests (`crates/app/src/tests/`). The small raw and
 //! the synthetic sweep run on CI's software GPUs, N1 and N5 to N9 on the CPU; N6 and N8's
 //! conditions and N14 are held by the tool's own tests too (`lens_correction/tests.rs`).
 //! The raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
@@ -57,10 +57,14 @@ use apertrust_plugin::{
     Operation, ParamValues, PrepareError, Prepared, Schema, Value,
 };
 use apertrust_tools::Base;
+use apertrust_tools::mapping::Map;
 use apertrust_tools::processing::lens_correction::{
     LENS_CORRECTION, LensCorrection as Tool, Ungated,
 };
-use apertrust_tools::{ControlKind, ControlValue, End, ProcessingTool, Row, Slider, TOOLS, check};
+use apertrust_tools::{
+    ControlKind, ControlValue, End, FieldOf, ProcessingTool, Row, Separator, Slider, TOOLS, Unit,
+    check,
+};
 use apertrust_ui::{Locale, Translator};
 
 use common::{Bench, exact, same_pixels, small_raw, sweep};
@@ -859,19 +863,86 @@ fn n16_the_tool_off_binds_no_lensfun_control() {
     }
 }
 
-/// The controls no row draws yet are kept, never offered a row: the definition lists them
-/// and the tool binds them all the same, so a script or an edit that holds them is
-/// applied.
+/// The camera's crop factor has no row, only a camera chosen writes it, and is kept, never
+/// offered one: the definition lists it and the tool binds it all the same, so a script or
+/// an edit that holds it is applied. Focal length, Aperture and Distance are no longer kept:
+/// they have the fields line.
 #[test]
-fn n16_the_controls_without_a_row_are_kept_and_still_bind() {
+fn n16_the_crop_factor_has_no_row_and_is_kept_and_still_binds() {
     let definition = UNGATED.definition();
-    for control in ["crop_factor", "focal_length", "aperture", "distance"] {
-        assert!(definition.kept.contains(&control), "{control}");
+    assert_eq!(definition.kept, ["crop_factor"]);
+    assert!(
+        definition
+            .rows()
+            .all(|row| !row.controls().contains(&"crop_factor")),
+        "the crop factor has a row"
+    );
+    assert!(
+        definition
+            .mapping
+            .iter()
+            .any(|row| row.control == "crop_factor")
+    );
+    for control in ["focal_length", "aperture", "distance"] {
+        assert!(!definition.kept.contains(&control), "{control}");
+    }
+}
+
+/// The focal length, the aperture and the distance are one line of three fields, after the
+/// lens list rows and before Target geometry, as darktable packs its three comboboxes: the
+/// labels at rest their units, "mm", "f/" before the number and "m", each field one of the
+/// tool's number controls, kept by no one and bound to its parameter of `lens`.
+#[test]
+fn n16_the_focal_length_the_aperture_and_the_distance_are_one_line_of_fields() {
+    let definition = UNGATED.definition();
+    let lines: Vec<_> = definition
+        .rows()
+        .filter_map(|row| match row {
+            Row::Fields(fields) => Some(fields),
+            _ => None,
+        })
+        .collect();
+    let [line] = lines[..] else {
+        panic!("one line of fields, found {}", lines.len());
+    };
+    assert!(!line.labelled, "its fields' units are its labels");
+    assert_eq!(line.controls, ["focal_length", "aperture", "distance"]);
+    let fields: Vec<_> = line
+        .fields
+        .iter()
+        .map(|field| (field.of.control(), field.before, field.unit))
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            (Some("focal_length"), None, Some(Unit::Millimetres)),
+            (Some("aperture"), Some(Separator::FNumber), None),
+            (Some("distance"), None, Some(Unit::Metres)),
+        ]
+    );
+    assert_eq!(Separator::FNumber.text(), "f/");
+    // Only the focal length and the aperture can be unknown, 0 where the photo records none.
+    let unknown: Vec<_> = (line.fields.iter())
+        .map(|field| match field.of {
+            FieldOf::Control { unknown, .. } => unknown,
+            _ => panic!("a field of a control"),
+        })
+        .collect();
+    assert_eq!(unknown, [true, true, false]);
+    let shown: Vec<_> = definition
+        .rows()
+        .flat_map(|row| row.controls().iter().copied())
+        .collect();
+    let at = |id: &str| shown.iter().position(|shown| *shown == id).unwrap();
+    assert!(at("lens_model") + 1 == at("focal_length"));
+    assert!(at("distance") + 1 == at("target_geometry"));
+    for control in line.controls {
         assert!(
             definition
-                .rows()
-                .all(|row| !row.controls().contains(&control)),
-            "{control} has a row"
+                .mapping
+                .iter()
+                .any(|row| row.control == *control && matches!(row.map, Map::Same)),
+            "{control}"
         );
     }
 }

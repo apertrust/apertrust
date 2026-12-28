@@ -236,14 +236,18 @@ fn each_control_has_a_mapping_row_to_the_operation() {
 }
 
 /// The page under Lensfun database, in darktable's `gui_init` order: Camera model, Lens
-/// model, Target geometry, Scale, Mode, TCA override, and its two sliders only while the override is on; nothing of
-/// it under another method.
+/// model, the line of Focal length, Aperture and Distance, Target geometry, Scale, Mode,
+/// TCA override, and its two sliders only while the override is on; nothing of it under
+/// another method.
 #[test]
 fn its_rows_follow_darktable_s_order_and_tca_shows_only_while_the_override_is_on() {
     let image = photo(ExifLens::default(), 0.0, 0.0);
     let plain = [
         "camera_model",
         "lens_model",
+        "focal_length",
+        "aperture",
+        "distance",
         "target_geometry",
         "scale",
         "mode",
@@ -295,7 +299,7 @@ fn its_rows_follow_darktable_s_order_and_tca_shows_only_while_the_override_is_on
     assert_eq!(lensfun_rows(LENSFUN_DATABASE), plain);
     assert!(lensfun_rows(EMBEDDED_METADATA).is_empty());
     assert!(lensfun_rows(ONLY_MANUAL_VIGNETTE).is_empty());
-    // The controls with no row yet are the ones `kept` names, none of them shown.
+    // The controls with no row are the ones `kept` names, none of them shown.
     for control in KEPT {
         assert!(!plain.contains(&control));
         assert!(DEFINITION.kept.contains(&control), "{control}");
@@ -590,7 +594,7 @@ fn a_number_is_brought_within_its_range() {
 /// Scale's end item is a compute that reads the operation's `lensfun_autoscale` on `lens`.
 #[test]
 fn scale_s_compute_reads_the_operation_s_automatic_scale() {
-    let Row::Slider(slider) = &ROWS[3] else {
+    let Row::Slider(slider) = &ROWS[4] else {
         panic!("Scale is a slider");
     };
     assert_eq!(slider.control, "scale");

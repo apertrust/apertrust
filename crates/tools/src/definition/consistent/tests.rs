@@ -1568,7 +1568,7 @@ fn a_choice_and_a_setting_take_no_end_item_yet() {
 
 /// A processing tool's line of fields holds values it works out, each once among its
 /// lines, whose ids are their own; fields of settings are a utility's alone, and fields of
-/// controls wait for Lens correction's port.
+/// controls are tested apart.
 #[test]
 fn a_processing_tool_s_fields_are_values_it_works_out() {
     const CONTRAST_ROW: Row = Row::Slider(Slider::new("contrast"));
@@ -1593,6 +1593,7 @@ fn a_processing_tool_s_fields_are_values_it_works_out() {
             id,
             words: "sample-size",
             labelled: false,
+            controls: &[],
             fields: Box::leak(fields.into()),
         })
     };
@@ -1660,6 +1661,129 @@ fn a_processing_tool_s_fields_are_values_it_works_out() {
         ],
     );
     assert_eq!(checked(&[named]), Err(DefinitionError::Id("Width")));
+}
+
+/// A processing tool's line of fields may hold number controls of its own, each in no
+/// other field and no other row, `Fields::controls` naming them in order, a control that can
+/// be above 0, and one that can hold 0 where it is unknown.
+#[test]
+fn a_processing_tool_s_fields_may_be_number_controls_of_its_own() {
+    let field = |control, unknown, before| Field {
+        of: FieldOf::Control {
+            control,
+            decimals: 1,
+            unknown,
+        },
+        before,
+        unit: None,
+    };
+    let line = |id, controls: &'static [&'static str], fields: &[Field]| {
+        Row::Fields(Fields {
+            id,
+            words: "sample-amounts",
+            labelled: false,
+            controls,
+            fields: Box::leak(fields.into()),
+        })
+    };
+    let refused = |id| Err(DefinitionError::Fields(id));
+    // `rows` after the mode's, on [`PAGE`]'s first tab, with `extra` controls.
+    let checked = |rows: &[Row], extra: &[Control]| {
+        let mut all = vec![MODE];
+        all.extend(rows.iter().cloned());
+        let mut controls: Vec<Control> = PAGE_CONTROLS.iter().map(|c| Control { ..*c }).collect();
+        controls.extend(extra.iter().map(|c| Control { ..*c }));
+        ProcessingDefinition {
+            controls: Box::leak(controls.into_boxed_slice()),
+            ..page(Box::leak(all.into_boxed_slice()))
+        }
+        .check()
+    };
+    let amounts = || {
+        line(
+            "amounts",
+            &["detail", "contrast"],
+            &[
+                field("detail", false, None),
+                field("contrast", false, Some(Separator::At)),
+            ],
+        )
+    };
+    assert_eq!(amounts().controls(), ["detail", "contrast"]);
+    assert_eq!(amounts().setting_rows().count(), 0);
+    assert_eq!(checked(&[amounts()], &[]), Ok(()));
+    // A separator before the second is optional for a control, and none before the first.
+    let bare = line(
+        "amounts",
+        &["detail", "contrast"],
+        &[field("detail", false, None), field("contrast", false, None)],
+    );
+    assert_eq!(checked(&[bare], &[]), Ok(()));
+    let leading = line(
+        "amounts",
+        &["detail", "contrast"],
+        &[
+            field("detail", false, Some(Separator::At)),
+            field("contrast", false, None),
+        ],
+    );
+    assert_eq!(checked(&[leading], &[]), refused("amounts"));
+    // The row's controls are its fields', in order.
+    for controls in [&["contrast", "detail"][..], &["detail"], &[]] {
+        let listed = line(
+            "amounts",
+            Box::leak(controls.to_vec().into_boxed_slice()),
+            &[field("detail", false, None), field("contrast", false, None)],
+        );
+        assert_eq!(checked(&[listed], &[]), refused("amounts"), "{controls:?}");
+    }
+    // A control the tool lacks, a choice, and a control in two fields.
+    for other in ["colour", "mode", "detail"] {
+        let held = line(
+            "amounts",
+            Box::leak(Box::new(["detail", other])),
+            &[field("detail", false, None), field(other, false, None)],
+        );
+        assert_eq!(checked(&[held], &[]), refused("amounts"), "{other}");
+    }
+    // A control in a field of two lines, or in a field and a row of its own.
+    let again = line(
+        "again",
+        &["detail", "radius"],
+        &[field("detail", false, None), field("radius", false, None)],
+    );
+    assert_eq!(checked(&[amounts(), again], &[]), refused("again"));
+    let own = Row::Slider(Slider::new("detail"));
+    assert_eq!(
+        checked(&[own, amounts()], &[]),
+        Err(DefinitionError::Rows {
+            control: "detail",
+            rows: 2
+        })
+    );
+    // A field may hold 0 as an unknown value only where its control's range starts there,
+    // and shows only a control that can be above 0.
+    let shift = Control::number("shift", (-1.0, 1.0), 0.1, 0.0, None);
+    let (below, never) = (
+        Control::number("below", (-1.0, 0.0), 0.1, 0.0, None),
+        Control::number("never", (0.0, 0.0), 0.1, 0.0, None),
+    );
+    for (extra, unknown, ok) in [
+        (shift, true, false),
+        (shift, false, true),
+        (below, false, false),
+        (never, false, false),
+    ] {
+        let id = extra.id;
+        let held = line(
+            "amounts",
+            Box::leak(Box::new(["detail", id])),
+            &[field("detail", false, None), field(id, unknown, None)],
+        );
+        // Contrast has the row of its own, which the line leaves it.
+        let checked = checked(&[Row::Slider(Slider::new("contrast")), held], &[extra]);
+        assert_eq!(checked.is_ok(), ok, "{id} unknown {unknown}: {checked:?}");
+    }
 }
 
 /// A fact is a utility's read-only row (decision 110), never a processing tool's.

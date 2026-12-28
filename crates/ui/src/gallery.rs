@@ -47,8 +47,8 @@ use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, tone_marks, view_marks};
 use pointers::{cursor_icons, hands, picker_icons, pointers, precise};
 use rows::{
-    Fold, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, line_rows, rails,
-    setting_rows, settings_controls, tags,
+    Fold, Lens, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, lens_row, line_rows,
+    rails, setting_rows, settings_controls, tags,
 };
 use scopes::{ScopesDemo, scopes_in_use};
 use shell::{ShellDemo, cursor_wells, jobs_section, shell, toolbar_customising};
@@ -248,6 +248,24 @@ impl Gallery {
     /// snapshot tests photograph it.
     pub fn show_fields_row_given(&mut self, ui: &mut Ui) {
         fields_row(ui, &mut self.demo.rows.fields, Fold::Given);
+    }
+
+    /// Draws the lens line, Lens Correction's focal length, aperture and distance, alone, as
+    /// the snapshot tests photograph it.
+    pub fn show_lens_row(&mut self, ui: &mut Ui) {
+        lens_row(ui, &mut self.demo.rows.lens, Lens::Line);
+    }
+
+    /// Draws the lens line for a photo that records no focal length or aperture, in the
+    /// warning state, as the snapshot tests photograph it.
+    pub fn show_lens_row_unknown(&mut self, ui: &mut Ui) {
+        lens_row(ui, &mut self.demo.rows.lens, Lens::Unknown);
+    }
+
+    /// Draws the lens line folded, narrower than its least width, as the snapshot tests
+    /// photograph it.
+    pub fn show_lens_row_folded(&mut self, ui: &mut Ui) {
+        lens_row(ui, &mut self.demo.rows.lens, Lens::Folded);
     }
 
     /// Draws the sample sheet over the whole of `ui`'s room, its column at the start where

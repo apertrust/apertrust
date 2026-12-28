@@ -204,6 +204,7 @@ static ROWS: [Row; 4] = [
         id: "size",
         words: "tool-crop-size",
         labelled: true,
+        controls: &[],
         fields: &[
             Field {
                 of: FieldOf::Worked {

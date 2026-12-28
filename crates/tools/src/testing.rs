@@ -679,6 +679,7 @@ static WORKED: ProcessingDefinition = ProcessingDefinition {
                 id: "amounts",
                 words: "tool-sample-amounts",
                 labelled: false,
+                controls: &[],
                 fields: &[
                     Field {
                         of: FieldOf::Worked {

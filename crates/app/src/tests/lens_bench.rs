@@ -104,6 +104,12 @@ pub(super) fn lens_bench(
     lens: &str,
     notes: &[&'static str],
 ) -> Harness<'static, Bench> {
+    lens_bench_of(|through| values(through, camera, lens, notes))
+}
+
+/// The same bench, the photo's values the ones `values` makes, given the number of the
+/// command they answer.
+pub(super) fn lens_bench_of(values: impl Fn(u64) -> Values) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     let bench = harness.state_mut();
     bench.app.mirror = Mirror::new(&TOOLS, jobs::Mirror::new(None));
@@ -116,7 +122,7 @@ pub(super) fn lens_bench(
     let bench = harness.state_mut();
     bench.queue(Event::Opened(photo_at(OPEN_PHOTO)));
     let through = bench.record.count();
-    bench.queue(Event::Values(values(through, camera, lens, notes)));
+    bench.queue(Event::Values(values(through)));
     harness.run();
     let bench = harness.state_mut();
     bench.record.answer(|command, number| match command {

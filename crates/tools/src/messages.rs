@@ -443,14 +443,37 @@ pub fn worked_refusal(tool: &str, field: &str, why: &str) -> String {
     format!("tool-{tool}-worked-{field}-refused-{why}")
 }
 
+/// Why a field of a control refuses a value of 0 or below typed in it
+/// ([`crate::FieldOf::Control`]): `tool-<tool>-control-<control>-refused`.
+pub fn field_refusal(tool: &str, control: &str) -> String {
+    format!("tool-{tool}-control-{control}-refused")
+}
+
+/// What a field of a control says while it holds 0, a value the photo records none of
+/// ([`crate::FieldOf::Control::unknown`]): `tool-<tool>-control-<control>-unknown`.
+pub fn field_unknown(tool: &str, control: &str) -> String {
+    format!("tool-{tool}-control-{control}-unknown")
+}
+
 /// A processing tool's line of fields' words, then each of its worked fields' name,
-/// promise and refusals ([`FieldOf::Worked`]).
+/// promise and refusals ([`FieldOf::Worked`]), and each field of a control's refusal and,
+/// where it has one, its unknown value's words ([`FieldOf::Control`]); the control's own
+/// words are the controls'.
 fn line_of_fields(tool: &str, fields: &Fields) -> Vec<String> {
     let mut ids = vec![fields.words.to_owned()];
     for field in fields.fields {
-        if let FieldOf::Worked { id, refusals } = field.of {
-            ids.extend(worked(tool, id));
-            ids.extend(refusals.iter().map(|r| worked_refusal(tool, id, r)));
+        match field.of {
+            FieldOf::Worked { id, refusals } => {
+                ids.extend(worked(tool, id));
+                ids.extend(refusals.iter().map(|r| worked_refusal(tool, id, r)));
+            }
+            FieldOf::Control {
+                control, unknown, ..
+            } => {
+                ids.push(field_refusal(tool, control));
+                ids.extend(unknown.then(|| field_unknown(tool, control)));
+            }
+            FieldOf::Setting(_) => {}
         }
     }
     ids
