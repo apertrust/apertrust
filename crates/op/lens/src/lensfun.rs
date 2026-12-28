@@ -33,8 +33,8 @@ mod setup;
 
 pub use notes::NOTES;
 pub use setup::{
-    Committed, MODIFIER_FLOATS, Table, commit, geometry, pipe_size, prepare, prepare_with,
-    shading_overcorrected_with,
+    Committed, MODIFIER_FLOATS, Table, commit, corrections_done_with, geometry, pipe_size, prepare,
+    prepare_with, shading_overcorrected_with,
 };
 
 use std::path::{Path, PathBuf};
@@ -48,7 +48,8 @@ include!(concat!(env!("OUT_DIR"), "/lensfun_files.rs"));
 /// The database's folder in the resources folder.
 pub const FOLDER: &str = "lensfun";
 
-/// Why lensfun's database is unavailable, as the tool, the CLI and the MCP server say it.
+/// Why lensfun's database is unavailable, as the tool, the CLI and the MCP server say it,
+/// in the Lensfun method's note `database_unavailable` (decision 171).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Unavailable {
     /// No resources folder was found.
@@ -83,16 +84,6 @@ impl Unavailable {
         match self {
             Unavailable::Missing { file, .. } | Unavailable::Changed { file, .. } => Some(file),
             Unavailable::Resources(_) | Unavailable::Refused(_) => None,
-        }
-    }
-
-    /// The Lensfun method's refusal for it, which the CLI and the MCP server say as it
-    /// is (decision 170).
-    pub fn refusal(&self) -> apertrust_plugin::Unavailable {
-        apertrust_plugin::Unavailable {
-            operation: crate::MANIFEST.id,
-            what: "the Lensfun method",
-            why: self.to_string(),
         }
     }
 }

@@ -482,23 +482,33 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensfunGeo
     })
 }
 
+/// The Lensfun method's corrections done for `params` on `image`
+/// ([`Committed::corrections_done`]) over `database`: none, 0, where it is unavailable,
+/// which finds no lens, as darktable's empty database does (decision 171).
+pub fn corrections_done_with(
+    database: Result<&Database, &Unavailable>,
+    params: &ParamValues,
+    image: &ImageContext,
+) -> u32 {
+    database.map_or(0, |database| {
+        commit(database, params, image).corrections_done(image)
+    })
+}
+
 /// Whether the Lensfun method corrects vignetting on a raw the camera already corrected,
 /// darktable 5.8.0's `_shading_overcorrected` (`lens.cc:383-403`), for an instance that is
 /// on, which its caller asks of: the method is Lensfun, its mode correct, its corrections
 /// ask for vignetting, the camera applied its own shading compensation
 /// (`Camera::shading_compensation`), and the corrections done include vignetting, so the
 /// lens has a vignetting calibration at these settings. Asked in darktable's order, so
-/// `database` is read only where the rest holds. It changes no pixel.
-///
-/// # Errors
-///
-/// `Unavailable` where the rest holds and lensfun's database is unavailable, as
-/// [`crate::corrections_done`] refuses (decision 170).
+/// `database` is read only where the rest holds. False where lensfun's database is
+/// unavailable, which finds no lens, as darktable's empty database does (decision 171).
+/// It changes no pixel.
 pub fn shading_overcorrected_with<'a>(
     database: impl FnOnce() -> Result<&'a Database, &'a Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
-) -> Result<bool, PrepareError> {
+) -> bool {
     let asked = MODIFY_FLAG_BITS
         .get(params.choice("modify_flags") as usize)
         .copied()
@@ -509,11 +519,13 @@ pub fn shading_overcorrected_with<'a>(
         || asked & VIGNETTING == 0
         || !compensated
     {
-        return Ok(false);
+        return false;
     }
-    let database = database().map_err(Unavailable::refusal)?;
+    let Ok(database) = database() else {
+        return false;
+    };
     let done = commit(database, params, image).corrections_done(image);
-    Ok(MODIFY_FLAG_BITS[done as usize] & VIGNETTING != 0)
+    MODIFY_FLAG_BITS[done as usize] & VIGNETTING != 0
 }
 
 /// The Lensfun method's render ([`prepare_with`]) over lensfun's database, read once.
@@ -540,22 +552,23 @@ pub fn prepare(
 /// where darktable copies (no lens, no maker or no crop factor), the manual vignette's
 /// gain alone. None where the render changes no pixel. Both take the embedded method's
 /// uniforms, with no knots and no flags, so the derivative entry points bound as
-/// `lensfun_main` give 0, and the table [`Table::bytes`]. Its notes say why it copies and
-/// warn where vignetting may be overcorrected (`notes::notes`); they change no pass.
+/// `lensfun_main` give 0, and the table [`Table::bytes`]. Where lensfun's database is
+/// unavailable, the render is that bypass, as darktable's empty database finds no camera
+/// (decision 171). Its notes say why it copies and warn where vignetting may be
+/// overcorrected (`notes::notes`); they change no pass.
 ///
 /// # Errors
 ///
-/// `Unavailable` where lensfun's database is, its reason in `why`
-/// ([`Unavailable::refusal`]); `NotPorted` for warp interpolators other than bicubic, and
-/// for callbacks the kernel's table cannot hold, which no `Initialize` adds.
+/// `NotPorted` for warp interpolators other than bicubic, and for callbacks the kernel's
+/// table cannot hold, which no `Initialize` adds.
 pub fn prepare_with(
     database: Result<&Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
     input: &ImageDesc,
 ) -> Result<Prepared, PrepareError> {
-    let database = database.map_err(Unavailable::refusal)?;
-    let committed = commit(database, params, image);
+    let empty = Database::default();
+    let committed = commit(database.unwrap_or(&empty), params, image);
     let notes = notes::notes(database, params, image, &committed);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);

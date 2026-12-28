@@ -16,7 +16,7 @@
 
 use std::path::PathBuf;
 
-use apertrust_plugin::{NoteKind, Value, WarpInterpolator};
+use apertrust_plugin::{Note, NoteKind, Value, WarpInterpolator};
 
 use super::*;
 use crate::testing::{LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, lensfun_params, vignetted};
@@ -600,15 +600,10 @@ fn what_is_not_ported_says_so() {
     assert!(prepare_with(Ok(database()), &params, &lanczos, &input).is_ok());
 }
 
-#[test]
-fn an_unavailable_database_refuses_as_unavailable() {
-    // Each cause lensfun's database has to be unavailable, said as it is and never as
-    // not ported (decision 170).
-    let input = ImageDesc::rgba(600, 400);
-    let image = ImageContext::full(600, 400);
-    let params = lensfun_params(lens("Lumix"), &[]);
+/// Each cause lensfun's database has to be unavailable, the file the cause names.
+fn unavailable_causes() -> [Unavailable; 4] {
     let folder = PathBuf::from("/Applications/Apertrust.app/Contents/Resources/lensfun");
-    for cause in [
+    [
         Unavailable::Resources("no resources folder".to_owned()),
         Unavailable::Missing {
             file: "slr-nikon.xml",
@@ -622,23 +617,72 @@ fn an_unavailable_database_refuses_as_unavailable() {
             expected: "a5",
         },
         Unavailable::Refused("slr-nikon.xml:3:1: an unclosed tag".to_owned()),
-    ] {
-        let error = prepare_with(Err(&cause), &params, &image, &input).unwrap_err();
-        let message = error.to_string();
-        assert_eq!(
-            error,
-            PrepareError::Unavailable(apertrust_plugin::Unavailable {
-                operation: "lens",
-                what: "the Lensfun method",
-                why: cause.to_string(),
-            }),
-            "{cause}"
+    ]
+}
+
+/// Without lensfun's database the render is the bypass of a lens it does not find, the
+/// manual vignette's gain still applied where it is on, and its one note says why in the
+/// cause's words, naming the file, never a refusal (decision 171). On a lens that the
+/// database corrects and a raw whose camera compensated its shading, so neither the
+/// corrections nor the shading warning come with it.
+#[test]
+fn an_unavailable_database_renders_the_bypass_with_its_note() {
+    let input = ImageDesc::rgba(600, 400);
+    let image = shading_compensated(true);
+    let lumix = lens("Lumix");
+    for vignette in [None, Some(MANUAL_VIGNETTE)] {
+        let with = |params: ParamValues| match vignette {
+            Some(vignette) => vignetted(&params, vignette),
+            None => params,
+        };
+        let params = with(lensfun_params(lumix, &[]));
+        let not_found = with(named(lumix, None, Some("no such lens at all")));
+        let bypass = Prepared {
+            notes: Vec::new(),
+            ..prepare_with(Ok(database()), &not_found, &image, &input).unwrap()
+        };
+        for cause in unavailable_causes() {
+            let what = format!("{cause}, {vignette:?}");
+            let prepared = prepare_with(Err(&cause), &params, &image, &input)
+                .unwrap_or_else(|error| panic!("{what}: refused: {error}"));
+            assert_eq!(
+                prepared.notes,
+                [Note {
+                    id: "database_unavailable",
+                    kind: NoteKind::Unavailable,
+                    text: format!("the Lensfun method: {cause}"),
+                }],
+                "{what}"
+            );
+            if let Some(file) = cause.file() {
+                assert!(prepared.notes[0].text.contains(file), "{what}");
+            }
+            let passes = Prepared {
+                notes: Vec::new(),
+                ..prepared
+            };
+            assert_eq!(passes, bypass, "{what}");
+            assert_eq!(
+                passes.passes.len(),
+                usize::from(vignette.is_some()),
+                "{what}"
+            );
+            assert_eq!(
+                corrections_done_with(Err(&cause), &params, &image),
+                0,
+                "{what}"
+            );
+        }
+        // With the database, the same lens corrects, so the bypass is the note's doing.
+        assert_ne!(
+            Prepared {
+                notes: Vec::new(),
+                ..prepare_with(Ok(database()), &params, &image, &input).unwrap()
+            },
+            bypass,
+            "{vignette:?}"
         );
-        assert_eq!(
-            message,
-            format!("lens: the Lensfun method cannot run: {cause}")
-        );
-        assert!(!message.contains("not ported"), "{message}");
+        assert_eq!(corrections_done_with(Ok(database()), &params, &image), ALL);
     }
 }
 
@@ -720,7 +764,7 @@ fn the_corrections_done_are_what_initialize_adds() {
             );
             assert_eq!(
                 crate::corrections_done(&params, &image),
-                Ok(done),
+                Some(done),
                 "{name} in mode {mode}"
             );
         }
@@ -808,8 +852,8 @@ fn shading_compensated(on: bool) -> ImageContext {
 
 /// darktable 5.8.0's `_shading_overcorrected`: on only where every condition holds, each
 /// alone false turning it off, and lensfun's database read only where the rest holds, as
-/// darktable asks them in order. Without the database, it refuses as unavailable where it
-/// would be read, and is off where it is not (decision 170).
+/// darktable asks them in order. Without the database it is off, whether or not the rest
+/// holds, as darktable's empty database finds no lens (decision 171).
 #[test]
 fn the_shading_warning_needs_every_condition() {
     let compensated = shading_compensated(true);
@@ -903,21 +947,20 @@ fn the_shading_warning_needs_every_condition() {
         };
         assert_eq!(
             shading_overcorrected_with(read, &params, image),
-            Ok(warned),
+            warned,
             "{name}"
         );
         assert_eq!(
             crate::shading_overcorrected(&params, image),
-            Ok(warned),
+            warned,
             "{name}"
         );
-        let unavailable = Unavailable::Resources("no resources folder".to_owned());
-        let refused = PrepareError::Unavailable(unavailable.refusal());
-        assert_eq!(
-            shading_overcorrected_with(|| Err(&unavailable), &params, image),
-            if reads { Err(refused) } else { Ok(false) },
-            "{name} without lensfun's database"
-        );
+        for cause in unavailable_causes() {
+            assert!(
+                !shading_overcorrected_with(|| Err(&cause), &params, image),
+                "{name} without lensfun's database: {cause}"
+            );
+        }
     }
 }
 
@@ -1048,7 +1091,7 @@ fn each_note_says_what_is_missing() {
              14-45mm f/3.5-5.6 Asph. Mega"
         )
     );
-    // The manifest lists every id `prepare` gives, and the database's (task 27).
+    // The manifest lists every id `prepare` gives, the database's among them.
     assert_eq!(
         MANIFEST.notes,
         [
@@ -1102,7 +1145,7 @@ fn the_shading_warning_follows_its_conditions() {
         let read = || Ok(database());
         assert_eq!(
             shading_overcorrected_with(read, &params, &compensated),
-            Ok(warned),
+            warned,
             "{state}"
         );
         // Off where the camera did not compensate.

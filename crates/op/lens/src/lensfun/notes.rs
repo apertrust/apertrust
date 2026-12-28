@@ -15,18 +15,19 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Lensfun method's notes (decision 171; `docs/ports/lens-lensfun.md`, Tool binding
-//! notes): why its render is darktable's bypass, where the camera or the lens is not
-//! detected or not found, and the shading warning. `prepare` gives at most one of the
-//! first, the first that holds, then the warning. Each depends on the parameters and the
-//! photo alone, so a viewport, a tile and an export give the same.
+//! notes): why its render is darktable's bypass, where lensfun's database is unavailable
+//! or the camera or the lens is not detected or not found, and the shading warning.
+//! `prepare` gives at most one of the first, the first that holds, then the warning. Each
+//! depends on the parameters and the photo alone, so a viewport, a tile and an export give
+//! the same.
 
 use apertrust_lensfun::Database;
 use apertrust_plugin::{ImageContext, Note, NoteKind, ParamValues};
 
+use super::Unavailable;
 use super::setup::{Committed, shading_overcorrected_with};
 
-/// Every id the method's `prepare` can give, for the manifest. `database_unavailable` is
-/// given once the method renders without lensfun's database (the port's task 27).
+/// Every id the method's `prepare` can give, for the manifest.
 pub const NOTES: [&str; 6] = [
     "database_unavailable",
     "camera_not_detected",
@@ -38,15 +39,24 @@ pub const NOTES: [&str; 6] = [
 
 /// The notes of the render of `params` on `image` that `committed` gives, searching
 /// `database`: why it corrects nothing, if it does not, then the shading warning where
-/// [`shading_overcorrected_with`] holds.
+/// [`shading_overcorrected_with`] holds. Where the database is unavailable, that alone,
+/// `database_unavailable` with its reason, which names the file: the render copies, and
+/// warns of nothing.
 pub fn notes(
-    database: &Database,
+    database: Result<&Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
     committed: &Committed,
 ) -> Vec<Note> {
+    let database = match database {
+        Ok(database) => database,
+        Err(unavailable) => {
+            let why = unavailable.to_string();
+            return vec![note("database_unavailable", NoteKind::Unavailable, &why)];
+        }
+    };
     let mut notes: Vec<Note> = not_applied(params, committed).into_iter().collect();
-    if shading_overcorrected_with(|| Ok(database), params, image) == Ok(true) {
+    if shading_overcorrected_with(|| Ok(database), params, image) {
         notes.push(note(
             "shading_overcorrected",
             NoteKind::Warning,
