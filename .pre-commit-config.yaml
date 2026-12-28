@@ -115,7 +115,7 @@ repos:
         name: Licence headers
         entry: tools/check-license-headers.sh
         language: system
-        files: \.(rs|wgsl|slang|sh)$
+        files: \.(rs|wgsl|slang|sh|cpp)$
       # The design system's and the app's sources, less the gallery and the viewport
       # spike's section, tools for developers (docs/gui.md, build order step 6).
       - id: ui-strings

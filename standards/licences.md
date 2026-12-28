@@ -31,7 +31,7 @@ Bundled fonts and Lucide's icons are the other licences (decisions 36 and 64):
 
 ## The licence header
 
-Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`) starts with this header, from the [GPLv3 header template](https://github.com/licenses/license-templates/blob/master/templates/gpl3-header.txt), as `//` comments (`#` after the shebang in shell scripts), followed by a blank line:
+Every source file (`.rs`, `.wgsl`, `.slang`, `.sh`, `.cpp`) starts with this header, from the [GPLv3 header template](https://github.com/licenses/license-templates/blob/master/templates/gpl3-header.txt), as `//` comments (`#` after the shebang in shell scripts), followed by a blank line:
 
 ```text
 Apertrust, a free, non-destructive, cross-platform raw photo editor
