@@ -252,23 +252,25 @@ pub fn volume_for<'a>(path: &Path, mounts: &'a [Mount]) -> Option<&'a Mount> {
 /// does not come in time or an earlier read has run past the wait without answering,
 /// which is logged once while it still has not come.
 pub fn mounts() -> Option<Vec<Mount>> {
-    #[cfg(test)]
-    let _shared = crate::testing::LIST_HELD
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
     mounts_waiting(NETWORK_WAIT)
 }
 
 /// [`mounts`], waiting `wait` for the system's list.
 fn mounts_waiting(wait: Duration) -> Option<Vec<Mount>> {
-    let list = PathBuf::from(LIST);
+    list_waiting(Path::new(LIST), listed, wait)
+}
+
+/// The mounts `list` gives, the system's ([`listed`]) or a test's own in its place, read
+/// as [`mounts`] reads them, by `key` in [`RUNNING`] ([`LIST`] for the system's), waiting
+/// `wait`.
+fn list_waiting(key: &Path, list: fn() -> Vec<Mount>, wait: Duration) -> Option<Vec<Mount>> {
     let still = hung(
         &RUNNING.lock().unwrap_or_else(PoisonError::into_inner),
-        &list,
+        key,
         wait,
     );
-    let work: Work<Vec<Mount>> = Box::new(listed);
-    let listed = bounded(vec![(list, work)], wait).pop().flatten();
+    let work: Work<Vec<Mount>> = Box::new(list);
+    let listed = bounded(vec![(key.to_owned(), work)], wait).pop().flatten();
     if listed.is_none() && !still {
         tracing::warn!("the volumes did not answer within {wait:?}: not read");
     }
@@ -279,8 +281,6 @@ fn mounts_waiting(wait: Duration) -> Option<Vec<Mount>> {
 /// returns where a share does not answer on macOS and Windows, where `sysinfo` asks each
 /// mount for its space as it lists them: made by [`bounded`].
 fn listed() -> Vec<Mount> {
-    #[cfg(test)]
-    crate::listing::stall::wait(Path::new(LIST));
     let disks = match sysinfo::Disks::new_with_refreshed_list() {
         Ok(disks) => disks,
         Err(error) => {
@@ -555,17 +555,18 @@ pub fn card_changes(before: &[Volume], now: &[Volume]) -> CardChanges {
 /// on a thread of their own (`bounded`), waited for `NETWORK_WAIT` at most together, and
 /// `None` where they do not answer in time.
 pub fn free_space(path: &Path) -> Option<FreeSpace> {
-    #[cfg(test)]
-    let _shared = crate::testing::LIST_HELD
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
-    free_space_waiting(path, NETWORK_WAIT)
+    free_space_waiting(path, NETWORK_WAIT, mounts_waiting)
 }
 
-/// [`free_space`], waiting `wait` for the list and the network mount together.
-fn free_space_waiting(path: &Path, wait: Duration) -> Option<FreeSpace> {
+/// [`free_space`], waiting `wait` for the list `mounts` reads in that time, the system's
+/// ([`mounts_waiting`]) or a test's own, and the network mount together.
+fn free_space_waiting(
+    path: &Path,
+    wait: Duration,
+    mounts: impl FnOnce(Duration) -> Option<Vec<Mount>>,
+) -> Option<FreeSpace> {
     let deadline = Instant::now() + wait;
-    let mounts = mounts_waiting(wait)?;
+    let mounts = mounts(wait)?;
     free_space_among(
         path,
         &mounts,
