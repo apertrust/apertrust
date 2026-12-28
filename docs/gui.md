@@ -6069,7 +6069,7 @@ The tool is a utility of the Photos tab: id `metadata`, title Metadata, between 
 
 **It follows the selection, never the pointer.** It describes every selected photo, which is the active photo where one alone is selected; hovering a thumbnail changes nothing. With no photo, every value is "—" and every field is disabled, its tooltip "Select a photo".
 
-**The header** holds ↺, ＋ (Rows Shown), the presets button and ⋯. ↺ puts the default view back and never touches a field. A wipe of many photos' fields must name its count, which an icon cannot, so Clear Metadata Fields… is in ⋯. Its tooltip says what it holds: "What the camera recorded about the selected photos, and the title, description, creator, rights and place you write about them."
+**The header** holds ↺, ＋ (Rows Shown), the presets button and ⋯. ↺ puts the default view back and never touches a field. A wipe of many photos' fields must name its count, which an icon cannot, so Clear Metadata Fields… is in ⋯. Its tooltip says what it holds: "Shows what the camera recorded about the selected photos, and lets you write a title, description, creator, rights and place for them."
 
 **⋯, in order:**
 
@@ -7930,7 +7930,7 @@ Compact rows, from the wireframe's ModulePanel board, with darktable's sliders t
   - Over its title, its empty space and a slot that is no button, never its buttons or a rocker that is one, the header's tooltip says what the section is for ([The header's tooltip](#the-headers-tooltip)).
   - A title that would run under the header's buttons is cut at its end with …, as labels are. The header's tooltip gives it whole, in bold, first, and screen readers hear it whole. At the Tools panel's narrowest, 240 points, a tool's title has about 139 points. Three English titles are cut: Highlight Reconstruction (166 points), Raw Black/White Point (154) and Output Colour Profile (143). More Polish and Ukrainian ones are cut, Usuwanie zamglenia (141) and Balans kolorów RGB (139) among them, Відновлення переекспонованого (238) the longest.
 - **A section's tabs** (`Tabs`, drawn by `Section::tabs`) sit right under the header, the strip 26 points high, as the wireframe's board has them. The first tab's name is on the content's 12-point edge (the strip starts 8 points, the tabs' padding, before it and its line from the edge).
-  - A tab's tooltip, where the tool's words have one, is its promise (`tool-<tool>-tab-<tab>-promise`, `Section::tab_tips`, `Tabs::tips`), as Dynamic Range's give darktable's word. A tab whose name is cut shows its name whole first. A tab that cannot be chosen shows why instead.
+  - A tab's tooltip, where the tool's words have one, is its promise (`tool-<tool>-tab-<tab>-promise`, `Section::tab_tips`, `Tabs::tips`), as Dynamic Range's do, in a photographer's words (decision 172). A tab whose name is cut shows its name whole first. A tab that cannot be chosen shows why instead.
   - A tab the tool says holds something set (`ProcessingTool::tab_set`, from the values shown, a change pending included) shows a dot after its name, as a closed group shows after its title, the tab widened by it. Screen readers hear "Set" as its description. Curves' tab whose curve is off the straight line is its one user.
   - Each tab is as wide as its name with 8 points (`spacing.m`) at each end, one after another from the row's start, the rest of the row empty after the last, never equal shares.
   - When they do not fit, the row stays one line and never scrolls:

@@ -22,7 +22,7 @@ Their maths is the same in either place: a per-channel table on linear working R
 | | Label | Id | Tooltip |
 | --- | --- | --- | --- |
 | The row | Works on | `works_on` | What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it. |
-| First option, the default | Captured light | `captured_light` | Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb curve. |
+| First option, the default | Captured light | `captured_light` | Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. |
 | Second option | Final tones | `final_tones` | After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'. |
 
 - **Ids** follow the labels ([0136](0136-ids-follow-the-interfaces-english-words.md)): `--set curves.works_on=final_tones`. Its messages in British and American English, Ukrainian and Polish.

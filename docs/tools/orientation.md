@@ -100,7 +100,7 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 | Flip horizontally (`flip_horizontally`) | two triangles pointing away from a vertical axis, Lucide's `carets-from-axis-vertical` | `_flip_h` | the columns shown flipped |
 | Flip vertically (`flip_vertically`) | the same from a horizontal axis, Lucide's `carets-from-axis-horizontal` | `_flip_v` | the rows shown flipped |
 
-Each tooltip and screen-reader name is the button's full name, darktable's `rotate 90 degrees CCW` and `CW` and its flips in British English.
+Each screen-reader name is the button's full name, darktable's `rotate 90 degrees CCW` and `CW` and its flips in British English; its tooltip says what the turn or mirror does to the photo.
 
 **Crop's frame moves with the photo.** darktable's `_crop_callback` (`flip.c:511-523`) has crop's `_crop_handle_flip` move its margins. Each button here does the same: it carries Crop's writes after its own in the same change, wherever it runs, its key and the photo's Orientation ▸ included. Crop lists the four in `ProcessingDefinition::follows_actions` and gives its margins through `ProcessingTool::after_action` (decision 27; [crop.md](crop.md#orientations-turns)), so the frame keeps the same part of the photo. The change is a step of each tool in one batch, Orientation's first, which one Undo takes back, as darktable adds the flip's history item and then crop's. Orientation knows nothing of Crop's controls. A reset of the orientation and a script's write of it move no margin, as in darktable.
 
@@ -123,7 +123,7 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 
 Auto is Reset. Every other is two presses of the buttons at most, which also move Crop's frame with the photo where a preset would not. So they add nothing a person needs (`docs/ports/flip.md`, Tool binding notes). The header's presets hold the person's own. darktable's header shows "auto" after the module's name while the auto preset's orientation applies; Apertrust's section header shows no such label yet.
 
-The words are darktable's label and button names in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promise is darktable's module description, "flip or rotate image by step of 90 degrees"; the buttons' promises are Apertrust's drafts.
+The words are darktable's label and button names in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promises are Apertrust's own, in a photographer's words and close to darktable's module description, "flip or rotate image by step of 90 degrees", and never naming it (decision 172): the row's "Turns the photo in quarter turns or mirrors it. Autodetect follows the way the camera was held.", and the buttons' "Turns the photo a quarter turn clockwise. Use it when the photo shows on its side.", drafts.
 
 ### Main controls
 

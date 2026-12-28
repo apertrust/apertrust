@@ -8,7 +8,7 @@ English menu items are in title case and the rest of the interface in sentence c
 
 **A tool's title is written in title case in British and American English,** by the rule of the menu items: every word starts with a capital but the articles, coordinating conjunctions and prepositions of four letters or fewer, which stay lower case unless first or last. "Colour Calibration", "Tone Equalizer", "White Balance", "Rotate and Perspective", "Raw Black/White Point". A single word is as it was.
 
-**A tool's name is in title case wherever it is written,** inside a row, a tooltip, a warning or a menu item as in the title: "From White Balance", "Colour Calibration follows these multipliers". Only the name changes: the rows, groups, tab names, buttons, tooltips, Settings and dialogs around it stay in sentence case. A tool's id stays its English label in snake_case ([0136](0136-ids-follow-the-interfaces-english-words.md)). `.search` words stay lower case.
+**A tool's name is in title case wherever it is written,** inside a row, a tooltip, a warning or a menu item as in the title: "From White Balance", "Colour Calibration follows these multipliers, but the raw is not prepared for it, so colours come out off. Fix prepares it.". Only the name changes: the rows, groups, tab names, buttons, tooltips, Settings and dialogs around it stay in sentence case. A tool's id stays its English label in snake_case ([0136](0136-ids-follow-the-interfaces-english-words.md)). `.search` words stay lower case.
 
 **Ukrainian and Polish keep sentence case,** as their menus do.
 

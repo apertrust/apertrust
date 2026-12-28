@@ -31,7 +31,7 @@ The wireframe's board for AgX draws a page that answers them. Taking it gives Ag
 
 Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, with no group to open, and Colour style is first on Colours. Saturation and Keep hues sit in Look with darktable's look section, of which they are part. Each tab has its everyday rows open; Tones has two closed groups named for what they hold.
 
-**The two tabs are Dynamic Range's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone Equalizer's bands do; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, then darktable's word: settings for Tones, primaries for Colours.
+**The two tabs are Dynamic Range's for every method:** Sigmoid's page has the same two ([0146](0146-sigmoids-page-tones-and-colours.md)), so a switch of method reads the same and keeps the tab selected. Tones holds the tonal job, as the Tone Equalizer's bands do; Colours the colour handling, in plain words where darktable says "primaries", as decision [0142](0142-dynamic-range-one-tool-with-a-method-row.md) names the tool for its job. Each tab's tooltip says what it holds, in plain words.
 
 **Tones,** top to bottom:
 
@@ -67,7 +67,7 @@ Fit to photo, Contrast, the points and the roll-offs are on Tones' first view, w
 
 **The tool's ⋯** gains **Match Exposure,** darktable's read exposure, the action `match_exposure`, reading Exposure's published `effective_exposure` as now ([0107](0107-packed-lines-one-line-row-with-end-items.md)). It leaves Fit to photo's line.
 
-**Tooltips** give the effect first, then darktable's word: "Where the curve starts to bend into the highlights (darktable: shoulder start)". Every explanation is a tooltip; only the roll-offs' warnings sit inline.
+**Tooltips** give the effect in a photographer's words: "How far above the subject the curve stays straight before bending into the highlights. May clip highlights." Every explanation is a tooltip; only the roll-offs' warnings sit inline.
 
 **The names:**
 
@@ -148,6 +148,6 @@ The operation and its parameters keep darktable's names, `curve_pivot_x` for Sub
   4. The read-only strip, drawn from the tool's curve (`apertrust-color`'s `agx_curve`, the one the operation renders), through a custom widget of its own, `Widget::AgxCurve`, and `ProcessingTool::curve_strip`.
   5. The painted tracks, darktable's own for AgX, `Track::AgxPurity` and `Track::AgxHue`, painted in `apertrust_tools::painted` beside Primaries' and Colour Balance's.
   6. The photo's light behind the strip: `agx`'s `input_histogram` readout, an entry point of its kernel the engine dispatches in the viewport alone ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)), declared by the tool and drawn by `AgxCurve` behind the curve.
-  7. The tabs shared with Sigmoid ([0146](0146-sigmoids-page-tones-and-colours.md)): Contrast first among Tones' sliders. Saturation and Keep hues in Look. The per-colour rows on Colours after Colour style, in the plain groups Before the curve and After the curve, with no closed Per colour group. The tabs' tooltips with darktable's words. The tab selected kept across a switch of method.
+  7. The tabs shared with Sigmoid ([0146](0146-sigmoids-page-tones-and-colours.md)): Contrast first among Tones' sliders. Saturation and Keep hues in Look. The per-colour rows on Colours after Colour style, in the plain groups Before the curve and After the curve, with no closed Per colour group. The tabs' tooltips in plain words. The tab selected kept across a switch of method.
 - **Unchanged:** the operation's rendering, its parameters and every golden case; edits from darktable render as now. The tool's version stays 1: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 - **Out of scope:** dragging the strip's white and black marks to set White point and Black point, which is a widget of its own after this. Also out of scope: the other tone mappers' methods ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)); darktable's presets menu for the whole tool ([Gaps](../tools/agx.md#gaps), 7). The curve at a high Curve gamma and the input derivatives are issues of their own.

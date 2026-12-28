@@ -116,12 +116,12 @@ Exposure's page is the wireframe's board for the Exposure tool, making Exposure 
 **Manual mode,** top to bottom, the camera's two rows first as darktable's stack has them:
 
 1. **Mode**, a segmented switch, Manual | Automatic, in place of darktable's list (`ChoiceStyle::Segmented`). On an image that is not a raw the photo lists Manual alone (`ProcessingTool::options`). Automatic is drawn disabled, its tooltip "Automatic needs a raw photo's histogram", and Manual stays selectable. An edit pasted there holding Automatic shows it chosen and disabled until Manual is chosen, and renders as manual mode meanwhile. An edit holding Manual shows the chosen option as anywhere, and only Automatic is disabled, nothing else being there to choose (decision 30). Built: the one segmented choice listed per photo, its unlisted option's reason `tool-exposure-control-mode-option-automatic-unavailable` (`messages::option_unavailable`).
-2. **Undo exposure compensation**, its label with the camera's bias, "−⅔ EV" (`ProcessingTool::label_value`, `ValueFormat::Thirds`); hidden on a photo with no bias (`ProcessingTool::visible`), where darktable shows it with "+0.0 EV". darktable's name for it is Compensate camera exposure, which its tooltip gives. Built.
-3. **Undo highlight protection**, its label with the exposure it gives back, "+1.0 EV" (`ValueFormat::Decimals(1)`); hidden where the camera held nothing back, as darktable hides it. darktable's name for it is Highlight preservation mode, which its tooltip gives. Built.
-4. **Exposure**, its picker on its quad. The picker's tooltip and its hint in the viewer bar say what a pick will do, by Picker target (`Picker::words_by`). The tooltips read "Make an area middle grey" and "Make an area L 92 %", and the viewer bar reads "Exposure · Make an area middle grey". Built.
+2. **Undo exposure compensation**, its label with the camera's bias, "−⅔ EV" (`ProcessingTool::label_value`, `ValueFormat::Thirds`); hidden on a photo with no bias (`ProcessingTool::visible`), where darktable shows it with "+0.0 EV". darktable's name for it is Compensate camera exposure. Built.
+3. **Undo highlight protection**, its label with the exposure it gives back, "+1.0 EV" (`ValueFormat::Decimals(1)`); hidden where the camera held nothing back, as darktable hides it. darktable's name for it is Highlight preservation mode. Built.
+4. **Exposure**, its picker on its quad. The picker's tooltip and its hint in the viewer bar say what a pick will do, by Picker target (`Picker::words_by`). The tooltips read "Make an area middle grey" and "Set the exposure so an area reaches a lightness of L 92 %", and the viewer bar reads "Exposure · Make an area middle grey" or "Make an area L 92 %". Built.
 5. **The warning lines** (`Row::PickWarnings`), only after a pick that reads clipped pixels or falls short of its target, one line each, both where both hold, the clipped one first. Built: the warnings as the design system's `WarningRow`, nothing shown before a pick, nor after one that went well, both kept until Exposure's picker picks again, a Reference pick leaving them.
 6. **Black level correction**, a plain slider with darktable's four decimals. Its tooltip built.
-7. **The Picker group**, last on the manual page, after Black level correction, a collapsible group closed at first, in place of Area exposure mapping. **Target**, its first row, a choice setting (`picker_target`, "Picker target" in its full name): **Middle grey**, the default; **Lightness**, its slider under it (`Row::WhenSetting`); **Reference**, the reference row under it (`Row::Reference`). Each option has a tooltip (`Choice::option_tips`), and the closed row's tooltip is the chosen option's. The closed group shows a dot while Target is not Middle grey (`ProcessingTool::group_active`), its tooltip naming what a pick makes of the area, "Picker: 1 set · Make an area L 92 %". Automatic mode shows no group. Built.
+7. **The Picker group**, last on the manual page, after Black level correction, a collapsible group closed at first, in place of Area exposure mapping. **Target**, its first row, a choice setting (`picker_target`, "Picker target" in its full name): **Middle grey**, the default; **Lightness**, its slider under it (`Row::WhenSetting`); **Reference**, the reference row under it (`Row::Reference`). Each option has a tooltip (`Choice::option_tips`), and the closed row's tooltip is the chosen option's. The closed group shows a dot while Target is not Middle grey (`ProcessingTool::group_active`), its tooltip naming what a pick makes of the area, "Picker: 1 set · Set the exposure so an area reaches a lightness of L 92 %". Automatic mode shows no group. Built.
 
 **Automatic mode:** Mode, then Percentile as **Meter at**, Target level as **Place at**, the computed exposure (decision 87's `Row::Computed`) as **Exposure applied**, then Black level correction. Meter at shows its value as a slider's does, darktable's two decimals, "50.00%", and its tooltip names the median. Built.
 
@@ -146,18 +146,18 @@ Exposure's page is the wireframe's board for the Exposure tool, making Exposure 
 
 | Where | Words |
 | --- | --- |
-| Exposure's picker, tooltip and viewer bar hint | Middle grey: "Make an area middle grey". Lightness: "Make an area L 92 %". Reference: "Match an area to IMG_2041 (L 62 %)", or "this photo" for the open one. Each is the button's accessible name too. Reference with none set: disabled, "Set a reference first, with the picker on the Reference row" |
-| The reference row's picker | Tooltip "Set the reference from an area"; viewer bar hint "Drag over the area to keep as the reference" |
+| Exposure's picker, tooltip and viewer bar hint | Middle grey: "Make an area middle grey". Lightness: tooltip "Set the exposure so an area reaches a lightness of L 92 %", viewer bar hint "Make an area L 92 %". Reference: "Match an area to IMG_2041 (L 62 %)", or "this photo" for the open one. Each is the button's accessible name too. Reference with none set: disabled, "Set a reference first, with the picker on the Reference row" |
+| The reference row's picker | Tooltip "Measure an area's lightness and keep it as the reference other photos are matched to"; viewer bar hint "Drag over the area to keep as the reference" |
 | The wand, its auto adjust | Tooltip "Set the exposure from the photo" (`tool-exposure-auto_adjust`). In automatic mode: disabled, "Automatic mode already sets the exposure" (`tool-exposure-auto_adjust-automatic`). Toward Reference with none set: disabled, the picker's "Set a reference first, with the picker on the Reference row" |
-| Picker target's options, tooltips | Middle grey: "The picked area becomes a normal mid-tone (L 50 %)". Lightness: "The picked area becomes the brightness you set". Reference: "The picked area matches the one measured on another photo" |
-| Lightness | 0 to 100 %, darktable's ramp of greys as its track; tooltip "The lightness the picked area is given, CIE L*" |
+| Picker target's options, tooltips | Middle grey: "The picked area becomes a normal mid-tone (L 50 %)". Lightness: "The picked area becomes the brightness you set". Reference: "The picked area is matched to the brightness of an area measured on another photo, to even out a series" |
+| Lightness | 0 to 100 %, darktable's ramp of greys as its track; tooltip "How bright the picked area ends up, from 0 % (black) to 100 % (white); 50 % is middle grey (CIE L*)" |
 | The reference row | Its patch, "L 62 % · IMG_2041", or "· this photo", the whole value in `text_secondary`; the photo gone: the whole value `text_disabled`; none set: "none"; measuring: "measuring…", both in `text_secondary`; ⋯: Clear Reference, Set Reference from an Area |
 | Warnings, inline, one line each, in the warning colour, both where both hold, in this order | "The area has clipped pixels", tooltip "Its lightness reads low: pick an area with no clipped highlights"; "Exposure at +18 EV: the area is L 12 %, not 50 %", its tooltip what limited the pick ("Exposure reached its end of +18 EV"), adding "Black level was moved to keep black below white" only where the pick moved the black |
 | Undo exposure compensation | The label with the camera's bias, "−⅔ EV", after it in `text_secondary` |
 | Undo highlight protection | The label with the exposure it gives back, "+1.0 EV" |
-| Black level correction | Tooltip "For lifting clipped blacks, not for deeper blacks: use AgX's Black point" |
+| Black level correction | Tooltip "Recovers clipped near-black colours when lowered slightly. Do not use it to deepen blacks: use Black point in Dynamic Range with AgX." |
 | Mode's Automatic, disabled | Tooltip "Automatic needs a raw photo's histogram" |
-| Automatic | Meter at = Percentile, Place at = Target level, their tooltips starting with darktable's names; Exposure applied = the computed exposure |
+| Automatic | Meter at = Percentile, Place at = Target level, their tooltips saying what each measures or sets; Exposure applied = the computed exposure |
 
 **Keyboard and screen readers:** each picker is a toggle button named by its action; Esc ends a pick; Picker target is a choice row, a combo box; a pick is a polite live region saying its warnings, then the control it changed; a hidden row is absent from the tree.
 
@@ -190,14 +190,14 @@ In the first pass Exposure has every control of darktable's page, on one untitle
 
 - Middle grey: "The picked area becomes a normal mid-tone (L 50 %)".
 - Lightness: "The picked area becomes the brightness you set".
-- Reference: "The picked area matches the one measured on another photo".
+- Reference: "The picked area is matched to the brightness of an area measured on another photo, to even out a series".
 
-- **Lightness** shows under it only while Lightness is chosen (`Row::WhenSetting`). It is darktable's target lightness, `tools.exposure.lightness`, 0 to 100 %, 50 % by default, one decimal. Its track is darktable's ramp of the greys of each lightness (`Track::Lightness`, `_paint_hue`, `exposure.c:1123-1151`), and its tooltip is "The lightness the picked area is given, CIE L*".
+- **Lightness** shows under it only while Lightness is chosen (`Row::WhenSetting`). It is darktable's target lightness, `tools.exposure.lightness`, 0 to 100 %, 50 % by default, one decimal. Its track is darktable's ramp of the greys of each lightness (`Track::Lightness`, `_paint_hue`, `exposure.c:1123-1151`), and its tooltip is "How bright the picked area ends up, from 0 % (black) to 100 % (white); 50 % is middle grey (CIE L*)".
 - **The reference row** shows under it only while Reference is chosen (`Row::Reference`, the design system's `ReferenceRow`). It holds:
   - Its label "Reference".
   - The reference's patch, its L and the name of the photo it was measured on, "L 62 % · IMG_2041", or "· this photo" on the photo it was measured on. The name is dimmed, with its tooltip saying so, once the file is gone.
   - "none" with none set, and "measuring…" while its picker is on.
-  - Its picker, "Set the reference from an area", whose hint in the viewer bar is "Drag over the area to keep as the reference".
+  - Its picker, "Measure an area's lightness and keep it as the reference other photos are matched to", whose hint in the viewer bar is "Drag over the area to keep as the reference".
   - ⋯ with Clear Reference, which removes both settings, and Set Reference from an Area, its picker's press.
 
   Whether the photo is still there is asked off the interface's thread as each photo opens and as a reference is set (`pickers::ReferencePhotos`).
@@ -231,16 +231,18 @@ Exposure steps by darktable's 0.05 EV, Shift 0.5 EV and Alt 0.005 EV, darktable'
 
 #### Tooltips
 
-These are the tooltips (`tool-exposure-control-<control>-promise`), each turned into the rows named. Exposure and Undo highlight protection have darktable's tooltips; Meter at, Place at and Exposure applied start with darktable's names, Percentile, Target level and Computed EC, and say what darktable's say (decision 88); Mode, which has none in darktable, has words of the same kind, and Black level correction the board's warning.
+These are the tooltips (`tool-exposure-control-<control>-promise`), each turned into the rows named. Each says what the control does to the photo, in a photographer's words, close to darktable's meaning and never naming darktable (decision 172); Mode, which has none in darktable, has words of the same kind.
 
 | Control | Tooltip | Rows |
 | --- | --- | --- |
-| Exposure | Adjusts the exposure correction. | E4, E6 to E9 |
-| Black level correction | For lifting clipped blacks, not for deeper blacks: use AgX's Black point | E30 |
-| Undo exposure compensation | Undoes the exposure compensation set on the camera (darktable's Compensate camera exposure). | E31 |
-| Undo highlight protection | darktable's, naming its Highlight preservation mode | E33 |
+| Exposure | Brightens (+) or darkens (−) the whole photo, as if exposed differently in the camera, keeping colours and contrast. Raise it when the photo looks dark. | E4, E6 to E9 |
+| Black level correction | Recovers clipped near-black colours when lowered slightly. Do not use it to deepen blacks: use Black point in Dynamic Range with AgX. | E30 |
+| Undo exposure compensation | Cancels the exposure compensation set on the camera, returning the photo to the exposure the camera metered. Useful if you exposed to the right on purpose. | E31 |
+| Undo highlight protection | Gives back the exposure the camera held back in HDR, highlight preservation, dynamic range or HLG tone modes. Keep Dynamic Range on to avoid blown-out highlights. | E33 |
 | Mode | Manual sets the exposure by hand. Automatic sets it from each photo's raw histogram, to even out the exposure of a series. Its Automatic, disabled on an image that is not a raw: "Automatic needs a raw photo's histogram" | E32, E36 |
-| Meter at, Place at, Exposure applied | darktable's, after its name | E32, E34 to E37 |
+| Meter at | Where in the raw histogram to measure: 50 % is the median, lower values meter the darker tones, higher values the brighter ones. | E32, E34 to E37 |
+| Place at | How bright the measured tone ends up, in EV below white: −4 EV puts it four stops under clipping. | E32, E34 to E37 |
+| Exposure applied | The exposure automatic mode computed for this photo from its histogram | E32, E34 to E37 |
 
 #### Transfer functions
 
@@ -380,7 +382,7 @@ darktable's deflicker ([port spec](../ports/exposure.md#automatic-mode-deflicker
 
 ### The picker
 
-darktable's picker on Exposure (`exposure.c:1211-1218`), an area picker of the exposure operation's input, on Exposure's quad. Its tooltip is darktable's "Sets the exposure adjustment using the selected area." A pick is `Exposure::pick`, darktable's `color_picker_apply` and `_auto_set_exposure` (`:866-973`). The session applies it as one change ([pickers.md](../pickers.md#what-a-pick-writes)):
+darktable's picker on Exposure (`exposure.c:1211-1218`), an area picker of the exposure operation's input, on Exposure's quad. Its tooltip says what a pick makes of the area, by Picker target (above). A pick is `Exposure::pick`, darktable's `color_picker_apply` and `_auto_set_exposure` (`:866-973`). The session applies it as one change ([pickers.md](../pickers.md#what-a-pick-writes)):
 
 1. The area's mean RGB, through the pipe's input profile to XYZ D50, darktable's `matrix_in`. That is the profile Input Colour Profile holds, which colorin reports and the session hands the pick in its reading (`Reading::input_profile`, decision 26): the camera's matrix by default on a colour raw and linear Rec2020 otherwise. With none, nothing is picked: in a pipe without colorin, as darktable returns with no input profile, or on a colour raw with no matrix, which colorin does not render. Then to Lab, its a and b set to 0, and back: the grey of its lightness.
 2. **The target:** Picker target's lightness, L 50 for Middle grey, darktable's default, the Lightness setting for Lightness, or the reference's L for Reference (decision 88); toward Reference with none set the picker is not ready, and nothing is written.

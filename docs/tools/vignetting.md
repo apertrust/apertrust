@@ -113,16 +113,14 @@ Control ids are the labels' words in snake_case (decision 136), bound to the ope
 
 **Dithering** lists darktable's three options. Off, the operation's, is the one it takes. 8-bit and 16-bit output are not ported (`docs/ports/vignette.md`, Dithering), listed disabled and refused, so the row shows Off as darktable's untouched module does.
 
-The promises, the tooltips, are darktable's in British English, but Size's and Feather's, which are in plain words of the tool's own and end with darktable's name for the row. Examples:
+The promises, the tooltips, say in British English what each row does to the photo, in a photographer's words and close to darktable's meaning, never naming darktable (decision 172). Examples:
 
-- "How far from the centre the vignette begins, as a percentage of half the photo (darktable: fall-off start)"
-- "How wide the fade from the photo to the vignette is, as a percentage of half the photo (darktable: fall-off radius)"
-- "Strength of effect on brightness"
-- "Horizontal offset of centre of the effect"
+- "How far from the centre the vignette starts. Raise it to keep more of the photo clear."
+- "How wide the fade is between the clear centre and the full vignette. Raise it for a softer edge."
+- "Darkens the edges when negative, lightens them when positive."
+- "Moves the middle of the vignette left or right of the photo's centre. Use it to follow an off-centre subject."
 - "Shape factor: 0 produces a rectangle, 1 a circle or ellipse, 2 a diamond"
-- "Enable to have the ratio automatically follow the image size"
-
-The other controls' are darktable's.
+- "Gives the vignette the photo's own proportions, so it is oval on a wide photo. Turn it off to set the ratio yourself."
 
 A script sends `SetControl { tool: "vignetting", control: "brightness", value: -0.5, done: true }`, and `apertrust-cli edit --set vignetting.brightness=-0.5` does the same.
 

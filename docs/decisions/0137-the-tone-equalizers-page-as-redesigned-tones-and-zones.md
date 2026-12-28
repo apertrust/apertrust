@@ -21,7 +21,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **The bands,** top to bottom:
 
-- **The nine bands,** −8 EV to +0 EV, with nothing above them. A band's tooltip says what it does: "Raises or lowers the tones in the −3 EV zone".
+- **The nine bands,** −8 EV to +0 EV, with nothing above them. A band's tooltip says what it does: "Brightens or darkens the dark highlights, about 3 stops under white".
 - **Two views of the bands,** sliders or the graph with the zones' histogram and its warnings ([0031](0031-views-and-curves-of-the-same-stored-values.md)), chosen by the Show as switch (below). Sliders by default, as darktable opens on Simple.
 - **The line of Adjust on the photo** ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)), under the bands or the graph: the photo mode's button in both views and, in the graph's alone, Zone and Change before it, since they report what the graph marks.
 - **Curve smoothing,** under the bands in both views.
@@ -45,7 +45,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, in Zones, fits the zones to the bands", and the same for the highlights past the +0 EV band.
 
-**Tooltips** give darktable's own word after the effect, as "Slides the zones along the bands (darktable: mask exposure compensation)". Only the warning sits inline; every other explanation is a tooltip.
+**Tooltips** give the effect in a photographer's words, as "Slides the zones up (+) or down (−) the bands, so the bands reach the tones you want to change". Only the warning sits inline; every other explanation is a tooltip.
 
 **Show as.** A tool whose tab draws the same stored values two ways, as rows of sliders or as a view of its own, declares it; it never draws the switch. The tone equalizer is its first user, then the colour equalizer and colour balance.
 

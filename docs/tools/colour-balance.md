@@ -49,7 +49,7 @@ Each control is one `colorbalancergb` parameter, shown as darktable's slider sho
 - **Both Colour grading views edit the same values** (decision 31). A wheel drag, and a Fit white point press that changes the edit, are one history step.
 - **The graph draws what the kernel applies.** The tonal ranges' weights are `apertrust_color::colour_balance::Zones`, and the operation's setup hands the kernel the same numbers, so the two cannot drift.
 - **The Show eyes are views, not edits:** never stored, no history step, refused while the tool is off or hidden ([The Show eyes](#the-show-eyes)).
-- **Labels** use no "mask", "fulcrum" or "brilliance". A tooltip gives the effect first and darktable's word after it ([Words](#words)).
+- **Labels** use no "mask", "fulcrum" or "brilliance". A tooltip gives the effect in a photographer's words ([Words](#words)).
 - **A picker's hue** is stored by darktable from −150° to 390°; the session wraps it onto 0° to 360°. A pick turns the tool on ([The pickers](#the-pickers)).
 - **Version 2** plans the operation while the tool is on. A version 1 edit migrates on where a value was off its defaults, and drops its values otherwise, since they rendered nothing (row B7).
 
@@ -83,7 +83,7 @@ Each control is one `colorbalancergb` parameter, shown as darktable's slider sho
 
 Tool `colour_balance` (decisions 135 and 136), version 2, its title Colour Balance, without darktable's RGB. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its colour mood."
+Its header's tooltip says what it is for (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Grades colour: tints the shadows, mid-tones and highlights separately, each picked out by its zone, and sets the whole photo's vibrance, saturation and brightness. Reach for it to give a photo its colour mood."
 
 It is darktable's color balance rgb in the first pass (decision 2). It is a darktable tool with a page of Apertrust's own (decisions 131 and 138): two tabs, Master and Colour grading, and under both an options group, Tonal ranges, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
 
@@ -181,18 +181,18 @@ A label at the photo's top-left corner names the view, as Show zones' does. Each
 
 #### Words
 
-British English the source, American English, Ukrainian and Polish (`tool-colour_balance-…` in the four `tools.ftl`), with no "mask", "fulcrum" or "brilliance" in a label. A tooltip gives the effect, then darktable's word:
+British English the source, American English, Ukrainian and Polish (`tool-colour_balance-…` in the four `tools.ftl`), with no "mask", "fulcrum" or "brilliance" in a label. A tooltip gives the effect in a photographer's words, close to darktable's meaning and never naming darktable (decision 172):
 
 | Control | Tooltip |
 | --- | --- |
-| Brightness | "Brighter or darker, each colour keeping its saturation (darktable: global brilliance)" |
-| Vibrance, Chroma, Saturation | Their effect, then darktable's: global vibrance, global chroma, global saturation |
-| A By tone row | Its effect on its range, then darktable's: shadows, mid-tones or highlights of linear chroma grading, perceptual saturation grading or perceptual brilliance grading |
-| Hue shift, Contrast | Their effect, then darktable's: hue shift, contrast |
-| A wheel's Luminance, Hue and Chroma | Their effect on the wheel's range, then darktable's: global offset, shadows lift, power or highlights gain, luminance, hue or chroma |
-| Saturation formula and its options | Their effect, then darktable's: saturation formula, JzAzBz (2021), darktable UCS (2022) |
-| Shadows fall-off, Mid-tones centre, Highlights fall-off | Their effect on the zones, then darktable's: shadows fall-off, mask middle-gray fulcrum, highlights fall-off |
-| White point, Contrast pivot | Their effect, then darktable's: white fulcrum, contrast gray fulcrum |
+| Brightness | "Brightens or darkens the colours of the whole photo; each keeps its saturation." |
+| Vibrance, Chroma, Saturation | Their effect on the whole photo |
+| A By tone row | Its effect on its range |
+| Hue shift, Contrast | Their effect |
+| A wheel's Luminance, Hue and Chroma | Their effect on the wheel's range |
+| Saturation formula and its options | Their effect |
+| Shadows fall-off, Mid-tones centre, Highlights fall-off | Their effect on the zones |
+| White point, Contrast pivot | Their effect |
 | Fit white point | What it sets, White point, from the photo's brightest area |
 | Show shadows, Show mid-tones, Show highlights | What each shows on the photo |
 
@@ -258,7 +258,7 @@ The groups are plain groups (decision 100), except these:
 
 darktable has no collapsible section in this module. A full name, what screen readers say, adds the group to a short label that repeats ("Shadows chroma", "Global hue"), as darktable's shortcuts do. By tone's rows say their range last ("Chroma in shadows"), so no two rows of the tool share a name.
 
-The promises, the tooltips, give the effect first and darktable's word after it ([Words](#words)); the per-range chroma, saturation and brightness tooltips, which darktable words alike, name their range.
+The promises, the tooltips, give the effect in a photographer's words ([Words](#words)); the per-range chroma, saturation and brightness tooltips name their range.
 
 `contrast` is Yrg luminance's power around `grey_fulcrum`, `1 + contrast`, at constant Yrg chromaticity; `grey_fulcrum` 18.45 % keeps RGB grey 0.1744 fixed, and RGB 0.18 is 19.04 % (`docs/ports/colorbalancergb.md`, Tool binding notes). A script sends `SetControl { tool: "colour_balance", control: "contrast", value: 20, done: true }`, and `apertrust-cli edit --set colour_balance.contrast=20` does the same; as `colour_balance.contrast`.
 
@@ -278,7 +278,7 @@ The pickers take their controls' ids (decision 138): `global_hue`, `shadows_hue`
 
 - **darktable stores the hue from −150° to 390°.** The session wraps it onto 0° to 360°, the same angle ([pickers.md](../pickers.md#against-darktable)). darktable bounds nothing else. The session holds each value to its control's range, and leaves out one that is not finite, as `log2` of a black maximum.
 - **A pick turns the tool on,** as any write of a control does, and is one step of source Auto where it writes, none where it writes nothing, as White point's on a black area; `On` turning the tool on is a step of its own before the pick's, and a one-shot pick's turning on and its writes are one step, the turning on alone where the pick writes nothing ([pickers.md](../pickers.md#a-one-shot-pick)).
-- **Its tooltips** are darktable's, worded as the app's: the hue quads' two lines, "pick opposite color from image" and "ctrl+click to pick selected color" (`:1875`), as "Picks the colour opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.", and the fulcrums' darktable's default for a picker, "pick color from image", as "Pick colour from the photo". Each picker takes an area alone, so its tooltip has no line on choosing one, as darktable's area-only quads have none. On the photo, a Ctrl-click (Cmd-click) is a click carrying Ctrl, so it picks the area's own colour there too, and never switches the picker to a point (decision 105).
+- **Its tooltips** say what a pick sets: the hue pickers' "Sets the tint to the opposite of the picked area's colour, to cancel a cast. Ctrl-click, Cmd-click on the Mac, takes the area's own colour." (darktable's two lines, "pick opposite color from image" and "ctrl+click to pick selected color", `:1875`), White point's "Sets White point from the brightness of an area you pick." and Contrast pivot's "Sets Contrast pivot from the brightness of an area you pick. Contrast then leaves that grey unchanged." Each picker takes an area alone, so its tooltip has no line on choosing one, as darktable's area-only quads have none. On the photo, a Ctrl-click (Cmd-click) is a click carrying Ctrl, so it picks the area's own colour there too, and never switches the picker to a point (decision 105).
 - **From the well** (decision 104; [cursors.md](../cursors.md)): the four hue pickers are its main ones. Each has a picker cursor in Pick, `tool-colour_balance-cursor-<picker>` with no key, named as its picker is on the photo ("Colour Balance · Global hue"), in tone order (global, shadows, mid-tones, highlights). Each has an icon of its own, `pick-colour-balance-global`, `-shadows`, `-mid-tones` and `-highlights`, the pipette with a disc whose fill says the tones (a ring with a dot, a filled disc, a ring holding its left half filled, an empty ring). Choosing one turns its picker on, as the other picker cursors do. White point's and Contrast pivot's, advanced ones in Tonal ranges, have none, and neither has Fit white point's: while one is on, the well keeps the cursor the person chose, or Select.
 - **Nothing more:** darktable's `gui_changed` after a pick repaints the chroma tracks alone, so nothing more is written.
 

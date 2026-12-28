@@ -243,7 +243,7 @@ In the first pass (decision 2) the Soften tool is darktable's and owns every par
 
 - Size, Saturation, Brightness and Mix, under darktable's labels and in its order (`gui_init`);
 - Size, Saturation and Mix shown as percentages and Brightness in EV;
-- darktable's tooltips: "the size of blur", "the saturation of blur", "the brightness of blur", "the mix of effect";
+- tooltips in a photographer's words, close to darktable's ("the size of blur", "the saturation of blur", "the brightness of blur", "the mix of effect") and never naming it ([0172](../decisions/0172-tooltips-in-photographers-words-never-naming-darktable.md));
 - darktable has no presets for soften.
 
 The tool is switched (decision 32): off until a control is written, then on with darktable's defaults, a mix of 50 % among them, until its reset. Its first step, darktable's new instance, is measured as row S1, and its values for test 0051 bind the golden case's parameters bit for bit (row S4).

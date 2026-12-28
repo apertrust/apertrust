@@ -17,7 +17,7 @@ Each control is one `grain` parameter as darktable's slider shows it. The ranges
 - **Coarseness** sets the grain's size, as a film's speed. The binding divides the ISO by darktable's f32 factor in f32, as darktable's slider does, so 20, 1600 and 6400 ISO bind darktable's minimum, default and maximum bit for bit (row G4).
 - **Strength** is how much the grain moves lightness.
 - **Mid-tones bias** is how much the paper response makes the grain fall off towards black and white.
-- **Tooltips** are darktable's, in British English.
+- **Tooltips** are Apertrust's, in a photographer's words and close to darktable's meaning, in British English (decision 172).
 - **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
 - **The tab** is the Complete workspace's Effects, after Vignetting and before Soften and Bloom (decision 38).
 - **A script** sends `SetControl { tool: "grain", control: "strength", value: 25, done: true }`, and `apertrust-cli edit --set grain.strength=25` does the same.
@@ -88,7 +88,7 @@ Each range is darktable's hard range in the unit shown, and each track spans it,
 | Strength (`strength`) | `strength` | % | 0 % to 100 % | the range | 1 % | 25 %, darktable's |
 | Mid-tones bias (`mid_tones_bias`) | `midtones_bias` | % | 0 % to 100 % | the range | 1 % | 100 %, darktable's |
 
-The coarseness sets the grain's size, as a film's speed; the strength how much it moves lightness; the mid-tones bias how much the paper response makes it fall off towards black and white. The promises, the tooltips, are darktable's in British English: "The grain size (~ISO of the film).", "The strength of applied grain." and darktable's sentence on the paper response for the bias.
+The coarseness sets the grain's size, as a film's speed; the strength how much it moves lightness; the mid-tones bias how much the paper response makes it fall off towards black and white. The promises, the tooltips, say what each row does to the grain: "How big the grain is, as the speed of a film: a higher ISO gives coarser grain.", "How visible the grain is. Raise it for a rougher texture." and "Keeps the grain mostly in the mid-tones, as photographic paper does, and fades it in deep shadows and bright highlights. Higher fades it more." for the bias.
 
 A script sends `SetControl { tool: "grain", control: "strength", value: 25, done: true }`, and `apertrust-cli edit --set grain.strength=25` does the same.
 
@@ -182,6 +182,6 @@ None.
 - **What binds while the tool is on:** each control only while off its default, which is the operation's own, bit for bit.
 - **Ranges and tracks:** darktable's hard ranges in the units shown, the tracks over them, as darktable sets no soft range.
 - **Steps and decimals:** darktable's: its computed steps, 50 ISO and 1 %, and its digits, none and two.
-- **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, with British spelling ("modelling", "fall-off") and a full stop; Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
+- **Words:** darktable's labels from its `en@truecase` catalogue, with British spelling ("fall-off"), and tooltips of Apertrust's own; Ukrainian and Polish labels from its `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 - **Row ids:** G, for Grain.
 - **The layer row:** left out, since the tool works on the background only.

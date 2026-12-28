@@ -162,20 +162,18 @@ The app asks for the reading while the section is open, the group open or not (`
 
 **Adjust on the photo,** the tool's one photo mode, reads the zone under the pointer and raises or lowers the tones there with the scroll, darktable's on-photo editing with the module focused ([Adjust on the photo](#adjust-on-the-photo); decisions 124 and 139).
 
-**Words,** British English the source, American English, Ukrainian and Polish (`tool-tone_equalizer-…` in the four `tools.ftl`). A tooltip gives darktable's own word after the effect, but for Curve smoothing's, darktable's own:
+**Words,** British English the source, American English, Ukrainian and Polish (`tool-tone_equalizer-…` in the four `tools.ftl`). A tooltip gives the effect in a photographer's words, close to darktable's meaning and never naming darktable (decision 172):
 
 | Control | Tooltip |
 | --- | --- |
-| A band | "Raises or lowers the tones in the −3 EV zone.", by its band; the +0 EV band's ends "and above"; its full name, what screen readers say, adds darktable's word for the tones ("−4 EV, mid-tones") |
-| Zone shift | "Slides the zones along the bands (darktable: mask exposure compensation)" |
-| Zone spread | Spreads the zones over more bands or gathers them, darktable's word after it (mask contrast compensation) |
-| Preserve details, Smoothing size, Follow edges, Brightness from, Smoothing passes, Zone steps | Their effect, then darktable's word: preserve details, smoothing diameter, edges refinement/feathering, luminance estimator, filter diffusion, mask quantization |
+| A band | "Brightens or darkens the dark highlights, about 3 stops under white.", by its band, each naming its tones (blacks, deep shadows, shadows, light shadows, mid-tones, dark highlights, highlights, whites, speculars); its full name, what screen readers say, adds darktable's word for the tones ("−4 EV, mid-tones") |
+| Zone shift | "Slides the zones up (+) or down (−) the bands, so the bands reach the tones you want to change." |
+| Zone spread | "Spreads the zones apart around −4 EV (+) or gathers them (−), so the bands reach more of the photo's tones." |
+| Preserve details, Smoothing size, Follow edges, Brightness from, Smoothing passes, Zone steps, Curve smoothing | Their effect, in plain words |
 | Brightness from's options | Their names kept; their own tooltips are not built |
 | Fit zones | What it sets, Zone shift then Zone spread |
-| Fit zone shift, Fit zone spread | What each sets, Zone shift alone and Zone spread alone, from the photo (darktable: auto-adjust the average exposure, auto-adjust the contrast) |
+| Fit zone shift, Fit zone spread | What each sets, Zone shift alone and Zone spread alone, from the photo |
 | Show zones | What it shows on the photo |
-
-The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 
 **Presets,** named by their result, built in first in the header's presets: Simple tone curve, Compress shadows and highlights (the group, with Soft, Medium and Strong under it; darktable's EIGF ones), Contrast tone curve (the same three), and Fill light (relight: fill-in) (decision 106; `docs/ports/toneequal.md`, Presets). Simple tone curve's Smoothing size is the control's default, darktable's 0 unread with no filter; the two "mask blending" presets wait for layers, to get names without "mask", and the three guided filter ones for that filter.
 
@@ -291,7 +289,7 @@ Smoothing passes' step is the 1 `dt_bauhaus_slider_from_params` gives an int; ev
 
 **Curve smoothing's ends.** darktable's slider runs from −2.33 to 1.67, σ = √2^(−1.33) = 0.6306887 to √2^2.67 = 2.5227547, which are the operation's schema's limits exactly (`docs/ports/toneequal.md`, Parameters), so the binding needs no clamp. It computes `powf(M_SQRT2_F, 1.0f + s)` in f64 and rounds it once to f32, so every platform binds the same σ, the correctly rounded one. A value set where darktable's `gui_update` shows a stored σ, `logf(σ) / logf(√2) − 1`, binds σ back within one f32 step (Q4).
 
-The promises, the tooltips, are darktable's in British English. darktable gives a band none, so a band's says which tones it corrects in darktable's words for them ("blacks" for −8 EV, "mid-tones" for −4 EV). Its full name, what screen readers say, adds them to the label ("−4 EV, mid-tones"). A script sends `SetControl { tool: "tone_equalizer", control: "ev_minus_4", value: 0.5, done: true }`, and `apertrust-cli edit --set tone_equalizer.ev_minus_4=0.5` does the same: half a stop more for the −4 EV band.
+The promises, the tooltips, are in British English. darktable gives a band none, so a band's says which tones it corrects, by their common names ("blacks" for −8 EV, "mid-tones" for −4 EV). Its full name, what screen readers say, adds them to the label ("−4 EV, mid-tones"). A script sends `SetControl { tool: "tone_equalizer", control: "ev_minus_4", value: 0.5, done: true }`, and `apertrust-cli edit --set tone_equalizer.ev_minus_4=0.5` does the same: half a stop more for the −4 EV band.
 
 **Presets:** eight of darktable's thirteen, built in: simple tone curve; compress shadows and highlights with EIGF, soft, medium and strong; contrast tone curve, soft, medium and strong; and relight: fill-in ([The page](#the-page), Presets). The two mask blending ones and the three with the guided filter wait.
 
@@ -394,7 +392,7 @@ What darktable's page has or does that the panel does not yet:
 - **Control ids:** the page's labels in snake_case (decisions 136 and 137), [Controls](#controls) giving each; the bands' are `ev_minus_8` to `ev_0`, and `--param toneequal.PARAM` keeps darktable's parameter names.
 - **Curve smoothing:** stored as darktable's slider shows it, `s`. The binding computes σ = √2^(1 + s) in f64, rounded once to f32, so every platform binds the same σ; the schema's limits are the slider's ends exactly, so no clamp is needed.
 - **Smoothing passes:** a number from 1 to 20 shown without decimals, bound as the nearest whole number, darktable's integer field. The definition format has no whole-number kind of control.
-- **The bands' labels and full names:** darktable's labels, "−8 EV" to "+0 EV", with its minus sign U+2212. The full name adds darktable's word for the tones, its `$DESCRIPTION` ("−8 EV, blacks"). The promise says which tones, since darktable has no tooltip.
+- **The bands' labels and full names:** darktable's labels, "−8 EV" to "+0 EV", with its minus sign U+2212. The full name adds darktable's word for the tones, its `$DESCRIPTION` ("−8 EV, blacks"). The promise says which tones, since darktable has no tooltip for a band.
 - **Show zones:** no control, since no edit stores a view mode (rule 10); a `View` end item, `zones`, beside Fit zones, a `Compute` end item, on the Zones group's header (`Group::ends`); Fit zone shift and Fit zone spread are `Compute` end items on the two sliders (`Slider::end`).
 - **The readout's row:** the band graph and the Zones strip (in the sliders' view) draw the tool's one readout, the first of `ProcessingDefinition::readouts`; `Row::Custom` names no readout, as no tool has two yet.
 - **The filter's rows:** `Row::When`s over Preserve details, which sits between them: Zone spread above it for the Full options, Smoothing size and Follow edges below it, and Smoothing passes and Zone steps under Brightness from, for every filter, as darktable's `show_guiding_controls` has it.
