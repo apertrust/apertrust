@@ -654,6 +654,38 @@ pub struct Camera {
     /// not list, and for an image that is not a raw.
     #[serde(default)]
     pub white_balance_presets: Arc<[WhiteBalancePreset]>,
+    /// What the EXIF says of the camera and the lens for the Lensfun method: the names
+    /// lensfun's database is searched by, and the aperture and focus distance its defaults
+    /// take (`docs/ports/lens-lensfun.md`, The lens's identity).
+    #[serde(default)]
+    pub exif_lens: ExifLens,
+    /// Whether the camera applied its own shading compensation, brightening the corners in
+    /// the raw data, as darktable's `exif_shading_compensation`: Panasonic's maker note tag
+    /// 0x008a or Olympus's CameraSettings tag 0x050c, one value, 1. A Lensfun vignetting
+    /// correction then corrects the corners a second time.
+    #[serde(default)]
+    pub shading_compensation: bool,
+}
+
+/// What darktable's lens correction reads from the EXIF to find the camera and the lens in
+/// lensfun's database and to set its defaults (`reload_defaults`), each empty or 0 where
+/// the raw records none, as darktable's image holds them. The focal length and the crop
+/// factor it reads are [`Camera::focal_length`] and [`Camera::crop_factor`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExifLens {
+    /// The camera's maker as the EXIF writes it, trimmed, darktable's `exif_maker`, which
+    /// the database's cameras are searched by: not [`Camera::make`], darktable's own name.
+    pub maker: String,
+    /// The camera's model as the EXIF writes it, trimmed, darktable's `exif_model`.
+    pub model: String,
+    /// The lens's name, darktable's `exif_lens`: Panasonic's lens type, else rawler's name
+    /// from the lens data it resolves, else LensModel, with darktable's renamings.
+    pub lens: String,
+    /// The f-number, darktable's `exif_aperture`.
+    pub aperture: f32,
+    /// The focus distance in m, darktable's `exif_focus_distance`, from Canon's, Olympus's
+    /// and Sony's maker notes or SubjectDistance; Nikon's lens data is not read.
+    pub focus_distance: f32,
 }
 
 /// One entry of the camera's white balance presets, darktable's `dt_wb_data` without its
@@ -808,6 +840,8 @@ mod tests {
             orientation: 0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: Arc::default(),
         };
         let mut json = serde_json::to_value(&camera).unwrap();

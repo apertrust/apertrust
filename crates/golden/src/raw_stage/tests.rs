@@ -60,6 +60,8 @@ fn test_raw(width: u32, height: u32, values: Vec<u16>) -> RawImage {
         highlight_preservation: 0.0,
         focal_length: 0.0,
         crop_factor: 0.0,
+        exif_lens: Default::default(),
+        shading_compensation: false,
         white_balance_presets: &[],
     }
 }

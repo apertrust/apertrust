@@ -787,6 +787,7 @@ name = "apertrust-raw"
 version = "0.0.0"
 dependencies = [
  "apertrust-base",
+ "apertrust-lensfun",
  "rawler",
  "serde",
  "serde_json",

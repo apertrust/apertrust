@@ -213,7 +213,8 @@ Decision 21. The image context carries:
   - It is none, a light of its own or White Balance's, darktable's `_cat_source`, which White Balance's handed-over state reads.
   - The session asks every instance (`Operation::cat_source`, which `channelmixerrgb` answers from its parameters as `_cat_proxy_source` does) and puts the most of the answers in the context it hands the tools, a plan's context keeping none;
 - the lens corrections the raw carries, `lens_correction`, as darktable's `exif_correction_type` and `exif_correction_data` hold them (decision 25);
-- planned: what darktable's Lensfun method reads of the EXIF, `exif_lens` (`ExifLens`): the maker and model as written, rawler's lens name, the focal length, the aperture, the focus distance and the crop factor (decision 165);
+- what darktable's Lensfun method reads of the EXIF, `exif_lens` (`ExifLens`): the maker and model as written, rawler's lens name with darktable's renamings, the aperture and the focus distance, the focal length and the crop factor being the context's own (decision 165);
+- whether the camera applied its own shading compensation, `shading_compensation`, which Lensfun's warning reads (decision 166);
 - a DNG's default user crop, `user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right as fractions of the image, `None` where it has none, from which crop's defaults start (decision 24);
 - for an operation that reads it, the raw's histogram (`raw_histogram`, decision 87), counted by the engine, not the decoder;
 - planned (decision 111):

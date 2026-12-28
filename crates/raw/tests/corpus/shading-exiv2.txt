@@ -1,0 +1,14 @@
+# The tags darktable 5.8.0 reads the camera's shading compensation from
+# (src/common/exif.cc, _check_shading_compensation), as Exiv2 0.28.9 shows them, for every
+# raw in files.sha256 and darktable's test images (darktable/, from APERTRUST_TEST_IMAGES):
+# file | group.tag | type and count | values. Exiv2 0.28.9 names darktable's
+# Exif.Panasonic.0x008a and Exif.OlympusCs.0x050c ShadingCompensation. Made, for each file,
+# with
+#   exiv2 -q -pv -K Exif.Panasonic.ShadingCompensation \
+#     -K Exif.OlympusCs.ShadingCompensation FILE
+# which finds them in the three RW2s and the two ORFs alone.
+OM System/OM-1 Mark II/20mp-12bit.orf | OlympusCs.ShadingCompensation | Short 1 | 0
+Olympus/E-M1MarkIII/_3160529.ORF | OlympusCs.ShadingCompensation | Short 1 | 0
+Panasonic/DC-GH6/1-1.RW2 | Panasonic.ShadingCompensation | Short 1 | 0
+Panasonic/DC-S5M2/P1126458_mechanical.RW2 | Panasonic.ShadingCompensation | Short 1 | 1
+Panasonic/DC-S5M2/P1126473_96MP.RW2 | Panasonic.ShadingCompensation | Short 1 | 1

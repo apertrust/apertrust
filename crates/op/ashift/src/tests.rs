@@ -52,6 +52,8 @@ fn photo(focal_length: f32, crop_factor: f32) -> ImageContext {
             orientation: 0,
             focal_length,
             crop_factor,
+            exif_lens: Default::default(),
+            shading_compensation: false,
             white_balance_presets: [].into(),
         }),
         ..ImageContext::full(SIZE[0], SIZE[1])

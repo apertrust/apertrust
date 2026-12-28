@@ -53,7 +53,7 @@ mod preview;
 mod tags;
 mod white_balance_presets;
 
-pub use exif::{DateTime, Direction, Exif, Resolution, Speed};
+pub use exif::{DateTime, Direction, Exif, ExifLens, Resolution, Speed};
 pub use lens::{
     DngCorrection, FujifilmCorrection, LensCorrection, OlympusCorrection, PanasonicCorrection,
     SonyCorrection,
@@ -145,6 +145,14 @@ pub struct RawImage {
     /// The crop factor of the camera's sensor, as darktable works it out (its
     /// `exif_crop`, [`Exif::crop_factor`]); 0 where it finds none.
     pub crop_factor: f32,
+    /// What darktable's lens correction reads from the EXIF for the camera and the lens
+    /// (`docs/ports/lens-lensfun.md`, The lens's identity); empty where the metadata cannot
+    /// be read.
+    pub exif_lens: ExifLens,
+    /// Whether the camera applied its own shading compensation, brightening the corners in
+    /// the raw data, darktable's `exif_shading_compensation`: Panasonic's maker note tag
+    /// 0x008a or Olympus's CameraSettings tag 0x050c, one value, 1.
+    pub shading_compensation: bool,
     /// darktable's white balance presets for the camera, found by its names (decision 24),
     /// in the order of darktable's `data/wb_presets.json`; empty for a camera the file does
     /// not list.
@@ -517,7 +525,7 @@ pub fn read_exif(file: &[u8]) -> Result<Exif, Error> {
 
 fn read_exif_source(source: &RawSource) -> Result<Exif, Error> {
     let (_, metadata) = rawler_metadata(source);
-    Ok(shooting(source, &metadata.map_err(Error::Decode)?))
+    Ok(shooting(source, &metadata.map_err(Error::Decode)?).0)
 }
 
 /// The format rawler's decoder names `source`, where one takes it, and rawler's metadata of
@@ -541,13 +549,13 @@ fn rawler_metadata(source: &RawSource) -> (Option<FormatHint>, Result<RawMetadat
 }
 
 /// The shooting data of `source` from rawler's `metadata` and the tags rawler lacks
-/// ([`tags`]), which a parser bug on an odd file leaves unread.
-fn shooting(source: &RawSource, metadata: &RawMetadata) -> Exif {
+/// ([`tags`]), which a parser bug on an odd file leaves unread, with those tags.
+fn shooting(source: &RawSource, metadata: &RawMetadata) -> (Exif, Option<tags::Tags>) {
     let tags = catch_unwind(AssertUnwindSafe(|| tags::read(source))).unwrap_or_else(|_| {
         tracing::warn!(target: "raw", "EXIF tags: rawler panicked reading them, ignored");
         None
     });
-    exif::read(metadata, tags.as_ref())
+    (exif::read(metadata, tags.as_ref()), tags)
 }
 
 /// rawler's name for a format, in upper case: its `FormatHint`'s, but Hasselblad's 3FR,
@@ -672,7 +680,10 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         .inspect_err(|error| tracing::debug!(target: "raw", "no EXIF: {error}"))
         .ok();
     let exif = metadata.as_ref().map(|metadata| &metadata.exif);
-    let shooting = metadata.as_ref().map(|metadata| shooting(source, metadata));
+    let (shooting, tags) = metadata.as_ref().map_or((None, None), |metadata| {
+        let (exif, tags) = shooting(source, metadata);
+        (Some(exif), tags)
+    });
     let exposure_bias = exif
         .as_ref()
         .and_then(|exif| exif.exposure_bias)
@@ -761,6 +772,8 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         .collect();
     color_matrices.sort_by_key(|m| m.illuminant);
 
+    // The camera's names as the file spells them, which rawler matched it by.
+    let (file_make, file_model) = (raw.camera.make.clone(), raw.camera.model.clone());
     let raw = RawImage {
         format: format.map_or("UNKNOWN", format_name),
         camera: Camera { make, model, alias },
@@ -794,6 +807,10 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         highlight_preservation,
         focal_length: (shooting.as_ref()).map_or(0.0, |exif| exif.focal_length.unwrap_or(0.0)),
         crop_factor: (shooting.as_ref()).map_or(0.0, |exif| exif.crop_factor.unwrap_or(0.0)),
+        exif_lens: (shooting.as_ref()).map_or_else(ExifLens::default, |exif| {
+            ExifLens::of(exif, &file_make, &file_model)
+        }),
+        shading_compensation: tags.is_some_and(|tags| tags.shading_compensation),
         white_balance_presets: presets,
         // A dummy decode's buffer holds no values, only its room, which is let go.
         pixels: match raw.data {
