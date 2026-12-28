@@ -26,7 +26,7 @@ Where neither gain applies (vignetting off and the manual vignette at 0), `prepa
 
 **The derivative entry points keep the one-pass form.** `lens_forward_diff` and `lens_backward` belong to the warp pass and read the operation's input. They recompute each tap's gains and their tangents, so the four fine-tunes' derivatives stay exact, with no tangent image held. The warp pass binds the input and the scratch: `main` reads the scratch, the derivative entry points the input. A GPU test holds `main`'s output equal, bit for bit, to the derivative entry points' primal, which checks that the two forms are one function. The gradient check compares the entry points with finite differences of whole two-pass renders, which a slot needs ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)).
 
-The Lensfun method renders the same way in correct mode: the manual vignette and lensfun's vignetting in `vignette`, the maps in `main`. In distort mode the manual vignette alone is in `vignette`, and lensfun's vignetting multiplies `main`'s output (0165).
+The Lensfun method, planned, renders the same way in correct mode: the manual vignette and lensfun's vignetting in `vignette`, the maps in `main`. In distort mode the manual vignette alone is in `vignette`, and lensfun's vignetting multiplies `main`'s output (0165).
 
 ## Options considered
 

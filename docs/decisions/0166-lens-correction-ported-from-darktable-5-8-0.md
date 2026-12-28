@@ -2,7 +2,7 @@
 
 ## Context
 
-Lens correction is the first port taken from darktable 5.8.0 (tag `release-5.8.0`, commit f3d053079a) while every other port stays on the reference release, 5.6.2 ([0003](0003-the-reference-is-darktables-latest-stable-release.md)). The whole project moves to 5.8.0 later. 5.8.0 changed what the port reads:
+Lens correction is the first port taken from darktable 5.8.0 (tag `release-5.8.0`, commit f3d053079a) while the other ports stay on the reference release, 5.6.2, but for decision 3's exceptions ported from a named commit of darktable's master ([0003](0003-the-reference-is-darktables-latest-stable-release.md)). The whole project moves to 5.8.0 later. 5.8.0 changed what the port reads:
 
 - a fifth embedded type, Panasonic's RW2 distortion;
 - `hypotf` in place of `sqrtf(x² + y²)`, explicit `fmaf` in the spline and the positions, and the embedded method's fast-math section gone;

@@ -490,7 +490,7 @@ The first pass's Lens correction tool mirrors darktable's page (`docs/tools/READ
 - **Fine-tuning**, a collapsible group closed at first, under darktable's conditions (`gui_changed`):
   - Distortion (`cor_dist_ft`, 3 digits; darktable's tooltip "tune the warp and chromatic aberration correction"), shown unless the photo is a DNG without WarpRectilinear;
   - Vignetting (`cor_vig_ft`), shown unless it is a DNG without FixVignetteRadial, so it shows for Sony, Fujifilm and Olympus, though Olympus records no vignetting;
-  - TCA red and TCA blue (`cor_ca_r_ft`, `cor_ca_b_ft`), shown unless the photo is a DNG. On a Panasonic raw darktable shows them and Vignetting too, though they change nothing there, and so does the tool;
+  - TCA red and TCA blue (`cor_ca_r_ft`, `cor_ca_b_ft`), shown unless the photo is a DNG. On a Panasonic raw darktable shows them and Vignetting too, though they change nothing there; the tool draws them disabled, as it does Olympus's Vignetting (`docs/tools/lens-correction.md`);
   - Image scale (`scale_md`, 4 digits) with its refresh quad, "automatic scale to available image size", which sets 1, the automatic scale being built into the tables.
 
   While Corrections is none, the fine-tunes and image scale are drawn disabled (decision 30), since they can change nothing.
@@ -557,8 +557,8 @@ In `crates/golden/cases/`, rendered by darktable 5.8.0's darktable-cli (`Referen
 ### Other tests
 
 - **The reader** (`apertrust-raw`), on the corpus:
-  - every raw's type and values equal Exiv2's dump above after darktable's checks: the GFX 50S and `hlrecovery.arw` none, the 7R V's two files nc 16, the Pixel 4a's identity warp, the GPR's warp read though it does not decode, the three Panasonic raws' terms;
-  - the shading compensation: on for the two S5M2 raws, off for the GH6 and both Olympus raws, off for every other raw;
+  - every raw's type and values equal Exiv2's dump above after darktable's checks: the GFX 50S and `hlrecovery.arw` none, the 7R V's two files nc 16, the Pixel 4a's identity warp, the GPR's warp read though it does not decode, and, planned with their reader, the three Panasonic raws' terms;
+  - planned, with task 22, the shading compensation: on for the two S5M2 raws, off for the GH6 and both Olympus raws, off for every other raw;
   - no Fujifilm raw's vignetting reaches past its last knot (`cropf` times the last knot at least 1; decision 25);
   - a synthetic FixVignetteRadial list and an X-Trans I to III layout read as darktable reads them;
   - truncated and malformed tags give none without a panic.
