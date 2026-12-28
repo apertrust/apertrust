@@ -768,7 +768,9 @@ tool-white_balance-picker-spot-promise = Make an area neutral: drag over somethi
 tool-white_balance-cursor-spot-how = Click a neutral area, or drag one
 
 ## Lens correction (docs/tools/lens-correction.md): darktable's lens correction, its
-## labels and tooltips in British English, for the embedded method and the manual vignette.
+## labels and tooltips in British English, for the embedded method, the Lensfun method and the
+## manual vignette. The camera's, the lens's and the crop factor's tooltips and the monochrome
+## reason are Apertrust's.
 
 tool-lens_correction-title = Lens Correction
     .search = lens correction|vignette|chromatic aberrations|distortion
@@ -807,6 +809,55 @@ tool-lens_correction-control-fine_tune_tca_blue-promise = Tune the TCA blue corr
 tool-lens_correction-control-image_scale-label = Image scale
 tool-lens_correction-control-image_scale-full = Image scale
 tool-lens_correction-control-image_scale-promise = Image scaling.
+tool-lens_correction-control-camera_model-label = Camera model
+tool-lens_correction-control-camera_model-full = Camera model
+tool-lens_correction-control-camera_model-promise = The camera, as the Lensfun database lists it.
+tool-lens_correction-control-lens_model-label = Lens model
+tool-lens_correction-control-lens_model-full = Lens model
+tool-lens_correction-control-lens_model-promise = The lens, as the Lensfun database lists it.
+tool-lens_correction-control-crop_factor-label = Crop factor
+tool-lens_correction-control-crop_factor-full = Crop factor
+tool-lens_correction-control-crop_factor-promise = The camera’s crop factor.
+tool-lens_correction-control-focal_length-label = Focal length
+tool-lens_correction-control-focal_length-full = Focal length
+tool-lens_correction-control-focal_length-promise = Focal length (mm).
+tool-lens_correction-control-aperture-label = Aperture
+tool-lens_correction-control-aperture-full = Aperture
+tool-lens_correction-control-aperture-promise = F-number (aperture).
+tool-lens_correction-control-distance-label = Distance
+tool-lens_correction-control-distance-full = Distance
+tool-lens_correction-control-distance-promise = Distance to subject.
+tool-lens_correction-control-target_geometry-label = Target geometry
+tool-lens_correction-control-target_geometry-full = Target geometry
+tool-lens_correction-control-target_geometry-promise = Target geometry.
+tool-lens_correction-control-target_geometry-option-rectilinear = Rectilinear
+tool-lens_correction-control-target_geometry-option-fisheye = Fisheye
+tool-lens_correction-control-target_geometry-option-panoramic = Panoramic
+tool-lens_correction-control-target_geometry-option-equirectangular = Equirectangular
+tool-lens_correction-control-target_geometry-option-orthographic = Orthographic
+tool-lens_correction-control-target_geometry-option-stereographic = Stereographic
+tool-lens_correction-control-target_geometry-option-equisolid_angle = Equisolid angle
+tool-lens_correction-control-target_geometry-option-thoby_fisheye = Thoby fisheye
+tool-lens_correction-control-scale-label = Scale
+tool-lens_correction-control-scale-full = Scale
+tool-lens_correction-control-scale-promise = Scale of the corrected image.
+tool-lens_correction-action-automatic_scale-label = Automatic scale
+tool-lens_correction-action-automatic_scale-full = Automatic scale
+tool-lens_correction-action-automatic_scale-promise = Automatic scale to available image size due to Lensfun data.
+tool-lens_correction-control-mode-label = Mode
+tool-lens_correction-control-mode-full = Mode
+tool-lens_correction-control-mode-promise = Correct distortions or apply them.
+tool-lens_correction-control-mode-option-correct = Correct
+tool-lens_correction-control-mode-option-distort = Distort
+tool-lens_correction-control-tca_override-label = TCA override
+tool-lens_correction-control-tca_override-full = TCA override
+tool-lens_correction-control-tca_override-promise = Override the lens profile’s transverse chromatic aberration with TCA red and TCA blue.
+tool-lens_correction-control-tca_red-label = TCA red
+tool-lens_correction-control-tca_red-full = TCA red
+tool-lens_correction-control-tca_red-promise = Transversal chromatic aberration red.
+tool-lens_correction-control-tca_blue-label = TCA blue
+tool-lens_correction-control-tca_blue-full = TCA blue
+tool-lens_correction-control-tca_blue-promise = Transversal chromatic aberration blue.
 tool-lens_correction-collapsible-manual_vignette_correction = Manual vignette correction
 tool-lens_correction-control-strength-label = Strength
 tool-lens_correction-control-strength-full = Strength
@@ -820,6 +871,7 @@ tool-lens_correction-control-steepness-promise = Steepness of the correction eff
 tool-lens_correction-unavailable-not_recorded = This photo’s corrections hold none.
 tool-lens_correction-unavailable-method_not_applied = The correction method can’t apply to this photo.
 tool-lens_correction-unavailable-lensfun_not_ported = Lensfun database isn’t available yet. Choose Only manual vignette to apply this.
+tool-lens_correction-unavailable-monochrome = A monochrome photo has no colour fringes to correct.
 
 ## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
 ## perspective, its labels and tooltips in British English. The margins, which no row

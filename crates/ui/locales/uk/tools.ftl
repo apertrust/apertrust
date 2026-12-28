@@ -738,7 +738,8 @@ tool-white_balance-picker-spot-promise = Зробіть область нейт�
 tool-white_balance-cursor-spot-how = Клацніть нейтральну область або обведіть її перетягуванням
 
 ## Корекція оптики (docs/tools/lens-correction.md): слова з uk.po darktable; опис, підказки
-## методу, відсутності корекцій та ще недоступної бази Lensfun — чернетки Apertrust.
+## методу, відсутності корекцій, монохромного фото, камери, об'єктива і кроп-фактора — чернетки
+## Apertrust.
 
 tool-lens_correction-title = Корекція оптики
     .search = Корекція оптики|vignette|chromatic aberrations|distortion
@@ -777,6 +778,55 @@ tool-lens_correction-control-fine_tune_tca_blue-promise = Підкоригува
 tool-lens_correction-control-image_scale-label = Масштаб зображення
 tool-lens_correction-control-image_scale-full = Масштаб зображення
 tool-lens_correction-control-image_scale-promise = Масштабування зображення.
+tool-lens_correction-control-camera_model-label = Модель камери
+tool-lens_correction-control-camera_model-full = Модель камери
+tool-lens_correction-control-camera_model-promise = Камера, як її наводить база даних Lensfun.
+tool-lens_correction-control-lens_model-label = Модель об'єктива
+tool-lens_correction-control-lens_model-full = Модель об'єктива
+tool-lens_correction-control-lens_model-promise = Об'єктив, як його наводить база даних Lensfun.
+tool-lens_correction-control-crop_factor-label = Кроп-фактор
+tool-lens_correction-control-crop_factor-full = Кроп-фактор
+tool-lens_correction-control-crop_factor-promise = Кроп-фактор камери.
+tool-lens_correction-control-focal_length-label = Фокусна відстань
+tool-lens_correction-control-focal_length-full = Фокусна відстань
+tool-lens_correction-control-focal_length-promise = Фокусна відстань (мм).
+tool-lens_correction-control-aperture-label = Діафрагма
+tool-lens_correction-control-aperture-full = Діафрагма
+tool-lens_correction-control-aperture-promise = f-номер (діафрагма).
+tool-lens_correction-control-distance-label = Відстань
+tool-lens_correction-control-distance-full = Відстань
+tool-lens_correction-control-distance-promise = Відстань до об'єкта.
+tool-lens_correction-control-target_geometry-label = Цільова геометрія
+tool-lens_correction-control-target_geometry-full = Цільова геометрія
+tool-lens_correction-control-target_geometry-promise = Цільова геометрія.
+tool-lens_correction-control-target_geometry-option-rectilinear = Прямолінійна
+tool-lens_correction-control-target_geometry-option-fisheye = Риб'яче око (fisheye)
+tool-lens_correction-control-target_geometry-option-panoramic = Панорамна
+tool-lens_correction-control-target_geometry-option-equirectangular = Еквідистантна
+tool-lens_correction-control-target_geometry-option-orthographic = Ортографічна
+tool-lens_correction-control-target_geometry-option-stereographic = Стереографічна
+tool-lens_correction-control-target_geometry-option-equisolid_angle = Еквітілесний кут
+tool-lens_correction-control-target_geometry-option-thoby_fisheye = Thoby fisheye
+tool-lens_correction-control-scale-label = Масштаб
+tool-lens_correction-control-scale-full = Масштаб
+tool-lens_correction-control-scale-promise = Масштаб скоригованого зображення.
+tool-lens_correction-action-automatic_scale-label = Автоматичний масштаб
+tool-lens_correction-action-automatic_scale-full = Автоматичний масштаб
+tool-lens_correction-action-automatic_scale-promise = Автоматичне масштабування до доступного розміру зображення за даними Lensfun.
+tool-lens_correction-control-mode-label = Режим
+tool-lens_correction-control-mode-full = Режим
+tool-lens_correction-control-mode-promise = Коригувати деформації об'єктива чи застосувати їх.
+tool-lens_correction-control-mode-option-correct = Коригувати
+tool-lens_correction-control-mode-option-distort = Деформувати
+tool-lens_correction-control-tca_override-label = Ручне регулювання поперечних ХА
+tool-lens_correction-control-tca_override-full = Ручне регулювання поперечних ХА
+tool-lens_correction-control-tca_override-promise = Замінити поперечні ХА профілю об'єктива значеннями «Поперечні ХА - червона» і «Поперечні ХА - синя».
+tool-lens_correction-control-tca_red-label = Поперечні ХА - червона
+tool-lens_correction-control-tca_red-full = Поперечні ХА - червона
+tool-lens_correction-control-tca_red-promise = Поперечні ХА - червоний.
+tool-lens_correction-control-tca_blue-label = Поперечні ХА - синя
+tool-lens_correction-control-tca_blue-full = Поперечні ХА - синя
+tool-lens_correction-control-tca_blue-promise = Поперечні ХА - синій.
 tool-lens_correction-collapsible-manual_vignette_correction = Ручна корекція віньєтування
 tool-lens_correction-control-strength-label = Інтенсивність
 tool-lens_correction-control-strength-full = Інтенсивність
@@ -790,6 +840,7 @@ tool-lens_correction-control-steepness-promise = Крутизна ефекту �
 tool-lens_correction-unavailable-not_recorded = Корекції цього фото їх не містять.
 tool-lens_correction-unavailable-method_not_applied = Метод корекції не може діяти на цьому фото.
 tool-lens_correction-unavailable-lensfun_not_ported = База даних Lensfun ще недоступна. Виберіть «Лише ручна корекція віньєтування», щоб застосувати це.
+tool-lens_correction-unavailable-monochrome = Монохромне фото не має кольорової кайми, яку можна виправити.
 
 ## Обертання та перспектива (docs/tools/rotate-and-perspective.md)
 

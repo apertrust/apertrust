@@ -493,8 +493,10 @@ pub fn owner<'m>(
 /// instance's, on `image`: through the tool's own binding, a control moved to an end of its
 /// range other than its default changes the value the binding sets for the parameter, or
 /// the operation's own where it sets none, from the tool's defaults on, or from them with
-/// one option of a choice chosen, so that a control of a method the defaults do not
-/// choose, as Dynamic Range's Sigmoid controls, is found. For a client that holds a
+/// one option of a choice chosen, one drawn disabled included, which still binds where a
+/// photo holds it (Lens Correction's Lensfun database, bound by the tests' tool), so that
+/// a control of a method the defaults do not choose, as Dynamic Range's Sigmoid controls,
+/// is found. For a client that holds a
 /// parameter and needs the control that drives it, as `preview --zoom --change` does: one
 /// is the control, none means no number control drives it, several that none is the one.
 /// Controls in the definition's order.
@@ -521,14 +523,9 @@ pub fn drivers(
     on.set_on(definition, true);
     let mut starts = vec![on.clone()];
     for control in definition.controls {
-        if let ControlKind::Choice {
-            options, unported, ..
-        } = control.kind
-        {
-            for (index, option) in options.iter().enumerate() {
-                if !unported.contains(option)
-                    && defaults.get(control.id) != Some(&ControlValue::Choice(index as u32))
-                {
+        if let ControlKind::Choice { options, .. } = control.kind {
+            for index in 0..options.len() {
+                if defaults.get(control.id) != Some(&ControlValue::Choice(index as u32)) {
                     let mut start = on.clone();
                     start.set(control.id, ControlValue::Choice(index as u32));
                     starts.push(start);
@@ -734,9 +731,10 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
 /// declares [`crate::Rewrite::Any`], at any value (decision 126), each within its range,
 /// and some value must make them write each followed control in no row
 /// ([`crate::ProcessingDefinition::followed`]); some value of each control kept with no
-/// row ([`crate::ProcessingDefinition::kept`]) must bind a parameter (decision 126). Over
-/// the same states each number's range must hold (decision 30's rules). Returns what
-/// fails, empty when the binding holds.
+/// row ([`crate::ProcessingDefinition::kept`]) must bind a parameter (decision 126), unless
+/// the tool says the control acts on nothing at the photo's defaults. Over the same states
+/// each number's range must hold (decision 30's rules). Returns what fails, empty when the
+/// binding holds.
 pub fn sweep(
     tool: &dyn ProcessingTool,
     operations: &[&dyn Operation],
@@ -768,7 +766,12 @@ pub fn sweep(
             tries.push((what, values));
         }
         // A control kept with no row is there for what it binds (decision 126).
-        if definition.kept.contains(&control.id) && !binds {
+        // One the tool says acts on nothing at this photo's defaults is exempt, as Lens
+        // Correction's Lensfun controls where its method cannot apply.
+        if definition.kept.contains(&control.id)
+            && tool.available(control.id, &defaults, image)
+            && !binds
+        {
             problems.push(format!(
                 "{}: {} is kept with no row and binds nothing",
                 definition.tool.id, control.id

@@ -692,6 +692,7 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-dynamic_range-agx_match_exposure",
             "tool-dynamic_range-agx_copy_from_before",
             "tool-white_balance-fix",
+            "tool-lens_correction-automatic_scale",
             "tool-rotate_and_perspective-auto",
             "tool-orientation-rotate_90_anticlockwise",
             "tool-orientation-rotate_90_clockwise",

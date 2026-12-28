@@ -31,6 +31,10 @@ struct Fake {
     definition: &'static ProcessingDefinition,
     owns: &'static [Owned],
     sets: Vec<Setting>,
+    /// The controls it says act on nothing at its defaults.
+    unavailable: &'static [&'static str],
+    /// Whether it runs only while its binding sets it, as Levels' does.
+    plans_itself: bool,
 }
 
 impl ProcessingTool for Fake {
@@ -40,6 +44,14 @@ impl ProcessingTool for Fake {
 
     fn owns(&self) -> &'static [Owned] {
         self.owns
+    }
+
+    fn available(&self, control: &str, _: &Controls, _: &ImageContext) -> bool {
+        !self.unavailable.contains(&control)
+    }
+
+    fn planned_while_on(&self) -> bool {
+        !self.plans_itself
     }
 
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
@@ -101,6 +113,8 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
         })),
         owns: Box::leak(owns.into()),
         sets,
+        unavailable: &[],
+        plans_itself: false,
     }
 }
 
@@ -246,6 +260,8 @@ fn an_exclusion_holds_both_ways_and_a_hand_back_an_option_of_the_other_s() {
                 })),
                 owns: tool.owns(),
                 sets: Vec::new(),
+                unavailable: &[],
+                plans_itself: false,
             }
         };
     let ids = |tools: &[&dyn ProcessingTool]| {
@@ -667,6 +683,64 @@ fn a_sweep_finds_a_kept_control_that_binds_nothing() {
     assert!(kept(vec![exposure]).is_empty());
     assert_eq!(
         kept(Vec::new()),
+        ["kept: level is kept with no row and binds nothing"]
+    );
+}
+
+/// A switched tool that plans itself, as Levels with its kept Preserve, is held to the same
+/// rule: whether it binds anything at its defaults does not excuse a kept control that
+/// binds nothing at any value.
+#[test]
+fn a_sweep_finds_a_kept_control_of_a_switched_self_planning_tool_that_binds_nothing() {
+    let image = testing::image();
+    let mut tool = fake(
+        "planning",
+        &[Owned::new("exposure", "exposure")],
+        Vec::new(),
+    );
+    tool.definition = Box::leak(Box::new(ProcessingDefinition {
+        controls: Box::leak(Box::new([
+            Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
+            Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
+        ])),
+        switched: true,
+        kept: &["level"],
+        mapping: &[],
+        ..*tool.definition
+    }));
+    tool.definition.check().unwrap();
+    tool.plans_itself = true;
+    assert!(!tool.planned_while_on());
+    assert_eq!(
+        sweep(&tool, OPERATIONS, &image),
+        ["planning: level is kept with no row and binds nothing"]
+    );
+}
+
+/// A kept control the tool says acts on nothing at the photo's defaults is not held to
+/// binding there, as Lens Correction's Lensfun controls on a photo whose method the
+/// tool cannot apply; one it leaves available still is.
+#[test]
+fn a_sweep_excuses_a_kept_control_unavailable_at_the_defaults() {
+    let image = testing::image();
+    let kept = |unavailable: &'static [&'static str]| {
+        let mut tool = fake("kept", &[Owned::new("exposure", "exposure")], Vec::new());
+        tool.unavailable = unavailable;
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            controls: Box::leak(Box::new([
+                Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
+                Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
+            ])),
+            kept: &["level"],
+            mapping: &[],
+            ..*tool.definition
+        }));
+        tool.definition.check().unwrap();
+        sweep(&tool, OPERATIONS, &image)
+    };
+    assert!(kept(&["level"]).is_empty());
+    assert_eq!(
+        kept(&[]),
         ["kept: level is kept with no row and binds nothing"]
     );
 }

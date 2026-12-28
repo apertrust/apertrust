@@ -271,11 +271,31 @@ Operations: `lens`.
 | TCA red (`fine_tune_tca_red`) | `lens.cor_ca_r_ft` | same value |
 | TCA blue (`fine_tune_tca_blue`) | `lens.cor_ca_b_ft` | same value |
 | Image scale (`image_scale`) | `lens.scale_md` | same value |
+| Camera model (`camera_model`) | `lens.camera` | same value |
+| Lens model (`lens_model`) | `lens.lens` | same value |
+| Crop factor (`crop_factor`) | `lens.crop` | same value |
+| Focal length (`focal_length`) | `lens.focal` | same value |
+| Aperture (`aperture`) | `lens.aperture` | same value |
+| Distance (`distance`) | `lens.distance` | same value |
+| Target geometry (`target_geometry`) | `lens.target_geom` | one of: |
+| ↳ Rectilinear (`rectilinear`) | | `rectilinear` |
+| ↳ Fisheye (`fisheye`) | | `fisheye` |
+| ↳ Panoramic (`panoramic`) | | `panoramic` |
+| ↳ Equirectangular (`equirectangular`) | | `equirectangular` |
+| ↳ Orthographic (`orthographic`) | | `orthographic` |
+| ↳ Stereographic (`stereographic`) | | `stereographic` |
+| ↳ Equisolid angle (`equisolid_angle`) | | `equisolid` |
+| ↳ Thoby fisheye (`thoby_fisheye`) | | `thoby` |
+| Scale (`scale`) | `lens.scale` | same value |
+| Mode (`mode`) | `lens.inverse` | one of: |
+| ↳ Correct (`correct`) | | `correct` |
+| ↳ Distort (`distort`) | | `distort` |
+| TCA override (`tca_override`) | `lens.tca_override` | same value |
+| TCA red (`tca_red`) | `lens.tca_r` | same value |
+| TCA blue (`tca_blue`) | `lens.tca_b` | same value |
 | Strength (`strength`) | `lens.v_strength` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 | Radius (`radius`) | `lens.v_radius` | 20 → 0.2; 80 → 0.8 |
 | Steepness (`steepness`) | `lens.v_steepness` | 20 → 0.2; 80 → 0.8 |
-
-Fixed: `lens.inverse`, `lens.scale`, `lens.crop`, `lens.focal`, `lens.aperture`, `lens.distance`, `lens.target_geom`, `lens.camera`, `lens.lens`, `lens.tca_override`, `lens.tca_r`, `lens.tca_b`.
 
 ### Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift
 
