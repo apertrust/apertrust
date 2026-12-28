@@ -639,7 +639,11 @@ name = "apertrust-op-lens"
 version = "0.0.0"
 dependencies = [
  "apertrust-color",
+ "apertrust-engine",
+ "apertrust-op-flip",
+ "apertrust-op-lens",
  "apertrust-plugin",
+ "pollster",
 ]
 
 [[package]]
@@ -741,6 +745,7 @@ dependencies = [
  "apertrust-op-grain",
  "apertrust-op-hazeremoval",
  "apertrust-op-highlights",
+ "apertrust-op-lens",
  "apertrust-op-primaries",
  "apertrust-op-rawprepare",
  "apertrust-op-rgbcurve",

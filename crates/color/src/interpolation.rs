@@ -23,9 +23,10 @@
 //! `slang/interpolation.slang` is tested against (`tests/interpolation.rs`), and where a
 //! warp's geometry is to learn which pixels a sample reads ([`Pixel4c`]).
 //!
-//! Rotate and perspective's kernel samples through it, and lens correction's is to
-//! (decision 65); warps interpolate in their kernels, never by hardware filtering
-//! (decision 16). The engine's resample takes lanczos's taps from [`lanczos`].
+//! Rotate and perspective's kernel samples through it, and lens correction's sums each
+//! channel from its taps (decision 65); warps interpolate in their kernels, never by
+//! hardware filtering (decision 16). The engine's resample takes lanczos's taps from
+//! [`lanczos`].
 //!
 //! darktable's OpenCL kernels differ (`data/kernels/basic.cl`, `ashift_*`): bilinear is
 //! the hardware's; the others take their taps and indices both from the truncated

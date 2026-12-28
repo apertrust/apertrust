@@ -677,7 +677,7 @@ darktable's warp interpolators, computed in the kernel in fp32 from storage buff
 - `pixel4c`, where `dt_interpolation_compute_pixel4c` reads for a position, its columns and rows from the position truncated toward zero and mirrored at the edges (`_mirror`), none where the truncation falls outside the image, and its weights;
 - `interpolate`, its sum in darktable's order, the kernel reading its own input binding through `IPixels4c`. A position between −1 and 0 reads a pixel to the right of, or below, its taps, as darktable's does.
 
-It is differentiable in the position and writes no local at a run-time index (decision 10). `apertrust_color::interpolation` restates it on the CPU, the reference a test kernel holds it to on the GPU (`crates/color/tests/interpolation.rs`). Rotate and Perspective's kernel samples through it, and lens correction's is to; `dt_interpolation_compute_sample`, lens correction's one channel at a time, comes with lens correction.
+It is differentiable in the position and writes no local at a run-time index (decision 10). `apertrust_color::interpolation` restates it on the CPU, the reference a test kernel holds it to on the GPU (`crates/color/tests/interpolation.rs`). Rotate and Perspective's kernel samples through it. Lens correction's sums each channel from its taps and indices in its own kernel, `dt_interpolation_compute_sample`'s one channel at a time (`crates/op/lens/slang/lens.slang`).
 
 Never hardware filtering:
 

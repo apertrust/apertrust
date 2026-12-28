@@ -25,7 +25,7 @@ use apertrust_plugin::{
 use crate::{EMBEDDED_METADATA, SCHEMA};
 
 /// `xtransIV.raf`'s developed size, darktable's tests 0145 and 0146.
-pub(crate) const X_T3_SIZE: [u32; 2] = [6240, 4160];
+pub const X_T3_SIZE: [u32; 2] = [6240, 4160];
 
 /// An X-Trans IV or V profile from its tags' values: the knots in 1420ths, distortion and
 /// chromatic aberration in 65536ths, vignetting in 2048ths, as Exiv2 reads them.
@@ -53,7 +53,7 @@ fn x_trans_iv(
 
 /// The X-T3 with a Sigma 18-50mm F2.8 DC DN, `xtransIV.raf`: barrel distortion, its
 /// vignetting down to 40% past the corner.
-pub(crate) fn x_t3() -> FujifilmCorrection {
+pub fn x_t3() -> FujifilmCorrection {
     x_trans_iv(
         [
             -90947, -181789, -267578, -345684, -414736, -469789, -506315, -518421, -530526,
@@ -67,7 +67,7 @@ pub(crate) fn x_t3() -> FujifilmCorrection {
 }
 
 /// The X-H2S's: pincushion distortion, its last two knots equal.
-pub(crate) fn x_h2s() -> FujifilmCorrection {
+pub fn x_h2s() -> FujifilmCorrection {
     x_trans_iv(
         [
             42210, 72315, 99789, 127263, 154842, 182947, 211789, 241894, 241894,
@@ -81,7 +81,7 @@ pub(crate) fn x_h2s() -> FujifilmCorrection {
 }
 
 /// The X-T5's: the strongest barrel distortion of the corpus.
-pub(crate) fn x_t5() -> FujifilmCorrection {
+pub fn x_t5() -> FujifilmCorrection {
     x_trans_iv(
         [
             -50631, -109473, -169052, -229157, -293789, -363578, -439684, -524842, -610000,
@@ -96,7 +96,7 @@ pub(crate) fn x_t5() -> FujifilmCorrection {
 
 /// The X100VI's: a fixed lens with no distortion, only chromatic aberration and
 /// vignetting.
-pub(crate) fn x100vi() -> FujifilmCorrection {
+pub fn x100vi() -> FujifilmCorrection {
     x_trans_iv(
         [0; 9],
         [47, 41, 37, 31, 26, 22, 18, 12, -27],
@@ -109,7 +109,7 @@ pub(crate) fn x100vi() -> FujifilmCorrection {
 
 /// An X-Trans I to III layout as darktable reads it, which no corpus raw has: 11 knots
 /// from 0 to 1.1, the first carrying no chromatic aberration, in a 1.25× crop mode.
-pub(crate) fn x_trans_i() -> FujifilmCorrection {
+pub fn x_trans_i() -> FujifilmCorrection {
     let mut fuji = FujifilmCorrection {
         nc: 11,
         cropf: 1.25,
@@ -129,7 +129,7 @@ pub(crate) fn x_trans_i() -> FujifilmCorrection {
 }
 
 /// Every profile the tests sweep, with a name for their messages.
-pub(crate) fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
+pub fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
     [
         ("X-T3", x_t3()),
         ("X-H2S", x_h2s()),
@@ -141,7 +141,7 @@ pub(crate) fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
 
 /// A raw of `size` carrying `corrections`, with a colour filter array unless
 /// `monochrome`.
-pub(crate) fn photo(
+pub fn photo(
     size: [u32; 2],
     corrections: Option<LensCorrection>,
     monochrome: bool,
@@ -185,12 +185,12 @@ pub(crate) fn photo(
 }
 
 /// A colour raw of `size` with Fujifilm's `fuji`.
-pub(crate) fn fujifilm_photo(size: [u32; 2], fuji: &FujifilmCorrection) -> ImageContext {
+pub fn fujifilm_photo(size: [u32; 2], fuji: &FujifilmCorrection) -> ImageContext {
     photo(size, Some(LensCorrection::Fujifilm(fuji.clone())), false)
 }
 
 /// The embedded-metadata method over the schema's defaults, then `extra`.
-pub(crate) fn params(extra: &[(&str, Value)]) -> ParamValues {
+pub fn params(extra: &[(&str, Value)]) -> ParamValues {
     let mut values = SCHEMA.defaults();
     values.set("method", Value::Choice(EMBEDDED_METADATA));
     for &(name, value) in extra {
@@ -201,7 +201,7 @@ pub(crate) fn params(extra: &[(&str, Value)]) -> ParamValues {
 
 /// The fine-tunes `[distortion, vignetting, TCA red, TCA blue]` and image scale over
 /// [`params`].
-pub(crate) fn fine_tuned(fine: [f32; 4], scale_md: f32, flags: u32) -> ParamValues {
+pub fn fine_tuned(fine: [f32; 4], scale_md: f32, flags: u32) -> ParamValues {
     params(&[
         ("cor_dist_ft", Value::Float(fine[0])),
         ("cor_vig_ft", Value::Float(fine[1])),

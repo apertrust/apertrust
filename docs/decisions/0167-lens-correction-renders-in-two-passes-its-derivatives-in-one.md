@@ -24,18 +24,19 @@ One pass costs about 2.7 times as much as two would. Two cheaper variants of one
 
 Where neither gain applies (vignetting off and the manual vignette at 0), `prepare` gives `main` alone, reading the input, with no scratch. The scratch is counted in the plan's memory as any buffer: about 61 MB for a 2400 × 1600 viewport, and a tile's input region in a tiled export, 16 bytes a pixel.
 
-**The derivative entry points keep the one-pass form.** `lens_forward_diff` and `lens_backward` belong to the warp pass and read the operation's input. They recompute each tap's gains and their tangents, so the four fine-tunes' derivatives stay exact, with no tangent image held. The warp pass binds the input and the scratch: `main` reads the scratch, the derivative entry points the input. A GPU test holds `main`'s output equal, bit for bit, to the derivative entry points' primal, which checks that the two forms are one function. The gradient check compares the entry points with finite differences of whole two-pass renders, which a slot needs ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)).
+**The derivative entry points are the warp pass's.** `lens_forward_diff` and `lens_backward` are bound as `main` is, as the engine binds an operation's derivatives ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)), so they read what `main` samples: the scratch, or the input where `vignette` does not run. At each tap they recompute the vignetting's brightness `sf` and its tangent, and move the scratch's value `s` by its derivative, `−s · dsf / sf`. The manual vignette's gain is no slot, so the four fine-tunes' derivatives stay exact, with no tangent image held, and the primal is `main`'s by construction. A GPU test holds the engine's two-pass render and its derivatives equal, bit for bit, to the tests' own dispatches. The gradient check compares the entry points with finite differences of whole two-pass renders, which a slot needs ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)).
 
 The Lensfun method, planned, renders the same way in correct mode: the manual vignette and lensfun's vignetting in `vignette`, the maps in `main`. In distort mode the manual vignette alone is in `vignette`, and lensfun's vignetting multiplies `main`'s output (0165).
 
 ## Options considered
 
 - **One pass, as specified:** exact derivatives with nothing held, at 137 ms at 26 MP and 320 ms at 60 MP, too slow for a drag of the vignetting fine-tune or for an export.
-- **Two passes with derivatives through the scratch:** the vignetting fine-tune's tangent would need a second image of 16 bytes a pixel, written by the first pass and read by the warp.
+- **Derivatives reading the operation's input while `main` reads the scratch:** the engine runs an operation's derivative entry points with its output pass's bindings, so they cannot bind an image `main` does not.
+- **A tangent image written by the first pass:** the vignetting fine-tune's tangent in a second image of 16 bytes a pixel, read by the warp; recomputing `sf` at each tap needs none.
 - **A gain image of one f32 a pixel, `(1 + g) / max(1e-4, sf)`, multiplied at each tap:** 4 bytes a pixel, but one product where darktable rounds twice, so values off darktable's by up to an ulp, and still 16 reads of it a channel.
 
 ## Consequences
 
 - `docs/ports/lens.md`'s Per pixel, Gradients and task 4 describe the two passes, and the porter's kernel (task 4) splits `main` into `vignette` and `main`, keeping its derivative entry points.
 - `docs/ports/lens-lensfun.md` follows the same structure.
-- [0025](0025-lens-correction.md)'s "one pass" is replaced by this decision's two passes and one-pass derivatives.
+- [0025](0025-lens-correction.md)'s "one pass" is replaced by this decision's two passes, the derivatives computed in the warp's.

@@ -12,5 +12,18 @@ publish.workspace = true
 apertrust-color.workspace = true
 apertrust-plugin.workspace = true
 
+[features]
+# The Fujifilm profiles and photos the crate's tests share (`testing`), for its GPU tests
+# through its dev-dependency on itself.
+testing = []
+
+# The kernel's GPU tests (`tests/gpu.rs`) run it on the engine's GPU context, and plan it
+# before orientation.
+[dev-dependencies]
+apertrust-engine = { workspace = true, features = ["testing"] }
+apertrust-op-flip.workspace = true
+apertrust-op-lens = { workspace = true, features = ["testing"] }
+pollster.workspace = true
+
 [lints]
 workspace = true

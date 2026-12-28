@@ -10,6 +10,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | temperature | raw 3 | yes | 3 | White balance, darktable's white balance module (decision 27) |
 | highlights | raw 4 | yes | 4 | Highlight reconstruction |
 | demosaic | raw 8 | yes | 8 | Demosaic |
+| lens | camera RGB 13 | no | 13.0, after denoise (profiled), before chromatic aberrations and haze removal | Lens correction |
 | hazeremoval | camera RGB 14 | no | 14.0, after lens correction and chromatic aberrations, before rotate and perspective | Haze removal |
 | ashift (rotate and perspective) | camera RGB 15 | no | 15.0, after haze removal, before orientation; at no correction it runs no pass and leaves the plan, as darktable copies its input | Rotate and perspective |
 | flip (orientation) | camera RGB 16 | yes | 16; at no rotation it runs no pass and leaves the plan, as darktable disables its piece | Orientation |

@@ -170,26 +170,87 @@ fn nothing_moved_leaves_the_geometry_out() {
     }
 }
 
+/// The passes `prepare` gives for each kind of setting, by entry point, with what each
+/// binds at 0 and 1 and the scratch they share (decision 167).
 #[test]
-fn an_identity_runs_no_pass() {
+fn the_passes_are_darktables_two_loops() {
     let image = fujifilm_photo(X_T3_SIZE, &x_t3());
     let input = ImageDesc::rgba(X_T3_SIZE[0], X_T3_SIZE[1]);
-    for (params, passes) in [
-        (fine_tuned([1.0; 4], 1.0, 0), 0),
-        // Distortion and TCA at fine-tunes 0, no vignetting asked.
+    let warp = ("main", Resource::Input, Resource::Output, None);
+    let vignette = (
+        "vignette",
+        Resource::Input,
+        Resource::Scratch(0),
+        Some(X_T3_SIZE),
+    );
+    let warp_of_scratch = ("main", Resource::Scratch(0), Resource::Output, None);
+    let two = vec![vignette, warp_of_scratch];
+    for (name, params, expected) in [
+        ("none", fine_tuned([1.0; 4], 1.0, 0), vec![]),
+        // Distortion and TCA at fine-tunes 0, no vignetting asked: the identity.
         (
+            "nothing moved",
             fine_tuned([0.0; 4], 1.0, modify_flags_of(DISTORTION | TCA)),
-            0,
+            vec![],
+        ),
+        (
+            "the warp alone",
+            fine_tuned([1.0; 4], 1.0, modify_flags_of(DISTORTION | TCA)),
+            vec![warp],
+        ),
+        (
+            "the image scale alone",
+            fine_tuned([0.0; 4], 1.05, modify_flags_of(DISTORTION)),
+            vec![warp],
         ),
         // Fujifilm's vignetting table divides by its floor past its knots, so its pass
         // runs at fine-tunes 0 too.
-        (fine_tuned([0.0; 4], 1.0, ALL), 1),
-        (fine_tuned([1.0; 4], 1.0, ALL), 1),
+        (
+            "every correction at 0",
+            fine_tuned([0.0; 4], 1.0, ALL),
+            two.clone(),
+        ),
+        (
+            "every correction",
+            fine_tuned([1.0; 4], 1.0, ALL),
+            two.clone(),
+        ),
+        (
+            "vignetting alone",
+            fine_tuned([1.0; 4], 1.0, modify_flags_of(VIGNETTING)),
+            two.clone(),
+        ),
     ] {
         let prepared = prepare(&params, &image, &input).unwrap();
-        assert_eq!(prepared.passes.len(), passes);
-        if passes == 0 {
-            assert_eq!(prepared.output, input);
+        let passes: Vec<_> = prepared
+            .passes
+            .iter()
+            .map(|pass| {
+                let at = |binding| {
+                    pass.bindings
+                        .iter()
+                        .find(|b| b.binding == binding)
+                        .map(|b| b.resource)
+                        .unwrap()
+                };
+                (pass.entry_point, at(0), at(1), pass.size)
+            })
+            .collect();
+        assert_eq!(passes, expected, "{name}");
+        for pass in &prepared.passes {
+            let mut bound: Vec<_> = pass.bindings.iter().map(|b| b.binding).collect();
+            bound.sort_unstable();
+            assert_eq!(bound, [0, 1, 2, 3], "{name}: {}", pass.entry_point);
+            assert_eq!(pass.kind, PassKind::PerPixel, "{name}");
+        }
+        let scratch = if expected.len() == 2 {
+            vec![Scratch::per_pixel(&input, 16)]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(prepared.scratch, scratch, "{name}");
+        if expected.is_empty() {
+            assert_eq!(prepared.output, input, "{name}");
         }
     }
 }
@@ -213,17 +274,26 @@ fn prepare_writes_the_output_region_from_the_bounds() {
     let prepared = prepare(&params, &image, &input).unwrap();
     assert_eq!([prepared.output.width, prepared.output.height], [640, 480]);
     assert_eq!(prepared.output.origin, input.origin);
-    let [pass] = &prepared.passes[..] else {
-        panic!("one pass");
+    let [vignette, pass] = &prepared.passes[..] else {
+        panic!("two passes");
     };
-    assert_eq!(pass.entry_point, "main");
-    assert!(
-        pass.bindings
-            .iter()
-            .any(|b| b.resource == Resource::Table(0))
+    assert_eq!(
+        [vignette.entry_point, pass.entry_point],
+        ["vignette", "main"]
     );
+    // The vignetting runs over the input buffer, into scratch of its size.
+    assert_eq!(vignette.size, Some(input_size));
+    assert_eq!(prepared.scratch, [Scratch::per_pixel(&input, 16)]);
     let committed = commit(&params, &image).unwrap();
-    assert_eq!(pass.tables, [committed.splines.bytes()]);
+    for pass in [vignette, pass] {
+        assert!(
+            pass.bindings
+                .iter()
+                .any(|b| b.resource == Resource::Table(0))
+        );
+        assert_eq!(pass.tables, [committed.splines.bytes()]);
+        assert_eq!(pass.params, vignette.params);
+    }
     let [w2, h2, r] = Uniforms::centre(0.5, X_T3_SIZE);
     let expected = Uniforms {
         w2,
