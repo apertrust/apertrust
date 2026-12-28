@@ -6,7 +6,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 
 - **Edits at the speed of the GPU.** Every tool runs on the graphics card, so an exposure change on a 61-megapixel photo reaches the screen in about 10 ms on an M4.
 - **Your folders, as they are.** Open a folder and start editing, with nothing to import first. Each photo's edit and its whole history are kept in a small `.apxmp` file beside it.
-- **22 tools, from white balance to grain,** Tones among them, four sliders of Apertrust's own for highlights, shadows, whites and blacks, and an Exposure page that sets each photo's exposure for you.
+- **23 tools, from white balance to grain,** Tones among them, four sliders of Apertrust's own for highlights, shadows, whites and blacks, and an Exposure page that sets each photo's exposure for you.
 - **Crop and straighten on the photo,** with Rotate and perspective's lens shift and shear.
 - **macOS, Windows and Linux,** and Android tablets as an experiment.
 
@@ -28,6 +28,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - Colour balance, on two tabs: Master, and Colour grading, with groups for the whole photo, shadows, mid-tones and highlights. Colour grading opens in four colour wheels, one each for the whole photo, shadows, mid-tones and highlights. Tonal ranges, an options group closed at the end of both tabs, sets the ranges' fall-offs and centre, the saturation formula, the white point and the contrast pivot. (#1492, #1497, #1504, #1505, #1531, #1547, #1687)
 - Colour equalizer, with its Hue, Saturation and Lightness tabs. Its options use plain names, such as Range shift, White point and Curve smoothing, and Curve smoothing shows on the Hue tab only. (#537, #745, #1552, #1554)
 - RGB primaries.
+- Lens correction, from the corrections your raw carries, as darktable reads them: Fujifilm, Sony, Olympus and OM System, Panasonic, and DNG. It corrects the distortion, vignetting and colour fringes the raw records, has a manual vignette correction for any photo, and shows in the Essentials workspace too. Corrections from Lensfun's database come in a later version. (#2231, #2234, #2236, #2237, #2238, #2239, #2242, #2244, #2245, #2246)
 - Crop. (#1158, #1163, #1203, #1280)
 - Rotate and perspective: Rotation, Automatic cropping, Lens shift, Shear and the lens model. Drawing structure lines and Auto come in a later version. (#1068, #1070, #1071, #1107, #1114, #1128, #1140, #1145)
 - Orientation, to turn and flip the photo.
