@@ -359,3 +359,5 @@ fn only_tca_moves_the_knots_with_a_distortion_that_is_off() {
     assert_ne!(one.splines.knots_dist, two.splines.knots_dist);
     assert_eq!(one.flags & DISTORTION, 0);
 }
+
+mod lensfun;

@@ -17,7 +17,10 @@
 
 // Lens correction's embedded-metadata method and the manual vignette correction, ported
 // from darktable 5.8.0's src/iop/lens.cc, process and _process_md (lens.cc:3093-3178,
-// 3358-3400; docs/ports/lens.md, Per pixel), in darktable's two loops (decision 167):
+// 3358-3400; docs/ports/lens.md, Per pixel), and its Lensfun method in correct mode,
+// _process_lf (lens.cc:1396-1640; docs/ports/lens-lensfun.md, Per pixel), its maps in
+// common/lensfun.slang, each in darktable's two loops (decision 167). The embedded
+// method's:
 //
 // - `vignette`, per pixel of the input buffer: the manual vignette's gain on red, green
 //   and blue where its strength is above 0, then each pixel divided by the vignetting's
@@ -43,6 +46,7 @@
 
 import pass;
 import interpolation;
+import common.lensfun;
 
 // darktable's MAXKNOTS: each row of the table holds this many entries.
 static const uint KNOTS = 16;
@@ -380,6 +384,91 @@ void main(uint3 id: SV_DispatchThreadID)
     output[id.y * params.pass.width + id.x] = lens(id.xy, float4(0.0), params.lens, false);
 }
 
+// The Lensfun method in correct mode (docs/ports/lens-lensfun.md, Per pixel), darktable
+// 5.8.0's process and _process_lf in the same two loops (decision 167), every pixel's
+// maps computed at the pixel itself, where darktable interpolates them on its grid
+// (decision 166):
+//
+// - `lensfun_vignette`, per pixel of the input buffer: the manual vignette's gain, then
+//   red, green and blue times devignetting's factor where it is on, into the image
+//   between the passes, or into the output where no map moves a pixel;
+// - `lensfun_main`, per pixel of the output region: the pixel's position through the
+//   coordinate maps and TCA, each channel sampled there from that image, or from the
+//   input where no `lensfun_vignette` runs, as `main` samples; alpha at green's
+//   position.
+//
+// Its uniforms are `main`'s, with no knots and no flags, so `vignette`'s and `main`'s
+// own work is off, and the derivative entry points, bound as `lensfun_main` is, give 0:
+// no slot is a Lensfun parameter. The table holds the modifier in its first 96 floats,
+// where the embedded method's splines are, then the manual vignette's spline where it is
+// on, at the same place as the embedded method's.
+static const uint LENSFUN_MODIFIER = 0;
+
+// The modifier the table holds, apertrust_op_lens::lensfun::Table.
+Modifier modifier()
+{
+    Modifier m;
+    uint at = LENSFUN_MODIFIER;
+    m.frame = float4(table[at], table[at + 1], table[at + 2], table[at + 3]);
+    m.vignetting = float4(table[at + 4], table[at + 5], table[at + 6], table[at + 7]);
+    m.maps = float4(table[at + 8], table[at + 9], table[at + 10], table[at + 11]);
+    m.distortion = float4(table[at + 12], table[at + 13], table[at + 14], table[at + 15]);
+    m.tca = float4(table[at + 16], table[at + 17], table[at + 18], table[at + 19]);
+    m.tca_b = float4(table[at + 20], table[at + 21], table[at + 22], table[at + 23]);
+    return m;
+}
+
+// The `lensfun_vignette` pass, per pixel of the input buffer: where the manual vignette
+// is on, red, green and blue times 1 + its gain; then, where devignetting is on, red,
+// green and blue times its factor at the pixel's absolute position, roi_in->x + x, in
+// lensfun's coordinates. Alpha is kept. darktable's order and rounding: the gain's
+// product stored, then multiplied by the factor (`bufptr[c] *= vigptr[c]`).
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void lensfun_vignette(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    LensParams p = params.lens;
+    uint i = id.y * p.input_size.x + id.x;
+    int2 at = int2(p.input_origin + id.xy);
+    float4 v = input[i];
+    if (p.strength > 0.0)
+        v = float4((1.0 + manual_gain(at.x, at.y, p)) * v.rgb, v.a);
+    Modifier m = modifier();
+    if (devignetting(m))
+        v = float4(v.rgb * devignetting_factor(normalized(float2(at), m), m), v.a);
+    output[i] = v;
+}
+
+// Where a point of lensfun's first coordinate system samples, in the bounds: back to
+// pixels, less roi_in's corner, clamped to it as darktable's fmaxf(fminf(…)) clamps.
+float2 lensfun_position(float2 point, Modifier m, LensParams p)
+{
+    float2 at = pixel(point, m) - float2(p.bounds.xy);
+    return clamp(at, float2(0.0), float2(p.bounds.zw) - 1.0);
+}
+
+// The `lensfun_main` pass, per pixel of the output region: the pixel's absolute
+// position, roi_out->x + x, in lensfun's coordinates, through the coordinate maps, the
+// same for the three channels; then red's and blue's through TCA; each channel sampled
+// at its own position, alpha at green's.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void lensfun_main(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    LensParams p = params.lens;
+    Modifier m = modifier();
+    float2 point = coordinates(normalized(float2(p.output_origin + id.xy), m), m);
+    float4 slots = float4(0.0);
+    float red = sample(lensfun_position(tca(point, false, m), m, p), slots, p, false).r;
+    float4 green = sample(lensfun_position(point, m, p), slots, p, false);
+    float blue = sample(lensfun_position(tca(point, true, m), m, p), slots, p, false).b;
+    output[id.y * params.pass.width + id.x] = float4(red, green.g, blue, green.a);
+}
+
 // Derivative entry points, both per pixel, bound as `main` is, with the parameters in the
 // slots' order, x to w: the fine-tunes of distortion, vignetting, TCA red and TCA blue
 // (cor_dist_ft, cor_vig_ft, cor_ca_r_ft, cor_ca_b_ft; docs/ports/lens.md, Gradients).
@@ -389,7 +478,9 @@ void main(uint3 id: SV_DispatchThreadID)
 // `vignette` pass divided by: exact through both passes, with no tangent image held. The
 // manual vignette's gain, which no slot moves, is in the image `main` samples. Where
 // the corrections copy, the `vignette` pass alone writes the output, with no knots
-// (nc 0): no slot moves it, so both give 0.
+// (nc 0): no slot moves it, so both give 0. The Lensfun method's passes carry no knots
+// either, since it reads none of the four (docs/ports/lens-lensfun.md, Gradients), so
+// bound as `lensfun_main` or `lensfun_vignette` both give 0 too.
 [[vk::binding(8, 0)]] StructuredBuffer<float4> derivative_in;
 [[vk::binding(9, 0)]] RWStructuredBuffer<float4> derivative_out;
 

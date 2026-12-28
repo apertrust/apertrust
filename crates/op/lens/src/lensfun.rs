@@ -23,10 +23,15 @@
 //! Only the files the table lists are read, in its order; no system database, lensfun
 //! update folder or person's lensfun folder is. A file missing or changed makes the whole
 //! database [`Unavailable`], naming the file, so one build renders an edit the same on
-//! every computer. [`defaults`] searches it as darktable's `reload_defaults` does. The
-//! render is not ported yet.
+//! every computer. [`defaults`] searches it as darktable's `reload_defaults` does, and
+//! [`commit`] as `_commit_params_lf` does, for the render in correct mode, [`prepare`].
 
 pub mod defaults;
+mod setup;
+
+pub use setup::{
+    Committed, MODIFIER_FLOATS, Table, commit, geometry, pipe_size, prepare, prepare_with,
+};
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
