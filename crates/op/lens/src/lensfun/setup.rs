@@ -23,9 +23,11 @@
 //! `lensfun_vignette` and `lensfun_main` in `slang/lens.slang`, with the modifier in their
 //! table ([`Table`]), the projections and distort mode's inverses among its maps.
 
+use std::sync::LazyLock;
+
 use apertrust_lensfun::{
     CalibTca, CoordMap, Database, Lens as LfLens, LensType, Modifier, Modify, Projection, STAND_IN,
-    Search, Settings, SubpixelMap, TcaModel,
+    Settings, SubpixelMap, TcaModel,
 };
 use apertrust_plugin::{
     ImageContext, ImageDesc, NotPorted, ParamValues, PrepareError, Prepared, Resource, Scratch,
@@ -34,7 +36,7 @@ use apertrust_plugin::{
 
 use super::Unavailable;
 use super::defaults::{lens_type, lensfun_mods};
-use super::notes;
+use super::{kept, notes};
 use crate::setup::{ManualVignette, Splines, manual_vignette};
 use crate::{
     CORRECT, DISTORT, DISTORTION, LENSFUN, LensfunGeometry, MANIFEST, MODIFY_FLAG_BITS, SLOTS, TCA,
@@ -63,16 +65,20 @@ pub struct Committed {
     pub vignette: Option<ManualVignette>,
 }
 
-/// darktable's `_commit_params_lf` for `params` on `image`, searching `database`, with the
-/// manual vignette correction `commit_params` keeps for every method.
-pub fn commit(database: &Database, params: &ParamValues, image: &ImageContext) -> Committed {
+/// darktable's `_commit_params_lf` for `params` on `image`, searching `database`, each
+/// search kept (`kept`), with the manual vignette correction `commit_params` keeps for
+/// every method.
+pub fn commit(
+    database: &'static Database,
+    params: &ParamValues,
+    image: &ImageContext,
+) -> Committed {
     let camera = super::stored_camera(database, params.text("camera"));
     let name = params.text("lens");
     let lens = if name.is_empty() {
         None
     } else {
-        database
-            .find_lenses(camera, None, Some(name), Search::DEFAULT)
+        kept::lenses(database, camera, Some(name))
             .first()
             .map(|found| found.entry.clone())
     };
@@ -480,7 +486,7 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensfunGeo
 /// ([`Committed::corrections_done`]) over `database`: none, 0, where it is unavailable,
 /// which finds no lens, as darktable's empty database does (decision 171).
 pub fn corrections_done_with(
-    database: Result<&Database, &Unavailable>,
+    database: Result<&'static Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
 ) -> u32 {
@@ -499,7 +505,7 @@ pub fn corrections_done_with(
 /// unavailable, which finds no lens, as darktable's empty database does (decision 171).
 /// It changes no pixel.
 pub fn shading_overcorrected_with<'a>(
-    database: impl FnOnce() -> Result<&'a Database, &'a Unavailable>,
+    database: impl FnOnce() -> Result<&'static Database, &'a Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
 ) -> bool {
@@ -556,13 +562,13 @@ pub fn prepare(
 /// `NotPorted` for warp interpolators other than bicubic, and for callbacks the kernel's
 /// table cannot hold, which no `Initialize` adds.
 pub fn prepare_with(
-    database: Result<&Database, &Unavailable>,
+    database: Result<&'static Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
     input: &ImageDesc,
 ) -> Result<Prepared, PrepareError> {
-    let empty = Database::default();
-    let committed = commit(database.unwrap_or(&empty), params, image);
+    static EMPTY: LazyLock<Database> = LazyLock::new(Database::default);
+    let committed = commit(database.unwrap_or(&EMPTY), params, image);
     let notes = notes::notes(database, params, image, &committed);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);

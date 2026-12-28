@@ -528,8 +528,9 @@ fn the_s5m2_raws_warn_of_their_shading_once_the_lensfun_method_is_picked() {
 }
 
 /// The values report's plan up to lens on the open photo, as it takes its notes and its
-/// corrections done, the operations before lens alone, and lens's `prepare` and its geometry alone, each timed 50 times after 5 to warm up:
-/// the median, the least and the most.
+/// corrections done, the operations before lens alone, lens's `prepare` and its geometry
+/// alone, and the report of the notes with the embedded method and with only manual
+/// vignette, each timed 50 times after 5 to warm up: the median, the least and the most.
 fn time_the_plan(driven: &Driven) {
     let engine = &driven.engine;
     let open = engine.open.as_ref().unwrap();
@@ -590,4 +591,22 @@ fn time_the_plan(driven: &Driven) {
     timed("lens's geometry", &mut || {
         assert!(lens::Lens.geometry(&params, &live).is_some());
     });
+    // The report of the notes with the embedded method, and with only manual vignette.
+    for method in [lens::EMBEDDED_METADATA, lens::ONLY_VIGNETTE] {
+        let mut instances = bound.instances.clone();
+        let lens_at = (instances.iter())
+            .position(|instance| instance.operation.manifest().id == "lens")
+            .unwrap();
+        instances[lens_at]
+            .params
+            .set("method", Value::Choice(method));
+        let what = format!(
+            "the notes with the {} method",
+            lens::METHODS[method as usize]
+        );
+        timed(&what, &mut || {
+            let mut plans = crate::session::values::UpTo::new(&instances, &live, open.raw.sensor);
+            assert!(crate::session::notes::noted(&mut plans, &engine.tools).is_empty());
+        });
+    }
 }

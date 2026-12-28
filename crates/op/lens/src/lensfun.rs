@@ -31,6 +31,7 @@
 
 mod choices;
 pub mod defaults;
+mod kept;
 mod notes;
 mod setup;
 
@@ -44,7 +45,7 @@ pub use setup::{
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use apertrust_lensfun::{Camera, Database, Search};
+use apertrust_lensfun::{Camera, Database};
 use sha2::{Digest, Sha256};
 
 include!(concat!(env!("OUT_DIR"), "/lensfun_files.rs"));
@@ -136,13 +137,12 @@ fn read(folder: &Path, files: &[(&'static str, &'static str)]) -> Result<Databas
 
 /// The camera darktable takes for the stored name `camera`, the first that
 /// `FindCamerasExt(NULL, camera, 0)` finds by the model alone, as `_commit_params_lf` and
-/// the GUI's `gui_update` search it; none for an empty name.
-pub fn stored_camera<'a>(database: &'a Database, camera: &str) -> Option<&'a Camera> {
+/// the GUI's `gui_update` search it, the search kept (`kept`); none for an empty name.
+pub fn stored_camera(database: &'static Database, camera: &str) -> Option<&'static Camera> {
     if camera.is_empty() {
         return None;
     }
-    let cameras = database.find_cameras_ext(None, Some(camera), Search::DEFAULT);
-    cameras.first().map(|found| found.entry)
+    kept::camera(database, None, Some(camera))
 }
 
 /// The SHA-256 of `bytes` in lower-case hex, as the build writes it.
