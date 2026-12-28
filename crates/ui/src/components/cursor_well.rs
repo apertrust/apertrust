@@ -65,6 +65,7 @@ use egui::{
     StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::icon_button::icon_rect;
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
 use super::{keep_keys, pull_down};
 use crate::Tip as _;
@@ -609,16 +610,7 @@ impl<'a> CursorWell<'a> {
         let rect = target.rect;
         outline(painter, rect, touch, t);
         let side = t.sizes.icon_large;
-        let icon = if group.listed() && rect.width() < rect.height() {
-            // At the end of a face narrower than it is high, next to its chevron; centred
-            // in one as wide, as Touch mode's.
-            Rect::from_min_size(
-                pos2(rect.right() - side, rect.center().y - side / 2.0),
-                vec2(side, side),
-            )
-        } else {
-            Rect::from_center_size(rect.center(), vec2(side, side))
-        };
+        let icon = icon_rect(rect, side, group.listed().then_some(0.0));
         let stroke = if chosen { STROKE_HEAVY } else { STROKE };
         cursor
             .icon

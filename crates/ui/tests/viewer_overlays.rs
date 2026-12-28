@@ -375,12 +375,17 @@ fn the_list_opens_from_the_keyboard() {
     }
 }
 
-/// The chevron stands against the face, `cursor_chevron` wide and as high as the face, after
-/// Proof margin; in Touch mode the face is 44 by 44 and the chevron 44 wide, in a bar 48
-/// high, and a tap on the chevron opens the list.
+/// The face is `cursor_face` wide and a bar button high and the chevron stands against it,
+/// `cursor_chevron` wide and as high as the face, after Proof margin (the gap between the
+/// icon and the chevron is `the_icon_stands_close_to_the_chevron`'s); in Touch mode the face
+/// is 44 by 44 and the chevron 44 wide, in a bar 48 high, and a tap on the chevron opens the
+/// list.
 #[test]
 fn the_split_button_has_the_toolbar_list_s_measures() {
-    for (mode, side, chevron) in [(Mode::Standard, 28.0, 11.0), (Mode::Touch, 44.0, 44.0)] {
+    for (mode, width, side, chevron) in [
+        (Mode::Standard, 22.0, 28.0, 11.0),
+        (Mode::Touch, 44.0, 44.0, 44.0),
+    ] {
         let mut harness = bar(
             Bench::new([false; 4]),
             Builtin::Dark,
@@ -392,7 +397,11 @@ fn the_split_button_has_the_toolbar_list_s_measures() {
         harness.run();
         let rect = |name| harness.get_by_role_and_label(Role::Button, name).rect();
         let (proof, face, button) = (rect("Proof margin"), rect(FACE), rect(CHEVRON));
-        assert_eq!(face.size(), egui::vec2(side, side), "{mode:?}");
+        assert_eq!(face.size(), egui::vec2(width, side), "{mode:?}");
+        let sizes = apertrust_ui::Theme::builtin(Builtin::Dark)
+            .in_mode(mode)
+            .sizes;
+        assert_eq!(face.width(), sizes.cursor_face, "{mode:?}");
         assert_eq!(button.size(), egui::vec2(chevron, side), "{mode:?}");
         assert_eq!(button.left(), face.right(), "{mode:?}");
         assert_eq!(button.top(), face.top(), "{mode:?}");
@@ -404,6 +413,40 @@ fn the_split_button_has_the_toolbar_list_s_measures() {
             assert!(harness.state().reported.is_empty());
         }
     }
+}
+
+/// The icon stands toward the face's end, so its lit pixels (more than 60 off the panel in
+/// a channel) end 4 points from the chevron's, as the Toolbar's Clipping button's; centred
+/// in the face they were 6.5.
+#[test]
+fn the_icon_stands_close_to_the_chevron() {
+    const SCALE: f32 = 2.0;
+    let mut harness = bar(
+        Bench::new([false; 4]),
+        Builtin::Dark,
+        Mode::Standard,
+        600.0,
+        SCALE,
+        egui::os::OperatingSystem::Nix,
+    );
+    harness.run();
+    let rect = |name| harness.get_by_role_and_label(Role::Button, name).rect();
+    let (face, chevron) = (rect(FACE), rect(CHEVRON));
+    let image = harness.render().expect("rendered");
+    let panel = apertrust_ui::theme(&harness.ctx).colors.panel;
+    let panel = [panel.r(), panel.g(), panel.b()];
+    let lit_off = |pixel: [u8; 4], panel: [u8; 3]| (0..3).any(|c| pixel[c].abs_diff(panel[c]) > 60);
+    let (top, bottom) = ((face.top() * SCALE) as u32, (face.bottom() * SCALE) as u32);
+    // The columns of `from` to `to` points, in pixels, that hold a pixel off the panel.
+    let lit = |from: f32, to: f32| -> Vec<u32> {
+        ((from * SCALE) as u32..(to * SCALE) as u32)
+            .filter(|&x| (top..bottom).any(|y| lit_off(image.get_pixel(x, y).0, panel)))
+            .collect()
+    };
+    let icon = lit(face.left(), face.right());
+    let glyph = lit(chevron.left(), chevron.right());
+    let gap = (glyph[0] - icon.last().unwrap() - 1) as f32 / SCALE;
+    assert_eq!(gap, 4.0, "points between the icon and the chevron");
 }
 
 /// With the list open, a press on the face closes it and runs the face, as a press elsewhere

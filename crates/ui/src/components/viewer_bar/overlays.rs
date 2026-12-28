@@ -29,6 +29,11 @@ use crate::components::{IconButton, pull_down};
 use crate::popup::{self, Entry};
 use crate::{Icon, theme, tr};
 
+/// How far short of the face's end its icon stands, in points. The eye's corner marks lie 2
+/// points inside its box, so its lit pixels end 4 points from the chevron's glyph, as the
+/// Toolbar's Clipping button's, where the well's icon at the end would leave 3.5.
+const ICON_INSET: f32 = 0.5;
+
 /// The Overlays button's state and list (decision 133).
 #[derive(Clone, Debug, Default)]
 pub struct Overlays {
@@ -82,7 +87,8 @@ impl Overlays {
         let options = tr(&ctx, "photo-overlays-options");
         let mut action = None;
         let side = t.sizes.bar_button;
-        // Face and chevron stand against each other.
+        // Face and chevron stand against each other, the face `cursor_face` wide as the
+        // cursors' well's, its icon toward its end ([`ICON_INSET`]).
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let face = IconButton::new(Icon::Overlays, &name)
@@ -90,6 +96,8 @@ impl Overlays {
                 .toggled(self.on)
                 .enabled(self.enabled)
                 .size(side)
+                .width(t.sizes.cursor_face)
+                .beside_chevron(ICON_INSET)
                 .show(ui);
             // What a click does, to screen readers: the name says what it is.
             ctx.accesskit_node_builder(face.id, |node| node.set_description(tip.clone()));
