@@ -111,9 +111,10 @@ impl<'a> PickerButton<'a> {
         self
     }
 
-    /// Its tooltip, translated: darktable's words for it ("set the exposure adjustment
-    /// using the selected area"). By default darktable's quad tooltip, "pick color from
-    /// image" (`color_picker_proxy.c:415`), `picker-tip`.
+    /// Its tooltip, translated: what picking does, in a photographer's words ("Set the
+    /// exposure so an area reaches a lightness of L 92 %"). By default `picker-tip`, "Pick
+    /// colour from the photo", where darktable's quad has "pick color from image"
+    /// (`color_picker_proxy.c:415`).
     pub fn tip(mut self, tip: &'a str) -> Self {
         self.tip = Some(tip);
         self

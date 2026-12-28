@@ -378,7 +378,10 @@ fn exposure_s_picker_target_and_lightness_are_live_and_say_what_a_pick_will_do()
     assert!(!reference.accesskit_node().is_disabled());
     harness.get_by_label("Reference").hover();
     harness.run();
-    harness.get_by_label("The picked area matches the one measured on another photo");
+    harness.get_by_label(
+        "The picked area is matched to the brightness of an area measured on another photo, to \
+         even out a series",
+    );
     harness.get_by_label("Lightness").hover();
     harness.run();
     harness.get_by_label("The picked area becomes the brightness you set");
@@ -434,7 +437,10 @@ fn exposure_s_picker_target_and_lightness_are_live_and_say_what_a_pick_will_do()
         harness.state().settings.get("exposure", "lightness"),
         Some(&ControlValue::Number(25.0))
     );
-    assert!(quad_tip(&mut harness, "Make an area L 25 %"));
+    assert!(quad_tip(
+        &mut harness,
+        "Set the exposure so an area reaches a lightness of L 25 %"
+    ));
     // Its track is darktable's ramp of greys, black at its start.
     let track = harness
         .get_by_role_and_label(Role::Slider, "Target lightness")
@@ -695,7 +701,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
     assert!(light.rect().bottom() <= picker.top());
     let method = harness.get_by_role_and_label(Role::ComboBox, "Method");
     assert!(picker.bottom() <= method.rect().top());
-    // Its tooltip, darktable's for daylight.
+    // Its tooltip, the one for daylight.
     harness
         .ctx
         .global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
@@ -954,7 +960,9 @@ fn exposure_s_closed_picker_group_is_marked_while_target_is_not_middle_grey() {
     harness.run();
     assert!(
         harness
-            .query_all_by_label("Picker: 1 set · Make an area L 50 %")
+            .query_all_by_label(
+                "Picker: 1 set · Set the exposure so an area reaches a lightness of L 50 %"
+            )
             .count()
             > 0
     );
@@ -1056,7 +1064,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
 
 /// Colour Balance's six quads, darktable's: the four hues' on the Colour grading tab and
 /// the white point's and the contrast pivot's in Tonal ranges, open under it, each named by
-/// its picker, its tooltip darktable's words alone, as an area picker's has no line on
+/// its picker, its tooltip what picking does alone, as an area picker's has no line on
 /// choosing an area; a press sends `On` with the keys held, Ctrl (Cmd on the Mac) for a
 /// hue's own colour. Fit white point, the wand on Tonal ranges' header, sends `Once`.
 #[test]
@@ -1084,8 +1092,8 @@ fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
     let tip = quad.accesskit_node().description().unwrap_or_default();
     assert_eq!(
         tip,
-        "Picks the colour opposite the selected area's. Ctrl-click, Cmd-click on the Mac, \
-         picks the area's own."
+        "Sets the tint to the opposite of the picked area's colour, to cancel a cast. Ctrl-click, \
+         Cmd-click on the Mac, takes the area's own colour."
     );
     quad.click();
     harness.run();
@@ -1109,7 +1117,10 @@ fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
     harness.state_mut().changes.clear();
     let quad = harness.get_by_role_and_label(Role::Button, "White point: pick from the photo");
     let tip = quad.accesskit_node().description().unwrap_or_default();
-    assert_eq!(tip, "Pick colour from the photo");
+    assert_eq!(
+        tip,
+        "Sets White point from the brightness of an area you pick."
+    );
     // Fit white point is no quad: a wand on the group's header, a press of which reads the
     // whole photo once.
     let wand = harness.get_by_role_and_label(Role::Button, "Fit white point");
@@ -1145,8 +1156,7 @@ fn colour_balance_s_pickers() {
 
 /// AgX's five pickers, darktable's: Fit to photo's button at the end of its labelled row,
 /// the quads on White point and Black point, on Subject exposure and on Subject
-/// brightness, each named by its picker, its tooltip the effect first, then darktable's
-/// word; a press sends `On` with the keys held. Fit margin, the pickers' margin, is live,
+/// brightness, each named by its picker, its tooltip what picking does; a press sends `On` with the keys held. Fit margin, the pickers' margin, is live,
 /// and Match Exposure, run from ⋯, has no button.
 #[test]
 fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
@@ -1176,7 +1186,7 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
     );
     assert_eq!(
         tip(&harness, "Fit to photo: pick from the photo"),
-        "Sets White point and Black point from the selected area (darktable: auto tune levels)."
+        "Sets White point and Black point from the area you pick."
     );
     assert!(harness.query_by_label("Fit to photo").is_some());
     let slider = harness.get_by_role_and_label(Role::Slider, "Fit margin");

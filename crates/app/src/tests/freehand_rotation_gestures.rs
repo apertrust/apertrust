@@ -571,8 +571,8 @@ fn freehand_rotation_s_face_says_its_three_gestures() {
     let words = face.accesskit_node().description().unwrap_or_default();
     assert_eq!(
         words,
-        "Freehand rotation — Drag to rotate, inside the crop area in Original format to move it, or \
-         right-drag along a line that should be level or upright."
+        "Freehand rotation — Drag to turn the photo. Right-drag along a line that should be level or \
+         upright to set the angle. In Original format, dragging inside the crop area moves the crop."
     );
 }
 

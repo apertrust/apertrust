@@ -568,7 +568,9 @@ fn each_face_says_its_key_and_what_it_does() {
     let face = harness.get_by_role_and_label(Role::RadioButton, "White Balance, K");
     assert_eq!(
         face.accesskit_node().description().as_deref(),
-        Some("White Balance · K — Click a neutral area, or drag one")
+        Some(
+            "White Balance · K — Click something that should be white or grey, or drag over an area of it."
+        )
     );
     harness
         .get_by_role_and_label(Role::Button, "Pick cursors")
@@ -590,5 +592,8 @@ fn each_face_says_its_key_and_what_it_does() {
     harness.run();
     let face = harness.get_by_role_and_label(Role::RadioButton, "Exposure");
     let words = face.accesskit_node().description().unwrap_or_default();
-    assert_eq!(words, "Exposure — Make an area L 50 %");
+    assert_eq!(
+        words,
+        "Exposure — Set the exposure so an area reaches a lightness of L 50 %"
+    );
 }

@@ -157,8 +157,7 @@ fn every_control_but_method_is_one_method_s() {
     }
 }
 
-/// Each method's segment has its own tooltip, what the method is for and then darktable's
-/// module (decision 142).
+/// Each method's segment has its own tooltip, what the method is for (decision 142).
 #[test]
 fn each_method_s_segment_has_its_own_tooltip() {
     let known: std::collections::BTreeSet<String> =

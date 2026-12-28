@@ -579,8 +579,8 @@ pub fn cursor(tool: &str, cursor: &str) -> String {
 }
 
 /// How to use a tool's cursor, its tooltip after its name and key:
-/// `tool-<tool>-cursor-<cursor>-how`, as White Balance's "Click a neutral area, or drag
-/// one". A cursor whose picker's words follow a setting ([`crate::Picker::words_by`]) has
+/// `tool-<tool>-cursor-<cursor>-how`, as White Balance's "Click something that should be
+/// white or grey, or drag over an area of it.". A cursor whose picker's words follow a setting ([`crate::Picker::words_by`]) has
 /// none, its picker's promise for the setting's option saying it.
 pub fn cursor_how(tool: &str, cursor: &str) -> String {
     format!("tool-{tool}-cursor-{cursor}-how")
