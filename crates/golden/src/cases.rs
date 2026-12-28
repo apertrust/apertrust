@@ -1685,6 +1685,90 @@ pub const CASES: &[Case] = &[
         include_str!("../cases/lens-panasonic-s5m2.xmp"),
         &["filmicrgb", "exposure"],
     ),
+    // Lens correction's Lensfun method (docs/ports/lens-lensfun.md, Test plan): lensfun's
+    // database, the copy in `data/lensfun/`, which darktable-cli must read alone
+    // (`DarktableCli::pinning_lensfun`). The sidecars are darktable's tests 0096, 0097
+    // and 0151, each with colorin edited to the linear Rec2020 input profile, as the
+    // embedded method's are, and colour calibration, filmic rgb, sigmoid and exposure,
+    // which do not commute with it, off. Both raws' orientation is normal.
+    lensfun(
+        // Test 0096-lensfun on `hlrecovery.arw`, whose Sony corrections fail darktable's
+        // check: version 5, `modified` 0, so the photo's defaults. The DSC-RX100M3's fixed
+        // lens found with no name, the DSC-RX100 III & compatibles at crop 2.73, 8.8 mm
+        // f/5.6 at 1000 m: ptlens distortion, poly3 TCA, vignetting interpolated between
+        // f/5 and f/8, and the automatic scale.
+        "lensfun-rx100",
+        "hlrecovery.arw",
+        include_str!("../cases/lensfun-rx100.xmp"),
+        &["filmicrgb", "exposure", "channelmixerrgb"],
+        LENSFUN_RX100,
+    ),
+    lensfun(
+        // Test 0151-sigmoid-no-hue-preservation on `mire1.cr2`, the 40D with its
+        // profiled denoise before lens: version 9, `has_been_set` 0, so the photo's
+        // defaults. The EF 100mm's name finds the EF 100mm f/2.8L Macro IS USM at crop
+        // 1.605 first: ptlens distortion and poly3 TCA, no vignetting, 100 mm f/8, the
+        // automatic scale.
+        "lensfun-40d",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-40d.xmp"),
+        &["filmicrgb", "exposure", "channelmixerrgb", "sigmoid"],
+        LENSFUN,
+    ),
+    lensfun(
+        // Test 0097-sigmoid on `mire1.cr2`, lens alone, its profiled denoise off too:
+        // version 6, `modified` 0, so the defaults from the EXIF, rawler's lens name and
+        // Canon's focus distance, 3.32 m, as `lensfun-40d`.
+        "lensfun-40d-defaults",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-40d-defaults.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN,
+    ),
+    lensfun(
+        // Test 0097, edited: its lens entry written as params version 10, set, every
+        // correction, the camera "Canon EOS 40D" and the lens "Canon EF 70-300mm
+        // f/4.5-5.6 DO IS USM" at 120 mm f/8, focused at 5 m, a calibration at crop 1:
+        // poly3 distortion interpolated between 100 and 130 mm, poly3 TCA with its square
+        // roots off, vignetting interpolated over focal length, aperture and distance,
+        // and its automatic scale.
+        "lensfun-poly3",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-poly3.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN,
+    ),
+    lensfun(
+        // Test 0097, edited: params version 10, set, every correction, the camera "Canon
+        // EOS 40D" and the lens "Canon EF 100mm f/2.8L Macro IS USM" (its calibration at
+        // crop 1.605) at 100 mm f/8 and 3.32 m, the TCA override at red 1.0005 and blue
+        // 0.9995 in its linear model's place, and its automatic scale.
+        "lensfun-tca-override",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-tca-override.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN,
+    ),
+    lensfun(
+        // Test 0097, edited: params version 10, set, only distortion, the same lens at
+        // scale 0.9, so a band at every edge of the output samples outside the input,
+        // its positions clamped to the image's last column and row.
+        "lensfun-scale",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-scale.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN,
+    ),
+];
+
+/// The operations off in a Lensfun case on test 0097's history, lens alone: its profiled
+/// denoise, and colour calibration, filmic rgb, sigmoid and exposure after it.
+const LENSFUN_ALONE: &[&str] = &[
+    "denoiseprofile",
+    "filmicrgb",
+    "exposure",
+    "channelmixerrgb",
+    "sigmoid",
 ];
 
 /// A Lens correction case on `image`, with the later operations `disable` names off,
@@ -1705,6 +1789,22 @@ const fn lens(
         conf: &[],
         tolerance: LENS,
         reference: Reference::Next,
+    }
+}
+
+/// A Lens correction case on the Lensfun method on `image`, with the later operations
+/// `disable` names off, rendered by darktable's next release with its package's Lensfun
+/// database alone (decision 166), at `tolerance`.
+const fn lensfun(
+    name: &'static str,
+    image: &'static str,
+    xmp: &'static str,
+    disable: &'static [&'static str],
+    tolerance: Tolerance,
+) -> Case {
+    Case {
+        tolerance,
+        ..lens(name, image, xmp, disable)
     }
 }
 
@@ -1768,6 +1868,32 @@ pub const ASHIFT: Tolerance = Tolerance {
 pub const LENS: Tolerance = Tolerance {
     mean: 0.001,
     max: 0.05,
+    over_max: 0,
+};
+
+/// The Lensfun method's tolerance on darktable's 40D chart: its maths is lensfun 0.3.4's in
+/// f32, computed for every pixel, where darktable 5.8.0 asks lensfun at every eighth pixel
+/// and interpolates the positions between (decision 166). On these cases' lenses that grid
+/// misses lensfun's positions by at most 1.2e-3 px; on the grid's nodes, where darktable's
+/// positions are lensfun's, the ΔE2000 is the last bits of the GPU's arithmetic, at most
+/// 0.032 on the M4, and between them the cases reach a mean of 0.0008 and a max of 0.0566.
+/// The max allows about 1.8 times that, for GPUs that fuse differently, and the mean 2.5
+/// times (docs/ports/lens-lensfun.md, Golden results).
+pub const LENSFUN: Tolerance = Tolerance {
+    mean: 0.002,
+    max: 0.1,
+    over_max: 0,
+};
+
+/// The Lensfun method's tolerance on test 0096's RX100 III: as [`LENSFUN`], but its grid
+/// misses lensfun's positions by up to 2.9e-3 px, at the 1-inch sensor's strong barrel
+/// distortion and the frame's sharp edges between highlights and shadows, where a shift
+/// that small moves a dark pixel's ΔE2000 most. On the grid's nodes the case reaches 0.036;
+/// between them a mean of 0.0027 and a max of 0.29, which the max allows about 1.4 times
+/// and the mean about twice (docs/ports/lens-lensfun.md, Golden results).
+pub const LENSFUN_RX100: Tolerance = Tolerance {
+    mean: 0.005,
+    max: 0.4,
     over_max: 0,
 };
 

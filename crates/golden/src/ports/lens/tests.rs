@@ -129,7 +129,7 @@ fn versions_6_and_7_migrate_as_darktable_migrates_them() {
 fn every_case_runs_as_a_plan_on_the_next_release() {
     let is_lens = |case: &Case| case.operation == "lens";
     let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-    assert_eq!(lens.len(), 11);
+    assert_eq!(lens.len(), 17);
     for case in cases::CASES {
         assert_eq!(
             case.reference == Reference::Next,
@@ -165,8 +165,51 @@ fn every_case_runs_as_a_plan_on_the_next_release() {
     assert!(perturbed_in_range(finetune, 0, 1e-3).unwrap());
 }
 
-/// Each lens case's synthetic sweep carries its raw's corrections, as `apertrust-raw`
-/// reads them: needs `APERTRUST_TEST_IMAGES` and the raw corpus.
+/// The Lensfun cases, and only they, render with darktable's package database pinned:
+/// their entries' method is Lensfun, set or not, and every embedded case's is not.
+#[test]
+fn the_lensfun_cases_are_told_from_the_embedded_ones() {
+    for case in cases::CASES {
+        let lensfun = case.name.starts_with("lensfun-");
+        assert_eq!(
+            crate::ports::reads_lensfun(case).unwrap(),
+            lensfun,
+            "{}",
+            case.name
+        );
+    }
+    let set = |name: &str| decode(case(name).xmp).unwrap().has_been_set;
+    for name in ["lensfun-rx100", "lensfun-40d", "lensfun-40d-defaults"] {
+        assert!(!set(name), "{name}");
+        assert_eq!(
+            lens_values(case(name).xmp).unwrap().iter().count(),
+            1,
+            "{name}"
+        );
+    }
+    for name in ["lensfun-poly3", "lensfun-tca-override", "lensfun-scale"] {
+        assert!(set(name), "{name}");
+    }
+    let values = |name: &str| lens_values(case(name).xmp).unwrap();
+    let poly3 = values("lensfun-poly3");
+    assert_eq!(poly3.text("lens"), "Canon EF 70-300mm f/4.5-5.6 DO IS USM");
+    assert_eq!(poly3.float("focal"), 120.0);
+    assert_eq!(poly3.float("distance"), 5.0);
+    let tca = values("lensfun-tca-override");
+    assert!(tca.flag("tca_override"));
+    assert_eq!([tca.float("tca_r"), tca.float("tca_b")], [1.0005, 0.9995]);
+    let scale = values("lensfun-scale");
+    assert_eq!(scale.choice("modify_flags"), modify_flags_of(DISTORTION));
+    assert_eq!(scale.float("scale"), 0.9);
+    for values in [&poly3, &tca, &scale] {
+        assert_eq!(values.text("camera"), "Canon EOS 40D");
+        assert_eq!(values.choice("method"), LENSFUN);
+    }
+}
+
+/// Each lens case's synthetic sweep carries its raw's corrections, or for a Lensfun case
+/// its lens's identity, as `apertrust-raw` reads them: needs `APERTRUST_TEST_IMAGES` and
+/// the raw corpus.
 #[test]
 #[ignore = "needs APERTRUST_TEST_IMAGES and the raw corpus"]
 fn the_synthetic_corrections_are_the_case_s_raw_s() {
@@ -177,7 +220,15 @@ fn the_synthetic_corrections_are_the_case_s_raw_s() {
         let raw = apertrust_raw::decode_file(&path).unwrap();
         let camera = apertrust_engine::raw::image_context(&raw).camera.unwrap();
         let synthetic = synthetic_context(case, 360, 240).camera.unwrap();
-        assert!(camera.lens_correction.is_some(), "{}", case.name);
+        // The Lensfun cases' raws carry no corrections; their sweep carries the lens's
+        // identity instead.
+        let lensfun = crate::ports::reads_lensfun(case).unwrap();
+        assert_eq!(camera.lens_correction.is_some(), !lensfun, "{}", case.name);
+        if lensfun {
+            assert_eq!(camera.exif_lens, synthetic.exif_lens, "{}", case.name);
+            assert_eq!(camera.focal_length, synthetic.focal_length, "{}", case.name);
+            assert_eq!(camera.crop_factor, synthetic.crop_factor, "{}", case.name);
+        }
         assert_eq!(
             camera.lens_correction, synthetic.lens_correction,
             "{}",

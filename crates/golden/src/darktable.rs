@@ -21,6 +21,12 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail, ensure};
 
+pub mod lensfun;
+use lensfun::{
+    LENSFUN_FOLDERS, SANDBOX_EXEC, lensfun_folder, lensfun_sandbox, same_lensfun_database,
+    unsandboxed_lensfun,
+};
+
 /// The darktable release every reference is rendered with: the reference release, which is
 /// darktable's latest stable release (decision 3), 5.6.2 today. The harness and the tools
 /// read its number here; each operation's manifest records the release its port was written
@@ -116,6 +122,11 @@ pub struct Size {
 pub struct DarktableCli {
     path: PathBuf,
     reference: Reference,
+    /// Whether its renders read its package's Lensfun database alone
+    /// ([`DarktableCli::pinning_lensfun`]).
+    lensfun_pinned: bool,
+    /// Whether they run under [`SANDBOX_EXEC`] to keep [`LENSFUN_FOLDERS`] out.
+    lensfun_sandbox: bool,
 }
 
 impl DarktableCli {
@@ -126,6 +137,8 @@ impl DarktableCli {
         let release = |path| Self {
             path,
             reference: Reference::Release,
+            lensfun_pinned: false,
+            lensfun_sandbox: false,
         };
         if let Some(path) = std::env::var_os("DARKTABLE_CLI") {
             return Ok(release(path.into()));
@@ -159,6 +172,8 @@ impl DarktableCli {
         Ok(Self {
             path: path.into(),
             reference: Reference::Master,
+            lensfun_pinned: false,
+            lensfun_sandbox: false,
         })
     }
 
@@ -175,6 +190,8 @@ impl DarktableCli {
         Ok(Self {
             path: path.into(),
             reference: Reference::Next,
+            lensfun_pinned: false,
+            lensfun_sandbox: false,
         })
     }
 
@@ -219,6 +236,65 @@ impl DarktableCli {
             .with_context(|| self.path.display().to_string())
     }
 
+    /// This darktable-cli, its renders reading its package's Lensfun database alone, once it
+    /// is checked to be the one Apertrust's build reads (`docs/ports/lens-lensfun.md`, Test
+    /// plan): every XML file of [`lensfun_folder`] equal byte for byte to the resources
+    /// folder's file of the same name, the files the build holds the hashes of
+    /// (`apertrust_op_lens::lensfun::FILES`), none more and none fewer, and their
+    /// `timestamp.txt` the same.
+    ///
+    /// lensfun 0.3.4's `Load()` reads, before the package's folder darktable names, the
+    /// newest of its compiled-in folder and the system's and the person's update folders,
+    /// and the person's own folder: each render sets `XDG_DATA_HOME` to an empty folder of
+    /// its own, which moves the person's two, and runs under `sandbox-exec` with
+    /// [`lensfun_sandbox`], which denies reading [`LENSFUN_FOLDERS`], where `sandbox-exec`
+    /// is there, as on macOS. Where it is not, a folder of [`LENSFUN_FOLDERS`] that exists
+    /// refuses the render, naming it, since nothing then keeps darktable from reading it.
+    ///
+    /// # Errors
+    ///
+    /// No package database, one that differs from the build's, or a folder of
+    /// [`LENSFUN_FOLDERS`] that no sandbox keeps out.
+    pub fn pinning_lensfun(&self) -> Result<Self> {
+        let package = lensfun_folder(&self.path)?;
+        let resources = apertrust_base::folders::resources()?;
+        let ours = resources.join(apertrust_operations::lens::lensfun::FOLDER);
+        let names = apertrust_operations::lens::lensfun::FILES
+            .iter()
+            .map(|&(name, _)| name);
+        same_lensfun_database(&package, &ours, names)?;
+        let sandbox = Path::new(SANDBOX_EXEC).is_file();
+        if !sandbox {
+            unsandboxed_lensfun(LENSFUN_FOLDERS.iter().map(Path::new))?;
+        }
+        Ok(Self {
+            lensfun_pinned: true,
+            lensfun_sandbox: sandbox,
+            ..self.clone()
+        })
+    }
+
+    /// The command that runs darktable-cli, with [`DarktableCli::pinning_lensfun`]'s
+    /// environment for a render whose darktable settings are in `config_dir`.
+    fn command(&self, config_dir: &Path) -> Result<Command> {
+        if !self.lensfun_pinned {
+            return Ok(Command::new(&self.path));
+        }
+        let mut command = if self.lensfun_sandbox {
+            let mut command = Command::new(SANDBOX_EXEC);
+            command.args(["-p", &lensfun_sandbox()]).arg(&self.path);
+            command
+        } else {
+            Command::new(&self.path)
+        };
+        let mut data = config_dir.as_os_str().to_owned();
+        data.push("-data");
+        let data = PathBuf::from(data);
+        std::fs::create_dir_all(&data).with_context(|| format!("creating {}", data.display()))?;
+        command.env("XDG_DATA_HOME", data);
+        Ok(command)
+    }
+
     /// Renders `image` with the history in `xmp` to a file in the output profile
     /// `icc_type` (darktable's name, such as `LIN_REC2020` or `SRGB`), its format from
     /// `output`'s extension: at full resolution, or at `size`.
@@ -254,7 +330,8 @@ impl DarktableCli {
             upscale: false,
         });
         let flag = |on: bool| if on { "true" } else { "false" };
-        let result = Command::new(&self.path)
+        let result = self
+            .command(config_dir)?
             .arg(image)
             .arg(xmp)
             .arg(output)

@@ -27,8 +27,8 @@ use apertrust_operations::lens::{
     VIGNETTING, modify_flags_of,
 };
 use apertrust_plugin::{
-    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value, text,
+    Camera, DngCorrection, ExifLens, FujifilmCorrection, ImageContext, LensCorrection,
+    OlympusCorrection, PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value, text,
 };
 
 use super::words;
@@ -368,6 +368,15 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     Ok(values)
 }
 
+/// Whether the case's lens entry renders the Lensfun method, so its references need
+/// darktable to read the database Apertrust's build reads
+/// ([`crate::darktable::DarktableCli::pinning_lensfun`]): its method is Lensfun, set or
+/// not, since an entry not set keeps its method (`_get_method`). An entry not set whose
+/// embedded metadata falls back to Lensfun on a raw without corrections is not told.
+pub(super) fn lens_reads_lensfun(xmp: &str) -> Result<bool> {
+    Ok(decode(xmp)?.method == LENSFUN as i32)
+}
+
 /// Fine-tune `index` of the case's values, or its default where the values are the
 /// photo's defaults, which are the schema's for every fine-tune.
 fn fine_tune(values: &ParamValues, index: usize) -> Result<(&'static str, f32)> {
@@ -404,9 +413,11 @@ pub(super) fn lens_in_range(xmp: &str, index: usize, delta: f32) -> Result<bool>
 
 /// The image context of the gradient check's synthetic sweep, `width` × `height`, for a
 /// lens case on `image`: a colour raw of that size with the corrections of the case's raw,
-/// so the sweep needs no image (`docs/ports/lens.md`, Gradients).
+/// or for a Lensfun case its lens's identity, so the sweep needs no image
+/// (`docs/ports/lens.md`, Gradients; `docs/ports/lens-lensfun.md`, Gradients).
 pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> ImageContext {
     let (make, model, mosaic, corrections) = synthetic_raw(image);
+    let (focal_length, crop_factor, exif_lens) = synthetic_identity(image);
     let camera = Camera {
         make: make.to_owned(),
         model: model.to_owned(),
@@ -433,12 +444,12 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
         iso: 0.0,
         linear_response_limit: 1.0,
         user_crop: None,
-        lens_correction: Some(corrections),
+        lens_correction: corrections,
         highlight_preservation: 0.0,
         orientation: 0,
-        focal_length: 0.0,
-        crop_factor: 0.0,
-        exif_lens: Default::default(),
+        focal_length,
+        crop_factor,
+        exif_lens,
         shading_compensation: false,
         white_balance_presets: [].into(),
     };
@@ -451,10 +462,12 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
 /// The maker, the model, the mosaic's side (6 for X-Trans, 2 for Bayer) and the
 /// corrections of a lens case's raw `image`: the Sony cases' two ARWs, the DNG case's
 /// Leica Q2, the Olympus case's OM-1 Mark II, the Panasonic cases' GH6 and S5M2 and
-/// `xtransIV.raf`, the Fujifilm cases'. A lens case on another raw needs its own entry
-/// here.
-fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrection) {
-    match image {
+/// `xtransIV.raf`, the Fujifilm cases', and none for the Lensfun cases' `mire1.cr2` and
+/// `hlrecovery.arw`. A lens case on another raw needs its own entry here.
+fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, Option<LensCorrection>) {
+    let (make, model, mosaic, corrections) = match image {
+        MIRE1 => return ("Canon", "EOS 40D", 2, None),
+        HLRECOVERY => return ("Sony", "DSC-RX100M3", 2, None),
         ILCE_7RM5 => ("Sony", "ILCE-7RM5", 2, LensCorrection::Sony(ilce_7rm5())),
         ILCE_6400 => ("Sony", "ILCE-6400", 2, LensCorrection::Sony(ilce_6400())),
         LEICA_Q2 => ("Leica", "Q2", 2, LensCorrection::Dng(leica_q2())),
@@ -478,8 +491,44 @@ fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrectio
         ),
         XTRANS_IV => ("Fujifilm", "X-T3", 6, LensCorrection::Fujifilm(x_t3())),
         other => panic!("no synthetic corrections for the lens case's raw {other}"),
+    };
+    (make, model, mosaic, Some(corrections))
+}
+
+/// The focal length, the crop factor and the lens's identity of a lens case's raw
+/// `image`, as `apertrust-raw` reads them: the Lensfun cases' `mire1.cr2`, a Canon EOS 40D
+/// with an EF 100mm f/2.8 Macro USM at f/8, focused at 3.32 m, and `hlrecovery.arw`, a
+/// DSC-RX100M3 at 8.8 mm f/5.6, whose fixed lens has no name and no distance; none for
+/// the embedded method's raws, whose cases never read them.
+fn synthetic_identity(image: &str) -> (f32, f32, ExifLens) {
+    let exif = |maker: &str, model: &str, lens: &str, aperture, focus_distance| ExifLens {
+        maker: maker.to_owned(),
+        model: model.to_owned(),
+        lens: lens.to_owned(),
+        aperture,
+        focus_distance,
+    };
+    match image {
+        MIRE1 => (
+            100.0,
+            1.618_800_8,
+            exif(
+                "Canon",
+                "Canon EOS 40D",
+                "EF 100mm f/2.8 Macro USM",
+                8.0,
+                3.32,
+            ),
+        ),
+        HLRECOVERY => (8.8, 2.727_272_7, exif("SONY", "DSC-RX100M3", "", 5.6, 0.0)),
+        _ => (0.0, 0.0, ExifLens::default()),
     }
 }
+
+/// The Lensfun cases' raws, from darktable's integration-test images: tests 0097's and
+/// 0151's 40D and test 0096's RX100 III.
+const MIRE1: &str = "mire1.cr2";
+const HLRECOVERY: &str = "hlrecovery.arw";
 
 /// The Fujifilm cases' raw, from darktable's integration-test images.
 const XTRANS_IV: &str = "xtransIV.raf";

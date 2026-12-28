@@ -39,7 +39,7 @@ Apertrust migrates darktable's colour science in Phases 0 to 3 (decision 2). Unt
 
 ### Where its code lives
 
-- **`apertrust-golden`** (`crates/golden`): the harness, with `cases.rs`, `darktable.rs` (`REFERENCE_VERSION`), `delta_e.rs`, `finite_differences.rs`, `render.rs`, the per-port cases in `ports/`, the raw stage's checks, and `white_balance_measure`.
+- **`apertrust-golden`** (`crates/golden`): the harness, with `cases.rs`, `darktable.rs` (`REFERENCE_VERSION`) with `darktable/lensfun.rs`, which pins darktable-cli to its package's Lensfun database, `delta_e.rs`, `finite_differences.rs`, `render.rs`, the per-port cases in `ports/`, the raw stage's checks, and `white_balance_measure`.
 - **Tests beside what they test,** with a shared fixture in the crate's `testing` module. `crates/operations/tests/` holds the slot-order and naga tests.
 - **`crates/app/tests/fixtures/releases/<version>/`** and `src/tests/release_files.rs` hold the release files' check.
 - **Scripts:** `tools/fetch-cube-plus-plus.py`, `tools/fetch-darktable-edits.sh` and `tools/android-cli.sh`.
@@ -83,7 +83,7 @@ cargo test --workspace
 
 **Where the checks stand:**
 
-- Every golden case (`apertrust-golden run`) passes on the M4 and on the Radeon 780M, the 780M's against darktable's official AppImage (decision 103), and so does every gradient check. `rgblevels-average`'s black point, stepped one-sided at its bound of 0, is so far checked on an RTX 5060 only.
+- Every golden case (`apertrust-golden run`) but the `lensfun-*` ones passes on the M4 and on the Radeon 780M, the 780M's against darktable's official AppImage (decision 103), and so does every gradient check. The `lensfun-*` cases are measured on the M4 only: on Linux the harness refuses the AppImage's wrapper script, which hides its package's database (#2263). `rgblevels-average`'s black point, stepped one-sided at its bound of 0, is so far checked on an RTX 5060 only.
 - `gradient --synthetic` skips as sweep-blind (`ports::sweep_blind`):
   - the primaries' hues and purities;
   - `channelmixerrgb-from-wb-unprepared`'s x, a kink at the clip;
@@ -175,7 +175,8 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - `--white-balance` sets White Balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
   - Every other check, the exit test included, stays on the reference release, darktable's side given the moved operations' parameters as the reference release's equivalents (decision 62).
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
-- **A third darktable-cli for Lens correction** (decision 166): its cases, the `lens-*` ones, render with darktable's official 5.8.0 package, ahead of the reference release.
+- **A third darktable-cli for Lens correction** (decision 166): its cases, the `lens-*` ones and the Lensfun method's `lensfun-*` ones, render with darktable's official 5.8.0 package, ahead of the reference release.
+  - A `lensfun-*` case renders only once darktable's package database equals `data/lensfun/` file for file, and darktable-cli reads no other lensfun database: `XDG_DATA_HOME` is an empty folder of its own, and on macOS the render runs under `sandbox-exec`, denying Homebrew's and the system's lensfun folders (`docs/ports/lens-lensfun.md`, Test plan).
   - It is installed apart (its own unpacked AppImage and wrapper, its own app folder, its own install folder) and named by `DARKTABLE_NEXT_CLI` alone, never looked for on `PATH` or at an install location.
   - Its version is `NEXT_VERSION` (`5.8.0`) beside `REFERENCE_VERSION`. Each lens case declares `Reference::Next`; the harness refuses any other darktable-cli for it, and refuses 5.8.0's for the release's and master's cases, and hashes the version into the case's cache key.
   - Where 5.8.0 holds the package's default location, as on the M4 (`/Applications/darktable.app`), `DARKTABLE_CLI` names 5.6.2's, installed elsewhere.

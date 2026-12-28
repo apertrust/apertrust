@@ -76,7 +76,8 @@ use flip::flip_values;
 use grain::{grain_gradient, grain_inputs, grain_prepare, grain_settings};
 use hazeremoval::hazeremoval_settings;
 use lens::{
-    LENS_GRADIENT, lens_in_range, lens_perturbed, lens_step, lens_synthetic_context, lens_values,
+    LENS_GRADIENT, lens_in_range, lens_perturbed, lens_reads_lensfun, lens_step,
+    lens_synthetic_context, lens_values,
 };
 use primaries::{PRIMARIES_GRADIENT, primaries_inputs, primaries_settings};
 use rgbcurve::{rgbcurve_gradient, rgbcurve_inputs, rgbcurve_instances, rgbcurve_prepare};
@@ -180,6 +181,15 @@ pub fn expected(case: &Case, input: &Image, rendered: Image) -> Result<Image> {
         crop_expected(case, input, &rendered)
     } else {
         Ok(rendered)
+    }
+}
+
+/// Whether a case's references need darktable to read the Lensfun database Apertrust's
+/// build reads: a lens case whose entry renders the Lensfun method.
+pub fn reads_lensfun(case: &Case) -> Result<bool> {
+    match case.operation {
+        "lens" => lens_reads_lensfun(case.xmp),
+        _ => Ok(false),
     }
 }
 

@@ -257,13 +257,17 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
 }
 
 /// The darktable-cli that renders `case`: `darktable`, the reference release's, or the
-/// build its reference names, its version checked.
+/// build its reference names, its version checked, reading its package's Lensfun database
+/// alone where the case renders the Lensfun method ([`DarktableCli::pinning_lensfun`]).
 fn case_darktable(darktable: &DarktableCli, case: &Case) -> Result<DarktableCli> {
     let darktable = match case.reference {
         Reference::Release => darktable.clone(),
         Reference::Master | Reference::Next => DarktableCli::locate_for(case.reference)?,
     };
     darktable.ensure_version()?;
+    if crate::ports::reads_lensfun(case)? {
+        return darktable.pinning_lensfun();
+    }
     Ok(darktable)
 }
 
