@@ -151,7 +151,7 @@ pub fn for_the_release(
 /// from the image context: rawler's decode of the case's raw, and what the case's
 /// temperature entry applies ([`applied_white_balance`]).
 fn channelmixerrgb_camera(case: &Case) -> Result<channelmixerrgb::CameraWhite> {
-    let path = crate::render::images_dir()?.join(case.image);
+    let path = crate::render::image_file(&crate::render::images_dir()?, case.image)?;
     let raw = apertrust_raw::decode_file(&path)
         .with_context(|| format!("decoding {}", path.display()))?;
     let mut image = apertrust_engine::raw::image_context(&raw);

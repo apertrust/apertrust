@@ -130,6 +130,41 @@ pub fn images_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// A case's image: `name` as `Case::image` gives it, a file of the darktable integration
+/// images in `images`, or, with a folder in it (`<Make>/<Model>/<file>`), a raw of the
+/// raw.pixls.us corpus ([`corpus_dir`]). A file that is not there is an error that says
+/// where it was looked for and how to get it, never a skip.
+pub fn image_file(images: &Path, name: &str) -> Result<PathBuf> {
+    find_image(images, name, corpus_dir)
+}
+
+/// [`image_file`], with the corpus folder as `corpus` finds it, which is asked only for a
+/// corpus raw.
+fn find_image(
+    images: &Path,
+    name: &str,
+    corpus: impl FnOnce() -> Result<PathBuf>,
+) -> Result<PathBuf> {
+    let from_corpus = name.contains('/');
+    let path = if from_corpus {
+        corpus()?.join(name)
+    } else {
+        images.join(name)
+    };
+    ensure!(
+        path.is_file(),
+        "the case's image {name} is not at {}: {}",
+        path.display(),
+        if from_corpus {
+            "fetch the raw.pixls.us corpus with tools/fetch-raw-corpus.sh \
+             (or point APERTRUST_RAW_CORPUS at it)"
+        } else {
+            "it is one of darktable's integration-test images (APERTRUST_TEST_IMAGES)"
+        }
+    );
+    Ok(path)
+}
+
 /// The key of a case's renders of `raw` from its two sidecars: the version of the
 /// darktable its reference names, the render options, the sidecars, the raw and the
 /// case's settings, so a case on master or the next release never shares the release's
@@ -160,7 +195,7 @@ fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
 /// module's geometry reads only a region of it, that region rendered alone in its place
 /// ([`module_input`]), cached as a render of its own.
 pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Result<References> {
-    let image = images.join(case.image);
+    let image = image_file(images, case.image)?;
     let raw = std::fs::read(&image).with_context(|| format!("reading {}", image.display()))?;
 
     let mut xmp_on = case.xmp.to_owned();
@@ -306,6 +341,43 @@ pub(crate) fn publish(source: &Path, target: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod work_tests {
     use super::*;
+
+    /// A case's image is a darktable test image by its file name and a corpus raw by its
+    /// path, each looked for in its own folder, and a missing one is an error naming the
+    /// file and how to get it.
+    #[test]
+    fn a_case_s_image_is_found_in_its_own_folder_or_reported_missing() {
+        let root =
+            std::env::temp_dir().join(format!("apertrust-golden-image-{}", std::process::id()));
+        let (images, corpus) = (root.join("images"), root.join("corpus"));
+        std::fs::create_dir_all(corpus.join("Sony/ILCE-7M4")).unwrap();
+        std::fs::create_dir_all(&images).unwrap();
+        std::fs::write(images.join("mire1.cr2"), b"").unwrap();
+        std::fs::write(corpus.join("Sony/ILCE-7M4/a.ARW"), b"").unwrap();
+        let find = |name| find_image(&images, name, || Ok(corpus.clone()));
+
+        assert_eq!(find("mire1.cr2").unwrap(), images.join("mire1.cr2"));
+        assert_eq!(
+            find("Sony/ILCE-7M4/a.ARW").unwrap(),
+            corpus.join("Sony/ILCE-7M4/a.ARW")
+        );
+
+        let error = format!("{:#}", find("mire2.cr2").unwrap_err());
+        assert!(
+            error.contains("mire2.cr2") && error.contains("APERTRUST_TEST_IMAGES"),
+            "{error}"
+        );
+        let error = format!("{:#}", find("Sony/ILCE-7M4/b.ARW").unwrap_err());
+        assert!(
+            error.contains("b.ARW") && error.contains("fetch-raw-corpus.sh"),
+            "{error}"
+        );
+        // No corpus at all is the corpus's own error, and a darktable image never asks.
+        let no_corpus = |name| find_image(&images, name, || Err(anyhow::anyhow!("no corpus")));
+        assert!(no_corpus("Sony/ILCE-7M4/a.ARW").is_err());
+        assert!(no_corpus("mire1.cr2").is_ok());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// A case's renders on master or the next release never share the release's or each
     /// other's: its reference's version is in its key, and the release's keys are what they

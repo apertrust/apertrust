@@ -289,7 +289,7 @@ pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext
     if matches!(case.operation, "hazeremoval" | "ashift" | "crop") {
         return Ok(full);
     }
-    let path = crate::render::images_dir()?.join(case.image);
+    let path = crate::render::image_file(&crate::render::images_dir()?, case.image)?;
     let raw = apertrust_raw::decode_file(&path)
         .with_context(|| format!("decoding {}", path.display()))?;
     Ok(ImageContext {
