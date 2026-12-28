@@ -521,6 +521,20 @@ mod tests {
     }
 
     #[test]
+    fn the_vignette_case_holds_its_manual_vignette() {
+        let values = plan_values(case("lens-vignette")).unwrap().unwrap();
+        assert_eq!(values.choice("method"), EMBEDDED_METADATA);
+        assert_eq!(values.choice("modify_flags"), ALL);
+        assert_eq!(SLOTS.map(|name| values.float(name)), [1.0; 4]);
+        assert_eq!(values.float("scale_md"), 1.0);
+        assert_eq!(
+            ["v_strength", "v_radius", "v_steepness"].map(|name| values.float(name)),
+            [0.5, 0.3, 0.7]
+        );
+        assert!(SCHEMA.resolve(&values).is_ok());
+    }
+
+    #[test]
     fn versions_6_and_7_migrate_as_darktable_migrates_them() {
         let v6 = module_params(case("lens-fuji").xmp, "lens").unwrap().bytes;
         // Version 6 modified: set, but version 1 of the embedded algorithm.
@@ -553,7 +567,7 @@ mod tests {
     fn every_case_runs_as_a_plan_on_the_next_release() {
         let is_lens = |case: &Case| case.operation == "lens";
         let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 8);
+        assert_eq!(lens.len(), 9);
         for case in cases::CASES {
             assert_eq!(
                 case.reference == Reference::Next,

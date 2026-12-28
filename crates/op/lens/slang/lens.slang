@@ -15,13 +15,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-// Lens correction's embedded-metadata method, ported from darktable 5.8.0's
-// src/iop/lens.cc, _process_md (lens.cc:3093-3178; docs/ports/lens.md, Per pixel), in
-// darktable's two loops (decision 167):
+// Lens correction's embedded-metadata method and the manual vignette correction, ported
+// from darktable 5.8.0's src/iop/lens.cc, process and _process_md (lens.cc:3093-3178,
+// 3358-3400; docs/ports/lens.md, Per pixel), in darktable's two loops (decision 167):
 //
-// - `vignette`, per pixel of the input buffer: each pixel divided by the vignetting's
-//   brightness at its radius, all four channels, into the image between the passes, an
-//   image of the input buffer's size and place;
+// - `vignette`, per pixel of the input buffer: the manual vignette's gain on red, green
+//   and blue where its strength is above 0, then each pixel divided by the vignetting's
+//   brightness at its radius where its flag is on, all four channels, into the image
+//   between the passes, an image of the input buffer's size and place; or, where the
+//   corrections copy, as the only manual vignette method does, into the output, the gain
+//   then darktable's copy;
 // - `main`, per pixel of the output region: each channel sampled from that image, or
 //   from the input where no `vignette` pass runs, at its own warped position with the
 //   warp interpolator, darktable's dt_interpolation_compute_sample; alpha at green's
@@ -37,9 +40,6 @@
 // buffer, which in a tile is a region inside them. Everything is computed from absolute
 // positions, so a tile and a workgroup starting anywhere compute the same pixel
 // (decision 13). No value is clamped: a bicubic overshoot is kept, as darktable keeps it.
-//
-// The manual vignette correction, which darktable applies before, is not ported yet:
-// prepare refuses its strength above 0 (docs/ports/lens.md, Slices, 10).
 
 import pass;
 import interpolation;
@@ -59,6 +59,11 @@ static const uint VIGNETTING = 2;
 
 // The floor of the vignetting's brightness the pixel is divided by.
 static const float VIG_FLOOR = 1e-4;
+
+// The manual vignette's spline, darktable's vigspline of VIGSPLINES entries, in the table
+// after the splines' six rows, where the manual vignette is on.
+static const uint VIGNETTE_SPLINE = 6 * KNOTS;
+static const uint VIGNETTE_ENTRIES = 512;
 
 // The uniforms after the pass header, apertrust_op_lens::Uniforms: 1,360 bytes.
 struct LensParams
@@ -83,9 +88,10 @@ struct LensParams
     // The warp interpolator, apertrust_color::interpolation::Interpolator's index:
     // bicubic, which prepare holds it to, and the kernel samples with (WARP).
     uint interpolator;
+    // The manual vignette's factor, darktable's 2 · v_strength, or 0 where it is off.
+    float strength;
     uint reserved0;
     uint reserved1;
-    uint reserved2;
     // Each slot's derivative of the table's rows but the vignetting's knots, in the
     // slots' order: the distortion's knots, red's, green's and blue's values and the
     // vignetting's values, 16 floats a row, four to an element.
@@ -239,8 +245,35 @@ float brightness(no_diff int x, no_diff int y, float4 slots, no_diff LensParams 
     return max(VIG_FLOOR, spline(KNOTS_VIG, VIG, p.nc, radius, slots));
 }
 
-// The `vignette` pass, per pixel of the input buffer: the pixel divided by its
-// brightness, all four channels, alpha included, as darktable's CPU path divides them.
+// The manual vignette's spline at radius `radius`, over 1 at the corner, as darktable's
+// _calc_vignette_spline reads it (lens.cc:2261-2272): its last entry from 1, else the
+// entries either side of radius · 511, by fmaf.
+float vignette_spline(float radius)
+{
+    if (radius >= 1.0)
+        return table[VIGNETTE_SPLINE + VIGNETTE_ENTRIES - 1];
+    float r = radius * float(VIGNETTE_ENTRIES - 1);
+    float frac = r - trunc(r);
+    uint i = uint(r);
+    float p0 = table[VIGNETTE_SPLINE + i];
+    return fma(table[VIGNETTE_SPLINE + i + 1] - p0, frac, p0);
+}
+
+// The manual vignette's gain at (x, y) of the input stage, darktable's
+// _preprocess_vignette (lens.cc:2275-2310): max(0, strength · S(ρ)) at the radius of the
+// pixel's absolute position, roi->x + col − w2, through hypotf_refined.
+float manual_gain(int x, int y, LensParams p)
+{
+    float dx = float(x) - p.w2;
+    float dy = float(y) - p.h2;
+    float radius = hypot_refined(dx, dy) * p.r;
+    return max(0.0, p.strength * vignette_spline(radius));
+}
+
+// The `vignette` pass, per pixel of the input buffer: where the manual vignette is on,
+// red, green and blue times 1 + its gain, alpha kept; then, with the vignetting's flag,
+// the pixel divided by its brightness, all four channels, alpha included, as darktable's
+// CPU path divides them.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void vignette(uint3 id: SV_DispatchThreadID)
@@ -250,7 +283,12 @@ void vignette(uint3 id: SV_DispatchThreadID)
     LensParams p = params.lens;
     uint i = id.y * p.input_size.x + id.x;
     int2 at = int2(p.input_origin + id.xy);
-    output[i] = input[i] / brightness(at.x, at.y, float4(0.0), p);
+    float4 v = input[i];
+    if (p.strength > 0.0)
+        v = float4((1.0 + manual_gain(at.x, at.y, p)) * v.rgb, v.a);
+    if ((p.flags & VIGNETTING) != 0)
+        v = v / brightness(at.x, at.y, float4(0.0), p);
+    output[i] = v;
 }
 
 // Tap (x, y) of the bounds, read from the image `main` samples. In the derivative entry
@@ -348,7 +386,10 @@ void main(uint3 id: SV_DispatchThreadID)
 // Each slot moves the table's entries by the tangents the setup computed through
 // darktable's f32 setup, and the output through the splines, the positions, the
 // interpolator's weights and, recomputed at each tap, the vignetting's brightness the
-// `vignette` pass divided by: exact through both passes, with no tangent image held.
+// `vignette` pass divided by: exact through both passes, with no tangent image held. The
+// manual vignette's gain, which no slot moves, is in the image `main` samples. Where
+// the corrections copy, the `vignette` pass alone writes the output, with no knots
+// (nc 0): no slot moves it, so both give 0.
 [[vk::binding(8, 0)]] StructuredBuffer<float4> derivative_in;
 [[vk::binding(9, 0)]] RWStructuredBuffer<float4> derivative_out;
 
@@ -369,6 +410,11 @@ void lens_backward(uint3 id: SV_DispatchThreadID)
         return;
     uint i = id.y * params.pass.width + id.x;
     LensParams p = params.lens;
+    if (p.nc == 0)
+    {
+        derivative_out[i] = float4(0.0);
+        return;
+    }
     float3 d_out = derivative_in[i].rgb;
     derivative_out[i] = float4(
         dot(along(float4(1.0, 0.0, 0.0, 0.0), id.xy, p).rgb, d_out),
@@ -387,5 +433,10 @@ void lens_forward_diff(uint3 id: SV_DispatchThreadID)
     if (id.x >= params.pass.width || id.y >= params.pass.height)
         return;
     uint i = id.y * params.pass.width + id.x;
+    if (params.lens.nc == 0)
+    {
+        derivative_out[i] = float4(0.0);
+        return;
+    }
     derivative_out[i] = along(derivative_in[i], id.xy, params.lens);
 }

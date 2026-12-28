@@ -18,9 +18,10 @@
 //! Lens correction's setup, darktable's `commit_params` and `_commit_params_md` for the
 //! embedded-metadata method, version 2 (`_init_coeffs_md_v2`, `lens.cc:2498-2822`): the
 //! splines from the raw's corrections and the fine-tunes, the automatic scale, and their
-//! tangents by the four fine-tunes; and the kernel's uniforms and table
+//! tangents by the four fine-tunes; the manual vignette correction and its spline
+//! (`_init_vignette_spline`), for every method; and the kernel's uniforms and table
 //! (`docs/ports/lens.md`, Setup on the CPU and Gradients). A DNG's, Sony's, Fujifilm's
-//! and Olympus's corrections are ported so far.
+//! and Olympus's corrections are ported so far, and the only manual vignette method.
 
 use apertrust_plugin::{
     DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, NotPorted, OlympusCorrection,
@@ -35,6 +36,9 @@ use apertrust_color::dual::{Dual, SLOTS};
 
 /// darktable's `MAXKNOTS`: every spline's capacity.
 pub const KNOTS: usize = 16;
+
+/// darktable's `VIGSPLINES`: the manual vignette spline's entries.
+pub const VIGNETTE_ENTRIES: usize = 512;
 
 /// darktable's spline tables of `dt_iop_lens_data_t`: the distortion's knots, in the
 /// output's radius, with each channel's input radius over the output radius, and the
@@ -139,6 +143,9 @@ pub struct Committed {
     /// The output's scale over the automatic one, `d->scale_md`: the parameter, or 1
     /// outside 0.1 to 2.
     pub scale_md: f32,
+    /// The manual vignette correction, which every method applies first: `None` at
+    /// strength 0, where darktable runs none (`process`' `pre_vignette`).
+    pub vignette: Option<ManualVignette>,
 }
 
 impl Committed {
@@ -164,12 +171,38 @@ impl Committed {
                 .all(|&value| value == 1.0)
     }
 
-    /// Whether the render copies its input, darktable's `!d->nc || modify_flags == NONE`,
-    /// or changes nothing as it runs.
+    /// Whether the corrections copy their input, darktable's `!d->nc || modify_flags ==
+    /// NONE`, as the only manual vignette method does: the manual vignette's gain is then
+    /// all the render does.
+    pub fn copies(&self) -> bool {
+        self.splines.nc == 0 || self.flags == 0
+    }
+
+    /// Whether the corrections change no pixel: they copy, or change nothing as they run.
+    pub fn corrects_nothing(&self) -> bool {
+        self.copies() || (self.keeps_positions() && self.keeps_brightness())
+    }
+
+    /// Whether the render changes no pixel: the corrections change none and the manual
+    /// vignette is off.
     pub fn is_identity(&self) -> bool {
-        self.splines.nc == 0
-            || self.flags == 0
-            || (self.keeps_positions() && self.keeps_brightness())
+        self.vignette.is_none() && self.corrects_nothing()
+    }
+
+    /// The kernel's table: the splines' rows ([`Splines::bytes`]), then, with the manual
+    /// vignette on, its spline's 512 entries ([`ManualVignette::spline`]), little-endian
+    /// f32.
+    pub fn table(&self) -> Vec<u8> {
+        let mut table = self.splines.bytes();
+        if let Some(vignette) = &self.vignette {
+            table.extend(
+                vignette
+                    .spline()
+                    .iter()
+                    .flat_map(|value| value.to_le_bytes()),
+            );
+        }
+        table
     }
 
     /// darktable's `_check_corrections_md` (`lens.cc:2847-2880`): the bits of the
@@ -201,6 +234,66 @@ impl Committed {
     }
 }
 
+/// The manual vignette correction, darktable's `v_strength`, `v_radius` and
+/// `v_steepness`: a radial gain `1 + max(0, 2 · strength · S(ρ))` on red, green and blue,
+/// with `S` a spline of the input's radius from the centre, 0 at the centre and the
+/// steepness at the corner (`process`, `_preprocess_vignette`, `lens.cc:2275-2310`;
+/// `docs/ports/lens.md`, The manual vignette's spline).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ManualVignette {
+    pub strength: f32,
+    pub radius: f32,
+    pub steepness: f32,
+}
+
+impl ManualVignette {
+    /// darktable's `_init_vignette_spline` (`lens.cc:2243-2259`), in f64, each entry
+    /// stored as f32: `v + mul · tanh(b · (1 − i / 511))` with `v` the steepness, `b = 1 +
+    /// 10 · radius` and `mul = −v / tanh(b)`.
+    pub fn spline(&self) -> [f32; VIGNETTE_ENTRIES] {
+        let v = f64::from(self.steepness);
+        let b = 1.0 + f64::from(self.radius) * 10.0;
+        let mul = -v / b.tanh();
+        std::array::from_fn(|i| {
+            let radius = i as f64 / (VIGNETTE_ENTRIES - 1) as f64;
+            (v + mul * (b * (1.0 - radius)).tanh()) as f32
+        })
+    }
+
+    /// The spline's factor, darktable's `strength = 2.0f * d->v_strength`.
+    pub fn factor(&self) -> f32 {
+        2.0 * self.strength
+    }
+
+    /// The gain's `max(0, factor · S(ρ))` at the input radius `radius`, over 1 at the
+    /// corner, with `S` read from `spline` as `_calc_vignette_spline` reads it
+    /// (`lens.cc:2261-2272`): its last entry from 1, else the entries either side of
+    /// `ρ · 511` by `fmaf`.
+    pub fn gain(&self, spline: &[f32; VIGNETTE_ENTRIES], radius: f32) -> f32 {
+        let value = if radius >= 1.0 {
+            spline[VIGNETTE_ENTRIES - 1]
+        } else {
+            let r = radius * (VIGNETTE_ENTRIES - 1) as f32;
+            let frac = r - r.trunc();
+            let i = r as usize;
+            let p0 = spline[i];
+            (spline[i + 1] - p0).mul_add(frac, p0)
+        };
+        (self.factor() * value).max(0.0)
+    }
+}
+
+/// The manual vignette correction `params` set: on where its strength is above 0, as
+/// darktable's `process` runs it.
+fn manual_vignette(params: &ParamValues) -> Option<ManualVignette> {
+    let strength = params.float("v_strength");
+    (strength > 0.0).then(|| ManualVignette {
+        strength,
+        radius: params.float("v_radius"),
+        steepness: params.float("v_steepness"),
+    })
+}
+
 fn not_ported(what: &'static str) -> NotPorted {
     NotPorted {
         operation: crate::MANIFEST.id,
@@ -217,21 +310,28 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
         .is_some_and(|camera| camera.cfa.is_none())
 }
 
-/// darktable's `commit_params` and `_commit_params_md` with version 2 for `params` on
-/// `image`. `NotPorted` for the Lensfun method, only manual vignette, the manual vignette
-/// correction, embedded metadata on a photo without corrections (which darktable gives
-/// Lensfun's method while the module has not been set, and copies after). Version 1 of the
-/// embedded algorithm is not in the schema (`docs/ports/lens.md`, Deliberate differences,
-/// 1). `has_been_set` is always set: an edit holds its values.
+/// darktable's `commit_params` with `_commit_params_md`'s version 2 for `params` on
+/// `image`, and the manual vignette correction every method applies. The only manual
+/// vignette method corrects nothing but by that gain: no knots, no flags. `NotPorted` for
+/// the Lensfun method and embedded metadata on a photo without corrections (which
+/// darktable gives Lensfun's method while the module has not been set, and copies after).
+/// Version 1 of the embedded algorithm is not in the schema (`docs/ports/lens.md`,
+/// Deliberate differences, 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
+    let vignette = manual_vignette(params);
     match params.choice("method") {
         EMBEDDED_METADATA => {}
         LENSFUN => return Err(not_ported("the Lensfun method")),
-        ONLY_VIGNETTE => return Err(not_ported("the only manual vignette method")),
+        ONLY_VIGNETTE => {
+            return Ok(Committed {
+                flags: 0,
+                splines: Splines::zero(),
+                tangents: [Splines::zero(); SLOTS],
+                scale_md: 1.0,
+                vignette,
+            });
+        }
         _ => return Err(not_ported("a correction method darktable does not have")),
-    }
-    if params.float("v_strength") > 0.0 {
-        return Err(not_ported("the manual vignette correction"));
     }
     let corrections = image
         .camera
@@ -270,6 +370,7 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         } else {
             1.0
         },
+        vignette,
     })
 }
 
@@ -540,6 +641,10 @@ pub struct Uniforms {
     pub bounds: [u32; 4],
     /// `apertrust_color::interpolation::Interpolator` as its index.
     pub interpolator: u32,
+    /// The manual vignette's [`ManualVignette::factor`], `2 · v_strength`, or 0 where it
+    /// is off: the `vignette` pass applies its gain where this is above 0, reading its
+    /// spline from the table ([`Committed::table`]).
+    pub strength: f32,
     /// Each slot's derivative of the table's rows but the vignetting's knots
     /// ([`Committed::tangents`]).
     pub tangents: [Splines; SLOTS],
@@ -556,8 +661,8 @@ impl Uniforms {
     }
 
     /// The bytes, little-endian: `w2`, `h2`, `r` and `1 / scale_md`; both origins; the
-    /// input's size, `nc` and the flags; the bounds; the interpolator and three words of
-    /// padding; then for each slot the derivatives of the distortion's knots, red's,
+    /// input's size, `nc` and the flags; the bounds; the interpolator, the manual
+    /// vignette's strength and two words of padding; then for each slot the derivatives of the distortion's knots, red's,
     /// green's and blue's values and the vignetting's values, rows of 16 floats.
     pub fn bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(1360);
@@ -574,11 +679,12 @@ impl Uniforms {
             self.nc,
             self.flags,
         ];
-        for word in words
-            .into_iter()
-            .chain(self.bounds)
-            .chain([self.interpolator, 0, 0, 0])
-        {
+        for word in words.into_iter().chain(self.bounds).chain([
+            self.interpolator,
+            self.strength.to_bits(),
+            0,
+            0,
+        ]) {
             bytes.extend_from_slice(&word.to_le_bytes());
         }
         for tangent in &self.tangents {
