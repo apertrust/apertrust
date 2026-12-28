@@ -6452,8 +6452,8 @@ DEALINGS IN THE SOFTWARE.
 
 ````
 
-- zbus 5.19.0
-- zbus_macros 5.19.0
+- zbus 5.19.1
+- zbus_macros 5.19.1
 - zbus_names 4.3.5
 - zbus_xml 5.2.1
 - zvariant 5.15.1
