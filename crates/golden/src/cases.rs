@@ -1665,6 +1665,26 @@ pub const CASES: &[Case] = &[
         include_str!("../cases/lens-olympus.xmp"),
         &["filmicrgb", "exposure"],
     ),
+    // Lens correction on Panasonic's DistortionInfo, new in darktable 5.8.0, which
+    // darktable's test images do not carry, so on corpus raws too, with the Sony cases'
+    // history. Both lens entries are test 0145's, not set, so darktable's defaults: every
+    // correction, every fine-tune 1, the image scale 1; Panasonic records no vignetting or
+    // chromatic aberration. Both raws' orientation is normal.
+    lens(
+        // The DC-GH6's RW2: barrel distortion, 1.5% at the corner.
+        "lens-panasonic",
+        "Panasonic/DC-GH6/1-1.RW2",
+        include_str!("../cases/lens-panasonic.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    lens(
+        // The DC-S5M2's mechanical shutter RW2, a full-frame body: pincushion distortion,
+        // 0.5% at the corner.
+        "lens-panasonic-s5m2",
+        "Panasonic/DC-S5M2/P1126458_mechanical.RW2",
+        include_str!("../cases/lens-panasonic-s5m2.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
 ];
 
 /// A Lens correction case on `image`, with the later operations `disable` names off,

@@ -14,14 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the crate's tests share: Fujifilm's, Sony's, DNGs' and Olympus's profiles as
-//! `apertrust-raw` reads them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to
-//! III layout and a DNG with a FixVignetteRadial, which no corpus raw holds, the photos they
-//! belong to, and parameters over the schema's defaults, the manual vignette's among them.
+//! What the crate's tests share: Fujifilm's, Sony's, DNGs', Olympus's and Panasonic's
+//! profiles as `apertrust-raw` reads them from the corpus
+//! (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to III layout and a DNG with a
+//! FixVignetteRadial, which no corpus raw holds, the photos they belong to, and parameters
+//! over the schema's defaults, the manual vignette's among them.
 
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    ParamValues, Pattern, SonyCorrection, Value,
+    PanasonicCorrection, ParamValues, Pattern, SonyCorrection, Value,
 };
 
 use crate::{EMBEDDED_METADATA, SCHEMA};
@@ -328,6 +329,43 @@ pub fn olympus_profiles() -> [(&'static str, OlympusCorrection); 2] {
     ]
 }
 
+/// Panasonic's terms from DistortionInfo's sixteen values `v[8]`, `v[4]`, `v[11]` and
+/// `v[5]`, as darktable computes them.
+fn panasonic([a, b, c, scale]: [i16; 4]) -> PanasonicCorrection {
+    PanasonicCorrection {
+        a: f32::from(a) / 32768.0,
+        b: f32::from(b) / 32768.0,
+        c: f32::from(c) / 32768.0,
+        scale: 1.0 / (1.0 + f32::from(scale) / 32768.0),
+    }
+}
+
+/// The DC-GH6, the corpus's RW2: barrel distortion, the corner's output radius 1.0153 of
+/// its input radius.
+pub fn dc_gh6() -> PanasonicCorrection {
+    panasonic([1012, -626, 114, -32])
+}
+
+/// The DC-S5M2's mechanical shutter shot: pincushion distortion, the corner's output
+/// radius 0.9949 of its input radius.
+pub fn dc_s5m2() -> PanasonicCorrection {
+    panasonic([328, -372, -122, -167])
+}
+
+/// The DC-S5M2's 96 MP high resolution shot, its terms near the 24 MP shot's.
+pub fn dc_s5m2_96mp() -> PanasonicCorrection {
+    panasonic([330, -371, -122, -164])
+}
+
+/// Every Panasonic profile the tests sweep, with a name for their messages.
+pub fn panasonic_profiles() -> [(&'static str, PanasonicCorrection); 3] {
+    [
+        ("DC-GH6", dc_gh6()),
+        ("DC-S5M2", dc_s5m2()),
+        ("DC-S5M2, 96 MP", dc_s5m2_96mp()),
+    ]
+}
+
 /// Every profile of every type that corrects something, as the image context carries
 /// them.
 pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
@@ -343,7 +381,15 @@ pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
     let olympus = olympus_profiles()
         .into_iter()
         .map(|(name, olympus)| (name, LensCorrection::Olympus(olympus)));
-    fujifilm.chain(sony).chain(dng).chain(olympus).collect()
+    let panasonic = panasonic_profiles()
+        .into_iter()
+        .map(|(name, panasonic)| (name, LensCorrection::Panasonic(panasonic)));
+    fujifilm
+        .chain(sony)
+        .chain(dng)
+        .chain(olympus)
+        .chain(panasonic)
+        .collect()
 }
 
 /// A raw of `size` carrying `corrections`, with a colour filter array unless
@@ -409,6 +455,11 @@ pub fn dng_photo(size: [u32; 2], dng: &DngCorrection) -> ImageContext {
 /// A colour raw of `size` with Olympus's `olympus`.
 pub fn olympus_photo(size: [u32; 2], olympus: &OlympusCorrection) -> ImageContext {
     corrected_photo(size, &LensCorrection::Olympus(olympus.clone()))
+}
+
+/// A colour raw of `size` with Panasonic's `panasonic`.
+pub fn panasonic_photo(size: [u32; 2], panasonic: &PanasonicCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Panasonic(panasonic.clone()))
 }
 
 /// A colour raw of `size` carrying `corrections`.

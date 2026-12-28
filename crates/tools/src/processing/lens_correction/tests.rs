@@ -17,7 +17,8 @@
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::lens::{self, Lens};
 use apertrust_plugin::{
-    DngCorrection, FujifilmCorrection, Kind, OlympusCorrection, Operation, SonyCorrection,
+    DngCorrection, FujifilmCorrection, Kind, OlympusCorrection, Operation, PanasonicCorrection,
+    SonyCorrection,
 };
 
 use super::*;
@@ -62,6 +63,15 @@ fn olympus(has_ca: bool) -> Recorded {
     })
 }
 
+fn panasonic() -> Recorded {
+    Recorded::Panasonic(PanasonicCorrection {
+        a: 0.03,
+        b: -0.02,
+        c: 0.003,
+        scale: 1.0,
+    })
+}
+
 /// A monochrome sensor's context.
 fn monochrome_raw() -> ImageContext {
     let mut image = recording(None);
@@ -80,6 +90,7 @@ fn photos() -> Vec<ImageContext> {
         recording(Some(dng(true, false))),
         recording(Some(olympus(true))),
         recording(Some(olympus(false))),
+        recording(Some(panasonic())),
         monochrome_raw(),
         ImageContext::full(8, 8),
     ]
@@ -568,10 +579,10 @@ fn lensfun_database_is_refused_until_it_is_ported() {
 }
 
 /// N6: darktable 5.8.0's `gui_changed` shows each fine-tune by the kind of corrections the
-/// raw records, hides a DNG's without the opcode and leaves Olympus's live; the tool draws
-/// each whose correction the raw's data does not hold disabled, and every row but the
-/// method on a raw that records none, where Lensfun database cannot apply yet; it hides
-/// none (decision 30). Panasonic's raws, whose corrections come with their port, are not among them yet.
+/// raw records, hides a DNG's without the opcode and leaves Olympus's and Panasonic's live;
+/// the tool draws each whose correction the raw's data does not hold disabled, and every
+/// row but the method on a raw that records none, where Lensfun database cannot apply yet;
+/// it hides none (decision 30).
 #[test]
 fn the_fine_tunes_follow_the_corrections_the_raw_records() {
     // The photo, then which of the four fine-tunes act on it.
@@ -584,6 +595,8 @@ fn the_fine_tunes_follow_the_corrections_the_raw_records() {
         (Some(dng(false, false)), [false; 4]),
         (Some(olympus(true)), [true, false, true, true]),
         (Some(olympus(false)), [true, false, false, false]),
+        // Panasonic records distortion alone.
+        (Some(panasonic()), [true, false, false, false]),
         // Lensfun database, the default there, cannot apply yet.
         (None, [false; 4]),
     ];
@@ -717,6 +730,7 @@ fn a_fine_tune_of_a_correction_the_raw_does_not_hold_says_why() {
     for (correction, says) in [
         (olympus(false), [false, true, true, true]),
         (olympus(true), [false, true, false, false]),
+        (panasonic(), [false, true, true, true]),
         (sony(), [false; 4]),
         (dng(true, true), [false, false, true, true]),
         (dng(false, false), [true; 4]),

@@ -22,8 +22,8 @@
 //! which both apply first.
 //!
 //! On the CPU: the manifest and schema, the defaults from the photo, [`commit`],
-//! darktable's `commit_params` with version 2's tables for a DNG's, Sony's, Fujifilm's
-//! and Olympus's corrections, their automatic scale and their tangents by dual numbers
+//! darktable's `commit_params` with version 2's tables for a DNG's, Sony's, Fujifilm's,
+//! Olympus's and Panasonic's corrections, their automatic scale and their tangents by dual numbers
 //! ([`Dual`]), and the manual vignette's spline; the [`LensGeometry`] of darktable's
 //! region and point maps with a tile's region holding every mirrored tap, `prepare`'s
 //! passes, uniforms and table, and the corrections done for the tool's readout. On the

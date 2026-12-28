@@ -465,11 +465,17 @@ pub fn sweep_blind(case: &Case, parameter: &str) -> Option<&'static str> {
              up to two steps, past the sweep's darkest level, 1e-3, and straddle the kink of \
              every pixel there, where forward and reverse mode agree",
         ),
-        // The DNG case's distortion fine-tune (docs/ports/lens.md, Gradients).
+        // The DNG case's distortion fine-tune, and the S5M2 case's (docs/ports/lens.md,
+        // Gradients).
         "lens" if case.name == "lens-dng" && parameter == "cor_dist_ft" => Some(
             "the Q2's warp moves the sweep's pixels inwards and outwards of its ramps alike, \
              so the loss's derivative is what is left of per-pixel terms of both signs, \
              which finite differences cannot resolve",
+        ),
+        "lens" if case.name == "lens-panasonic-s5m2" && parameter == "cor_dist_ft" => Some(
+            "the S5M2's weak pincushion moves the sweep's pixels inwards and outwards of its \
+             ramps alike, so the loss's derivative is what is left of per-pixel terms of \
+             both signs, which finite differences cannot resolve",
         ),
         _ => None,
     }

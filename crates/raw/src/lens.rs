@@ -17,8 +17,7 @@
 
 //! The corrections a raw records for its lens, as darktable reads them with Exiv2
 //! (`_check_lens_correction_data` in `src/common/exif.cc`), read over rawler's public
-//! parsers (decision 25): a DNG's opcodes, Sony's, Fujifilm's and Olympus's; Panasonic's
-//! comes with its part of lens correction's port (`docs/ports/lens.md`, Slices).
+//! parsers (decision 25): a DNG's opcodes, Sony's, Fujifilm's, Olympus's and Panasonic's.
 
 use rawler::decoders::raf::{self, FujiIFD, RafMakernotes};
 use rawler::formats::tiff::ifd::OffsetMode;
@@ -29,6 +28,7 @@ use rawler::tags::ExifTag;
 
 mod dng;
 mod olympus;
+mod panasonic;
 mod sony;
 #[cfg(test)]
 mod testing;
@@ -42,6 +42,7 @@ pub enum LensCorrection {
     Fujifilm(FujifilmCorrection),
     Dng(DngCorrection),
     Olympus(OlympusCorrection),
+    Panasonic(PanasonicCorrection),
 }
 
 /// A Sony raw's DistortionCorrParams, ChromaticAberrationCorrParams and
@@ -116,6 +117,17 @@ pub struct OlympusCorrection {
     pub ca: [f32; 6],
 }
 
+/// A Panasonic raw's DistortionInfo, tag 0x0119 of an RW2's IFD0, darktable's `panasonic`
+/// (new in 5.8.0): the output radius is `Ru = Rd + scale · (a Rd³ + b Rd⁵ + c Rd⁷)` for the
+/// input radius `Rd`, both normalised to the half-diagonal.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PanasonicCorrection {
+    pub a: f32,
+    pub b: f32,
+    pub c: f32,
+    pub scale: f32,
+}
+
 impl LensCorrection {
     /// darktable's name for the type.
     pub fn name(&self) -> &'static str {
@@ -124,25 +136,31 @@ impl LensCorrection {
             LensCorrection::Fujifilm(_) => "Fujifilm",
             LensCorrection::Dng(_) => "DNG",
             LensCorrection::Olympus(_) => "Olympus",
+            LensCorrection::Panasonic(_) => "Panasonic",
         }
     }
 }
 
 /// The corrections the raw records, as darktable finds them; `None` where it finds none.
-/// darktable checks a DNG's opcodes, then Sony's, Fujifilm's and Olympus's tags, each
-/// found replacing what came before, and a Fujifilm knot mismatch leaving none. A DNG's
-/// opcodes, Sony's tags and Olympus's maker note are a TIFF's, read from one parse of its
-/// IFDs, and Fujifilm's a RAF's, which is no TIFF, so no file holds Fujifilm's beside the
-/// others.
+/// darktable checks a DNG's opcodes, then Sony's, Fujifilm's, Olympus's and Panasonic's
+/// tags, each found replacing what came before, and a Fujifilm knot mismatch leaving none.
+/// A DNG's opcodes, Sony's tags, Olympus's maker note and Panasonic's DistortionInfo are a
+/// TIFF's, read from one parse of its IFDs (an RW2's header is TIFF's with its own magic,
+/// which rawler's parse takes), and Fujifilm's a RAF's, which is no TIFF, so no file holds
+/// Fujifilm's beside the others.
 pub(crate) fn read(source: &RawSource) -> Option<LensCorrection> {
     let tiff = GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[]).ok();
     let root = tiff.as_ref().map(TiffReader::root_ifd);
     let dng = root.and_then(dng::opcodes).map(LensCorrection::Dng);
     let sony = root.and_then(sony::tags).map(LensCorrection::Sony).or(dng);
     let fujifilm = fujifilm_tags(source).map(LensCorrection::Fujifilm).or(sony);
-    root.and_then(|root| olympus::tags(source, root))
+    let olympus = root
+        .and_then(|root| olympus::tags(source, root))
         .map(LensCorrection::Olympus)
-        .or(fujifilm)
+        .or(fujifilm);
+    root.and_then(|root| panasonic::tags(source, root))
+        .map(LensCorrection::Panasonic)
+        .or(olympus)
 }
 
 /// A RAF header's big-endian pointer to its embedded JPEG, whose EXIF holds the maker note.
