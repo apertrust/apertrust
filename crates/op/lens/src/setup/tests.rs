@@ -1,0 +1,428 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2019-2026  darktable developers (restated from src/iop/lens.cc)
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_plugin::Value;
+
+use super::*;
+use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, photo, profiles, x_t3};
+use crate::{ALL, MODIFY_FLAGS};
+
+/// darktable's `_interpolate_linear_spline`, restated from `lens.cc:2317-2338`.
+fn dt_spline(xi: &[f32], yi: &[f32], ni: usize, x: f32) -> f32 {
+    if x < xi[0] {
+        return yi[0];
+    }
+    for i in 1..ni {
+        if x >= xi[i - 1] && x <= xi[i] {
+            let dx = x - xi[i - 1];
+            let dy = yi[i] - yi[i - 1];
+            let span = xi[i] - xi[i - 1];
+            let dydx = dy / span;
+            return dx.mul_add(dydx, yi[i - 1]);
+        }
+    }
+    yi[ni - 1]
+}
+
+/// What `_init_coeffs_md_v2` fills for Fujifilm, restated line by line from
+/// `lens.cc:2541-2821` in f32 over zeroed tables (the pipe data's `calloc`), with the
+/// automatic scale it found.
+struct Restated {
+    knots_dist: [f32; 16],
+    knots_vig: [f32; 16],
+    cor_rgb: [[f32; 16]; 3],
+    vig: [f32; 16],
+    scale: f32,
+}
+
+fn dt_init_coeffs_md_v2(
+    fuji: &FujifilmCorrection,
+    [ft_d, ft_v, ft_r, ft_b]: [f32; 4],
+    flags: u32,
+    [p_width, p_height]: [u32; 2],
+) -> Restated {
+    let mut knots_dist = [0.0f32; 16];
+    let mut knots_vig = [0.0f32; 16];
+    let mut cor_rgb = [[0.0f32; 16]; 3];
+    let mut vig = [0.0f32; 16];
+    let mut knots_in = [0.0f32; 16];
+    let mut cor_rgb_in = [0.0f32; 16];
+    let mut cor_ca_r_in = [0.0f32; 16];
+    let mut cor_ca_b_in = [0.0f32; 16];
+    let mut j = 0;
+    let mut ncin = 0;
+    if fuji.knots[0] > 0.0 {
+        knots_in[j] = 0.0;
+        cor_rgb_in[j] = 1.0;
+        cor_ca_r_in[j] = 0.0;
+        cor_ca_b_in[j] = 0.0;
+        knots_vig[j] = 0.0;
+        vig[j] = 1.0;
+        ncin += 1;
+        j += 1;
+    }
+    for i in 0..fuji.nc as usize {
+        knots_in[j] = fuji.cropf * fuji.knots[i];
+        cor_rgb_in[j] = ft_d * fuji.distortion[i] / 100.0 + 1.0;
+        cor_ca_r_in[j] = ft_r * fuji.ca_r[i];
+        cor_ca_b_in[j] = ft_b * fuji.ca_b[i];
+        knots_vig[j] = fuji.cropf * fuji.knots[i];
+        vig[j] = if flags & VIGNETTING != 0 {
+            1.0 - ft_v * (1.0 - fuji.vignetting[i] / 100.0)
+        } else {
+            1.0
+        };
+        ncin += 1;
+        j += 1;
+    }
+    let nc = 16;
+    for i in 0..nc {
+        let rin = i as f32 / (nc - 1) as f32;
+        let m = dt_spline(&knots_in, &cor_rgb_in, ncin, rin);
+        knots_dist[i] = rin / m;
+        if flags & DISTORTION != 0 {
+            for row in &mut cor_rgb {
+                row[i] = m;
+            }
+        } else {
+            for row in &mut cor_rgb {
+                row[i] = 1.0;
+            }
+        }
+        if flags & TCA != 0 {
+            let mcar = dt_spline(&knots_in, &cor_ca_r_in, ncin, rin);
+            let mcab = dt_spline(&knots_in, &cor_ca_b_in, ncin, rin);
+            cor_rgb[0][i] *= mcar + 1.0;
+            cor_rgb[2][i] *= mcab + 1.0;
+        }
+    }
+    let iwd2 = 0.5 * p_width as f32;
+    let iht2 = 0.5 * p_height as f32;
+    // hypotf_refined, which returns hypotf.
+    let r = iwd2.hypot(iht2);
+    let sr = iwd2.min(iht2);
+    let srr = sr / r;
+    let tested = 200.0f32;
+    let mut scale = 0.0f32;
+    let mut i = 0.0f32;
+    while i < tested {
+        for row in &cor_rgb {
+            let x = srr + (1.0 - srr) * i / (tested - 1.0);
+            let cur_scale = dt_spline(&knots_dist, row, nc, x);
+            scale = if scale > cur_scale { scale } else { cur_scale };
+        }
+        i += 1.0;
+    }
+    for i in 0..nc {
+        knots_dist[i] *= scale;
+        for row in &mut cor_rgb {
+            row[i] /= scale;
+        }
+    }
+    Restated {
+        knots_dist,
+        knots_vig,
+        cor_rgb,
+        vig,
+        scale,
+    }
+}
+
+/// The fine-tune sets the sweeps take: darktable's defaults, none, twice, test
+/// `lens-fuji-finetune`'s, and each alone.
+const FINE: [[f32; 4]; 7] = [
+    [1.0; 4],
+    [0.0; 4],
+    [2.0; 4],
+    [1.5, 0.5, 2.0, 0.5],
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 2.0, 0.0],
+    [0.0, 1.3, 0.0, 0.7],
+];
+
+/// Developed sizes: the X-T3's, the X-T5's, a portrait one and a small one.
+const SIZES: [[u32; 2]; 4] = [X_T3_SIZE, [7728, 5152], [4160, 6240], [600, 401]];
+
+#[test]
+fn fujifilms_tables_are_darktables_to_the_bit() {
+    for (name, fuji) in profiles() {
+        for size in SIZES {
+            let image = fujifilm_photo(size, &fuji);
+            for fine in FINE {
+                for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+                    let params = fine_tuned(fine, 1.0, flags as u32);
+                    let committed = commit(&params, &image).unwrap();
+                    let dt = dt_init_coeffs_md_v2(&fuji, fine, *bits, size);
+                    let case = format!("{name}, {size:?}, {fine:?}, {}", MODIFY_FLAGS[flags]);
+                    let s = &committed.splines;
+                    assert_eq!(s.nc, 16, "{case}");
+                    assert_eq!(s.knots_dist, dt.knots_dist, "{case}");
+                    assert_eq!(s.cor_rgb, dt.cor_rgb, "{case}");
+                    assert_eq!(s.knots_vig, dt.knots_vig, "{case}");
+                    assert_eq!(s.vig, dt.vig, "{case}");
+                    assert_eq!(committed.flags, *bits, "{case}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_x_t3s_automatic_scale_is_the_specs() {
+    // `docs/ports/lens.md`, The automatic scale: 0.96804, the output corner sampling
+    // green at input radius 0.9528 and red and blue within 3e-4 of it, the vignetting
+    // gain 1.93 at the input's corner.
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let dt = dt_init_coeffs_md_v2(&x_t3(), [1.0; 4], MODIFY_FLAG_BITS[ALL as usize], X_T3_SIZE);
+    assert!((dt.scale - 0.96804).abs() < 5e-6, "{}", dt.scale);
+    let s = &committed.splines;
+    let green = s.distortion(1, 1.0);
+    assert!((green - 0.9528).abs() < 5e-5, "{green}");
+    for c in [0, 2] {
+        assert!((s.distortion(c, 1.0) - green).abs() < 3e-4);
+    }
+    let gain = 1.0 / s.vignetting(1.0);
+    assert!((gain - 1.93).abs() < 5e-3, "{gain}");
+}
+
+#[test]
+fn fine_tunes_of_0_give_tables_of_1() {
+    for (name, fuji) in profiles() {
+        let image = fujifilm_photo(X_T3_SIZE, &fuji);
+        let committed = commit(&fine_tuned([0.0; 4], 1.0, ALL), &image).unwrap();
+        let s = &committed.splines;
+        for row in &s.cor_rgb {
+            assert!(row.iter().all(|&value| value == 1.0), "{name}");
+        }
+        // The vignetting's knots it has read 1; past them darktable's zeroed table.
+        let knots = fuji.nc as usize + usize::from(fuji.knots[0] > 0.0);
+        assert!(s.vig[..knots].iter().all(|&value| value == 1.0), "{name}");
+        assert!(s.vig[knots..].iter().all(|&value| value == 0.0), "{name}");
+        assert!(committed.keeps_positions(), "{name}");
+        assert!(!committed.keeps_brightness(), "{name}");
+    }
+}
+
+#[test]
+fn a_monochrome_photo_clears_tca_from_the_data_but_not_the_tables() {
+    let fuji = x_t3();
+    let corrections = Some(LensCorrection::Fujifilm(fuji.clone()));
+    let mono = photo(X_T3_SIZE, corrections, true);
+    let colour = fujifilm_photo(X_T3_SIZE, &fuji);
+    let params = fine_tuned([1.0; 4], 1.0, ALL);
+    let mono = commit(&params, &mono).unwrap();
+    let colour = commit(&params, &colour).unwrap();
+    assert_eq!(mono.splines, colour.splines);
+    assert_eq!(mono.flags, DISTORTION | VIGNETTING);
+    assert_eq!(colour.flags, DISTORTION | TCA | VIGNETTING);
+}
+
+#[test]
+fn the_image_scale_outside_its_range_is_1() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    for (scale_md, committed) in [(0.1, 0.1), (1.05, 1.05), (2.0, 2.0)] {
+        let params = fine_tuned([1.0; 4], scale_md, ALL);
+        assert_eq!(commit(&params, &image).unwrap().scale_md, committed);
+    }
+    // The schema keeps a value inside its range; darktable's check stands behind it.
+    let mut params = fine_tuned([1.0; 4], 1.0, ALL);
+    params.set("scale_md", Value::Float(5.0));
+    assert_eq!(commit(&params, &image).unwrap().scale_md, 1.0);
+}
+
+/// Each table entry's derivative by a fine-tune against central differences of the f32
+/// setup, at fine-tunes where no segment or maximum switches within the step.
+#[test]
+fn the_tangents_are_the_tables_derivatives() {
+    let h = 1e-2f32;
+    for (name, fuji) in profiles() {
+        let image = fujifilm_photo(X_T3_SIZE, &fuji);
+        for fine in [[1.0; 4], [1.5, 0.5, 1.7, 0.5], [0.6, 1.2, 0.4, 1.4]] {
+            let at = |fine: [f32; 4]| commit(&fine_tuned(fine, 1.0, ALL), &image).unwrap();
+            let committed = at(fine);
+            for slot in 0..SLOTS {
+                let mut up = fine;
+                let mut down = fine;
+                up[slot] += h;
+                down[slot] -= h;
+                let (up, down) = (at(up).splines, at(down).splines);
+                let tangent = &committed.tangents[slot];
+                let rows = |s: &Splines| {
+                    let mut rows = vec![s.knots_dist, s.knots_vig, s.vig];
+                    rows.extend(s.cor_rgb);
+                    rows
+                };
+                for (row, ((t, u), d)) in rows(tangent)
+                    .iter()
+                    .zip(rows(&up))
+                    .zip(rows(&down))
+                    .enumerate()
+                {
+                    for i in 0..KNOTS {
+                        let difference = (u[i] - d[i]) / (2.0 * h);
+                        assert!(
+                            (t[i] - difference).abs() < 2e-4,
+                            "{name}, {fine:?}, slot {slot}, row {row}, entry {i}: \
+                             {} against {difference}",
+                            t[i],
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_vignetting_tangent_is_its_brightness_loss() {
+    // vig = 1 − ft_v (1 − V / 100): by ft_v, −(1 − V / 100), exactly; no other slot moves
+    // it, and nothing moves its knots.
+    let fuji = x_t3();
+    let image = fujifilm_photo(X_T3_SIZE, &fuji);
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    for i in 0..9 {
+        let expected = -(1.0 - fuji.vignetting[i] / 100.0);
+        assert_eq!(committed.tangents[1].vig[i + 1], expected);
+    }
+    assert_eq!(committed.tangents[1].vig[0], 0.0);
+    for slot in [0, 2, 3] {
+        assert!(committed.tangents[slot].vig.iter().all(|&t| t == 0.0));
+    }
+    for tangent in &committed.tangents {
+        assert!(tangent.knots_vig.iter().all(|&t| t == 0.0));
+    }
+}
+
+#[test]
+fn the_corrections_done_are_darktables_check() {
+    let fuji = x_t3();
+    let image = fujifilm_photo(X_T3_SIZE, &fuji);
+    let mono = photo(X_T3_SIZE, Some(LensCorrection::Fujifilm(fuji)), true);
+    let mut cases = Vec::new();
+    // Every correction asked and made.
+    for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+        cases.push((MODIFY_FLAGS[flags], &image, [1.0; 4], flags as u32, *bits));
+    }
+    cases.extend([
+        // No TCA where its fine-tunes are 0, the channels' tables then equal.
+        (
+            "no TCA",
+            &image,
+            [1.0, 1.0, 0.0, 0.0],
+            ALL,
+            DISTORTION | VIGNETTING,
+        ),
+        // Chromatic aberration alone moves red and blue, and green only by the automatic
+        // scale, a constant: no distortion (5.8.0's rule).
+        (
+            "TCA alone",
+            &image,
+            [0.0, 0.0, 1.0, 1.0],
+            crate::modify_flags_of(DISTORTION | TCA),
+            TCA,
+        ),
+        (
+            "TCA alone, all",
+            &image,
+            [0.0, 0.0, 1.0, 1.0],
+            ALL,
+            TCA | VIGNETTING,
+        ),
+        // Fine-tunes of 0: no distortion, but the vignetting reported from the zeroed
+        // entries past Fujifilm's knots, which darktable's check reads too.
+        ("none", &image, [0.0; 4], ALL, VIGNETTING),
+        // A monochrome photo reports no TCA.
+        ("monochrome", &mono, [1.0; 4], ALL, DISTORTION | VIGNETTING),
+    ]);
+    for (name, photo, fine, flags, expected) in cases {
+        let committed = commit(&fine_tuned(fine, 1.0, flags), photo).unwrap();
+        assert_eq!(committed.corrections_done(), expected, "{name}");
+    }
+}
+
+/// darktable 5.8.0's distortion rule on tables made by hand: green that varies by 1e-7
+/// or more from its first entry, whatever red and blue do.
+#[test]
+fn distortion_is_a_green_that_varies_with_the_radius() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let base = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let with_green = |green: [f32; KNOTS], red: f32| {
+        let mut committed = base;
+        committed.splines.cor_rgb = [[red; KNOTS], green, green];
+        committed.corrections_done() & DISTORTION
+    };
+    let step = |at: usize, by: f32| {
+        let mut green = [0.97; KNOTS];
+        green[at] += by;
+        green
+    };
+    for (name, green, red, expected) in [
+        ("a constant green, a scaling", [0.97; KNOTS], 0.97, 0),
+        ("a constant green, red apart", [0.97; KNOTS], 1.2, 0),
+        ("a constant green of 1", [1.0; KNOTS], 1.0, 0),
+        ("a step of 2e-7", step(9, 2e-7), 0.97, DISTORTION),
+        ("a step at the last knot", step(15, 1e-3), 0.97, DISTORTION),
+        ("a step below 1e-7", step(9, 5e-8), 0.97, 0),
+    ] {
+        assert_eq!(with_green(green, red), expected, "{name}");
+    }
+}
+
+#[test]
+fn the_uniforms_are_laid_out_as_the_kernel_reads_them() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let [w2, h2, r] = Uniforms::centre(0.5, X_T3_SIZE);
+    assert_eq!([w2, h2], [1560.0, 1040.0]);
+    assert_eq!(r, 1.0 / 1560.0f32.hypot(1040.0));
+    let uniforms = Uniforms {
+        w2,
+        h2,
+        r,
+        inv_scale_md: 1.0,
+        output_origin: [1, 2],
+        input_origin: [3, 4],
+        input_size: [5, 6],
+        nc: 16,
+        flags: 7,
+        bounds: [8, 9, 10, 11],
+        interpolator: 1,
+        tangents: committed.tangents,
+    };
+    let bytes = uniforms.bytes();
+    assert_eq!(bytes.len(), 1360);
+    let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+    let float = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+    assert_eq!([float(0), float(4), float(8), float(12)], [w2, h2, r, 1.0]);
+    assert_eq!(
+        (16..80).step_by(4).map(word).collect::<Vec<_>>(),
+        [1, 2, 3, 4, 5, 6, 16, 7, 8, 9, 10, 11, 1, 0, 0, 0]
+    );
+    // Slot 2's tangent, TCA red's: its red row is the second of its five.
+    let red = 80 + 2 * 5 * 64 + 64;
+    assert_eq!(float(red + 4 * 7), committed.tangents[2].cor_rgb[0][7]);
+    let table = committed.splines.bytes();
+    assert_eq!(table.len(), 384);
+    let entry = |row: usize, i: usize| {
+        let at = (row * 16 + i) * 4;
+        f32::from_le_bytes(table[at..at + 4].try_into().unwrap())
+    };
+    assert_eq!(entry(0, 15), committed.splines.knots_dist[15]);
+    assert_eq!(entry(3, 4), committed.splines.cor_rgb[2][4]);
+    assert_eq!(entry(5, 9), committed.splines.vig[9]);
+}

@@ -21,7 +21,7 @@
 
 use apertrust_color::perspective::{Correction, Matrix, inverse_homography};
 
-use crate::dual::{Dual, SLOTS};
+use apertrust_color::dual::{Dual, SLOTS};
 
 /// The kernel's uniforms after the pass header, `AshiftParams` in the kernel: 304 bytes.
 /// The tangents are uniforms rather than a table, since `main` reads none of them and

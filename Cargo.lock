@@ -635,6 +635,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-op-lens"
+version = "0.0.0"
+dependencies = [
+ "apertrust-color",
+ "apertrust-plugin",
+]
+
+[[package]]
 name = "apertrust-op-primaries"
 version = "0.0.0"
 dependencies = [

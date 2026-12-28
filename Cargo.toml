@@ -57,6 +57,7 @@ apertrust-op-flip = { path = "crates/op/flip" }
 apertrust-op-grain = { path = "crates/op/grain" }
 apertrust-op-hazeremoval = { path = "crates/op/hazeremoval" }
 apertrust-op-highlights = { path = "crates/op/highlights" }
+apertrust-op-lens = { path = "crates/op/lens" }
 apertrust-op-primaries = { path = "crates/op/primaries" }
 apertrust-op-rawprepare = { path = "crates/op/rawprepare" }
 apertrust-op-rgbcurve = { path = "crates/op/rgbcurve" }
