@@ -36,7 +36,7 @@
 
 use egui::{
     Color32, Painter, Popup, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
-    vec2,
+    pos2, vec2,
 };
 
 use super::plate::{ButtonState, Plate, Touch, paint_focus, paint_plate, undimmed_painter};
@@ -54,6 +54,7 @@ pub struct IconButton<'a> {
     icon_size: Option<f32>,
     stroke: Option<f32>,
     width: Option<f32>,
+    beside_chevron: Option<f32>,
     tip: Option<&'a str>,
     line: Option<&'a str>,
     state: Option<ButtonState>,
@@ -102,6 +103,20 @@ pub(super) fn colour(t: &Theme, touch: Touch, on: On) -> Color32 {
     }
 }
 
+/// Where an icon `side` across stands in a face `rect`: with a chevron after it, `Some(inset)`,
+/// against the face's end, `inset` points short of it, when the face is narrower than it is
+/// high, so the icon and the chevron stand close; centred in a face as wide as it is high,
+/// as Touch mode's, or with no chevron, `None`.
+pub(super) fn icon_rect(rect: Rect, side: f32, beside_chevron: Option<f32>) -> Rect {
+    match beside_chevron {
+        Some(inset) if rect.width() < rect.height() => Rect::from_min_size(
+            pos2(rect.right() - inset - side, rect.center().y - side / 2.0),
+            vec2(side, side),
+        ),
+        _ => Rect::from_center_size(rect.center(), vec2(side, side)),
+    }
+}
+
 impl<'a> IconButton<'a> {
     /// `name` is translated: it is the tooltip and the button's accessible name.
     pub fn new(icon: Icon, name: &'a str) -> Self {
@@ -115,6 +130,7 @@ impl<'a> IconButton<'a> {
             icon_size: None,
             stroke: None,
             width: None,
+            beside_chevron: None,
             tip: None,
             line: None,
             state: None,
@@ -243,6 +259,14 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    /// Its icon `inset` points short of the button's end when the button is narrower than it
+    /// is high, next to a chevron that follows it as the cursors' well's does with no inset
+    /// (`icon_rect`); centred otherwise.
+    pub fn beside_chevron(mut self, inset: f32) -> Self {
+        self.beside_chevron = Some(inset);
+        self
+    }
+
     /// Its height, and its width unless [`width`](Self::width) is given, as
     /// [`show`](Self::show) draws it: its size where given, else its icon and 4 points round
     /// it, at least a control's height.
@@ -295,7 +319,7 @@ impl<'a> IconButton<'a> {
             } else {
                 self.icon.filled()
             };
-            let icon_rect = Rect::from_center_size(rect.center(), vec2(size, size));
+            let icon_rect = icon_rect(rect, size, self.beside_chevron);
             let stroke = self.stroke.unwrap_or(crate::icons::STROKE);
             icon.paint_stroked(painter, icon_rect, colour(&t, touch, on), stroke);
             if self.dot {
@@ -455,6 +479,24 @@ impl<'a> ToolButton<'a> {
 mod tests {
     use super::*;
     use crate::Builtin;
+
+    /// With a chevron after it, an icon stands against the end of a face narrower than it is
+    /// high, short of it by the inset; centred in one as wide, or with no chevron.
+    #[test]
+    fn an_icon_beside_a_chevron_stands_at_its_face_s_end() {
+        let narrow = Rect::from_min_size(pos2(10.0, 4.0), vec2(22.0, 28.0));
+        let at_end = icon_rect(narrow, 16.0, Some(0.0));
+        assert_eq!(at_end.right(), narrow.right());
+        assert_eq!(at_end.center().y, narrow.center().y);
+        assert_eq!(at_end.size(), vec2(16.0, 16.0));
+        assert_eq!(
+            icon_rect(narrow, 16.0, Some(2.0)).right(),
+            narrow.right() - 2.0
+        );
+        assert_eq!(icon_rect(narrow, 16.0, None).center(), narrow.center());
+        let square = Rect::from_min_size(pos2(10.0, 4.0), vec2(44.0, 44.0));
+        assert_eq!(icon_rect(square, 16.0, Some(2.0)).center(), square.center());
+    }
 
     #[test]
     fn an_icon_button_s_colour_follows_decision_81() {
