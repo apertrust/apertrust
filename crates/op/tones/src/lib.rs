@@ -32,7 +32,7 @@ mod setup;
 
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Schema, Slot, Stage, Value,
+    ParamValues, PrepareError, Prepared, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -152,12 +152,13 @@ impl Operation for Tones {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         if input.format != Format::Rgba {
             return Err(NotPorted {
                 operation: "tones",
                 what: "images other than RGBA",
-            });
+            }
+            .into());
         }
         Ok(setup::prepare(
             &settings(params),

@@ -24,7 +24,8 @@ use std::ops::Range;
 use apertrust_base::wire::Id;
 use apertrust_plugin::{
     AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation,
-    OutputProfile, ParamError, ParamValues, Pass, PipeKind, Resource, Slot, Stage,
+    OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError, Resource, Slot, Stage,
+    Unavailable,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -822,6 +823,9 @@ pub enum PlanError {
     },
     #[error(transparent)]
     NotPorted(#[from] NotPorted),
+    /// An operation ported but lacking what this install should give it (decision 170).
+    #[error(transparent)]
+    Unavailable(#[from] Unavailable),
     #[error("{operation} runs in the {stage:?} stage, but its input is {format:?}")]
     Format {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -916,6 +920,15 @@ pub enum PlanError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         what: Id,
     },
+}
+
+impl From<PrepareError> for PlanError {
+    fn from(error: PrepareError) -> Self {
+        match error {
+            PrepareError::NotPorted(error) => Self::NotPorted(error),
+            PrepareError::Unavailable(error) => Self::Unavailable(error),
+        }
+    }
 }
 
 /// Plans the instances in pipeline order for `pipe` (decisions 20 and 21): each

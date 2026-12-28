@@ -89,7 +89,7 @@ pub enum DarktableParamsError {
 mod tests {
     use super::*;
     use crate::{
-        Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, ParamValues,
+        Domain, ImageContext, ImageDesc, Kernel, Manifest, Operation, ParamValues, PrepareError,
         Prepared, Schema, Slot, Stage,
     };
 
@@ -144,7 +144,7 @@ mod tests {
             _params: &ParamValues,
             _image: &ImageContext,
             input: &ImageDesc,
-        ) -> Result<Prepared, NotPorted> {
+        ) -> Result<Prepared, PrepareError> {
             Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
         }
     }

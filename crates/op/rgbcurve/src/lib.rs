@@ -32,8 +32,8 @@ use apertrust_color::WorkingProfile;
 pub use apertrust_color::curve::{Interpolation, Knot, MAX_NODES};
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage,
 };
 pub use setup::*;
 
@@ -218,7 +218,7 @@ impl Operation for RgbCurve {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
         Ok(apertrust_plugin::Prepared {

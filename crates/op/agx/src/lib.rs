@@ -27,8 +27,8 @@ mod setup;
 
 use apertrust_color::RgbSpace;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot, Stage,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -191,7 +191,7 @@ impl Operation for Agx {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &RgbSpace::LINEAR_REC2020)?;
         Ok(apertrust_plugin::Prepared {

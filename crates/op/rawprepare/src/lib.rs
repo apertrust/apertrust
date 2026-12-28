@@ -27,7 +27,7 @@
 
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Strips, Value,
+    ParamValues, PrepareError, Prepared, Provenance, Schema, Slot, Stage, Strips, Value,
 };
 
 /// Generated from `slang/rawprepare.slang`.
@@ -166,20 +166,20 @@ impl Operation for Rawprepare {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let not_ported = |what| NotPorted {
             operation: "rawprepare",
             what,
         };
         if input.format != Format::Mosaic16 {
-            return Err(not_ported("raws that are not 16-bit mosaics"));
+            return Err(not_ported("raws that are not 16-bit mosaics").into());
         }
         // The kernel reads the whole readout, as the engine uploads it.
         if input.sensor_origin != [0, 0] {
-            return Err(not_ported("a mosaic that is not the whole readout"));
+            return Err(not_ported("a mosaic that is not the whole readout").into());
         }
         if params.choice("flat_field") != 0 {
-            return Err(not_ported("flat-field correction from embedded gain maps"));
+            return Err(not_ported("flat-field correction from embedded gain maps").into());
         }
         // Margins fit in 16 bits, so these sums cannot overflow.
         let margin = |name| params.int(name) as u32;
@@ -291,7 +291,7 @@ mod tests {
         )
     }
 
-    fn prepare(image: &ImageContext, values: &ParamValues) -> Result<Prepared, NotPorted> {
+    fn prepare(image: &ImageContext, values: &ParamValues) -> Result<Prepared, PrepareError> {
         let params = SCHEMA
             .resolve_over(&Rawprepare.defaults(image), values)
             .unwrap();

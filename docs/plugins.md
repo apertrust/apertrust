@@ -115,9 +115,16 @@ pub trait Operation: Send + Sync {
     fn kernel(&self) -> &'static Kernel;
     fn defaults(&self, image: &ImageContext) -> ParamValues; // the schema's unless overridden
     fn prepare(&self, params: &ParamValues, image: &ImageContext, input: &ImageDesc)
-        -> Result<Prepared, NotPorted>;
+        -> Result<Prepared, PrepareError>;
 }
 ```
+
+**How `prepare` refuses** (decision 170): it returns `PrepareError`, with two variants, each `#[from]` its type so `?` on a helper returning `NotPorted` still works:
+
+- `NotPorted(NotPorted { operation, what })`, "{operation}: {what} is not ported yet", for what the port does not cover yet: distort mode, a demosaic method, dithering;
+- `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation missing what the install should give it: a file it ships missing or not the build's, or a platform that gives none. Lens correction's Lensfun method refuses so when lensfun's database is unavailable, `why` the database's own reason naming the file ([lens-lensfun.md](ports/lens-lensfun.md#the-database)).
+
+The engine turns each into its own `PlanError` variant, so a client says which, never "not ported" for a broken install (rule 20).
 
 **darktable's parameters** (decision 51): `Operation::darktable_params(&DarktableParams) -> Result<ParamValues, DarktableParamsError>`, in `apertrust_plugin::darktable`, decodes a darktable blob of the operation's module into the schema's values. The blob is its `version` and `bytes` as darktable's history stores them, at any version darktable can store, and the decoding goes through darktable's `legacy_params` chain. Each operation implements it in its crate's `src/darktable.rs`; the default refuses with `NoDecoder`. It refuses:
 

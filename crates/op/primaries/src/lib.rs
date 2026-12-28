@@ -30,7 +30,7 @@ use std::f32::consts::PI;
 
 use apertrust_color::RgbSpace;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, Operation, Param, ParamValues, PrepareError,
     Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
@@ -143,7 +143,7 @@ impl Operation for Primaries {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &RgbSpace::LINEAR_REC2020);
         Ok(apertrust_plugin::Prepared::per_pixel(

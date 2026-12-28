@@ -34,8 +34,8 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Resample};
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{
-    Format, Geometry, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation,
-    OutputProfile, ParamValues, Pattern, Prepared, Schema, Value,
+    Format, Geometry, ImageContext, ImageDesc, Kernel, Manifest, Operation, OutputProfile,
+    ParamValues, Pattern, PrepareError, Prepared, Schema, Value,
 };
 use apertrust_tools::TOOLS;
 
@@ -320,7 +320,7 @@ impl Operation for Witness {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         self.seen.lock().unwrap().push(image.output_profile);
         self.inner.prepare(params, image, input)
     }

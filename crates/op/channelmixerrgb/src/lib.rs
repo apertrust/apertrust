@@ -34,7 +34,7 @@ use apertrust_color::{Adaptation, Illuminant, WorkingProfile, daylight_multiplie
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     CatSource, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
-    Operation, Param, ParamValues, Provenance, Schema, Slot, Stage,
+    Operation, Param, ParamValues, PrepareError, Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -308,12 +308,13 @@ impl Operation for ChannelMixerRgb {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         if input.format != Format::Rgba {
             return Err(NotPorted {
                 operation: "channelmixerrgb",
                 what: "images other than RGB",
-            });
+            }
+            .into());
         }
         let camera = camera_white(image);
         // Apertrust's working space is fixed: linear Rec2020.

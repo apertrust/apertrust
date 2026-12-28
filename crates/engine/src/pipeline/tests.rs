@@ -16,8 +16,8 @@
 
 use apertrust_plugin::{
     Binding, Checkerboard, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest,
-    NotPorted, Operation, OperationView, Param, ParamValues, Pass, PassKind, Prepared, Schema,
-    Scratch, Slot, Stage, Strips, Value,
+    NotPorted, Operation, OperationView, Param, ParamValues, Pass, PassKind, PrepareError,
+    Prepared, Schema, Scratch, Slot, Stage, Strips, Unavailable, Value,
 };
 
 use super::chunks::{Timed, Unit, units, untimed_alone};
@@ -512,6 +512,8 @@ struct Fake {
     /// What it answers to `whole_image_at_full_resolution`: where the viewport gives
     /// it the full-resolution image, it estimates from it as haze removal does.
     estimates: bool,
+    /// What `prepare` refuses with, if it refuses.
+    refuses: Option<PrepareError>,
 }
 
 static KERNEL: Kernel = Kernel {
@@ -558,7 +560,10 @@ impl Operation for Fake {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
+        if let Some(refusal) = &self.refuses {
+            return Err(refusal.clone());
+        }
         let amount = params.float("amount").to_le_bytes().to_vec();
         let mut prepared = Prepared::per_pixel(input, amount, Vec::new());
         if let Some(output) = self.output {
@@ -683,6 +688,7 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
         image_default: None,
         tiles: false,
         estimates: false,
+        refuses: None,
     }
 }
 
@@ -2048,6 +2054,31 @@ fn an_empty_output_is_refused() {
     ));
 }
 
+#[test]
+fn an_operation_s_refusal_keeps_its_cause_in_the_plan_error() {
+    // Not ported and unavailable each reach the client as their own error (decision 170).
+    let not_ported = NotPorted {
+        operation: "lens",
+        what: "the Lensfun method's distort mode",
+    };
+    let unavailable = Unavailable {
+        operation: "lens",
+        what: "the Lensfun method",
+        why: "lensfun's database is unavailable: no folder".to_owned(),
+    };
+    let mut lens = fake("lens", Stage::CameraRgb, 22.0);
+    lens.refuses = Some(not_ported.into());
+    let error = plan(&[instance(&lens)], &image(), RGBA, Pipe::Export).unwrap_err();
+    assert!(matches!(error, PlanError::NotPorted(refusal) if refusal == not_ported));
+    lens.refuses = Some(unavailable.clone().into());
+    let error = plan(&[instance(&lens)], &image(), RGBA, Pipe::Export).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "lens: the Lensfun method cannot run: lensfun's database is unavailable: no folder"
+    );
+    assert!(matches!(error, PlanError::Unavailable(refusal) if refusal == unavailable));
+}
+
 /// A geometry that doubles its input's width, at orientation's place: an image that
 /// grows, as rotate and perspective's can (decision 16).
 struct Widen;
@@ -2112,7 +2143,7 @@ impl Operation for Widen {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let mut prepared = Prepared::per_pixel(input, Vec::new(), Vec::new());
         prepared.output.width *= 2;
         Ok(prepared)

@@ -28,8 +28,8 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
 
@@ -271,7 +271,7 @@ impl Operation for FilmicRgb {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let profile = WorkingProfile::linear_rec2020();
         // Sized by the whole image at the pipe's scale, which its reconstruction's
         // whole-image passes cover: the input itself where it runs whole, and a detail's

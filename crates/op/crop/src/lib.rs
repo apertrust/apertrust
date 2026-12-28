@@ -28,8 +28,8 @@
 
 use apertrust_color::crop::{clamped, reduce_aligners, region_corner, window};
 use apertrust_plugin::{
-    Binding, Domain, Extent, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
-    Operation, Param, ParamValues, Pass, PipeKind, Prepared, Provenance, Resource, Schema, Slot,
+    Binding, Domain, Extent, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation,
+    Param, ParamValues, Pass, PipeKind, PrepareError, Prepared, Provenance, Resource, Schema, Slot,
     Stage, Value,
 };
 
@@ -250,7 +250,7 @@ impl Operation for Crop {
         _params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         Ok(Prepared {
             output: *input,
             passes: Vec::new(),

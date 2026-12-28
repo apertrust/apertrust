@@ -31,7 +31,7 @@ use apertrust_color::{
 };
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
+    ParamValues, PrepareError, Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 
 /// Generated from `slang/colorin.slang`.
@@ -226,16 +226,16 @@ impl Operation for Colorin {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let not_ported = |what| NotPorted {
             operation: "colorin",
             what,
         };
         if input.format != Format::Rgba {
-            return Err(not_ported("images other than RGB"));
+            return Err(not_ported("images other than RGB").into());
         }
         if PROFILES[params.choice("type_work") as usize] != "lin_rec2020" {
-            return Err(not_ported("working spaces other than linear Rec2020"));
+            return Err(not_ported("working spaces other than linear Rec2020").into());
         }
         let to_xyz = input_profile(PROFILES[params.choice("type") as usize], image)?;
         let from_xyz = inverse_d(&profile_rgb_to_xyz_d50(PROFILE_D65, REC2020_PRIMARIES));

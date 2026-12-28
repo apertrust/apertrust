@@ -18,7 +18,7 @@ use apertrust_operations::hazeremoval::HazeRemoval;
 use apertrust_operations::toneequal::ToneEqual;
 use apertrust_operations::{OPERATIONS, bloom, hazeremoval};
 use apertrust_plugin::{
-    Domain, Extent, Geometry, Kernel, Manifest, NotPorted, Operation, ParamValues, Prepared,
+    Domain, Extent, Geometry, Kernel, Manifest, Operation, ParamValues, PrepareError, Prepared,
     Schema, Slot, Stage,
 };
 use apertrust_tools::testing as tools;
@@ -663,7 +663,7 @@ impl Operation for Lead {
         _: &ParamValues,
         _: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
     }
 }
@@ -717,7 +717,7 @@ impl Operation for Magnify {
         _: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let [.., width, height] = image
             .output_region
             .expect("a geometry is told its output region");
@@ -820,7 +820,7 @@ impl Operation for Centre {
         _: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
+    ) -> Result<Prepared, PrepareError> {
         let [x, y, width, height] = image
             .output_region
             .expect("a geometry is told its output region");

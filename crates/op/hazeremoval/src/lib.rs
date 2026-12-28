@@ -29,7 +29,7 @@
 mod setup;
 
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, Operation, Param, ParamValues, PrepareError,
     Prepared, Provenance, Schema, Slot, Stage, Value,
 };
 pub use setup::*;
@@ -126,15 +126,15 @@ impl Operation for HazeRemoval {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<Prepared, NotPorted> {
-        setup::prepare(
+    ) -> Result<Prepared, PrepareError> {
+        Ok(setup::prepare(
             &settings(params),
             input,
             image.whole_image(input),
             image.scale,
             image.full_resolution.map(|full| [full.width, full.height]),
             image.window,
-        )
+        )?)
     }
 
     /// `image_copy`, the one whole-image pass that reads the input, writes the tile's own

@@ -27,7 +27,7 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, Param, ParamValues,
+    Domain, ImageContext, ImageDesc, Kernel, Manifest, Operation, Param, ParamValues, PrepareError,
     Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
@@ -120,7 +120,7 @@ impl Operation for Grain {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // The image's size at full resolution and the pipe's scale reach the kernel in
         // the pass header.
         let prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;

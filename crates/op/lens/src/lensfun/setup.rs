@@ -28,7 +28,8 @@ use apertrust_lensfun::{
     Search, Settings, SubpixelMap, TcaModel,
 };
 use apertrust_plugin::{
-    ImageContext, ImageDesc, NotPorted, ParamValues, Prepared, Resource, Scratch, WarpInterpolator,
+    ImageContext, ImageDesc, NotPorted, ParamValues, PrepareError, Prepared, Resource, Scratch,
+    WarpInterpolator,
 };
 
 use super::Unavailable;
@@ -397,12 +398,12 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensfunGeo
 ///
 /// # Errors
 ///
-/// What [`prepare_with`] does not port.
+/// What [`prepare_with`] refuses.
 pub fn prepare(
     params: &ParamValues,
     image: &ImageContext,
     input: &ImageDesc,
-) -> Result<Prepared, NotPorted> {
+) -> Result<Prepared, PrepareError> {
     prepare_with(super::database(), params, image, input)
 }
 
@@ -419,16 +420,16 @@ pub fn prepare(
 ///
 /// # Errors
 ///
-/// `NotPorted` where lensfun's database is unavailable (`Unavailable`, which the tool
-/// reports), in distort mode, and for warp interpolators other than bicubic.
+/// `Unavailable` where lensfun's database is, its reason in `why`
+/// ([`Unavailable::refusal`]); `NotPorted` in distort mode and for warp interpolators
+/// other than bicubic.
 pub fn prepare_with(
     database: Result<&Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
     input: &ImageDesc,
-) -> Result<Prepared, NotPorted> {
-    let database =
-        database.map_err(|_| not_ported("the Lensfun method without lensfun's database"))?;
+) -> Result<Prepared, PrepareError> {
+    let database = database.map_err(Unavailable::refusal)?;
     let committed = commit(database, params, image);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);
@@ -436,7 +437,7 @@ pub fn prepare_with(
         (Table::default(), false)
     } else {
         if committed.settings.reverse {
-            return Err(not_ported("the Lensfun method's distort mode"));
+            return Err(not_ported("the Lensfun method's distort mode").into());
         }
         let (modifier, _) = committed
             .modifier(size, false)
@@ -457,7 +458,7 @@ pub fn prepare_with(
         });
     }
     if warps && image.warp_interpolator != WarpInterpolator::Bicubic {
-        return Err(not_ported("warp interpolators other than bicubic"));
+        return Err(not_ported("warp interpolators other than bicubic").into());
     }
     let [x, y, width, height] = if warps {
         image.output_region.unwrap_or(input.region())

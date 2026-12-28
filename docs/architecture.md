@@ -271,7 +271,7 @@ Details: [engine.md, The GPU](engine.md#the-gpu), the `slang-kernels` skill.
 
 #### Operations and plugins
 
-Every operation, built-in or third-party, is a plugin behind one interface: a manifest with its slot in darktable's order, a versioned parameter schema, Slang kernels and a CPU-side `prepare`, one crate each (decisions 20 to 22). Built-in operations are compiled in; third-party ones are to come as declarative packages with WebAssembly logic, never native shared libraries.
+Every operation, built-in or third-party, is a plugin behind one interface: a manifest with its slot in darktable's order, a versioned parameter schema, Slang kernels and a CPU-side `prepare`, one crate each (decisions 20 to 22). Built-in operations are compiled in; third-party ones are to come as declarative packages with WebAssembly logic, never native shared libraries. `prepare` refuses as not ported, a setting the port does not cover yet, or as unavailable, a ported operation missing what the install should give it, such as lensfun's database; every client says which (decision 170).
 
 Details: [plugins.md](plugins.md), with the order in [engine.md, Order](engine.md#order) and each operation's slot in [crates/operations/order.md](../crates/operations/order.md).
 

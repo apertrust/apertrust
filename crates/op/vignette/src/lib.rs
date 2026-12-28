@@ -27,8 +27,8 @@
 mod setup;
 
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -130,7 +130,7 @@ impl Operation for Vignette {
         params: &ParamValues,
         _image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // The image's size at full resolution and the pipe's scale reach the kernel in
         // the pass header.
         let prepared = prepare(&settings(params))?;

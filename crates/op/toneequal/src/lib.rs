@@ -23,17 +23,17 @@
 //! Every luminance estimator, with no mask filter (darktable's "preserve details: no"),
 //! EIGF, darktable's default, or averaged EIGF, whose mask is built by whole-image passes
 //! over the whole image at the pipe's scale (decision 15). The guided filters return
-//! [`NotPorted`]. It is in `OPERATIONS` with `default_enabled` off: an unedited photo
-//! does not run it, and the session plans it only while a tool's binding sets one of
-//! its parameters (decision 28).
+//! [`NotPorted`](apertrust_plugin::NotPorted). It is in `OPERATIONS` with
+//! `default_enabled` off: an unedited photo does not run it, and the session plans it
+//! only while a tool's binding sets one of its parameters (decision 28).
 
 pub mod filters;
 mod setup;
 
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
-    ViewDef,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage,
+    Value, ViewDef,
 };
 pub use setup::*;
 
@@ -245,7 +245,7 @@ impl Operation for ToneEqual {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         let mut prepared = prepare(&settings(params), &geometry(image, input))?;
         prepared.zones = image.view_of(MANIFEST.id) == Some(ZONES);
         Ok(apertrust_plugin::Prepared {

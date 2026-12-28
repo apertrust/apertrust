@@ -33,8 +33,8 @@ mod setup;
 
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
-    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage, Value, ViewDef,
+    Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param, ParamValues,
+    PrepareError, Provenance, Schema, Slot, Stage, Value, ViewDef,
 };
 pub use setup::*;
 
@@ -269,7 +269,7 @@ impl Operation for ColorBalanceRgb {
         params: &ParamValues,
         image: &ImageContext,
         input: &ImageDesc,
-    ) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    ) -> Result<apertrust_plugin::Prepared, PrepareError> {
         // Apertrust's working space is fixed: linear Rec2020.
         let mut prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
         let shown = (image.view.as_ref()).filter(|view| view.operation == MANIFEST.id);
@@ -291,7 +291,7 @@ impl Operation for ColorBalanceRgb {
 mod tests {
     use super::*;
 
-    fn prepare_values(values: &ParamValues) -> Result<apertrust_plugin::Prepared, NotPorted> {
+    fn prepare_values(values: &ParamValues) -> Result<apertrust_plugin::Prepared, PrepareError> {
         let params = SCHEMA.resolve(values).unwrap();
         ColorBalanceRgb.prepare(&params, &ImageContext::full(1, 1), &ImageDesc::rgba(1, 1))
     }
