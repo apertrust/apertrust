@@ -5659,7 +5659,7 @@ Built (decision 96, Phase 2's step 2): a built-in workspace beside Complete, id 
 - **The bar:** Photos, Adjust, Detail, Geometry, Effects, History, Complete's ids and icons; Ctrl+1 to Ctrl+5 reach Photos to Effects, History having no default key, as in Complete. Detail is drawn disabled until its first tool. It opens on Adjust.
 - **Photos** pins Collections over Metadata, Styles and Export.
 - **Adjust** pins Scopes over White Balance, Exposure, Dynamic Range, Tones, Haze Removal, Levels, Curves, Colour Balance and Colour Equalizer, in that order; Colour Calibration, the Tone Equalizer and Primaries are Complete's alone.
-- **Geometry** pins Scopes over Rotate and Perspective, Crop and Orientation; **Effects** over Vignetting and Grain, Soften being Complete's; Detail pins Scopes alone until its first tool. History holds its section.
+- **Geometry** pins Scopes over Lens Correction, Rotate and Perspective, Crop and Orientation; **Effects** over Vignetting and Grain, Soften being Complete's; Detail pins Scopes alone until its first tool. History holds its section.
 - **Every other tool is in no tab,** so hidden: a workspace decides only what is shown, and a hidden tool is still processed, in the Hidden tab ([Hidden tools](#hidden-tools)). A new build's tool its lists leave out is hidden too.
 - **The Info tool** is in no tab of either built-in workspace ([The Info tool](#the-info-tool)): Complete's Hidden tab holds it and Tones, Essentials' holds it among the others.
 - **An unknown tab id** kept for it opens Adjust with a warning, as Complete's does.
