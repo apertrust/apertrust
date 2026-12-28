@@ -17,6 +17,7 @@
 use apertrust_plugin::{ParamValues, Value};
 
 use super::*;
+use crate::ProcessingTool;
 use crate::testing::MAPPED;
 
 fn values(controls: &[(&'static str, ControlValue)]) -> ToolValues {
@@ -149,4 +150,22 @@ fn a_factor_s_number_comes_back_to_darktable_s_stored_value_or_one_step_off() {
         }
     }
     assert!(off.is_empty(), "{off:?}");
+}
+
+/// A text control's row binds its text as it is, and back (decision 169).
+#[test]
+fn a_text_binds_as_it_is_and_back() {
+    let definition = crate::testing::LensNames.definition();
+    let camera = "Fujifilm X-T5 «é»";
+    let values = values(&[("camera", ControlValue::Text(camera.to_owned()))]);
+    let text = Value::Text(camera.to_owned());
+    assert_eq!(
+        bind(definition, &values),
+        [Setting::new("lens", "camera", text.clone())]
+    );
+    let unbound = unbind(definition, &params(&[("lens", 0, &[("camera", text)])]));
+    assert_eq!(
+        unbound.unwrap().get("camera"),
+        Some(&ControlValue::Text(camera.to_owned()))
+    );
 }

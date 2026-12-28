@@ -36,6 +36,8 @@ pub enum ControlValue {
     /// A curve's points, `[x, y]` from left to right.
     #[serde(deserialize_with = "apertrust_base::wire::finite")]
     Points(Vec<[f32; 2]>),
+    /// A text control's value (decision 169).
+    Text(String),
 }
 
 /// What the marker beside a control says (principle 7).
@@ -153,6 +155,13 @@ impl ToolValues {
     pub fn points(&self, control: &str) -> Option<&[[f32; 2]]> {
         match self.get(control)? {
             ControlValue::Points(points) => Some(points),
+            _ => None,
+        }
+    }
+
+    pub fn text(&self, control: &str) -> Option<&str> {
+        match self.get(control)? {
+            ControlValue::Text(text) => Some(text),
             _ => None,
         }
     }

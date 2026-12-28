@@ -495,7 +495,7 @@ pub fn moved(tool: &dyn ProcessingTool) -> Edit {
                 None => continue,
             },
             ControlKind::Bool { default } => ControlValue::Bool(!default),
-            ControlKind::Points { .. } => continue,
+            ControlKind::Points { .. } | ControlKind::Text { .. } => continue,
         };
         let _ = edit.set_control(tool, control.id, value, &image);
     }

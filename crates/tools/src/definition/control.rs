@@ -16,6 +16,7 @@
 
 //! Controls, what an edit stores, and the sliders that show numbers.
 
+use apertrust_plugin::text;
 use serde::{Deserialize, Serialize};
 
 use super::{ControlError, End, Track};
@@ -66,6 +67,15 @@ pub enum ControlKind {
     /// increasing from left to right by at least [`MIN_GAP`].
     Points {
         default: &'static [[f32; 2]],
+    },
+    /// A text of at most `max_bytes` bytes of UTF-8 with no control character, the empty
+    /// text among its values (decision 169; `apertrust_plugin::text`): a name chosen from
+    /// a list its operation gives ([`apertrust_plugin::Operation::text_choices`]), as Lens
+    /// Correction's camera and lens. Nothing is trimmed or normalised, and values compare
+    /// byte for byte.
+    Text {
+        default: &'static str,
+        max_bytes: usize,
     },
 }
 
@@ -443,6 +453,16 @@ impl Control {
         }
     }
 
+    /// A text control of at most `max_bytes` bytes, ported ([`ControlKind::Text`]).
+    pub const fn text_of(id: &'static str, default: &'static str, max_bytes: usize) -> Self {
+        Self {
+            id,
+            kind: ControlKind::Text { default, max_bytes },
+            unit: None,
+            unported: false,
+        }
+    }
+
     /// The control with its parameter not ported, taking only its default (decision 29).
     pub const fn unported(mut self) -> Self {
         self.unported = true;
@@ -455,6 +475,7 @@ impl Control {
             ControlKind::Choice { default, .. } => ControlValue::Choice(default),
             ControlKind::Bool { default } => ControlValue::Bool(default),
             ControlKind::Points { default } => ControlValue::Points(default.to_vec()),
+            ControlKind::Text { default, .. } => ControlValue::Text(default.to_owned()),
         }
     }
 
@@ -509,6 +530,20 @@ impl Control {
                     Err(ControlError::Points { control })
                 }
             }
+            (ControlKind::Text { max_bytes, .. }, ControlValue::Text(text)) => {
+                match apertrust_plugin::text::check(text, max_bytes) {
+                    Ok(()) => Ok(()),
+                    Err(text::Fault::TooLong { bytes }) => Err(ControlError::TooLong {
+                        control,
+                        bytes,
+                        max_bytes,
+                    }),
+                    Err(text::Fault::Control) => Err(ControlError::Invalid {
+                        control,
+                        text: text.clone(),
+                    }),
+                }
+            }
             (kind, _) => Err(ControlError::WrongKind {
                 control,
                 expected: match kind {
@@ -516,20 +551,22 @@ impl Control {
                     ControlKind::Choice { .. } => "one of its options",
                     ControlKind::Bool { .. } => "true or false",
                     ControlKind::Points { .. } => "points",
+                    ControlKind::Text { .. } => "text",
                 },
             }),
         }
     }
 
     /// Reads a value from text, as edits and the CLI write it: a number, an option by id
-    /// or index, `true` or `false`, or points as `x,y` pairs separated by spaces. The
-    /// result still needs [`Self::check`].
+    /// or index, `true` or `false`, points as `x,y` pairs separated by spaces, or a text
+    /// as it is, untrimmed. The result still needs [`Self::check`].
     pub fn parse(&self, text: &str) -> Result<ControlValue, ControlError> {
         let control = self.id;
         let invalid = || ControlError::Invalid {
             control,
             text: text.to_owned(),
         };
+        let given = text;
         let text = text.trim();
         match self.kind {
             ControlKind::Number { .. } => text
@@ -556,12 +593,13 @@ impl Control {
                 .collect::<Option<Vec<_>>>()
                 .map(ControlValue::Points)
                 .ok_or_else(invalid),
+            ControlKind::Text { .. } => Ok(ControlValue::Text(given.to_owned())),
         }
     }
 
     /// The value as text that [`Self::parse`] reads back exactly: a number in its
     /// shortest exact form, an option by its id, `true` or `false`, points as `x,y`
-    /// pairs.
+    /// pairs, a text as it is.
     pub fn text(&self, value: &ControlValue) -> String {
         match (self.kind, value) {
             (ControlKind::Choice { options, .. }, ControlValue::Choice(index)) => options
@@ -575,6 +613,7 @@ impl Control {
                 .map(|[x, y]| format!("{x},{y}"))
                 .collect::<Vec<_>>()
                 .join(" "),
+            (_, ControlValue::Text(text)) => text.clone(),
         }
     }
 
@@ -585,9 +624,10 @@ impl Control {
     }
 
     /// A value read from a saved edit, made usable as decision 21 asks: a number or a
-    /// point's coordinate outside its range is brought to its nearer end. An option the
-    /// control lacks or does not port, a value of the wrong kind, NaN and points out of
-    /// order stay refused.
+    /// point's coordinate outside its range is brought to its nearer end, and a text too
+    /// long cut at the last character boundary within its most bytes (decision 169). An
+    /// option the control lacks or does not port, a value of the wrong kind, NaN, points
+    /// out of order and a text with a control character stay refused.
     pub fn clamp(&self, value: ControlValue) -> Result<ControlValue, ControlError> {
         let value = match (self.kind, value) {
             (ControlKind::Number { min, max, .. }, ControlValue::Number(v)) if !v.is_nan() => {
@@ -599,6 +639,9 @@ impl Control {
                     .map(|point| point.map(|v| if v.is_nan() { v } else { v.clamp(0.0, 1.0) }))
                     .collect(),
             ),
+            (ControlKind::Text { max_bytes, .. }, ControlValue::Text(value)) => {
+                ControlValue::Text(text::cut(&value, max_bytes).to_owned())
+            }
             (_, value) => value,
         };
         self.check(&value).map(|()| value)

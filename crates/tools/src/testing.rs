@@ -20,17 +20,20 @@
 //! auto adjust, a small synthetic photo's image context, and
 //! darktable's sliders, which each tool's slider table is held to
 //! ([`slider_differences`]); [`UnknownCamera`], whose every render notes that Lens
-//! correction's Lensfun method finds no camera; and, in this crate alone, the fixtures the
+//! correction's Lensfun method finds no camera; [`LensNames`], whose camera and lens are
+//! text controls with lists; and, in this crate alone, the fixtures the
 //! tests of a tool's definition share (`definition`).
 
 mod auto_adjusting;
 #[cfg(test)]
 pub(crate) mod definition;
+mod lens_names;
 mod unknown_camera;
 
 pub use auto_adjusting::{
     LIFTING_BRIGHT, Leveling, Lifting, METER, METERED, METERED_ENOUGH, Metering,
 };
+pub use lens_names::LensNames;
 pub use unknown_camera::{UNKNOWN_CAMERA, UNKNOWN_CAMERA_NOTE, UnknownCamera};
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};

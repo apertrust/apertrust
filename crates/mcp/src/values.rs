@@ -16,9 +16,9 @@
 
 //! A control's value as JSON, as the MCP tools read and write it: a number as a number, a
 //! choice by its option's id, a switch as `true` or `false`, a curve as its `[x, y]`
-//! points; and the JSON Schema of each control's value, which `list_tools` gives. A value
-//! read is the control's own, through its `parse` and `check`, so the agent's values take
-//! the rules `apertrust-cli edit --set` takes.
+//! points, a text as a string; and the JSON Schema of each control's value, which
+//! `list_tools` gives. A value read is the control's own, through its `parse` and
+//! `check`, so the agent's values take the rules `apertrust-cli edit --set` takes.
 
 use apertrust_tools::{Control, ControlKind, ControlValue, MAX_POINTS, MIN_POINTS};
 use serde_json::{Value, json};
@@ -33,6 +33,7 @@ pub fn to_json(control: &Control, value: &ControlValue) -> Value {
         (_, ControlValue::Choice(index)) => json!(index),
         (_, ControlValue::Bool(on)) => json!(on),
         (_, ControlValue::Points(points)) => json!(points),
+        (_, ControlValue::Text(text)) => json!(text),
     }
 }
 
@@ -40,6 +41,12 @@ pub fn to_json(control: &Control, value: &ControlValue) -> Value {
 /// of another kind, an option the control lacks or a number outside its range, giving the
 /// range.
 pub fn from_json(control: &Control, value: &Value) -> Result<ControlValue, String> {
+    // A text control takes a string as it is, never a number or a switch written out.
+    if let ControlKind::Text { .. } = control.kind
+        && !value.is_string()
+    {
+        return Err(format!("{}: {value} is no text", control.id));
+    }
     let text = match value {
         Value::Number(number) => number.to_string(),
         Value::String(text) => text.clone(),
@@ -78,6 +85,8 @@ pub fn schema(control: &Control) -> Value {
             json!({ "type": "string", "enum": ported })
         }
         ControlKind::Bool { .. } => json!({ "type": "boolean" }),
+        // JSON Schema's maxLength counts characters, not the bytes the control holds.
+        ControlKind::Text { .. } => json!({ "type": "string" }),
         ControlKind::Points { .. } => json!({
             "type": "array",
             "minItems": MIN_POINTS,

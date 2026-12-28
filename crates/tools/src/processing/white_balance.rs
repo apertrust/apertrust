@@ -529,7 +529,7 @@ impl ProcessingTool for WhiteBalance {
                     ControlValue::Number(value) => Value::Float(*value),
                     ControlValue::Choice(index) => Value::Choice(operation_preset(*index)),
                     ControlValue::Bool(on) => Value::Bool(*on),
-                    ControlValue::Points(_) => return None,
+                    ControlValue::Points(_) | ControlValue::Text(_) => return None,
                 };
                 Some(Setting::new(OPERATION, param(control.id), value))
             })

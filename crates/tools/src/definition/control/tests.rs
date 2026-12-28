@@ -179,6 +179,41 @@ fn a_saved_value_out_of_range_is_clamped() {
     assert!(control("mode").clamp(ControlValue::Choice(5)).is_err());
 }
 
+/// A text control of at most 8 bytes, empty by default.
+static NAME: Control = Control::text_of("name", "", 8);
+
+/// A text control holds its text as it is, refused past its most bytes or with a control
+/// character, and a saved one too long is cut on a character's boundary (decision 169).
+#[test]
+fn a_text_is_kept_as_it_is_within_its_most_bytes() {
+    assert_eq!(NAME.default(), ControlValue::Text(String::new()));
+    let text = |text: &str| ControlValue::Text(text.to_owned());
+    for given in ["", " Ricoh ", "123456é", "Näme"] {
+        assert_eq!(NAME.check(&text(given)), Ok(()), "{given:?}");
+        assert_eq!(NAME.parse(given), Ok(text(given)), "{given:?}");
+        assert_eq!(NAME.text(&text(given)), given);
+    }
+    assert_eq!(
+        NAME.check(&text("1234567é")),
+        Err(ControlError::TooLong {
+            control: "name",
+            bytes: 9,
+            max_bytes: 8
+        })
+    );
+    assert!(matches!(
+        NAME.check(&text("a\tb")),
+        Err(ControlError::Invalid { .. })
+    ));
+    assert!(matches!(
+        NAME.check(&ControlValue::Number(1.0)),
+        Err(ControlError::WrongKind { .. })
+    ));
+    assert_eq!(NAME.clamp(text("1234567é")), Ok(text("1234567")));
+    assert_eq!(NAME.clamp(text("123456789")), Ok(text("12345678")));
+    assert!(NAME.clamp(text("a\nb")).is_err());
+}
+
 /// Rotate and Perspective's `log2_curve` (`ashift.c`), as its tool restates it for its
 /// aspect adjust: SET `log2(p · 1.5 + 0.5) / 2 + 0.5`, GET `(2^(2p − 1) − 0.5) / 1.5`, its
 /// exponent in double.
