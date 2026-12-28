@@ -312,6 +312,7 @@ impl Headless {
             | Event::ExportPreview { .. }
             | Event::Summary { .. }
             | Event::UpdateDownload { .. }
+            | Event::TextChoices { .. }
             | Event::Library(_)
             | Event::Selection(_)
             | Event::View(_)

@@ -48,7 +48,8 @@ use apertrust_library::sidecar::{Newer, Problem, Reason, SidecarError};
 use apertrust_library::summary::{Facts, Summed};
 use apertrust_library::walk::WalkedFolder;
 use apertrust_plugin::{
-    Checkerboard, NotPorted, ParamError, Percentile, RAW_HISTOGRAM_BINS, RawHistogram, ReadoutValue,
+    Checkerboard, NotPorted, ParamError, Percentile, RAW_HISTOGRAM_BINS, RawHistogram,
+    ReadoutValue, TextChoice, TextChoices, TextDetail,
 };
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
@@ -419,6 +420,11 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::Summarise {
             photos: vec![photo(), other()],
         },
+        Command::TextChoices {
+            tool: "lens_correction".to_owned(),
+            control: "lens".to_owned(),
+            typed: Some("Canon EF 50".to_owned()),
+        },
         Command::DownloadUpdate {
             url: "https://github.com/apertrust/apertrust/releases/download/nightly/x.app.tar.gz"
                 .to_owned(),
@@ -508,7 +514,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 50;
+pub(super) const COMMAND_VARIANTS: usize = 51;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -564,6 +570,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::AutoAdjust { .. } => 47,
         Command::ToneMapper(_) => 48,
         Command::DownloadUpdate { .. } => 49,
+        Command::TextChoices { .. } => 50,
         Command::Test(_) => return None,
     })
 }
@@ -1327,6 +1334,22 @@ fn every_event() -> Vec<Event> {
             open: 17,
             result: Err("cannot reach github.com".to_owned()),
         },
+        Event::TextChoices {
+            command: 18,
+            tool: "lens_correction".to_owned(),
+            control: "camera".to_owned(),
+            choices: Ok(text_choices()),
+        },
+        Event::TextChoices {
+            command: 19,
+            tool: "lens_correction".to_owned(),
+            control: "lens".to_owned(),
+            choices: Err(apertrust_plugin::Unavailable {
+                operation: "lens",
+                what: "the Lensfun method",
+                why: "lensfun's database is not installed".to_owned(),
+            }),
+        },
         Event::Library(LibraryEvent::Opened {
             open: 4,
             name: "photos".to_owned(),
@@ -1791,6 +1814,10 @@ fn every_event() -> Vec<Event> {
                 tool: "tone_equalizer".to_owned(),
                 compute: "fit_zones".to_owned(),
             },
+            SessionError::NoTextChoices {
+                tool: "lens_correction".to_owned(),
+                control: "focal".to_owned(),
+            },
             SessionError::UnknownView {
                 tool: "exposure".to_owned(),
                 view: "zones".to_owned(),
@@ -1849,7 +1876,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 24;
+const EVENT_VARIANTS: usize = 25;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1880,7 +1907,31 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::Readout(_) => 21,
         Event::Notice { .. } => 22,
         Event::UpdateDownload { .. } => 23,
+        Event::TextChoices { .. } => 24,
     })
+}
+
+/// A camera's names, one of them a match with its details, and every camera.
+fn text_choices() -> TextChoices {
+    let choice = |model: &str| TextChoice {
+        value: model.to_owned(),
+        group: "Fujifilm".to_owned(),
+        label: model.to_owned(),
+        details: vec![
+            TextDetail {
+                id: "mount",
+                value: "Fujifilm X".to_owned(),
+            },
+            TextDetail {
+                id: "crop_factor",
+                value: "1.53".to_owned(),
+            },
+        ],
+    };
+    TextChoices {
+        matches: vec![choice("X-T5")],
+        all: vec![choice("X-T5"), choice("X100VI")],
+    }
 }
 
 /// A preview with every fate and every problem, each with its row and fix.
@@ -2092,7 +2143,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 54;
+const SESSION_ERROR_VARIANTS: usize = 55;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -2151,6 +2202,7 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::UnknownView { .. } => 51,
         SessionError::ViewOff { .. } => 52,
         SessionError::DeviceLost(_) => 53,
+        SessionError::NoTextChoices { .. } => 54,
     }
 }
 
@@ -2557,6 +2609,14 @@ fn every_command_states_its_access() {
         (
             Command::Summarise {
                 photos: vec![photo(), other()],
+            },
+            Access::View,
+        ),
+        (
+            Command::TextChoices {
+                tool: "lens_correction".to_owned(),
+                control: "camera".to_owned(),
+                typed: None,
             },
             Access::View,
         ),

@@ -879,6 +879,9 @@ impl Mirror {
             Event::UpdateDownload { open, result } => {
                 reactions.push(Reaction::UpdateDownload { open, result });
             }
+            // A text control's names, which no row of the Tools panel asks for yet
+            // (decision 171).
+            Event::TextChoices { .. } => {}
             // The sample photos' answers, Get Sample Photos…'s (decision 129).
             Event::Library(LibraryEvent::SamplesRelease { open, release }) => {
                 reactions.push(Reaction::SamplesRelease { open, release });
