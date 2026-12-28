@@ -14,7 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Lens Correction's invariants for the embedded method (`docs/tools/lens-correction.md`,
+//! Lens Correction's invariants for the embedded method and Only manual vignette
+//! (`docs/tools/lens-correction.md`,
 //! Invariants), one test per row, each named after its row: a switched tool's (decision
 //! 32), N0 off, N1 on at darktable's defaults, N3 each control moved and the tool reset,
 //! N4 the order, then N5, the method's options, N6, the fine-tunes' conditions, N8,
@@ -220,16 +221,22 @@ fn n1_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
 
 // N3: each control moved, then reset.
 
-/// Each fine-tune moved to a value that changes the frame, Image scale, and Corrections
-/// set to an option that leaves a correction out; Correction method written at its
-/// default, which turns the tool on and leaves the frame as it was.
-const MOVES: [&[(&str, f32)]; 6] = [
+/// Each fine-tune moved to a value that changes the frame, Image scale, Corrections set to
+/// an option that leaves a correction out, each manual vignette control, alone and with
+/// Only manual vignette; Correction method written at its default, which turns the tool on
+/// and leaves the frame as it was.
+const MOVES: [&[(&str, f32)]; 11] = [
     &[("distortion", 0.5)],
     &[("vignetting", 1.5)],
     &[("fine_tune_tca_red", 2.0), ("fine_tune_tca_blue", 0.0)],
     &[("image_scale", 1.2)],
     &[("corrections", 5.0)],
     &[("distortion", 0.5), ("method", 0.0), ("vignetting", 0.2)],
+    &[("strength", 50.0)],
+    &[("strength", 60.0), ("radius", 20.0)],
+    &[("strength", 80.0), ("steepness", 90.0)],
+    &[("method", 2.0), ("strength", 50.0)],
+    &[("method", 2.0), ("strength", 80.0), ("radius", 10.0)],
 ];
 
 /// Each move changes the frame from the tool on at its defaults; reset by `ResetControl`,
@@ -286,10 +293,11 @@ fn edit_of(set: &[(&str, f32)], image: &ImageContext) -> Edit {
 
 // N4: the order controls were set in.
 
-const PAIRS: [[(&str, f32); 2]; 3] = [
+const PAIRS: [[(&str, f32); 2]; 4] = [
     [("distortion", 0.5), ("image_scale", 1.1)],
     [("corrections", 5.0), ("vignetting", 0.3)],
     [("fine_tune_tca_red", 1.5), ("fine_tune_tca_blue", 0.5)],
+    [("strength", 40.0), ("method", 2.0)],
 ];
 
 /// One pipeline sets `first`, then both; another sets `second`, then both: the two frames
@@ -314,18 +322,25 @@ fn n4_controls_render_the_same_whichever_came_first() {
 
 // N5: the method's options.
 
-/// Correction method lists Embedded metadata and Lensfun database on a raw that carries
-/// corrections, Lensfun database alone on one without; writing Embedded metadata on a raw
-/// without is refused, and Lensfun database, which is not ported, on either.
+/// Correction method lists Embedded metadata, Lensfun database and Only manual vignette on a
+/// raw that carries corrections, the last two on one without; writing Embedded metadata on a
+/// raw without is refused, and Lensfun database, which is not ported, on either.
 #[test]
 fn n5_the_method_lists_what_the_photo_has() {
     let with = corrected(common::photo());
     let without = common::photo();
     assert_eq!(
         TOOL.options("method", &with),
-        ["embedded_metadata", "lensfun_database"]
+        [
+            "embedded_metadata",
+            "lensfun_database",
+            "only_manual_vignette"
+        ]
     );
-    assert_eq!(TOOL.options("method", &without), ["lensfun_database"]);
+    assert_eq!(
+        TOOL.options("method", &without),
+        ["lensfun_database", "only_manual_vignette"]
+    );
     let embedded = ControlValue::Choice(0);
     let lensfun = ControlValue::Choice(1);
     Edit::default()
@@ -341,6 +356,25 @@ fn n5_the_method_lists_what_the_photo_has() {
             .set_control(TOOL, "method", lensfun.clone(), image)
             .unwrap_err();
         assert!(matches!(error, EditError::Control { .. }), "{error:?}");
+        edit.set_control(TOOL, "method", ControlValue::Choice(2), image)
+            .unwrap();
+    }
+}
+
+/// Only manual vignette applies to every raw: on one that carries no corrections the tool
+/// binds it with its manual vignette, and the operation accepts it.
+#[test]
+fn n5_only_manual_vignette_applies_without_corrections() {
+    for image in [common::photo(), corrected(common::photo())] {
+        let edit = edit_of(&[("method", 2.0), ("strength", 50.0)], &image);
+        let params = switched::bound(&edit, LENS, &image).unwrap();
+        assert_eq!(params.choice("method"), lens::ONLY_VIGNETTE);
+        assert_eq!(params.float("v_strength"), 0.5);
+        let resolved = Lens
+            .schema()
+            .resolve_over(&lens::defaults(&image), &params)
+            .unwrap();
+        assert!(lens::commit(&resolved, &image).is_ok());
     }
 }
 
@@ -375,13 +409,15 @@ fn n5_embedded_metadata_held_by_a_pasted_edit_is_not_applied_without_corrections
 // N6: the fine-tunes' conditions.
 
 /// The conditions are the tool's own (`lens_correction/tests.rs`, Sony, Fujifilm, DNG with
-/// and without each opcode, Olympus with and without chromatic aberration data); here the
-/// reason a disabled fine-tune gives has its words in every language.
+/// and without each opcode, Olympus with and without chromatic aberration data); here each
+/// reason a control gives for being disabled has its words in every language.
 #[test]
-fn n6_the_reason_a_fine_tune_is_disabled_has_its_words() {
-    let id = apertrust_tools::messages::unavailable(LENS_CORRECTION, "not_recorded");
-    for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
-        assert!(Translator::new(locale).has(&id), "{}: no {id}", locale.id());
+fn n6_the_reason_a_control_is_disabled_has_its_words() {
+    for reason in ["not_recorded", "method_not_applied", "lensfun_not_ported"] {
+        let id = apertrust_tools::messages::unavailable(LENS_CORRECTION, reason);
+        for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
+            assert!(Translator::new(locale).has(&id), "{}: no {id}", locale.id());
+        }
     }
 }
 

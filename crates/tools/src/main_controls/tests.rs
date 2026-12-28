@@ -191,15 +191,25 @@ static CASES: &[Case] = &[
         shows: &["light_presets", "temperature", "tint", "warning"],
         more: 1,
     },
-    // Corrections shows first (decision 152), and Correction method will: while Lensfun
-    // database is not ported it offers nothing but Embedded metadata, so it is not counted
-    // (rule 6). The embedded method's Fine-tuning group is one entry of More's.
+    // Correction method and Corrections show first (decision 152). While Lensfun database
+    // is not ported Correction method still offers Embedded metadata and Only manual
+    // vignette (rule 6). The embedded method's Fine-tuning group and the Manual vignette
+    // correction group are one entry each of More's; Only manual vignette hides Corrections
+    // and Fine-tuning, leaving its group alone.
     Case {
         tool: "lens_correction",
         set: &[],
         image: corrected,
         tabs: &[],
-        shows: &["corrections"],
+        shows: &["method", "corrections"],
+        more: 2,
+    },
+    Case {
+        tool: "lens_correction",
+        set: &[("method", "only_manual_vignette")],
+        image: corrected,
+        tabs: &[],
+        shows: &["method"],
         more: 1,
     },
     whole("rotate_and_perspective", &[]),

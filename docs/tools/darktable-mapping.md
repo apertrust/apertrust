@@ -253,6 +253,10 @@ Operations: `lens`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
+| Correction method (`method`) | `lens.method` | one of: |
+| ↳ Embedded metadata (`embedded_metadata`) | | `embedded_metadata` |
+| ↳ Lensfun database (`lensfun_database`) | | not ported |
+| ↳ Only manual vignette (`only_manual_vignette`) | | `only_vignette` |
 | Corrections (`corrections`) | `lens.modify_flags` | one of: |
 | ↳ None (`none`) | | `none` |
 | ↳ All (`all`) | | `all` |
@@ -267,12 +271,9 @@ Operations: `lens`.
 | TCA red (`fine_tune_tca_red`) | `lens.cor_ca_r_ft` | same value |
 | TCA blue (`fine_tune_tca_blue`) | `lens.cor_ca_b_ft` | same value |
 | Image scale (`image_scale`) | `lens.scale_md` | same value |
-
-Only their default ported: Correction method (`method`).
-
-Fixed: `lens.v_strength`, `lens.v_radius`, `lens.v_steepness`.
-
-Owned, moved by no control probed alone: `lens.method`.
+| Strength (`strength`) | `lens.v_strength` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Radius (`radius`) | `lens.v_radius` | 20 → 0.2; 80 → 0.8 |
+| Steepness (`steepness`) | `lens.v_steepness` | 20 → 0.2; 80 → 0.8 |
 
 ### Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift
 

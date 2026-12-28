@@ -22,7 +22,7 @@ In darktable's `gui_init` order, one-line rows, no tabs:
    - **Embedded metadata:** the Fine-tuning group, collapsible, closed at first.
    - **Lensfun database:** Camera model, Lens model, the Focal length, Aperture and Distance line, Target geometry, Scale, Mode, TCA override, TCA red and TCA blue.
    - **Only manual vignette:** nothing.
-4. **Manual vignette correction,** a collapsible group, closed at first, under every method: Strength with Show vignette correction at its end, Radius and Steepness.
+4. **Manual vignette correction,** a collapsible group, closed at first, under every method: Strength, Radius and Steepness. Show vignette correction, at Strength's end, is planned.
 
 ### The controls
 
@@ -48,7 +48,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 | `tca_override` | TCA override | toggle | off or on | off | `tca_override` |
 | `tca_red` | TCA red | slider | 0.99 to 1.01 | 1 | `tca_r` |
 | `tca_blue` | TCA blue | slider | 0.99 to 1.01 | 1 | `tca_b` |
-| `strength` | Strength | slider, Manual vignette correction, with Show vignette correction | 0 % to 100 % | 0 % | `v_strength` |
+| `strength` | Strength | slider, Manual vignette correction; Show vignette correction at its end is planned | 0 % to 100 % | 0 % | `v_strength` |
 | `radius` | Radius | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_radius` |
 | `steepness` | Steepness | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_steepness` |
 
@@ -70,9 +70,9 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 ### Built and planned
 
-- **Built (0.2, Phase 3), the binding of the embedded method:** Correction method, listing Embedded metadata only on a raw that carries corrections and Lensfun database drawn disabled; Corrections; and the Fine-tuning group, closed at first, with Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while the method is Embedded metadata. The tool is switched, background only, not safe to copy and not in styles, in Geometry first. A fine-tune the raw's data cannot move is drawn disabled, for Sony, Fujifilm, DNG and Olympus raws, a DNG's included, where the controls table has them hidden: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. Panasonic's rows come with its port. Its three manual vignette parameters are fixed at the operation's default, off, until their rows are built.
+- **Built (0.2, Phase 3), the binding of the embedded method and Only manual vignette:** Correction method, listing Embedded metadata only on a raw that carries corrections, Only manual vignette, and Lensfun database drawn disabled; Corrections; the Fine-tuning group, closed at first, with Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while the method is Embedded metadata; and the Manual vignette correction group, closed at first, under every method, with Strength, Radius and Steepness, each a percentage of the fraction the operation stores. Only manual vignette hides Corrections and Fine-tuning and binds the manual vignette alone. The tool is switched, background only, not safe to copy and not in styles, in Geometry first. A fine-tune the raw's data cannot move is drawn disabled, for Sony, Fujifilm, DNG and Olympus raws, a DNG's included, where the controls table has them hidden: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. Panasonic's rows come with its port.
 - **Planned for 0.2 (Phase 3),** each part its own pull requests:
-  1. **The rest of the embedded method:** the Corrections done readout, Manual vignette correction with Show vignette correction, Only manual vignette and Image scale's automatic scale. Its operation is built, but the tool leaves Only manual vignette out of Correction method until these rows are built, so a raw without embedded corrections defaults to Lensfun database, which is not ported: the tool then binds nothing, and its method row shows Lensfun database chosen and disabled. The automatic scale waits for the compute's readout (decision 19), which a built compute needs. Panasonic's distortion joins with its port (task 21).
+  1. **The rest of the embedded method:** the Corrections done readout, Show vignette correction at Strength's end and Image scale's automatic scale. A raw without embedded corrections defaults to Lensfun database, which is not ported: the tool then binds nothing, its method row shows Lensfun database chosen and disabled, and Only manual vignette stays the choice that applies. The automatic scale waits for the compute's readout (decision 19), which a built compute needs. Panasonic's distortion joins with its port (task 21).
   2. **The Lensfun method:** the database shipped beside the program (decision 165), the lens list rows over `Operation::text_choices`, the fields line, Target geometry, Scale, Mode and TCA, then the shading warning (task 22). Until it lands, Lensfun database stays drawn disabled.
 - **Not planned:** darktable's "use latest algorithm" check box, shown only for an edit made with version 1 of the embedded algorithm (rule 12). The import of darktable's edits leaves such a module out, naming it (decision 51).
 
@@ -80,7 +80,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 - `crates/tools/src/processing/lens_correction.rs`: the definition and the binding; its unit tests, `lens_correction/tests.rs`, hold the page, the sliders against darktable's, the ownership, the options per photo and the fine-tunes' conditions.
 - The operation: `crates/op/lens`, specified in [../ports/lens.md](../ports/lens.md); `corrections_done(params, image)` is its pure readout.
-- `crates/tools/tests/lens_correction.rs`: the invariant rows N0, N1, N3, N4, N5, N8, N9 and N14 and the words of N6's reason; the rows that need the parts below come with them.
+- `crates/tools/tests/lens_correction.rs`: the invariant rows N0, N1, N3, N4, N5, N8, N9 and N14 and the words of the reasons a control is disabled (N6's); N3 and N4 move the manual vignette's controls and Only manual vignette; the rows that need the parts below come with them.
 - The app draws the page from the definition ([gui.md](../gui.md#tool-panels-from-definitions)); the lens list row is a new row kind, planned with the Lensfun part.
 
 ### Checking a change
@@ -93,7 +93,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 ### Status
 
-Tool `lens_correction`, version 1, switched, background only, no Auto. Its reference is darktable 5.8.0 (tag `release-5.8.0`, decision 166), where every other tool's is 5.6.2. For 0.2 (Phase 3), in parts: the embedded method's binding is built, the rest of that method and then Lensfun's follow ([Built and planned](#built-and-planned)).
+Tool `lens_correction`, version 1, switched, background only, no Auto. Its reference is darktable 5.8.0 (tag `release-5.8.0`, decision 166), where every other tool's is 5.6.2. For 0.2 (Phase 3), in parts: the embedded method's binding, Only manual vignette and the manual vignette's rows are built, the rest of the embedded method and then Lensfun's follow ([Built and planned](#built-and-planned)).
 
 Its header's tooltip (`tool-lens_correction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Corrects the lens's distortion, colour fringes and dark corners, from the corrections the raw carries or from the Lensfun database." darktable's description, "correct lenses optical flaws", is too short to tell a person when to reach for it.
 
@@ -124,7 +124,7 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 | TCA override (`tca_override`) | toggle | off or on | off | | Lensfun database, not on a monochrome raw | "Override the lens profile's transverse chromatic aberration with TCA red and TCA blue." |
 | TCA red (`tca_red`) | slider | 0.99 to 1.01 | 1 | 5 | Lensfun database, TCA override on, not on a monochrome raw | "Transversal chromatic aberration red." |
 | TCA blue (`tca_blue`) | slider | 0.99 to 1.01 | 1 | 5 | as TCA red | "Transversal chromatic aberration blue." |
-| Strength (`strength`) | slider in Manual vignette correction, %; its end Show vignette correction | 0 % to 100 % | 0 % | 1 | always | "Amount of the applied optical vignetting correction." |
+| Strength (`strength`) | slider in Manual vignette correction, %; its end, planned, Show vignette correction | 0 % to 100 % | 0 % | 1 | always | "Amount of the applied optical vignetting correction." |
 | Radius (`radius`) | slider in Manual vignette correction, % | 0 % to 100 % | 50 % | 1 | always | "Radius of uncorrected centre." |
 | Steepness (`steepness`) | slider in Manual vignette correction, % | 0 % to 100 % | 50 % | 1 | always | "Steepness of the correction effect outside of radius." |
 
@@ -213,8 +213,9 @@ TCA override is a toggle row. While on, TCA red and TCA blue replace the profile
 #### Manual vignette correction
 
 - **Under every method,** closed at first.
-- **Strength, Radius and Steepness** are percentages, darktable's factor 100 and one decimal.
-- **Strength's end** is Show vignette correction (decision 134), a `View`: the correction's gain drawn over the photo, as darktable's showmask quad draws it (`_visualize_callback`). It is view state, never stored, no history step and never exported. Another view, Esc, a press on the photo, another photo, or the tool's reset or turning off turns it off (rule 10). darktable turns it off as the module loses focus; Apertrust has no focused tool, so the view's own rules replace that.
+- **Strength, Radius and Steepness** are percentages, darktable's factor 100 and one decimal: each control holds 0 to 100 and binds its parameter as the control over 100, so 50 % is 0.5. A control at its default writes nothing.
+- **Only manual vignette** binds the manual vignette alone: the method and the three parameters, never Corrections or the fine-tunes, which it hides. Where the method is Lensfun database, not ported, the three rows are disabled with the tooltip "Lensfun database isn't available yet. Choose Only manual vignette to apply this.".
+- **Strength's end,** planned, is Show vignette correction (decision 134), a `View`: the correction's gain drawn over the photo, as darktable's showmask quad draws it (`_visualize_callback`). It is view state, never stored, no history step and never exported. Another view, Esc, a press on the photo, another photo, or the tool's reset or turning off turns it off (rule 10). darktable turns it off as the module loses focus; Apertrust has no focused tool, so the view's own rules replace that.
 
 ### The lens follows the photo
 
@@ -351,6 +352,7 @@ darktable's labels and tooltips from its catalogue, in British English, capitali
 | TCA override | Ручне регулювання поперечних ХА | Nadpisanie poprzecznej aberracji chromatycznej | label |
 | Manual vignette correction | Ручна корекція віньєтування | Manualna korekcja winietowania | group |
 | Strength, Radius, Steepness | Інтенсивність, Радіус, Крутизна | Siła, Promień, Nachylenie | labels |
+| Amount of the applied optical vignetting correction.; Radius of uncorrected centre.; Steepness of the correction effect outside of radius. | Обсяг застосованої корекції оптичного віньєтування.; Радіус невиправленого центру.; Крутизна ефекту корекції за межами радіуса. | Moc korekcji winietowania.; Promień niekorygowanego centrum.; Stromość efektu korekcji poza promieniem. | the three tooltips, darktable's |
 | Show vignette correction | Показати корекцію віньєтування | Pokaż korekcję winietowania | Apertrust's (decision 134) |
 | Camera not in the Lensfun database; Lens not in the Lensfun database; Lens not detected: choose it from the list | Камери немає в базі даних Lensfun; Об'єктива немає в базі даних Lensfun; Об'єктив не визначено: виберіть його зі списку | Brak aparatu w bazie Lensfun; Brak obiektywu w bazie Lensfun; Nie wykryto obiektywu: wybierz go z listy | Apertrust's, the warning lines |
 | This camera isn't in the Lensfun database. Choose one from the list. | Цієї камери немає в базі даних Lensfun. Виберіть її зі списку. | Tego aparatu nie ma w bazie danych Lensfun. Wybierz go z listy. | the camera row's tooltip while not found: darktable's first line, Apertrust's second |
@@ -361,6 +363,7 @@ darktable's labels and tooltips from its catalogue, in British English, capitali
 | The camera's shading compensation already corrected vignetting in the raw data, and Lensfun corrects it again on top of that, possibly brightening the corners. Leave vignetting out of the corrections, or turn shading compensation off in the camera for future shots. | darktable's `uk.po`, its lines joined | darktable's `pl.po`, its lines joined into sentences | its tooltip, darktable's |
 | This photo's corrections hold none. | Корекції цього фото їх не містять. | Korekcje tego zdjęcia ich nie zawierają. | Apertrust's, a disabled fine-tune's tooltip, in place of its promise |
 | The correction method can't apply to this photo. | Метод корекції не може діяти на цьому фото. | Metoda korekcji nie może działać na tym zdjęciu. | Apertrust's, the tooltip of every row but Correction method while the method chosen cannot apply |
+| Lensfun database isn't available yet. Choose Only manual vignette to apply this. | База даних Lensfun ще недоступна. Виберіть «Лише ручна корекція віньєтування», щоб застосувати це. | Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować. | Apertrust's, the tooltip of the manual vignette's rows while Lensfun database is chosen |
 | vignette, chromatic aberrations, distortion | the English words, darktable's `uk.po` leaving them untranslated | winietowanie, aberracje | darktable's aliases, for Find Tool |
 
 darktable's Polish "TCA blue" fine-tune tooltip says red ("dostrajanie czerwieni"), a slip in its catalogue. The Polish word here is "dostrajanie błękitu w korekcie aberracji chromatycznej", Apertrust's.

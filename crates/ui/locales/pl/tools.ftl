@@ -736,7 +736,7 @@ tool-white_balance-picker-spot-promise = Uczyń obszar neutralnym: przeciągnij 
 tool-white_balance-cursor-spot-how = Kliknij neutralny obszar lub zaznacz go przeciągnięciem
 
 ## Korekcja obiektywu (docs/tools/lens-correction.md): terminy z polskiego tłumaczenia
-## darktable; opis, podpowiedź trybu i brak korekcji to szkice Apertrust.
+## darktable; opis, podpowiedź trybu, brak korekcji i jeszcze niedostępna baza Lensfun to szkice Apertrust.
 
 tool-lens_correction-title = Korekcja obiektywu
     .search = Korekcja obiektywu|winietowanie|aberracje
@@ -747,6 +747,7 @@ tool-lens_correction-control-method-full = Tryb korekcji
 tool-lens_correction-control-method-promise = Wybierz tryb korekcji na podstawie danych i algorytmów z projektu Lensfun albo osadzonych metadanych producenta aparatu lub oprogramowania.
 tool-lens_correction-control-method-option-embedded_metadata = Osadzone metadane
 tool-lens_correction-control-method-option-lensfun_database = Baza Lensfun
+tool-lens_correction-control-method-option-only_manual_vignette = Tylko manualne winietowanie
 tool-lens_correction-control-corrections-label = Korekcje
 tool-lens_correction-control-corrections-full = Korekcje
 tool-lens_correction-control-corrections-promise = Jakie korekcje zastosować.
@@ -774,8 +775,19 @@ tool-lens_correction-control-fine_tune_tca_blue-promise = Dostrajanie błękitu 
 tool-lens_correction-control-image_scale-label = Skala obrazu
 tool-lens_correction-control-image_scale-full = Skala obrazu
 tool-lens_correction-control-image_scale-promise = Skalowanie obrazu.
+tool-lens_correction-collapsible-manual_vignette_correction = Manualna korekcja winietowania
+tool-lens_correction-control-strength-label = Siła
+tool-lens_correction-control-strength-full = Siła
+tool-lens_correction-control-strength-promise = Moc korekcji winietowania.
+tool-lens_correction-control-radius-label = Promień
+tool-lens_correction-control-radius-full = Promień
+tool-lens_correction-control-radius-promise = Promień niekorygowanego centrum.
+tool-lens_correction-control-steepness-label = Nachylenie
+tool-lens_correction-control-steepness-full = Nachylenie
+tool-lens_correction-control-steepness-promise = Stromość efektu korekcji poza promieniem.
 tool-lens_correction-unavailable-not_recorded = Korekcje tego zdjęcia ich nie zawierają.
 tool-lens_correction-unavailable-method_not_applied = Metoda korekcji nie może działać na tym zdjęciu.
+tool-lens_correction-unavailable-lensfun_not_ported = Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować.
 
 ## Obrót i perspektywa (docs/tools/rotate-and-perspective.md)
 

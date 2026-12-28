@@ -17,19 +17,20 @@
 
 //! Lens Correction (`docs/tools/lens-correction.md`): darktable 5.8.0's lens correction as
 //! the user edits with it, in the first pass (decisions 2 and 166), for the embedded
-//! method alone: Correction method, Corrections, then the Fine-tuning group, closed at
-//! first, holding Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while
-//! the method is Embedded metadata. Lensfun database is listed and drawn disabled, and
-//! Only manual vignette, the Corrections done readout and the manual vignette's rows
-//! come with their own pull requests.
+//! method and Only manual vignette: Correction method, Corrections, then the Fine-tuning
+//! group, closed at first, holding Distortion, Vignetting, TCA red, TCA blue and Image
+//! scale, shown while the method is Embedded metadata, then the Manual vignette correction
+//! group, closed at first, under every method. Only manual vignette hides Corrections and
+//! Fine-tuning. Lensfun database is listed and drawn disabled, and the Corrections done
+//! readout and Show vignette correction come with their own pull requests.
 //!
 //! It drives `lens`, which an unedited photo does not run, and is switched (decision 32):
 //! off until a command writes a control, then on with darktable's `reload_defaults` for
 //! the photo: Embedded metadata where the raw carries corrections, else Lensfun database,
 //! and every correction, or distortion and vignetting alone on a monochrome raw. Each control
-//! is one parameter as it is. The manual vignette's three have no control yet, so the
-//! tool holds them at the operation's default, off. The Image scale's automatic scale,
-//! which writes 1, waits for the compute's readout (decision 19).
+//! is one parameter as it is, but for the manual vignette's three, which darktable's
+//! sliders show as percentages of a fraction. The Image scale's automatic scale, which
+//! writes 1, waits for the compute's readout (decision 19).
 //!
 //! The tool lists Embedded metadata only on a raw that carries corrections, and draws a
 //! fine-tune of a correction the raw's data does not hold disabled, as darktable's
@@ -43,8 +44,9 @@ use apertrust_plugin::{ImageContext, LensCorrection as Recorded, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Group, GroupKind, ProcessingDefinition, Row, Slider, Tab,
-    ToolDefinition,
+    ToolDefinition, Unit,
 };
+use crate::mapping;
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct LensCorrection;
@@ -55,11 +57,15 @@ pub const LENS_CORRECTION: &str = "lens_correction";
 /// The operation it drives.
 const LENS: &str = "lens";
 
-/// Correction method's options, in the order of the operation's `method` choices, whose
-/// third, only manual vignette, is left out until its pull request.
-pub const METHODS: [&str; 2] = ["embedded_metadata", "lensfun_database"];
+/// Correction method's options, in the order of the operation's `method` choices.
+pub const METHODS: [&str; 3] = [
+    "embedded_metadata",
+    "lensfun_database",
+    "only_manual_vignette",
+];
 const EMBEDDED_METADATA: u32 = 0;
 const LENSFUN_DATABASE: u32 = 1;
+const ONLY_MANUAL_VIGNETTE: u32 = 2;
 
 /// Corrections' options, darktable's eight in its enum's order, which the operation's
 /// `modify_flags` choices follow.
@@ -98,6 +104,17 @@ const BOUND: [(&str, &str); 5] = [
     ("image_scale", "scale_md"),
 ];
 
+/// The manual vignette's controls, shown as percentages, with the parameter each binds and
+/// what the control shows of it: darktable's slider factor of 100
+/// (`dt_bauhaus_slider_set_format` on a fraction), so the parameter is the control over 100
+/// ([`mapping::stored`]).
+const PERCENTAGES: [(&str, &str); 3] = [
+    ("strength", "v_strength"),
+    ("radius", "v_radius"),
+    ("steepness", "v_steepness"),
+];
+const PERCENT: f32 = 100.0;
+
 /// The fine-tunes, which act on nothing while Corrections is None.
 const FINE_TUNES: [&str; 5] = [
     "distortion",
@@ -109,7 +126,7 @@ const FINE_TUNES: [&str; 5] = [
 
 /// darktable's hard ranges and defaults, its params' introspection's; each step darktable's
 /// `dt_bauhaus_slider_get_step` over its range, 0.01 for a span of 2.
-static CONTROLS: [Control; 7] = [
+static CONTROLS: [Control; 10] = [
     Control {
         id: "method",
         kind: ControlKind::Choice {
@@ -135,6 +152,11 @@ static CONTROLS: [Control; 7] = [
     Control::number("fine_tune_tca_red", (0.0, 2.0), 0.01, 1.0, None),
     Control::number("fine_tune_tca_blue", (0.0, 2.0), 0.01, 1.0, None),
     Control::number("image_scale", (0.1, 2.0), 0.01, 1.0, None),
+    // darktable's 0 to 1 fractions as percentages, a step of 1 % (`dt_bauhaus_slider_get_step`
+    // over a factor of 100), its defaults 0, 0.5 and 0.5.
+    Control::number("strength", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::number("radius", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
+    Control::number("steepness", (0.0, 100.0), 1.0, 50.0, Some(Unit::Percent)),
 ];
 
 /// darktable's collapsible section, `plugins/darkroom/lens/expand_fine_tune`.
@@ -146,16 +168,29 @@ static FINE_TUNING: [Row; 5] = [
     Row::Slider(Slider::new("image_scale").decimals(4)),
 ];
 
-static ROWS: [Row; 3] = [
+/// darktable's collapsible section, `plugins/darkroom/lens/expand_vignette`, under every
+/// method.
+static MANUAL_VIGNETTE: [Row; 3] = [
+    Row::Slider(Slider::new("strength").decimals(1)),
+    Row::Slider(Slider::new("radius").decimals(1)),
+    Row::Slider(Slider::new("steepness").decimals(1)),
+];
+
+static ROWS: [Row; 4] = [
     Row::Choice {
         control: "method",
         style: ChoiceStyle::List,
         end: &[],
     },
-    Row::Choice {
-        control: "corrections",
-        style: ChoiceStyle::List,
-        end: &[],
+    // Only manual vignette corrects nothing else, so it hides Corrections, as darktable does.
+    Row::When {
+        control: "method",
+        is: &["embedded_metadata", "lensfun_database"],
+        rows: &[Row::Choice {
+            control: "corrections",
+            style: ChoiceStyle::List,
+            end: &[],
+        }],
     },
     // The embedded method's own rows.
     Row::When {
@@ -168,6 +203,12 @@ static ROWS: [Row; 3] = [
             ..Group::NONE
         })],
     },
+    Row::Group(Group {
+        id: "manual_vignette_correction",
+        kind: GroupKind::Collapsible,
+        rows: &MANUAL_VIGNETTE,
+        ..Group::NONE
+    }),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -212,8 +253,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     readouts: &[],
 };
 
-/// Every parameter of `lens` the schema holds: the manual vignette's three, which no
-/// control sets yet, among them.
+/// Every parameter of `lens` the schema holds.
 static OWNS: [Owned; 10] = [
     Owned::new(LENS, "method"),
     Owned::new(LENS, "modify_flags"),
@@ -227,18 +267,14 @@ static OWNS: [Owned; 10] = [
     Owned::new(LENS, "v_steepness"),
 ];
 
-/// The manual vignette correction, held off until its rows are built.
-static FIXED: [Owned; 3] = [
-    Owned::new(LENS, "v_strength"),
-    Owned::new(LENS, "v_radius"),
-    Owned::new(LENS, "v_steepness"),
-];
-
 /// The reason a fine-tune of a correction the raw's data does not hold gives for being
 /// disabled (`tool-lens_correction-unavailable-not_recorded`).
 const NOT_RECORDED: &str = "not_recorded";
 /// Why a control but the method is disabled while the method cannot apply (`applies`).
 const METHOD_NOT_APPLIED: &str = "method_not_applied";
+/// Why the manual vignette's controls are disabled while the method is Lensfun database,
+/// which the tool does not bind yet, where Only manual vignette would apply them.
+const LENSFUN_NOT_PORTED: &str = "lensfun_not_ported";
 
 /// Whether `control` is a fine-tune of a correction the raw's data does not hold, which
 /// moving changes nothing of: Distortion on a DNG without WarpRectilinear, Vignetting on a
@@ -333,10 +369,6 @@ impl ProcessingTool for LensCorrection {
         &OWNS
     }
 
-    fn fixed(&self) -> &'static [Owned] {
-        &FIXED
-    }
-
     /// The method lists Embedded metadata only on a raw that carries corrections, as
     /// darktable's `reload_defaults` rebuilds its list (decision 30); every other choice,
     /// every option.
@@ -370,22 +402,31 @@ impl ProcessingTool for LensCorrection {
     }
 
     /// Why a fine-tune is disabled where the raw's data holds no such correction, and
-    /// any control but the method while the method cannot apply; while Corrections is
-    /// None the control's own tooltip stands.
+    /// any control but the method while the method cannot apply, the manual vignette's
+    /// saying that Lensfun database is not ported yet where Only manual vignette would
+    /// apply them; while Corrections is None the control's own tooltip stands.
     fn unavailable(
         &self,
         id: &str,
         values: &Controls,
         image: &ImageContext,
     ) -> Option<&'static str> {
-        let not_applied = id != "method" && !applies(values.choice("method"), image);
+        let method = values.choice("method");
+        let not_applied = id != "method" && !applies(method, image);
+        let manual = PERCENTAGES.iter().any(|&(control, _)| control == id);
         (not_recorded(id, image).then_some(NOT_RECORDED))
+            .or_else(|| {
+                (not_applied && manual && method == LENSFUN_DATABASE).then_some(LENSFUN_NOT_PORTED)
+            })
             .or_else(|| not_applied.then_some(METHOD_NOT_APPLIED))
     }
 
-    /// Each control off its default sets its parameter, as it is; the method and the
+    /// Each control off its default sets its parameter, as it is, the manual vignette's
+    /// percentages as the fractions darktable stores; the method and the
     /// corrections by their options' places among the operation's choices, which the
-    /// tool's lists keep. The method is always set, so the tool on plans its operation
+    /// tool's lists keep. Only manual vignette sets the manual vignette alone, since its
+    /// Corrections and Fine-tuning are hidden and the operation reads none of them. The
+    /// method is always set, so the tool on plans its operation
     /// ([`Self::planned_while_on`]), but for a method that cannot apply to the photo
     /// (`applies`): that binds nothing, so the photo renders without the tool, as its
     /// method row shows, where the operation would refuse it and fail the whole render.
@@ -396,20 +437,34 @@ impl ProcessingTool for LensCorrection {
         if !applies(method, image) {
             return Vec::new();
         }
+        let hidden = method == ONLY_MANUAL_VIGNETTE;
         let method = Setting::new(LENS, "method", Value::Choice(method));
         let chosen = values
             .choice("corrections")
+            .filter(|_| !hidden)
             .map(|corrections| Setting::new(LENS, "modify_flags", Value::Choice(corrections)));
-        let numbers = BOUND.iter().filter_map(|&(control, param)| {
+        let numbers = BOUND
+            .iter()
+            .filter(|_| !hidden)
+            .filter_map(|&(control, param)| {
+                Some(Setting::new(
+                    LENS,
+                    param,
+                    Value::Float(values.number(control)?),
+                ))
+            });
+        let fractions = PERCENTAGES.iter().filter_map(|&(control, param)| {
+            let shown = values.number(control)?;
             Some(Setting::new(
                 LENS,
                 param,
-                Value::Float(values.number(control)?),
+                Value::Float(mapping::stored(shown, PERCENT)),
             ))
         });
         std::iter::once(method)
             .chain(chosen)
             .chain(numbers)
+            .chain(fractions)
             .collect()
     }
 

@@ -22,7 +22,7 @@ darktable 5.8.0, tag `release-5.8.0`, commit f3d053079a, ahead of the reference 
 
 ## Status
 
-**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7), a DNG's (Slices, 8) and Olympus's (Slices, 9). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7, 8 and 9), and so are its kernel in two passes and its registration (Slices, 4), and the manual vignette correction with the only manual vignette method (Slices, 10). Its five Fujifilm golden cases, two Sony ones, a DNG's and an Olympus one are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7, 8 and 9; Golden results). The Lens Correction tool binds its embedded-metadata controls (Correction method, Corrections and Fine-tuning; `docs/tools/lens-correction.md`), and its Corrections done readout, manual vignette rows and Image scale's automatic scale are still to come.
+**Specified (decisions 25, 166 and 167); the operation is being built.** Fujifilm's corrections are read into the image context (Slices, 1), and so are Sony's (Slices, 7), a DNG's (Slices, 8) and Olympus's (Slices, 9). The operation's setup and geometry for them, 5.8.0's, are built in `apertrust-op-lens` (Slices, 2, 7, 8 and 9), and so are its kernel in two passes and its registration (Slices, 4), and the manual vignette correction with the only manual vignette method (Slices, 10). Its five Fujifilm golden cases, two Sony ones, a DNG's and an Olympus one are built, rendered by darktable 5.8.0, their input what darktable's module reads (decision 168), and pass (Slices, 5, 7, 8 and 9; Golden results). The Lens Correction tool binds its embedded-metadata controls (Correction method, Corrections and Fine-tuning), Only manual vignette and the Manual vignette correction group's Strength, Radius and Steepness (`docs/tools/lens-correction.md`), and its Corrections done readout, Show vignette correction and Image scale's automatic scale are still to come.
 
 This spec covers the embedded-metadata method only: darktable's `DT_IOP_LENS_METHOD_EMBEDDED_METADATA`, with the manual vignette correction that every method applies. The Lensfun method has a spec of its own, [lens-lensfun.md](lens-lensfun.md) (decision 165), whose build tasks follow this one's; it is marked here as the later part. darktable's module is large (4,702 lines of C++, three methods, two versions of the embedded algorithm), so the port is split into build tasks, listed in order under Slices.
 
@@ -508,7 +508,7 @@ The first pass's Lens correction tool mirrors darktable's page (`docs/tools/READ
 
   While Corrections is none, the fine-tunes and image scale are drawn disabled (decision 30), since they can change nothing.
 - **Lensfun database** (the later part, [lens-lensfun.md](lens-lensfun.md#tool-binding-notes)): camera model and find camera, lens model and find lens, focal length, aperture and distance, target geometry, scale (Auto), mode, TCA override, TCA red and TCA blue.
-- **Manual vignette correction**, a collapsible group, under every method: Strength (`v_strength`, a percentage, with the showmask quad "show applied optical vignette correction mask", a view mode, not stored), Radius (`v_radius`, a percentage), Steepness (`v_steepness`, a percentage).
+- **Manual vignette correction**, a collapsible group, under every method: Strength (`v_strength`, a percentage, with the showmask quad "show applied optical vignette correction mask", a view mode, not stored), Radius (`v_radius`, a percentage), Steepness (`v_steepness`, a percentage). The tool's three rows are built, each the parameter times 100; the showmask quad, the view Show vignette correction, is planned.
 
 **What is an identity:** `modify_flags` none with manual vignette strength 0 (darktable copies). It is also every fine-tune 0 with `scale_md` 1 and strength 0 (every table 1, every position an integer: bit for bit on finite input). darktable's defaults for a new instance, every correction at 1, change the image.
 
@@ -723,7 +723,7 @@ flowchart TD
 
 **Later:**
 
-- the rest of the Lens correction tool (the Complete workspace's Geometry tab; switched, decision 32): the corrections done readout, computed by the operation crate and reported by the session, the manual vignette's rows and Image scale's automatic scale; its binding of the embedded method's controls is built, since a port is done only with its tool;
+- the rest of the Lens correction tool (the Complete workspace's Geometry tab; switched, decision 32): the corrections done readout, computed by the operation crate and reported by the session, Show vignette correction at Strength's end and Image scale's automatic scale; its binding of the embedded method's controls, Only manual vignette and the manual vignette's three rows is built, since a port is done only with its tool;
 - the Lensfun method and its database, build tasks 11 to 20 and 22 in [lens-lensfun.md](lens-lensfun.md#slices);
 - the warp preference's bilinear and lanczos2;
 - `distort_mask` for layers' masks (Phase 4).
