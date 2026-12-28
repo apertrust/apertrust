@@ -18,6 +18,8 @@ extend-exclude = [
   # answers: makers, models, lens names and code points.
   "crates/lensfun/tests/fixtures/",
   "tools/lensfun-dump/queries.tsv",
+  # Its lists of cameras and lenses for the lens operation's tests: makers and models.
+  "crates/op/lens/tests/fixtures/choices.txt",
   # Written by tools: tools/build-kernels.sh from the Slang, tools/credits.sh from
   # Cargo.lock, with the components' licences as their authors wrote them.
   "crates/**/generated/",
