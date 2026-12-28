@@ -34,8 +34,8 @@ fn params(of: &[Instance]) -> Params {
     let mut params = Params::new();
     for &(operation, instance, values) in of {
         let mut stored = ParamValues::new();
-        for &(param, value) in values {
-            stored.set(param, value);
+        for (param, value) in values {
+            stored.set(param, value.clone());
         }
         params.set(operation, instance, stored);
     }

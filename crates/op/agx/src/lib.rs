@@ -236,6 +236,9 @@ mod tests {
                 }
                 Kind::Choice { default, .. } => Value::Choice(if default == 3 { 4 } else { 3 }),
                 Kind::Bool { default } => Value::Bool(!default),
+                Kind::Text { .. } => {
+                    unreachable!("{} has a kind the schema does not use", param.name)
+                }
             };
             values.set(param.name, moved);
             let changed = settings(&SCHEMA.resolve(&values).unwrap());
@@ -291,8 +294,8 @@ mod tests {
     fn the_input_histogram_s_uniforms_move_only_with_what_it_reads() {
         let uniforms = |set: &[(&str, Value)], size: u32| {
             let mut values = ParamValues::new();
-            for &(name, value) in set {
-                values.set(name, value);
+            for (name, value) in set {
+                values.set(name, value.clone());
             }
             let params = SCHEMA.resolve(&values).unwrap();
             let prepared = prepare(&settings(&params), &RgbSpace::LINEAR_REC2020).unwrap();
@@ -306,7 +309,12 @@ mod tests {
             ("curve_toe_power", Value::Float(2.5)),
             ("master_outset_ratio", Value::Float(0.5)),
         ] {
-            assert_eq!(uniforms(&[unread], 8), defaults, "{}", unread.0);
+            assert_eq!(
+                uniforms(std::slice::from_ref(&unread), 8),
+                defaults,
+                "{}",
+                unread.0
+            );
         }
         for read in [
             ("range_white_relative_ev", Value::Float(8.0)),
@@ -314,7 +322,12 @@ mod tests {
             ("red_inset", Value::Float(0.1)),
             ("base_primaries", Value::Choice(5)),
         ] {
-            assert_ne!(uniforms(&[read], 8), defaults, "{}", read.0);
+            assert_ne!(
+                uniforms(std::slice::from_ref(&read), 8),
+                defaults,
+                "{}",
+                read.0
+            );
         }
         assert_ne!(uniforms(&[], 9), defaults);
     }

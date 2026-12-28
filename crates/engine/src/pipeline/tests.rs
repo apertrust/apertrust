@@ -2174,7 +2174,7 @@ fn synthetic_plan_with(
             let operation = apertrust_operations::operation(id).expect("an operation");
             let mut params = ParamValues::new();
             if *id == set {
-                params.set(param, value);
+                params.set(param, value.clone());
             }
             Instance {
                 operation,

@@ -165,7 +165,7 @@ mod tests {
                 } else {
                     min
                 }),
-                Kind::Int { .. } | Kind::Choice { .. } | Kind::Bool { .. } => {
+                Kind::Int { .. } | Kind::Choice { .. } | Kind::Bool { .. } | Kind::Text { .. } => {
                     unreachable!("{} has a kind the schema does not use", param.name)
                 }
             };

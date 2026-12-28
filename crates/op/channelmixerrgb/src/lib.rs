@@ -298,7 +298,7 @@ impl Operation for ChannelMixerRgb {
         };
         let mut defaults = SCHEMA.defaults();
         for (name, value) in values(&image_defaults(kind)).iter() {
-            defaults.set(name, value);
+            defaults.set(name, value.clone());
         }
         defaults
     }
@@ -431,6 +431,9 @@ mod tests {
                 }
                 Kind::Choice { default, .. } => Value::Choice(if default == 0 { 1 } else { 0 }),
                 Kind::Bool { default } => Value::Bool(!default),
+                Kind::Text { .. } => {
+                    unreachable!("{} has a kind the schema does not use", param.name)
+                }
             };
             values.set(param.name, moved);
             let changed = settings(&SCHEMA.resolve(&values).unwrap());

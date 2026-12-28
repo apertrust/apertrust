@@ -301,8 +301,8 @@ mod tests {
     fn the_readout_s_uniforms_move_only_with_what_it_reads() {
         let prepared = |set: &[(&str, Value)]| {
             let mut values = ParamValues::new();
-            for &(name, value) in set {
-                values.set(name, value);
+            for (name, value) in set {
+                values.set(name, value.clone());
             }
             let params = SCHEMA.resolve(&values).unwrap();
             prepare(&settings(&params), &WorkingProfile::linear_rec2020()).unwrap()

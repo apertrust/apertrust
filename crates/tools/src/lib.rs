@@ -1017,8 +1017,9 @@ impl LabelValue {
 }
 
 /// One operation parameter's value: what a binding sets, and what the session reports
-/// for the parameters no tool owns.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// for the parameters no tool owns. `Clone`, not `Copy`, since a value may be a text
+/// (decision 169).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Setting {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub operation: Id,
@@ -1043,7 +1044,7 @@ impl Setting {
     }
 
     /// The same parameter of the operation's instance `instance` (decision 140).
-    pub const fn at_instance(self, instance: u32) -> Self {
+    pub fn at_instance(self, instance: u32) -> Self {
         Self { instance, ..self }
     }
 }

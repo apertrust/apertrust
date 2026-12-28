@@ -498,9 +498,9 @@ pub(super) fn direct(
         .map(|id| {
             let operation = apertrust_operations::operation(id).expect("an operation");
             let mut params = ParamValues::new();
-            for &(op, name, value) in settings {
+            for &(op, name, ref value) in settings {
                 if op == *id {
-                    params.set(name, value);
+                    params.set(name, value.clone());
                 }
             }
             Instance {

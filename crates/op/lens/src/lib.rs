@@ -224,13 +224,24 @@ const fn unbounded(name: &'static str) -> Param {
     Param::float(name, 0.0, -f32::MAX, f32::MAX)
 }
 
+/// A name of darktable's `char[128]`: text of at most 127 bytes, empty by default.
+const fn name(name: &'static str) -> Param {
+    Param {
+        name,
+        kind: Kind::Text {
+            default: "",
+            max_bytes: lensfun::defaults::NAME_BYTES,
+        },
+    }
+}
+
 /// darktable `dt_iop_lens_params_t` version 10, with its introspection's ranges and
 /// defaults: the Lensfun method's fields, then the embedded-metadata method's and the
 /// manual vignette's. Left out: version 1 of the embedded algorithm (`md_version`) and its
 /// `scale_md_v1`, and `has_been_set`, since an edit always holds its values
-/// (`docs/ports/lens.md`, Parameters); and the camera's and the lens's names, `camera` and
-/// `lens`, which are text, a kind of parameter the schema cannot hold yet, so the Lensfun
-/// method takes them from the photo ([`lensfun::defaults`]).
+/// (`docs/ports/lens.md`, Parameters). The camera's and the lens's names, `camera` and
+/// `lens`, are text of at most darktable's 127 bytes (decision 169), the names the lookup
+/// searches by.
 ///
 /// The Lensfun method's fields are additions, so the version stays 1 (decision 43): an
 /// edit saved before them holds none, and each resolves over [`defaults`] for its photo,
@@ -271,6 +282,8 @@ pub static SCHEMA: Schema = Schema {
                 choices: &TARGET_GEOMS,
             },
         },
+        name("camera"),
+        name("lens"),
         Param::flag("tca_override", false),
         Param::float("tca_r", 1.0, 0.99, 1.01),
         Param::float("tca_b", 1.0, 0.99, 1.01),
@@ -315,33 +328,31 @@ pub fn defaults(image: &ImageContext) -> ParamValues {
         values.set(name, Value::Float(value));
     }
     values.set("target_geom", Value::Choice(lensfun.target_geom));
+    values.set("camera", Value::Text(lensfun.camera));
+    values.set("lens", Value::Text(lensfun.lens));
     values
 }
 
 /// darktable's automatic scale for the Lensfun method's `params` on `image`
 /// (`_autoscale_pressed_lf`): the first lens the lens's name finds on the camera the
 /// camera's name alone finds, or on every mount without one, at the full-resolution size,
-/// 1 where no lens is found. The names are the photo's defaults', which the schema holds
-/// no others of yet. `None` where lensfun's database is unavailable.
+/// 1 where no lens is found. The names are the parameters' `camera` and `lens`. `None`
+/// where lensfun's database is unavailable.
 pub fn lensfun_autoscale(params: &ParamValues, image: &ImageContext) -> Option<f32> {
     let database = lensfun::database().ok()?;
-    let names = lensfun::defaults::reload_defaults(Some(database), image);
+    let camera = params.text("camera");
     // darktable's tool searches the stored camera by its model alone; none without one.
-    let cameras = if names.camera.is_empty() {
+    let cameras = if camera.is_empty() {
         Vec::new()
     } else {
-        database.find_cameras_ext(
-            None,
-            Some(&names.camera),
-            apertrust_lensfun::Search::DEFAULT,
-        )
+        database.find_cameras_ext(None, Some(camera), apertrust_lensfun::Search::DEFAULT)
     };
     let camera = cameras.first().map(|found| found.entry);
     Some(lensfun::defaults::autoscale(
         database,
         camera,
         &lensfun::defaults::Autoscale {
-            lens: &names.lens,
+            lens: params.text("lens"),
             modify_flags: params.choice("modify_flags"),
             inverse: params.choice("inverse") == DISTORT,
             crop: params.float("crop"),

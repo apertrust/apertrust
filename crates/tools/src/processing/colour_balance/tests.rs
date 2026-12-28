@@ -749,7 +749,7 @@ fn a_percentage_sets_its_parameter_over_100_and_degrees_and_ev_as_they_are() {
         settings
             .iter()
             .find(|setting| setting.param == param)
-            .map(|setting| setting.value)
+            .map(|setting| setting.value.clone())
     };
     assert_eq!(value("contrast"), Some(Value::Float(0.25)));
     assert_eq!(value("grey_fulcrum"), Some(Value::Float(0.3)));

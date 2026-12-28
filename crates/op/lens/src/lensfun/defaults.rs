@@ -24,7 +24,7 @@
 use apertrust_lensfun::{
     Camera as LfCamera, Database, LensType, Modifier, Modify, Search, Settings,
 };
-use apertrust_plugin::ImageContext;
+use apertrust_plugin::{ImageContext, text};
 
 use crate::{ALL, DISTORTION, DISTORTION_VIGNETTING, MODIFY_FLAG_BITS, TCA, VIGNETTING};
 use crate::{RECTILINEAR, is_monochrome};
@@ -87,14 +87,14 @@ pub fn sanitize(lens: &str) -> &str {
     }
 }
 
-/// `text` in at most [`NAME_BYTES`] bytes, as darktable's `dt_strlcpy_to_fixed` into
-/// `char[128]` stores it, but cut on a character's boundary, so it stays UTF-8.
-pub fn fixed(text: &str) -> String {
-    let mut end = text.len().min(NAME_BYTES);
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text[..end].to_owned()
+/// `name` in at most [`NAME_BYTES`] bytes, as darktable's `dt_strlcpy_to_fixed` into
+/// `char[128]` stores it, but cut on a character's boundary by the text parameters' cut
+/// ([`text::cut`]), so it stays UTF-8; and ended before a control character, which a text
+/// parameter cannot hold, as darktable's string ends at a NUL, so a photo whose EXIF holds
+/// one still has defaults its schema takes.
+pub fn fixed(name: &str) -> String {
+    let end = name.find(char::is_control).unwrap_or(name.len());
+    text::cut(&name[..end], NAME_BYTES).to_owned()
 }
 
 /// darktable's `reload_defaults` for the Lensfun method's fields on `image`, searching

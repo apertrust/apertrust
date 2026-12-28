@@ -229,7 +229,7 @@ fn coarseness_is_available_only_on_coarse_grain_that_is_on_and_sets_nothing_othe
         settings
             .iter()
             .find(|s| (s.operation, s.param) == ("grain", "scale"))
-            .map(|s| s.value)
+            .map(|s| s.value.clone())
     };
     assert!(bound(None, COARSE, Some(150.0)).is_empty());
     assert_eq!(scale(0, Some(150.0)), scale(0, None));

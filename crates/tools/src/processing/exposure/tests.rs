@@ -482,7 +482,7 @@ fn highlight_preservation_mode_gives_back_what_the_camera_held_back() {
         let base = Base::new(OPERATIONS, image);
         let mut params = base.params(EXPOSURE).unwrap().clone();
         for setting in bind(set, image) {
-            params.set(setting.param, setting.value);
+            params.set(setting.param, setting.value.clone());
         }
         apertrust_operations::exposure::effective_exposure(&params, image)
     };

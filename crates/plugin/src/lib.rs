@@ -82,7 +82,7 @@ pub use manifest::{Domain, Manifest, Provenance, Slot, Stage, ViewDef};
 pub use operation::{
     Binding, Geometry, NotPorted, Operation, Pass, PassKind, Prepared, Resource, Scratch, Strips,
 };
-pub use params::{Kind, Param, ParamError, ParamValues, Schema, Value};
+pub use params::{Kind, Param, ParamError, ParamValues, Schema, Value, text};
 pub use pass::{Kernel, PassHeader};
 pub use raw_histogram::{RAW_HISTOGRAM_BINS, RawHistogram};
 pub use readout::{

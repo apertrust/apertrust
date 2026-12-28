@@ -256,8 +256,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 /// Every parameter of `lens` the schema holds: the embedded method's and the manual
 /// vignette's, which its controls bind, then the Lensfun method's, which no control sets
 /// until its rows are built, so the tool holds them at the operation's values for the photo
-/// ([`ProcessingTool::fixed`]).
-static OWNS: [Owned; 20] = [
+/// ([`ProcessingTool::fixed`]), the camera's and the lens's names the photo's (decision
+/// 169).
+static OWNS: [Owned; 22] = [
     Owned::new(LENS, "method"),
     Owned::new(LENS, "modify_flags"),
     Owned::new(LENS, "cor_dist_ft"),
@@ -275,6 +276,8 @@ static OWNS: [Owned; 20] = [
     Owned::new(LENS, "aperture"),
     Owned::new(LENS, "distance"),
     Owned::new(LENS, "target_geom"),
+    Owned::new(LENS, "camera"),
+    Owned::new(LENS, "lens"),
     Owned::new(LENS, "tca_override"),
     Owned::new(LENS, "tca_r"),
     Owned::new(LENS, "tca_b"),

@@ -361,6 +361,9 @@ mod tests {
                 Kind::Int { default, min, max } => {
                     Value::Int(if default == min { max } else { min })
                 }
+                Kind::Text { .. } => {
+                    unreachable!("{} has a kind the schema does not use", param.name)
+                }
             };
             let mut values = ParamValues::new();
             values.set(param.name, moved);

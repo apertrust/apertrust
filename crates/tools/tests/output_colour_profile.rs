@@ -190,7 +190,7 @@ fn bound(bench: &Bench, name: &str) -> Vec<Instance<'static>> {
             .iter_mut()
             .find(|i| id(i) == setting.operation)
             .unwrap();
-        instance.params.set(setting.param, setting.value);
+        instance.params.set(setting.param, setting.value.clone());
     }
     instances
 }

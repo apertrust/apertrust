@@ -1210,7 +1210,7 @@ impl Edit {
             });
         }
         param
-            .check(value)
+            .check(&value)
             .map_err(|source| EditError::Param { operation, source })?;
         self.params
             .entry(operation.to_owned())
@@ -1794,7 +1794,7 @@ pub fn instances<'a>(
                 _ => ParamValues::new(),
             };
             for (name, value) in set.iter().flat_map(ParamValues::iter) {
-                params.set(name, value);
+                params.set(name, value.clone());
             }
             instances.push(Instance {
                 operation,

@@ -473,8 +473,8 @@ pub fn corrected_photo(size: [u32; 2], corrections: &LensCorrection) -> ImageCon
 pub fn params(extra: &[(&str, Value)]) -> ParamValues {
     let mut values = SCHEMA.defaults();
     values.set("method", Value::Choice(EMBEDDED_METADATA));
-    for &(name, value) in extra {
-        values.set(name, value);
+    for (name, value) in extra {
+        values.set(name, value.clone());
     }
     SCHEMA.resolve(&values).unwrap()
 }

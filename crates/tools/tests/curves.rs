@@ -116,7 +116,7 @@ impl Bench {
         let mut params = ParamValues::new();
         for setting in curves::luma(&CORNERS, LUMINANCE) {
             assert_eq!(setting.instance, 0);
-            params.set(setting.param, setting.value);
+            params.set(setting.param, setting.value.clone());
         }
         let mut instances = edit::instances(&Edit::default(), OPERATIONS, TOOLS, &self.image)
             .all()
@@ -869,7 +869,7 @@ fn t11_points_the_operation_cannot_take_are_refused_and_never_bound() {
         );
         let mut params = ParamValues::new();
         for setting in settings.iter().filter(|setting| setting.instance == 0) {
-            params.set(setting.param, setting.value);
+            params.set(setting.param, setting.value.clone());
         }
         let resolved = operation.schema().resolve(&params).unwrap();
         rgbcurve::prepare(&rgbcurve::settings(&resolved), profile())

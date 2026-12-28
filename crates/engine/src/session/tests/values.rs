@@ -959,7 +959,9 @@ fn a_tool_whose_binding_fails_is_left_out_and_the_rest_renders() {
     let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let exposure = ("exposure", "exposure", Value::Float(0.7 + 0.5));
-    assert!(frame(&driven.gpu, &events) == direct(&driven.gpu, &[], &[exposure]));
+    assert!(
+        frame(&driven.gpu, &events) == direct(&driven.gpu, &[], std::slice::from_ref(&exposure))
+    );
     let events = driven.run([faulty("stray")]);
     assert!(failures(&events).is_empty(), "{events:?}");
 

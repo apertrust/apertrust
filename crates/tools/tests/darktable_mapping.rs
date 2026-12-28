@@ -149,7 +149,7 @@ fn bound(
 fn held(settings: &[Setting], key: Key, base: &Base) -> Option<Value> {
     (settings.iter())
         .find(|set| (set.operation, set.param, set.instance) == key)
-        .map(|set| set.value)
+        .map(|set| set.value.clone())
         .or_else(|| base.get(key.0, key.1))
 }
 
@@ -223,6 +223,7 @@ fn shown(key: Key, value: Option<Value>) -> String {
         Some(Value::Float(v)) => number(v),
         Some(Value::Int(v)) => v.to_string(),
         Some(Value::Bool(v)) => v.to_string(),
+        Some(Value::Text(text)) => format!("{text:?}"),
         Some(Value::Choice(index)) => {
             let schema = (OPERATIONS.iter())
                 .find(|operation| operation.manifest().id == key.0)
@@ -283,7 +284,7 @@ fn rows(words: &Translator, tool: &dyn ProcessingTool, mapping: &Mapping, out: &
         for (i, &key) in mapping.params.iter().enumerate() {
             let mapped = if inverted {
                 "same value, shown inverted".to_owned()
-            } else if (mapping.probes.iter()).all(|p| as_is(&p.value, p.params[i])) {
+            } else if (mapping.probes.iter()).all(|p| as_is(&p.value, p.params[i].clone())) {
                 "same value".to_owned()
             } else if matches!(control.kind, ControlKind::Points { .. }) {
                 "from the points, see the tool's page".to_owned()
@@ -293,7 +294,7 @@ fn rows(words: &Translator, tool: &dyn ProcessingTool, mapping: &Mapping, out: &
                         ControlValue::Number(v) => number(*v),
                         other => control.text(other),
                     };
-                    format!("{value} → {}", shown(key, p.params[i]))
+                    format!("{value} → {}", shown(key, p.params[i].clone()))
                 });
                 pairs.collect::<Vec<_>>().join("; ")
             };
@@ -314,10 +315,12 @@ fn rows(words: &Translator, tool: &dyn ProcessingTool, mapping: &Mapping, out: &
                     .find(|p| p.value == ControlValue::Choice(index as u32))
                     .expect("a probe for each ported option");
                 if let [key] = mapping.params[..] {
-                    shown(key, probe.params[0])
+                    shown(key, probe.params[0].clone())
                 } else {
                     (mapping.params.iter().zip(&probe.params))
-                        .map(|(&key, &value)| format!("{} = {}", key_text(key), shown(key, value)))
+                        .map(|(&key, value)| {
+                            format!("{} = {}", key_text(key), shown(key, value.clone()))
+                        })
                         .collect::<Vec<_>>()
                         .join("; ")
                 }

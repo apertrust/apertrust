@@ -223,7 +223,7 @@ fn a_node_s_percentage_sets_its_gain_and_the_rest_bind_as_shown() {
         settings
             .iter()
             .find(|setting| setting.param == param)
-            .map(|setting| setting.value)
+            .map(|setting| setting.value.clone())
     };
     assert_eq!(value("hue_green"), Some(Value::Float(-12.5)));
     assert_eq!(value("sat_blue"), Some(Value::Float(1.25)));

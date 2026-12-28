@@ -38,8 +38,8 @@ type Set = &'static [(&'static str, Value)];
 /// AgX with its defaults but `set`.
 fn agx(set: Set) -> Instance<'static> {
     let mut params = Agx.schema().defaults();
-    for &(name, value) in set {
-        params.set(name, value);
+    for &(name, ref value) in set {
+        params.set(name, value.clone());
     }
     Instance {
         operation: &Agx,

@@ -70,6 +70,11 @@ fn a_name_keeps_at_most_127_bytes_on_a_character_s_boundary() {
         ),
         // A four-byte one.
         (format!("{}😀", "a".repeat(126)), "a".repeat(126)),
+        // Ended before a control character, as darktable's string ends at a NUL.
+        ("EF 50mm\0(65535)".to_owned(), "EF 50mm".to_owned()),
+        ("EF 50mm\tf/1.8".to_owned(), "EF 50mm".to_owned()),
+        ("\n".to_owned(), String::new()),
+        (format!("{}\u{85}", "a".repeat(130)), "a".repeat(127)),
     ] {
         let fixed = fixed(&text);
         assert!(fixed.len() <= NAME_BYTES, "{text:?}");
@@ -385,6 +390,8 @@ fn the_operation_s_defaults_hold_them_and_choose_the_method() {
             assert_eq!(values.choice("modify_flags"), lensfun.modify_flags);
             assert_eq!(values.choice("inverse"), crate::CORRECT);
             assert_eq!(values.choice("target_geom"), lensfun.target_geom);
+            assert_eq!(values.text("camera"), lensfun.camera, "{:?}", query.fields);
+            assert_eq!(values.text("lens"), lensfun.lens, "{:?}", query.fields);
             assert!(!values.flag("tca_override"));
             for (name, value) in [
                 ("scale", lensfun.scale),
@@ -442,6 +449,48 @@ fn the_computed_automatic_scale_follows_the_values() {
     assert_eq!(none, 1.0);
 }
 
+/// The automatic scale searches by the stored names, not the photo's: another lens's name
+/// finds that lens, a camera on another mount finds none of the lens, and a name nothing
+/// matches, or none, scales by 1.
+#[test]
+fn the_computed_automatic_scale_searches_by_the_stored_names() {
+    let query = queries()
+        .into_iter()
+        .find(|query| {
+            query.fields[2] == "Canon EF 100mm f/2.8 Macro USM" && query.fields[5] == "3.32"
+        })
+        .unwrap();
+    let image = image_of(&query.fields);
+    let input = apertrust_plugin::ImageDesc::rgba(image.width, image.height);
+    let defaults = SCHEMA.resolve(&crate::defaults(&image)).unwrap();
+    assert_eq!(defaults.text("camera"), "Canon EOS 40D");
+    assert_eq!(defaults.text("lens"), "Canon EF 100mm f/2.8 Macro USM");
+    let scale = |names: &[(&str, &str)]| {
+        let mut values = defaults.clone();
+        for &(name, text) in names {
+            values.set(name, Value::Text(text.to_owned()));
+        }
+        Lens.computed(LENSFUN_AUTOSCALE, &values, &image, &input)
+            .unwrap()
+    };
+    let photo_s = scale(&[]);
+    assert_eq!(photo_s, 1.003_467_3);
+    let other_lens = scale(&[("lens", "Canon EF 50mm f/1.8 II")]);
+    assert_ne!(other_lens, photo_s);
+    assert_ne!(other_lens, 1.0);
+    // The photo's names stored as they are give the photo's scale.
+    assert_eq!(
+        scale(&[
+            ("camera", "Canon EOS 40D"),
+            ("lens", "Canon EF 100mm f/2.8 Macro USM")
+        ]),
+        photo_s
+    );
+    assert_eq!(scale(&[("camera", "X-T3")]), 1.0);
+    assert_eq!(scale(&[("lens", "No such lens 1234mm")]), 1.0);
+    assert_eq!(scale(&[("lens", "")]), 1.0);
+}
+
 /// An edit saved before the Lensfun fields, the embedded method's or Only manual vignette's, takes every
 /// Lensfun field from the photo's defaults, and renders as before: the passes it prepares
 /// read none of them, whatever they hold.
@@ -488,9 +537,11 @@ fn an_edit_saved_before_the_lensfun_fields_takes_them_from_the_defaults_and_rend
             };
             assert_eq!(migrated.get(param.name), expected, "{}", param.name);
         }
-        // Any other Lensfun values render the same.
+        // Any other Lensfun values render the same, names among them.
         let mut other = migrated.clone();
         for (name, value) in [
+            ("camera", Value::Text("X-T4".to_owned())),
+            ("lens", Value::Text("XF56mmF1.2 R".to_owned())),
             ("inverse", Value::Choice(crate::DISTORT)),
             ("scale", Value::Float(1.7)),
             ("crop", Value::Float(4.0)),

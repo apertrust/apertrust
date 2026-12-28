@@ -18,6 +18,8 @@
 //! it. Edits, the session protocol and the CLI all set parameters this way, by name;
 //! darktable ports use darktable's field names.
 
+pub mod text;
+
 use std::collections::BTreeMap;
 
 use apertrust_base::wire::Id;
@@ -59,9 +61,17 @@ pub enum Kind {
     Bool {
         default: bool,
     },
+    /// Text of at most `max_bytes` bytes of UTF-8 and no control character, such as
+    /// darktable's `char[N]` names (decision 169, [`text`]). Kernels never see it:
+    /// `prepare` reads it on the CPU.
+    Text {
+        default: &'static str,
+        max_bytes: usize,
+    },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// A parameter's value. A text makes it `Clone`, not `Copy` (decision 169).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Value {
     #[serde(deserialize_with = "apertrust_base::wire::finite")]
@@ -69,6 +79,7 @@ pub enum Value {
     Int(i64),
     Choice(u32),
     Bool(bool),
+    Text(String),
 }
 
 impl std::fmt::Display for Value {
@@ -78,6 +89,7 @@ impl std::fmt::Display for Value {
             Value::Int(value) => write!(f, "{value}"),
             Value::Choice(index) => write!(f, "choice {index}"),
             Value::Bool(value) => write!(f, "{value}"),
+            Value::Text(text) => f.write_str(text),
         }
     }
 }
@@ -114,6 +126,13 @@ pub enum ParamError {
         name: Id,
         text: String,
     },
+    #[error("{name} takes at most {max_bytes} bytes, not {bytes}")]
+    TooLong {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        name: Id,
+        bytes: usize,
+        max_bytes: usize,
+    },
 }
 
 /// Parameter values by name.
@@ -129,8 +148,9 @@ impl ParamValues {
         self.0.insert(name.to_owned(), value);
     }
 
+    /// The value, a clone.
     pub fn get(&self, name: &str) -> Option<Value> {
-        self.0.get(name).copied()
+        self.0.get(name).cloned()
     }
 
     /// Takes the value away, so the parameter keeps its default.
@@ -138,8 +158,8 @@ impl ParamValues {
         self.0.remove(name)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, Value)> {
-        self.0.iter().map(|(name, value)| (name.as_str(), *value))
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.0.iter().map(|(name, value)| (name.as_str(), value))
     }
 
     /// A float parameter's value. Values come resolved against the schema
@@ -172,6 +192,14 @@ impl ParamValues {
         match self.get(name) {
             Some(Value::Bool(value)) => value,
             other => panic!("{name}: expected a resolved boolean, got {other:?}"),
+        }
+    }
+
+    /// A text parameter's value; see [`Self::float`].
+    pub fn text(&self, name: &str) -> &str {
+        match self.0.get(name) {
+            Some(Value::Text(text)) => text,
+            other => panic!("{name}: expected a resolved text, got {other:?}"),
         }
     }
 }
@@ -209,7 +237,7 @@ impl Schema {
                 .param(name)
                 .ok_or_else(|| ParamError::Unknown(name.to_owned()))?;
             param.check(value)?;
-            resolved.set(name, value);
+            resolved.set(name, value.clone());
         }
         Ok(resolved)
     }
@@ -238,14 +266,16 @@ impl Param {
             Kind::Int { default, .. } => Value::Int(default),
             Kind::Choice { default, .. } => Value::Choice(default),
             Kind::Bool { default } => Value::Bool(default),
+            Kind::Text { default, .. } => Value::Text(default.to_owned()),
         }
     }
 
-    /// Whether `value` has this parameter's kind and lies in its range.
-    pub fn check(&self, value: Value) -> Result<(), ParamError> {
+    /// Whether `value` has this parameter's kind and lies in its range: a text within its
+    /// bytes, with no control character ([`text::check`]).
+    pub fn check(&self, value: &Value) -> Result<(), ParamError> {
         let name = self.name;
         match (self.kind, value) {
-            (Kind::Float { min, max, .. }, Value::Float(value)) => {
+            (Kind::Float { min, max, .. }, &Value::Float(value)) => {
                 // Also refuses NaN, which no range contains.
                 if (min..=max).contains(&value) {
                     Ok(())
@@ -258,7 +288,7 @@ impl Param {
                     })
                 }
             }
-            (Kind::Int { min, max, .. }, Value::Int(value)) => {
+            (Kind::Int { min, max, .. }, &Value::Int(value)) => {
                 if (min..=max).contains(&value) {
                     Ok(())
                 } else {
@@ -270,7 +300,7 @@ impl Param {
                     })
                 }
             }
-            (Kind::Choice { choices, .. }, Value::Choice(index)) => {
+            (Kind::Choice { choices, .. }, &Value::Choice(index)) => {
                 if (index as usize) < choices.len() {
                     Ok(())
                 } else {
@@ -281,6 +311,18 @@ impl Param {
                 }
             }
             (Kind::Bool { .. }, Value::Bool(_)) => Ok(()),
+            (Kind::Text { max_bytes, .. }, Value::Text(text)) => text::check(text, max_bytes)
+                .map_err(|fault| match fault {
+                    text::Fault::TooLong { bytes } => ParamError::TooLong {
+                        name,
+                        bytes,
+                        max_bytes,
+                    },
+                    text::Fault::Control => ParamError::Invalid {
+                        name,
+                        text: text.clone(),
+                    },
+                }),
             (kind, _) => Err(ParamError::WrongKind {
                 name,
                 expected: kind.describe(),
@@ -288,8 +330,8 @@ impl Param {
         }
     }
 
-    /// Reads a value from text: a number, a choice by name or index, or `true` or
-    /// `false`. The result still needs [`Self::check`].
+    /// Reads a value from text: a number, a choice by name or index, `true` or `false`, or
+    /// a text as it is. The result still needs [`Self::check`].
     pub fn parse(&self, text: &str) -> Result<Value, ParamError> {
         let name = self.name;
         let invalid = || ParamError::Invalid {
@@ -310,14 +352,15 @@ impl Param {
                     value: text.to_owned(),
                 }),
             Kind::Bool { .. } => text.parse().map(Value::Bool).map_err(|_| invalid()),
+            Kind::Text { .. } => Ok(Value::Text(text.to_owned())),
         }
     }
 
     /// The value as text that [`Self::parse`] reads back exactly: a number in its
-    /// shortest exact form, a choice by name, `true` or `false`.
-    pub fn text(&self, value: Value) -> String {
+    /// shortest exact form, a choice by name, `true` or `false`, a text as it is.
+    pub fn text(&self, value: &Value) -> String {
         match (self.kind, value) {
-            (Kind::Choice { choices, .. }, Value::Choice(index)) => choices
+            (Kind::Choice { choices, .. }, &Value::Choice(index)) => choices
                 .get(index as usize)
                 .map_or_else(|| index.to_string(), |choice| (*choice).to_owned()),
             (_, value) => value.to_string(),
@@ -325,17 +368,25 @@ impl Param {
     }
 
     /// A value read from a saved edit, made usable as decision 21 asks: a number outside
-    /// the range is brought to its nearer end. A choice the parameter lacks, a value of
-    /// the wrong kind and NaN stay refused.
+    /// the range is brought to its nearer end, and a text too long is cut at the last
+    /// character boundary within its bytes ([`text::cut`]); the caller warns of the
+    /// change. A choice the parameter lacks, a value of the wrong kind, NaN and a text
+    /// with a control character anywhere, even beyond the cut, stay refused.
     pub fn clamp(&self, value: Value) -> Result<Value, ParamError> {
         let value = match (self.kind, value) {
             (Kind::Float { min, max, .. }, Value::Float(v)) if !v.is_nan() => {
                 Value::Float(v.clamp(min, max))
             }
             (Kind::Int { min, max, .. }, Value::Int(v)) => Value::Int(v.clamp(min, max)),
-            _ => value,
+            (Kind::Text { max_bytes, .. }, Value::Text(mut v))
+                if !v.chars().any(char::is_control) =>
+            {
+                v.truncate(text::cut(&v, max_bytes).len());
+                Value::Text(v)
+            }
+            (_, value) => value,
         };
-        self.check(value).map(|()| value)
+        self.check(&value).map(|()| value)
     }
 }
 
@@ -346,6 +397,7 @@ impl Kind {
             Kind::Int { .. } => "a whole number",
             Kind::Choice { .. } => "a choice",
             Kind::Bool { .. } => "true or false",
+            Kind::Text { .. } => "a text",
         }
     }
 }
@@ -384,8 +436,20 @@ mod tests {
                 name: "enabled",
                 kind: Kind::Bool { default: true },
             },
+            Param {
+                name: "lens",
+                kind: Kind::Text {
+                    default: "",
+                    max_bytes: 10,
+                },
+            },
         ],
     };
+
+    /// `text` as the `lens` parameter's value.
+    fn lens(text: &str) -> Value {
+        Value::Text(text.to_owned())
+    }
 
     #[test]
     fn resolve_applies_values_over_the_defaults() {
@@ -396,6 +460,10 @@ mod tests {
         assert_eq!(resolved.int("black"), 0);
         assert_eq!(resolved.choice("primaries"), 1);
         assert!(resolved.flag("enabled"));
+        assert_eq!(resolved.text("lens"), "");
+        let mut values = ParamValues::new();
+        values.set("lens", lens("EF 50mm"));
+        assert_eq!(SCHEMA.resolve(&values).unwrap().text("lens"), "EF 50mm");
     }
 
     #[test]
@@ -433,6 +501,41 @@ mod tests {
             refuse("primaries", Value::Choice(2)),
             ParamError::NoChoice { .. }
         ));
+        assert!(matches!(
+            refuse("exposure", lens("1")),
+            ParamError::WrongKind { .. }
+        ));
+        assert!(matches!(
+            refuse("lens", Value::Int(1)),
+            ParamError::WrongKind { .. }
+        ));
+    }
+
+    #[test]
+    fn a_text_too_long_or_with_a_control_character_is_refused() {
+        let param = SCHEMA.param("lens").unwrap();
+        for text in ["", "abcdefghij", "€uro €", "a&b<c\"d'"] {
+            assert_eq!(param.check(&lens(text)), Ok(()), "{text:?}");
+        }
+        // "é" takes the 10th and 11th bytes, straddling the limit.
+        assert_eq!(
+            param.check(&lens("abcdefghié")),
+            Err(ParamError::TooLong {
+                name: "lens",
+                bytes: 11,
+                max_bytes: 10
+            })
+        );
+        for text in ["a\0b", "a\tb", "a\nb", "a\u{7f}", "a\u{9f}"] {
+            assert_eq!(
+                param.check(&lens(text)),
+                Err(ParamError::Invalid {
+                    name: "lens",
+                    text: text.to_owned()
+                }),
+                "{text:?}"
+            );
+        }
     }
 
     #[test]
@@ -446,6 +549,9 @@ mod tests {
         assert_eq!(param("enabled").parse("false"), Ok(Value::Bool(false)));
         assert!(param("exposure").parse("bright").is_err());
         assert!(param("primaries").parse("P3").is_err());
+        // A text is taken as it is, untrimmed; the check comes after.
+        assert_eq!(param("lens").parse(" a b "), Ok(lens(" a b ")));
+        assert_eq!(param("lens").parse(""), Ok(lens("")));
     }
 
     #[test]
@@ -456,13 +562,17 @@ mod tests {
             ("black", Value::Int(1023)),
             ("primaries", Value::Choice(1)),
             ("enabled", Value::Bool(false)),
+            ("lens", lens("")),
+            ("lens", lens(" EF 50mm ")),
+            ("lens", lens("R&D <\"x\"> 'y'")),
+            ("lens", lens("Ø 35 €")),
         ] {
             let param = SCHEMA.param(name).unwrap();
-            let text = param.text(value);
+            let text = param.text(&value);
             assert_eq!(param.parse(&text), Ok(value), "{name}: {text}");
         }
         assert_eq!(
-            SCHEMA.param("primaries").unwrap().text(Value::Choice(0)),
+            SCHEMA.param("primaries").unwrap().text(&Value::Choice(0)),
             "sRGB"
         );
     }
@@ -478,5 +588,50 @@ mod tests {
         let primaries = SCHEMA.param("primaries").unwrap();
         assert!(primaries.clamp(Value::Choice(5)).is_err());
         assert!(exposure.clamp(Value::Bool(true)).is_err());
+    }
+
+    #[test]
+    fn a_saved_text_too_long_is_cut_on_a_character_boundary() {
+        let param = SCHEMA.param("lens").unwrap();
+        for (character, bytes) in [('a', 1), ('é', 2), ('€', 3), ('𝄞', 4)] {
+            // The character starts at the 10th byte, the limit: kept only if it fits.
+            let text = format!("abcdefghi{character}z");
+            let kept = if bytes == 1 {
+                "abcdefghia"
+            } else {
+                "abcdefghi"
+            };
+            assert_eq!(param.clamp(lens(&text)), Ok(lens(kept)), "{character}");
+        }
+        assert_eq!(param.clamp(lens("short")), Ok(lens("short")));
+        // A control character is refused wherever it is, beyond the cut too.
+        for text in ["a\nb", "abcdefghijk\n"] {
+            assert!(
+                matches!(param.clamp(lens(text)), Err(ParamError::Invalid { .. })),
+                "{text:?}"
+            );
+        }
+        assert!(param.clamp(Value::Float(1.0)).is_err());
+    }
+
+    #[test]
+    fn a_text_crosses_the_wire_tagged_as_the_other_values() {
+        let json = serde_json::to_string(&lens("R&D \"x\" é")).unwrap();
+        assert_eq!(json, r#"{"type":"Text","data":"R&D \"x\" é"}"#);
+        assert_eq!(
+            serde_json::from_str::<Value>(&json).unwrap(),
+            lens("R&D \"x\" é")
+        );
+        let error = ParamError::TooLong {
+            name: "lens",
+            bytes: 11,
+            max_bytes: 10,
+        };
+        let json = serde_json::to_string(&error).unwrap();
+        assert_eq!(
+            json,
+            r#"{"type":"TooLong","data":{"name":"lens","bytes":11,"max_bytes":10}}"#
+        );
+        assert_eq!(serde_json::from_str::<ParamError>(&json).unwrap(), error);
     }
 }

@@ -2998,6 +2998,34 @@ fn an_optional_id_left_out_reads_as_none() {
     ));
 }
 
+/// A text value, decision 169's, tagged as every other value, and a text too long
+/// refused with its bytes.
+#[test]
+fn a_text_value_crosses_the_wire_as_text() {
+    let json = r#"{"type":"Set","data":{"operation":"lens","param":"lens","value":{"type":"Text","data":"EF 50mm \"R&D\" é"},"instance":0}}"#;
+    let (written, read) = round_trip(&Command::Set {
+        operation: "lens".to_owned(),
+        param: "lens".to_owned(),
+        value: Value::Text("EF 50mm \"R&D\" é".to_owned()),
+        instance: 0,
+    });
+    assert_eq!(written, json);
+    assert!(
+        matches!(read, Command::Set { value: Value::Text(text), .. } if text == "EF 50mm \"R&D\" é")
+    );
+    let refused = ParamError::TooLong {
+        name: "lens",
+        bytes: 128,
+        max_bytes: 127,
+    };
+    let (written, read) = round_trip(&refused);
+    assert_eq!(
+        written,
+        r#"{"type":"TooLong","data":{"name":"lens","bytes":128,"max_bytes":127}}"#
+    );
+    assert_eq!(read, refused);
+}
+
 #[test]
 fn a_number_past_an_f32_is_refused() {
     let read = |json: &str| serde_json::from_str::<Command>(json);

@@ -824,9 +824,9 @@ fn default_instances(settings: &[(&str, &str, Value)]) -> Vec<Instance<'static>>
         .map(|id| {
             let operation = apertrust_operations::operation(id).expect("an operation");
             let mut params = ParamValues::new();
-            for &(op, name, value) in settings {
+            for &(op, name, ref value) in settings {
                 if op == *id {
-                    params.set(name, value);
+                    params.set(name, value.clone());
                 }
             }
             Instance {
@@ -1127,7 +1127,7 @@ fn a_white_balance_change_at_100_runs_the_raw_stage_once() {
     let events = driven.run([Command::Set {
         operation: red.0.to_owned(),
         param: red.1.to_owned(),
-        value: red.2,
+        value: red.2.clone(),
         instance: 0,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -1138,7 +1138,10 @@ fn a_white_balance_change_at_100_runs_the_raw_stage_once() {
         assert_eq!(times, 1, "{raw_stage} in {passes:?}");
     }
     let region = region_of(ViewScale::Factor(1.0), centre);
-    assert!(frame_bytes(&driven.gpu, frame) == direct_detail(&driven.gpu, &[red], region));
+    assert!(
+        frame_bytes(&driven.gpu, frame)
+            == direct_detail(&driven.gpu, std::slice::from_ref(&red), region)
+    );
     assert!(overview(&driven.gpu, frame) == direct(&driven.gpu, &[], &[red]));
     remove(&path);
 }

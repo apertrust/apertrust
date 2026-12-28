@@ -40,7 +40,7 @@ fn value(settings: &[Setting], param: &str) -> Option<Value> {
     settings
         .iter()
         .find(|setting| setting.param == param)
-        .map(|setting| setting.value)
+        .map(|setting| setting.value.clone())
 }
 
 #[test]
