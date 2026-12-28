@@ -19,10 +19,10 @@ use apertrust_plugin::Value;
 
 use super::*;
 use crate::testing::{
-    X_T3_SIZE, every_profile, fine_tuned, fujifilm_photo, photo, profiles, sony_photo,
-    sony_profiles, x_t3,
+    X_T3_SIZE, dng_photo, dng_profiles, dng_vignette, every_profile, fine_tuned, fujifilm_photo,
+    leica_q2, photo, pixel_4a, profiles, sony_photo, sony_profiles, x_t3,
 };
-use crate::{ALL, MODIFY_FLAGS};
+use crate::{ALL, MODIFY_FLAGS, modify_flags_of};
 
 /// darktable's `_interpolate_linear_spline`, restated from `lens.cc:2317-2338`.
 fn dt_spline(xi: &[f32], yi: &[f32], ni: usize, x: f32) -> f32 {
@@ -204,6 +204,59 @@ fn dt_init_coeffs_md_v2_sony(
     }
 }
 
+/// What `_init_coeffs_md_v2` fills for a DNG, restated line by line from
+/// `lens.cc:2623-2662` and `2783-2821` in f32 over zeroed tables.
+fn dt_init_coeffs_md_v2_dng(
+    dng: &DngCorrection,
+    [ft_d, ft_v, _, _]: [f32; 4],
+    flags: u32,
+    size: [u32; 2],
+) -> Restated {
+    let mut knots_dist = [0.0f32; 16];
+    let mut knots_vig = [0.0f32; 16];
+    let mut cor_rgb = [[0.0f32; 16]; 3];
+    let mut vig = [0.0f32; 16];
+    let nc = 16;
+    for i in 0..nc {
+        let r = i as f32 / (nc - 1) as f32;
+        knots_dist[i] = r;
+        knots_vig[i] = r;
+        cor_rgb[0][i] = 1.0;
+        cor_rgb[1][i] = 1.0;
+        cor_rgb[2][i] = 1.0;
+        vig[i] = 1.0;
+        let pw2 = r.powf(2.0);
+        let pw4 = r.powf(4.0);
+        let pw6 = r.powf(6.0);
+        if dng.has_warp && flags & (DISTORTION | TCA) != 0 {
+            for (row, k) in cor_rgb.iter_mut().zip(&dng.cwarp).take(dng.planes as usize) {
+                let r_cor = k[0] + k[1] * pw2 + k[2] * pw4 + k[3] * pw6;
+                row[i] = ft_d * (r_cor - 1.0) + 1.0;
+            }
+            if dng.planes == 1 {
+                cor_rgb[1][i] = cor_rgb[0][i];
+                cor_rgb[2][i] = cor_rgb[0][i];
+            }
+        }
+        if dng.has_vignette && flags & VIGNETTING != 0 {
+            let dvig = dng.cvig[0] * pw2
+                + dng.cvig[1] * pw4
+                + dng.cvig[2] * pw6
+                + dng.cvig[3] * r.powf(8.0)
+                + dng.cvig[4] * r.powf(10.0);
+            vig[i] = 1.0 / (1.0 + ft_v * dvig);
+        }
+    }
+    let scale = dt_scale(&mut knots_dist, &mut cor_rgb, nc, size);
+    Restated {
+        knots_dist,
+        knots_vig,
+        cor_rgb,
+        vig,
+        scale,
+    }
+}
+
 /// The fine-tune sets the sweeps take: darktable's defaults, none, twice, test
 /// `lens-fuji-finetune`'s, and each alone.
 const FINE: [[f32; 4]; 7] = [
@@ -263,6 +316,140 @@ fn sonys_tables_are_darktables_to_the_bit() {
                     assert_eq!(committed.flags, *bits, "{case}");
                 }
             }
+        }
+    }
+}
+
+/// Every DNG profile the tables are swept over: the corpus's and the vignette's, the
+/// Pixel 4a's identity, a FixVignetteRadial alone, and the Q2's planes with it.
+fn every_dng() -> Vec<(&'static str, DngCorrection)> {
+    let vignette_alone = DngCorrection {
+        has_warp: false,
+        ..dng_vignette()
+    };
+    let q2_vignette = DngCorrection {
+        cvig: dng_vignette().cvig,
+        has_vignette: true,
+        ..leica_q2()
+    };
+    let mut every = dng_profiles().to_vec();
+    every.extend([
+        ("Pixel 4a", pixel_4a()),
+        ("a FixVignetteRadial alone", vignette_alone),
+        ("Leica Q2 with a vignette", q2_vignette),
+    ]);
+    every
+}
+
+#[test]
+fn dngs_tables_are_darktables_to_the_bit() {
+    for (name, dng) in every_dng() {
+        for size in SIZES {
+            let image = dng_photo(size, &dng);
+            for fine in FINE {
+                for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+                    let params = fine_tuned(fine, 1.0, flags as u32);
+                    let committed = commit(&params, &image).unwrap();
+                    let dt = dt_init_coeffs_md_v2_dng(&dng, fine, *bits, size);
+                    let case = format!("{name}, {size:?}, {fine:?}, {}", MODIFY_FLAGS[flags]);
+                    let s = &committed.splines;
+                    assert_eq!(s.nc, 16, "{case}");
+                    assert_eq!(s.knots_dist, dt.knots_dist, "{case}");
+                    assert_eq!(s.cor_rgb, dt.cor_rgb, "{case}");
+                    assert_eq!(s.knots_vig, dt.knots_vig, "{case}");
+                    assert_eq!(s.vig, dt.vig, "{case}");
+                    assert_eq!(committed.flags, *bits, "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// A DNG's tables at darktable's defaults, worked by hand: the Q2's green at the corner
+/// kr0 + kr1 + kr2 + kr3 before the automatic scale, which is green's largest value, at
+/// the shorter edge's midpoint; red and blue apart from it, its chromatic aberration,
+/// whatever the TCA fine-tunes; and the vignette's brightness 1 / (1 + Σk) at the corner.
+#[test]
+fn dngs_tables_are_the_specs() {
+    let q2 = leica_q2();
+    let image = dng_photo(X_T3_SIZE, &q2);
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let dt = dt_init_coeffs_md_v2_dng(&q2, [1.0; 4], 7, X_T3_SIZE);
+    let s = &committed.splines;
+    let corner: f32 = q2.cwarp[1][..4].iter().sum();
+    assert!((corner - 0.9088).abs() < 1e-4, "{corner}");
+    assert!((s.cor_rgb[1][15] * dt.scale - corner).abs() < 1e-6);
+    // Barrel distortion: the spline falls with the radius, so its largest value lies at
+    // the shorter edge's midpoint, 0.555 of the half-diagonal on a 3:2 photo.
+    let at_edge = 1.0 + q2.cwarp[1][1] * 0.555f32.powi(2) - 0.0985 * 0.555f32.powi(4);
+    assert!(
+        (dt.scale - at_edge).abs() < 2e-3,
+        "{} against {at_edge}",
+        dt.scale
+    );
+    // At the corner red's and blue's planes reach about 2e-4 further out than green's.
+    for c in [0, 2] {
+        let apart = s.cor_rgb[c][15] / s.cor_rgb[1][15] - 1.0;
+        assert!(apart > 1e-4 && apart < 3e-4, "{c}: {apart}");
+    }
+    assert!(s.vig.iter().all(|&value| value == 1.0));
+    // The TCA fine-tunes are not read.
+    let tca_off = commit(&fine_tuned([1.0, 1.0, 0.0, 2.0], 1.0, ALL), &image).unwrap();
+    assert_eq!(tca_off.splines, committed.splines);
+    assert_eq!(
+        committed.tangents[2],
+        Splines {
+            nc: 16,
+            ..Splines::zero()
+        }
+    );
+    assert_eq!(
+        committed.tangents[3],
+        Splines {
+            nc: 16,
+            ..Splines::zero()
+        }
+    );
+    // TCA alone applies the whole warp, as distortion does.
+    let tca = commit(&fine_tuned([1.0; 4], 1.0, modify_flags_of(TCA)), &image).unwrap();
+    assert_eq!(tca.splines.cor_rgb, committed.splines.cor_rgb);
+    assert_eq!(tca.corrections_done(), TCA);
+
+    let vignette = dng_vignette();
+    let image = dng_photo(X_T3_SIZE, &vignette);
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let s = &committed.splines;
+    let gain: f32 = 1.0 + vignette.cvig.iter().sum::<f32>();
+    assert!((1.0 / s.vig[15] - gain).abs() < 1e-5, "{}", 1.0 / s.vig[15]);
+    assert_eq!(s.vig[0], 1.0);
+    // One plane for all three.
+    assert_eq!(s.cor_rgb[0], s.cor_rgb[1]);
+    assert_eq!(s.cor_rgb[2], s.cor_rgb[1]);
+    assert_eq!(committed.corrections_done(), DISTORTION | VIGNETTING);
+}
+
+/// The Pixel 4a's warp is the identity: every table 1 at the automatic scale 1, whatever
+/// the fine-tunes and flags, so the render copies its input and the geometry is left out.
+#[test]
+fn the_pixel_4a_s_identity_corrects_nothing() {
+    let image = dng_photo(X_T3_SIZE, &pixel_4a());
+    for fine in FINE {
+        for flags in 0..MODIFY_FLAGS.len() as u32 {
+            let params = fine_tuned(fine, 1.0, flags);
+            let committed = commit(&params, &image).unwrap();
+            let case = format!("{fine:?}, {}", MODIFY_FLAGS[flags as usize]);
+            assert!(
+                committed
+                    .splines
+                    .cor_rgb
+                    .iter()
+                    .flatten()
+                    .all(|&v| v == 1.0),
+                "{case}"
+            );
+            assert!(committed.is_identity(), "{case}");
+            assert_eq!(committed.corrections_done(), 0, "{case}");
+            assert!(crate::geometry(&params, &image).is_none(), "{case}");
         }
     }
 }
@@ -366,16 +553,22 @@ fn fine_tunes_of_0_give_tables_of_1() {
 }
 
 #[test]
-fn sonys_fine_tunes_of_0_give_tables_of_1() {
-    for (name, sony) in sony_profiles() {
-        let image = sony_photo(X_T3_SIZE, &sony);
+fn sonys_and_dngs_fine_tunes_of_0_give_tables_of_1() {
+    let sony = sony_profiles()
+        .into_iter()
+        .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
+    let dng = every_dng()
+        .into_iter()
+        .map(|(name, dng)| (name, LensCorrection::Dng(dng)));
+    for (name, correction) in sony.chain(dng) {
+        let image = photo(X_T3_SIZE, Some(correction), false);
         let committed = commit(&fine_tuned([0.0; 4], 1.0, ALL), &image).unwrap();
         let s = &committed.splines;
-        let nc = sony.nc as usize;
+        let nc = s.nc;
         for row in &s.cor_rgb {
             assert!(row[..nc].iter().all(|&value| value == 1.0), "{name}");
         }
-        // 2^(0.5 − 2^−1) is 1, exactly.
+        // 2^(0.5 − 2^−1) is 1, exactly, and so is 1 / (1 + 0 · dvig).
         assert!(s.vig[..nc].iter().all(|&value| value == 1.0), "{name}");
         assert!(committed.keeps_positions(), "{name}");
         assert!(committed.keeps_brightness(), "{name}");

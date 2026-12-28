@@ -16,8 +16,9 @@
 
 //! Holds the lens corrections the decoder reads to what darktable reads (decision
 //! 25): `corpus/lens-exiv2.txt` is Exiv2's dump of the tags, and darktable's checks and
-//! arithmetic from `_check_lens_correction_data` are restated here over it, so rawler's
-//! parse meets Exiv2's and the reader meets darktable's. Sony's and Fujifilm's so far.
+//! arithmetic from `_check_dng_opcodes` and `_check_lens_correction_data` are restated here
+//! over it, so rawler's parse meets Exiv2's and the reader meets darktable's. A DNG's,
+//! Sony's and Fujifilm's so far.
 //!
 //! Needs the raw corpus (`tools/fetch-raw-corpus.sh`) and darktable's integration
 //! images (`APERTRUST_TEST_IMAGES`): `cargo test --release -p apertrust-raw -- --ignored`.
@@ -25,7 +26,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use apertrust_raw::{FujifilmCorrection, LensCorrection, SonyCorrection};
+use apertrust_raw::{DngCorrection, FujifilmCorrection, LensCorrection, SonyCorrection};
 
 const LIST: &str = include_str!("corpus/files.sha256");
 const EXIV2: &str = include_str!("corpus/lens-exiv2.txt");
@@ -53,13 +54,16 @@ fn the_corpus_reads_as_darktable_reads_it() {
             "{} is missing: run tools/fetch-raw-corpus.sh",
             path.display()
         );
-        // A raw rawler cannot decode has nothing to read; none of them holds Sony's or
-        // Fujifilm's tags.
+        // A raw rawler cannot decode has nothing to read; of them only the GoPro's GPR
+        // holds corrections, which the reader's own test reads (`lens::dng`).
         let Ok(raw) = apertrust_raw::decode_file(&path) else {
-            assert!(tags(name).is_empty(), "{name} does not decode");
+            assert!(
+                tags(name).is_empty() || name == GPR,
+                "{name} does not decode"
+            );
             continue;
         };
-        // A DNG's and Olympus's come with their parts of the port.
+        // Olympus's come with its part of the port.
         check(name, raw.lens_correction);
     }
 
@@ -82,7 +86,33 @@ fn the_corpus_reads_as_darktable_reads_it() {
             other => panic!("{arw}: {other:?}"),
         }
     }
+    // The Leica Q2's warp in three planes, its red, green and blue, and the Pixel 4a's in
+    // one, the identity; the GoPro's in three, chromatic aberration alone. None holds a
+    // FixVignetteRadial.
+    for (dng, planes) in [
+        ("Leica/Q2/L1000750.DNG", 3),
+        ("Google/Pixel 4a/PXL_20201121_100251397.dng", 1),
+        (GPR, 3),
+    ] {
+        assert!(names.contains(&dng));
+        match darktable(dng) {
+            Some(LensCorrection::Dng(read)) => {
+                assert_eq!(read.planes, planes, "{dng}");
+                assert!(read.has_warp && !read.has_vignette, "{dng}");
+            }
+            other => panic!("{dng}: {other:?}"),
+        }
+    }
+    let Some(LensCorrection::Dng(pixel_4a)) =
+        darktable("Google/Pixel 4a/PXL_20201121_100251397.dng")
+    else {
+        unreachable!()
+    };
+    assert_eq!(pixel_4a.cwarp[0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
 }
+
+/// The GoPro HERO5 Black's GPR, which rawler cannot decode.
+const GPR: &str = "GoPro/HERO5 Black/GOPR0020.GPR";
 
 /// darktable's tests 0145 and 0146 render `xtransIV.raf`, an X-T3; `mire1-xtrans.raf` is
 /// an X-T4. `hlrecovery.arw` records Sony's tags with counts that disagree, distortion's
@@ -126,14 +156,21 @@ fn check(name: &str, read: Option<LensCorrection>) -> Option<LensCorrection> {
     read
 }
 
-/// What darktable's `_check_lens_correction_data` stores for a raw's tags: Sony's, then
-/// Fujifilm's, the later replacing the earlier, though no file holds both.
+/// What darktable's `_check_dng_opcodes` and `_check_lens_correction_data` store for a
+/// raw's tags: a DNG's opcodes, then Sony's, then Fujifilm's, the later replacing the
+/// earlier, though no corpus file holds two.
 fn darktable(name: &str) -> Option<LensCorrection> {
+    let dng = darktable_dng(name);
     let sony = darktable_sony(name);
     let fuji = darktable_fujifilm(name);
-    assert!(sony.is_none() || fuji.is_none(), "{name} holds both");
+    let found = [dng.is_some(), sony.is_some(), fuji.is_some()];
+    assert!(
+        found.iter().filter(|&&found| found).count() <= 1,
+        "{name} holds two"
+    );
     fuji.map(LensCorrection::Fujifilm)
         .or(sony.map(LensCorrection::Sony))
+        .or(dng.map(LensCorrection::Dng))
 }
 
 /// A file's tags in the dump, each its values as Exiv2 prints them.
@@ -158,6 +195,69 @@ fn to_float(value: &str) -> f32 {
         }
         None => value.parse().unwrap(),
     }
+}
+
+/// What darktable's `dt_dng_opcode_process_opcode_list_3` stores for a DNG's OpcodeList3,
+/// from `Exif.SubImage1`, or, where it is missing there, `Exif.Image`, restated in its own
+/// offsets for the opcodes the corpus holds: every corpus list is whole, and none holds a
+/// GainMap.
+fn darktable_dng(name: &str) -> Option<DngCorrection> {
+    let tags = tags(name);
+    let list: Vec<u8> = tags
+        .get("SubImage1.OpcodeList3")
+        .or_else(|| tags.get("Image.OpcodeList3"))?
+        .iter()
+        .map(|byte| byte.parse().unwrap())
+        .collect();
+    let long = |at: usize| u32::from_be_bytes(list[at..at + 4].try_into().unwrap());
+    let double = |at: usize| f64::from_be_bytes(list[at..at + 8].try_into().unwrap()) as f32;
+    let mut dng = DngCorrection::default();
+    let mut offset = 4;
+    for _ in 0..long(0) {
+        assert!(
+            list.len() - offset >= 16,
+            "{name}: an opcode's header past the list"
+        );
+        let (id, size) = (long(offset), long(offset + 12) as usize);
+        let param = offset + 16;
+        assert!(
+            size <= list.len() - param,
+            "{name}: an opcode past the list"
+        );
+        match id {
+            // WarpRectilinear.
+            1 => {
+                let planes = long(param) as usize;
+                assert!(planes == 1 || planes == 3, "{name}: {planes} planes");
+                assert!(size >= 4 + 8 * (planes * 6 + 2), "{name}: a warp cut short");
+                dng.planes = planes as u32;
+                for p in 0..planes {
+                    for i in 0..6 {
+                        dng.cwarp[p][i] = double(param + 4 + 8 * (i + p * 6));
+                    }
+                }
+                for i in 0..2 {
+                    dng.centre_warp[i] = double(param + 4 + 8 * (i + planes * 6));
+                }
+                dng.has_warp = true;
+            }
+            // FixVignetteRadial.
+            3 => {
+                assert!(size >= 56, "{name}: a vignette cut short");
+                for i in 0..5 {
+                    dng.cvig[i] = double(param + 8 * i);
+                }
+                for i in 0..2 {
+                    dng.centre_vig[i] = double(param + 8 * (5 + i));
+                }
+                dng.has_vignette = true;
+            }
+            9 => panic!("{name}: a GainMap in OpcodeList3"),
+            _ => {}
+        }
+        offset = param + size;
+    }
+    (dng.has_warp || dng.has_vignette).then_some(dng)
 }
 
 /// What darktable's `_check_lens_correction_data` stores for Sony's tags, restated in its

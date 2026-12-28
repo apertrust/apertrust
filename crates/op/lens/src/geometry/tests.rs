@@ -21,8 +21,8 @@ use apertrust_plugin::LensCorrection;
 use super::*;
 use crate::setup::{Splines, commit};
 use crate::testing::{
-    X_T3_SIZE, corrected_photo, every_profile, fine_tuned, fujifilm_photo, ilce_7rm5, ilce_6400,
-    x_t3, x_t5, x_trans_i,
+    X_T3_SIZE, corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo, ilce_7rm5,
+    ilce_6400, leica_q2, x_t3, x_t5, x_trans_i,
 };
 use crate::{ALL, DISTORTION, MODIFY_FLAG_BITS, TCA, interpolate};
 
@@ -198,7 +198,8 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
     let size = [601, 400];
     let fujifilm = [x_t3(), x_t5(), x_trans_i()].map(LensCorrection::Fujifilm);
     let sony = [ilce_7rm5(), ilce_6400()].map(LensCorrection::Sony);
-    for corrections in fujifilm.into_iter().chain(sony) {
+    let dng = [leica_q2(), dng_vignette()].map(LensCorrection::Dng);
+    for corrections in fujifilm.into_iter().chain(sony).chain(dng) {
         for setting in SETTINGS {
             let geometry = lens(&corrections, size, setting);
             for scale in SCALES {

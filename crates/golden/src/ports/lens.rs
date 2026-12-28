@@ -25,8 +25,8 @@ use apertrust_operations::lens::{
     EMBEDDED_METADATA, MODIFY_FLAG_BITS, SCHEMA, TCA, modify_flags_of,
 };
 use apertrust_plugin::{
-    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, SonyCorrection,
-    Value,
+    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern,
+    SonyCorrection, Value,
 };
 
 use super::words;
@@ -277,12 +277,14 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
 }
 
 /// The maker, the model, the mosaic's side (6 for X-Trans, 2 for Bayer) and the
-/// corrections of a lens case's raw `image`: the Sony cases' two ARWs and `xtransIV.raf`,
-/// the Fujifilm cases'. A lens case on another raw needs its own entry here.
+/// corrections of a lens case's raw `image`: the Sony cases' two ARWs, the DNG case's
+/// Leica Q2 and `xtransIV.raf`, the Fujifilm cases'. A lens case on another raw needs its
+/// own entry here.
 fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrection) {
     match image {
         ILCE_7RM5 => ("Sony", "ILCE-7RM5", 2, LensCorrection::Sony(ilce_7rm5())),
         ILCE_6400 => ("Sony", "ILCE-6400", 2, LensCorrection::Sony(ilce_6400())),
+        LEICA_Q2 => ("Leica", "Q2", 2, LensCorrection::Dng(leica_q2())),
         XTRANS_IV => ("Fujifilm", "X-T3", 6, LensCorrection::Fujifilm(x_t3())),
         other => panic!("no synthetic corrections for the lens case's raw {other}"),
     }
@@ -294,6 +296,9 @@ const XTRANS_IV: &str = "xtransIV.raf";
 /// The Sony cases' raws, from the raw.pixls.us corpus.
 const ILCE_7RM5: &str = "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW";
 const ILCE_6400: &str = "Sony/ILCE-6400/DSC00087.ARW";
+
+/// The DNG case's raw, from the raw.pixls.us corpus.
+const LEICA_Q2: &str = "Leica/Q2/L1000750.DNG";
 
 /// Sony's corrections of `nc` knots, as `apertrust-raw` reads its ARW tags: the
 /// distortion in 2⁻¹⁴, chromatic aberration in 2⁻²¹ and vignetting in 2⁻¹³ steps.
@@ -343,6 +348,44 @@ fn ilce_6400() -> SonyCorrection {
     )
 }
 
+/// The Leica Q2's DNG of the `lens-dng` case, as `apertrust-raw` reads its OpcodeList3: a
+/// WarpRectilinear of three planes, kr0 to kr3 each (kt0 and kt1 0, the centre the
+/// image's), its doubles stored as floats; no FixVignetteRadial.
+fn leica_q2() -> DngCorrection {
+    let planes: [[f64; 4]; 3] = [
+        [
+            0.9996216308165431,
+            -0.04787844936561948,
+            -0.09821650922200259,
+            0.05547169955651253,
+        ],
+        [
+            0.999251106,
+            -0.047206985980232964,
+            -0.0985599100713025,
+            0.055324309073773385,
+        ],
+        [
+            0.9991769974193434,
+            -0.04597953970427109,
+            -0.09942464206440757,
+            0.055257758618096245,
+        ],
+    ];
+    let mut dng = DngCorrection {
+        planes: 3,
+        centre_warp: [0.5, 0.5],
+        has_warp: true,
+        ..DngCorrection::default()
+    };
+    for (p, k) in planes.iter().enumerate() {
+        for (to, &from) in dng.cwarp[p].iter_mut().zip(k) {
+            *to = from as f32;
+        }
+    }
+    dng
+}
+
 /// `xtransIV.raf`'s corrections, as `apertrust-raw` reads its X-Trans IV tags: the knots
 /// in 1420ths, distortion and chromatic aberration in 65536ths and vignetting in 2048ths.
 fn x_t3() -> FujifilmCorrection {
@@ -377,7 +420,7 @@ mod tests {
     use crate::darktable::Reference;
     use crate::ports::{
         gradient_parameters, gradient_step, kernel_inputs, perturbed_in_range, perturbed_values,
-        plan_values, synthetic_context,
+        plan_values, sweep_blind, synthetic_context,
     };
     use crate::xmp::set_params_and_version;
     use apertrust_operations::lens::{ALL, LENSFUN, ONLY_VIGNETTE};
@@ -472,7 +515,7 @@ mod tests {
     fn every_case_runs_as_a_plan_on_the_next_release() {
         let is_lens = |case: &Case| case.operation == "lens";
         let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 6);
+        assert_eq!(lens.len(), 7);
         for case in cases::CASES {
             assert_eq!(
                 case.reference == Reference::Next,
@@ -489,6 +532,8 @@ mod tests {
                 let moved = perturbed_values(case, index, 1e-3).unwrap();
                 let (_, value) = fine_tune(&plan_values(case).unwrap().unwrap(), index).unwrap();
                 assert_eq!(moved.float(slot), value + 1e-3);
+                let blind = case.name == "lens-dng" && *slot == "cor_dist_ft";
+                assert_eq!(sweep_blind(case, slot).is_some(), blind, "{}", case.name);
             }
             let only_tca = case.name == "lens-fuji-tca";
             assert_eq!(

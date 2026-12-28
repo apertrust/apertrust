@@ -19,11 +19,12 @@
 //! embedded-metadata method, version 2 (`_init_coeffs_md_v2`, `lens.cc:2498-2822`): the
 //! splines from the raw's corrections and the fine-tunes, the automatic scale, and their
 //! tangents by the four fine-tunes; and the kernel's uniforms and table
-//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). Sony's and Fujifilm's
-//! corrections are ported so far.
+//! (`docs/ports/lens.md`, Setup on the CPU and Gradients). A DNG's, Sony's and
+//! Fujifilm's corrections are ported so far.
 
 use apertrust_plugin::{
-    FujifilmCorrection, ImageContext, LensCorrection, NotPorted, ParamValues, SonyCorrection,
+    DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, NotPorted, ParamValues,
+    SonyCorrection,
 };
 
 use crate::spline::{Scalar, interpolate};
@@ -42,7 +43,7 @@ pub const KNOTS: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Splines<S = f32> {
     /// The knots the kernel reads, darktable's `nc`: Sony's own, at most 16, and 16 for
-    /// Fujifilm.
+    /// Fujifilm and a DNG.
     pub nc: usize,
     pub knots_dist: [S; KNOTS],
     /// Red, green and blue.
@@ -220,7 +221,7 @@ pub fn is_monochrome(image: &ImageContext) -> bool {
 /// `image`. `NotPorted` for the Lensfun method, only manual vignette, the manual vignette
 /// correction, embedded metadata on a photo without corrections (which darktable gives
 /// Lensfun's method while the module has not been set, and copies after), and the
-/// corrections of DNG and Olympus raws, until their build tasks. Version 1 of the
+/// corrections of Olympus raws, until its build task. Version 1 of the
 /// embedded algorithm is not in the schema (`docs/ports/lens.md`, Deliberate differences,
 /// 1). `has_been_set` is always set: an edit holds its values.
 pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, NotPorted> {
@@ -252,7 +253,7 @@ pub fn commit(params: &ParamValues, image: &ImageContext) -> Result<Committed, N
         }
         Some(LensCorrection::Sony(correction)) => sony(fine, bits, correction),
         Some(LensCorrection::Fujifilm(fuji)) => fujifilm(fine, bits, fuji),
-        Some(LensCorrection::Dng(_)) => return Err(not_ported("a DNG's embedded corrections")),
+        Some(LensCorrection::Dng(correction)) => dng(fine, bits, correction),
         Some(LensCorrection::Olympus(_)) => {
             return Err(not_ported("Olympus's embedded corrections"));
         }
@@ -381,6 +382,49 @@ fn fujifilm(fine: [Dual; SLOTS], bits: u32, fuji: &FujifilmCorrection) -> Spline
             let mcab = interpolate(&knots_in[..ncin], &cor_ca_b_in[..ncin], rin);
             splines.cor_rgb[0][i] = splines.cor_rgb[0][i] * (mcar + of(1.0));
             splines.cor_rgb[2][i] = splines.cor_rgb[2][i] * (mcab + of(1.0));
+        }
+    }
+    splines
+}
+
+/// `_init_coeffs_md_v2`'s DNG branch (`lens.cc:2623-2662`) with the fine-tunes `[ft_d,
+/// ft_v, ft_r, ft_b]` and the parameters' flag bits: 16 knots at `r = i / 15` for both
+/// splines, every table 1, then, with a WarpRectilinear and distortion or TCA on, each
+/// plane's `ft_d · (kr0 + kr1 r² + kr2 r⁴ + kr3 r⁶ − 1) + 1`, one plane copied to all three,
+/// and, with a FixVignetteRadial and vignetting on, the brightness
+/// `1 / (1 + ft_v · (k0 r² + k1 r⁴ + k2 r⁶ + k3 r⁸ + k4 r¹⁰))`. The TCA fine-tunes are not
+/// read: a DNG's chromatic aberration is in its planes. The reader gives 1 or 3 planes; more, which darktable
+/// would read past its three, are held to three.
+fn dng(fine: [Dual; SLOTS], bits: u32, dng: &DngCorrection) -> Splines<Dual> {
+    let [ft_d, ft_v, _, _] = fine;
+    let of = Dual::of;
+    let mut splines = Splines::zero();
+    splines.nc = KNOTS;
+    let planes = (dng.planes as usize).min(3);
+    for i in 0..KNOTS {
+        let r = i as f32 / (KNOTS - 1) as f32;
+        splines.knots_dist[i] = of(r);
+        splines.knots_vig[i] = of(r);
+        for row in &mut splines.cor_rgb {
+            row[i] = of(1.0);
+        }
+        splines.vig[i] = of(1.0);
+        let [pw2, pw4, pw6] = [2.0, 4.0, 6.0].map(|n| r.powf(n));
+        if dng.has_warp && bits & (DISTORTION | TCA) != 0 {
+            for c in 0..planes {
+                let [kr0, kr1, kr2, kr3, _, _] = dng.cwarp[c];
+                let r_cor = kr0 + kr1 * pw2 + kr2 * pw4 + kr3 * pw6;
+                splines.cor_rgb[c][i] = ft_d * of(r_cor - 1.0) + of(1.0);
+            }
+            if dng.planes == 1 {
+                splines.cor_rgb[1][i] = splines.cor_rgb[0][i];
+                splines.cor_rgb[2][i] = splines.cor_rgb[0][i];
+            }
+        }
+        if dng.has_vignette && bits & VIGNETTING != 0 {
+            let [k0, k1, k2, k3, k4] = dng.cvig;
+            let dvig = k0 * pw2 + k1 * pw4 + k2 * pw6 + k3 * r.powf(8.0) + k4 * r.powf(10.0);
+            splines.vig[i] = of(1.0) / (of(1.0) + ft_v * of(dvig));
         }
     }
     splines

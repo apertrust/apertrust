@@ -14,13 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the crate's tests share: Fujifilm's and Sony's profiles as `apertrust-raw` reads
-//! them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`) and an X-Trans I to III
-//! layout, the photos they belong to, and parameters over the schema's defaults.
+//! What the crate's tests share: Fujifilm's, Sony's and DNGs' profiles as `apertrust-raw`
+//! reads them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to
+//! III layout and a DNG with a FixVignetteRadial, which no corpus raw holds, the photos they
+//! belong to, and parameters over the schema's defaults.
 
 use apertrust_plugin::{
-    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, SonyCorrection,
-    Value,
+    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern,
+    SonyCorrection, Value,
 };
 
 use crate::{EMBEDDED_METADATA, SCHEMA};
@@ -216,7 +217,75 @@ pub fn sony_profiles() -> [(&'static str, SonyCorrection); 3] {
     ]
 }
 
-/// Every profile of both makers, as the image context carries them.
+/// A DNG's WarpRectilinear of `planes`, kr0 to kr3 each, kt0 and kt1 0 and the centre the
+/// image's, as `apertrust-raw` stores its doubles, in floats.
+fn warp(planes: &[[f64; 4]]) -> DngCorrection {
+    let mut dng = DngCorrection {
+        planes: planes.len() as u32,
+        centre_warp: [0.5, 0.5],
+        has_warp: true,
+        ..DngCorrection::default()
+    };
+    for (p, k) in planes.iter().enumerate() {
+        for (to, &from) in dng.cwarp[p].iter_mut().zip(k) {
+            *to = from as f32;
+        }
+    }
+    dng
+}
+
+/// The Leica Q2's DNG: three planes, red, green and blue, barrel distortion of 9% at the
+/// corner and each plane's own scale, its chromatic aberration; no FixVignetteRadial.
+pub fn leica_q2() -> DngCorrection {
+    warp(&[
+        [
+            0.9996216308165431,
+            -0.04787844936561948,
+            -0.09821650922200259,
+            0.05547169955651253,
+        ],
+        [
+            0.999251106,
+            -0.047206985980232964,
+            -0.0985599100713025,
+            0.055324309073773385,
+        ],
+        [
+            0.9991769974193434,
+            -0.04597953970427109,
+            -0.09942464206440757,
+            0.055257758618096245,
+        ],
+    ])
+}
+
+/// The Pixel 4a's DNG: one plane, the identity.
+pub fn pixel_4a() -> DngCorrection {
+    warp(&[[1.0, 0.0, 0.0, 0.0]])
+}
+
+/// A DNG no corpus raw is: one plane of pincushion distortion, 2% at the corner, and a
+/// FixVignetteRadial brightening the corner 1.33 times.
+pub fn dng_vignette() -> DngCorrection {
+    DngCorrection {
+        cvig: [0.4, -0.1, 0.05, -0.02, 0.003],
+        centre_vig: [0.5, 0.5],
+        has_vignette: true,
+        ..warp(&[[1.0, 0.03, -0.015, 0.005]])
+    }
+}
+
+/// Every DNG profile the tests sweep that corrects something, with a name for their
+/// messages; the Pixel 4a's identity has tests of its own.
+pub fn dng_profiles() -> [(&'static str, DngCorrection); 2] {
+    [
+        ("Leica Q2", leica_q2()),
+        ("a DNG's vignette", dng_vignette()),
+    ]
+}
+
+/// Every profile of every type that corrects something, as the image context carries
+/// them.
 pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
     let fujifilm = profiles()
         .into_iter()
@@ -224,7 +293,10 @@ pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
     let sony = sony_profiles()
         .into_iter()
         .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
-    fujifilm.chain(sony).collect()
+    let dng = dng_profiles()
+        .into_iter()
+        .map(|(name, dng)| (name, LensCorrection::Dng(dng)));
+    fujifilm.chain(sony).chain(dng).collect()
 }
 
 /// A raw of `size` carrying `corrections`, with a colour filter array unless
@@ -280,6 +352,11 @@ pub fn fujifilm_photo(size: [u32; 2], fuji: &FujifilmCorrection) -> ImageContext
 /// A colour raw of `size` with Sony's `sony`.
 pub fn sony_photo(size: [u32; 2], sony: &SonyCorrection) -> ImageContext {
     corrected_photo(size, &LensCorrection::Sony(sony.clone()))
+}
+
+/// A colour raw of `size` with a DNG's `dng`.
+pub fn dng_photo(size: [u32; 2], dng: &DngCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Dng(dng.clone()))
 }
 
 /// A colour raw of `size` carrying `corrections`.

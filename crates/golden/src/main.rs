@@ -951,6 +951,17 @@ fn gradient_plan(
     );
     let mut passed = true;
     for (index, name) in parameters.iter().enumerate() {
+        let reverse: Vec<f64> = per_pixel_reverse
+            .iter()
+            .map(|pixel| f64::from(pixel[index]))
+            .collect();
+        if references.is_none()
+            && let Some(reason) = ports::sweep_blind(case, name)
+        {
+            println!("  {name:<18} finite differences skipped: sweep-blind, {reason}");
+            passed &= report_modes(&reverse, &forward[index]);
+            continue;
+        }
         let mut losses = Vec::new();
         for probe in finite_differences::probes(case, index, step)? {
             let values = ports::perturbed_values(case, index, probe.steps * step)?;
@@ -960,10 +971,6 @@ fn gradient_plan(
             losses.push((probe.weight, rgb_sums(&pipeline.output().download(gpu)?)));
         }
         let numeric = finite_differences::derivative(&losses, step);
-        let reverse: Vec<f64> = per_pixel_reverse
-            .iter()
-            .map(|pixel| f64::from(pixel[index]))
-            .collect();
         let explained = explain.then_some((source.pixels.as_slice(), &*describe));
         passed &= report_gradient(name, &reverse, &forward[index], &numeric, explained);
     }
@@ -983,12 +990,19 @@ fn report_gradient(
     if let Some((input, describe)) = explain {
         explain_gap(input, describe, reverse, forward, numeric);
     }
-    let (reverse_total, forward_total, numeric_total) = (
-        reverse.iter().sum::<f64>(),
-        forward.iter().sum::<f64>(),
-        numeric.iter().sum::<f64>(),
-    );
+    let (reverse_total, numeric_total) = (reverse.iter().sum::<f64>(), numeric.iter().sum::<f64>());
     let error = relative_error(reverse_total, numeric_total);
+    let passed = error <= GRADIENT_TOLERANCE;
+    println!(
+        "  {name:<18} reverse {reverse_total:>13.6e}  finite differences {numeric_total:>13.6e}  relative error {error:.1e}  {}",
+        pass_fail(passed)
+    );
+    let modes_agree = report_modes(reverse, forward);
+    passed && modes_agree
+}
+
+/// Forward mode against reverse mode pixel by pixel, printed. Whether they agree.
+fn report_modes(reverse: &[f64], forward: &[f64]) -> bool {
     // Per pixel, so differences of opposite sign do not cancel.
     let modes_apart = reverse
         .iter()
@@ -1000,18 +1014,14 @@ fn report_gradient(
             .map(|r| r.abs())
             .sum::<f64>()
             .max(f64::MIN_POSITIVE);
-    let passed = error <= GRADIENT_TOLERANCE;
     let modes_agree = modes_apart <= MODE_TOLERANCE;
     println!(
-        "  {name:<18} reverse {reverse_total:>13.6e}  finite differences {numeric_total:>13.6e}  relative error {error:.1e}  {}",
-        pass_fail(passed)
-    );
-    println!(
-        "  {:<18} forward {forward_total:>13.6e}  per-pixel difference from reverse {modes_apart:.1e}  {}",
+        "  {:<18} forward {:>13.6e}  per-pixel difference from reverse {modes_apart:.1e}  {}",
         "",
+        forward.iter().sum::<f64>(),
         pass_fail(modes_agree)
     );
-    passed && modes_agree
+    modes_agree
 }
 
 /// Largest difference from the CPU computation that still passes the passthrough

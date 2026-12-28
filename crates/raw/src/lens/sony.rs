@@ -18,20 +18,16 @@
 //! Sony's lens corrections, as darktable reads them from an ARW's raw IFD: its
 //! `CORRECTION_TYPE_SONY` (`docs/ports/lens.md`, The metadata).
 
-use rawler::formats::tiff::reader::TiffReader;
-use rawler::formats::tiff::{GenericTiffReader, IFD, Value};
-use rawler::rawsource::RawSource;
+use rawler::formats::tiff::{IFD, Value};
 use rawler::tags::{ExifTag, TiffCommonTag};
 
 use super::SonyCorrection;
 
-/// A TIFF's Sony corrections: DistortionCorrParams, ChromaticAberrationCorrParams and
-/// VignettingCorrParams from the first SubIFD of IFD0, Exiv2's `SubImage1`, where an ARW
-/// holds its raw image, or, where one of the three is missing there, all three from IFD0,
-/// where darktable's own DNG export copies them.
-pub(super) fn tags(source: &RawSource) -> Option<SonyCorrection> {
-    let tiff = GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[]).ok()?;
-    let root = tiff.root_ifd();
+/// A TIFF's Sony corrections, from its IFD0 `root`: DistortionCorrParams,
+/// ChromaticAberrationCorrParams and VignettingCorrParams from the first SubIFD of IFD0,
+/// Exiv2's `SubImage1`, where an ARW holds its raw image, or, where one of the three is
+/// missing there, all three from IFD0, where darktable's own DNG export copies them.
+pub(super) fn tags(root: &IFD) -> Option<SonyCorrection> {
     let tags = |ifd: &IFD| {
         let values = |tag| exiv2_longs(&ifd.get_entry(tag)?.value);
         Some([
@@ -84,7 +80,10 @@ fn sony(d: &[i64], c: &[i64], v: &[i64]) -> Option<SonyCorrection> {
 
 #[cfg(test)]
 mod tests {
+    use rawler::rawsource::RawSource;
+
     use super::*;
+    use crate::lens::testing::{Field, tiff};
     use crate::lens::{LensCorrection, read};
 
     /// Sony's three tags, each its count first: `nc` knots of distortion, red's then
@@ -176,60 +175,6 @@ mod tests {
         assert_eq!(read.vignetting[..2], [1, 5]);
     }
 
-    /// One IFD's entries, little-endian: a SubIFDs entry at `sub_ifd`'s offset if given,
-    /// then each tag's SSHORT values, inline where they fit in four bytes and otherwise
-    /// appended to `data`, which starts at `data_start` in the file.
-    fn directory(
-        tags: &[(u16, Vec<i64>)],
-        sub_ifd: Option<u32>,
-        data_start: usize,
-        data: &mut Vec<u8>,
-    ) -> Vec<u8> {
-        let mut entries: Vec<(u16, u16, u32, [u8; 4])> = Vec::new();
-        if let Some(offset) = sub_ifd {
-            entries.push((TiffCommonTag::SubIFDs.into(), 4, 1, offset.to_le_bytes()));
-        }
-        for (tag, values) in tags {
-            let bytes: Vec<u8> = values
-                .iter()
-                .flat_map(|&value| (value as i16).to_le_bytes())
-                .collect();
-            let mut field = [0; 4];
-            if bytes.len() <= 4 {
-                field[..bytes.len()].copy_from_slice(&bytes);
-            } else {
-                field = ((data_start + data.len()) as u32).to_le_bytes();
-                data.extend(&bytes);
-            }
-            entries.push((*tag, 8, values.len() as u32, field));
-        }
-        entries.sort_by_key(|entry| entry.0);
-        let mut out = (entries.len() as u16).to_le_bytes().to_vec();
-        for (tag, kind, count, field) in entries {
-            out.extend(tag.to_le_bytes());
-            out.extend(kind.to_le_bytes());
-            out.extend(count.to_le_bytes());
-            out.extend(field);
-        }
-        out.extend(0u32.to_le_bytes());
-        out
-    }
-
-    /// A little-endian TIFF whose IFD0 holds `ifd0`'s tags and, with `sub`, a SubIFD
-    /// holding its tags.
-    fn tiff(ifd0: &[(u16, Vec<i64>)], sub: Option<&[(u16, Vec<i64>)]>) -> Vec<u8> {
-        let size = |entries: usize| 2 + 12 * entries + 4;
-        let sub_at = 8 + size(ifd0.len() + usize::from(sub.is_some()));
-        let data_start = sub_at + sub.map_or(0, |tags| size(tags.len()));
-        let mut data = Vec::new();
-        let link = sub.is_some().then_some(sub_at as u32);
-        let root = directory(ifd0, link, data_start, &mut data);
-        let sub = sub.map_or_else(Vec::new, |tags| {
-            directory(tags, None, data_start, &mut data)
-        });
-        [&b"II*\0"[..], &8u32.to_le_bytes(), &root, &sub, &data].concat()
-    }
-
     #[test]
     fn sony_s_tags_come_from_the_first_sub_ifd_else_ifd0() {
         let entries = |[d, c, v]: [Vec<i64>; 3]| {
@@ -249,6 +194,14 @@ mod tests {
         ));
         let ifd0 = entries(sony_tags_of(2, &[40, 50], &[4, 5], &[-4, -5], &[1, 2]));
         let width = vec![(TiffCommonTag::ImageWidth.into(), vec![64])];
+        let shorts = |tags: &[(u16, Vec<i64>)]| -> Vec<Field> {
+            tags.iter()
+                .map(|(tag, values)| Field::sshorts(*tag, values))
+                .collect()
+        };
+        let tiff = |ifd0: &[(u16, Vec<i64>)], sub: Option<&[(u16, Vec<i64>)]>| {
+            tiff(&shorts(ifd0), sub.map(shorts).as_deref())
+        };
         let nc_read = |file: Vec<u8>| match read(&RawSource::new_from_slice(&file)) {
             Some(LensCorrection::Sony(sony)) => Some(sony.nc),
             None => None,

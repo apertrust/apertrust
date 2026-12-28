@@ -14,9 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_plugin::{
-    DngCorrection, Geometry, LensCorrection, OlympusCorrection, Resource, SonyCorrection,
-};
+use apertrust_plugin::{Geometry, LensCorrection, OlympusCorrection, Resource, SonyCorrection};
 
 use super::*;
 use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, params, photo, x_t3};
@@ -125,11 +123,6 @@ fn what_is_not_ported_says_so() {
             params(&[]),
             &ImageContext::full(640, 480),
             "embedded metadata on a photo without corrections",
-        ),
-        (
-            params(&[]),
-            &with(LensCorrection::Dng(DngCorrection::default())),
-            "a DNG's embedded corrections",
         ),
         (
             params(&[]),
