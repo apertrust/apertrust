@@ -22,8 +22,8 @@
 //! the ranges' ends; a tiled render equals the untiled one bit for bit, and a tile's
 //! pixels read nothing outside its region; its derivatives are finite differences of the
 //! two-pass render; the engine runs both passes and the derivatives as these tests do;
-//! and at the identity it leaves the plan. Over the corpus's Fujifilm, Sony and DNG
-//! profiles, odd sizes, scales and tile grids off the workgroup's. CI runs them on
+//! and at the identity it leaves the plan. Over the corpus's Fujifilm, Sony, DNG and
+//! Olympus profiles, odd sizes, scales and tile grids off the workgroup's. CI runs them on
 //! software GPUs.
 
 use std::sync::OnceLock;
@@ -34,7 +34,7 @@ use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipel
 use apertrust_op_flip::Flip;
 use apertrust_op_lens::testing::{
     corrected_photo, dng_vignette, every_profile, fine_tuned, fujifilm_photo, ilce_6400, leica_q2,
-    pixel_4a, x_t3, x_t5,
+    om_1_mark_ii, pixel_4a, x_t3, x_t5,
 };
 use apertrust_op_lens::{
     self as lens, ALL, DISTORTION, Lens, TCA, Uniforms, VIGNETTING, modify_flags_of,
@@ -46,14 +46,15 @@ use apertrust_plugin::{
 
 /// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
 /// distortion, the ILCE-6400's, the strongest pincushion, in 11 knots, the Leica Q2's
-/// three planes, and a DNG's FixVignetteRadial.
-fn slow_profiles() -> [(&'static str, LensCorrection); 5] {
+/// three planes, a DNG's FixVignetteRadial, and the OM-1 Mark II's polynomials.
+fn slow_profiles() -> [(&'static str, LensCorrection); 6] {
     [
         ("X-T3", LensCorrection::Fujifilm(x_t3())),
         ("X-T5", LensCorrection::Fujifilm(x_t5())),
         ("ILCE-6400", LensCorrection::Sony(ilce_6400())),
         ("Leica Q2", LensCorrection::Dng(leica_q2())),
         ("a DNG's vignette", LensCorrection::Dng(dng_vignette())),
+        ("OM-1 Mark II", LensCorrection::Olympus(om_1_mark_ii())),
     ]
 }
 
@@ -295,8 +296,8 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
     let vignetting = modify_flags_of(VIGNETTING);
     let warp = modify_flags_of(DISTORTION | TCA);
     // Fujifilm's passes: its vignetting table holds 0 past its knots, so the vignetting
-    // runs, dividing by 1 where the image lies. Sony's and a DNG's tables are all 1, so
-    // none runs.
+    // runs, dividing by 1 where the image lies. Sony's, a DNG's and Olympus's tables are
+    // all 1, so none runs.
     for (name, fine, flags, passes) in [
         (
             "every correction at 0",
@@ -314,7 +315,9 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
     ] {
         for (profile, corrections) in every_profile() {
             let passes: &[&str] = match corrections {
-                LensCorrection::Sony(_) | LensCorrection::Dng(_) => &[],
+                LensCorrection::Sony(_) | LensCorrection::Dng(_) | LensCorrection::Olympus(_) => {
+                    &[]
+                }
                 _ => passes,
             };
             for size in SIZES {
@@ -346,8 +349,8 @@ fn where_nothing_moves_the_input_is_copied_bit_for_bit() {
 
 /// The `vignette` pass alone, with the positions kept: each pixel divided by the
 /// vignetting's brightness at it, all four channels, at every scale and from a buffer
-/// off the stage's corner. A DNG without FixVignetteRadial, the Leica Q2, runs no pass and
-/// copies.
+/// off the stage's corner. A DNG without FixVignetteRadial, the Leica Q2, and an Olympus
+/// raw, which records no vignetting, run no pass and copy.
 #[test]
 fn the_vignetting_divides_each_pixel_by_its_brightness() {
     let size = SIZES[1];
@@ -357,7 +360,11 @@ fn the_vignetting_divides_each_pixel_by_its_brightness() {
             let params = fine_tuned([1.0, ft_v, 1.0, 1.0], 1.0, modify_flags_of(VIGNETTING));
             assert!(lens::geometry(&params, &image).is_none());
             let committed = lens::commit(&params, &image).unwrap();
-            let no_vignette = matches!(&corrections, LensCorrection::Dng(dng) if !dng.has_vignette);
+            let no_vignette = match &corrections {
+                LensCorrection::Dng(dng) => !dng.has_vignette,
+                LensCorrection::Olympus(_) => true,
+                LensCorrection::Sony(_) | LensCorrection::Fujifilm(_) => false,
+            };
             assert_eq!(committed.keeps_brightness(), no_vignette, "{name}");
             let passes: &[&str] = if no_vignette {
                 &[]

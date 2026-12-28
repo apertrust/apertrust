@@ -25,8 +25,8 @@ use apertrust_operations::lens::{
     EMBEDDED_METADATA, MODIFY_FLAG_BITS, SCHEMA, TCA, modify_flags_of,
 };
 use apertrust_plugin::{
-    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern,
-    SonyCorrection, Value,
+    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
+    ParamValues, Pattern, SonyCorrection, Value,
 };
 
 use super::words;
@@ -54,14 +54,24 @@ pub(super) const LENS_GRADIENT: [&str; 2] = [SLOTS[0], SLOTS[1]];
 /// fine-tune moves only the knots of red's and blue's chromatic aberration, red's and
 /// blue's positions a few hundredths of a pixel per unit, which a step of 1e-3 leaves
 /// below the rounding of two f32 renders (the case 32% off, the synthetic sweep 170%);
-/// at 0.1 they agree within 1.1e-3 and 3.9e-4. Every other case's distortion moves the
-/// positions by about 0.2 pixels at the corner per 1e-3, and takes the harness's step.
-pub(super) fn lens_step(xmp: &str) -> Option<f32> {
+/// at 0.1 they agree within 1.1e-3 and 3.9e-4.
+///
+/// And for the Olympus case: 1e-2. The OM-1 Mark II's distortion, 1.2% at the corner,
+/// moves the positions by about 0.02 pixels at the corner per 1e-3 of its fine-tune,
+/// the automatic scale holding the shorter edge's midpoint, so at 1e-3 the case's finite
+/// differences wander with the positions' rounding: 6.6e-3, 1.3e-2 and 2.1e-3 off at
+/// 3e-4, 1e-3 and 3e-3, then 1.2e-3, 2.7e-4 and 4.1e-4 at 1e-2, 3e-2 and 0.1. A case
+/// with only TCA on takes 0.1 on this raw too. Every other case's distortion moves the positions by
+/// about 0.2 pixels at the corner per 1e-3, and takes the harness's step.
+pub(super) fn lens_step(image: &str, xmp: &str) -> Option<f32> {
     let values = lens_values(xmp).ok()?;
     let only_tca = values
         .get("modify_flags")
         .is_some_and(|flags| flags == Value::Choice(modify_flags_of(TCA)));
-    only_tca.then_some(0.1)
+    if only_tca {
+        return Some(0.1);
+    }
+    (image == OM_1_MARK_II).then_some(1e-2)
 }
 
 /// darktable's `DT_IOP_LENS_EMBEDDED_METADATA_VERSION_1`, `md_version`'s first value.
@@ -278,13 +288,19 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
 
 /// The maker, the model, the mosaic's side (6 for X-Trans, 2 for Bayer) and the
 /// corrections of a lens case's raw `image`: the Sony cases' two ARWs, the DNG case's
-/// Leica Q2 and `xtransIV.raf`, the Fujifilm cases'. A lens case on another raw needs its
-/// own entry here.
+/// Leica Q2, the Olympus case's OM-1 Mark II and `xtransIV.raf`, the Fujifilm cases'. A
+/// lens case on another raw needs its own entry here.
 fn synthetic_raw(image: &str) -> (&'static str, &'static str, u32, LensCorrection) {
     match image {
         ILCE_7RM5 => ("Sony", "ILCE-7RM5", 2, LensCorrection::Sony(ilce_7rm5())),
         ILCE_6400 => ("Sony", "ILCE-6400", 2, LensCorrection::Sony(ilce_6400())),
         LEICA_Q2 => ("Leica", "Q2", 2, LensCorrection::Dng(leica_q2())),
+        OM_1_MARK_II => (
+            "OM System",
+            "OM-1MarkII",
+            2,
+            LensCorrection::Olympus(om_1_mark_ii()),
+        ),
         XTRANS_IV => ("Fujifilm", "X-T3", 6, LensCorrection::Fujifilm(x_t3())),
         other => panic!("no synthetic corrections for the lens case's raw {other}"),
     }
@@ -299,6 +315,9 @@ const ILCE_6400: &str = "Sony/ILCE-6400/DSC00087.ARW";
 
 /// The DNG case's raw, from the raw.pixls.us corpus.
 const LEICA_Q2: &str = "Leica/Q2/L1000750.DNG";
+
+/// The Olympus case's raw, from the raw.pixls.us corpus.
+const OM_1_MARK_II: &str = "OM System/OM-1 Mark II/20mp-12bit.orf";
 
 /// Sony's corrections of `nc` knots, as `apertrust-raw` reads its ARW tags: the
 /// distortion in 2⁻¹⁴, chromatic aberration in 2⁻²¹ and vignetting in 2⁻¹³ steps.
@@ -384,6 +403,25 @@ fn leica_q2() -> DngCorrection {
         }
     }
     dng
+}
+
+/// The OM-1 Mark II's ORF of the `lens-olympus` case, as `apertrust-raw` reads its maker
+/// note's tags 0x150a and 0x150c: dk2, dk4, dk6 and the corner's radius, then car0, car2,
+/// car4, cab0, cab2 and cab4, FLOAT.
+fn om_1_mark_ii() -> OlympusCorrection {
+    OlympusCorrection {
+        has_dist: true,
+        dist: [-0.02000282, 0.011160127, -0.0031677452, 1.0],
+        has_ca: true,
+        ca: [
+            0.00023722649,
+            1.9729137e-5,
+            6.520748e-5,
+            3.298126e-6,
+            -0.00011630853,
+            -0.0001507004,
+        ],
+    }
 }
 
 /// `xtransIV.raf`'s corrections, as `apertrust-raw` reads its X-Trans IV tags: the knots
@@ -515,7 +553,7 @@ mod tests {
     fn every_case_runs_as_a_plan_on_the_next_release() {
         let is_lens = |case: &Case| case.operation == "lens";
         let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 7);
+        assert_eq!(lens.len(), 8);
         for case in cases::CASES {
             assert_eq!(
                 case.reference == Reference::Next,
@@ -535,13 +573,12 @@ mod tests {
                 let blind = case.name == "lens-dng" && *slot == "cor_dist_ft";
                 assert_eq!(sweep_blind(case, slot).is_some(), blind, "{}", case.name);
             }
-            let only_tca = case.name == "lens-fuji-tca";
-            assert_eq!(
-                gradient_step(case),
-                only_tca.then_some(0.1),
-                "{}",
-                case.name
-            );
+            let step = match case.name {
+                "lens-fuji-tca" => Some(0.1),
+                "lens-olympus" => Some(1e-2),
+                _ => None,
+            };
+            assert_eq!(gradient_step(case), step, "{}", case.name);
             assert!(perturbed_values(case, 4, 1e-3).is_err());
         }
         // TCA red at 2, the top of its range, steps below it alone.

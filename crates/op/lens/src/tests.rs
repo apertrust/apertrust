@@ -14,10 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use apertrust_plugin::{Geometry, LensCorrection, OlympusCorrection, Resource, SonyCorrection};
+use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
-use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, params, photo, x_t3};
+use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, om_1_mark_ii, params, photo, x_t3};
 
 #[test]
 fn the_manifest_is_darktables_place() {
@@ -67,6 +67,15 @@ fn defaults_follow_the_photo() {
             DISTORTION_VIGNETTING,
         ),
         (photo(X_T3_SIZE, sony, false), EMBEDDED_METADATA, ALL),
+        (
+            photo(
+                X_T3_SIZE,
+                Some(LensCorrection::Olympus(om_1_mark_ii())),
+                false,
+            ),
+            EMBEDDED_METADATA,
+            ALL,
+        ),
         (photo(X_T3_SIZE, None, false), LENSFUN, ALL),
         (photo(X_T3_SIZE, None, true), LENSFUN, DISTORTION_VIGNETTING),
         (ImageContext::full(640, 480), LENSFUN, ALL),
@@ -92,7 +101,6 @@ fn defaults_follow_the_photo() {
 #[test]
 fn what_is_not_ported_says_so() {
     let fujifilm = fujifilm_photo(X_T3_SIZE, &x_t3());
-    let with = |corrections| photo(X_T3_SIZE, Some(corrections), false);
     let lanczos = ImageContext {
         warp_interpolator: WarpInterpolator::Lanczos2,
         ..fujifilm.clone()
@@ -123,11 +131,6 @@ fn what_is_not_ported_says_so() {
             params(&[]),
             &ImageContext::full(640, 480),
             "embedded metadata on a photo without corrections",
-        ),
-        (
-            params(&[]),
-            &with(LensCorrection::Olympus(OlympusCorrection::default())),
-            "Olympus's embedded corrections",
         ),
         (
             params(&[]),

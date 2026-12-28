@@ -395,8 +395,9 @@ pub fn gradient_step(case: &Case) -> Option<f32> {
         // (docs/ports/grain.md, Gradients).
         "grain" if case.name == "grain-agx" => Some(3e-2),
         // Lens correction with only TCA on, whose distortion fine-tune moves only the
-        // chromatic aberration's knots (docs/ports/lens.md, Gradients).
-        "lens" => lens_step(case.xmp),
+        // chromatic aberration's knots, and on the OM-1 Mark II, whose distortion is weak
+        // (docs/ports/lens.md, Gradients).
+        "lens" => lens_step(case.image, case.xmp),
         _ => None,
     }
 }

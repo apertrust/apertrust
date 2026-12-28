@@ -1643,6 +1643,18 @@ pub const CASES: &[Case] = &[
         include_str!("../cases/lens-dng.xmp"),
         &["filmicrgb", "exposure"],
     ),
+    // Lens correction on Olympus's maker note, which darktable's test images do not carry,
+    // so on a corpus raw too, with the Sony cases' history.
+    lens(
+        // The OM-1 Mark II's ORF with an M.12-40mm F2.8: the polynomials of barrel
+        // distortion, 1.2% at the corner, and of red's and blue's chromatic aberration; no
+        // vignetting. Test 0145's lens entry, not set, so darktable's defaults: every
+        // correction, every fine-tune 1, the image scale 1. Its orientation is normal.
+        "lens-olympus",
+        "OM System/OM-1 Mark II/20mp-12bit.orf",
+        include_str!("../cases/lens-olympus.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
 ];
 
 /// A Lens correction case on `image`, with the later operations `disable` names off,
