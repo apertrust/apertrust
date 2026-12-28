@@ -16,19 +16,21 @@
 
 //! The open photo's notes (decision 171): what the operations of the instances that render
 //! tell of their render, reported with each tool's values ([`ToolState::notes`]). While an
-//! instance renders whose operation's manifest lists notes, the values report plans the
-//! edit up to the last such operation, as for a computed value and sharing its plan
-//! ([`UpTo`]), and takes the plan's notes. Each goes to the tool that owns its instance's
+//! instance renders whose operation can give a note with its parameters
+//! (`Operation::can_note`), the values report plans the edit up to the last such
+//! operation, as for a computed value and sharing its plan ([`UpTo`]), and takes the
+//! plan's notes. Each goes to the tool that owns its instance's
 //! parameters ([`tool_notes`], which an export's results and the CLI name them by too),
 //! turns on that tool's warning of its id, and is warned of in the log once for the photo.
 
 use std::collections::BTreeSet;
 
-use apertrust_plugin::Note;
+use apertrust_plugin::{ImageContext, Note};
 use apertrust_tools::ProcessingTool;
 
-use super::values::UpTo;
+use super::values::{self, UpTo};
 use super::{ToolNote, ToolState};
+use crate::pipeline;
 
 /// The notes the log has warned of for the open photo, each by its tool, its id and its
 /// text, so a values report warns only of one it has not.
@@ -36,20 +38,32 @@ use super::{ToolNote, ToolState};
 pub(super) struct Logged(BTreeSet<(&'static str, &'static str, String)>);
 
 /// Each note of `plans`' instances, with the tool among `tools` that owns its instance's
-/// parameters, in pipeline order, from the plan up to the last of them whose operation's
-/// manifest lists notes. None where no instance's does, as for most edits, which then plan
-/// nothing for them; none where the plan fails, which the render reports.
+/// parameters, in pipeline order, from the plan up to the last of them that can give one
+/// ([`noting`]). None where no instance can, as for most edits, which then plan nothing
+/// for them; none where the plan fails, which the render reports.
 pub(super) fn noted(plans: &mut UpTo, tools: &[&dyn ProcessingTool]) -> Vec<ToolNote> {
-    let last = (plans.instances.iter())
-        .rev()
-        .find(|instance| !instance.operation.manifest().notes.is_empty());
-    let Some(last) = last else {
+    let Some(last) = noting(plans.instances, plans.image) else {
         return Vec::new();
     };
     let Some(plan) = plans.plan(last.operation.manifest().id) else {
         return Vec::new();
     };
     tool_notes(tools, plan.notes())
+}
+
+/// The last of `instances` whose operation can give a note with its parameters over its
+/// defaults on `image` (`Operation::can_note`), which the values report plans up to for
+/// the notes; none where no instance can. An operation whose manifest lists no note is
+/// not asked, so its parameters are not resolved.
+pub(super) fn noting<'a, 'o>(
+    instances: &'a [pipeline::Instance<'o>],
+    image: &ImageContext,
+) -> Option<&'a pipeline::Instance<'o>> {
+    instances.iter().rev().find(|instance| {
+        let operation = instance.operation;
+        !operation.manifest().notes.is_empty()
+            && values::resolved(instance, image).is_some_and(|params| operation.can_note(&params))
+    })
 }
 
 /// Each of `notes`, a plan's ([`Plan::notes`]) with its operation and its instance's

@@ -163,6 +163,15 @@ pub trait Operation: Send + Sync {
         false
     }
 
+    /// Whether `prepare` with `params` can give a note (decision 171), so that a values
+    /// report plans the edit for its notes only where one can come. The default answers
+    /// whether the manifest lists any ([`Manifest::notes`]); an operation whose notes come
+    /// with some of its parameters' values alone says so from them, as lens correction
+    /// does for its Lensfun method. One whose manifest lists none gives none.
+    fn can_note(&self, _params: &ParamValues) -> bool {
+        !self.manifest().notes.is_empty()
+    }
+
     /// A number its setup computes from `params` on `input` for its tool's panel, by id,
     /// as `prepare` would compute it: exposure's `computed_exposure`, the exposure its
     /// automatic mode applies, darktable's "computed EC" (decision 87). `None`, the
