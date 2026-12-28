@@ -61,7 +61,7 @@ Each crate's modules carry doc comments, which rustdoc builds into pages for eve
 
 All the crates in the table are built. The built `apertrust-cli` has `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import`, `library scan`, `cache info` and `cache clear`; `batch` and `serve` come later. The built `apertrust-mcp` is headless, with a session of its own and six MCP tools. Joining the running app's session over a local channel is planned for Phase 6.
 
-Planned: the decoders of other images in `apertrust-raw`, JPEG first (decision 111). Planned crates are `apertrust-fs`, only if the library's bulk listing needs FFI that `rustix` and the `windows` crate do not cover, and `apertrust-protocol` and `apertrust-server`, in later phases ([Planned crates](#planned-crates)). Each crate's own `### Planned` section lists what is left in it.
+Planned: the decoders of other images in `apertrust-raw`, JPEG first (decision 111). Planned crates are `apertrust-lensfun`, with the Lensfun method (decision 165), `apertrust-fs`, only if the library's bulk listing needs FFI that `rustix` and the `windows` crate do not cover, and `apertrust-protocol` and `apertrust-server`, in later phases ([Planned crates](#planned-crates)). Each crate's own `### Planned` section lists what is left in it.
 
 ### How to check a change
 
@@ -769,7 +769,7 @@ Raw decoding with rawler (decision 23), and, planned, the decoders of the images
 
 **For the cache's thumbnails** (decision 76): `PREVIEW_VERSION`, rawler's version and the reading's own, held to `Cargo.lock`'s rawler by a test, so updating rawler fails until it is raised. `read_jpeg` reads a baseline JPEG of three components back into 8-bit RGBA through rawler's own JPEG decoder; what is no such JPEG, or does not end with its end marker, as one cut short, gives an error, never a panic.
 
-**Lens corrections** the raw carries, as darktable reads them, over rawler's public parsers (decision 25): Fujifilm's (the FujiIFD and the maker note's CropMode), held to Exiv2's dump in `tests/lens.rs`. Sony's, DNG opcodes and Olympus's are planned.
+**Lens corrections** the raw carries, as darktable reads them, over rawler's public parsers (decision 25): Fujifilm's (the FujiIFD and the maker note's CropMode), held to Exiv2's dump in `tests/lens.rs`. Sony's, DNG opcodes, Olympus's and Panasonic's, and the camera's shading compensation, are planned, as darktable 5.8.0 reads them (decision 166).
 
 **The exposure a highlight-preserving mode held back** (`RawImage::highlight_preservation`, in EV, 0 where none), as darktable estimates it from the maker notes through Exiv2 0.28 (`_check_highlight_preservation`; decision 24, [ports/exposure.md](ports/exposure.md)): Canon's Auto Lighting Optimizer from a CR2's maker note or a CR3's CMT3 box, Fujifilm's dynamic range from a RAF's, Nikon's ColorSpace (HLG) or else Active D-Lighting, Olympus's and OM System's gradation. It reads them over rawler's public TIFF, maker-note and BMFF parsers with no change to rawler (`src/highlight.rs`). Pentax's, which darktable reads as none through Exiv2 0.28, and Sony's, left to do in darktable, are not read. Its tests hold the corpus to Exiv2 0.28.9's reading of every tag, with `--ignored`.
 
@@ -2537,4 +2537,5 @@ The sample photos (decision 129; [library.md](library.md#the-sample-photos)), wh
   - later, `NSFileVersion`;
   - Windows' hidden attribute on a folder's `.apertrust/` (decision 101), `SetFileAttributesW`, which no safe call in the standard library or the `windows` crate gives. It is set only from here, never as the crate's reason to exist, so without it `.apertrust/` stays visible in Explorer, as `.git` does.
   - The safe write, with Windows' retries, is built in `apertrust-base`'s `fs`.
+- **`apertrust-lensfun`** (`crates/lensfun`, decision 165): lensfun 0.3.4's library ported to Rust, the database reader over quick-xml, the lookup, the calibrations' interpolation, the modifier and its maps on the CPU, with no dependency on any Apertrust crate, so it can be published on its own later. Lens correction's Lensfun method calls it and keeps its kernel and database in `apertrust-op-lens`. Its layer rule allows no workspace crate; the `apertrust-op-*` rule gains it. Its licence, LGPL-3.0-or-later recommended, waits on the maintainer. It arrives with the Lensfun method's first build task (`docs/ports/lens-lensfun.md`, Slices, 11).
 - **`apertrust-protocol`, `apertrust-server`**: the session protocol and the server (the engine for the web client, and sync for the desktop app, later, if asked, decision 71), in later phases. The protocol is a module of the engine until a client must compile it without the engine (decision 59).

@@ -6,15 +6,25 @@ During the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-wa
 
 ## Decision
 
-**The reference is darktable's latest stable release,** today 5.6.2, followed until the migration ends.
+**The reference is darktable's latest stable release,** today 5.6.2, followed until the migration ends. The move to 5.8.0 for every port is planned, as one piece of work (below).
 
 **Prose, commands and comments say "the reference release"**, "darktable-cli" or just "darktable". A version number appears only as data:
 
-1. `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`: the one constant the golden harness checks darktable-cli against, refusing any other version, and hashes into its caches. `tools/compare-cpu.sh` reads it, and the `port-module` skill builds the source tag from it (`$DT_TAG`, `release-` and the number).
+1. `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`: the constant the golden harness checks darktable-cli against, refusing any other version, and hashes into its caches. A port on a newer release names its version in a second constant beside it, used the same way for its cases alone (planned for Lens correction, `NEXT_VERSION`). `tools/compare-cpu.sh` reads it, and the `port-module` skill builds the source tag from it (`$DT_TAG`, `release-` and the number).
 2. Each operation manifest's provenance (`release`, `commit`): the release its port was written from.
 3. darktable's own file paths, blob ids, checksums and commit ids.
 
-**A port reads darktable's source at the reference release's tag,** never a newer checkout. Two exceptions are ported from darktable's master, at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it ([0103](0103-golden-references-from-darktables-official-build.md)):
+**A port reads darktable's source at the reference release's tag,** never a newer checkout.
+
+**A port may take a newer release as its own reference where the maintainer names it,** ahead of the move of the whole project. Lens correction is ported from 5.8.0, tag `release-5.8.0`, commit f3d053079a (0166). This is a bridge until the whole project moves, kept as small as it can be:
+
+- the port's spec header, its manifest's provenance and its golden cases name that release;
+- the harness renders those cases with that release's darktable-cli, `NEXT_VERSION` beside `REFERENCE_VERSION` (planned), and every other case with the reference release's;
+- the shared code it reads stays at the reference release, unless the port needs the newer behaviour and the other ports are unaffected.
+
+When the whole project moves, the newer release becomes the reference release, and the bridge's constant and its cases' separate darktable-cli go.
+
+Two exceptions are ported from darktable's master, at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it ([0103](0103-golden-references-from-darktables-official-build.md)):
 
 - masks and retouch ([0074](0074-masks-ported-from-darktables-master.md)), until a stable release holds Flexi;
 - White Balance's and Colour Calibration's processing, `temperature` and `channelmixerrgb` and the late correction colorin and highlight reconstruction complete ([0027](0027-both-of-darktables-white-balances.md)), until 5.8.0, whose move checks them against the tag.
@@ -34,6 +44,7 @@ The rule ends with the migration.
 
 - A pinned release named everywhere: says one version where the intent is the latest trusted one, and every mention changes at each release.
 - darktable's master for the whole project: moves between releases (new parameter versions the stable release cannot read), so the references would shift under the baselines. A named commit of it serves only the two exceptions above.
+- One reference release for every port, with no port ahead: a port started after a release would be written to code darktable has already replaced, and rewritten at the move.
 
 ## Consequences
 

@@ -676,7 +676,8 @@ Gate: is Apertrust replacing another editor in its author's daily use?
   - [x] Switching (decision 142, step 3), Sigmoid joining Dynamic Range: its Method segment, its page shown while chosen, `sigmoid` planned and `agx` left out, its presets' files under its heading, its frame tests and its rendered rows.
   - [x] Sigmoid's read-only strip: its curve shared with the operation's setup in `apertrust-color`, over the photo's light, the operation's `sigmoid_input_histogram` readout.
   - [ ] Filmic.
-- [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
+- [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop. Lens correction is ported from darktable 5.8.0, ahead of the rest (decision 166; [ports/lens.md](ports/lens.md#slices), [ports/lens-lensfun.md](ports/lens-lensfun.md#slices)).
+- [ ] The move of every port to darktable 5.8.0 as the reference release (decisions 3 and 166): the golden references rendered again, each ported module's upstream diff followed, the shared warp interpolator's `floorf` and its −1 bound, White Balance's and Colour Calibration's processing from master to the tag, the OpcodeList3 GainMap for demosaic and rawprepare, and Lens correction's separate darktable-cli removed.
 - [ ] Diffuse or sharpen, and sharpen.
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
   - [ ] phase 1, for 0.1 (#363):
