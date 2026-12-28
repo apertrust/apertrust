@@ -179,11 +179,18 @@ fn engine_kernels() -> Vec<&'static Kernel> {
 /// The test kernels of `apertrust-color`'s shared Slang modules, which run them on the
 /// GPU in that crate's tests: a module's code a kernel compiles in only once an operation
 /// imports it is checked here before then.
-const SHARED_MODULE_TESTS: &[Kernel] = &[Kernel {
-    name: "interpolation_test",
-    wgsl: include_str!("../../color/tests/generated/interpolation_test.wgsl"),
-    derivatives: false,
-}];
+const SHARED_MODULE_TESTS: &[Kernel] = &[
+    Kernel {
+        name: "interpolation_test",
+        wgsl: include_str!("../../color/tests/generated/interpolation_test.wgsl"),
+        derivatives: false,
+    },
+    Kernel {
+        name: "trig_test",
+        wgsl: include_str!("../../color/tests/generated/trig_test.wgsl"),
+        derivatives: false,
+    },
+];
 
 /// A kernel's module and naga's analysis of it, or a panic with naga's message.
 fn validate(kernel: &Kernel) -> (Module, ModuleInfo) {

@@ -156,6 +156,107 @@ fn the_table_holds_each_map_s_terms_in_its_place() {
     assert!((scaled.maps[0] - 1.0 / 1.1).abs() < 1e-6);
 }
 
+/// A projection's one or two maps in the table, each by its place in `Projection::ALL`
+/// from 1, with the dist and inv_dist lensfun gives them, after the scale and before the
+/// distortion; and darktable's NaN checks, on only where the target geometry is neither
+/// rectilinear nor the lens's own. Over a rectilinear lens and the equisolid fisheye, to
+/// every target darktable offers.
+#[test]
+fn the_table_holds_the_projection_and_the_nan_checks() {
+    use Projection::*;
+    let kind = |projection| {
+        Projection::ALL
+            .iter()
+            .position(|each| *each == projection)
+            .unwrap() as f32
+            + 1.0
+    };
+    for (name, target, maps, checks) in [
+        ("Lumix", 1, vec![], false),
+        ("Lumix", 2, vec![FishEyeRect], true),
+        ("Lumix", 3, vec![PanoramicRect], true),
+        ("Lumix", 4, vec![ERectRect], true),
+        ("Lumix", 5, vec![OrthographicERect, ERectRect], true),
+        ("Lumix", 6, vec![StereographicERect, ERectRect], true),
+        ("Lumix", 7, vec![EquisolidERect, ERectRect], true),
+        ("Lumix", 8, vec![ThobyERect, ERectRect], true),
+        ("fisheye", 1, vec![RectERect, ERectEquisolid], false),
+        ("fisheye", 2, vec![FishEyeERect, ERectEquisolid], true),
+        ("fisheye", 3, vec![PanoramicERect, ERectEquisolid], true),
+        ("fisheye", 4, vec![ERectEquisolid], true),
+        ("fisheye", 5, vec![OrthographicERect, ERectEquisolid], true),
+        ("fisheye", 6, vec![StereographicERect, ERectEquisolid], true),
+        ("fisheye", 7, vec![], false),
+        ("fisheye", 8, vec![ThobyERect, ERectEquisolid], true),
+    ] {
+        let params = lensfun_params(
+            lens(name),
+            &[
+                ("target_geom", Value::Choice(target)),
+                ("scale", Value::Float(0.8)),
+            ],
+        );
+        let image = ImageContext::full(600, 400);
+        let committed = commit(database(), &params, &image);
+        let (modifier, _) = committed.modifier([600.0, 400.0], false).unwrap();
+        let table = Table::of(&modifier).unwrap();
+        let mut expected = [0.0; 4];
+        for (slot, map) in maps.iter().enumerate() {
+            expected[slot] = kind(*map);
+        }
+        for callback in modifier.coord_maps() {
+            if let CoordMap::Geometry { dist, inv_dist, .. } = callback.map {
+                expected[2..].copy_from_slice(&[dist, inv_dist]);
+            }
+        }
+        assert_eq!(table.projection, expected, "{name} to {target}");
+        assert!(
+            (table.maps[0] - 1.0 / 0.8).abs() < 1e-6,
+            "{name} to {target}"
+        );
+        assert_eq!(committed.nan_checks(), checks, "{name} to {target}");
+        let input = ImageDesc::rgba(600, 400);
+        let prepared = prepare_with(Ok(database()), &params, &image, &input).unwrap();
+        let main = prepared.passes.last().unwrap();
+        assert_eq!(main.entry_point, "lensfun_main", "{name} to {target}");
+        let floats: Vec<f32> = main.tables[0]
+            .chunks(4)
+            .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()))
+            .collect();
+        assert_eq!(floats[24..28], expected, "{name} to {target}");
+        assert_eq!(
+            floats[28..32],
+            [if checks { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            "{name} to {target}"
+        );
+        // What rounding the frame left, from lensfun's doubles.
+        let rest = |value: f64| (value - f64::from(value as f32)) as f32;
+        assert_eq!(
+            floats[32..36],
+            [
+                rest(modifier.norm_scale),
+                rest(modifier.center_x),
+                rest(modifier.center_y),
+                0.0
+            ],
+            "{name} to {target}"
+        );
+        // The second map's image of the first's constant stand-in, through Thoby's and
+        // stereographic's maps to equirectangular alone.
+        let stand_in = match maps.as_slice() {
+            [ThobyERect, second] => Some([STAND_IN; 2]).map(|p| (p, *second)),
+            [StereographicERect, second] => Some([0.0, STAND_IN]).map(|p| (p, *second)),
+            _ => None,
+        };
+        let expected = stand_in.map_or([0.0; 4], |(point, second)| {
+            let [x, y] = second.apply(point, expected[2], expected[3]);
+            [x, y, 1.0, 0.0]
+        });
+        assert_eq!(table.stand_in, expected, "{name} to {target}");
+        assert_eq!(floats[36..40], expected, "{name} to {target}");
+    }
+}
+
 #[test]
 fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     let table = table(&lensfun_params(lens("Lumix"), &[]));
@@ -174,7 +275,11 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     assert_eq!(plain[8..12], table.maps);
     assert_eq!(plain[12..16], table.distortion);
     assert_eq!(plain[16..24], table.tca);
-    assert!(plain[24..].iter().all(|&value| value == 0.0));
+    assert_eq!(plain[24..28], table.projection);
+    assert_eq!(plain[28..32], table.checks);
+    assert_eq!(plain[32..36], table.rounding);
+    assert_eq!(plain[36..40], table.stand_in);
+    assert!(plain[40..].iter().all(|&value| value == 0.0));
     let params = vignetted(&lensfun_params(lens("Lumix"), &[]), MANUAL_VIGNETTE);
     let vignette = manual_vignette(&params).unwrap();
     let with = floats(&table.bytes(Some(&vignette)));
@@ -351,7 +456,6 @@ fn what_is_not_ported_says_so() {
         ..image.clone()
     };
     let distort = Value::Choice(DISTORT);
-    let rectilinear = Value::Choice(1);
     for (name, database, params, image, what) in [
         (
             "no database",
@@ -379,20 +483,6 @@ fn what_is_not_ported_says_so() {
             ),
             &image,
             "the Lensfun method's distort mode",
-        ),
-        (
-            "a fisheye to rectilinear",
-            Ok(database()),
-            lensfun_params(lens("fisheye"), &[("target_geom", rectilinear)]),
-            &image,
-            "the Lensfun method's projections",
-        ),
-        (
-            "a rectilinear lens to a fisheye",
-            Ok(database()),
-            lensfun_params(lens("Lumix"), &[("target_geom", Value::Choice(2))]),
-            &image,
-            "the Lensfun method's projections",
         ),
         (
             "a warp with Lanczos",

@@ -1750,6 +1750,29 @@ pub const CASES: &[Case] = &[
         LENSFUN,
     ),
     lensfun(
+        // Test 0097, edited: params version 10, set, every correction, the camera "Canon
+        // EOS 40D" and the lens "Canon EF 8-15mm f/4L Fisheye USM", equisolid, calibrated
+        // at crop 1, at 15 mm f/8 and 3.32 m, to rectilinear: lensfun's maps from
+        // rectilinear to equirectangular and from it to equisolid, then ptlens
+        // distortion, poly3 TCA and vignetting, at its automatic scale, 0.91229570.
+        "lensfun-fisheye",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-fisheye.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN_FISHEYE,
+    ),
+    lensfun(
+        // Test 0097, edited: params version 10, set, every correction, the EF 100mm at
+        // 100 mm f/8 and 3.32 m to fisheye, so with darktable's NaN checks on: lensfun's
+        // map from fisheye to rectilinear before ptlens distortion and poly3 TCA, at its
+        // automatic scale, 1.00937963.
+        "lensfun-to-fisheye",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-to-fisheye.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN_TO_FISHEYE,
+    ),
+    lensfun(
         // Test 0097, edited: params version 10, set, only distortion, the same lens at
         // scale 0.9, so a band at every edge of the output samples outside the input,
         // its positions clamped to the image's last column and row.
@@ -1876,9 +1899,9 @@ pub const LENS: Tolerance = Tolerance {
 /// and interpolates the positions between (decision 166). On these cases' lenses that grid
 /// misses lensfun's positions by at most 1.2e-3 px; on the grid's nodes, where darktable's
 /// positions are lensfun's, the ΔE2000 is the last bits of the GPU's arithmetic, at most
-/// 0.032 on the M4, and between them the cases reach a mean of 0.0008 and a max of 0.0566.
-/// The max allows about 1.8 times that, for GPUs that fuse differently, and the mean 2.5
-/// times (docs/ports/lens-lensfun.md, Golden results).
+/// 0.032 on the M4, and between them the cases reach a mean of 0.0009 and a max of 0.0607.
+/// The max allows about 1.6 times that, for GPUs that fuse differently, and the mean about
+/// twice (docs/ports/lens-lensfun.md, Golden results).
 pub const LENSFUN: Tolerance = Tolerance {
     mean: 0.002,
     max: 0.1,
@@ -1894,6 +1917,32 @@ pub const LENSFUN: Tolerance = Tolerance {
 pub const LENSFUN_RX100: Tolerance = Tolerance {
     mean: 0.005,
     max: 0.4,
+    over_max: 0,
+};
+
+/// The Lensfun method's tolerance on a fisheye made rectilinear (`lensfun-fisheye`): as
+/// [`LENSFUN`], but darktable's grid, which its check keeps at step 8, bends with the
+/// conversion and misses lensfun's positions between its nodes by up to 4.2e-3 px, a mean
+/// of 1.4e-3, seven times the 40D's other lenses'. On the grid's nodes the case's ΔE2000
+/// is the other cases', at most 0.025 and a mean of 0.0008; between them a mean of 0.0074
+/// and a max of 0.27 on the chart's sharp edges, which the max allows about 1.5 times and
+/// the mean about twice (docs/ports/lens-lensfun.md, Golden results).
+pub const LENSFUN_FISHEYE: Tolerance = Tolerance {
+    mean: 0.015,
+    max: 0.4,
+    over_max: 0,
+};
+
+/// The Lensfun method's tolerance on the EF 100mm made a fisheye (`lensfun-to-fisheye`):
+/// as [`LENSFUN`], darktable's grid missing lensfun's positions by at most 9.8e-4 px, but
+/// the conversion stretches the chart's sharp edges towards the frame's edges, where the
+/// same miss reaches a max of 0.0676 between the grid's nodes, a mean of 0.0009; on the
+/// nodes at most 0.029. The max allows about 2.2 times that, and the mean about twice
+/// (docs/ports/lens-lensfun.md, Golden results): [`LENSFUN`]'s max of 0.1 would leave it
+/// about 1.5 times, less than [`LENSFUN`] keeps for its own cases.
+pub const LENSFUN_TO_FISHEYE: Tolerance = Tolerance {
+    mean: 0.002,
+    max: 0.15,
     over_max: 0,
 };
 

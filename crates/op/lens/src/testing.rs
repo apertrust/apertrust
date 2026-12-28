@@ -19,7 +19,9 @@
 //! (`crates/raw/tests/corpus/lens-exiv2.txt`), an X-Trans I to III layout and a DNG with a
 //! FixVignetteRadial, which no corpus raw holds, the photos they belong to, and parameters
 //! over the schema's defaults, the manual vignette's among them; and the cameras and
-//! lenses of lensfun's database the Lensfun method's tests render ([`LENSFUN_LENSES`]).
+//! lenses of lensfun's database the Lensfun method's tests render ([`LENSFUN_LENSES`]),
+//! and a database of synthetic lenses of the projections it holds none of
+//! ([`synthetic_lensfun`]).
 
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
@@ -642,3 +644,176 @@ pub fn lensfun_params(lens: &LensfunLens, extra: &[(&str, Value)]) -> ParamValue
     }
     SCHEMA.resolve(&values).unwrap()
 }
+
+/// A camera on the synthetic lenses' mount, at a crop factor every one of them is found
+/// at.
+const SYNTHETIC_CAMERA: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<lensdatabase version="1">
+    <camera>
+        <maker>Synthetic</maker>
+        <model>Synthetic camera</model>
+        <mount>Synthetic</mount>
+        <cropfactor>2</cropfactor>
+    </camera>
+</lensdatabase>
+"#;
+
+/// The synthetic lenses of `apertrust-lensfun`'s tests
+/// (`crates/lensfun/tests/fixtures/synthetic.xml`), with a camera, `Synthetic camera`, to
+/// find them on: the orthographic, Thoby and equirectangular lenses the shipped database
+/// holds none of, and a panoramic one.
+pub fn synthetic_lensfun() -> &'static apertrust_lensfun::Database {
+    static DATABASE: std::sync::OnceLock<apertrust_lensfun::Database> = std::sync::OnceLock::new();
+    DATABASE.get_or_init(|| {
+        apertrust_lensfun::Database::from_files([
+            (
+                "synthetic.xml",
+                include_bytes!("../../../lensfun/tests/fixtures/synthetic.xml").as_slice(),
+            ),
+            ("camera.xml", SYNTHETIC_CAMERA.as_bytes()),
+        ])
+        .unwrap()
+    })
+}
+
+/// Which database a lens is in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Source {
+    /// lensfun's database, which Apertrust ships.
+    Shipped,
+    /// [`synthetic_lensfun`].
+    Synthetic,
+}
+
+impl Source {
+    /// The database.
+    pub fn database(self) -> &'static apertrust_lensfun::Database {
+        match self {
+            Source::Shipped => crate::lensfun::database().unwrap(),
+            Source::Synthetic => synthetic_lensfun(),
+        }
+    }
+}
+
+/// A lens of one projection, its own [`target_geom`](LensfunLens::target_geom), with the
+/// image scales the tests render it at to the other targets.
+pub struct Projected {
+    pub lens: LensfunLens,
+    pub source: Source,
+    /// The image scales: 1, and one that carries the frame past each map's domain.
+    pub scales: [f32; 2],
+}
+
+impl Projected {
+    /// Every target geometry darktable offers but the lens's own: 1 rectilinear, 2
+    /// fisheye, 3 panoramic, 4 equirectangular, 5 orthographic, 6 stereographic, 7
+    /// equisolid and 8 Thoby.
+    pub fn targets(&self) -> impl Iterator<Item = u32> + '_ {
+        (1..=8).filter(|&target| target != self.lens.target_geom)
+    }
+}
+
+const fn projected(
+    name: &'static str,
+    camera: &'static str,
+    lens: &'static str,
+    focal: f32,
+    own: u32,
+    source: Source,
+    scales: [f32; 2],
+) -> Projected {
+    Projected {
+        lens: LensfunLens {
+            name,
+            camera,
+            lens,
+            focal,
+            aperture: 8.0,
+            distance: 1000.0,
+            target_geom: own,
+        },
+        source,
+        scales,
+    }
+}
+
+/// Every lens type, each to every target darktable offers but its own: so every one of
+/// lensfun's twenty maps, the direct ones among rectilinear, fisheye, panoramic and
+/// equirectangular, and through equirectangular each map to it and from it. The smaller
+/// scale carries a rectilinear lens's corners past 90° as a fisheye, a Thoby target past
+/// its model's rim, and an equirectangular target past the antipode of a stereographic
+/// lens.
+pub const PROJECTED: [Projected; 8] = [
+    projected(
+        "the Distagon 21mm, rectilinear",
+        "Canon EOS 5D Mark II",
+        "Carl Zeiss Distagon T* 2.8/21 ZF.2",
+        21.0,
+        1,
+        Source::Shipped,
+        [1.0, 0.45],
+    ),
+    projected(
+        "the Zenitar 16mm, fisheye",
+        "Canon EOS 40D",
+        "Zenitar MC 16mm f/2.8",
+        16.0,
+        2,
+        Source::Shipped,
+        [1.0, 0.5],
+    ),
+    projected(
+        "the EF 8-15mm, equisolid",
+        "Canon EOS 5D Mark II",
+        "Canon EF 8-15mm f/4L Fisheye USM",
+        15.0,
+        7,
+        Source::Shipped,
+        [1.0, 0.5],
+    ),
+    projected(
+        "the Samyang 12mm, stereographic",
+        "Canon EOS 5D Mark II",
+        "Samyang 12mm f/2.8 Fish-Eye ED AS NCS",
+        12.0,
+        6,
+        Source::Shipped,
+        [1.0, 0.3],
+    ),
+    projected(
+        "the synthetic panoramic",
+        "Synthetic camera",
+        "Synthetic panoramic 24-35mm",
+        24.0,
+        3,
+        Source::Synthetic,
+        [1.0, 0.5],
+    ),
+    projected(
+        "the synthetic equirectangular",
+        "Synthetic camera",
+        "Synthetic equirectangular 6-12mm",
+        9.0,
+        4,
+        Source::Synthetic,
+        [1.0, 0.5],
+    ),
+    projected(
+        "the synthetic orthographic",
+        "Synthetic camera",
+        "Synthetic orthographic 10-20mm",
+        14.0,
+        5,
+        Source::Synthetic,
+        [1.0, 0.5],
+    ),
+    projected(
+        "the synthetic Thoby",
+        "Synthetic camera",
+        "Synthetic Thoby 10.5mm",
+        10.5,
+        8,
+        Source::Synthetic,
+        [1.0, 0.5],
+    ),
+];

@@ -386,7 +386,7 @@ void main(uint3 id: SV_DispatchThreadID)
 
 // The Lensfun method in correct mode (docs/ports/lens-lensfun.md, Per pixel), darktable
 // 5.8.0's process and _process_lf in the same two loops (decision 167), every pixel's
-// maps computed at the pixel itself, where darktable interpolates them on its grid
+// maps, the projections among them, computed at the pixel itself, where darktable interpolates them on its grid
 // (decision 166):
 //
 // - `lensfun_vignette`, per pixel of the input buffer: the manual vignette's gain, then
@@ -395,7 +395,7 @@ void main(uint3 id: SV_DispatchThreadID)
 // - `lensfun_main`, per pixel of the output region: the pixel's position through the
 //   coordinate maps and TCA, each channel sampled there from that image, or from the
 //   input where no `lensfun_vignette` runs, as `main` samples; alpha at green's
-//   position.
+//   position; a channel 0 where its position is not finite and the NaN checks are on.
 //
 // Its uniforms are `main`'s, with no knots and no flags, so `vignette`'s and `main`'s
 // own work is off, and the derivative entry points, bound as `lensfun_main` is, give 0:
@@ -415,6 +415,10 @@ Modifier modifier()
     m.distortion = float4(table[at + 12], table[at + 13], table[at + 14], table[at + 15]);
     m.tca = float4(table[at + 16], table[at + 17], table[at + 18], table[at + 19]);
     m.tca_b = float4(table[at + 20], table[at + 21], table[at + 22], table[at + 23]);
+    m.projection = float4(table[at + 24], table[at + 25], table[at + 26], table[at + 27]);
+    m.checks = float4(table[at + 28], table[at + 29], table[at + 30], table[at + 31]);
+    m.rounding = float4(table[at + 32], table[at + 33], table[at + 34], table[at + 35]);
+    m.stand_in = float4(table[at + 36], table[at + 37], table[at + 38], table[at + 39]);
     return m;
 }
 
@@ -442,17 +446,32 @@ void lensfun_vignette(uint3 id: SV_DispatchThreadID)
 }
 
 // Where a point of lensfun's first coordinate system samples, in the bounds: back to
-// pixels, less roi_in's corner, clamped to it as darktable's fmaxf(fminf(…)) clamps.
-float2 lensfun_position(float2 point, Modifier m, LensParams p)
+// pixels, less roi_in's corner, clamped to it as darktable's fmaxf(fminf(…)) clamps. A
+// position that is not finite, where darktable's NaN checks are off, takes the last
+// column and row, as fminf gives for a NaN, its other operand, and for +inf. darktable
+// gives 0 for −inf on an axis, which cannot arise here: the checks are off only for a
+// rectilinear target or the lens's own type, whose maps are bounded.
+float2 lensfun_position(Point point, Modifier m, LensParams p)
 {
-    float2 at = pixel(point, m) - float2(p.bounds.xy);
-    return clamp(at, float2(0.0), float2(p.bounds.zw) - 1.0);
+    Point at = pixel(point, m);
+    float2 last = float2(p.bounds.zw) - 1.0;
+    if (!at.finite)
+        return last;
+    return clamp(at.p - float2(p.bounds.xy), float2(0.0), last);
+}
+
+// Whether a channel at `point` is written 0: its position not finite where darktable's
+// NaN checks are on (`_process_lf`'s `do_nan_checks`).
+bool blacked(Point point, Modifier m)
+{
+    return nan_checks(m) && !pixel(point, m).finite;
 }
 
 // The `lensfun_main` pass, per pixel of the output region: the pixel's absolute
 // position, roi_out->x + x, in lensfun's coordinates, through the coordinate maps, the
 // same for the three channels; then red's and blue's through TCA; each channel sampled
-// at its own position, alpha at green's.
+// at its own position, alpha at green's, or 0 where its position is not finite and the
+// NaN checks are on.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void lensfun_main(uint3 id: SV_DispatchThreadID)
@@ -461,11 +480,16 @@ void lensfun_main(uint3 id: SV_DispatchThreadID)
         return;
     LensParams p = params.lens;
     Modifier m = modifier();
-    float2 point = coordinates(normalized(float2(p.output_origin + id.xy), m), m);
+    Point point = coordinates(normalized(float2(p.output_origin + id.xy), m), m);
+    Point at_red = tca(point, false, m);
+    Point at_blue = tca(point, true, m);
     float4 slots = float4(0.0);
-    float red = sample(lensfun_position(tca(point, false, m), m, p), slots, p, false).r;
-    float4 green = sample(lensfun_position(point, m, p), slots, p, false);
-    float blue = sample(lensfun_position(tca(point, true, m), m, p), slots, p, false).b;
+    float red = blacked(at_red, m) ? 0.0
+        : sample(lensfun_position(at_red, m, p), slots, p, false).r;
+    float4 green = blacked(point, m) ? float4(0.0)
+        : sample(lensfun_position(point, m, p), slots, p, false);
+    float blue = blacked(at_blue, m) ? 0.0
+        : sample(lensfun_position(at_blue, m, p), slots, p, false).b;
     output[id.y * params.pass.width + id.x] = float4(red, green.g, blue, green.a);
 }
 

@@ -129,7 +129,7 @@ fn versions_6_and_7_migrate_as_darktable_migrates_them() {
 fn every_case_runs_as_a_plan_on_the_next_release() {
     let is_lens = |case: &Case| case.operation == "lens";
     let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-    assert_eq!(lens.len(), 17);
+    assert_eq!(lens.len(), 19);
     for case in cases::CASES {
         assert_eq!(
             case.reference == Reference::Next,
@@ -187,7 +187,13 @@ fn the_lensfun_cases_are_told_from_the_embedded_ones() {
             "{name}"
         );
     }
-    for name in ["lensfun-poly3", "lensfun-tca-override", "lensfun-scale"] {
+    for name in [
+        "lensfun-poly3",
+        "lensfun-tca-override",
+        "lensfun-fisheye",
+        "lensfun-to-fisheye",
+        "lensfun-scale",
+    ] {
         assert!(set(name), "{name}");
     }
     let values = |name: &str| lens_values(case(name).xmp).unwrap();
@@ -201,7 +207,18 @@ fn the_lensfun_cases_are_told_from_the_embedded_ones() {
     let scale = values("lensfun-scale");
     assert_eq!(scale.choice("modify_flags"), modify_flags_of(DISTORTION));
     assert_eq!(scale.float("scale"), 0.9);
-    for values in [&poly3, &tca, &scale] {
+    // Equisolid to rectilinear, and rectilinear to fisheye.
+    let fisheye = values("lensfun-fisheye");
+    assert_eq!(fisheye.text("lens"), "Canon EF 8-15mm f/4L Fisheye USM");
+    assert_eq!(fisheye.float("focal"), 15.0);
+    assert_eq!(fisheye.choice("target_geom"), 1);
+    let to_fisheye = values("lensfun-to-fisheye");
+    assert_eq!(
+        to_fisheye.text("lens"),
+        "Canon EF 100mm f/2.8L Macro IS USM"
+    );
+    assert_eq!(to_fisheye.choice("target_geom"), 2);
+    for values in [&poly3, &tca, &fisheye, &to_fisheye, &scale] {
         assert_eq!(values.text("camera"), "Canon EOS 40D");
         assert_eq!(values.choice("method"), LENSFUN);
     }

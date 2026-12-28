@@ -121,11 +121,6 @@ fn what_is_not_ported_says_so() {
             "the Lensfun method's distort mode",
         ),
         (
-            lensfun_params(&LENSFUN_LENSES[0], &[("target_geom", Value::Choice(2))]),
-            &fujifilm,
-            "the Lensfun method's projections",
-        ),
-        (
             params(&[]),
             &photo(X_T3_SIZE, None, false),
             "embedded metadata on a photo without corrections",

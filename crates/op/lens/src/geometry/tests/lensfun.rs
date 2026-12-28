@@ -23,8 +23,8 @@ use apertrust_plugin::{ImageContext, Value};
 
 use super::{SCALES, stage};
 use crate::geometry::LensfunGeometry;
-use crate::lensfun::geometry;
-use crate::testing::{LENSFUN_LENSES, LensfunLens, lensfun_params};
+use crate::lensfun::{commit, geometry};
+use crate::testing::{LENSFUN_LENSES, LensfunLens, PROJECTED, Projected, lensfun_params};
 use crate::{DISTORT, VIGNETTING, modify_flags_of};
 use apertrust_plugin::Geometry;
 
@@ -62,6 +62,38 @@ impl ParamsOf {
         let params = lensfun_params(self.lens, &[("scale", Value::Float(self.scale))]);
         geometry(&params, &image(size)).unwrap()
     }
+}
+
+/// The maps of `case` to `target` at image scale `scale` on a photo of `size`, from its
+/// database, every correction on.
+fn projected(case: &Projected, target: u32, scale: f32, size: [u32; 2]) -> LensfunGeometry {
+    let params = lensfun_params(
+        &case.lens,
+        &[
+            ("target_geom", Value::Choice(target)),
+            ("scale", Value::Float(scale)),
+        ],
+    );
+    LensfunGeometry {
+        committed: commit(case.source.database(), &params, &image(size)),
+        interpolator: apertrust_color::interpolation::Interpolator::Bicubic,
+    }
+}
+
+/// Every lens type to every target darktable offers, at both of its image scales.
+fn every_projection() -> impl Iterator<Item = (String, &'static Projected, u32, f32)> {
+    PROJECTED.iter().flat_map(|case| {
+        case.targets().flat_map(move |target| {
+            case.scales.map(move |scale| {
+                (
+                    format!("{} to {target}, scale {scale}", case.lens.name),
+                    case,
+                    target,
+                    scale,
+                )
+            })
+        })
+    })
 }
 
 /// darktable's `_modify_roi_in_lf`, restated line by line from `lens.cc:2015-2121`, for
@@ -171,6 +203,49 @@ fn the_input_region_is_darktables() {
     }
 }
 
+/// Through every projection, from every lens type to every target, the input region is
+/// darktable's too: its border's positions, NaN left out and an infinity or a position
+/// off the frame giving the frame's edge.
+#[test]
+fn the_input_region_is_darktables_through_a_projection() {
+    for (name, case, target, scale_md) in every_projection() {
+        let maps = projected(case, target, scale_md, SIZE);
+        for scale in [1.0, 0.25] {
+            let input = stage(SIZE, scale);
+            let [w, h] = input.scaled.map(|side| side as i32);
+            for roi_out in [
+                [0, 0, w, h],
+                [w / 3, h / 4, w / 3, h / 2],
+                [w - w / 6, h - h / 5, w / 6, h / 5],
+            ] {
+                let [x, y, width, height] = dt_modify_roi_in_lf(&maps, scale, SIZE, roi_out);
+                let [sw, sh] = input.scaled.map(|side| side as i32);
+                let (x, y) = (x.min(sw - 1), y.min(sh - 1));
+                let expected = [x, y, width.min(sw - x), height.min(sh - y)].map(|v| v as u32);
+                assert_eq!(
+                    maps.input_region(&input, roi_out.map(|v| v as u32)),
+                    expected,
+                    "{name}, scale {scale}, {roi_out:?}",
+                );
+            }
+        }
+    }
+}
+
+/// Through every projection, each tile's region holds every tap its pixels take, a
+/// channel whose position is not finite black where darktable's NaN checks are on and at
+/// the bounds' last pixel where they are off; where the lens's projection and the
+/// target's are both radial, from its border's positions alone.
+#[test]
+fn a_tiles_region_holds_every_tap_through_a_projection() {
+    let size = [301, 200];
+    for (name, case, target, scale_md) in every_projection() {
+        let maps = projected(case, target, scale_md, size);
+        holds_every_tap(&name, &maps, size, &[1.0, 0.5], [37, 23]);
+        holds_every_tap(&name, &maps, size, &[1.0], [128, 128]);
+    }
+}
+
 #[test]
 fn a_tiles_region_holds_every_tap_inside_the_bounds() {
     // Tiles of 37 × 23 pixels, off the kernel's 16 × 16 workgroups, over the whole
@@ -228,6 +303,7 @@ fn holds_every_tap(
         let [w, h] = input.scaled;
         let pipe = crate::lensfun::pipe_size(scale, size);
         let (modifier, _) = maps.committed.modifier(pipe, false).unwrap();
+        let checks = maps.committed.nan_checks();
         let bounds = maps.input_region(&input, [0, 0, w, h]);
         let [bx, by, bw, bh] = bounds;
         for ty in (0..h).step_by(th as usize) {
@@ -243,6 +319,15 @@ fn holds_every_tap(
                     for x in tx..tx + tile[2] {
                         let taken = modifier.apply_subpixel_geometry_distortion(x as f32, y as f32);
                         for [xs, ys] in taken.unwrap() {
+                            let finite = xs.is_finite() && ys.is_finite();
+                            if !finite && checks {
+                                continue;
+                            }
+                            let (xs, ys) = if finite {
+                                (xs, ys)
+                            } else {
+                                ((bx + bw - 1) as f32, (by + bh - 1) as f32)
+                            };
                             let xs = (xs - bx as f32).clamp(0.0, (bw - 1) as f32);
                             let ys = (ys - by as f32).clamp(0.0, (bh - 1) as f32);
                             let (ix, iy) = (xs as i32, ys as i32);
@@ -368,12 +453,18 @@ fn the_maps_are_left_out_where_no_pixel_moves() {
             "distort mode",
             lensfun_params(lumix, &[("inverse", Value::Choice(DISTORT))]),
         ),
-        (
-            "a projection",
-            lensfun_params(lumix, &[("target_geom", Value::Choice(2))]),
-        ),
     ] {
         assert!(geometry(&params, &image(SIZE)).is_none(), "{name}");
     }
     assert!(geometry(&lensfun_params(lumix, &[]), &image(SIZE)).is_some());
+    // A projection moves pixels even with no correction asked for, since darktable always
+    // asks lensfun for the geometry.
+    let projection = lensfun_params(
+        lumix,
+        &[
+            ("target_geom", Value::Choice(2)),
+            ("modify_flags", Value::Choice(0)),
+        ],
+    );
+    assert!(geometry(&projection, &image(SIZE)).is_some());
 }
