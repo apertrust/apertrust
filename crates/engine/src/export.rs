@@ -130,6 +130,21 @@ pub enum ExportError {
         bytes: u64,
         limit: u64,
     },
+    /// An operation whose pass binds more of its input at once than the GPU allows even
+    /// in the smallest tiles: its tile's pixels sample across its input, as a geometry's
+    /// may near a projection's pole or where its map folds, so no tile size makes the
+    /// region it reads smaller (decision 16).
+    #[error(
+        "{operation}'s {pass} binds {:.1} MiB of its input at once even in tiles of {SMALLEST_TILE} pixels, more than the GPU allows ({:.1} MiB), so no tile size fits it",
+        *bytes as f64 / (1 << 20) as f64,
+        *limit as f64 / (1 << 20) as f64
+    )]
+    SpreadInput {
+        operation: &'static str,
+        pass: &'static str,
+        bytes: u64,
+        limit: u64,
+    },
     /// A render handed to the engine thread did not come back: the job was cancelled,
     /// the engine stopped, or its step failed.
     #[error(transparent)]
@@ -557,24 +572,24 @@ impl TileRounds<'_> {
 
     /// The bytes of the largest tile's buffers in any round, less the whole-image scratch
     /// of the operations in `runs` the export holds, where every tile of every round, the
-    /// first rounds' as their own plans make them, fits the budget and binds; `None` where
-    /// one does not.
-    fn fit(&self, runs: &[&'static str]) -> Result<Option<u64>, PlanError> {
+    /// first rounds' as their own plans make them, fits the budget and binds; otherwise
+    /// the first plan that does not.
+    fn fit(&self, runs: &[&'static str]) -> Result<Result<u64, Plan>, PlanError> {
         let mut largest = 0;
         for k in 0..=runs.len() {
             let plans = match runs.get(k) {
                 Some(&run) => self.first(run, &runs[..k])?,
                 None => self.last(runs)?,
             };
-            for plan in &plans {
-                let own = plan.bytes() - held_bytes(plan, runs);
+            for plan in plans {
+                let own = plan.bytes() - held_bytes(&plan, runs);
                 if own > self.limits.budget || !plan.binds_within(self.limits) {
-                    return Ok(None);
+                    return Ok(Err(plan));
                 }
                 largest = largest.max(own);
             }
         }
-        Ok(Some(largest))
+        Ok(Ok(largest))
     }
 
     /// The plans of the last round, every tile through every operation, without the
@@ -1235,7 +1250,9 @@ pub(crate) fn log_held(
 /// round; that scratch is logged where it and the largest plan's other buffers exceed
 /// the budget, and every buffer must still bind, a held one refused naming its pass
 /// (decision 15). With `at_most`, always tiles, the search halving from that edge, so
-/// the tiles are the smaller of it and those the search from 8192 would find.
+/// the tiles are the smaller of it and those the search from 8192 would find. Where no
+/// size fits, the refusal names a pass whose tiles of [`SMALLEST_TILE`] still bind too
+/// much of its input ([`ExportError::SpreadInput`]), else none ([`ExportError::NoTiles`]).
 fn auto_tile(
     whole: &Plan,
     split: usize,
@@ -1259,6 +1276,7 @@ fn auto_tile(
     let (_, after) = divide(instances, whole, split);
     let extent = output_extent(whole);
     let mut edge = at_most.unwrap_or(8192);
+    let mut refused = None;
     while edge >= SMALLEST_TILE {
         let regions = regions(extent, [edge, edge]);
         let rounds = TileRounds {
@@ -1271,16 +1289,35 @@ fn auto_tile(
             resample,
             limits,
         };
-        if let Some(largest) = rounds.fit(&runs)? {
-            log_held("export", held, largest, &runs, "each tile", limits);
-            return Ok(Some([edge, edge]));
+        match rounds.fit(&runs)? {
+            Ok(largest) => {
+                log_held("export", held, largest, &runs, "each tile", limits);
+                return Ok(Some([edge, edge]));
+            }
+            Err(plan) => refused = Some(plan),
         }
         edge /= 2;
     }
-    Err(ExportError::NoTiles {
-        binding: limits.binding,
-        budget: limits.budget,
-    })
+    Err(no_tiles(refused.as_ref(), limits))
+}
+
+/// Why no tile size fits `limits`, from `refused`, the first plan of the smallest tiles
+/// that does not: an operation that binds more of its input than the GPU allows even
+/// there ([`ExportError::SpreadInput`]), else none of the sizes ([`ExportError::NoTiles`]).
+fn no_tiles(refused: Option<&Plan>, limits: &Limits) -> ExportError {
+    let limit = limits.binding.min(limits.buffer);
+    match refused.and_then(|plan| plan.oversized_input(limit)) {
+        Some((operation, pass, bytes)) => ExportError::SpreadInput {
+            operation,
+            pass,
+            bytes,
+            limit,
+        },
+        None => ExportError::NoTiles {
+            binding: limits.binding,
+            budget: limits.budget,
+        },
+    }
 }
 
 #[cfg(test)]

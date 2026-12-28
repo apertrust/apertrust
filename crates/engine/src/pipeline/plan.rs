@@ -591,6 +591,29 @@ impl Plan {
             .find_map(|op| self.oversized_in(op, 0, limit, input_bytes))
     }
 
+    /// The last operation whose pass binds more of its input at once than `limit` bytes,
+    /// with that pass's entry point and the bytes: in a tile, the one whose input region
+    /// grew past the binding, every operation before it computing that region too, as a
+    /// geometry's whose pixels sample across its input (decision 16).
+    pub(crate) fn oversized_input(&self, limit: u64) -> Option<(&'static str, &'static str, u64)> {
+        let input_bytes = self.input.buffer_size();
+        self.operations.iter().rev().find_map(|op| {
+            let whole = match op.input {
+                Buffer::Input => input_bytes,
+                Buffer::Work(index) => self.work[index].buffer_size(),
+            };
+            (op.passes.iter().zip(&op.dispatches)).find_map(|(pass, dispatches)| {
+                let reads = (pass.bindings.iter())
+                    .any(|binding| matches!(binding.resource, Resource::Input));
+                let largest = (dispatches.iter())
+                    .map(|dispatch| dispatch.input.map_or(whole, |window| window.size))
+                    .max()
+                    .unwrap_or(0);
+                (reads && largest > limit).then_some((op.id, pass.entry_point, largest))
+            })
+        })
+    }
+
     /// [`Self::oversized_binding`] among the passes a render from operation `first` runs
     /// that skips the first `skipped[op]` passes of each, as a still that reads cached
     /// results does.
