@@ -735,6 +735,48 @@ tool-white_balance-picker-spot-full = Balans bieli z obszaru
 tool-white_balance-picker-spot-promise = Uczyń obszar neutralnym: przeciągnij po czymś białym lub szarym
 tool-white_balance-cursor-spot-how = Kliknij neutralny obszar lub zaznacz go przeciągnięciem
 
+## Korekcja obiektywu (docs/tools/lens-correction.md): terminy z polskiego tłumaczenia
+## darktable; opis, podpowiedź trybu i brak korekcji to szkice Apertrust.
+
+tool-lens_correction-title = Korekcja obiektywu
+    .search = Korekcja obiektywu|winietowanie|aberracje
+tool-lens_correction-description = Koryguje zniekształcenia obiektywu, kolorowe obwódki i ciemne narożniki na podstawie korekcji zapisanych w pliku raw.
+tool-lens_correction-enable = Włącz lub wyłącz: { tool-lens_correction-title }
+tool-lens_correction-control-method-label = Tryb korekcji
+tool-lens_correction-control-method-full = Tryb korekcji
+tool-lens_correction-control-method-promise = Wybierz tryb korekcji na podstawie danych i algorytmów z projektu Lensfun albo osadzonych metadanych producenta aparatu lub oprogramowania.
+tool-lens_correction-control-method-option-embedded_metadata = Osadzone metadane
+tool-lens_correction-control-method-option-lensfun_database = Baza Lensfun
+tool-lens_correction-control-corrections-label = Korekcje
+tool-lens_correction-control-corrections-full = Korekcje
+tool-lens_correction-control-corrections-promise = Jakie korekcje zastosować.
+tool-lens_correction-control-corrections-option-none = Brak
+tool-lens_correction-control-corrections-option-all = Wszystkie
+tool-lens_correction-control-corrections-option-distortion_and_tca = Dystorsja i TCA
+tool-lens_correction-control-corrections-option-distortion_and_vignetting = Dystorsja i winietowanie
+tool-lens_correction-control-corrections-option-tca_and_vignetting = TCA i winietowanie
+tool-lens_correction-control-corrections-option-only_distortion = Tylko dystorsja
+tool-lens_correction-control-corrections-option-only_tca = Tylko TCA
+tool-lens_correction-control-corrections-option-only_vignetting = Tylko winietowanie
+tool-lens_correction-collapsible-fine_tuning = Dostrajanie
+tool-lens_correction-control-distortion-label = Zniekształcenie
+tool-lens_correction-control-distortion-full = Zniekształcenie
+tool-lens_correction-control-distortion-promise = Ustawienie interpolacji i korekty aberracji chromatycznej.
+tool-lens_correction-control-vignetting-label = Winietowanie
+tool-lens_correction-control-vignetting-full = Winietowanie
+tool-lens_correction-control-vignetting-promise = Ustawienie korekcji winietowania.
+tool-lens_correction-control-fine_tune_tca_red-label = TCA czerwone
+tool-lens_correction-control-fine_tune_tca_red-full = TCA czerwone
+tool-lens_correction-control-fine_tune_tca_red-promise = Dostrajanie czerwieni w korekcie aberracji chromatycznej.
+tool-lens_correction-control-fine_tune_tca_blue-label = TCA niebieskie
+tool-lens_correction-control-fine_tune_tca_blue-full = TCA niebieskie
+tool-lens_correction-control-fine_tune_tca_blue-promise = Dostrajanie błękitu w korekcie aberracji chromatycznej.
+tool-lens_correction-control-image_scale-label = Skala obrazu
+tool-lens_correction-control-image_scale-full = Skala obrazu
+tool-lens_correction-control-image_scale-promise = Skalowanie obrazu.
+tool-lens_correction-unavailable-not_recorded = Korekcje tego zdjęcia ich nie zawierają.
+tool-lens_correction-unavailable-method_not_applied = Metoda korekcji nie może działać na tym zdjęciu.
+
 ## Obrót i perspektywa (docs/tools/rotate-and-perspective.md)
 
 tool-rotate_and_perspective-title = Obrót i perspektywa
@@ -1977,6 +2019,7 @@ tool-fact-linear-or-non-linear-lab-display-referred = liniowe lub nieliniowe, La
 tool-fact-linear-or-non-linear-rgb-scene-referred = liniowe lub nieliniowe, RGB, scenocentryczny
 tool-fact-non-linear-rgb-or-lab-display-referred = nieliniowe, RGB lub Lab, ekranocentryczny
 tool-fact-geometric-rgb = geometryczne, RGB
+tool-fact-geometric-and-reconstruction-rgb = geometryczne i rekonstrukcyjne, RGB
 tool-fact-frequential-rgb = częstotliwościowy, RGB
 tool-fact-defined-by-profile = zdefiniowany przez profil
 

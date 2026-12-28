@@ -737,6 +737,48 @@ tool-white_balance-picker-spot-full = Баланс білого з област�
 tool-white_balance-picker-spot-promise = Зробіть область нейтральною: проведіть по чомусь білому або сірому
 tool-white_balance-cursor-spot-how = Клацніть нейтральну область або обведіть її перетягуванням
 
+## Корекція оптики (docs/tools/lens-correction.md): слова з uk.po darktable; опис, підказки
+## методу та відсутності корекцій — чернетки Apertrust.
+
+tool-lens_correction-title = Корекція оптики
+    .search = Корекція оптики|vignette|chromatic aberrations|distortion
+tool-lens_correction-description = Виправляє дисторсію об'єктива, кольорову кайму та темні кути за корекціями, які містить raw-файл.
+tool-lens_correction-enable = Увімкнути або вимкнути: { tool-lens_correction-title }
+tool-lens_correction-control-method-label = Метод корекції
+tool-lens_correction-control-method-full = Метод корекції
+tool-lens_correction-control-method-promise = Виберіть метод корекції на основі даних та алгоритмів, наданих проєктом Lensfun, або вбудованих метаданих, наданих вендором камери чи програмного забезпечення.
+tool-lens_correction-control-method-option-embedded_metadata = Вбудовані метадані
+tool-lens_correction-control-method-option-lensfun_database = База даних Lensfun
+tool-lens_correction-control-corrections-label = Корекції
+tool-lens_correction-control-corrections-full = Корекції
+tool-lens_correction-control-corrections-promise = Які коригування застосовувати.
+tool-lens_correction-control-corrections-option-none = Немає
+tool-lens_correction-control-corrections-option-all = Всі
+tool-lens_correction-control-corrections-option-distortion_and_tca = Дисторсія і поперечні ХА
+tool-lens_correction-control-corrections-option-distortion_and_vignetting = Дисторсія і віньєтування
+tool-lens_correction-control-corrections-option-tca_and_vignetting = Поперечні ХА і віньєтування
+tool-lens_correction-control-corrections-option-only_distortion = Лише дисторсія
+tool-lens_correction-control-corrections-option-only_tca = Лише поперечні ХА
+tool-lens_correction-control-corrections-option-only_vignetting = Лише віньєтування
+tool-lens_correction-collapsible-fine_tuning = Тонке регулювання
+tool-lens_correction-control-distortion-label = Дисторсія
+tool-lens_correction-control-distortion-full = Дисторсія
+tool-lens_correction-control-distortion-promise = Підкоригувати виправлення викривлення та хроматичної аберації.
+tool-lens_correction-control-vignetting-label = Віньєтування
+tool-lens_correction-control-vignetting-full = Віньєтування
+tool-lens_correction-control-vignetting-promise = Підкоригувати виправлення віньєтування.
+tool-lens_correction-control-fine_tune_tca_red-label = Поперечні ХА - червона
+tool-lens_correction-control-fine_tune_tca_red-full = Поперечні ХА - червона
+tool-lens_correction-control-fine_tune_tca_red-promise = Підкоригувати виправлення червоної ХА.
+tool-lens_correction-control-fine_tune_tca_blue-label = Поперечні ХА - синя
+tool-lens_correction-control-fine_tune_tca_blue-full = Поперечні ХА - синя
+tool-lens_correction-control-fine_tune_tca_blue-promise = Підкоригувати виправлення синьої ХА.
+tool-lens_correction-control-image_scale-label = Масштаб зображення
+tool-lens_correction-control-image_scale-full = Масштаб зображення
+tool-lens_correction-control-image_scale-promise = Масштабування зображення.
+tool-lens_correction-unavailable-not_recorded = Корекції цього фото їх не містять.
+tool-lens_correction-unavailable-method_not_applied = Метод корекції не може діяти на цьому фото.
+
 ## Обертання та перспектива (docs/tools/rotate-and-perspective.md)
 
 tool-rotate_and_perspective-title = Обертання та перспектива
@@ -1978,6 +2020,7 @@ tool-fact-linear-or-non-linear-lab-display-referred = лінійний або н
 tool-fact-linear-or-non-linear-rgb-scene-referred = лінійний або нелінійний простір, RGB, на основі сцен
 tool-fact-non-linear-rgb-or-lab-display-referred = нелінійний простір, RGB або Lab, на основі відображення
 tool-fact-geometric-rgb = геометрична, RGB
+tool-fact-geometric-and-reconstruction-rgb = геометрична і відновлювальна, RGB
 tool-fact-frequential-rgb = частотна, RGB
 tool-fact-defined-by-profile = Визначається профілем
 

@@ -57,7 +57,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     (
         "geometry",
         &[
-            "lens",
+            "lens_correction",
             "rotate_and_perspective",
             "crop",
             "orientation",
@@ -132,7 +132,12 @@ const SHARED_ORDER: [(&str, &[&str]); 7] = [
     ("detail", &["denoiseprofile", "sharpen"]),
     (
         "geometry",
-        &["lens", "rotate_and_perspective", "crop", "orientation"],
+        &[
+            "lens_correction",
+            "rotate_and_perspective",
+            "crop",
+            "orientation",
+        ],
     ),
     ("effects", &["vignetting", "grain", "soften"]),
     (
@@ -353,7 +358,12 @@ fn the_complete_workspace_orders_its_tools_as_the_shared_order_has_them() {
     let geometry = tab(&workspace.shown, "geometry");
     assert_eq!(
         geometry.order,
-        ["rotate_and_perspective", "crop", "orientation"]
+        [
+            "lens_correction",
+            "rotate_and_perspective",
+            "crop",
+            "orientation"
+        ]
     );
     assert_eq!(geometry.pinned, [SCOPES]);
     assert_eq!(workspace.holding("tones"), None);
@@ -477,6 +487,7 @@ fn the_built_in_workspaces_hold_their_tabs_and_tools() {
                 "raw_black_white_point",
                 "highlight_reconstruction",
                 "demosaic",
+                "lens_correction",
                 "tone_equalizer",
                 "input_colour_profile",
                 "colour_calibration",
@@ -596,6 +607,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "raw_black_white_point",
         "highlight_reconstruction",
         "demosaic",
+        "lens_correction",
         "tone_equalizer",
         "input_colour_profile",
         "colour_calibration",

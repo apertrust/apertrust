@@ -1435,7 +1435,7 @@ fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_butt
             .is_none()
     };
     assert!(none(&harness));
-    let handed = imported(ticket, "Street", &["retouch", "lens_correction"]);
+    let handed = imported(ticket, "Street", &["retouch", "chromatic_aberrations"]);
     harness.state_mut().content.hand(handed);
     harness.run();
     assert_eq!(harness.state().content.draft().workspace().id, "street");
@@ -1443,7 +1443,7 @@ fn an_imported_workspace_is_shown_and_names_the_tools_left_out_in_a_warning_butt
         harness.state().outputs.is_empty(),
         "the app has done it already"
     );
-    let text = "Street names 2 tools this version doesn’t have, Retouch and Lens correction: they were left out";
+    let text = "Street names 2 tools this version doesn’t have, Retouch and Chromatic aberrations: they were left out";
     harness.get_by_role_and_label(Role::Button, text);
     harness.get_by_role_and_label(Role::Status, text);
     // Not as text in the panel: the only label with the words is the button's and its
@@ -1504,7 +1504,7 @@ fn the_warning_button_is_photographed() {
     ] {
         let mut harness = window_of("essentials", which, Locale::EnGb);
         let ticket = asked_import(&mut harness);
-        let handed = imported(ticket, "Street", &["retouch", "lens_correction"]);
+        let handed = imported(ticket, "Street", &["retouch", "chromatic_aberrations"]);
         harness.state_mut().content.hand(handed);
         harness.run();
         harness.event(egui::Event::PointerGone);

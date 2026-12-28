@@ -140,7 +140,7 @@ fn a_file_that_is_no_workspace_is_refused_and_says_why() {
 fn tools_this_build_lacks_stay_out_and_are_named_once_in_order() {
     let text = r#"
 name = "Street"
-hidden = ["lens_correction", "grain", "retouch_pro"]
+hidden = ["chromatic_aberrations", "grain", "retouch_pro"]
 
 [[tabs]]
 id = "adjust"
@@ -153,19 +153,24 @@ adjust = ["exposure", "retouch_pro"]
 photos = ["collections"]
 
 [order]
-adjust = ["lens_correction", "tones"]
+adjust = ["chromatic_aberrations", "tones"]
 # A list for a tab the file does not declare is read by nothing.
 nowhere = ["ghost"]
 "#;
     let imported = import(text.as_bytes()).expect("a workspace");
-    assert_eq!(imported.left_out, ["retouch_pro", "lens_correction"]);
+    assert_eq!(imported.left_out, ["retouch_pro", "chromatic_aberrations"]);
     let mut workspaces = Workspaces::builtin();
     let (back, left_out) = imported_into(&mut workspaces, text, &[]);
     assert_eq!(left_out, imported.left_out);
     // Shown nowhere, as `resolve` leaves them out, but kept in the file's lists.
     let shown: Vec<&str> = back.shown.tabs.iter().flat_map(Tab::tools).collect();
-    assert!(!shown.contains(&"retouch_pro") && !shown.contains(&"lens_correction"));
-    assert!(back.layout.hidden.iter().any(|id| id == "lens_correction"));
+    assert!(!shown.contains(&"retouch_pro") && !shown.contains(&"chromatic_aberrations"));
+    assert!(
+        back.layout
+            .hidden
+            .iter()
+            .any(|id| id == "chromatic_aberrations")
+    );
     // A tool the file does not mention follows `seen`: it lists none, so the defaults
     // place it where its default tab is, and none is missing.
     let all: Vec<&str> = back.shown.tabs.iter().flat_map(Tab::tools).collect();
@@ -182,7 +187,7 @@ nowhere = ["ghost"]
 
 #[test]
 fn an_unknown_tool_is_named_by_its_id_as_words() {
-    assert_eq!(tool_name("lens_correction"), "Lens correction");
+    assert_eq!(tool_name("chromatic_aberrations"), "Chromatic aberrations");
     assert_eq!(tool_name("retouch"), "Retouch");
     assert_eq!(tool_name("colour-zones"), "Colour zones");
     assert_eq!(tool_name("  "), "");

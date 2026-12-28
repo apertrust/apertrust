@@ -36,7 +36,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{ImageContext, Kind, Value};
+use apertrust_plugin::{FujifilmCorrection, ImageContext, Kind, LensCorrection, Value};
 use apertrust_tools::{
     Base, Control, ControlKind, ControlValue, Owned, ProcessingTool, Row, Setting, TOOLS,
     ToolValues, messages,
@@ -422,6 +422,10 @@ fn document() -> String {
     let words = Translator::new(Locale::EnGb);
     let mut image = common::photo();
     image.stage = Some([image.width, image.height]);
+    // A raw that records corrections, so Lens Correction's embedded method applies: on one
+    // that records none it binds nothing.
+    image.camera.as_mut().unwrap().lens_correction =
+        Some(LensCorrection::Fujifilm(FujifilmCorrection::default()));
     let base = Base::new(OPERATIONS, &image);
     let mut out = INTRO.to_owned();
     let headings: Vec<String> = TOOLS.iter().map(|tool| heading(&words, *tool)).collect();

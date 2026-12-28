@@ -60,7 +60,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 ### Rules a change keeps
 
 - **Off is a no-op** (N0). On at its defaults it binds darktable's new instance for the photo (N1), which changes the image: every correction at 1.
-- **The method lists what the photo has** (rule 8). Embedded metadata is listed only on a raw that carries corrections. An edit from another photo holding it keeps it, chosen, disabled and "Not available for this photo". The session then leaves the tool out of the render and says so.
+- **The method lists what the photo has** (rule 8). Embedded metadata is listed only on a raw that carries corrections. An edit from another photo holding it keeps it, chosen, disabled and "Not available for this photo". The tool then binds nothing, so the photo renders without it, as its method row shows, where the operation would refuse it and fail the whole render.
 - **Never a correction presented as done that is not.** The Corrections done readout reports what the operation applies to this photo. Where the camera or the lens is not found, or the method is not available, the readout says None, a warning line says why, the rows that then change nothing are disabled, and the session reports the tool as not applied, so the CLI and MCP answer with an error (`AGENTS.md`, rule 20).
 - **Vignetting corrected twice is said.** Where Lensfun's vignetting adds to the camera's own shading compensation, a warning line says so. The correction is applied, so a script gets a warning with the tool's state, not an error.
 - **The lens follows the photo** unless the person chose it: Camera model, Lens model and the three fields hold the photo's values as their defaults. Only values set by hand are kept, so wherever the tool is copied the untouched lens is found again on each photo. The tool is not safe to copy (`copy_safe` false, decision 106), so Copy Edit leaves it out and a new style starts with it unchecked ([The lens follows the photo](#the-lens-follows-the-photo)).
@@ -70,21 +70,22 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 ### Built and planned
 
-- **Planned for 0.2 (Phase 3),** in two parts, each its own pull requests:
-  1. **The embedded method:** Correction method, Corrections, Corrections done, Fine-tuning, Manual vignette correction and Show vignette correction, with Only manual vignette. Panasonic's distortion joins it with its port (task 21). Lensfun database is listed, drawn disabled, "Coming in a later version" (rule 8), and its rows are hidden. A raw without embedded corrections still defaults to Lensfun database, the operation's default (decision 165), so the tool applies nothing there until Only manual vignette is chosen, and says so (States).
+- **Built (0.2, Phase 3), the binding of the embedded method:** Correction method, listing Embedded metadata only on a raw that carries corrections and Lensfun database drawn disabled; Corrections; and the Fine-tuning group, closed at first, with Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while the method is Embedded metadata. The tool is switched, background only, not safe to copy and not in styles, in Geometry first. A fine-tune the raw's data cannot move is drawn disabled, for Sony, Fujifilm, DNG and Olympus raws, a DNG's included, where the controls table has them hidden: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. Panasonic's rows come with its port. Its three manual vignette parameters are fixed at the operation's default, off, until their rows are built.
+- **Planned for 0.2 (Phase 3),** each part its own pull requests:
+  1. **The rest of the embedded method:** the Corrections done readout, Manual vignette correction with Show vignette correction, Only manual vignette and Image scale's automatic scale. Only manual vignette is left out of Correction method until its operation is built, so a raw without embedded corrections defaults to Lensfun database, which is not ported: the tool then binds nothing, and its method row shows Lensfun database chosen and disabled. The automatic scale waits for the compute's readout (decision 19), which a built compute needs. Panasonic's distortion joins with its port (task 21).
   2. **The Lensfun method:** the built-in database (decision 165), the lens list rows over `Operation::text_choices`, the fields line, Target geometry, Scale, Mode and TCA, then the shading warning (task 22). Until it lands, and while the database's licence awaits the maintainer's approval (decision 165), Lensfun database stays drawn disabled.
 - **Not planned:** darktable's "use latest algorithm" check box, shown only for an edit made with version 1 of the embedded algorithm (rule 12). The import of darktable's edits leaves such a module out, naming it (decision 51).
 
 ### Where the code and tests are
 
-- `crates/tools/src/processing/lens_correction.rs`: the definition and the binding (planned).
+- `crates/tools/src/processing/lens_correction.rs`: the definition and the binding; its unit tests, `lens_correction/tests.rs`, hold the page, the sliders against darktable's, the ownership, the options per photo and the fine-tunes' conditions.
 - The operation: `crates/op/lens`, specified in [../ports/lens.md](../ports/lens.md); `corrections_done(params, image)` is its pure readout.
-- `crates/tools/tests/lens_correction.rs`: the invariant rows, `n0_…` and on (planned).
+- `crates/tools/tests/lens_correction.rs`: the invariant rows N0, N1, N3, N4, N5, N8, N9 and N14 and the words of N6's reason; the rows that need the parts below come with them.
 - The app draws the page from the definition ([gui.md](../gui.md#tool-panels-from-definitions)); the lens list row is a new row kind, planned with the Lensfun part.
 
 ### Checking a change
 
-- `cargo test -p apertrust-tools --test lens_correction` runs the rows (planned, with the tool).
+- `cargo test -p apertrust-tools --test lens_correction` runs the rows; `-- --ignored` adds N0 on the raw.pixls.us corpus.
 - `cargo run --release -p apertrust-golden -- run lens-fuji` checks the operation against darktable-cli; the port's other cases are in its [Test plan](../ports/lens.md#test-plan).
 - The page's states are tested in the app through the benches (`App::with`), never by driving the real interface.
 
@@ -92,7 +93,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 ### Status
 
-Tool `lens_correction`, version 1, switched, background only, no Auto. Its reference is darktable 5.8.0 (tag `release-5.8.0`, decision 166), where every other tool's is 5.6.2. Planned for 0.2 (Phase 3): the embedded method first, then Lensfun's ([Built and planned](#built-and-planned)).
+Tool `lens_correction`, version 1, switched, background only, no Auto. Its reference is darktable 5.8.0 (tag `release-5.8.0`, decision 166), where every other tool's is 5.6.2. For 0.2 (Phase 3), in parts: the embedded method's binding is built, the rest of that method and then Lensfun's follow ([Built and planned](#built-and-planned)).
 
 Its header's tooltip (`tool-lens_correction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Corrects the lens's distortion, colour fringes and dark corners, from the corrections the raw carries or from the Lensfun database." darktable's description, "correct lenses optical flaws", is too short to tell a person when to reach for it.
 
@@ -131,7 +132,7 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 - **Option ids** (decision 136): `embedded_metadata`, `lensfun_database`, `only_manual_vignette`; `none`, `all`, `distortion_and_tca`, `distortion_and_vignetting`, `tca_and_vignetting`, `only_distortion`, `only_tca`, `only_vignetting`; `rectilinear`, `fisheye`, `panoramic`, `equirectangular`, `orthographic`, `stereographic`, `equisolid_angle`, `thoby_fisheye`; `correct`, `distort`. darktable's lens type "unknown" has no label, so it is no option.
 - **Disabled, never hidden:**
   - while Corrections is None, the fine-tunes and the embedded method's Scale, which can change nothing (decision 30). The Lensfun method's Scale and Target geometry stay live: lensfun applies them whatever Corrections asks (darktable's `_modflags_to_lensfun_mods`);
-  - a fine-tune for a correction the raw's data does not hold: Vignetting on Olympus and Panasonic, TCA red and TCA blue on Panasonic and on an Olympus raw without its CA data. darktable shows them live, and moving them changes nothing. Each one's tooltip ends "This photo's corrections hold none.";
+  - a fine-tune for a correction the raw's data does not hold: Vignetting on Olympus and Panasonic, TCA red and TCA blue on Panasonic and on an Olympus raw without its CA data. darktable shows them live, and moving them changes nothing. Each one's tooltip says "This photo's corrections hold none." in place of its promise (`ProcessingTool::unavailable`);
   - while the Lensfun method finds no camera or lens, Corrections, Target geometry, Scale, Mode, TCA override, TCA red and TCA blue, each one's tooltip ending "Needs a camera and a lens from the Lensfun database.". darktable 5.8.0 leaves them live, but its render then copies the photo unchanged, so they would change nothing (decision 30; `AGENTS.md`, rule 20). The camera and lens rows and the fields stay live, since they are how the person gets out of that state, and the readout reads None;
   - until the Lensfun part is built, the Lensfun database option, its rows hidden ([States](#states)).
 
@@ -241,8 +242,8 @@ Every state is drawn where it lives (decision 118): on the tool's rows, never a 
 | --- | --- | --- | --- | --- |
 | Untouched | a new photo | the defaults; the rocker off; Corrections done "None" | no `lens` | the tool off |
 | No embedded corrections | a raw without them | Correction method lists Lensfun database and Only manual vignette, Lensfun chosen | as the method chosen | the options without `embedded_metadata` |
-| Embedded metadata not available | an edit from another photo holds it | the option last, chosen, disabled, "Not available for this photo"; Corrections done "None" | without the tool, reported | an error: the method is not available for this photo |
-| Lensfun not ported yet | the first part, before Lensfun's | Lensfun database disabled, "Coming in a later version"; its rows hidden; while it is chosen, by default or by an edit, Manual vignette correction's rows disabled too, their tooltip that Lensfun database is not ported yet and Only manual vignette applies them | without the tool where it is chosen, reported | an error: not ported (`NotPorted`) |
+| Embedded metadata not available | an edit from another photo holds it | the option last, chosen, disabled, "Not available for this photo"; every other row disabled, "The correction method can't apply to this photo"; Corrections done "None" | without the tool: it binds nothing | an error: the method is not available for this photo |
+| Lensfun not ported yet | the first part, before Lensfun's | Lensfun database disabled, "Coming in a later version"; its rows hidden; while it is chosen, by default or by an edit, Corrections disabled, "The correction method can't apply to this photo", and Manual vignette correction's rows disabled too, their tooltip that Lensfun database is not ported yet and Only manual vignette applies them | without the tool where it is chosen: it binds nothing | an error: not ported (`NotPorted`) |
 | Camera not found | the photo's camera is not in the database | the camera row's value the photo's maker and model, its tooltip "not in the Lensfun database"; the lens list every lens; a warning line under the lens row, "Camera not in the Lensfun database"; the rows that need a profile disabled | without the Lensfun corrections, reported; the manual vignette applied | an error: camera not found |
 | Camera not detected | the metadata names no camera | the camera row reads "Not detected", its tooltip "No camera information found. Choose one from the list."; otherwise as Camera not found | as above | an error: no camera |
 | Lens not detected | rawler's EXIF gives no lens name, as with a manual lens or a Pentax lens id | the lens row reads "Not detected"; the warning line "Lens not detected: choose it from the list" | as above | an error: no lens |
@@ -359,7 +360,8 @@ darktable's labels and tooltips from its catalogue, in British English, capitali
 | Vignetting may be overcorrected | Віньєтування може бути надмірно скориговане | Winietowanie może być nadmiernie skorygowane | the shading warning line, darktable's |
 | The camera's shading compensation already corrected vignetting in the raw data, and Lensfun corrects it again on top of that, possibly brightening the corners. Leave vignetting out of the corrections, or turn shading compensation off in the camera for future shots. | darktable's `uk.po`, its lines joined | darktable's `pl.po`, its lines joined into sentences | its tooltip, darktable's |
 | Needs a camera and a lens from the Lensfun database. | Потрібні камера й об'єктив із бази даних Lensfun. | Wymaga aparatu i obiektywu z bazy danych Lensfun. | Apertrust's, the end of a disabled row's tooltip while nothing is found |
-| This photo's corrections hold none. | Корекції цього фото їх не містять. | Korekcje tego zdjęcia ich nie zawierają. | Apertrust's, the end of a disabled fine-tune's tooltip |
+| This photo's corrections hold none. | Корекції цього фото їх не містять. | Korekcje tego zdjęcia ich nie zawierają. | Apertrust's, a disabled fine-tune's tooltip, in place of its promise |
+| The correction method can't apply to this photo. | Метод корекції не може діяти на цьому фото. | Metoda korekcji nie może działać na tym zdjęciu. | Apertrust's, the tooltip of every row but Correction method while the method chosen cannot apply |
 | vignette, chromatic aberrations, distortion | the English words, darktable's `uk.po` leaving them untranslated | winietowanie, aberracje | darktable's aliases, for Find Tool |
 
 darktable's Polish "TCA blue" fine-tune tooltip says red ("dostrajanie czerwieni"), a slip in its catalogue. The Polish word here is "dostrajanie błękitu w korekcie aberracji chromatycznej", Apertrust's.

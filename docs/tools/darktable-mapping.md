@@ -23,6 +23,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Dynamic Range (`dynamic_range`) — darktable's agx, sigmoid](#dynamic-range-dynamic_range--darktables-agx-sigmoid)
 - [Output Colour Profile (`output_colour_profile`) — darktable's colorout](#output-colour-profile-output_colour_profile--darktables-colorout)
 - [White Balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
+- [Lens Correction (`lens_correction`) — darktable's lens](#lens-correction-lens_correction--darktables-lens)
 - [Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift](#rotate-and-perspective-rotate_and_perspective--darktables-ashift)
 - [Orientation (`orientation`) — darktable's flip](#orientation-orientation--darktables-flip)
 - [Exposure (`exposure`) — darktable's exposure](#exposure-exposure--darktables-exposure)
@@ -245,6 +246,33 @@ Views, stored as the controls above: Temperature, Tint (over `red`, `green`, `bl
 Only their default ported: Emerald (`emerald`).
 
 Owned, moved by no control probed alone: `temperature.various`.
+
+### Lens Correction (`lens_correction`) — darktable's lens
+
+Operations: `lens`.
+
+| Control | darktable parameter | Value |
+| --- | --- | --- |
+| Corrections (`corrections`) | `lens.modify_flags` | one of: |
+| ↳ None (`none`) | | `none` |
+| ↳ All (`all`) | | `all` |
+| ↳ Distortion & TCA (`distortion_and_tca`) | | `distortion_tca` |
+| ↳ Distortion & vignetting (`distortion_and_vignetting`) | | `distortion_vignetting` |
+| ↳ TCA & vignetting (`tca_and_vignetting`) | | `tca_vignetting` |
+| ↳ Only distortion (`only_distortion`) | | `distortion` |
+| ↳ Only TCA (`only_tca`) | | `tca` |
+| ↳ Only vignetting (`only_vignetting`) | | `vignetting` |
+| Distortion (`distortion`) | `lens.cor_dist_ft` | same value |
+| Vignetting (`vignetting`) | `lens.cor_vig_ft` | same value |
+| TCA red (`fine_tune_tca_red`) | `lens.cor_ca_r_ft` | same value |
+| TCA blue (`fine_tune_tca_blue`) | `lens.cor_ca_b_ft` | same value |
+| Image scale (`image_scale`) | `lens.scale_md` | same value |
+
+Only their default ported: Correction method (`method`).
+
+Fixed: `lens.v_strength`, `lens.v_radius`, `lens.v_steepness`.
+
+Owned, moved by no control probed alone: `lens.method`.
 
 ### Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift
 
