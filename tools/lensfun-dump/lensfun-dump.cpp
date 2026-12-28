@@ -1,5 +1,6 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2019-2026  darktable developers (reload_defaults from src/iop/lens.cc)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -28,6 +29,8 @@
 //                                          each modifier's constants, callbacks, automatic
 //                                          scale and pixels
 //   lensfun-dump maps                      each map's function on a table of points
+//   lensfun-dump defaults DATA_DIR QUERIES what darktable's reload_defaults asks lensfun
+//                                          for each photo's EXIF, and its answers
 //
 // DATA_DIR is a folder of lensfun's XML files, read in name order, each with
 // lfDatabase::Load (filename), so no system database or update folder is read; EXTRA is one
@@ -1013,6 +1016,167 @@ static int maps ()
     return 0;
 }
 
+// darktable 5.8.0's _lens_sanitize (lens.cc:3785): the name cut before the first " or " or
+// " (", unless that is at its very start.
+static std::string lens_sanitize (const std::string &lens)
+{
+    size_t found_or = lens.find (" or ");
+    size_t found_parenthesis = lens.find (" (");
+    size_t pos = std::min (found_or, found_parenthesis);
+    if (pos == std::string::npos || pos == 0)
+        return lens;
+    return lens.substr (0, pos);
+}
+
+// darktable's dt_strlcpy_to_fixed into a char [128]: at most 127 bytes.
+static std::string fixed (const std::string &text)
+{
+    return text.substr (0, std::min (text.size (), size_t (127)));
+}
+
+// darktable's DT_IOP_LENS_MODIFY_FLAG_* bits and the lensfun modifications they ask for,
+// _modflags_to_lensfun_mods (lens.cc:360), which always asks for the geometry and the scale.
+static int modflags_to_lensfun_mods (int modify_flags)
+{
+    int mods = LF_MODIFY_GEOMETRY | LF_MODIFY_SCALE;
+    mods |= modify_flags & 4 ? LF_MODIFY_DISTORTION : 0;
+    mods |= modify_flags & 2 ? LF_MODIFY_VIGNETTING : 0;
+    mods |= modify_flags & 1 ? LF_MODIFY_TCA : 0;
+    return mods;
+}
+
+// darktable 5.8.0's reload_defaults (lens.cc:3816-3934) for the Lensfun method's fields, its
+// lensfun calls as it makes them, on one photo's EXIF, with _get_autoscale_lf (lens.cc:1059)
+// and _get_modifier (lens.cc:1012) in lensfun 0.3.4's branch. Prints, a line each:
+//   camera SCORE MAKER MODEL VARIANT MOUNT CROP   FindCamerasExt's first, or "camera -"
+//   lens NAME BYTES        the defaults' lens: the sanitized name, or a fixed lens's, and
+//                          its length, which keeps an empty name's line from ending in a tab
+//   target TYPE            darktable's dt_iop_lens_lenstype_t, lensfun's lfLensType
+//   crop CROP              the camera's crop factor, or the EXIF's
+//   flags FLAGS            darktable's modflag bits: 7 all, 6 distortion and vignetting
+//   distance DISTANCE      the EXIF's, 1000 where it is 0
+//   scale SCALE            the automatic scale, 1 without a lens
+//   scaled_by MAKER MODEL CROP   the lens the automatic scale is computed for, or "-"
+static void print_defaults (lfDatabase *db, const std::vector<std::string> &f)
+{
+    const std::string &maker = f [1], &model = f [2];
+    std::string lens = fixed (lens_sanitize (f [3]));
+    float focal = strtof (f [4].c_str (), NULL);
+    float aperture = strtof (f [5].c_str (), NULL);
+    float exif_distance = strtof (f [6].c_str (), NULL);
+    float crop = strtof (f [7].c_str (), NULL);
+    bool monochrome = atoi (f [8].c_str ()) != 0;
+    int width = atoi (f [9].c_str ()), height = atoi (f [10].c_str ());
+
+    int modify_flags = monochrome ? 6 : 7;
+    float distance = exif_distance == 0.0f ? 1000.0f : exif_distance;
+    int target = LF_RECTILINEAR;
+    float scale = 1.0f;
+    const lfLens *scaled_by = NULL;
+    const lfCamera **cam = NULL;
+    if (!maker.empty () || !model.empty ())
+        cam = db->FindCamerasExt (maker.c_str (), model.c_str (), 0);
+    if (cam)
+    {
+        const lfCamera *c = cam [0];
+        printf ("camera\t%d\t%s\t%s\t%s\t%s\t%.9g\n", c->Score, escape (c->Maker).c_str (),
+                escape (c->Model).c_str (), escape (c->Variant).c_str (),
+                escape (c->Mount).c_str (), c->CropFactor);
+        const lfLens **lenses = db->FindLenses (cam [0], NULL, lens.c_str (), 0);
+        if (!lenses && islower ((unsigned char) cam [0]->Mount [0]))
+        {
+            lens = "";
+            lenses = db->FindLenses (cam [0], NULL, lens.c_str (), 0);
+        }
+        if (lenses)
+        {
+            int lens_i = 0;
+            if (lens.empty () && islower ((unsigned char) cam [0]->Mount [0]))
+            {
+                size_t min_model_len = SIZE_MAX;
+                for (int i = 0; lenses [i]; i++)
+                    if (strlen (lenses [i]->Model) < min_model_len)
+                    {
+                        min_model_len = strlen (lenses [i]->Model);
+                        lens_i = i;
+                    }
+                lens = fixed (lenses [lens_i]->Model);
+            }
+            target = lenses [lens_i]->Type;
+            lf_free (lenses);
+        }
+        crop = cam [0]->CropFactor;
+        if (!lens.empty ())
+        {
+            const lfLens **list = db->FindLenses (cam [0], NULL, lens.c_str (), 0);
+            if (list)
+            {
+                scaled_by = list [0];
+                lfModifier *mod = new lfModifier (list [0], crop, width, height);
+                mod->Initialize (list [0], LF_PF_F32, focal, aperture, distance, 1.0f,
+                                 lfLensType (target),
+                                 modflags_to_lensfun_mods (modify_flags) & LF_MODIFY_ALL, false);
+                scale = mod->GetAutoScale (false);
+                delete mod;
+                printf ("scaled_by\t%s\t%s\t%.9g\n", escape (scaled_by->Maker).c_str (),
+                        escape (scaled_by->Model).c_str (), scaled_by->CropFactor);
+            }
+            lf_free (list);
+        }
+        lf_free (cam);
+    }
+    else
+        printf ("camera\t-\n");
+    if (!scaled_by)
+        printf ("scaled_by\t-\n");
+    printf ("lens\t%s\t%zu\ntarget\t%d\ncrop", escape (lens.c_str ()).c_str (), lens.size (), target);
+    put (crop);
+    printf ("\nflags\t%d\ndistance", modify_flags);
+    put (distance);
+    printf ("\nscale");
+    put (scale);
+    printf ("\n");
+}
+
+// The queries, one a line, tab-separated, with lookup's escapes:
+//   defaults MAKER MODEL LENS FOCAL APERTURE DISTANCE CROP MONOCHROME WIDTH HEIGHT
+//     the EXIF's maker and model as written, its lens name, focal length, f-number, focus
+//     distance and crop factor, 1 for a monochrome photo, and the full-resolution size
+// each echoed with print_defaults' answers after it.
+static int defaults (const char *folder, const char *queries)
+{
+    lfDatabase *db = load (folder);
+    FILE *in = fopen (queries, "r");
+    if (!in)
+    {
+        fprintf (stderr, "cannot open %s\n", queries);
+        return 1;
+    }
+    char buffer [4096];
+    while (fgets (buffer, sizeof (buffer), in))
+    {
+        std::string line = buffer;
+        if (!line.empty () && line [line.size () - 1] == '\n')
+            line.erase (line.size () - 1);
+        if (line.empty () || line [0] == '#')
+            continue;
+        std::vector<std::string> f = split_tabs (line);
+        for (size_t i = 1; i < f.size (); i++)
+            f [i] = unescape (f [i]);
+        printf ("%s\n", line.c_str ());
+        if (f [0] == "defaults" && f.size () == 11)
+            print_defaults (db, f);
+        else
+        {
+            fprintf (stderr, "not a query: %s\n", line.c_str ());
+            return 1;
+        }
+    }
+    fclose (in);
+    delete db;
+    return 0;
+}
+
 // The fixture's first lines: what wrote it, with which lensfun and GLib, and what its
 // lines hold.
 static void header (int argc, char **argv, const char *holds)
@@ -1039,6 +1203,8 @@ int main (int argc, char **argv)
         header (argc, argv, "Each query, then lensfun's answers, as lensfun-dump.cpp says.");
     else if (argc == 2 && !strcmp (argv [1], "maps"))
         header (argc, argv, "Each map's function at each point, as lensfun-dump.cpp says.");
+    else if (argc == 4 && !strcmp (argv [1], "defaults"))
+        header (argc, argv, "Each query, then lensfun's answers, as lensfun-dump.cpp says.");
 
     if (argc == 4 && !strcmp (argv [1], "lookup"))
         return lookup (argv [2], argv [3]);
@@ -1052,12 +1218,15 @@ int main (int argc, char **argv)
         return modifier (argv [2], argv [3], argv [4]);
     if (argc == 2 && !strcmp (argv [1], "maps"))
         return maps ();
+    if (argc == 4 && !strcmp (argv [1], "defaults"))
+        return defaults (argv [2], argv [3]);
     fprintf (stderr,
              "usage: lensfun-dump lookup DATA_DIR QUERIES\n"
              "       lensfun-dump names DATA_DIR\n"
              "       lensfun-dump unicode\n"
              "       lensfun-dump interpolate DATA_DIR EXTRA QUERIES\n"
              "       lensfun-dump modifier DATA_DIR EXTRA QUERIES\n"
-             "       lensfun-dump maps\n");
+             "       lensfun-dump maps\n"
+             "       lensfun-dump defaults DATA_DIR QUERIES\n");
     return 2;
 }

@@ -253,8 +253,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     readouts: &[],
 };
 
-/// Every parameter of `lens` the schema holds.
-static OWNS: [Owned; 10] = [
+/// Every parameter of `lens` the schema holds: the embedded method's and the manual
+/// vignette's, which its controls bind, then the Lensfun method's, which no control sets
+/// until its rows are built, so the tool holds them at the operation's values for the photo
+/// ([`ProcessingTool::fixed`]).
+static OWNS: [Owned; 20] = [
     Owned::new(LENS, "method"),
     Owned::new(LENS, "modify_flags"),
     Owned::new(LENS, "cor_dist_ft"),
@@ -265,7 +268,20 @@ static OWNS: [Owned; 10] = [
     Owned::new(LENS, "v_strength"),
     Owned::new(LENS, "v_radius"),
     Owned::new(LENS, "v_steepness"),
+    Owned::new(LENS, "inverse"),
+    Owned::new(LENS, "scale"),
+    Owned::new(LENS, "crop"),
+    Owned::new(LENS, "focal"),
+    Owned::new(LENS, "aperture"),
+    Owned::new(LENS, "distance"),
+    Owned::new(LENS, "target_geom"),
+    Owned::new(LENS, "tca_override"),
+    Owned::new(LENS, "tca_r"),
+    Owned::new(LENS, "tca_b"),
 ];
+
+/// Where the Lensfun method's parameters start in [`OWNS`].
+const LENSFUN_FIELDS: usize = 10;
 
 /// The reason a fine-tune of a correction the raw's data does not hold gives for being
 /// disabled (`tool-lens_correction-unavailable-not_recorded`).
@@ -369,6 +385,12 @@ impl ProcessingTool for LensCorrection {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    /// The Lensfun method's parameters, which no control sets yet: the operation's
+    /// values for the photo, darktable's `reload_defaults`.
+    fn fixed(&self) -> &'static [Owned] {
+        &OWNS[LENSFUN_FIELDS..]
     }
 
     /// The method lists Embedded metadata only on a raw that carries corrections, as

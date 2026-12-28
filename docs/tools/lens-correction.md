@@ -52,7 +52,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 | `radius` | Radius | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_radius` |
 | `steepness` | Steepness | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_steepness` |
 
-- **Fixed:** `md_version` at version 2, `scale_md_v1` and `has_been_set` have no control; the binding writes `has_been_set`, and darktable's edits keep darktable's meaning of it when decoded ([port](../ports/lens-lensfun.md#parameter-versions)) ([Fixed parameters](README.md#fixed-parameters)). `crop`, the camera's crop factor, has no row: choosing a camera writes it, a follow write (rule 13).
+- **Fixed:** `md_version` at version 2, `scale_md_v1` and `has_been_set` have no control; the binding writes `has_been_set`, and darktable's edits keep darktable's meaning of it when decoded ([port](../ports/lens-lensfun.md#parameter-versions)) ([Fixed parameters](README.md#fixed-parameters)). `crop`, the camera's crop factor, has no row: choosing a camera writes it, a follow write (rule 13). Until the Lensfun method's rows are built, its fields are fixed at the operation's values for the photo.
 - **Main controls:** Correction method, Corrections and Lens model ([Main controls](#main-controls)).
 - **Presets:** none. darktable's module has no `init_presets`.
 - **From a script:** `SetControl { tool: "lens_correction", control: "distortion", value: 0.8, done: true }`, or `apertrust-cli edit FILE --set lens_correction.distortion=0.8`.

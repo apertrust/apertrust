@@ -33,9 +33,12 @@
 //! 167). [`Lens`] is the operation, whose `defaults`, `prepare` and `geometry` are this
 //! crate's functions of those names.
 //!
-//! For the Lensfun method, not ported yet ([`NotPorted`]), [`lensfun`] reads lensfun's
-//! database once from the package's resources, each file checked against the SHA-256 its
-//! build script wrote, or says why it is unavailable (decision 165).
+//! For the Lensfun method, whose render is not ported yet ([`NotPorted`]), [`lensfun`]
+//! reads lensfun's database once from the package's resources, each file checked against
+//! the SHA-256 its build script wrote, or says why it is unavailable (decision 165), and
+//! [`lensfun::defaults`] gives the method's defaults for the photo from it, darktable's
+//! `reload_defaults`, with the automatic scale the tool asks for
+//! ([`LENSFUN_AUTOSCALE`]).
 
 mod geometry;
 pub mod lensfun;
@@ -97,7 +100,24 @@ impl Operation for Lens {
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
         geometry(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
     }
+
+    /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`].
+    fn computed(
+        &self,
+        id: &str,
+        params: &ParamValues,
+        image: &ImageContext,
+        _input: &ImageDesc,
+    ) -> Option<f32> {
+        (id == LENSFUN_AUTOSCALE)
+            .then(|| lensfun_autoscale(params, image))
+            .flatten()
+    }
 }
+
+/// The id of what [`Operation::computed`] gives: the Lensfun method's automatic scale,
+/// darktable's Scale's auto button (`_autoscale_pressed_lf`).
+pub const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
 
 pub static MANIFEST: Manifest = Manifest {
     id: "lens",
@@ -176,11 +196,45 @@ pub fn modify_flags_of(bits: u32) -> u32 {
         .map_or(0, |index| index as u32)
 }
 
-/// darktable `dt_iop_lens_params_t` version 10, the fields the embedded-metadata method
-/// and the manual vignette read, with its introspection's ranges and defaults. Version 1
-/// of the embedded algorithm (`md_version`) and its `scale_md_v1` are left out, as is
-/// `has_been_set`: an edit always holds its values (`docs/ports/lens.md`, Parameters).
-/// Lensfun's fields join with its port.
+/// The Lensfun method's modes, darktable's `dt_iop_lens_mode_t`: correct the lens's
+/// flaws, or add them.
+pub const MODES: [&str; 2] = ["correct", "distort"];
+pub const CORRECT: u32 = 0;
+pub const DISTORT: u32 = 1;
+
+/// The Lensfun method's target geometries, darktable's `dt_iop_lens_lenstype_t` in its
+/// order, which is lensfun's `lfLensType`, named from its descriptions. `unknown` is kept
+/// for an imported edit, never offered (`docs/ports/lens-lensfun.md`, Parameters).
+pub const TARGET_GEOMS: [&str; 9] = [
+    "unknown",
+    "rectilinear",
+    "fisheye",
+    "panoramic",
+    "equirectangular",
+    "orthographic",
+    "stereographic",
+    "equisolid",
+    "thoby",
+];
+pub const RECTILINEAR: u32 = 1;
+
+/// A Lensfun number darktable's introspection gives no range: any finite float, as its
+/// `float` without `$MIN` and `$MAX`.
+const fn unbounded(name: &'static str) -> Param {
+    Param::float(name, 0.0, -f32::MAX, f32::MAX)
+}
+
+/// darktable `dt_iop_lens_params_t` version 10, with its introspection's ranges and
+/// defaults: the Lensfun method's fields, then the embedded-metadata method's and the
+/// manual vignette's. Left out: version 1 of the embedded algorithm (`md_version`) and its
+/// `scale_md_v1`, and `has_been_set`, since an edit always holds its values
+/// (`docs/ports/lens.md`, Parameters); and the camera's and the lens's names, `camera` and
+/// `lens`, which are text, a kind of parameter the schema cannot hold yet, so the Lensfun
+/// method takes them from the photo ([`lensfun::defaults`]).
+///
+/// The Lensfun method's fields are additions, so the version stays 1 (decision 43): an
+/// edit saved before them holds none, and each resolves over [`defaults`] for its photo,
+/// which renders the same, since its method is never Lensfun, which was not offered.
 pub static SCHEMA: Schema = Schema {
     version: 1,
     params: &[
@@ -198,6 +252,28 @@ pub static SCHEMA: Schema = Schema {
                 choices: &MODIFY_FLAGS,
             },
         },
+        Param {
+            name: "inverse",
+            kind: Kind::Choice {
+                default: CORRECT,
+                choices: &MODES,
+            },
+        },
+        Param::float("scale", 1.0, 0.1, 2.0),
+        unbounded("crop"),
+        unbounded("focal"),
+        unbounded("aperture"),
+        unbounded("distance"),
+        Param {
+            name: "target_geom",
+            kind: Kind::Choice {
+                default: RECTILINEAR,
+                choices: &TARGET_GEOMS,
+            },
+        },
+        Param::flag("tca_override", false),
+        Param::float("tca_r", 1.0, 0.99, 1.01),
+        Param::float("tca_b", 1.0, 0.99, 1.01),
         Param::float("cor_dist_ft", 1.0, 0.0, 2.0),
         Param::float("cor_vig_ft", 1.0, 0.0, 2.0),
         Param::float("cor_ca_r_ft", 1.0, 0.0, 2.0),
@@ -209,10 +285,12 @@ pub static SCHEMA: Schema = Schema {
     ],
 };
 
-/// darktable's `reload_defaults` (`lens.cc:3816-3953`) for the embedded-metadata method:
-/// embedded metadata where the photo carries corrections, else Lensfun; every correction,
-/// but distortion and vignetting on a monochrome photo. Lensfun's lens lookup joins with
-/// its port.
+/// darktable's `reload_defaults` (`lens.cc:3816-3953`): embedded metadata where the photo
+/// carries corrections, else Lensfun; every correction, but distortion and vignetting on a
+/// monochrome photo; and the Lensfun method's fields from the EXIF and lensfun's database
+/// ([`lensfun::defaults::reload_defaults`]). Where the database is unavailable, the
+/// Lensfun fields are those darktable gives when no camera is found: the EXIF's, scale 1,
+/// rectilinear.
 pub fn defaults(image: &ImageContext) -> ParamValues {
     let mut values = SCHEMA.defaults();
     let corrections = image
@@ -224,14 +302,56 @@ pub fn defaults(image: &ImageContext) -> ParamValues {
     } else {
         LENSFUN
     };
-    let flags = if is_monochrome(image) {
-        DISTORTION_VIGNETTING
-    } else {
-        ALL
-    };
+    let lensfun = lensfun::defaults::reload_defaults(lensfun::database().ok(), image);
     values.set("method", Value::Choice(method));
-    values.set("modify_flags", Value::Choice(flags));
+    values.set("modify_flags", Value::Choice(lensfun.modify_flags));
+    for (name, value) in [
+        ("scale", lensfun.scale),
+        ("crop", lensfun.crop),
+        ("focal", lensfun.focal),
+        ("aperture", lensfun.aperture),
+        ("distance", lensfun.distance),
+    ] {
+        values.set(name, Value::Float(value));
+    }
+    values.set("target_geom", Value::Choice(lensfun.target_geom));
     values
+}
+
+/// darktable's automatic scale for the Lensfun method's `params` on `image`
+/// (`_autoscale_pressed_lf`): the first lens the lens's name finds on the camera the
+/// camera's name alone finds, or on every mount without one, at the full-resolution size,
+/// 1 where no lens is found. The names are the photo's defaults', which the schema holds
+/// no others of yet. `None` where lensfun's database is unavailable.
+pub fn lensfun_autoscale(params: &ParamValues, image: &ImageContext) -> Option<f32> {
+    let database = lensfun::database().ok()?;
+    let names = lensfun::defaults::reload_defaults(Some(database), image);
+    // darktable's tool searches the stored camera by its model alone; none without one.
+    let cameras = if names.camera.is_empty() {
+        Vec::new()
+    } else {
+        database.find_cameras_ext(
+            None,
+            Some(&names.camera),
+            apertrust_lensfun::Search::DEFAULT,
+        )
+    };
+    let camera = cameras.first().map(|found| found.entry);
+    Some(lensfun::defaults::autoscale(
+        database,
+        camera,
+        &lensfun::defaults::Autoscale {
+            lens: &names.lens,
+            modify_flags: params.choice("modify_flags"),
+            inverse: params.choice("inverse") == DISTORT,
+            crop: params.float("crop"),
+            focal: params.float("focal"),
+            aperture: params.float("aperture"),
+            distance: params.float("distance"),
+            target_geom: params.choice("target_geom"),
+        },
+        [image.width, image.height],
+    ))
 }
 
 /// The warp interpolator the image context names, as `apertrust-color` computes it.

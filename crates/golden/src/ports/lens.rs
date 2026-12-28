@@ -17,12 +17,13 @@
 
 //! darktable's `lens` parameters, as the golden cases' sidecars store them, as the values
 //! of Apertrust's plan, darktable 5.8.0's `legacy_params` and `commit_params`
-//! (`lens.cc:430-1009`, `3605-3673`; `docs/ports/lens.md`, Parameter versions), and the
-//! image context of the gradient check's synthetic sweep.
+//! (`lens.cc:430-1009`, `3605-3673`; `docs/ports/lens.md` and `docs/ports/lens-lensfun.md`,
+//! Parameter versions), and the image context of the gradient check's synthetic sweep.
 
 use anyhow::{Result, bail, ensure};
 use apertrust_operations::lens::{
-    EMBEDDED_METADATA, MODIFY_FLAG_BITS, SCHEMA, TCA, modify_flags_of,
+    DISTORTION, EMBEDDED_METADATA, LENSFUN, MODES, MODIFY_FLAG_BITS, SCHEMA, TARGET_GEOMS, TCA,
+    VIGNETTING, modify_flags_of,
 };
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
@@ -77,14 +78,14 @@ pub(super) fn lens_step(image: &str, xmp: &str) -> Option<f32> {
 /// darktable's `DT_IOP_LENS_EMBEDDED_METADATA_VERSION_1`, `md_version`'s first value.
 const MD_VERSION_1: i32 = 0;
 
-/// What darktable's params hold for the embedded-metadata method, migrated to version 10
-/// as `legacy_params` migrates them.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What darktable's params hold, migrated to version 10 as `legacy_params` migrates them.
+#[derive(Debug, Clone, PartialEq)]
 struct Params {
     /// darktable's `dt_iop_lens_method_t`, which is Apertrust's choice index.
     method: i32,
     /// darktable's `dt_iop_lens_modflag_t`: the corrections' bits.
     modify_flags: i32,
+    lensfun: Lensfun,
     fine_tunes: [f32; 4],
     md_version: i32,
     scale_md: f32,
@@ -93,79 +94,197 @@ struct Params {
     vignette: [f32; 3],
 }
 
-/// The params of the case's active `lens` entry, versions 6, 7 and 10. Version 6 is test
-/// 0145's: `method` first, then Lensfun's fields to `tca_b`, `cor_dist_ft`, `cor_vig_ft`
-/// and `modified`, 316 bytes; version 7 has `cor_scale` in `modified`'s place; version
-/// 10, 356 bytes, appends to `cor_vig_ft` the TCA fine-tunes, `scale_md_v1`,
-/// `md_version`, `scale_md`, `has_been_set`, the manual vignette and two reserved floats.
+/// The Lensfun method's fields, as darktable's names them.
+#[derive(Debug, Clone, PartialEq)]
+struct Lensfun {
+    /// darktable's `dt_iop_lens_mode_t`.
+    inverse: i32,
+    scale: f32,
+    crop: f32,
+    focal: f32,
+    aperture: f32,
+    distance: f32,
+    /// darktable's `dt_iop_lens_lenstype_t`.
+    target_geom: i32,
+    camera: String,
+    lens: String,
+    tca_override: bool,
+    tca_r: f32,
+    tca_b: f32,
+}
+
+/// lensfun's `LF_MODIFY_TCA`, `LF_MODIFY_VIGNETTING` and `LF_MODIFY_DISTORTION`, which
+/// versions 2 to 5 store.
+const LF_MODIFY: [(i32, u32); 3] = [(0x01, TCA), (0x02, VIGNETTING), (0x08, DISTORTION)];
+
+/// darktable's `_modflags_from_lensfun_mods` (`lens.cc:371`): lensfun's modifications as
+/// darktable's corrections, distortion, TCA and vignetting kept, the geometry and the scale
+/// dropped, which darktable always asks for.
+fn modflags_from_lensfun_mods(lf_mods: i32) -> i32 {
+    LF_MODIFY
+        .iter()
+        .filter(|(lensfun, _)| lf_mods & lensfun != 0)
+        .fold(0, |mods, (_, bit)| mods | *bit as i32)
+}
+
+/// darktable's `_lenstype_from_lensfun_lenstype` (`lens.cc:405`): lensfun's `lfLensType`,
+/// numbered as darktable's, unknown past its eight.
+fn lenstype_from_lensfun_lenstype(lens_type: i32) -> i32 {
+    if (1..=8).contains(&lens_type) {
+        lens_type
+    } else {
+        0
+    }
+}
+
+/// The bytes of each version darktable's `legacy_params` reads, from 2 (version 1 is
+/// gone from darktable too): versions 2 to 5 store lensfun's fields alone, 2 with names of
+/// 52 bytes, then each version adds the method and the embedded method's fields.
+fn size(version: u32) -> Option<usize> {
+    Some(match version {
+        2 => 148,
+        3 => 300,
+        4 | 5 => 304,
+        6 | 7 => 316,
+        8 => 332,
+        9 => 336,
+        10 => 356,
+        _ => return None,
+    })
+}
+
+/// A name of `bytes`, to its first NUL, as darktable's `dt_strlcpy_fixed_to_fixed` copies
+/// it and `commit_params` terminates it.
+fn name(bytes: &[u8]) -> String {
+    let end = bytes
+        .iter()
+        .position(|&byte| byte == 0)
+        .unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end.min(127)]).into_owned()
+}
+
+/// The params of the case's active `lens` entry, at any version `legacy_params` migrates,
+/// as it migrates them to version 10 (`lens.cc:430-1009`). Versions 2 to 5 have no method,
+/// which is Lensfun, and store lensfun's own corrections' bits and lens type; version 2
+/// stores TCA red and blue swapped. Version 6 is test 0145's: `method` first, then
+/// Lensfun's fields to `tca_b`, `cor_dist_ft`, `cor_vig_ft` and `modified`, 316 bytes;
+/// version 7 has `cor_scale` in `modified`'s place; version 8 the TCA fine-tunes,
+/// `scale_md_v1`, `md_version` and `scale_md`, version 9 `has_been_set` after them, and
+/// version 10, 356 bytes, the manual vignette and two reserved floats. Versions 2 and 3
+/// migrate set, 4 to 6 set where `modified` is, 7 and 8 not set.
 fn decode(xmp: &str) -> Result<Params> {
     let params = module_params(xmp, "lens")?;
-    let size = match params.version {
-        6 | 7 => 316,
-        10 => 356,
-        version => bail!("lens params version {version} is not supported"),
+    let version = params.version;
+    let Some(size) = size(version) else {
+        bail!("lens params version {version} is not supported");
     };
     ensure!(
         params.bytes.len() == size,
-        "lens v{} params are {} bytes, expected {size}",
-        params.version,
+        "lens v{version} params are {} bytes, expected {size}",
         params.bytes.len()
     );
-    let word = words(&params.bytes);
+    let bytes = &params.bytes;
+    let word = words(bytes);
     let int = |i: usize| i32::from_le_bytes(word[i]);
     let float = |i: usize| f32::from_le_bytes(word[i]);
-    // Words 0 to 8 are the method, the flags and Lensfun's fields, 9 to 72 the camera
-    // and the lens, then the TCA override and Lensfun's TCA red and blue.
-    let method = int(0);
-    let modify_flags = int(1);
-    let (dist, vig) = (float(76), float(77));
-    let migrated_md_version = if method == EMBEDDED_METADATA as i32 {
+    // From version 6 the method comes first; versions 2 to 5 are Lensfun's alone.
+    let base = usize::from(version >= 6);
+    let method = if base == 1 { int(0) } else { LENSFUN as i32 };
+    let lensfun_bits = version <= 5;
+    let name_bytes = if version == 2 { 52 } else { 128 };
+    let names = (base + 8) * 4;
+    // The TCA override, red and blue after the two names.
+    let tca = base + 8 + 2 * name_bytes / 4;
+    let (tca_r, tca_b) = if version == 2 {
+        (float(tca + 2), float(tca + 1))
+    } else {
+        (float(tca + 1), float(tca + 2))
+    };
+    let lensfun = Lensfun {
+        inverse: int(base + 1),
+        scale: float(base + 2),
+        crop: float(base + 3),
+        focal: float(base + 4),
+        aperture: float(base + 5),
+        distance: float(base + 6),
+        target_geom: if lensfun_bits {
+            lenstype_from_lensfun_lenstype(int(base + 7))
+        } else {
+            int(base + 7)
+        },
+        camera: name(&bytes[names..names + name_bytes]),
+        lens: name(&bytes[names + name_bytes..names + 2 * name_bytes]),
+        tca_override: int(tca) != 0,
+        tca_r,
+        tca_b,
+    };
+    let modify_flags = if lensfun_bits {
+        modflags_from_lensfun_mods(int(base))
+    } else {
+        int(base)
+    };
+    // Version 6's and 7's embedded metadata keeps version 1 of its algorithm; every other
+    // method, and every older version's, takes version 2.
+    let migrated_md_version = if method == EMBEDDED_METADATA as i32 && (6..=7).contains(&version) {
         MD_VERSION_1
     } else {
         MD_VERSION_1 + 1
     };
+    let after = tca + 3;
     let defaults = [0.0, 0.5, 0.5];
-    Ok(match params.version {
-        // `modified` becomes `has_been_set`; the TCA fine-tunes and the image scale 1.
-        6 => Params {
-            method,
-            modify_flags,
-            fine_tunes: [dist, vig, 1.0, 1.0],
-            md_version: migrated_md_version,
-            scale_md: 1.0,
-            has_been_set: int(78) != 0,
-            vignette: defaults,
-        },
-        // `cor_scale` becomes version 1's `scale_md_v1`, which version 2 does not read,
-        // and the params are not set.
-        7 => Params {
-            method,
-            modify_flags,
-            fine_tunes: [dist, vig, 1.0, 1.0],
-            md_version: migrated_md_version,
-            scale_md: 1.0,
-            has_been_set: false,
-            vignette: defaults,
-        },
-        _ => Params {
-            method,
-            modify_flags,
-            fine_tunes: [dist, vig, float(78), float(79)],
-            md_version: int(81),
-            scale_md: float(82),
-            has_been_set: int(83) != 0,
-            vignette: [float(84), float(85), float(86)],
-        },
-    })
+    let mut decoded = Params {
+        method,
+        modify_flags,
+        lensfun,
+        fine_tunes: [1.0; 4],
+        md_version: migrated_md_version,
+        scale_md: 1.0,
+        has_been_set: true,
+        vignette: defaults,
+    };
+    match version {
+        2 | 3 => {}
+        // `modified` becomes `has_been_set`.
+        4 | 5 => decoded.has_been_set = int(after) != 0,
+        6 => {
+            decoded.fine_tunes = [float(after), float(after + 1), 1.0, 1.0];
+            decoded.has_been_set = int(after + 2) != 0;
+        }
+        // `cor_scale` becomes version 1's `scale_md_v1`, which version 2 does not read, and
+        // the params are not set.
+        7 => {
+            decoded.fine_tunes = [float(after), float(after + 1), 1.0, 1.0];
+            decoded.has_been_set = false;
+        }
+        _ => {
+            decoded.fine_tunes = [0, 1, 2, 3].map(|i| float(after + i));
+            // Version 8's migration leaves `md_version` out of what it copies, so 0,
+            // version 1, which its `has_been_set` false then ignores.
+            decoded.md_version = if version == 8 {
+                MD_VERSION_1
+            } else {
+                int(after + 5)
+            };
+            decoded.scale_md = float(after + 6);
+            decoded.has_been_set = version >= 9 && int(after + 7) != 0;
+            if version == 10 {
+                decoded.vignette = [0, 1, 2].map(|i| float(after + 8 + i));
+            }
+        }
+    }
+    Ok(decoded)
 }
 
 /// The schema's values for the case's lens entry. A set entry holds its values, but
 /// version 1 of the embedded algorithm, which is not ported (`docs/ports/lens.md`,
-/// Deliberate differences, 1). One not set renders darktable's defaults for the photo
-/// with the method kept, `commit_params`' `_get_method`: so it holds only a method other
-/// than embedded metadata, and the plan resolves the rest over `Operation::defaults`,
-/// darktable's `reload_defaults`, which gives embedded metadata where the photo carries
-/// corrections and Lensfun where it does not, as `_get_method` falls back.
+/// Deliberate differences, 1), and the Lensfun method's, whose camera and lens are text,
+/// which the schema cannot hold yet (`docs/ports/lens-lensfun.md`, Parameters). One not
+/// set renders darktable's defaults for the photo with the method kept, `commit_params`'
+/// `_get_method`: so it holds only a method other than embedded metadata, and the plan
+/// resolves the rest over `Operation::defaults`, darktable's `reload_defaults`, which gives
+/// embedded metadata where the photo carries corrections and Lensfun where it does not, as
+/// `_get_method` falls back, and the Lensfun method's fields from the EXIF and lensfun's
+/// database.
 pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     let params = decode(xmp)?;
     let method = u32::try_from(params.method)
@@ -184,6 +303,14 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     if method == EMBEDDED_METADATA && params.md_version == MD_VERSION_1 {
         bail!("version 1 of lens correction's embedded algorithm is not ported");
     }
+    if method == LENSFUN {
+        bail!(
+            "a set Lensfun entry's camera {:?} and lens {:?} are text, which lens's schema \
+             cannot hold yet",
+            params.lensfun.camera,
+            params.lensfun.lens
+        );
+    }
     let flags = u32::try_from(params.modify_flags)
         .ok()
         .and_then(|bits| MODIFY_FLAG_BITS.iter().position(|&each| each == bits));
@@ -195,6 +322,37 @@ pub(super) fn lens_values(xmp: &str) -> Result<ParamValues> {
     };
     values.set("method", Value::Choice(method));
     values.set("modify_flags", Value::Choice(flags as u32));
+    let choice = |name: &str, value: i32, count: usize| {
+        u32::try_from(value)
+            .ok()
+            .filter(|&value| (value as usize) < count)
+            .ok_or_else(|| anyhow::anyhow!("lens {name} {value} is not darktable's"))
+    };
+    let lensfun = &params.lensfun;
+    values.set(
+        "inverse",
+        Value::Choice(choice("inverse", lensfun.inverse, MODES.len())?),
+    );
+    values.set(
+        "target_geom",
+        Value::Choice(choice(
+            "target_geom",
+            lensfun.target_geom,
+            TARGET_GEOMS.len(),
+        )?),
+    );
+    for (name, value) in [
+        ("scale", lensfun.scale),
+        ("crop", lensfun.crop),
+        ("focal", lensfun.focal),
+        ("aperture", lensfun.aperture),
+        ("distance", lensfun.distance),
+        ("tca_r", lensfun.tca_r),
+        ("tca_b", lensfun.tca_b),
+    ] {
+        values.set(name, Value::Float(value));
+    }
+    values.set("tca_override", Value::Bool(lensfun.tca_override));
     for (name, value) in SLOTS.into_iter().zip(params.fine_tunes) {
         values.set(name, Value::Float(value));
     }
@@ -483,178 +641,4 @@ fn x_t3() -> FujifilmCorrection {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cases::{self, Case};
-    use crate::darktable::Reference;
-    use crate::ports::{
-        gradient_parameters, gradient_step, kernel_inputs, perturbed_in_range, perturbed_values,
-        plan_values, sweep_blind, synthetic_context,
-    };
-    use crate::xmp::set_params_and_version;
-    use apertrust_operations::lens::{ALL, LENSFUN, ONLY_VIGNETTE};
-
-    fn case(name: &str) -> &'static Case {
-        cases::find(name).unwrap()
-    }
-
-    /// Test 0145's lens entry with its params replaced by `bytes` of `version`.
-    fn with_params(version: u32, bytes: &[u8]) -> String {
-        set_params_and_version(case("lens-fuji").xmp, "lens", version, bytes).unwrap()
-    }
-
-    #[test]
-    fn tests_0145_and_0146_render_the_photo_s_defaults() {
-        let v6 = module_params(case("lens-fuji").xmp, "lens").unwrap();
-        let v7 = module_params(case("lens-fuji-v7").xmp, "lens").unwrap();
-        assert_eq!((v6.version, v7.version), (6, 7));
-        let six = decode(case("lens-fuji").xmp).unwrap();
-        assert_eq!(six.method, EMBEDDED_METADATA as i32);
-        assert_eq!(six.modify_flags, 7);
-        assert_eq!(six.fine_tunes, [1.0; 4]);
-        // Embedded metadata migrates to version 1, which `has_been_set` false then ignores.
-        assert_eq!(six.md_version, MD_VERSION_1);
-        assert!(!six.has_been_set);
-        let seven = decode(case("lens-fuji-v7").xmp).unwrap();
-        assert_eq!(seven, six);
-        // Both hold no value: the plan resolves the photo's defaults.
-        for name in ["lens-fuji", "lens-fuji-v7"] {
-            assert_eq!(plan_values(case(name)).unwrap(), Some(ParamValues::new()));
-        }
-    }
-
-    #[test]
-    fn version_10_reads_its_values_and_refuses_version_1() {
-        let finetune = plan_values(case("lens-fuji-finetune")).unwrap().unwrap();
-        assert_eq!(finetune.choice("method"), EMBEDDED_METADATA);
-        assert_eq!(finetune.choice("modify_flags"), ALL);
-        assert_eq!(SLOTS.map(|name| finetune.float(name)), [1.5, 0.5, 2.0, 0.5]);
-        assert_eq!(finetune.float("scale_md"), 1.05);
-        assert_eq!(
-            ["v_strength", "v_radius", "v_steepness"].map(|name| finetune.float(name)),
-            [0.0, 0.5, 0.5]
-        );
-        assert!(SCHEMA.resolve(&finetune).is_ok());
-        let tca = plan_values(case("lens-fuji-tca")).unwrap().unwrap();
-        assert_eq!(MODIFY_FLAG_BITS[tca.choice("modify_flags") as usize], TCA);
-        // A set edit of version 1 is not ported.
-        let mut bytes = module_params(case("lens-fuji-tca").xmp, "lens")
-            .unwrap()
-            .bytes;
-        bytes[81 * 4..82 * 4].copy_from_slice(&MD_VERSION_1.to_le_bytes());
-        assert!(lens_values(&with_params(10, &bytes)).is_err());
-        // Nor is a value darktable's enums do not have.
-        let mut flags = module_params(case("lens-fuji-tca").xmp, "lens")
-            .unwrap()
-            .bytes;
-        flags[4..8].copy_from_slice(&8i32.to_le_bytes());
-        assert!(lens_values(&with_params(10, &flags)).is_err());
-    }
-
-    #[test]
-    fn the_vignette_case_holds_its_manual_vignette() {
-        let values = plan_values(case("lens-vignette")).unwrap().unwrap();
-        assert_eq!(values.choice("method"), EMBEDDED_METADATA);
-        assert_eq!(values.choice("modify_flags"), ALL);
-        assert_eq!(SLOTS.map(|name| values.float(name)), [1.0; 4]);
-        assert_eq!(values.float("scale_md"), 1.0);
-        assert_eq!(
-            ["v_strength", "v_radius", "v_steepness"].map(|name| values.float(name)),
-            [0.5, 0.3, 0.7]
-        );
-        assert!(SCHEMA.resolve(&values).is_ok());
-    }
-
-    #[test]
-    fn versions_6_and_7_migrate_as_darktable_migrates_them() {
-        let v6 = module_params(case("lens-fuji").xmp, "lens").unwrap().bytes;
-        // Version 6 modified: set, but version 1 of the embedded algorithm.
-        let mut modified = v6.clone();
-        modified[78 * 4..79 * 4].copy_from_slice(&1i32.to_le_bytes());
-        let decoded = decode(&with_params(6, &modified)).unwrap();
-        assert!(decoded.has_been_set);
-        assert_eq!(decoded.md_version, MD_VERSION_1);
-        assert!(lens_values(&with_params(6, &modified)).is_err());
-        // Lensfun's method migrates to version 2 and keeps its method when not set, and
-        // so does only manual vignette.
-        for method in [LENSFUN, ONLY_VIGNETTE] {
-            let mut other = v6.clone();
-            other[..4].copy_from_slice(&(method as i32).to_le_bytes());
-            assert_eq!(decode(&with_params(6, &other)).unwrap().md_version, 1);
-            let values = lens_values(&with_params(7, &other)).unwrap();
-            assert_eq!(values.choice("method"), method);
-            assert_eq!(values.iter().count(), 1);
-        }
-        // Version 7's `cor_scale` does not set the params.
-        let mut scaled = v6.clone();
-        scaled[78 * 4..79 * 4].copy_from_slice(&0.97232f32.to_le_bytes());
-        assert!(!decode(&with_params(7, &scaled)).unwrap().has_been_set);
-        // Another version, or a blob of another size, is refused.
-        assert!(decode(&with_params(8, &v6)).is_err());
-        assert!(decode(&with_params(10, &v6)).is_err());
-    }
-
-    #[test]
-    fn every_case_runs_as_a_plan_on_the_next_release() {
-        let is_lens = |case: &Case| case.operation == "lens";
-        let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-        assert_eq!(lens.len(), 11);
-        for case in cases::CASES {
-            assert_eq!(
-                case.reference == Reference::Next,
-                is_lens(case),
-                "{}",
-                case.name
-            );
-        }
-        for case in lens {
-            assert!(plan_values(case).unwrap().is_some(), "{}", case.name);
-            assert!(kernel_inputs(case).unwrap().is_none(), "{}", case.name);
-            assert_eq!(gradient_parameters(case), &LENS_GRADIENT, "{}", case.name);
-            for (index, slot) in SLOTS.iter().enumerate() {
-                let moved = perturbed_values(case, index, 1e-3).unwrap();
-                let (_, value) = fine_tune(&plan_values(case).unwrap().unwrap(), index).unwrap();
-                assert_eq!(moved.float(slot), value + 1e-3);
-                let blind = matches!(case.name, "lens-dng" | "lens-panasonic-s5m2")
-                    && *slot == "cor_dist_ft";
-                assert_eq!(sweep_blind(case, slot).is_some(), blind, "{}", case.name);
-            }
-            let step = match case.name {
-                "lens-fuji-tca" => Some(0.1),
-                "lens-olympus" => Some(1e-2),
-                _ => None,
-            };
-            assert_eq!(gradient_step(case), step, "{}", case.name);
-            assert!(perturbed_values(case, 4, 1e-3).is_err());
-        }
-        // TCA red at 2, the top of its range, steps below it alone.
-        let finetune = case("lens-fuji-finetune");
-        assert!(!perturbed_in_range(finetune, 2, 1e-3).unwrap());
-        assert!(perturbed_in_range(finetune, 2, -2e-3).unwrap());
-        assert!(perturbed_in_range(finetune, 0, 1e-3).unwrap());
-    }
-
-    /// Each lens case's synthetic sweep carries its raw's corrections, as `apertrust-raw`
-    /// reads them: needs `APERTRUST_TEST_IMAGES` and the raw corpus.
-    #[test]
-    #[ignore = "needs APERTRUST_TEST_IMAGES and the raw corpus"]
-    fn the_synthetic_corrections_are_the_case_s_raw_s() {
-        let images = crate::render::images_dir().unwrap();
-        let lens = cases::CASES.iter().filter(|case| case.operation == "lens");
-        for case in lens {
-            let path = crate::render::image_file(&images, case.image).unwrap();
-            let raw = apertrust_raw::decode_file(&path).unwrap();
-            let camera = apertrust_engine::raw::image_context(&raw).camera.unwrap();
-            let synthetic = synthetic_context(case, 360, 240).camera.unwrap();
-            assert!(camera.lens_correction.is_some(), "{}", case.name);
-            assert_eq!(
-                camera.lens_correction, synthetic.lens_correction,
-                "{}",
-                case.name
-            );
-            assert_eq!(camera.make, synthetic.make, "{}", case.name);
-            let mosaic = |camera: &Camera| camera.cfa.as_ref().map(|cfa| cfa.width);
-            assert_eq!(mosaic(&camera), mosaic(&synthetic), "{}", case.name);
-        }
-    }
-}
+mod tests;

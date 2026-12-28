@@ -1,0 +1,44 @@
+# The queries `lensfun-dump defaults` answers into crates/op/lens/tests/fixtures/defaults.txt,
+# one a line, tab-separated, with \t, \n, \\ and \xHH escapes in a field:
+#   defaults MAKER MODEL LENS FOCAL APERTURE DISTANCE CROP MONOCHROME WIDTH HEIGHT
+# the EXIF's maker and model as written, its lens name, focal length, f-number, focus distance
+# in m and crop factor, 1 for a monochrome photo, and the full-resolution width and height:
+# what darktable's reload_defaults reads. src/lensfun/defaults/tests.rs builds an image
+# context of each and holds the port's defaults to lensfun's answers.
+
+# An interchangeable-lens camera, with rawler's lens name and Exiv2's, landscape and portrait.
+defaults	Canon	Canon EOS 40D	EF100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	2592	3888
+defaults	Canon	Canon EOS 40D	Canon EF 50mm f/1.8 II	50	8	1.5	1.6	0	3888	2592
+# Its lens's name cut by _lens_sanitize: before " or ", before " (", and not at the start.
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM or Sigma 105mm f/2.8	100	8	3.32	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	Canon EF 50mm f/1.8 II (65535)	50	8	1.5	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	 (65535) or none	50	8	1.5	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	 or Canon EF 50mm f/1.8 II (65535)	50	8	1.5	1.6	0	3888	2592
+# A fisheye, whose type becomes the target geometry.
+defaults	Canon	Canon EOS 40D	Canon EF 8-15mm f/4L Fisheye USM	15	8	0	1.6	0	3888	2592
+# No lens name: every lens of the mount matches, the first gives the target, no scale.
+defaults	Canon	Canon EOS 40D		50	8	0	1.6	0	3888	2592
+defaults	Canon	Canon EOS 5D Mark II		24	4	0	1	0	5616	3744
+# A name that finds no lens on an interchangeable-lens camera: kept, no scale.
+defaults	Canon	Canon EOS 40D	Mystery 123mm f/9	123	9	2	1.6	0	3888	2592
+# No distance: 1000. Monochrome: distortion and vignetting, and no TCA in the scale.
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	0	1.6	0	3888	2592
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	1	3888	2592
+# The model alone, and the maker alone.
+defaults		Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+defaults	Canon		Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+# A fixed-lens camera (a lower-case mount): no name, a name that finds none, its own name.
+defaults	SONY	DSC-RX100M3		8.8	5.6	0	2.7	0	5472	3648
+defaults	SONY	DSC-RX100M3	Unknown lens 99mm	8.8	5.6	0	2.7	0	5472	3648
+defaults	FUJIFILM	X100V		23	2	0	1.5	0	6240	4160
+defaults	FUJIFILM	X100V	X100V	23	2	0	1.5	0	6240	4160
+# Two lenses of the shortest name's length: the first found.
+defaults	RICOH	Caplio GX		5.8	2.5	0	4.9	0	3264	2448
+# A fixed fisheye: its type the target.
+defaults	GoPro	HERO4 Black		3	2.8	0	5	0	4000	3000
+# An unknown camera, with and without a maker; neither maker nor model.
+defaults	Nobody	Nothing 1	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+defaults		Nothing 1		0	0	0	0	0	3888	2592
+defaults			Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592

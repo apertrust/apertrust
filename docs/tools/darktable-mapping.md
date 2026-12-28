@@ -275,6 +275,8 @@ Operations: `lens`.
 | Radius (`radius`) | `lens.v_radius` | 20 → 0.2; 80 → 0.8 |
 | Steepness (`steepness`) | `lens.v_steepness` | 20 → 0.2; 80 → 0.8 |
 
+Fixed: `lens.inverse`, `lens.scale`, `lens.crop`, `lens.focal`, `lens.aperture`, `lens.distance`, `lens.target_geom`, `lens.tca_override`, `lens.tca_r`, `lens.tca_b`.
+
 ### Rotate and Perspective (`rotate_and_perspective`) — darktable's ashift
 
 Operations: `ashift`.

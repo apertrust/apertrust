@@ -23,9 +23,10 @@
 //! Only the files the table lists are read, in its order; no system database, lensfun
 //! update folder or person's lensfun folder is. A file missing or changed makes the whole
 //! database [`Unavailable`], naming the file, so one build renders an edit the same on
-//! every computer. The method itself is not ported yet: this gives the database, or why
-//! there is none, to the defaults and the render that come with the next build tasks,
-//! which search it with `apertrust_lensfun`'s lookup.
+//! every computer. [`defaults`] searches it as darktable's `reload_defaults` does. The
+//! render is not ported yet.
+
+pub mod defaults;
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

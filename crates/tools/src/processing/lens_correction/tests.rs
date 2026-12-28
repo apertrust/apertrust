@@ -203,7 +203,8 @@ fn it_is_switched_background_only_and_not_safe_to_copy() {
     assert!(DEFINITION.auto_adjust.is_none());
 }
 
-/// It owns every parameter of `lens` and fixes none; each fine-tune is its parameter's
+/// It owns every parameter of `lens` and fixes the Lensfun method's, which no control sets
+/// until its rows are built, at the operation's values for the photo; each fine-tune is its parameter's
 /// range and default, each manual vignette percentage its parameter's times 100, each
 /// choice the operation's, option for option, and its defaults bind the operation's for
 /// each photo (N1).
@@ -216,7 +217,26 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
     for param in &params {
         assert!(owned.contains(param), "{param}");
     }
-    assert_eq!(LensCorrection.fixed(), []);
+    let fixed: Vec<&str> = LensCorrection
+        .fixed()
+        .iter()
+        .map(|owned| owned.param)
+        .collect();
+    assert_eq!(
+        fixed,
+        [
+            "inverse",
+            "scale",
+            "crop",
+            "focal",
+            "aperture",
+            "distance",
+            "target_geom",
+            "tca_override",
+            "tca_r",
+            "tca_b",
+        ]
+    );
     for control in &CONTROLS {
         let ControlKind::Number {
             min, max, default, ..

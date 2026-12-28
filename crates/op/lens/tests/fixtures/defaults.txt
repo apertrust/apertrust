@@ -1,0 +1,227 @@
+# Written by tools/lensfun-dump/ (its README there): lensfun-dump defaults data/lensfun crates/op/lens/tests/fixtures/defaults.tsv
+# with lensfun 0.3.4 and GLib 2.90.1. Each query, then lensfun's answers, as lensfun-dump.cpp says.
+defaults	Canon	Canon EOS 40D	EF100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	EF100mm f/2.8 Macro USM	23
+target	1
+crop	1.62199998
+flags	7
+distance	3.31999993
+scale	1.00346732
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	7
+distance	3.31999993
+scale	1.00346732
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	2592	3888
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	7
+distance	3.31999993
+scale	1.00346732
+defaults	Canon	Canon EOS 40D	Canon EF 50mm f/1.8 II	50	8	1.5	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 50mm f/1.8 MkII	1.26699996
+lens	Canon EF 50mm f/1.8 II	22
+target	1
+crop	1.62199998
+flags	7
+distance	1.5
+scale	1.00263333
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM or Sigma 105mm f/2.8	100	8	3.32	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	7
+distance	3.31999993
+scale	1.00346732
+defaults	Canon	Canon EOS 40D	Canon EF 50mm f/1.8 II (65535)	50	8	1.5	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 50mm f/1.8 MkII	1.26699996
+lens	Canon EF 50mm f/1.8 II	22
+target	1
+crop	1.62199998
+flags	7
+distance	1.5
+scale	1.00263333
+defaults	Canon	Canon EOS 40D	 (65535) or none	50	8	1.5	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	-
+lens	 (65535) or none	16
+target	1
+crop	1.62199998
+flags	7
+distance	1.5
+scale	1
+defaults	Canon	Canon EOS 40D	 or Canon EF 50mm f/1.8 II (65535)	50	8	1.5	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	-
+lens	 or Canon EF 50mm f/1.8 II (65535)	34
+target	1
+crop	1.62199998
+flags	7
+distance	1.5
+scale	1
+defaults	Canon	Canon EOS 40D	Canon EF 8-15mm f/4L Fisheye USM	15	8	0	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 8-15mm f/4L Fisheye USM	1
+lens	Canon EF 8-15mm f/4L Fisheye USM	32
+target	7
+crop	1.62199998
+flags	7
+distance	1000
+scale	1.00398517
+defaults	Canon	Canon EOS 40D		50	8	0	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	-
+lens		0
+target	1
+crop	1.62199998
+flags	7
+distance	1000
+scale	1
+defaults	Canon	Canon EOS 5D Mark II		24	4	0	1	0	5616	3744
+camera	200	Canon	Canon EOS 5D Mark II		Canon EF	1
+scaled_by	-
+lens		0
+target	1
+crop	1
+flags	7
+distance	1000
+scale	1
+defaults	Canon	Canon EOS 40D	Mystery 123mm f/9	123	9	2	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	-
+lens	Mystery 123mm f/9	17
+target	1
+crop	1.62199998
+flags	7
+distance	2
+scale	1
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	0	1.6	0	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	7
+distance	1000
+scale	1.00346732
+defaults	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	1	3888	2592
+camera	200	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	6
+distance	3.31999993
+scale	1.00246477
+defaults		Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	100	Canon	Canon EOS 40D		Canon EF-S	1.62199998
+scaled_by	Canon	Canon EF 100mm f/2.8L Macro IS USM	1.60500002
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.62199998
+flags	7
+distance	3.31999993
+scale	1.00346732
+defaults	Canon		Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	100	Canon	35mm film: full frame		Canon EF	1
+scaled_by	Canon	Canon EF 100mm f/2.8 Macro USM	1
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1
+flags	7
+distance	3.31999993
+scale	1.00200105
+defaults	SONY	DSC-RX100M3		8.8	5.6	0	2.7	0	5472	3648
+camera	200	Sony	DSC-RX100M3		sonyRX100III	2.73000002
+scaled_by	Sony	DSC-RX100 III & compatibles	2.73000002
+lens	DSC-RX100 III & compatibles	27
+target	1
+crop	2.73000002
+flags	7
+distance	1000
+scale	1.00200105
+defaults	SONY	DSC-RX100M3	Unknown lens 99mm	8.8	5.6	0	2.7	0	5472	3648
+camera	200	Sony	DSC-RX100M3		sonyRX100III	2.73000002
+scaled_by	Sony	DSC-RX100 III & compatibles	2.73000002
+lens	DSC-RX100 III & compatibles	27
+target	1
+crop	2.73000002
+flags	7
+distance	1000
+scale	1.00200105
+defaults	FUJIFILM	X100V		23	2	0	1.5	0	6240	4160
+camera	200	Fujifilm	X100V		fujix100v2	1.52999997
+scaled_by	Fujifilm	X100V & compatibles	1.52999997
+lens	X100V & compatibles	19
+target	1
+crop	1.52999997
+flags	7
+distance	1000
+scale	1.00397158
+defaults	FUJIFILM	X100V	X100V	23	2	0	1.5	0	6240	4160
+camera	200	Fujifilm	X100V		fujix100v2	1.52999997
+scaled_by	Fujifilm	X100V & compatibles	1.52999997
+lens	X100V	5
+target	1
+crop	1.52999997
+flags	7
+distance	1000
+scale	1.00397158
+defaults	RICOH	Caplio GX		5.8	2.5	0	4.9	0	3264	2448
+camera	200	Ricoh	Caplio GX		ricohGX	4.9000001
+scaled_by	Ricoh	Caplio GX & compatibles (Standard)	4.9000001
+lens	Caplio GX & compatibles (Standard)	34
+target	1
+crop	4.9000001
+flags	7
+distance	1000
+scale	1.00100005
+defaults	GoPro	HERO4 Black		3	2.8	0	5	0	4000	3000
+camera	200	GoPro	HERO4 Black		goProHero4black	5
+scaled_by	GoPro	HERO4 black	5
+lens	HERO4 black	11
+target	6
+crop	5
+flags	7
+distance	1000
+scale	1.00100005
+defaults	Nobody	Nothing 1	Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	-
+scaled_by	-
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.60000002
+flags	7
+distance	3.31999993
+scale	1
+defaults		Nothing 1		0	0	0	0	0	3888	2592
+camera	-
+scaled_by	-
+lens		0
+target	1
+crop	0
+flags	7
+distance	1000
+scale	1
+defaults			Canon EF 100mm f/2.8 Macro USM	100	8	3.32	1.6	0	3888	2592
+camera	-
+scaled_by	-
+lens	Canon EF 100mm f/2.8 Macro USM	30
+target	1
+crop	1.60000002
+flags	7
+distance	3.31999993
+scale	1
