@@ -28,18 +28,25 @@
 //! - `markup`: GLib's `GMarkup` as lensfun drives it, over quick-xml's events;
 //! - `mount`, `camera`, `lens`: the entries, their checks and their comparators;
 //! - `name`: the numbers a lens's name gives, `GuessParameters`' three patterns;
-//! - `strings`: lensfun's multi-language strings and `_lf_strcmp`;
-//! - `sorted`: lensfun's sorted arrays, `_lf_ptr_array_insert_sorted` and
-//!   `_lf_ptr_array_insert_unique`;
+//! - `lookup`: the searches, `FindMount`, `FindCamerasExt` and `FindLenses`, with
+//!   compatible mounts and lensfun's scores;
+//! - `strings`: lensfun's multi-language strings, `_lf_strcmp`, `_lf_mlstrcmp` and the
+//!   fuzzy match of names, `lfFuzzyStrCmp`, on GLib's case folding;
+//! - `sorted`: lensfun's sorted arrays, `_lf_ptr_array_insert_sorted`,
+//!   `_lf_ptr_array_insert_unique` and `_lf_ptr_array_find_sorted`;
 //! - `atof`: C's `atof` and `atoi` in the C locale, as lensfun reads numbers.
 //!
-//! Everything is in f32 where lensfun's fields are floats. The lookup, the
-//! interpolation of the calibrations and the modifier come with the next build tasks.
+//! [`Database::find_cameras_ext`] and [`Database::find_lenses`] search it as lensfun's
+//! `FindCamerasExt` and `FindLenses` do, each list in lensfun's order with its scores.
+//!
+//! Everything is in f32 where lensfun's fields are floats. The interpolation of the
+//! calibrations and the modifier come with the next build task.
 
 mod atof;
 mod camera;
 mod database;
 mod lens;
+mod lookup;
 mod markup;
 mod mount;
 mod name;
@@ -52,6 +59,7 @@ pub use lens::{
     CalibCrop, CalibDistortion, CalibFov, CalibRealFocal, CalibTca, CalibVignetting, CropMode,
     DistortionModel, Lens, LensType, TcaModel, VignettingModel,
 };
+pub use lookup::{Found, Search};
 pub use mount::Mount;
 pub use strings::MlStr;
 

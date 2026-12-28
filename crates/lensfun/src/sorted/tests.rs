@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU Lesser General Public License
 // along with this library.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::{insert_sorted, insert_unique};
+use super::{find_sorted, insert_sorted, insert_unique};
 
 /// An entry of a key, which the comparator reads, and a tag, which it does not.
 type Entry = (i32, char);
@@ -71,4 +71,16 @@ fn a_comparator_that_is_not_transitive_keeps_lensfun_s_steps() {
         insert_unique(&mut list, crop, close);
     }
     assert_eq!(list, [1.0, 1.012]);
+}
+
+#[test]
+fn find_sorted_finds_an_equal_entry_by_binary_search() {
+    let list: Vec<Entry> = vec![(1, 'a'), (3, 'a'), (3, 'b'), (5, 'a')];
+    let key = |entry: &Entry, key: &i32| entry.0 - key;
+    assert_eq!(find_sorted(&list, &1, key), Some(0));
+    assert_eq!(find_sorted(&list, &5, key), Some(3));
+    // The first of the equal entries the search meets.
+    assert_eq!(find_sorted(&list, &3, key), Some(1));
+    assert_eq!(find_sorted(&list, &4, key), None);
+    assert_eq!(find_sorted(&[] as &[Entry], &4, key), None);
 }

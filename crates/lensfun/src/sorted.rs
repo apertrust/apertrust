@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU Lesser General Public License
 // along with this library.  If not, see <http://www.gnu.org/licenses/>.
 
-//! lensfun's sorted arrays (`auxfun.cpp`): its binary-search insertion and its insertion of
-//! a unique entry, restated step by step, so a list keeps lensfun's order and its ties fall
+//! lensfun's sorted arrays (`auxfun.cpp`): its binary-search insertion, its insertion of a
+//! unique entry and its binary search, restated step by step, so a list keeps lensfun's order and its ties fall
 //! where lensfun's do. The comparators are lensfun's, each returning a negative number, 0 or
 //! a positive one, and are called as lensfun calls them, an entry of the list first and the
 //! new item second.
@@ -76,6 +76,29 @@ pub(crate) fn insert_unique<T>(
     list.drain(at + 1..after);
     list.drain(before..at);
     before
+}
+
+/// `_lf_ptr_array_find_sorted(array, item, compare)`: the index of an entry that compares
+/// equal to `item`, the first lensfun's binary search meets, or `None`.
+pub(crate) fn find_sorted<T, I: ?Sized>(
+    list: &[T],
+    item: &I,
+    compare: impl Fn(&T, &I) -> i32,
+) -> Option<usize> {
+    let mut l: isize = 0;
+    let mut r = list.len() as isize - 1;
+    while l <= r {
+        let m = (l + r) / 2;
+        let cmp = compare(&list[m as usize], item);
+        if cmp == 0 {
+            return Some(m as usize);
+        } else if cmp < 0 {
+            l = m + 1;
+        } else {
+            r = m - 1;
+        }
+    }
+    None
 }
 
 #[cfg(test)]
