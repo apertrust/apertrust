@@ -470,7 +470,7 @@ An installed app's updates can never change their key: Android refuses an APK si
 | --- | --- | --- |
 | Gradle | 9.9.3 | The build, from `tools/package.sh` |
 | Android Gradle Plugin | 9.5.3 | `build.gradle.kts` |
-| `androidx.games:games-activity` | 4.4.2 | GameActivity's Java side, of the 4.4 line whose C glue android-activity 0.6.1, pinned, compiles into the library (decision 5's exception for GameActivity); android-activity's README names 4.4.0, and 4.4.2 runs on the reference tablet |
+| `androidx.games:games-activity` | 4.4.2 | GameActivity's Java side, of the 4.4 line whose C glue android-activity 0.6.2, pinned, compiles into the library (decision 5's exception for GameActivity); android-activity's README names 4.4.0, and 4.4.2 runs on the reference tablet |
 | `androidx.appcompat:appcompat` | 1.8.0 | `AppCompatActivity`, which GameActivity extends, to compile `ApertrustActivity` |
 | SDK levels | compile 37, target 36, minimum 30 | Android 11 is the least (decision 122) |
 

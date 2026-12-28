@@ -81,8 +81,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - alloc-no-stdlib 2.0.4: BSD-3-Clause
 - alloc-stdlib 0.2.4: BSD-3-Clause
 - allocator-api2 0.2.21: MIT OR Apache-2.0
-- android-activity 0.6.1: MIT OR Apache-2.0
-- android-properties 0.2.2: MIT
+- android-activity 0.6.2: MIT OR Apache-2.0
 - android_system_properties 0.1.6: MIT OR Apache-2.0
 - anstream 1.0.0: MIT OR Apache-2.0
 - anstyle 1.0.14: MIT OR Apache-2.0
@@ -98,7 +97,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - async-broadcast 0.7.2: MIT OR Apache-2.0
 - async-channel 2.5.0: Apache-2.0 OR MIT
 - async-executor 1.14.1: Apache-2.0 OR MIT
-- async-io 2.6.0: Apache-2.0 OR MIT
+- async-io 2.7.0: Apache-2.0 OR MIT
 - async-lock 3.4.2: Apache-2.0 OR MIT
 - async-process 2.5.0: Apache-2.0 OR MIT
 - async-recursion 1.2.0: MIT OR Apache-2.0
@@ -308,7 +307,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - khronos-egl 6.0.0: MIT/Apache-2.0
 - kurbo 0.13.1: Apache-2.0 OR MIT
 - lazy_static 1.5.1: MIT OR Apache-2.0
-- libc 0.2.191: MIT OR Apache-2.0
+- libc 0.2.192: MIT OR Apache-2.0
 - libflate 2.3.2: MIT
 - libflate_lz77 2.3.0: MIT
 - libloading 0.8.9: ISC
@@ -333,7 +332,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - mio 1.2.6: MIT
 - moxcms 0.8.2: BSD-3-Clause OR Apache-2.0
 - moxcms 0.9.3: BSD-3-Clause OR Apache-2.0
-- muda 0.22.2: Apache-2.0 OR MIT
+- muda 0.22.3: Apache-2.0 OR MIT
 - multiversion 0.8.1: MIT OR Apache-2.0
 - multiversion-macros 0.8.1: MIT OR Apache-2.0
 - naga 30.0.2: MIT OR Apache-2.0
@@ -436,13 +435,13 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - rgb 0.8.53: MIT
 - ring 0.17.14: Apache-2.0 AND ISC
 - rle-decode-fast 1.0.3: MIT OR Apache-2.0
-- rmcp 3.16.0: Apache-2.0
+- rmcp 3.17.1: Apache-2.0
 - roxmltree 0.21.2: MIT OR Apache-2.0
 - rustc-demangle 0.1.28: MIT/Apache-2.0
 - rustc-hash 1.1.0: Apache-2.0/MIT
 - rustc-hash 2.1.3: Apache-2.0 OR MIT
 - rustix 0.38.44: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-- rustix 1.1.6: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+- rustix 1.1.7: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - rustls 0.23.49: Apache-2.0 OR ISC OR MIT
 - rustls-pki-types 1.16.0: MIT OR Apache-2.0
 - rustls-webpki 0.103.17: ISC
@@ -493,9 +492,9 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - target-features 0.1.6: MIT OR Apache-2.0
 - tempfile 3.27.0: MIT OR Apache-2.0
 - thiserror 1.0.69: MIT OR Apache-2.0
-- thiserror 2.0.21: MIT OR Apache-2.0
+- thiserror 2.0.27: MIT OR Apache-2.0
 - thiserror-impl 1.0.69: MIT OR Apache-2.0
-- thiserror-impl 2.0.21: MIT OR Apache-2.0
+- thiserror-impl 2.0.27: MIT OR Apache-2.0
 - thread_local 1.1.10: MIT OR Apache-2.0
 - tiff 0.11.3: MIT
 - tiny-skia 0.11.4: BSD-3-Clause
@@ -504,7 +503,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - tiny-skia-path 0.12.0: BSD-3-Clause
 - tinystr 0.8.5: Unicode-3.0
 - tinyvec 1.13.3: Zlib OR Apache-2.0 OR MIT
-- tokio 1.54.2: MIT
+- tokio 1.55.1: MIT
 - tokio-macros 2.7.2: MIT
 - tokio-util 0.7.20: MIT
 - toml 0.8.23: MIT OR Apache-2.0
@@ -512,7 +511,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - toml_datetime 0.6.11: MIT OR Apache-2.0
 - toml_datetime 1.1.3+spec-1.1.0: MIT OR Apache-2.0
 - toml_edit 0.22.27: MIT OR Apache-2.0
-- toml_edit 0.25.21+spec-1.1.0: MIT OR Apache-2.0
+- toml_edit 0.25.22+spec-1.1.0: MIT OR Apache-2.0
 - toml_parser 1.1.7+spec-1.1.0: MIT OR Apache-2.0
 - toml_write 0.1.2: MIT OR Apache-2.0
 - toml_writer 1.2.0+spec-1.1.0: MIT OR Apache-2.0
@@ -640,7 +639,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - zerotrie 0.2.5: Unicode-3.0
 - zerovec 0.11.9: Unicode-3.0
 - zerovec-derive 0.11.7: Unicode-3.0
-- zip 9.9.0: MIT
+- zip 9.10.1: MIT
 - zmij 1.0.23: MIT
 - zune-core 0.5.3: MIT OR Apache-2.0 OR Zlib
 - zune-jpeg 0.5.15: MIT OR Apache-2.0 OR Zlib
