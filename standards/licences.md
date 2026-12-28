@@ -52,6 +52,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ```
 
 - **A file that ports darktable code** keeps darktable's copyright as a third line, with the years from the darktable source file it ports, e.g. `Copyright (C) 2009-2026  darktable developers (ported from src/iop/exposure.c)`.
+- **`crates/lensfun`** (planned, decision 165), the port of lensfun's library, carries the GNU Lesser General Public License, version 3 only, as lensfun does: each file starts with LGPL's header, lensfun's copyright lines and the port's own line. It is the one exception to the GPLv3 header, and the header check accepts LGPL's there alone.
 - **Generated WGSL** gets its Slang source's header from `tools/build-kernels.sh`.
 - **pre-commit's `license-headers` hook** (`tools/check-license-headers.sh`) checks every source file, in CI too.
 - **Markdown documents** have no header.

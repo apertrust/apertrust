@@ -55,4 +55,4 @@ darktable reads these in its own ways and matches its data files by its own spel
 ## Consequences
 
 - The three DNGs that failed the raw-stage checks match darktable.
-- The lens's identity, focal length, aperture and distance join with Lensfun's method as `Camera::exif_lens`, named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-built-in-and-the-lens-from-rawlers-exif.md)).
+- The lens's identity, focal length, aperture and distance join with Lensfun's method as `Camera::exif_lens`, named from rawler's EXIF ([0165](0165-the-lensfun-method-its-database-beside-the-program-and-the-lens-from-rawlers-exif.md)).

@@ -73,5 +73,5 @@ The crates and their roles are listed in [docs/crates.md](../docs/crates.md), wi
 Data files live in the top-level `data/`, as darktable's (decision 45): darktable's verbatim under their names, those several crates or readers outside Rust read, the settings schema first, and the built-in themes.
 
 - Each is added with its first consumer, its provenance in `data/README.md`.
-- It is embedded at build time by the one crate that parses it, never read from an installed folder.
+- It is embedded at build time by the one crate that parses it, never read from an installed folder. The one exception is Lensfun's database, shipped as files beside the program for its licence and checked against hashes the binary holds (decision 165).
 - Icons, fonts and locales stay in `apertrust-ui`, kernels in their operation crates.
