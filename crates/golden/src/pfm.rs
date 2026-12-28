@@ -88,16 +88,19 @@ impl Image {
         std::fs::write(path, self.encode()).with_context(|| format!("writing {}", path.display()))
     }
 
+    /// The width and height a PFM file's header gives, its samples left unread.
+    pub fn size(path: &Path) -> Result<[usize; 2]> {
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|file| file.take(64).read_to_end(&mut bytes))
+            .with_context(|| format!("reading {}", path.display()))?;
+        let (size, _) = header(&bytes).with_context(|| format!("decoding {}", path.display()))?;
+        Ok(size)
+    }
+
     pub fn decode(bytes: &[u8]) -> Result<Self> {
-        let mut header = Header { bytes, pos: 0 };
-        match header.token()? {
-            "PF" => {}
-            "Pf" => bail!("greyscale PFM is not supported"),
-            other => bail!("not a PFM file (magic {other:?})"),
-        }
-        let width: usize = header.token()?.parse().context("width")?;
-        let height: usize = header.token()?.parse().context("height")?;
-        ensure!(width > 0 && height > 0, "PFM dimensions must be positive");
+        let ([width, height], mut header) = header(bytes)?;
         let scale: f32 = header.token()?.parse().context("scale")?;
         // Exactly one whitespace byte separates the header from the samples.
         let data = &bytes[header.pos + 1..];
@@ -142,6 +145,20 @@ impl Image {
         }
         out
     }
+}
+
+/// A colour PFM header's magic, width and height, and the header left on its scale.
+fn header(bytes: &[u8]) -> Result<([usize; 2], Header<'_>)> {
+    let mut header = Header { bytes, pos: 0 };
+    match header.token()? {
+        "PF" => {}
+        "Pf" => bail!("greyscale PFM is not supported"),
+        other => bail!("not a PFM file (magic {other:?})"),
+    }
+    let width: usize = header.token()?.parse().context("width")?;
+    let height: usize = header.token()?.parse().context("height")?;
+    ensure!(width > 0 && height > 0, "PFM dimensions must be positive");
+    Ok(([width, height], header))
 }
 
 struct Header<'a> {

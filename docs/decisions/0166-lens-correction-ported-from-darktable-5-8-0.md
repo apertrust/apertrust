@@ -17,7 +17,7 @@ The questions are: how the harness renders lens cases, how the port's provenance
 
 ## Decision
 
-**The golden harness renders lens cases with 5.8.0's darktable-cli** (planned, `crates/golden/src/darktable.rs`):
+**The golden harness renders lens cases with 5.8.0's darktable-cli** (`crates/golden/src/darktable.rs`):
 
 - `NEXT_VERSION = "5.8.0"` beside `REFERENCE_VERSION`, and a third `Reference` variant, `Next`, beside `Release` and `Master`;
 - its darktable-cli is darktable's official 5.8.0 package ([0103](0103-golden-references-from-darktables-official-build.md)), named by `DARKTABLE_NEXT_CLI` alone, as `DARKTABLE_MASTER_CLI` names the nightly. A fresh render checks its version against `NEXT_VERSION`, and `NEXT_VERSION` is hashed into each case's cache key, so a cached render is reused without the check;

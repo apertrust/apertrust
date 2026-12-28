@@ -445,7 +445,7 @@ On the Apple M4, against darktable-cli 5.6.2 from the official macOS arm64 build
 | `ashift-bilinear` | 4085×2752 | 0.0000 | 0.0000 | 0.0001 | 0 | PASS |
 | `ashift-lanczos2` | 4085×2752 | 0.0000 | 0.0000 | 0.0002 | 0 | PASS |
 | `ashift-lanczos3` | 4085×2752 | 0.0000 | 0.0000 | 0.0002 | 0 | PASS |
-| `ashift-crop` | 3595×2559 | 0.0000 | 0.0000 | 2.03 | 0 | PASS |
+| `ashift-crop` | 3595×2559 | 0.0000 | 0.0001 | 0.0055 | 0 | PASS |
 | `ashift-specific` | 4523×2444 | 0.0000 | 0.0000 | 0.0002 | 0 | PASS |
 | `ashift-rotate` | 4685×4207 | 0.0000 | 0.0000 | 0.0002 | 0 | PASS |
 | `ashift-xtrans` | 6630×4406 | 0.0000 | 0.0000 | 0.0002 | 0 | PASS |
@@ -467,7 +467,7 @@ Each pixel over is a position on the photo's edge a whole pixel apart. There the
 
 On the RTX 5060 (Vulkan), against the same AppImage, other pixels go over than on the 780M: `ashift`'s at (404, 2465) where the 780M's is at (4060, 829), `ashift-rotate`'s at other positions, and `ashift-xtrans` has three, every case within the allowance. No one order matches every build on every GPU, so the tolerance allows three such pixels a case (decision 127).
 
-**`ashift-crop`'s max,** 2.03, does not turn on the order: row 0 from x 3418 to the last column, whose bicubic taps read the input's rows 67 to 72, a few rows below the top of darktable's input region (y 66). The difference fades row by row, up to 9.9e-3 in a channel in row 0, 9.5e-4 in row 1, 8.2e-5 in row 2 and under 1e-6 from row 3. No position's last bit would do that. darktable's input to the warp near its region's edge would. Not traced further.
+**`ashift-crop`'s input** is darktable's input to the module (decision 168): it reads 3877 × 2536 at (0, 66) of the 3908 × 2602 image, and darktable's demosaic renders that region's edge otherwise than the whole image's. On the whole off render its max was 2.03 in row 0, from x 3418 to the last column, whose bicubic taps read the input's rows 67 to 72, a few rows below the region's top. The difference faded row by row, from 9.9e-3 in a channel in row 0 to under 1e-6 from row 3. On the region's render the max is 0.0055 on the M4. The 780M's row above was measured on the whole off render, so its 2.03 is the region's edge too; it is to be measured again.
 
 **Timing** (`apertrust-golden run`, GPU timestamps, median per render at 10 MP, a pass of `main` plus the region copy where the crop needs one): bilinear 4.0, bicubic 4.5, lanczos2 5.1, lanczos3 10.1 ms. At 61 MP, `apertrust-golden -d perf -d verbose export` of the Sony ILCE-7RM5's (the α7R V's) `7RM5-LosslessCompressedLarge.ARW` with `--add ashift` (test 0018's correction, its parameters set on the instance) shows the following. The warp's passes take 24.8 ms of GPU time over its 6 tiles, 9936×6702 out, bicubic. The export takes 1.20 to 1.36 s and 374 to 404 ms of GPU time, against 0.97 to 1.04 s and 320 ms without the operation, its output 9504×6336. So most of the difference is the later operations' larger image.
 

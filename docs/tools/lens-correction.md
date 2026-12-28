@@ -85,7 +85,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 ### Checking a change
 
 - `cargo test -p apertrust-tools --test lens_correction` runs the rows (planned, with the tool).
-- `cargo run --release -p apertrust-golden -- run lens-fuji` checks the operation against darktable-cli (planned, with the golden cases, task 5); the port's other cases are in its [Test plan](../ports/lens.md#test-plan).
+- `cargo run --release -p apertrust-golden -- run lens-fuji` checks the operation against darktable-cli; the port's other cases are in its [Test plan](../ports/lens.md#test-plan).
 - The page's states are tested in the app through the benches (`App::with`), never by driving the real interface.
 
 ## Details

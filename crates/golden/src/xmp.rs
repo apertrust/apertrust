@@ -107,6 +107,13 @@ pub fn remove_operation(xmp: &str, operation: &str) -> Result<String> {
 /// history as its last entry, numbered after the others and within its history's end, so
 /// darktable renders the module as `from` sets it. `xmp` must hold no entry for it.
 pub fn append_entry(xmp: &str, from: &str, operation: &str) -> Result<String> {
+    append_entry_text(xmp, operation, active_entry(from, operation)?)
+}
+
+/// Appends `entry`, a history entry's `<rdf:li …/>` for `operation`, to `xmp`'s history as
+/// its last entry, numbered after the others and within its history's end, as
+/// [`append_entry`] does. `xmp` must hold no entry for `operation`.
+pub fn append_entry_text(xmp: &str, operation: &str, entry: &str) -> Result<String> {
     let end: u32 = attribute(xmp, "darktable:history_end")?.parse()?;
     let active = truncate_redo(xmp, end)?;
     let xmp = active.as_str();
@@ -114,7 +121,6 @@ pub fn append_entry(xmp: &str, from: &str, operation: &str) -> Result<String> {
         entries(xmp, operation).is_empty(),
         "the sidecar already has a history entry for {operation}"
     );
-    let entry = active_entry(from, operation)?;
     let num = attribute(entry, "darktable:num")?;
     let entry = entry.replacen(
         &format!("darktable:num=\"{num}\""),

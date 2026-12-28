@@ -49,7 +49,7 @@ It runs locally only; CI cannot run darktable-cli, so a pull request that change
 
   A switch of build deletes `target/golden` first.
 - **For operations ported from darktable's master** (decision 27), darktable's official nightly build of that commit, installed apart and named by `DARKTABLE_MASTER_CLI`.
-- **For Lens correction,** ported from darktable 5.8.0 ahead of the reference release (decision 166), darktable's official 5.8.0 package, installed apart and named by `DARKTABLE_NEXT_CLI` (planned).
+- **For Lens correction,** ported from darktable 5.8.0 ahead of the reference release (decision 166), darktable's official 5.8.0 package, installed apart and named by `DARKTABLE_NEXT_CLI`. Where it holds the package's default location, as `/Applications/darktable.app` on macOS, `DARKTABLE_CLI` names the reference release's.
 - **darktable's integration-test images**, named by `APERTRUST_TEST_IMAGES`; `pipeline` also needs the raw.pixls.us corpus (`test-images/raw.pixls.us` or `APERTRUST_RAW_CORPUS`, names `<Make>/<Model>/<file>`).
 
 **What passes:** a port passes when its kernel's output is within the case's ΔE2000 tolerance of darktable's; `gradient` checks the Slang derivatives against finite differences and forward against reverse mode.
