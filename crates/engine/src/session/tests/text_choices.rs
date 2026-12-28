@@ -21,6 +21,7 @@
 
 use apertrust_operations::lens::{self, Lens};
 use apertrust_plugin::TextChoices;
+use apertrust_tools::processing::lens_correction::Ungated;
 use apertrust_tools::testing::LensNames;
 
 use super::*;
@@ -234,6 +235,46 @@ fn a_name_chosen_writes_its_follow_writes_in_the_same_step() {
     assert_eq!(number(&events, "crop"), 0.0);
     let camera = control(values(&events), "lens_names", "camera");
     assert_eq!(camera.value, ControlValue::Text(String::new()));
+    driven.writes();
+    remove(&path);
+}
+
+/// Lens correction's own Camera model and Lens model, the controls its lens list rows
+/// write, give the same follow writes as [`LensNames`]' in the same step: the camera's
+/// crop factor, then a prime's focal length and the automatic scale.
+#[test]
+fn lens_correction_s_camera_and_lens_rows_write_their_follow_writes() {
+    let path = scratch("text-chosen-lens-correction");
+    let mut driven = Driven::new(&[&Ungated]);
+    driven.open(&path);
+    let set = |control: &str, value: ControlValue| Command::SetControl {
+        tool: "lens_correction".to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let number = |events: &[Event], id: &str| match control(values(events), "lens_correction", id) {
+        ControlState {
+            value: ControlValue::Number(value),
+            ..
+        } => *value,
+        state => panic!("{state:?}"),
+    };
+    // The photo's own method is Lensfun database, as a raw with no corrections' is.
+    let events = driven.run([set("camera_model", ControlValue::Text("X-T5".to_owned()))]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(number(&events, "crop_factor"), 1.534);
+    let events = driven.run([set(
+        "lens_model",
+        ControlValue::Text("XF18mmF2 R".to_owned()),
+    )]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(number(&events, "focal_length"), 18.0);
+    assert_ne!(number(&events, "scale"), 0.0);
+    // The lens takes its writes back with it, the camera's crop factor standing.
+    let events = driven.run([Command::Undo]);
+    assert_eq!(number(&events, "focal_length"), 0.0);
+    assert_eq!(number(&events, "crop_factor"), 1.534);
     driven.writes();
     remove(&path);
 }

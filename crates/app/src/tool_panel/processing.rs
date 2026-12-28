@@ -51,6 +51,7 @@ use super::curves::{
     zones_strip_row,
 };
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
+use super::lens_list_row::lens_list_row;
 use super::levels;
 use super::line_rows::{
     EndWords, action_row, buttons_row, end_items, line_row, once_row, runs_with_icon,
@@ -680,6 +681,20 @@ impl Rows for Page<'_> {
             Row::Choice { control, style, .. } => {
                 choice_row(ui, words, definition, control, *style, state, changes);
             }
+            Row::LensList {
+                control,
+                not_found,
+                not_detected,
+            } => lens_list_row(
+                ui,
+                words,
+                definition,
+                control,
+                [not_found, not_detected],
+                state,
+                self.panels,
+                changes,
+            ),
             Row::Toggle { control, end } => toggle_row(ui, self, control, end, false, changes),
             Row::InvertedToggle { control, end } => {
                 toggle_row(ui, self, control, end, true, changes)

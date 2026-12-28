@@ -20,12 +20,13 @@
 //! darktable's `gui_init` order, their mapping to `lens`, the photo's own defaults for them
 //! and the automatic scale's write.
 //!
-//! The camera's and the lens's names, the focal length, the aperture and the distance, and
-//! the camera's crop factor have no row yet: the lens list row and the line of three fields
-//! come with the app that draws them, so the tool keeps them with no row
-//! ([`kept`](crate::ProcessingDefinition::kept)) and they are set by a script, an edit or a choice's
-//! follow writes (decision 171), never from the page. The crop factor never has one: only a
-//! camera chosen writes it.
+//! The camera's and the lens's names are each a lens list row ([`Row::LensList`]), choosing
+//! one writing the follow writes the operation gives (decision 171). The focal length, the
+//! aperture and the distance have no row yet: the line of three fields comes with the app
+//! that draws it, so the tool keeps them with no row
+//! ([`kept`](crate::ProcessingDefinition::kept)), as it does the camera's crop factor, which
+//! never has one: only a camera chosen writes it. They are set by a script, an edit or a
+//! choice's follow writes, never from the page.
 //!
 //! The tool's defaults for a photo are the EXIF's, as `reload_defaults` reads them
 //! (`lens.cc:3816-3934`), and where lensfun's database finds the photo's camera and lens, the
@@ -66,6 +67,13 @@ pub const AUTOMATIC_SCALE: &str = "automatic_scale";
 /// and the lens the parameters name.
 const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
 
+/// The operation's notes that say the camera, or the lens, is not in the database or that
+/// the photo names none (`apertrust-op-lens`), which the two lens list rows read.
+const CAMERA_NOT_FOUND: &str = "camera_not_found";
+const CAMERA_NOT_DETECTED: &str = "camera_not_detected";
+const LENS_NOT_FOUND: &str = "lens_not_found";
+const LENS_NOT_DETECTED: &str = "lens_not_detected";
+
 /// The most bytes of a camera's or a lens's name, darktable's `char[128]` with its
 /// terminator.
 pub const NAME_BYTES: usize = 127;
@@ -73,16 +81,9 @@ pub const NAME_BYTES: usize = 127;
 /// The most a distance, in metres, takes: darktable's default for a photo that records none.
 pub const DISTANCE_MAX: f32 = 1000.0;
 
-/// The controls with no row yet (`ProcessingDefinition::kept`): the camera's and the lens's
-/// names, the three fields' values and the camera's crop factor.
-pub static KEPT: [&str; 6] = [
-    "camera_model",
-    "lens_model",
-    "crop_factor",
-    "focal_length",
-    "aperture",
-    "distance",
-];
+/// The controls with no row yet (`ProcessingDefinition::kept`): the three fields' values and
+/// the camera's crop factor.
+pub static KEPT: [&str; 4] = ["crop_factor", "focal_length", "aperture", "distance"];
 
 /// Every control that acts only while the method is Lensfun database.
 pub static LENSFUN_ONLY: [&str; 12] = [
@@ -149,10 +150,20 @@ const fn same(control: &'static str, param: &'static str) -> Mapping {
     }
 }
 
-/// The rows of Lensfun database, shown while it is the method, after the two rows that
-/// choose the camera and the lens and the line of the three fields, which are not built:
+/// The rows of Lensfun database, shown while it is the method: the rows that choose the
+/// camera and the lens, then, where the line of the three fields is not built, the rest, in
 /// darktable's order (`gui_init`, `lens.cc:4869-5110`).
-pub static ROWS: [Row; 5] = [
+pub static ROWS: [Row; 7] = [
+    Row::LensList {
+        control: "camera_model",
+        not_found: CAMERA_NOT_FOUND,
+        not_detected: CAMERA_NOT_DETECTED,
+    },
+    Row::LensList {
+        control: "lens_model",
+        not_found: LENS_NOT_FOUND,
+        not_detected: LENS_NOT_DETECTED,
+    },
     Row::Choice {
         control: "target_geometry",
         style: ChoiceStyle::List,

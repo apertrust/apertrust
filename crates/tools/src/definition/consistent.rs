@@ -529,6 +529,24 @@ impl ProcessingDefinition {
                 Row::Choice { control, end, .. } if !end.is_empty() => {
                     return Err(DefinitionError::EndNotDrawn(control));
                 }
+                // The names it lists are the operation's for the parameter the control
+                // binds as it is, and the notes it reads are ids of the operation's.
+                Row::LensList {
+                    control,
+                    not_found,
+                    not_detected,
+                } => {
+                    if let Some(id) = [not_found, not_detected].into_iter().find(|id| !is_id(id)) {
+                        return Err(DefinitionError::Id(id));
+                    }
+                    let bound = self
+                        .mapping
+                        .iter()
+                        .any(|row| row.control == *control && matches!(row.map, Map::Same));
+                    if !bound || not_found == not_detected {
+                        return Err(DefinitionError::Row(control));
+                    }
+                }
                 Row::Group(group) => {
                     if !is_id(group.id) {
                         return Err(DefinitionError::Id(group.id));
@@ -723,6 +741,7 @@ impl ProcessingDefinition {
                 let fits = match (row, control.kind) {
                     (Row::Slider(_), ControlKind::Number { .. })
                     | (Row::Toggle { .. } | Row::InvertedToggle { .. }, ControlKind::Bool { .. })
+                    | (Row::LensList { .. }, ControlKind::Text { .. })
                     | (
                         Row::Custom {
                             widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,

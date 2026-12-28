@@ -88,6 +88,7 @@ use crate::actions::ActionId;
 mod colour_wheels;
 mod curves;
 pub mod header;
+mod lens_list_row;
 mod levels;
 pub mod line_rows;
 pub mod page;
@@ -133,6 +134,13 @@ pub enum Change {
         tool: &'static str,
         control: &'static str,
         kept: bool,
+    },
+    /// A lens list row's list opened ([`apertrust_tools::Row::LensList`]): the app asks the
+    /// session for the control's names, `Command::TextChoices`, and keeps the answer for the
+    /// row ([`lens_list_row::Names`]). It changes nothing.
+    AskNames {
+        tool: &'static str,
+        control: &'static str,
     },
     /// The header's reset: `ResetTool`.
     ResetTool { tool: &'static str },
@@ -284,6 +292,8 @@ pub struct Panels {
     /// The open whose photo's warning lines were said as its values arrived (decision 27),
     /// so each photo's are said once.
     warned: Option<u64>,
+    /// The names the lens list row opened last asked for, and its answer.
+    pub names: lens_list_row::Names,
 }
 
 /// Where a tool refused what was typed ([`Panels`]).

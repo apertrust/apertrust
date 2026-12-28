@@ -291,6 +291,7 @@ impl<'d> Lists<'d> {
         match row {
             Row::Slider(_)
             | Row::Choice { .. }
+            | Row::LensList { .. }
             | Row::Toggle { .. }
             | Row::InvertedToggle { .. }
             | Row::Line {

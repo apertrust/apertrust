@@ -613,14 +613,7 @@ fn n16_the_tool_off_binds_no_lensfun_control() {
 #[test]
 fn n16_the_controls_without_a_row_are_kept_and_still_bind() {
     let definition = UNGATED.definition();
-    for control in [
-        "camera_model",
-        "lens_model",
-        "crop_factor",
-        "focal_length",
-        "aperture",
-        "distance",
-    ] {
+    for control in ["crop_factor", "focal_length", "aperture", "distance"] {
         assert!(definition.kept.contains(&control), "{control}");
         assert!(
             definition
@@ -628,6 +621,41 @@ fn n16_the_controls_without_a_row_are_kept_and_still_bind() {
                 .all(|row| !row.controls().contains(&control)),
             "{control} has a row"
         );
+    }
+}
+
+/// The camera and the lens are each shown by a lens list row, in darktable's order before
+/// Target geometry, and so are not kept: a control is kept or has a row, never both.
+#[test]
+fn n16_the_camera_and_the_lens_each_have_a_lens_list_row() {
+    let definition = UNGATED.definition();
+    let rows: Vec<_> = definition
+        .rows()
+        .filter_map(|row| match row {
+            Row::LensList {
+                control,
+                not_found,
+                not_detected,
+            } => Some((*control, *not_found, *not_detected)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("camera_model", "camera_not_found", "camera_not_detected"),
+            ("lens_model", "lens_not_found", "lens_not_detected"),
+        ]
+    );
+    let shown: Vec<_> = definition
+        .rows()
+        .flat_map(|row| row.controls().iter().copied())
+        .collect();
+    let at = |id: &str| shown.iter().position(|shown| *shown == id).unwrap();
+    assert!(at("camera_model") < at("lens_model") && at("lens_model") < at("target_geometry"));
+    for (control, ..) in rows {
+        assert!(!definition.kept.contains(&control), "{control}");
+        assert!(definition.mapping.iter().any(|row| row.control == control));
     }
 }
 
