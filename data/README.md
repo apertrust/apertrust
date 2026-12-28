@@ -6,7 +6,7 @@ The data files Apertrust is built with (architecture decision 45), kept as darkt
 - files that several crates, or readers outside Rust, read;
 - the built-in themes, `themes/`, Apertrust's own design data (decision 36).
 
-Each file arrives with its first consumer, never before. It is embedded at build time, with `include_str!` or by a build script, by the one crate that parses it; other crates reach what it parsed through that crate. Nothing is read from an installed folder at run time. Icons, fonts and locales stay in `apertrust-ui` (decision 36).
+Each file arrives with its first consumer, never before. It is embedded at build time, with `include_str!` or by a build script, by the one crate that parses it; other crates reach what it parsed through that crate. Nothing is read from an installed folder at run time, but lensfun's database, `lensfun/` (below). Icons, fonts and locales stay in `apertrust-ui` (decision 36).
 
 | File | Provenance | Licence | Read by |
 | --- | --- | --- | --- |
@@ -77,6 +77,71 @@ Each file arrives with its first consumer, never before. It is embedded at build
 | `styles/punchy.apstyle` | The same, from AgX's blender-like › punchy (`src/iop/agx.c`): Punchy | GPL-3.0-or-later | `apertrust-library`'s `presets`, embedded with `include_str!` |
 | `styles/open-shadows-highlights.apstyle` | The same, from Tone equalizer's compress shadows/highlights › EIGF › medium (`src/iop/toneequal.c`): Open shadows and highlights | GPL-3.0-or-later | `apertrust-library`'s `presets`, embedded with `include_str!` |
 | `styles/lomo.apstyle` | The same, from Vignetting's lomo (`src/iop/vignette.c`): Lomo | GPL-3.0-or-later | `apertrust-library`'s `presets`, embedded with `include_str!` |
+| `lensfun/` | lensfun's database, the version 1 snapshot darktable 5.8.0's macOS arm64 package ships in `Contents/Resources/share/lensfun/version_1`, its 56 XML files and `timestamp.txt` (1796670971) unchanged (below); `COPYING`, the CC BY-SA 3.0 legal code, from creativecommons.org's `legalcode.txt` | CC BY-SA 3.0 (decision 165) | `apertrust-lensfun`'s tests, which read every file; the Lensfun method's read at run time, from the package's resources, is planned ([lens-lensfun.md](../docs/ports/lens-lensfun.md#the-database)) |
 | `wb_presets.json` | darktable's `data/wb_presets.json` at master's 19b8bd7bcd, the commit White balance's processing follows (decision 27), which adds the OM System PEN to the reference release's file (blob e62d04040c, 4,582,230 bytes, SHA-256 e869cc4369bb7f6d16f9bb7a66f91085395e57272dcb35aa6190e59df7cf9681): the cameras' white balance presets, which began as UFRaw's table by Udi Fuchs and moved to JSON in darktable in 2022 | GPL-3.0-or-later, as darktable carries it (UFRaw's table GPL-2.0-or-later) | `apertrust-raw`'s `white_balance_presets.rs`, with `include_str!`, into the image context (decisions 24 and 27) |
 
 A darktable file's row gives the darktable tag it was copied from, its git blob, its size in bytes and its SHA-256, which a test in the crate that embeds it holds, so a later release's file is a deliberate change.
+
+## lensfun's database
+
+The one exception to embedding: lensfun's database is under CC BY-SA 3.0, which GPLv3 does not take in, so it is shipped as files apart from the program, unmodified, and read at run time (decision 165; [lens-lensfun.md](../docs/ports/lens-lensfun.md#the-database)). Its files, as the package has them; the XML files together are 5,223,964 bytes, and their SHA-256 taken over them concatenated in name order is bb512dd94fbb294cdbda6da40b0be6f68c3cadb9a6ca36ded74977d0b4c2e19d. `COPYING`, the legal code, is 22,240 bytes, SHA-256 3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `6x6.xml` | 29284 | 362f65c154569c2ade3b4a26caf0f9abff9b95c42b268465c2c3f1981028ef67 |
+| `actioncams.xml` | 17133 | 3ae126dddd6c088900f90819c93dbb3e6d0c88ac61f4db93c84b21df452b8c00 |
+| `compact-canon.xml` | 246775 | 439dd0461a2cafe7d8e9812ac7a440efa72bf79ec8dd10adda99946c69e9a534 |
+| `compact-casio.xml` | 6816 | d72a081e17cf298686d9c6e1e9db0cd2e4db811ef4b151c51ae153f15c43a9cd |
+| `compact-fujifilm.xml` | 67833 | 6cf114f9e8ce33e292701d8057404f454e07aa79a07d1fee5e8a96bc2e3a8540 |
+| `compact-kodak.xml` | 2031 | c051290a596d5b1db04b33ff822e33b29476476367c21fbf983a760ab46b6425 |
+| `compact-konica-minolta.xml` | 13265 | ea0494fc573118dec5cdd3f450d12b07b8a5c53c2e5f6df9926ea331f6cf666f |
+| `compact-leica.xml` | 9294 | d6301d904bb6eb78c337483581a0152962cc2c898eb58aead5d5cdc0f1a6f16c |
+| `compact-nikon.xml` | 39891 | 61fa0310baa6cb854be4acfcb4f42c52f4a088bfd5d2d0aacd667df4d40015fb |
+| `compact-olympus.xml` | 34349 | edd7690f8e23ca408598940adccf77ffc909eae790f2e343ae2a7cafcd86fd58 |
+| `compact-panasonic.xml` | 70727 | 2881fb293b66a824d8d9776d607def51fb33b0f5e056b7a717c77ba3acec6070 |
+| `compact-pentax.xml` | 6620 | 0d200c0fb347176c2176a6c45a562cda8c01d5753f610d237050c2e196546488 |
+| `compact-ricoh.xml` | 18301 | ba43001079bf9507ba491dddbd7d36c7290624d118477f9bff27b5388eb1d7d3 |
+| `compact-samsung.xml` | 13806 | 7fabafe3e25a418ff531ffffaa7c11863ab8a463720e24d4e9d353422e7fb21c |
+| `compact-sigma.xml` | 2330 | 08120df55607c0953bd0daf1a689de37ff0c9627c79060b5697b5ee548283948 |
+| `compact-sony.xml` | 126018 | 01cf8026666f10635796ecf88b557ff5e27c30e4b35a288a4edb87c5570244f1 |
+| `contax.xml` | 1635 | 2148fe843a2ec89a28a01362dddae30ba754b376936b5008cd609331616e2f93 |
+| `generic.xml` | 5123 | 4a295326dbdd899420e3feaee5dbcd800ccdde9017b93b8d6bd0fb858ded1e17 |
+| `mil-canon.xml` | 247403 | 15bd6c37d86f7883533bb9e402b1a18563cb152103429e183e52637143c90062 |
+| `mil-fujifilm.xml` | 213506 | 160e3f3fd4cce8a47f715b0bde701d3b14b7fb6996628b7771b55e41d89d8636 |
+| `mil-hasselblad.xml` | 987 | 2cb710b716201d3d1cc54ee51138303c43ac92d08a3ac2bbffbe69c22484d3d3 |
+| `mil-leica.xml` | 11560 | 051c31ac05d5cba5000305d9cb6b73f809e87f7105c0b8a7ea70b1efd139d01f |
+| `mil-nikon.xml` | 187943 | 49ba6572e414bd3e9353ad14b8896974fee564bb37f50c3f4389d8de5fec3fe9 |
+| `mil-olympus.xml` | 146952 | 120e558f514806f7be48f05d37b820a4b9b8db18c509e07cdca06b1e6ce23218 |
+| `mil-panasonic.xml` | 298759 | 8cbb1cd7ecdf65d53618d0c93a9faf427af32eeeb8b8f173d7547efe61925968 |
+| `mil-pentax.xml` | 1320 | 1f740150143b777057b3954daaa3171036c88e1abdfa12d3f5a6c4963f4c89be |
+| `mil-samsung.xml` | 12925 | 9149bbe2592cba6fb2bd7a21c3b57f3b11275b601a54a2cedbf278bf8e6d2666 |
+| `mil-samyang.xml` | 25927 | fad76dc65088e0539ea510fcedcf57793ce479f12e7eb507c15166e97019dba5 |
+| `mil-sigma.xml` | 128758 | f1733cf0d5f85df1fc89f2a229148d6edc7b046ecb4c7964d50ed406e600e235 |
+| `mil-sony.xml` | 274236 | a63578e81a09ec8d2708df6de3aaaa6b5b04aba832d37bdc7910dc885ace5553 |
+| `mil-tamron.xml` | 107922 | 6bd35c35312a5fcbc8e820616d9148223923f14192cafaca6ec4141b12d8c39a |
+| `mil-tokina.xml` | 957 | ba2bc58e87a4af2ead9aa0111a08f5daa4caacf615eb19a6a4e3516d69bd91c8 |
+| `mil-zeiss.xml` | 19131 | a067f81c783e994a793a5c5ac1db3dff80d66282b2918e49af83735b849b6d23 |
+| `misc.xml` | 177999 | bfb00b6f434ae6ba84ba11694bd39fd703f11ec4a50db1daf3f95145ecd9ec43 |
+| `om-system.xml` | 45129 | fbe633c7318e0cfc4a10ec3bfc2a229f1335a38632da6ba688cb514bfe459481 |
+| `rf-leica.xml` | 6636 | d1be897beca1a12270503c98aeac346d47671de640edb1b71e645dd4d70db7d3 |
+| `slr-canon.xml` | 789267 | 72296fe96420b140a6f7e16b3cee59941423e9bedeff19412086cfbc4e56069f |
+| `slr-hasselblad.xml` | 583 | c66fefb90c1e4c09e3f4e8ab56ee8328558f7a820552534adf65e9faedfde7e2 |
+| `slr-konica-minolta.xml` | 47126 | 7e2700556a611c670e86cb71f0f8470457c17d17d8c8b1f784cc0feef300ef30 |
+| `slr-leica.xml` | 375 | 5193b7be8e016db99eef2efc789546b5f3d4a052393533c9cf84232712bf8c09 |
+| `slr-nikon.xml` | 550502 | 95e2581274aa0222aadf211c46f2cbfb01171038b6fc1f94dc581a3bfdee9e5f |
+| `slr-olympus.xml` | 116492 | 644943849b354388f0d9f9d7e6e989ad62787558bbe71189fd1fb97b10448598 |
+| `slr-panasonic.xml` | 362 | cb3a2f42759b08e10ce1c9b13b1ef84bac1ef1a4e915559221c938edf536cb40 |
+| `slr-pentax.xml` | 209998 | b3e448e994086c688b21ba7061b537b0e656e3092b45762b77fcacf8a522f67d |
+| `slr-ricoh.xml` | 2811 | c4baaae66dfbb95816ea1dd89fc19ea6a24b16c5a807056e629b3ff50b872a2b |
+| `slr-samsung.xml` | 1051 | 69de6f648e62b2f1fc7586c36e707f497432bf32137f1414db8a755ae107dce1 |
+| `slr-samyang.xml` | 16739 | 01c9a07c1a1f747b6798ad646b9fe77089abc0c67600c4d533409704880f14ba |
+| `slr-schneider.xml` | 5810 | 620f704c599e76c4bd93791d2ad4ba601d46c9596903e8de662245f5176d6a23 |
+| `slr-sigma.xml` | 444862 | 3827f1bb42ace1df7aa78a606dcec47570f9686ec389847ae8d32e3edbde09e6 |
+| `slr-soligor.xml` | 517 | d9387f7f4cd37f6d89f4bf9a904d2de30b7c555ae2a49cdd65c7acd3ba9777fe |
+| `slr-sony.xml` | 88755 | 640aec917d1392108fab308627e2cc74260fe8cb23227b544273993adab6f923 |
+| `slr-tamron.xml` | 201841 | 5e007f4fde172b3710623a90f45440d59cbd0befaec67e43f2d8f707fb7daa47 |
+| `slr-tokina.xml` | 91842 | 037390b1be08534d66ec6c106c837053b3f4e3998ddb3b7f982e7b56bbdb5c89 |
+| `slr-ussr.xml` | 18741 | df5124813bd6a03b75807c3cfb3637fc71da971e2d26ea7ccfcba4649de08b78 |
+| `slr-vivitar.xml` | 2100 | 853975ed7ac50c379b72483278f54ba7570f2b218f68e4c5be3b9671213e217e |
+| `slr-zeiss.xml` | 14909 | 9b6ecda670c43c224d0b3541bab59190b06e86bf2380348664ccd4cc2d9ca9b5 |
+| `timestamp.txt` | 10 | ba278bda078f34cc40b92786ead0e8d444fc8cc99f9ae5051db2125fdaa94a46 |

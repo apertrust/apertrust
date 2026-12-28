@@ -36,6 +36,7 @@ From the bottom up, a crate depends only on the layers below it. `apertrust-ui` 
 | Foundations | [`apertrust-base`](#apertrust-base) | Logging, version, folders, settings, the safe write, darktable's control jobs and variables, the disk cache, the downloader of pinned files, the check for updates with each channel's trusted keys |
 | Colour and operations | [`apertrust-color`](#apertrust-color) | Colour maths shared by operations, numerical helpers two ports share and geometry an operation and its tool share: Slang for kernels, Rust for setup |
 | | [`apertrust-plugin`](#apertrust-plugin) | The operation interface |
+| | [`apertrust-lensfun`](#apertrust-lensfun) | lensfun 0.3.4's library ported to Rust, on no Apertrust crate: its database reader so far |
 | | [`apertrust-op-<id>`](#operation-crates) | One operation each: Slang kernel, generated WGSL, CPU-side setup, manifest and schema |
 | | [`apertrust-operations`](#apertrust-operations) | The list of built-in operations, in darktable's order |
 | Input and output | [`apertrust-raw`](#apertrust-raw) | Raw decoding via rawler, metadata as darktable reads it |
@@ -61,7 +62,7 @@ Each crate's modules carry doc comments, which rustdoc builds into pages for eve
 
 All the crates in the table are built. The built `apertrust-cli` has `gpu`, `info`, `edit`, `history`, `export`, `preview`, `import`, `library scan`, `cache info` and `cache clear`; `batch` and `serve` come later. The built `apertrust-mcp` is headless, with a session of its own and six MCP tools. Joining the running app's session over a local channel is planned for Phase 6.
 
-Planned: the decoders of other images in `apertrust-raw`, JPEG first (decision 111). Planned crates are `apertrust-lensfun`, with the Lensfun method (decision 165), `apertrust-fs`, only if the library's bulk listing needs FFI that `rustix` and the `windows` crate do not cover, and `apertrust-protocol` and `apertrust-server`, in later phases ([Planned crates](#planned-crates)). Each crate's own `### Planned` section lists what is left in it.
+Planned: the decoders of other images in `apertrust-raw`, JPEG first (decision 111). Planned crates are `apertrust-fs`, only if the library's bulk listing needs FFI that `rustix` and the `windows` crate do not cover, and `apertrust-protocol` and `apertrust-server`, in later phases ([Planned crates](#planned-crates)). Each crate's own `### Planned` section lists what is left in it.
 
 ### How to check a change
 
@@ -91,6 +92,7 @@ A change to a crate's role, a dependency or its state updates this document in t
 | `apertrust-ui` | The design system (decision 36): tokens, themes, fonts, icons, translation, components; no engine or tool types; `apertrust-base` for `settings::Choice` and `settings::Platform` alone, and its tests' GPU lock |
 | `apertrust-display` | The window's platform code, FFI that may use `unsafe`: display colour, the screen's colour read on Wayland, X11 and Windows, the window frame and menu bar where winit and muda cannot (decision 39), native popups (decision 40), modal dialogs and alerts (decision 41), the files Finder opens with the app (decision 46), a touchpad's pinch on Wayland, which winit 0.30 does not read, on Android the intent, the system bars' insets, the memory, the no-backup folder, `ANDROID_ID`, All files access, the system's pickers, their result and a new intent, another app's open among them, through native methods registered at start, the storage volumes and the text sizes Font size gives through JNI (decision 122), Windows' named pipe and Linux's peer credentials for the single-instance hand-off (decision 89), the system pointer's size, colours and shadow and the Mac's sharp pointers (decision 130), the Windows app's terminal, attached to at its start (`docs/packaging.md`, Windows), and, planned, the assistants' channel beside the hand-off (decision 108) |
 | `apertrust-gpu-memory` | The GPU's memory as its driver reports it, FFI that may use `unsafe`: each Vulkan heap's size and this process's budget and usage, and on Metal the device's working set and allocations with the memory available, through wgpu's hal layer, from which the engine makes its memory budget (decision 117) |
+| `apertrust-lensfun` | lensfun 0.3.4's library ported to Rust, with no dependency on any Apertrust crate, under LGPL-3.0-only (decision 165): its database reader so far; planned, the lookup, the interpolation and the modifier |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang kernel, generated WGSL, CPU-side setup, manifest and schema (decision 20) |
 | `apertrust-operations` | The list of built-in operations, in darktable's order |
 | `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76), the downloader of pinned files (decision 129), the check for updates (decision 149) |
@@ -172,6 +174,7 @@ flowchart TD
     raw --> base
     plugin --> base
     ui --> base
+    lensfun[apertrust-lensfun]
 ```
 
 ### apertrust-engine
@@ -1945,6 +1948,15 @@ Colour maths shared by operations, the numerical helpers their ports share once 
 - Rotate and Perspective's crop area and straightening line on the photo (`perspective::crop_adjust`, `straightening`, `LEAST_LINE`; decision 125). It has darktable's `crop_adjust`, the largest rectangle of the input's aspect at the centre the crop area is dragged to in Original format, `None` under 1% of the input, as darktable refuses it. It also has `_calculate_straightening`, the rotation that levels a line drawn on the photo, or sets it upright where nearer vertical. It works from the line in the operation's output, where the session maps a photo mode's points (decision 124), so its direction alone counts. `LEAST_LINE` is darktable's 25 points on the screen under which a line changes nothing; it is a client's to apply, since only it measures points.
 - Crop's window (`crop`): darktable's `modify_roi_out` (`window`), an export's alignment to an exact aspect (`reduce_aligners`, `_reduce_aligners`) and `modify_roi_in`'s corner (`region_corner`), which its operation's geometry and its tool's Size use.
 
+### apertrust-lensfun
+
+lensfun 0.3.4's library ported to Rust (decision 165), for Lens correction's Lensfun method ([lens-lensfun.md](ports/lens-lensfun.md)). It depends on no Apertrust crate, quick-xml alone, so it can be published on its own later. Its layer rule allows no workspace crate, and the `apertrust-op-*` rule's allows it. Its licence is LGPL-3.0-only, lensfun's own, with LGPL's header in each file and lensfun's copyright lines before the port's (AGENTS.md rule 42's one exception).
+
+- **The database** (`database`): `Database::from_files` reads lensfun's XML files, each given as its name and bytes, into its mounts, cameras and lenses, in lensfun's order, ties included, restating `database.cpp`'s handlers over quick-xml (`markup`, GMarkup's events). A file of a version above 1 or below 0, or one lensfun refuses, is an `Error` naming the file, its line and column.
+- **Its entries:** `Mount`, `Camera`, `Lens` with its calibrations (`CalibDistortion`, `CalibTca`, `CalibVignetting`, `CalibCrop`, `CalibFov`, `CalibRealFocal`), and `MlStr`, lensfun's multi-language string.
+- **What the reader needs of lensfun's helpers:** C's `atof` and `atoi` in the C locale (`atof`), `_lf_strcmp` (`strings`), the sorted insert `_lf_ptr_array_insert_unique` (`sorted`), each entry's `Check` and comparator, and `GuessParameters` with its three name patterns (`name`).
+- **Planned:** the lookup, the calibrations' interpolation, the modifier and its maps on the CPU ([lens-lensfun.md](ports/lens-lensfun.md#slices), 12 and 14). Lens correction keeps its kernel, and reading the database from the package's resources, in `apertrust-op-lens`.
+
 ### apertrust-tools
 
 Tools (decision 28): what the user edits with, bound to operation parameters. No egui, wgpu, engine or operation crate. A processing tool is a module of `processing` (`src/processing/<file>.rs`, as `apertrust_tools::processing::exposure`), a utility one of `utility` (`src/utility/`), and the crate's root holds the code every tool shares (decision 119). [docs/tools/README.md](tools/README.md) holds the rules every tool follows; each tool's page holds its invariants.
@@ -2545,5 +2557,4 @@ The sample photos (decision 129; [library.md](library.md#the-sample-photos)), wh
   - later, `NSFileVersion`;
   - Windows' hidden attribute on a folder's `.apertrust/` (decision 101), `SetFileAttributesW`, which no safe call in the standard library or the `windows` crate gives. It is set only from here, never as the crate's reason to exist, so without it `.apertrust/` stays visible in Explorer, as `.git` does.
   - The safe write, with Windows' retries, is built in `apertrust-base`'s `fs`.
-- **`apertrust-lensfun`** (`crates/lensfun`, decision 165): lensfun 0.3.4's library ported to Rust, the database reader over quick-xml, the lookup, the calibrations' interpolation, the modifier and its maps on the CPU, with no dependency on any Apertrust crate, so it can be published on its own later. Lens correction's Lensfun method calls it and keeps its kernel, and the reading of the database from the package's resources folder, in `apertrust-op-lens`. Its layer rule allows no workspace crate; the `apertrust-op-*` rule gains it. Its licence is LGPL-3.0-only, lensfun's own, with LGPL's header in each file. It arrives with the Lensfun method's first build task (`docs/ports/lens-lensfun.md`, Slices, 11).
 - **`apertrust-protocol`, `apertrust-server`**: the session protocol and the server (the engine for the web client, and sync for the desktop app, later, if asked, decision 71), in later phases. The protocol is a module of the engine until a client must compile it without the engine (decision 59).
