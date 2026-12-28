@@ -181,7 +181,7 @@ The pipeline runs on wgpu with kernels written in Slang, compiled ahead of time 
 **Pipeline rules,** from RFC #22732's lesson that redundant copies cost more than the API:
 
 - **GPU-resident:** upload the raw once, keep every intermediate buffer on the GPU, no host round trip between operations. Every operation has a GPU path; a CPU version is only a test reference.
-- **Storage buffers by default;** textures only where hardware sampling helps (lens correction, rotation, resampling). Geometry interpolates in its kernel with darktable's interpolators, since hardware filtering's precision differs between GPUs (decision 16).
+- **Storage buffers throughout,** no textures. Geometry, lens correction and rotation among it, interpolates in its kernel with darktable's interpolators, and the resample in its own, since hardware filtering's precision differs between GPUs (decision 16).
 - **fp32 only.** Any fp64 in a darktable kernel is redesigned, not translated.
 - **No NaN checks.** WGSL may assume NaN and infinity never occur; inputs are sanitised at operation boundaries.
 - **No write at a run-time index** to a local vector component or array element (decision 10). FXC, the Direct3D 12 shader compiler the engine pins, fails on the vector component, as Windows CI showed; a local array's element, and a vector component in workgroup memory, are refused until tested on Windows. Private variables count as local; workgroup array elements and storage buffers are allowed. `add_at` and `set_at` (`crates/plugin/slang/components.slang`) write a component without indexing. The engine's naga test checks every kernel on every machine, and the engine will check third-party kernels at load.
@@ -425,7 +425,7 @@ flowchart LR
 | Display | local contrast, bloom, grain, soften, vignette, colorout | RGBA `f32`, linear Rec2020 and display-referred, from the tone mapper | about 1 GB |
 | Output | packing | RGBA `f32` from colorout, packed to the export's 8 or 16 bits, on the CPU after readback unless spike X1's numbers call for the GPU (decision 56), or copied into a display buffer the viewport draws from (decision 17) |  |
 
-- Storage buffers are used throughout, the viewport's display buffers included (decision 17). Textures only where hardware sampling helps (lens correction, rotation, resampling).
+- Storage buffers are used throughout, the viewport's display buffers included (decision 17); the engine makes no textures.
 - Geometry interpolates in its kernel as darktable does, never with hardware filtering, whose precision differs between GPUs ([Geometry](#geometry), decision 16).
 - Packed RGB at 12 bytes per pixel would cut every memory-bound pass by a quarter, and is still to be measured (decision 8). Phase 1 uses RGBA `f32`, and measures it against packed RGB before fusion fixes the layout (decision 12).
 
