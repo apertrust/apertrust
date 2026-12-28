@@ -116,7 +116,7 @@ pub enum NoteKind {
 
 ### The lists on request
 
-Planned, for the Lensfun rows. `apertrust-plugin` gains, in `crates/plugin/src/text_choices.rs`:
+Built, for the Lensfun rows, which are the tool's own tasks. `apertrust-plugin` has, in `crates/plugin/src/text_choices.rs`:
 
 ```rust
 // On `Operation`, with these defaults:
@@ -137,7 +137,7 @@ pub struct TextDetail { pub id: Id, pub value: String }
 
 - **`text_choices`:** `Ok(None)` for a parameter with no choices. `matches` are darktable's find camera and find lens for the photo. `all` is every camera, or the lenses for the chosen camera, empty where no camera is found. With `typed`, `all` is the lenses lensfun finds for that name on every mount. Lens correction answers `Err` where the database is unavailable.
 - **`text_chosen`:** the follow writes for the value `params` now hold: a camera's crop factor (`crop`), and a lens's automatic scale (`scale`) and, for a prime, its focal length (`focal`). They are parameters, which the edit does not store (decision 28), so the session maps them through the tool's binding, below.
-- **The session:** `Command::TextChoices { tool, control, typed: Option<String> }`, at `View`, changing nothing. It is answered by `Event::TextChoices { command, tool, control, choices: Result<TextChoices, Unavailable> }`, a notice answering that one command, and refused as `SessionError::Refused` for a control with no choices.
+- **The session:** `Command::TextChoices { tool, control, typed: Option<String> }`, at `View`, changing nothing. It is answered by `Event::TextChoices { command, tool, control, choices: Result<TextChoices, Unavailable> }`, a notice answering that one command, and refused as `SessionError::Refused` for a control with no choices (`NoTextChoices`).
 - **Controls and parameters:** clients name the tool's control, and the operation the parameter. The session finds the parameter a text control binds through the tool's binding, where a text control maps one parameter as it is (`Map::Same`, decision 169), and asks `text_choices` for it. When a `SetControl` sets that control, the session asks `text_chosen` and turns each parameter it gives into the value of the control that owns it (decision 29), through the same binding. Each such control maps its parameter as it is, which the tools' check holds. The session writes those values as follow writes in the same change, one history step.
 - **Why on request:** the lists come to about 100 KB of JSON. In `ToolState` they would go out with every values report, every step of a drag, and into every MCP `get_state`. darktable builds its menus when they are clicked. The first request reads the database where nothing has yet, which the tool's "Reading lens profiles…" covers.
 

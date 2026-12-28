@@ -161,7 +161,7 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 
 #### Camera model and Lens model
 
-The Lensfun method's camera and lens are each a **lens list row**, a kind of row not built yet. Its value is text, the database's model name, as darktable stores `camera[128]` and `lens[128]`. Its lists come from the operation through `Operation::text_choices` (planned, decisions 165 and 171; [port](../ports/lens-lensfun.md#tool-binding-notes), slice 20), since `apertrust-tools` reaches no operation crate. The app asks for them with `Command::TextChoices` as the list opens, and with the typed name where the camera is unknown.
+The Lensfun method's camera and lens are each a **lens list row**, a kind of row not built yet. Its value is text, the database's model name, as darktable stores `camera[128]` and `lens[128]`. Its lists come from the operation through `Operation::text_choices` (built, decisions 165 and 171; [port](../ports/lens-lensfun.md#tool-binding-notes), slice 20), since `apertrust-tools` reaches no operation crate. The app asks for them with `Command::TextChoices` as the list opens, and with the typed name where the camera is unknown.
 
 - **At rest,** a Blended choice row ([gui.md](../gui.md#choice-rows-two-styles)): the label at the start, the kept marker after it, then the value, "Fujifilm, X-T3" or "Fujifilm, XF16-55mmF2.8 R LM WR", maker and model as darktable writes them, cut with … where narrow and whole in the tooltip.
 - **The tooltip** gives darktable's details, one per line:

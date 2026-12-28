@@ -2,7 +2,7 @@
 
 ## Context
 
-darktable stores some parameters as text. Its lens correction holds `camera` and `lens` as `char[128]`, the names lensfun's lookup searches by, and other modules hold text too (lut3d's file and LUT names, watermark's text). Lens Correction offers the names from lists (`Operation::text_choices`, planned, decision 165) and takes a typed name, and an edit must keep the one chosen. `apertrust-plugin`'s parameters are numbers, whole numbers, choices and booleans ([0021](0021-the-operation-interface.md)), and `Value` is `Copy`, so the lens schema leaves the names out and always uses the photo's.
+darktable stores some parameters as text. Its lens correction holds `camera` and `lens` as `char[128]`, the names lensfun's lookup searches by, and other modules hold text too (lut3d's file and LUT names, watermark's text). Lens Correction offers the names from lists (`Operation::text_choices`, decision 165) and takes a typed name, and an edit must keep the one chosen. `apertrust-plugin`'s parameters are numbers, whole numbers, choices and booleans ([0021](0021-the-operation-interface.md)), and `Value` is `Copy`, so the lens schema leaves the names out and always uses the photo's.
 
 The kind must keep decision 21's rules: a caller's bad value refused, a saved edit's made usable, so a photo always opens. It must keep [0043](0043-settings-and-apertrusts-folders.md)'s: an addition never raises a version, and an older build opens an edit holding what it lacks for viewing only. Kernels are fp32 only and never read text.
 
@@ -32,7 +32,7 @@ A value set from the CLI, a script, MCP or the session protocol that is too long
 
 **Defaults and history:** a text value equal to its default is not kept and follows each photo, as any value. Being at the default is byte equality. A change of the text is one change and one history step, as any value's. Keystrokes are never merged into steps, because the lens list row writes only when a name is chosen or a typed one confirmed; typing filters the list and sets nothing.
 
-**In tools,** with the Lensfun rows (planned): `ControlKind::Text { default: &'static str, max_bytes: usize }` and `ControlValue::Text(String)` in `apertrust-tools`. The control's `parse`, `text` and `clamp` use the plugin's text module. `Map::Same` binds it to a `Kind::Text` parameter with the same `max_bytes`, which `check` holds. `check`'s values for a text control are the empty text, its default and one of `max_bytes` bytes ending on a multi-byte character, so decision 32's invariant, a tool that is off is a no-op, covers it. The only row that draws one is Lens Correction's lens list row, its choices from `Operation::text_choices` (decision 165). Until those rows are built, Lens Correction fixes `camera` and `lens` at the photo's names (`ProcessingTool::fixed`), as it fixes the other Lensfun fields.
+**In tools** (built, with the lists of decision 171): `ControlKind::Text { default: &'static str, max_bytes: usize }` and `ControlValue::Text(String)` in `apertrust-tools`. The control's `parse`, `text` and `clamp` use the plugin's text module. `Map::Same` binds it to a `Kind::Text` parameter with the same `max_bytes`, which `check` holds. `check`'s values for a text control are the empty text, its default and one of `max_bytes` bytes ending on a multi-byte character, so decision 32's invariant, a tool that is off is a no-op, covers it. The only row that will draw one is Lens Correction's lens list row, its choices from `Operation::text_choices` (decision 165). Until those rows are built, Lens Correction fixes `camera` and `lens` at the photo's names (`ProcessingTool::fixed`), as it fixes the other Lensfun fields.
 
 **Kernels never see text.** `prepare` reads `params.text(…)` on the CPU, for the lookup, and writes only numbers into uniforms and tables. The CLI's drag and reference matching take float parameters alone and pass text parameters by.
 
@@ -40,7 +40,7 @@ A value set from the CLI, a script, MCP or the session protocol that is too long
 
 **An older build** (decision 43): adding a text parameter or a text control is an addition, so neither the schema's version nor the tool's rises. A build without the kind, or without the parameter or control, reads an edit holding it as any parameter or control it lacks: left out with a warning, and the edit opened for viewing only, so a save never loses the name.
 
-**Built:** the kind in `apertrust-plugin`, with its check and cut in `apertrust_plugin::text`; lens correction's `camera` and `lens`, filled by `defaults(image)` and searched by the automatic scale; Lens Correction fixing both; and `ports/lens.rs`'s reading of darktable's names. **Planned:** the tools' text control, with the Lensfun rows.
+**Built:** the kind in `apertrust-plugin`, with its check and cut in `apertrust_plugin::text`; lens correction's `camera` and `lens`, filled by `defaults(image)` and searched by the automatic scale; Lens Correction fixing both; `ports/lens.rs`'s reading of darktable's names; and the tools' text control, with decision 171's lists. **Planned:** Lens Correction's lens list rows, which draw it.
 
 **Out of scope:** text over several lines, a general text field row, lists of texts, text in third-party plugins' declarative schemas (which comes with them), and a shared or interned string type.
 
