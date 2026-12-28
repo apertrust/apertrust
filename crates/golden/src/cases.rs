@@ -1574,6 +1574,7 @@ pub const CASES: &[Case] = &[
         // the photo's defaults with the method kept: version 2, every correction, every
         // fine-tune 1, the image scale 1.
         "lens-fuji",
+        "xtransIV.raf",
         include_str!("../cases/lens-fuji.xmp"),
         &["filmicrgb", "exposure"],
     ),
@@ -1582,6 +1583,7 @@ pub const CASES: &[Case] = &[
         // fine-tune 0.97232, which darktable's migration leaves unset, so it renders as
         // test 0145. Colour calibration mixes the channels after colorin, so it is off too.
         "lens-fuji-v7",
+        "xtransIV.raf",
         include_str!("../cases/lens-fuji-v7.xmp"),
         &["filmicrgb", "exposure", "channelmixerrgb"],
     ),
@@ -1590,6 +1592,7 @@ pub const CASES: &[Case] = &[
         // correction, the distortion fine-tune 1.5, vignetting 0.5, TCA red 2 (the top of
         // its range), TCA blue 0.5, and the image scale 1.05.
         "lens-fuji-finetune",
+        "xtransIV.raf",
         include_str!("../cases/lens-fuji-finetune.xmp"),
         &["filmicrgb", "exposure"],
     ),
@@ -1598,18 +1601,49 @@ pub const CASES: &[Case] = &[
         // TCA and every fine-tune 1, where Fujifilm's knots still move with the distortion,
         // which is off.
         "lens-fuji-tca",
+        "xtransIV.raf",
         include_str!("../cases/lens-fuji-tca.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    // Lens correction on Sony's corrections, which darktable's test images do not carry
+    // (`hlrecovery.arw`'s fail darktable's own check), so on raw.pixls.us corpus raws
+    // (decision 25). Their sidecars are test 0145's history without its rawprepare and
+    // demosaic entries, the X-T3's crop and levels and its X-Trans method, so darktable
+    // takes its defaults for the raw; colorin keeps the linear Rec2020 input profile, and
+    // the same operations are off. Both raws' orientation is normal.
+    lens(
+        // The ILCE-7RM5's lossless large ARW with an FE 50mm F1.2 GM: 16 knots, the
+        // corpus's strongest vignetting. Test 0145's lens entry, not set, so darktable's
+        // defaults for the photo: every correction, every fine-tune 1, the image scale 1.
+        "lens-sony",
+        "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW",
+        include_str!("../cases/lens-sony.xmp"),
+        &["filmicrgb", "exposure"],
+    ),
+    lens(
+        // The ILCE-6400 with an E PZ 18-105mm F4 G OSS: 11 knots, pincushion distortion of
+        // 13% at the last. `lens-fuji-finetune`'s lens entry, set: distortion 1.5,
+        // vignetting 0.5, TCA red 2, TCA blue 0.5, the image scale 1.05. Its ARW is lossy,
+        // which the case's input, darktable's render, does not see: only its tags are read.
+        "lens-sony-11",
+        "Sony/ILCE-6400/DSC00087.ARW",
+        include_str!("../cases/lens-sony-11.xmp"),
         &["filmicrgb", "exposure"],
     ),
 ];
 
-/// A Lens correction case on `xtransIV.raf`, with the later operations `disable` names
-/// off, rendered by darktable's next release (decision 166), at [`LENS`].
-const fn lens(name: &'static str, xmp: &'static str, disable: &'static [&'static str]) -> Case {
+/// A Lens correction case on `image`, with the later operations `disable` names off,
+/// rendered by darktable's next release (decision 166), at [`LENS`].
+const fn lens(
+    name: &'static str,
+    image: &'static str,
+    xmp: &'static str,
+    disable: &'static [&'static str],
+) -> Case {
     Case {
         name,
         operation: "lens",
-        image: "xtransIV.raf",
+        image,
         xmp,
         disable,
         unmask_like: None,
@@ -1672,9 +1706,10 @@ pub const ASHIFT: Tolerance = Tolerance {
 /// only in the last bits of each channel's position, from the GPU's and darktable's
 /// release build's fusing and fast maths, which move a sample by up to 2.2e-5 where the
 /// image's edges are sharp. On the cases' input, darktable's input to the module
-/// (decision 168), that is a mean ΔE2000 below 1e-4 and a max of 0.0145 on the M4; the
-/// max allows about three times it, for GPUs that fuse differently, and the mean a
-/// fiftieth of the max (docs/ports/lens.md, Golden results).
+/// (decision 168), that is a mean ΔE2000 below 1e-4 on the M4 and a max of 0.0145 for
+/// Fujifilm's cases, about a third of the max allowed, for GPUs that fuse differently;
+/// `lens-sony`'s far corner reaches 0.0452, the same last bits at a larger radius. The
+/// mean allowed is a fiftieth of the max (docs/ports/lens.md, Golden results).
 pub const LENS: Tolerance = Tolerance {
     mean: 0.001,
     max: 0.05,

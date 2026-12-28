@@ -17,7 +17,7 @@
 
 //! The corrections a raw records for its lens, as darktable reads them with Exiv2
 //! (`_check_lens_correction_data` in `src/common/exif.cc`), read over rawler's public
-//! parsers (decision 25). Fujifilm's so far; Sony's, a DNG's opcodes and Olympus's come
+//! parsers (decision 25). Sony's and Fujifilm's so far; a DNG's opcodes and Olympus's come
 //! with their parts of lens correction's port (`docs/ports/lens.md`, Slices).
 
 use rawler::decoders::raf::{self, FujiIFD, RafMakernotes};
@@ -25,6 +25,8 @@ use rawler::formats::tiff::ifd::OffsetMode;
 use rawler::formats::tiff::{IFD, Value};
 use rawler::rawsource::RawSource;
 use rawler::tags::ExifTag;
+
+mod sony;
 
 /// A lens's corrections as the raw records them: darktable's `dt_image_correction_data_t`
 /// by its `exif_correction_type`, each value as darktable stores it after its checks.
@@ -121,9 +123,11 @@ impl LensCorrection {
 
 /// The corrections the raw records, as darktable finds them; `None` where it finds none.
 /// darktable checks a DNG's opcodes, then Sony's, Fujifilm's and Olympus's tags, each
-/// found replacing what came before, and a Fujifilm knot mismatch leaving none.
+/// found replacing what came before, and a Fujifilm knot mismatch leaving none. Sony's
+/// tags are a TIFF's and Fujifilm's a RAF's, which is no TIFF, so no file holds both.
 pub(crate) fn read(source: &RawSource) -> Option<LensCorrection> {
-    fujifilm_tags(source).map(LensCorrection::Fujifilm)
+    let sony = sony::tags(source).map(LensCorrection::Sony);
+    fujifilm_tags(source).map(LensCorrection::Fujifilm).or(sony)
 }
 
 /// A RAF header's big-endian pointer to its embedded JPEG, whose EXIF holds the maker note.

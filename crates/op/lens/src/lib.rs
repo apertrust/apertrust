@@ -21,11 +21,11 @@
 //! warped position.
 //!
 //! On the CPU: the manifest and schema, the defaults from the photo, [`commit`],
-//! darktable's `commit_params` with version 2's tables for Fujifilm's corrections, their
-//! automatic scale and their tangents by dual numbers ([`Dual`]), the [`LensGeometry`] of
-//! darktable's region and point maps with a tile's region holding every mirrored tap,
-//! `prepare`'s passes, uniforms and table, and the corrections done for the tool's
-//! readout. On the GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `_process_md` in
+//! darktable's `commit_params` with version 2's tables for Sony's and Fujifilm's
+//! corrections, their automatic scale and their tangents by dual numbers ([`Dual`]), the
+//! [`LensGeometry`] of darktable's region and point maps with a tile's region holding
+//! every mirrored tap, `prepare`'s passes, uniforms and table, and the corrections done for
+//! the tool's readout. On the GPU, its kernel, `slang/lens.slang`: darktable 5.8.0's `_process_md` in
 //! its two loops, the vignetting then the warp through `apertrust-color`'s bicubic taps,
 //! with the warp's derivative entry points (decision 167). [`Lens`] is the operation,
 //! whose `defaults`, `prepare` and `geometry` are this crate's functions of those names.

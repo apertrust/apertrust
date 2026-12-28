@@ -18,7 +18,10 @@
 use apertrust_plugin::Value;
 
 use super::*;
-use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, photo, profiles, x_t3};
+use crate::testing::{
+    X_T3_SIZE, every_profile, fine_tuned, fujifilm_photo, photo, profiles, sony_photo,
+    sony_profiles, x_t3,
+};
 use crate::{ALL, MODIFY_FLAGS};
 
 /// darktable's `_interpolate_linear_spline`, restated from `lens.cc:2317-2338`.
@@ -110,6 +113,24 @@ fn dt_init_coeffs_md_v2(
             cor_rgb[2][i] *= mcab + 1.0;
         }
     }
+    let scale = dt_scale(&mut knots_dist, &mut cor_rgb, nc, [p_width, p_height]);
+    Restated {
+        knots_dist,
+        knots_vig,
+        cor_rgb,
+        vig,
+        scale,
+    }
+}
+
+/// The end of `_init_coeffs_md_v2`, every type's, restated from `lens.cc:2783-2821`: the
+/// automatic scale it finds and applies to `nc` knots.
+fn dt_scale(
+    knots_dist: &mut [f32; 16],
+    cor_rgb: &mut [[f32; 16]; 3],
+    nc: usize,
+    [p_width, p_height]: [u32; 2],
+) -> f32 {
     let iwd2 = 0.5 * p_width as f32;
     let iht2 = 0.5 * p_height as f32;
     // hypotf_refined, which returns hypotf.
@@ -120,19 +141,60 @@ fn dt_init_coeffs_md_v2(
     let mut scale = 0.0f32;
     let mut i = 0.0f32;
     while i < tested {
-        for row in &cor_rgb {
+        for row in cor_rgb.iter() {
             let x = srr + (1.0 - srr) * i / (tested - 1.0);
-            let cur_scale = dt_spline(&knots_dist, row, nc, x);
+            let cur_scale = dt_spline(knots_dist, row, nc, x);
             scale = if scale > cur_scale { scale } else { cur_scale };
         }
         i += 1.0;
     }
     for i in 0..nc {
         knots_dist[i] *= scale;
-        for row in &mut cor_rgb {
+        for row in cor_rgb.iter_mut() {
             row[i] /= scale;
         }
     }
+    scale
+}
+
+/// What `_init_coeffs_md_v2` fills for Sony, restated line by line from
+/// `lens.cc:2510-2540` and `2783-2821` in f32 over zeroed tables.
+fn dt_init_coeffs_md_v2_sony(
+    sony: &SonyCorrection,
+    [ft_d, ft_v, ft_r, ft_b]: [f32; 4],
+    flags: u32,
+    size: [u32; 2],
+) -> Restated {
+    let mut knots_dist = [0.0f32; 16];
+    let mut knots_vig = [0.0f32; 16];
+    let mut cor_rgb = [[0.0f32; 16]; 3];
+    let mut vig = [0.0f32; 16];
+    let nc = sony.nc as usize;
+    for i in 0..nc {
+        let knot = (i as f64 + 0.5) as f32 / (nc as i32 - 1) as f32;
+        knots_dist[i] = knot;
+        knots_vig[i] = knot;
+        let d = if flags & DISTORTION != 0 {
+            ft_d * f32::from(sony.distortion[i]) * 2f32.powf(-14.0) + 1.0
+        } else {
+            1.0
+        };
+        for row in &mut cor_rgb {
+            row[i] = d;
+        }
+        if flags & TCA != 0 {
+            cor_rgb[0][i] *= ft_r * f32::from(sony.ca_r[i]) * 2f32.powf(-21.0) + 1.0;
+            cor_rgb[2][i] *= ft_b * f32::from(sony.ca_b[i]) * 2f32.powf(-21.0) + 1.0;
+        }
+        vig[i] = if flags & VIGNETTING != 0 {
+            2f32.powf(
+                0.5 - 2f32.powf(ft_v * f32::from(sony.vignetting[i]) * 2f32.powf(-13.0) - 1.0),
+            )
+        } else {
+            1.0
+        };
+    }
+    let scale = dt_scale(&mut knots_dist, &mut cor_rgb, nc, size);
     Restated {
         knots_dist,
         knots_vig,
@@ -182,6 +244,91 @@ fn fujifilms_tables_are_darktables_to_the_bit() {
 }
 
 #[test]
+fn sonys_tables_are_darktables_to_the_bit() {
+    for (name, sony) in sony_profiles() {
+        for size in SIZES {
+            let image = sony_photo(size, &sony);
+            for fine in FINE {
+                for (flags, bits) in MODIFY_FLAG_BITS.iter().enumerate() {
+                    let params = fine_tuned(fine, 1.0, flags as u32);
+                    let committed = commit(&params, &image).unwrap();
+                    let dt = dt_init_coeffs_md_v2_sony(&sony, fine, *bits, size);
+                    let case = format!("{name}, {size:?}, {fine:?}, {}", MODIFY_FLAGS[flags]);
+                    let s = &committed.splines;
+                    assert_eq!(s.nc, sony.nc as usize, "{case}");
+                    assert_eq!(s.knots_dist, dt.knots_dist, "{case}");
+                    assert_eq!(s.cor_rgb, dt.cor_rgb, "{case}");
+                    assert_eq!(s.knots_vig, dt.knots_vig, "{case}");
+                    assert_eq!(s.vig, dt.vig, "{case}");
+                    assert_eq!(committed.flags, *bits, "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// Sony's tables at darktable's defaults, worked by hand: the ILCE-7RM5's last knot, 15.5
+/// fifteenths of the half-diagonal, scaled by the automatic scale, its vignetting
+/// 2^(0.5 − 2^(13312 / 8192 − 1)), and the ILCE-6400's distortion of 2156 · 2⁻¹⁴ at its
+/// last knot, 10.5 tenths.
+#[test]
+fn sonys_tables_are_the_specs() {
+    let image = sony_photo(X_T3_SIZE, &crate::testing::ilce_7rm5());
+    let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+    let s = &committed.splines;
+    assert_eq!(s.nc, 16);
+    assert_eq!(s.knots_vig[0], 0.5 / 15.0);
+    assert_eq!(s.knots_vig[15], 15.5 / 15.0);
+    let brightness = 2f32.powf(0.5 - 2f32.powf(0.625));
+    assert!((s.vig[15] - brightness).abs() < 1e-7, "{}", s.vig[15]);
+    assert!((1.0 / s.vig[15] - 2.06).abs() < 5e-3, "{}", 1.0 / s.vig[15]);
+    assert_eq!(s.vig[0], 2f32.powf(0.5 - 0.5));
+
+    let image = sony_photo(X_T3_SIZE, &crate::testing::ilce_6400());
+    let committed = commit(&fine_tuned([1.0, 1.0, 0.0, 0.0], 1.0, ALL), &image).unwrap();
+    let s = &committed.splines;
+    assert_eq!(s.nc, 11);
+    // Green over its first entry is the distortion over the first knot's, whatever the
+    // automatic scale.
+    let ratio = s.cor_rgb[1][10] / s.cor_rgb[1][0];
+    let expected = (2156.0 / 16384.0 + 1.0) / (29.0 / 16384.0 + 1.0);
+    assert!(
+        (ratio - expected).abs() < 1e-6,
+        "{ratio} against {expected}"
+    );
+    // The automatic scale is the spline's largest value from the shorter edge's midpoint
+    // to the corner, about 1.116 at the corner, where the distortion is strongest. Scaled
+    // by it, the output's corner samples the input inside the corner.
+    let dt = dt_init_coeffs_md_v2_sony(
+        &crate::testing::ilce_6400(),
+        [1.0, 1.0, 0.0, 0.0],
+        6,
+        X_T3_SIZE,
+    );
+    assert!((dt.scale - 1.116).abs() < 1e-3, "{}", dt.scale);
+    let corner = s.distortion(1, 1.0);
+    assert!(corner < 1.0 && corner > 0.95, "{corner}");
+    // Past the knots the tables are darktable's zeros.
+    assert!(s.cor_rgb.iter().all(|row| row[11..] == [0.0; 5]));
+    assert_eq!(s.vig[11..], [0.0; 5]);
+}
+
+#[test]
+fn sony_with_fewer_than_two_knots_corrects_nothing() {
+    // darktable copies the image for none; for one its knot is 0.5 / 0, infinite, so its
+    // splines give their first value everywhere. Both correct nothing here.
+    for nc in [0, 1] {
+        let mut sony = crate::testing::ilce_6400();
+        sony.nc = nc;
+        let image = sony_photo(X_T3_SIZE, &sony);
+        let committed = commit(&fine_tuned([1.0; 4], 1.0, ALL), &image).unwrap();
+        assert_eq!(committed.splines.nc, 0, "{nc}");
+        assert!(committed.is_identity(), "{nc}");
+        assert_eq!(committed.corrections_done(), 0, "{nc}");
+    }
+}
+
+#[test]
 fn the_x_t3s_automatic_scale_is_the_specs() {
     // `docs/ports/lens.md`, The automatic scale: 0.96804, the output corner sampling
     // green at input radius 0.9528 and red and blue within 3e-4 of it, the vignetting
@@ -219,6 +366,24 @@ fn fine_tunes_of_0_give_tables_of_1() {
 }
 
 #[test]
+fn sonys_fine_tunes_of_0_give_tables_of_1() {
+    for (name, sony) in sony_profiles() {
+        let image = sony_photo(X_T3_SIZE, &sony);
+        let committed = commit(&fine_tuned([0.0; 4], 1.0, ALL), &image).unwrap();
+        let s = &committed.splines;
+        let nc = sony.nc as usize;
+        for row in &s.cor_rgb {
+            assert!(row[..nc].iter().all(|&value| value == 1.0), "{name}");
+        }
+        // 2^(0.5 − 2^−1) is 1, exactly.
+        assert!(s.vig[..nc].iter().all(|&value| value == 1.0), "{name}");
+        assert!(committed.keeps_positions(), "{name}");
+        assert!(committed.keeps_brightness(), "{name}");
+        assert!(committed.is_identity(), "{name}");
+    }
+}
+
+#[test]
 fn a_monochrome_photo_clears_tca_from_the_data_but_not_the_tables() {
     let fuji = x_t3();
     let corrections = Some(LensCorrection::Fujifilm(fuji.clone()));
@@ -250,8 +415,8 @@ fn the_image_scale_outside_its_range_is_1() {
 #[test]
 fn the_tangents_are_the_tables_derivatives() {
     let h = 1e-2f32;
-    for (name, fuji) in profiles() {
-        let image = fujifilm_photo(X_T3_SIZE, &fuji);
+    for (name, correction) in every_profile() {
+        let image = photo(X_T3_SIZE, Some(correction), false);
         for fine in [[1.0; 4], [1.5, 0.5, 1.7, 0.5], [0.6, 1.2, 0.4, 1.4]] {
             let at = |fine: [f32; 4]| commit(&fine_tuned(fine, 1.0, ALL), &image).unwrap();
             let committed = at(fine);

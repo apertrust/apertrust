@@ -14,12 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the crate's tests share: Fujifilm profiles as `apertrust-raw` reads them from the
-//! corpus (`crates/raw/tests/corpus/lens-exiv2.txt`) and an X-Trans I to III layout, the
-//! photos they belong to, and parameters over the schema's defaults.
+//! What the crate's tests share: Fujifilm's and Sony's profiles as `apertrust-raw` reads
+//! them from the corpus (`crates/raw/tests/corpus/lens-exiv2.txt`) and an X-Trans I to III
+//! layout, the photos they belong to, and parameters over the schema's defaults.
 
 use apertrust_plugin::{
-    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, Value,
+    Camera, FujifilmCorrection, ImageContext, LensCorrection, ParamValues, Pattern, SonyCorrection,
+    Value,
 };
 
 use crate::{EMBEDDED_METADATA, SCHEMA};
@@ -128,7 +129,7 @@ pub fn x_trans_i() -> FujifilmCorrection {
     fuji
 }
 
-/// Every profile the tests sweep, with a name for their messages.
+/// Every Fujifilm profile the tests sweep, with a name for their messages.
 pub fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
     [
         ("X-T3", x_t3()),
@@ -137,6 +138,93 @@ pub fn profiles() -> [(&'static str, FujifilmCorrection); 5] {
         ("X100VI", x100vi()),
         ("X-Trans I to III", x_trans_i()),
     ]
+}
+
+/// A Sony profile from its tags' values after their counts, `nc` of each.
+fn sony(distortion: &[i16], ca_r: &[i16], ca_b: &[i16], vignetting: &[i16]) -> SonyCorrection {
+    let mut sony = SonyCorrection {
+        nc: distortion.len() as u32,
+        ..SonyCorrection::default()
+    };
+    let nc = distortion.len();
+    sony.distortion[..nc].copy_from_slice(distortion);
+    sony.ca_r[..nc].copy_from_slice(ca_r);
+    sony.ca_b[..nc].copy_from_slice(ca_b);
+    sony.vignetting[..nc].copy_from_slice(vignetting);
+    sony
+}
+
+/// The ILCE-7RM5 with an FE 50mm F1.2 GM, the corpus's lossless large ARW: 16 knots, the
+/// strongest vignetting of the corpus, its brightness 0.49 at the last knot.
+pub fn ilce_7rm5() -> SonyCorrection {
+    sony(
+        &[
+            3, 0, -5, -12, -22, -32, -46, -58, -70, -77, -79, -70, -48, -4, 61, 168,
+        ],
+        &[
+            0, 0, 0, 128, 128, 128, 128, 256, 256, 256, 256, 256, 256, 256, 256, 256,
+        ],
+        &[
+            -256, -128, -128, 0, 0, 0, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128,
+        ],
+        &[
+            0, 576, 1280, 2048, 2912, 3808, 4768, 5792, 6816, 7840, 8832, 9824, 10752, 11648,
+            12480, 13312,
+        ],
+    )
+}
+
+/// The ILCE-6400 with an E PZ 18-105mm F4 G OSS: 11 knots, pincushion distortion of 13%
+/// at the last knot.
+pub fn ilce_6400() -> SonyCorrection {
+    sony(
+        &[29, 29, 58, 144, 259, 417, 633, 891, 1222, 1639, 2156],
+        &[
+            -1280, -1408, -1536, -1536, -1664, -1536, -1536, -1536, -1664, -1664, -1664,
+        ],
+        &[
+            0, -128, -256, -384, -512, -640, -640, -768, -896, -1024, -1152,
+        ],
+        &[0, 320, 768, 1376, 2080, 2816, 3744, 4992, 6528, 8384, 10592],
+    )
+}
+
+/// The ILCE-1 with an FE 135mm F1.8 GM: 16 knots, little distortion.
+pub fn ilce_1() -> SonyCorrection {
+    sony(
+        &[1, 1, 3, 5, 10, 15, 22, 31, 40, 49, 61, 73, 85, 98, 111, 124],
+        &[
+            0, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -256, -256, -256, -256,
+            -384,
+        ],
+        &[
+            -512, -512, -512, -512, -512, -512, -512, -512, -512, -384, -384, -384, -256, -256,
+            -256, -128,
+        ],
+        &[
+            0, 8, 48, 112, 200, 320, 456, 616, 792, 992, 1208, 1448, 1696, 1960, 2240, 2512,
+        ],
+    )
+}
+
+/// Every Sony profile the tests sweep, with a name for their messages.
+pub fn sony_profiles() -> [(&'static str, SonyCorrection); 3] {
+    [
+        ("ILCE-7RM5", ilce_7rm5()),
+        ("ILCE-6400", ilce_6400()),
+        ("ILCE-1", ilce_1()),
+    ]
+}
+
+/// Every profile of both makers, as the image context carries them.
+pub fn every_profile() -> Vec<(&'static str, LensCorrection)> {
+    let fujifilm = profiles()
+        .into_iter()
+        .map(|(name, fuji)| (name, LensCorrection::Fujifilm(fuji)));
+    let sony = sony_profiles()
+        .into_iter()
+        .map(|(name, sony)| (name, LensCorrection::Sony(sony)));
+    fujifilm.chain(sony).collect()
 }
 
 /// A raw of `size` carrying `corrections`, with a colour filter array unless
@@ -186,7 +274,17 @@ pub fn photo(
 
 /// A colour raw of `size` with Fujifilm's `fuji`.
 pub fn fujifilm_photo(size: [u32; 2], fuji: &FujifilmCorrection) -> ImageContext {
-    photo(size, Some(LensCorrection::Fujifilm(fuji.clone())), false)
+    corrected_photo(size, &LensCorrection::Fujifilm(fuji.clone()))
+}
+
+/// A colour raw of `size` with Sony's `sony`.
+pub fn sony_photo(size: [u32; 2], sony: &SonyCorrection) -> ImageContext {
+    corrected_photo(size, &LensCorrection::Sony(sony.clone()))
+}
+
+/// A colour raw of `size` carrying `corrections`.
+pub fn corrected_photo(size: [u32; 2], corrections: &LensCorrection) -> ImageContext {
+    photo(size, Some(corrections.clone()), false)
 }
 
 /// The embedded-metadata method over the schema's defaults, then `extra`.

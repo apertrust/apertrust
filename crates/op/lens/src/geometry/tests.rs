@@ -16,11 +16,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_color::interpolation::mirror;
-use apertrust_plugin::FujifilmCorrection;
+use apertrust_plugin::LensCorrection;
 
 use super::*;
 use crate::setup::{Splines, commit};
-use crate::testing::{X_T3_SIZE, fine_tuned, fujifilm_photo, profiles, x_t3, x_t5, x_trans_i};
+use crate::testing::{
+    X_T3_SIZE, corrected_photo, every_profile, fine_tuned, fujifilm_photo, ilce_7rm5, ilce_6400,
+    x_t3, x_t5, x_trans_i,
+};
 use crate::{ALL, DISTORTION, MODIFY_FLAG_BITS, TCA, interpolate};
 
 /// The settings the sweeps take: darktable's defaults, `lens-fuji-finetune`'s with its
@@ -36,9 +39,13 @@ const SETTINGS: [([f32; 4], f32, u32); 4] = [
 /// Pipe scales: an export's, a half, an odd one and a small viewport's.
 const SCALES: [f32; 4] = [1.0, 0.5, 0.37, 0.0625];
 
-fn lens(fuji: &FujifilmCorrection, size: [u32; 2], setting: ([f32; 4], f32, u32)) -> LensGeometry {
+fn lens(
+    corrections: &LensCorrection,
+    size: [u32; 2],
+    setting: ([f32; 4], f32, u32),
+) -> LensGeometry {
     let (fine, scale_md, flags) = setting;
-    let image = fujifilm_photo(size, fuji);
+    let image = corrected_photo(size, corrections);
     LensGeometry {
         committed: commit(&fine_tuned(fine, scale_md, flags), &image).unwrap(),
         interpolator: Interpolator::Bicubic,
@@ -127,10 +134,10 @@ fn dt_modify_roi_in(
 
 #[test]
 fn the_input_region_is_darktables() {
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for size in [X_T3_SIZE, [601, 400]] {
             for setting in SETTINGS {
-                let geometry = lens(&fuji, size, setting);
+                let geometry = lens(&corrections, size, setting);
                 for scale in SCALES {
                     let input = stage(size, scale);
                     let [w, h] = input.scaled;
@@ -189,9 +196,11 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
     // Tiles of 37 × 23 pixels, off the kernel's 16 × 16 workgroups, over the whole
     // output of a small stage, at every scale.
     let size = [601, 400];
-    for fuji in [x_t3(), x_t5(), x_trans_i()] {
+    let fujifilm = [x_t3(), x_t5(), x_trans_i()].map(LensCorrection::Fujifilm);
+    let sony = [ilce_7rm5(), ilce_6400()].map(LensCorrection::Sony);
+    for corrections in fujifilm.into_iter().chain(sony) {
         for setting in SETTINGS {
-            let geometry = lens(&fuji, size, setting);
+            let geometry = lens(&corrections, size, setting);
             for scale in SCALES {
                 let input = stage(size, scale);
                 let [w, h] = input.scaled;
@@ -234,8 +243,8 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
 #[test]
 fn the_untiled_regions_tile_is_the_bounds_or_inside_them() {
     // A single tile covering the whole output reads no more than the bounds.
-    for (name, fuji) in profiles() {
-        let geometry = lens(&fuji, X_T3_SIZE, SETTINGS[0]);
+    for (name, corrections) in every_profile() {
+        let geometry = lens(&corrections, X_T3_SIZE, SETTINGS[0]);
         for scale in SCALES {
             let input = stage(X_T3_SIZE, scale);
             let whole = [0, 0, input.scaled[0], input.scaled[1]];
@@ -252,9 +261,9 @@ fn the_untiled_regions_tile_is_the_bounds_or_inside_them() {
 
 #[test]
 fn backward_is_greens_map_at_full_resolution() {
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for setting in SETTINGS {
-            let geometry = lens(&fuji, X_T3_SIZE, setting);
+            let geometry = lens(&corrections, X_T3_SIZE, setting);
             let s = &geometry.committed.splines;
             let (w2, h2) = (3120.0f32, 2080.0f32);
             let r = 1.0 / w2.hypot(h2);
@@ -278,9 +287,9 @@ fn backward_is_greens_map_at_full_resolution() {
 
 #[test]
 fn forward_then_backward_returns_within_half_a_pixel() {
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for setting in SETTINGS {
-            let geometry = lens(&fuji, X_T3_SIZE, setting);
+            let geometry = lens(&corrections, X_T3_SIZE, setting);
             for y in (0..=4160).step_by(208) {
                 for x in (0..=6240).step_by(312) {
                     let point = [x as f32, y as f32];
@@ -300,9 +309,9 @@ fn forward_then_backward_returns_within_half_a_pixel() {
 fn forward_inverts_backward_across_the_scales_range() {
     // The scale slider's range, 0.1 to 2: darktable's fixed-point step alone oscillates
     // at 0.5 and diverges below it, where the map stretches by 1 / scale.
-    for (name, fuji) in profiles() {
+    for (name, corrections) in every_profile() {
         for scale_md in [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0] {
-            let geometry = lens(&fuji, X_T3_SIZE, ([1.0; 4], scale_md, ALL));
+            let geometry = lens(&corrections, X_T3_SIZE, ([1.0; 4], scale_md, ALL));
             for y in (0..=4160).step_by(416) {
                 for x in (0..=6240).step_by(624) {
                     let point = [x as f32, y as f32];
@@ -320,7 +329,7 @@ fn forward_inverts_backward_across_the_scales_range() {
 
 #[test]
 fn the_output_keeps_the_inputs_size_and_any_region_is_made() {
-    let geometry = lens(&x_t3(), X_T3_SIZE, SETTINGS[0]);
+    let geometry = lens(&LensCorrection::Fujifilm(x_t3()), X_T3_SIZE, SETTINGS[0]);
     for size in [X_T3_SIZE, [601, 400], [1, 1]] {
         assert_eq!(geometry.extent(size), size);
         assert!(geometry.makes_any_region(size));
