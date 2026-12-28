@@ -15,9 +15,11 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::Base;
 use crate::testing::definition::{CONTRAST, PAGE, PAGE_CONTROLS, group, page_ending};
 use crate::testing::image;
 use crate::{ChoiceStyle, Control, ControlKind, ControlValue, ToolDefinition};
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{Camera, LensCorrection, SonyCorrection};
 
 /// `definition` with `main` its main controls.
@@ -607,8 +609,9 @@ fn each_built_tool_shows_its_main_controls_first() {
         for case in cases {
             let values = values(*tool, case.set);
             let image = (case.image)();
-            let main = MainControls::of(*tool, &values, &image);
-            let lists = Lists::new(*tool, &values, &image);
+            let defaults = tool.defaults(&image, &Base::new(OPERATIONS, &image));
+            let main = MainControls::of(*tool, &values, &defaults, &image);
+            let lists = Lists::new(*tool, &values, &defaults, &image);
             let tabs = tool.tabs(&values);
             let mut shows = Vec::new();
             described(&main, &lists, definition.tool.before, &mut shows);
@@ -652,7 +655,9 @@ fn more_counts_the_hidden_controls_off_their_defaults() {
             .find(|tool| tool.definition().tool.id == id)
             .unwrap();
         let values = values(tool, set);
-        MainControls::of(tool, &values, &image()).changed()
+        let image = image();
+        let defaults = tool.defaults(&image, &Base::new(OPERATIONS, &image));
+        MainControls::of(tool, &values, &defaults, &image).changed()
     };
     assert_eq!(counted("vignetting", &[]), 0);
     // Shown first: Brightness, which no More hides.
@@ -697,9 +702,16 @@ fn more_counts_against_the_photo_s_defaults() {
         }),
         ..image
     };
-    let mut values = tool.defaults(&image);
+    let mut values = tool.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_ne!(values, tool.definition().defaults());
-    assert_eq!(MainControls::of(tool, &values, &image).changed(), 0);
+    let defaults = values.clone();
+    assert_eq!(
+        MainControls::of(tool, &values, &defaults, &image).changed(),
+        0
+    );
     values.set("left", ControlValue::Number(20.0));
-    assert_eq!(MainControls::of(tool, &values, &image).changed(), 1);
+    assert_eq!(
+        MainControls::of(tool, &values, &defaults, &image).changed(),
+        1
+    );
 }

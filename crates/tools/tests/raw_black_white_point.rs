@@ -88,6 +88,7 @@ fn edit_of(set: &[(&str, f32)], image: &ImageContext) -> Edit {
             control,
             ControlValue::Number(value),
             image,
+            &Base::new(OPERATIONS, image),
         )
         .unwrap();
     }
@@ -96,7 +97,9 @@ fn edit_of(set: &[(&str, f32)], image: &ImageContext) -> Edit {
 
 /// A level's default for the photo.
 fn default(image: &ImageContext, level: &str) -> f32 {
-    RawBlackWhitePoint.defaults(image).number(level)
+    RawBlackWhitePoint
+        .defaults(image, &Base::new(OPERATIONS, image))
+        .number(level)
 }
 
 /// `moves`, each a level and how far it moves from the photo's default, as values.
@@ -119,13 +122,19 @@ impl Bench {
 /// Edits that leave every control at its default for the photo: each written at it, and
 /// each kept there.
 fn untouched(image: &ImageContext) -> Vec<Edit> {
-    let defaults = RawBlackWhitePoint.defaults(image);
+    let defaults = RawBlackWhitePoint.defaults(image, &Base::new(OPERATIONS, image));
     let mut written = Edit::default();
     let mut kept = Edit::default();
     for control in RawBlackWhitePoint.definition().controls {
         let value = defaults.get(control.id).unwrap().clone();
         written
-            .set_control(&RawBlackWhitePoint, control.id, value, image)
+            .set_control(
+                &RawBlackWhitePoint,
+                control.id,
+                value,
+                image,
+                &Base::new(OPERATIONS, image),
+            )
             .unwrap();
         kept.keep(&RawBlackWhitePoint, control.id, true).unwrap();
     }
@@ -135,7 +144,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 /// Whether the tool's binding sets nothing for `edit` on the bench's photo.
 fn binds_nothing(edit: &Edit, image: &ImageContext) -> bool {
     let values = edit.tool(TOOL).unwrap();
-    let defaults = RawBlackWhitePoint.defaults(image);
+    let defaults = RawBlackWhitePoint.defaults(image, &Base::new(OPERATIONS, image));
     let base = Base::new(OPERATIONS, image);
     RawBlackWhitePoint
         .bind(&values.off_defaults(&defaults), image, &base)
@@ -152,7 +161,7 @@ fn operation_defaults(image: &ImageContext) -> ParamValues {
 
 /// Whether each of the tool's defaults is the operation's for the photo.
 fn defaults_are_the_operation_s(image: &ImageContext) -> bool {
-    let ours = RawBlackWhitePoint.defaults(image);
+    let ours = RawBlackWhitePoint.defaults(image, &Base::new(OPERATIONS, image));
     let theirs = operation_defaults(image);
     LEVELS
         .iter()

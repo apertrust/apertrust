@@ -278,9 +278,15 @@ fn a_reset_of_the_whole_edit_starts_on_the_setting_s_method() {
         };
         let defaults = Defaults::new(BOTH, OPERATIONS, setting);
         let image = ImageContext::full(0, 0);
-        let (styled, ..) = style_log((log, Vec::new()), &defaults, style, (BOTH, &image), batch)
-            .unwrap()
-            .expect("a change");
+        let (styled, ..) = style_log(
+            (log, Vec::new()),
+            &defaults,
+            style,
+            (BOTH, &image, &Base::new(OPERATIONS, &image)),
+            batch,
+        )
+        .unwrap()
+        .expect("a change");
         assert_eq!(method_of(&styled.fold()), id, "not open");
     }
 }

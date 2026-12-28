@@ -49,6 +49,7 @@ use apertrust_engine::edit::{self, Edit, EditError, FellBack};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::rotate_and_perspective::{
     MARGINS, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
@@ -85,17 +86,30 @@ fn set_following(
     image: &ImageContext,
 ) -> FellBack {
     let before = edit.clone();
-    edit.set_control(TOOL, control, value, image).unwrap();
-    edit.follow(&before, TOOL, edit::written(TOOL, control), image)
-        .unwrap()
+    edit.set_control(TOOL, control, value, image, &Base::new(OPERATIONS, image))
+        .unwrap();
+    edit.follow(
+        &before,
+        TOOL,
+        edit::written(TOOL, control),
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap()
 }
 
 /// `control` reset with its follow writes, as the session resets one.
 fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
     let before = edit.clone();
     edit.reset_control(TOOL, control).unwrap();
-    edit.follow(&before, TOOL, edit::written(TOOL, control), image)
-        .unwrap();
+    edit.follow(
+        &before,
+        TOOL,
+        edit::written(TOOL, control),
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
 }
 
 /// The margins the edit stores, the defaults where it holds none.

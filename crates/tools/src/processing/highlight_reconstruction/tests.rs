@@ -64,7 +64,8 @@ fn bind(set: &[(&'static str, ControlValue)], image: &ImageContext) -> Vec<Setti
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&HighlightReconstruction.defaults(image));
+    let values = values
+        .off_defaults(&HighlightReconstruction.defaults(image, &Base::new(OPERATIONS, image)));
     HighlightReconstruction.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -145,7 +146,7 @@ fn shown(rows: &'static [Row], values: &Controls, out: &mut Vec<&'static str>) {
 fn each_method_shows_darktable_s_rows_for_it() {
     let image = crate::testing::image();
     let with = |method: &str, recovery: &str| {
-        let mut values = HighlightReconstruction.defaults(&image);
+        let mut values = HighlightReconstruction.defaults(&image, &Base::new(OPERATIONS, &image));
         let at = |list: &[&str], id: &str| list.iter().position(|o| *o == id).unwrap() as u32;
         values.set("method", ControlValue::Choice(at(&METHODS, method)));
         values.set("rebuild", ControlValue::Choice(at(&REBUILDS, recovery)));
@@ -234,7 +235,7 @@ fn it_owns_every_parameter_of_the_operation_and_its_ranges_are_the_schema_s() {
 #[test]
 fn its_defaults_are_the_operation_s_for_the_photo() {
     for image in images() {
-        let ours = HighlightReconstruction.defaults(&image);
+        let ours = HighlightReconstruction.defaults(&image, &Base::new(OPERATIONS, &image));
         let theirs = operation_defaults(&image);
         assert_eq!(
             ours.number(CLIP).to_bits(),
@@ -246,7 +247,11 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
         assert_eq!(CHOICES[theirs.choice("mode") as usize], method);
         assert_eq!(method, "opposed");
     }
-    let clip = |image: &ImageContext| HighlightReconstruction.defaults(image).number(CLIP);
+    let clip = |image: &ImageContext| {
+        HighlightReconstruction
+            .defaults(image, &Base::new(OPERATIONS, image))
+            .number(CLIP)
+    };
     assert_eq!(clip(&limited(0.9)), 0.9);
     assert_eq!(clip(&limited(1.2)), 1.0);
     assert_eq!(clip(&limited(-0.5)), 0.0);
@@ -263,7 +268,7 @@ fn at_its_defaults_it_sets_nothing() {
                 .bind(&ToolValues::new(), &image, &base)
                 .is_empty()
         );
-        let defaults = HighlightReconstruction.defaults(&image);
+        let defaults = HighlightReconstruction.defaults(&image, &Base::new(OPERATIONS, &image));
         let written: Vec<(&str, ControlValue)> = CONTROLS
             .iter()
             .map(|control| (control.id, defaults.get(control.id).unwrap().clone()))
@@ -335,7 +340,7 @@ fn what_is_not_ported_takes_only_its_default() {
 fn its_controls_act_on_a_colour_raw_only() {
     for image in images() {
         let colour = image.camera.as_ref().is_some_and(|c| c.cfa.is_some());
-        let defaults = HighlightReconstruction.defaults(&image);
+        let defaults = HighlightReconstruction.defaults(&image, &Base::new(OPERATIONS, &image));
         for control in &CONTROLS {
             assert_eq!(
                 HighlightReconstruction.available(control.id, &defaults, &image),

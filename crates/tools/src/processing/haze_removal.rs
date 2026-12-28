@@ -165,7 +165,8 @@ mod tests {
         for &(control, value) in set {
             values.set(control, ControlValue::Number(value));
         }
-        let values = values.off_defaults(&HazeRemoval.defaults(&image));
+        let values =
+            values.off_defaults(&HazeRemoval.defaults(&image, &Base::new(OPERATIONS, &image)));
         HazeRemoval.bind(&values, &image, &Base::new(OPERATIONS, &image))
     }
 

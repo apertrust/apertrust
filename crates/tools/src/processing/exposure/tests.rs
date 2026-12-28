@@ -39,7 +39,7 @@ fn raw(exposure_bias: f32) -> ImageContext {
 /// for it, as the session asks of an untouched photo; and the same with other values,
 /// since Exposure's availability reads the photo alone.
 fn available(control: &str, image: &ImageContext) -> bool {
-    let defaults = Exposure.defaults(image);
+    let defaults = Exposure.defaults(image, &Base::new(OPERATIONS, image));
     let answer = Exposure.available(control, &defaults, image);
     let mut moved = defaults;
     moved.set("undo_exposure_compensation", ControlValue::Bool(false));
@@ -58,7 +58,7 @@ fn bind(set: &[(&str, ControlValue)], image: &ImageContext) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Exposure.defaults(image));
+    let values = values.off_defaults(&Exposure.defaults(image, &Base::new(OPERATIONS, image)));
     Exposure.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -359,7 +359,11 @@ fn at_its_defaults_it_sets_nothing() {
 
 #[test]
 fn compensate_camera_exposure_is_off_by_default_only_for_an_image_that_is_not_a_raw() {
-    let flag = |image: &ImageContext| Exposure.defaults(image).flag("undo_exposure_compensation");
+    let flag = |image: &ImageContext| {
+        Exposure
+            .defaults(image, &Base::new(OPERATIONS, image))
+            .flag("undo_exposure_compensation")
+    };
     assert!(flag(&raw(0.0)));
     assert!(!flag(&ImageContext::full(8, 8)));
     assert!(!available("undo_exposure_compensation", &raw(0.0)));
@@ -373,7 +377,7 @@ fn compensate_camera_exposure_is_off_by_default_only_for_an_image_that_is_not_a_
 #[test]
 fn its_pickers_are_offered_in_manual_mode_alone() {
     let image = raw(-0.67);
-    let manual = Exposure.defaults(&image);
+    let manual = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
     let mut automatic = manual.clone();
     automatic.set("mode", ControlValue::Choice(AUTOMATIC));
     let ids = DEFINITION.pickers.iter().map(|picker| picker.id);
@@ -404,7 +408,7 @@ fn it_publishes_darktable_s_effective_exposure() {
             for camera in [false, true] {
                 for highlights in [false, true] {
                     for mode in [0, AUTOMATIC] {
-                        let mut values = Exposure.defaults(&image);
+                        let mut values = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
                         values.set("undo_exposure_compensation", ControlValue::Bool(camera));
                         values.set("undo_highlight_protection", ControlValue::Bool(highlights));
                         values.set("exposure", number(0.45));
@@ -429,7 +433,7 @@ fn it_publishes_darktable_s_effective_exposure() {
     }
     // The defaults on a raw: 0.7 EV, the bias compensated.
     let image = raw(-0.67);
-    let defaults = Exposure.defaults(&image);
+    let defaults = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
     let published = Exposure
         .publish(EFFECTIVE_EXPOSURE, &defaults, &image)
         .unwrap();
@@ -449,7 +453,11 @@ fn highlight_preservation_mode_gives_back_what_the_camera_held_back() {
     // On on every photo, as darktable's first instance; it can act only where the
     // camera held exposure back, as darktable shows it only there.
     for image in [raw(0.0), preserving(0.0, 0.5), ImageContext::full(8, 8)] {
-        assert!(Exposure.defaults(&image).flag("undo_highlight_protection"));
+        assert!(
+            Exposure
+                .defaults(&image, &Base::new(OPERATIONS, &image))
+                .flag("undo_highlight_protection")
+        );
     }
     assert!(!available("undo_highlight_protection", &raw(-0.67)));
     assert!(!available(
@@ -777,7 +785,12 @@ fn exposure_is_the_parameter_its_default_the_photo_s() {
         (monochrome, 0.0),
         (ImageContext::full(8, 8), 0.0),
     ] {
-        assert_eq!(Exposure.defaults(&image).number("exposure"), expected);
+        assert_eq!(
+            Exposure
+                .defaults(&image, &Base::new(OPERATIONS, &image))
+                .number("exposure"),
+            expected
+        );
         let base = Base::new(OPERATIONS, &image);
         assert_eq!(base.float(EXPOSURE, "exposure"), expected);
     }
@@ -942,7 +955,7 @@ fn reading(image: &ImageContext, rgb: [f32; 3]) -> Reading {
 
 /// Exposure's controls at `image`'s defaults, with these set.
 fn values(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Controls {
-    let mut values = Exposure.defaults(image);
+    let mut values = Exposure.defaults(image, &Base::new(OPERATIONS, image));
     for (control, value) in set {
         values.set(control, value.clone());
     }

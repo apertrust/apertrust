@@ -190,8 +190,15 @@ impl Engine {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let tool = edit::tool(&self.tools, id)?;
         let stage = self.around(adjust.operation)?.stage;
-        let values = open.edit.every(tool, &open.image);
-        let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+        let values = open.edit.every(tool, &open.image, &open.base);
+        let image = values::for_tool(
+            tool,
+            &open.edit,
+            &self.tools,
+            self.operations,
+            &open.image,
+            &open.base,
+        );
         let gesture = OperationGesture::Scroll {
             reading,
             steps: waiting.steps,

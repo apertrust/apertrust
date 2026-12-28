@@ -45,6 +45,7 @@ use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
+use apertrust_tools::Base;
 use apertrust_tools::processing::levels::{
     self, BLUE_BLACK, BLUE_GREY, BLUE_WHITE, CAPTURED_LIGHT, DEFAULTS, FINAL_TONES, GAP,
     GREEN_BLACK, GREEN_GREY, GREEN_WHITE, LUMA_BLACK, LUMA_GREY, LUMA_WHITE, LUMINANCE, Levels,
@@ -80,11 +81,15 @@ const ROWS: Rows = Rows {
 
 /// `control` set to `value` in `edit`, with its follow writes, as the session sets it.
 fn set(edit: &mut Edit, control: &str, value: ControlValue) {
+    static BASE: std::sync::OnceLock<Base> = std::sync::OnceLock::new();
     let before = edit.clone();
     let image = common::photo();
-    edit.set_control(&Levels, control, value, &image).unwrap();
+    let base = BASE.get_or_init(|| Base::new(OPERATIONS, &image));
+    edit.set_control(&Levels, control, value, &image, base)
+        .unwrap();
     let written = [Levels.definition().control(control).unwrap().id];
-    edit.follow(&before, &Levels, &written, &image).unwrap();
+    edit.follow(&before, &Levels, &written, &image, base)
+        .unwrap();
 }
 
 /// An edit with these controls set in this order, each as the session sets it.
@@ -473,7 +478,12 @@ fn l8_a_place_switched_while_the_tool_stays_off_changes_nothing() {
         values.set(WORKS_ON, ControlValue::Choice(FINAL_TONES));
         let mut switched = edit.clone();
         switched
-            .set_tool(&Levels, &values, &common::photo())
+            .set_tool(
+                &Levels,
+                &values,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
             .unwrap();
         assert!(!switched.is_on(&Levels), "L8: {set:?}");
         assert_ne!(switched, edit, "L8: {set:?}");

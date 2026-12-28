@@ -21,6 +21,7 @@
 //! way, which its tests call under their own names. Each switched tool's test file
 //! includes it with `mod switched;`.
 
+use apertrust_tools::Base;
 use std::path::PathBuf;
 
 use apertrust_engine::compute::GpuImage;
@@ -66,8 +67,14 @@ fn turned_off(tool: &dyn ProcessingTool) -> Edit {
 pub fn on_at_defaults(tool: &dyn ProcessingTool, image: &ImageContext) -> Edit {
     let control = &tool.definition().controls[0];
     let mut edit = Edit::default();
-    edit.set_control(tool, control.id, control.default(), image)
-        .unwrap();
+    edit.set_control(
+        tool,
+        control.id,
+        control.default(),
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
     assert!(edit.is_on(tool));
     edit
 }
@@ -154,8 +161,14 @@ impl Rows {
                 ControlValue::Choice(_) => ControlValue::Choice(value as u32),
                 _ => ControlValue::Number(value),
             };
-            edit.set_control(self.tool, control, value, &common::photo())
-                .unwrap();
+            edit.set_control(
+                self.tool,
+                control,
+                value,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
+            .unwrap();
         }
         edit
     }

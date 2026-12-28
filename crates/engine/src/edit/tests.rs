@@ -27,10 +27,22 @@ fn defaults_that_panic_during_follow_restore_the_previous_edit() {
     let image = testing::image();
     let before = Edit::default();
     let mut edit = before.clone();
-    edit.set_control(&Defaultless, "amount", ControlValue::Number(5.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Defaultless,
+        "amount",
+        ControlValue::Number(5.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert!(matches!(
-        edit.follow(&before, &Defaultless, &["amount"], &image),
+        edit.follow(
+            &before,
+            &Defaultless,
+            &["amount"],
+            &image,
+            &Base::new(OPERATIONS, &image)
+        ),
         Err(EditError::FollowFailed {
             tool: "defaultless",
             ..
@@ -85,10 +97,17 @@ fn a_tool_at_its_defaults_adds_nothing() {
         "brightness",
         ControlValue::Number(0.0),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
-    edit.set_control(&Sample, "size", ControlValue::Choice(2), &testing::image())
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "size",
+        ControlValue::Choice(2),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
+    .unwrap();
     edit.keep(&Sample, "grain", true).unwrap();
     assert!(!edit.is_empty());
     assert_eq!(planned(&edit), planned(&Edit::default()));
@@ -102,6 +121,7 @@ fn tool_values_become_the_parameters_their_binding_derives() {
         "brightness",
         ControlValue::Number(0.5),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     edit.set_control(
@@ -109,10 +129,17 @@ fn tool_values_become_the_parameters_their_binding_derives() {
         "grain",
         ControlValue::Number(40.0),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
-    edit.set_control(&Sample, "size", ControlValue::Choice(2), &testing::image())
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "size",
+        ControlValue::Choice(2),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
+    .unwrap();
     edit.set_param(
         OPERATIONS,
         TOOLS,
@@ -167,7 +194,8 @@ fn values_out_of_range_of_another_kind_or_unknown_are_refused() {
             &Sample,
             "brightness",
             ControlValue::Number(4.5),
-            &testing::image()
+            &testing::image(),
+            &Base::new(OPERATIONS, &testing::image())
         )),
         EditError::Control {
             source: ControlError::OutOfRange { .. },
@@ -179,7 +207,8 @@ fn values_out_of_range_of_another_kind_or_unknown_are_refused() {
             &Sample,
             "size",
             ControlValue::Number(1.0),
-            &testing::image()
+            &testing::image(),
+            &Base::new(OPERATIONS, &testing::image())
         )),
         EditError::Control {
             source: ControlError::WrongKind { .. },
@@ -191,7 +220,8 @@ fn values_out_of_range_of_another_kind_or_unknown_are_refused() {
             &Sample,
             "contrast",
             ControlValue::Number(1.0),
-            &testing::image()
+            &testing::image(),
+            &Base::new(OPERATIONS, &testing::image())
         )),
         EditError::UnknownControl { .. }
     ));
@@ -310,6 +340,7 @@ fn a_misbehaving_binding_leaves_out_only_its_own_tool() {
         "brightness",
         ControlValue::Number(0.5),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     let derived = |edit: &Edit| {
@@ -344,6 +375,7 @@ fn a_misbehaving_binding_leaves_out_only_its_own_tool() {
             control,
             ControlValue::Bool(true),
             &testing::image(),
+            &Base::new(OPERATIONS, &testing::image()),
         )
         .unwrap();
         let (exposure, failed) = derived(&edit);
@@ -376,6 +408,7 @@ fn keeping_marks_a_control_and_releasing_leaves_its_value() {
         "grain",
         ControlValue::Number(10.0),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     edit.keep(&Sample, "grain", false).unwrap();
@@ -434,6 +467,7 @@ fn an_option_its_tool_gets_wrong_changes_nothing_and_is_the_tool_s_fault() {
         "brightness",
         ControlValue::Number(1.0),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     edit.keep(&Wrong, "grain", true).unwrap();
@@ -450,7 +484,13 @@ fn an_option_its_tool_gets_wrong_changes_nothing_and_is_the_tool_s_fault() {
         ("camera", "sample.look: camera failed: it writes nothing"),
     ] {
         let error = edit
-            .apply_preset(&Wrong, "look", option, &image)
+            .apply_preset(
+                &Wrong,
+                "look",
+                option,
+                &image,
+                &Base::new(OPERATIONS, &image),
+            )
             .unwrap_err();
         let EditError::PresetFailed {
             tool,
@@ -476,12 +516,24 @@ fn an_option_the_row_lacks_is_unknown_or_not_listed_by_whether_the_row_lists() {
     use apertrust_tools::testing::{Follow, Following};
     let image = testing::image();
     let mut edit = Edit::default();
-    let lacks = edit.apply_preset(&Following(Follow::Look), "look", "film", &image);
+    let lacks = edit.apply_preset(
+        &Following(Follow::Look),
+        "look",
+        "film",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(
         matches!(&lacks, Err(EditError::UnknownOption { option, .. }) if option == "film"),
         "{lacks:?}"
     );
-    let lacks = edit.apply_preset(&Sample, "look", "film", &image);
+    let lacks = edit.apply_preset(
+        &Sample,
+        "look",
+        "film",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(
         matches!(&lacks, Err(EditError::NotListed { option, .. }) if option == "film"),
         "{lacks:?}"
@@ -526,8 +578,20 @@ fn set_following(
     value: ControlValue,
 ) -> Result<FellBack, EditError> {
     let before = edit.clone();
-    edit.set_control(tool, control, value, &testing::image())?;
-    edit.follow(&before, tool, written(tool, control), &testing::image())
+    edit.set_control(
+        tool,
+        control,
+        value,
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )?;
+    edit.follow(
+        &before,
+        tool,
+        written(tool, control),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
 }
 
 #[test]
@@ -547,15 +611,27 @@ fn a_change_s_follow_writes_are_written_with_it_each_kept() {
     set_following(&mut edit, tool, "grain", ControlValue::Number(70.0)).unwrap();
     assert_eq!(edit.tools["sample"].mark("size"), None);
     // A grain set to the value it holds moves nothing, so writes nothing.
-    edit.set_control(tool, "size", ControlValue::Choice(1), &testing::image())
-        .unwrap();
+    edit.set_control(
+        tool,
+        "size",
+        ControlValue::Choice(1),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
+    .unwrap();
     set_following(&mut edit, tool, "grain", ControlValue::Number(70.0)).unwrap();
     assert_eq!(edit.tools["sample"].choice("size"), Some(1));
     // A reset is a change to the default, with its follow writes: a fine grain.
     let before = edit.clone();
     edit.reset_control(tool, "grain").unwrap();
-    edit.follow(&before, tool, written(tool, "grain"), &testing::image())
-        .unwrap();
+    edit.follow(
+        &before,
+        tool,
+        written(tool, "grain"),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
+    .unwrap();
     let values = &edit.tools["sample"];
     assert_eq!(
         (values.get("grain"), values.choice("size")),
@@ -583,6 +659,7 @@ fn a_follow_write_its_tool_gets_wrong_is_refused_and_changes_nothing() {
             "brightness",
             ControlValue::Number(1.0),
             &testing::image(),
+            &Base::new(OPERATIONS, &testing::image()),
         )
         .unwrap();
         let before = edit.clone();
@@ -614,9 +691,16 @@ fn a_follow_write_to_a_control_set_together_is_left_out() {
     let mut edit = Edit::default();
     let before = edit.clone();
     let values = [("grain".to_owned(), ControlValue::Number(60.0))];
-    edit.set_controls(tool, &values, &image).unwrap();
-    edit.follow_together(&before, tool, &["grain"], &image)
+    edit.set_controls(tool, &values, &image, &Base::new(OPERATIONS, &image))
         .unwrap();
+    edit.follow_together(
+        &before,
+        tool,
+        &["grain"],
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let values = &edit.tools["sample"];
     assert_eq!(
         (values.get("grain"), values.mark("grain")),
@@ -687,7 +771,12 @@ fn set_clamping(
 ) -> Result<(), EditError> {
     let before = edit.clone();
     set_following(edit, tool, control, ControlValue::Number(value))?;
-    edit.clamp(&before, &[tool], &testing::image())
+    edit.clamp(
+        &before,
+        &[tool],
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    )
 }
 
 /// Sample's coarseness reaches up to 100 % plus the bias (decision 30): a value outside
@@ -753,12 +842,24 @@ fn a_saved_number_outside_its_moved_range_is_clamped_as_it_is_read() {
     let image = testing::image();
     let mut edit = Edit::default();
     // Set in an order no change can reach: the bias's clamp skipped.
-    edit.set_control(&Sample, "coarseness", ControlValue::Number(150.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "coarseness",
+        ControlValue::Number(150.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit.keep(&Sample, "coarseness", false).unwrap();
-    edit.set_control(&Sample, "bias", ControlValue::Number(20.0), &image)
-        .unwrap();
-    let warnings = edit.clamp_read(TOOLS, &image);
+    edit.set_control(
+        &Sample,
+        "bias",
+        ControlValue::Number(20.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    let warnings = edit.clamp_read(TOOLS, &image, &Base::new(OPERATIONS, &image));
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(
         warnings[0].starts_with("sample.coarseness is 150"),
@@ -769,7 +870,10 @@ fn a_saved_number_outside_its_moved_range_is_clamped_as_it_is_read() {
         (values.number("coarseness"), values.mark("coarseness")),
         (Some(120.0), None)
     );
-    assert!(edit.clamp_read(TOOLS, &image).is_empty());
+    assert!(
+        edit.clamp_read(TOOLS, &image, &Base::new(OPERATIONS, &image))
+            .is_empty()
+    );
 }
 
 /// A tool whose defaults for the photo panic is passed over where every tool's
@@ -782,9 +886,21 @@ fn a_tool_whose_defaults_panic_leaves_the_others_ranges_to_hold() {
     let tools: &[&dyn ProcessingTool] = &[&Defaultless, &Sample];
     let number = ControlValue::Number;
     let mut edit = Edit::default();
-    edit.set_control(&Defaultless, "amount", number(5.0), &image)
-        .unwrap();
-    let outside = edit.set_control(&Defaultless, "amount", number(50.0), &image);
+    edit.set_control(
+        &Defaultless,
+        "amount",
+        number(5.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    let outside = edit.set_control(
+        &Defaultless,
+        "amount",
+        number(50.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(
         matches!(
             outside,
@@ -795,20 +911,39 @@ fn a_tool_whose_defaults_panic_leaves_the_others_ranges_to_hold() {
         ),
         "{outside:?}"
     );
-    edit.set_control(&Sample, "coarseness", number(150.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "coarseness",
+        number(150.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let before = edit.clone();
-    edit.set_control(&Sample, "bias", number(20.0), &image)
+    edit.set_control(
+        &Sample,
+        "bias",
+        number(20.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    edit.clamp(&before, tools, &image, &Base::new(OPERATIONS, &image))
         .unwrap();
-    edit.clamp(&before, tools, &image).unwrap();
     assert_eq!(edit.tools["sample"].number("coarseness"), Some(120.0));
 
     // Saved in an order no change can reach, as a hand-written file may hold it.
     let mut saved = before;
     saved
-        .set_control(&Sample, "bias", number(20.0), &image)
+        .set_control(
+            &Sample,
+            "bias",
+            number(20.0),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
         .unwrap();
-    let warnings = saved.clamp_read(tools, &image);
+    let warnings = saved.clamp_read(tools, &image, &Base::new(OPERATIONS, &image));
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert_eq!(saved.tools["sample"].number("coarseness"), Some(120.0));
     assert_eq!(saved.tools["defaultless"].number("amount"), Some(5.0));
@@ -823,6 +958,7 @@ fn an_infinite_value_from_a_view_s_inverse_is_the_tool_s_fault_and_changes_nothi
         "brightness",
         ControlValue::Number(1.0),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     let before = edit.clone();
@@ -834,6 +970,7 @@ fn an_infinite_value_from_a_view_s_inverse_is_the_tool_s_fault_and_changes_nothi
             "difference",
             ControlValue::Number(-40.0),
             &image,
+            &Base::new(OPERATIONS, &image),
         )
         .unwrap_err();
     assert!(
@@ -917,7 +1054,13 @@ fn an_option_the_photo_does_not_list_is_refused_and_one_it_lists_set() {
     let mut edit = Edit::default();
     let camera = ControlValue::Choice(3);
     assert_eq!(
-        edit.set_control(&Sample, "method", camera.clone(), &plain),
+        edit.set_control(
+            &Sample,
+            "method",
+            camera.clone(),
+            &plain,
+            &Base::new(OPERATIONS, &plain)
+        ),
         Err(EditError::NotListed {
             tool: "sample",
             control: "method",
@@ -925,22 +1068,43 @@ fn an_option_the_photo_does_not_list_is_refused_and_one_it_lists_set() {
         })
     );
     assert!(edit.is_empty());
-    edit.set_control(&Sample, "method", camera.clone(), &image)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "method",
+        camera.clone(),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(edit.tool("sample").unwrap().get("method"), Some(&camera));
     edit.reset_control(&Sample, "method").unwrap();
     assert!(edit.is_empty());
     // A number reads no list; a choice reads its own.
     let grain = Sample.definition().control("grain").unwrap();
-    assert_eq!(listed(&Sample, grain, &plain), (Vec::new(), None));
+    assert_eq!(
+        listed(&Sample, grain, &plain, &Base::new(OPERATIONS, &plain)),
+        (Vec::new(), None)
+    );
     let asked = || NARROW_ASKED.with(std::cell::Cell::get);
     let before = asked();
     let narrow = Narrow(Fault::None);
-    edit.set_control(&narrow, "grain", ControlValue::Number(10.0), &plain)
-        .unwrap();
+    edit.set_control(
+        &narrow,
+        "grain",
+        ControlValue::Number(10.0),
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    )
+    .unwrap();
     assert_eq!(asked(), before);
-    edit.set_control(&narrow, "size", ControlValue::Choice(0), &plain)
-        .unwrap();
+    edit.set_control(
+        &narrow,
+        "size",
+        ControlValue::Choice(0),
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    )
+    .unwrap();
     assert_eq!(asked(), before + 1);
 }
 
@@ -950,7 +1114,13 @@ fn a_preset_or_a_follow_write_of_an_option_the_photo_does_not_list_is_the_tool_s
     let tool = Narrow(Fault::None);
     let mut edit = Edit::default();
     let error = edit
-        .apply_preset(&tool, "look", "grainy", &plain)
+        .apply_preset(
+            &tool,
+            "look",
+            "grainy",
+            &plain,
+            &Base::new(OPERATIONS, &plain),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -962,14 +1132,34 @@ fn a_preset_or_a_follow_write_of_an_option_the_photo_does_not_list_is_the_tool_s
     );
     assert!(edit.is_empty());
     // On a photo that lists coarse, grainy applies.
-    edit.apply_preset(&tool, "look", "grainy", &biased(-0.7))
-        .unwrap();
+    edit.apply_preset(
+        &tool,
+        "look",
+        "grainy",
+        &biased(-0.7),
+        &Base::new(OPERATIONS, &biased(-0.7)),
+    )
+    .unwrap();
     // Grain above 50 % writes size coarse, which this photo does not list.
     let mut edit = Edit::default();
     let before = edit.clone();
-    edit.set_control(&tool, "grain", ControlValue::Number(60.0), &plain)
-        .unwrap();
-    let error = edit.follow(&before, &tool, &["grain"], &plain).unwrap_err();
+    edit.set_control(
+        &tool,
+        "grain",
+        ControlValue::Number(60.0),
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    )
+    .unwrap();
+    let error = edit
+        .follow(
+            &before,
+            &tool,
+            &["grain"],
+            &plain,
+            &Base::new(OPERATIONS, &plain),
+        )
+        .unwrap_err();
     assert!(
         matches!(
             &error,
@@ -982,12 +1172,31 @@ fn a_preset_or_a_follow_write_of_an_option_the_photo_does_not_list_is_the_tool_s
     // A write of the option the size holds already, from another photo's edit, changes
     // nothing and fails nothing.
     let mut edit = Edit::default();
-    edit.set_control(&tool, "size", ControlValue::Choice(2), &biased(-0.7))
-        .unwrap();
+    edit.set_control(
+        &tool,
+        "size",
+        ControlValue::Choice(2),
+        &biased(-0.7),
+        &Base::new(OPERATIONS, &biased(-0.7)),
+    )
+    .unwrap();
     let before = edit.clone();
-    edit.set_control(&tool, "grain", ControlValue::Number(60.0), &plain)
-        .unwrap();
-    edit.follow(&before, &tool, &["grain"], &plain).unwrap();
+    edit.set_control(
+        &tool,
+        "grain",
+        ControlValue::Number(60.0),
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    )
+    .unwrap();
+    edit.follow(
+        &before,
+        &tool,
+        &["grain"],
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    )
+    .unwrap();
     let size = edit.tool("sample").unwrap().get("size");
     assert_eq!(size, Some(&ControlValue::Choice(2)));
 }
@@ -996,7 +1205,12 @@ fn a_preset_or_a_follow_write_of_an_option_the_photo_does_not_list_is_the_tool_s
 fn a_list_that_panics_or_does_not_hold_together_lists_every_option() {
     let plain = testing::image();
     let size = Sample.definition().control("size").unwrap();
-    let narrow = listed(&Narrow(Fault::None), size, &plain);
+    let narrow = listed(
+        &Narrow(Fault::None),
+        size,
+        &plain,
+        &Base::new(OPERATIONS, &plain),
+    );
     assert_eq!(narrow, (vec!["fine", "medium"], None));
     for (fault, says) in [
         (Fault::Panics, "no list for size"),
@@ -1005,13 +1219,19 @@ fn a_list_that_panics_or_does_not_hold_together_lists_every_option() {
             "size lists an option twice or out of order",
         ),
     ] {
-        let (listed, failed) = listed(&Narrow(fault), size, &plain);
+        let (listed, failed) = listed(&Narrow(fault), size, &plain, &Base::new(OPERATIONS, &plain));
         assert_eq!(listed, ["fine", "medium", "coarse"]);
         assert_eq!(failed.as_deref(), Some(says));
         // So every option is taken.
         let mut edit = Edit::default();
-        edit.set_control(&Narrow(fault), "size", ControlValue::Choice(2), &plain)
-            .unwrap();
+        edit.set_control(
+            &Narrow(fault),
+            "size",
+            ControlValue::Choice(2),
+            &plain,
+            &Base::new(OPERATIONS, &plain),
+        )
+        .unwrap();
     }
 }
 
@@ -1054,13 +1274,25 @@ fn a_switched_tool_is_on_from_a_control_s_write_until_its_reset() {
     assert!(!edit.is_on(&Grain));
     assert_eq!(planned_with_grain(&edit), none);
     // A write at the default turns it on, grain at the operation's defaults.
-    edit.set_control(&Grain, "strength", ControlValue::Number(25.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Grain,
+        "strength",
+        ControlValue::Number(25.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert!(edit.is_on(&Grain));
     assert_eq!(grain(&edit), Some(Vec::new()));
     // A move binds only the control moved.
-    edit.set_control(&Grain, "strength", ControlValue::Number(40.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Grain,
+        "strength",
+        ControlValue::Number(40.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let strength = vec![("strength".to_owned(), Value::Float(40.0))];
     assert_eq!(grain(&edit), Some(strength));
     // Its reset, and every keep released, leave it on at darktable's defaults.
@@ -1085,8 +1317,14 @@ fn a_tool_on_by_default_is_on_until_turned_off_and_its_reset_turns_it_on() {
     let image = testing::image();
     let mut edit = Edit::default();
     assert!(edit.is_on(&Sample));
-    edit.set_control(&Sample, "brightness", ControlValue::Number(0.5), &image)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "brightness",
+        ControlValue::Number(0.5),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let values = edit.tool("sample").unwrap().clone();
     assert!(!values.enabled() && !values.disabled());
     let operations = |edit: &Edit| -> Vec<&str> {
@@ -1113,7 +1351,13 @@ fn a_tool_on_by_default_is_on_until_turned_off_and_its_reset_turns_it_on() {
     assert_eq!(on.tool("sample"), Some(&values));
     let mut written = edit.clone();
     written
-        .set_control(&Sample, "brightness", ControlValue::Number(0.5), &image)
+        .set_control(
+            &Sample,
+            "brightness",
+            ControlValue::Number(0.5),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
         .unwrap();
     assert!(written.is_on(&Sample));
     edit.reset_tool(&Sample);
@@ -1138,19 +1382,39 @@ fn resetting_a_coordinate_of_a_tool_off_keeps_it_off() {
         "temperature",
         number(4000.0),
         &image,
+        &Base::new(OPERATIONS, &image),
     )
     .unwrap();
-    edit.set_coordinate(&mut held, &WhiteBalance, "tint", number(1.2), &image)
-        .unwrap();
+    edit.set_coordinate(
+        &mut held,
+        &WhiteBalance,
+        "tint",
+        number(1.2),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit.enable(&WhiteBalance, false).unwrap();
-    edit.reset_coordinate(&mut held, &WhiteBalance, "temperature", &image)
-        .unwrap();
+    edit.reset_coordinate(
+        &mut held,
+        &WhiteBalance,
+        "temperature",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert!(!edit.is_on(&WhiteBalance));
     let values = edit.tool("white_balance").unwrap();
     assert!(values.disabled());
     let view = &WhiteBalance.definition().views[0];
     let tint = edit
-        .coordinates(&held, &WhiteBalance, view, &image)
+        .coordinates(
+            &held,
+            &WhiteBalance,
+            view,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
         .unwrap();
     assert!((tint[1] - 1.2).abs() < 1e-3, "{tint:?}");
 }
@@ -1181,13 +1445,25 @@ fn a_preset_row_that_follows_takes_the_follow_writes_and_another_none() {
     };
     // Sample's grainy writes grain 50 and size coarse: no follow rewrites its size.
     let mut edit = Edit::default();
-    edit.apply_preset(&Following(Follow::Size), "look", "grainy", &image)
-        .unwrap();
+    edit.apply_preset(
+        &Following(Follow::Size),
+        "look",
+        "grainy",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(size(&edit), Some(ControlValue::Choice(2)));
     // Coarse writes grain 60 alone, and its follow write sets size coarse with it.
     let mut edit = Edit::default();
-    edit.apply_preset(&Following(Follow::Look), "look", "coarse", &image)
-        .unwrap();
+    edit.apply_preset(
+        &Following(Follow::Look),
+        "look",
+        "coarse",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let grain = edit
         .tool("sample")
         .and_then(|tool| tool.get("grain").cloned());
@@ -1195,8 +1471,14 @@ fn a_preset_row_that_follows_takes_the_follow_writes_and_another_none() {
     assert_eq!(size(&edit), Some(ControlValue::Choice(2)));
     // Untouched moves nothing, so nothing follows.
     let mut edit = Edit::default();
-    edit.apply_preset(&Following(Follow::Look), "look", "untouched", &image)
-        .unwrap();
+    edit.apply_preset(
+        &Following(Follow::Look),
+        "look",
+        "untouched",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(size(&edit), None);
 }
 
@@ -1242,13 +1524,25 @@ fn an_instance_at_its_defaults_adds_no_pass() {
     assert_eq!(planned_curves(&edit), (Vec::new(), 0));
     // On at every default: the first instance alone, at the operation's defaults.
     for control in ["luma", "rgb"] {
-        edit.set_control(&Stacked, control, ControlValue::Number(1.0), &image)
-            .unwrap();
+        edit.set_control(
+            &Stacked,
+            control,
+            ControlValue::Number(1.0),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
         assert_eq!(planned_curves(&edit), (vec![(0, Vec::new())], 1));
     }
     // The second instance off its defaults runs after the first, with its own values.
-    edit.set_control(&Stacked, "rgb", ControlValue::Number(0.8), &image)
-        .unwrap();
+    edit.set_control(
+        &Stacked,
+        "rgb",
+        ControlValue::Number(0.8),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let top = |y: f32| ("curve_nodes_0_1_y".to_owned(), Value::Float(y));
     let second = (
         1,
@@ -1258,8 +1552,14 @@ fn an_instance_at_its_defaults_adds_no_pass() {
         planned_curves(&edit),
         (vec![(0, Vec::new()), second.clone()], 2)
     );
-    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
-        .unwrap();
+    edit.set_control(
+        &Stacked,
+        "luma",
+        ControlValue::Number(0.9),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(
         planned_curves(&edit),
         (vec![(0, vec![top(0.9)]), second], 2)
@@ -1301,27 +1601,57 @@ fn dynamic_range_runs_its_chosen_method_s_operation_alone() {
     let mut edit = Edit::default();
     assert_eq!(planned(&edit), [("agx", Vec::new())]);
     let contrast = ControlValue::Number(4.0);
-    edit.set_control(&DynamicRange, "agx_contrast", contrast, &image)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        "agx_contrast",
+        contrast,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let agx = planned(&edit);
     assert_eq!(agx.len(), 1);
     assert_eq!(agx[0].0, "agx");
     // Sigmoid chosen at its defaults: `sigmoid` at darktable's, `agx` left out.
-    edit.set_control(&DynamicRange, METHOD, method("sigmoid"), &image)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        METHOD,
+        method("sigmoid"),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(planned(&edit), [("sigmoid", Vec::new())]);
     let sigmoid_contrast = ControlValue::Number(2.0);
-    edit.set_control(&DynamicRange, "sigmoid_contrast", sigmoid_contrast, &image)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        "sigmoid_contrast",
+        sigmoid_contrast,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let contrast = vec![("middle_grey_contrast".to_owned(), Value::Float(2.0))];
     assert_eq!(planned(&edit), [("sigmoid", contrast)]);
     // A switch back gives AgX's values back.
-    edit.set_control(&DynamicRange, METHOD, method("agx"), &image)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        METHOD,
+        method("agx"),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(planned(&edit), agx);
     // Turned off, neither method's operation runs.
-    edit.set_control(&DynamicRange, METHOD, method("sigmoid"), &image)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        METHOD,
+        method("sigmoid"),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit.enable(&DynamicRange, false).unwrap();
     assert_eq!(planned(&edit), []);
 }
@@ -1339,13 +1669,31 @@ fn dynamic_range_s_reset_keeps_its_method() {
     };
     for id in ["sigmoid", "agx"] {
         let mut edit = Edit::default();
-        edit.set_control(&DynamicRange, METHOD, method(id), &image)
-            .unwrap();
+        edit.set_control(
+            &DynamicRange,
+            METHOD,
+            method(id),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
         let contrast = ControlValue::Number(2.0);
-        edit.set_control(&DynamicRange, "sigmoid_contrast", contrast.clone(), &image)
-            .unwrap();
-        edit.set_control(&DynamicRange, "agx_contrast", contrast, &image)
-            .unwrap();
+        edit.set_control(
+            &DynamicRange,
+            "sigmoid_contrast",
+            contrast.clone(),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
+        edit.set_control(
+            &DynamicRange,
+            "agx_contrast",
+            contrast,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
         edit.enable(&DynamicRange, false).unwrap();
         edit.reset_tool(&DynamicRange);
         let mut kept = ToolValues::new();
@@ -1392,10 +1740,22 @@ type Placed = (&'static str, u32, String);
 fn a_tool_s_second_slot_moves_all_of_its_instances_after_the_tone_mapper() {
     let image = testing::image();
     let mut edit = Edit::default();
-    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
-        .unwrap();
-    edit.set_control(&Stacked, "rgb", ControlValue::Number(0.8), &image)
-        .unwrap();
+    edit.set_control(
+        &Stacked,
+        "luma",
+        ControlValue::Number(0.9),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    edit.set_control(
+        &Stacked,
+        "rgb",
+        ControlValue::Number(0.8),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let planned = |tool: &dyn ProcessingTool, edit: &Edit| -> Vec<Placed> {
         let tools = [tool];
         let bound = instances(edit, OPERATIONS, &tools, &image).all().unwrap();
@@ -1458,8 +1818,14 @@ fn a_tool_s_second_slot_moves_all_of_its_instances_after_the_tone_mapper() {
 fn the_order_places_each_operation_where_its_tool_places_it() {
     let image = testing::image();
     let mut edit = Edit::default();
-    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
-        .unwrap();
+    edit.set_control(
+        &Stacked,
+        "luma",
+        ControlValue::Number(0.9),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let order = |tool: &dyn ProcessingTool, edit: &Edit| -> Vec<&'static str> {
         let kept = ["rgbcurve", "rgblevels", "agx", "filmicrgb", "colorout"];
         let bound = instances(edit, OPERATIONS, &[tool], &image);

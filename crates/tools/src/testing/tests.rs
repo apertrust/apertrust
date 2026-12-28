@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use apertrust_operations::OPERATIONS;
 
 #[test]
 fn darktable_s_step_is_get_step_s_over_the_span_at_rest() {
@@ -87,7 +88,7 @@ fn a_definition_s_sliders_are_held_to_darktable_s_each_difference_named() {
 /// `option` writes, as the session reports them: what [`ProcessingTool::matching`]
 /// reads.
 fn holding(image: &ImageContext, option: &Controls) -> Controls {
-    let mut values = Sample.defaults(image);
+    let mut values = Sample.defaults(image, &Base::new(OPERATIONS, image));
     for control in ["brightness", "grain", "size"] {
         values.set(control, option.get(control).unwrap().clone());
     }
@@ -98,7 +99,10 @@ fn holding(image: &ImageContext, option: &Controls) -> Controls {
 fn the_look_matches_the_option_its_values_hold_and_custom_off_them() {
     let image = image();
     let look = |values: &Controls| Sample.matching("look", values, &image);
-    assert_eq!(look(&Sample.defaults(&image)).as_deref(), Some("untouched"));
+    assert_eq!(
+        look(&Sample.defaults(&image, &Base::new(OPERATIONS, &image))).as_deref(),
+        Some("untouched")
+    );
     let grainy = Sample.preset("look", "grainy", &image).unwrap();
     let mut values = holding(&image, &grainy);
     assert_eq!(look(&values).as_deref(), Some("grainy"));
@@ -118,9 +122,15 @@ fn unviewed(coordinates: [f32; 2]) -> [f32; 2] {
     ["grain", "bias"].map(|id| values.number(id))
 }
 
+/// Every operation's defaults for [`image`], built once for the sweeps that read them.
+fn base() -> &'static Base {
+    static BASE: std::sync::OnceLock<Base> = std::sync::OnceLock::new();
+    BASE.get_or_init(|| Base::new(OPERATIONS, &image()))
+}
+
 /// The pair's coordinates for grain and bias, the other controls at their defaults.
 fn viewed([grain, bias]: [f32; 2]) -> [f32; 2] {
-    let mut values = Sample.defaults(&image());
+    let mut values = Sample.defaults(&image(), base());
     values.set("grain", ControlValue::Number(grain));
     values.set("bias", ControlValue::Number(bias));
     let coordinates = Sample.view("pair", &values, &image()).unwrap();
@@ -161,7 +171,11 @@ fn the_pair_round_trips_over_its_controls_and_its_coordinates_ranges() {
     assert_eq!(unviewed(viewed([37.0, 64.0])), [37.0, 64.0]);
     // No other view.
     assert_eq!(
-        Sample.view("tone", &Sample.defaults(&image()), &image()),
+        Sample.view(
+            "tone",
+            &Sample.defaults(&image(), &Base::new(OPERATIONS, &image())),
+            &image()
+        ),
         None
     );
     assert_eq!(Sample.unview("pair", &[100.0], &image()), None);
@@ -171,7 +185,7 @@ fn the_pair_round_trips_over_its_controls_and_its_coordinates_ranges() {
 fn the_twin_s_views_hold_together_and_invert_to_a_rounding() {
     TWIN.check().unwrap();
     let image = image();
-    let defaults = Twin.defaults(&image);
+    let defaults = Twin.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_eq!(
         Twin.view("pair", &defaults, &image),
         Some(vec![80.0, -40.0])
@@ -197,7 +211,7 @@ fn the_twin_s_views_hold_together_and_invert_to_a_rounding() {
 fn coarseness_is_available_only_on_coarse_grain_that_is_on_and_sets_nothing_otherwise() {
     let image = image();
     let available = |size: u32, grain: f32| {
-        let mut values = Sample.defaults(&image);
+        let mut values = Sample.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("size", ControlValue::Choice(size));
         values.set("grain", ControlValue::Number(grain));
         values.set("coarseness", ControlValue::Number(150.0));
@@ -273,7 +287,11 @@ fn the_method_lists_camera_only_on_a_photo_that_records_a_bias() {
     assert_eq!(lists(&biased), METHODS);
     assert_eq!(lists(&ImageContext::full(8, 8)), ["even", "biased", "film"]);
     for image in [plain, biased] {
-        let default = Sample.defaults(&image).get("method").unwrap().clone();
+        let default = Sample
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .get("method")
+            .unwrap()
+            .clone();
         assert_eq!(crate::check::listed(method, &lists(&image), &default), None);
     }
     // Every other control lists as provided: each option of a choice, nothing else.
@@ -321,7 +339,7 @@ fn reading(mean: [f32; 3], output: Option<[f32; 3]>) -> Reading {
 #[test]
 fn the_sample_s_pickers_write_its_controls_from_a_reading() {
     let image = image();
-    let mut values = Sample.defaults(&image);
+    let mut values = Sample.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set("brightness", ControlValue::Number(0.5));
     let keys = PickKeys::default();
     let pick = |picker, reading: &Reading, channel, last, keys| {
@@ -378,7 +396,7 @@ fn the_worked_fields_follow_the_values_and_write_typed_ones_as_grain() {
         tool.definition().worked().collect::<Vec<_>>(),
         ["total", "left"]
     );
-    let mut values = tool.defaults(&image);
+    let mut values = tool.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set("grain", ControlValue::Number(30.0));
     values.set("bias", ControlValue::Number(40.0));
     assert_eq!(tool.worked("total", &values, &image), Some(70.0));
@@ -427,7 +445,7 @@ fn the_auto_adjusting_tools_hold_and_pick() {
         );
     }
     let image = image();
-    let mut values = Lifting.defaults(&image);
+    let mut values = Lifting.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_eq!(Lifting.auto_adjust_ready(&values, &image, &[], &[]), Ok(()));
     values.set("brightness", ControlValue::Number(2.5));
     let unready = Lifting.auto_adjust_ready(&values, &image, &[], &[]);
@@ -436,7 +454,7 @@ fn the_auto_adjusting_tools_hold_and_pick() {
     let grey = reading([0.1; 3], Some([0.09; 3]));
     let lifted = Lifting.pick("brightness", &grey, &values, &image, &[], None, None, keys);
     assert_eq!(lifted.unwrap().writes.number("brightness"), 3.5);
-    let levels = Leveling.defaults(&image);
+    let levels = Leveling.defaults(&image, &Base::new(OPERATIONS, &image));
     let level = Leveling.pick("level", &grey, &levels, &image, &[], None, None, keys);
     assert!((level.unwrap().writes.number("level") - 1.0).abs() < 1e-6);
 }

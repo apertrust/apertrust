@@ -77,7 +77,8 @@ fn bind(set: &[(&str, ControlValue)], image: &ImageContext) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ColourCalibration.defaults(image));
+    let values =
+        values.off_defaults(&ColourCalibration.defaults(image, &Base::new(OPERATIONS, image)));
     ColourCalibration.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -266,7 +267,7 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
     // mixer, every weight at 0, no normalisation, darktable's version 3.
     for image in images() {
         let resolved = resolved(&image);
-        let controls = ColourCalibration.defaults(&image);
+        let controls = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
         let params = CAT.into_iter().chain(PARAMS);
         for (control, param) in params {
             let default = as_param(control, controls.get(control).unwrap());
@@ -343,7 +344,7 @@ fn at_its_defaults_it_sets_nothing() {
     for image in images() {
         assert!(bind(&[], &image).is_empty());
         // Every control written at its default for the photo is still nothing to set.
-        let defaults = ColourCalibration.defaults(&image);
+        let defaults = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
         let written: Vec<(&str, ControlValue)> = CONTROLS
             .iter()
             .map(|control| (control.id, defaults.get(control.id).unwrap().clone()))
@@ -355,7 +356,7 @@ fn at_its_defaults_it_sets_nothing() {
 #[test]
 fn each_control_off_its_default_sets_its_parameter_alone() {
     let image = crate::testing::image();
-    let defaults = ColourCalibration.defaults(&image);
+    let defaults = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let params = CAT.into_iter().chain(PARAMS);
     for (control, param) in params {
         let value = match (control, defaults.get(control).unwrap()) {
@@ -471,7 +472,7 @@ fn hue_and_chroma_are_darktable_s_lch_around_d50() {
 
 /// The tool's values with these controls set over its defaults on `image`.
 fn values_of(set: &[(&'static str, ControlValue)], image: &ImageContext) -> Controls {
-    let mut values = ColourCalibration.defaults(image);
+    let mut values = ColourCalibration.defaults(image, &Base::new(OPERATIONS, image));
     for (control, value) in set {
         values.set(control, value.clone());
     }
@@ -549,7 +550,7 @@ fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     assert_eq!(shot.swatch, Some(illuminants::illuminant_xy_to_rgb(xy)));
     // Another readout is none.
     let image = ImageContext::full(8, 8);
-    let values = ColourCalibration.defaults(&image);
+    let values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_eq!(
         ColourCalibration.readout("other", &values, &image, None),
         None
@@ -837,7 +838,10 @@ fn a_correction_pick_is_darktable_s_illuminant() {
 /// picker is not ready ([`ProcessingTool::picker_ready`]).
 #[test]
 fn a_pick_toward_a_missing_reference_writes_nothing() {
-    let values = ColourCalibration.defaults(&ImageContext::full(8, 8));
+    let values = ColourCalibration.defaults(
+        &ImageContext::full(8, 8),
+        &Base::new(OPERATIONS, &ImageContext::full(8, 8)),
+    );
     let reference = (PICKER_TARGET, ControlValue::Choice(2));
     let part = [
         reference.clone(),
@@ -964,7 +968,7 @@ fn picked_at_lightness(
 #[test]
 fn a_picker_the_tool_lacks_picks_nothing() {
     let image = ImageContext::full(8, 8);
-    let values = ColourCalibration.defaults(&image);
+    let values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let area = [0.3, 0.2, 0.1];
     let none = ColourCalibration.pick(
         "spot",
@@ -1008,7 +1012,7 @@ fn the_view_reaches_darktable_s_chroma_of_300_inside_x_and_y_s_ranges() {
 #[test]
 fn white_balance_applied_twice_shows_where_white_balance_shows_it() {
     let image = crate::testing::image();
-    let values = ColourCalibration.defaults(&image);
+    let values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     for source in [
         apertrust_plugin::CatSource::None,
         apertrust_plugin::CatSource::FromWhiteBalance,

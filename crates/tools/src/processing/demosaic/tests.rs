@@ -81,7 +81,7 @@ fn bind(set: &[(&str, ControlValue)], image: &ImageContext) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Demosaic.defaults(image));
+    let values = values.off_defaults(&Demosaic.defaults(image, &Base::new(OPERATIONS, image)));
     Demosaic.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -230,7 +230,7 @@ fn it_owns_every_parameter_of_the_operation_with_its_ranges_and_defaults() {
 fn its_defaults_are_the_operation_s_for_the_photo() {
     for image in images() {
         let base = Base::new(OPERATIONS, &image);
-        let defaults = Demosaic.defaults(&image);
+        let defaults = Demosaic.defaults(&image, &Base::new(OPERATIONS, &image));
         let Some(Value::Choice(theirs)) = base.get(DEMOSAIC, METHOD_PARAM) else {
             panic!("the method is a choice");
         };
@@ -257,7 +257,9 @@ fn its_defaults_are_the_operation_s_for_the_photo() {
     // darktable's `reload_defaults`: RCD for a Bayer sensor, Markesteijn 1-pass for an
     // X-Trans one, by darktable's values.
     let darktable = |image: &ImageContext| {
-        let name = OPERATION_CHOICES[Demosaic.defaults(image).choice(METHOD) as usize];
+        let name = OPERATION_CHOICES[Demosaic
+            .defaults(image, &Base::new(OPERATIONS, image))
+            .choice(METHOD) as usize];
         operation::METHODS.iter().find(|m| m.0 == name).unwrap().1
     };
     assert_eq!(darktable(&bayer()), 5);
@@ -269,7 +271,7 @@ fn at_its_defaults_it_sets_nothing() {
     for image in images() {
         let base = Base::new(OPERATIONS, &image);
         assert!(Demosaic.bind(&ToolValues::new(), &image, &base).is_empty());
-        let defaults = Demosaic.defaults(&image);
+        let defaults = Demosaic.defaults(&image, &Base::new(OPERATIONS, &image));
         let written: Vec<(&str, ControlValue)> = CONTROLS
             .iter()
             .map(|c| (c.id, defaults.get(c.id).unwrap().clone()))
@@ -348,7 +350,7 @@ fn what_is_not_ported_takes_only_its_default() {
 #[test]
 fn every_control_can_act_on_a_raw_and_none_on_an_image_that_is_not_one() {
     for image in images() {
-        let mut values = Demosaic.defaults(&image);
+        let mut values = Demosaic.defaults(&image, &Base::new(OPERATIONS, &image));
         for method in ["rcd", "markesteijn_1_pass"] {
             values.set(METHOD, chosen(method));
             for control in &CONTROLS {
@@ -397,7 +399,11 @@ fn d5_each_sensor_lists_darktable_s_methods() {
     assert_eq!(lists(&raw(None)), ["monochrome"]);
     let method = DEFINITION.control(METHOD).unwrap();
     for image in images() {
-        let default = Demosaic.defaults(&image).get(METHOD).unwrap().clone();
+        let default = Demosaic
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .get(METHOD)
+            .unwrap()
+            .clone();
         assert_eq!(check::listed(method, &lists(&image), &default), None);
         let alone = check::lists_only(method, &lists(&image), &default);
         assert_eq!(
@@ -471,7 +477,7 @@ fn d5_its_rows_follow_the_method_as_darktable_s_gui_changed_shows_them() {
         .into_iter()
         .filter_map(|(control, shows)| shows.then_some(control))
         .collect();
-        let mut values = Demosaic.defaults(&bayer());
+        let mut values = Demosaic.defaults(&bayer(), &Base::new(OPERATIONS, &bayer()));
         values.set(METHOD, chosen(name));
         let mut got = Vec::new();
         shown(DEFINITION.tool.tabs[0].rows, &values, &mut got);

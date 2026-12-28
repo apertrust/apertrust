@@ -73,6 +73,23 @@ fn number(value: f32) -> ControlValue {
     ControlValue::Number(value)
 }
 
+/// Every operation's defaults for `image`, kept for the last photo asked, since the rows
+/// ask for them on each move and building them resolves every operation.
+fn base(image: &ImageContext) -> std::rc::Rc<Base> {
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(ImageContext, std::rc::Rc<Base>)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    LAST.with_borrow_mut(|last| match last {
+        Some((asked, base)) if asked == image => base.clone(),
+        _ => {
+            let base = std::rc::Rc::new(Base::new(OPERATIONS, image));
+            *last = Some((image.clone(), base.clone()));
+            base
+        }
+    })
+}
+
 /// The setting called `option`, as `preset` holds it.
 fn setting(option: &str) -> ControlValue {
     ControlValue::Choice(SETTINGS.iter().position(|&o| o == option).unwrap() as u32)
@@ -102,7 +119,7 @@ fn bench() -> Bench {
 /// Every control as `edit` leaves it on `image`: its value over its default for the photo.
 fn every(edit: &Edit, image: &ImageContext) -> Controls {
     let definition = WhiteBalance.definition();
-    let mut values = WhiteBalance.defaults(image);
+    let mut values = WhiteBalance.defaults(image, &base(image));
     for (control, value) in edit.tool(TOOL).iter().flat_map(|set| set.values()) {
         values.set(definition.control(control).unwrap().id, value.clone());
     }
@@ -118,33 +135,35 @@ fn coefficients(values: &Controls) -> [f32; 3] {
 fn set(edit: &mut Edit, held: &mut Held, control: &str, value: ControlValue, image: &ImageContext) {
     let before = edit.clone();
     if WhiteBalance.definition().coordinate(control).is_some() {
-        edit.set_coordinate(held, &WhiteBalance, control, value, image)
+        edit.set_coordinate(held, &WhiteBalance, control, value, image, &base(image))
             .unwrap();
     } else {
-        edit.set_control(&WhiteBalance, control, value, image)
+        edit.set_control(&WhiteBalance, control, value, image, &base(image))
             .unwrap();
     }
     let set = edit::written(&WhiteBalance, control);
-    edit.follow(&before, &WhiteBalance, set, image).unwrap();
+    edit.follow(&before, &WhiteBalance, set, image, &base(image))
+        .unwrap();
 }
 
 /// `control` reset on `image` as the session resets it, with its follow writes.
 fn reset(edit: &mut Edit, held: &mut Held, control: &str, image: &ImageContext) {
     let before = edit.clone();
     if WhiteBalance.definition().coordinate(control).is_some() {
-        edit.reset_coordinate(held, &WhiteBalance, control, image)
+        edit.reset_coordinate(held, &WhiteBalance, control, image, &base(image))
             .unwrap();
     } else {
         edit.reset_control(&WhiteBalance, control).unwrap();
     }
     let set = edit::written(&WhiteBalance, control);
-    edit.follow(&before, &WhiteBalance, set, image).unwrap();
+    edit.follow(&before, &WhiteBalance, set, image, &base(image))
+        .unwrap();
 }
 
 /// Settings' `option` applied, as the session applies it: the option's values, no follow
 /// writes.
 fn apply(edit: &mut Edit, option: &str, image: &ImageContext) {
-    edit.apply_preset(&WhiteBalance, SETTINGS_ROW, option, image)
+    edit.apply_preset(&WhiteBalance, SETTINGS_ROW, option, image, &base(image))
         .unwrap();
 }
 
@@ -173,13 +192,13 @@ fn as_param(value: &ControlValue) -> Value {
 /// each kept there.
 fn untouched(image: &ImageContext) -> Vec<Edit> {
     let controls = WhiteBalance.definition().controls;
-    let defaults = WhiteBalance.defaults(image);
+    let defaults = WhiteBalance.defaults(image, &base(image));
     let mut written = Edit::default();
     let mut kept = Edit::default();
     for control in controls {
         let value = defaults.get(control.id).unwrap().clone();
         written
-            .set_control(&WhiteBalance, control.id, value, image)
+            .set_control(&WhiteBalance, control.id, value, image, &base(image))
             .unwrap();
         kept.keep(&WhiteBalance, control.id, true).unwrap();
     }
@@ -189,7 +208,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 /// The tool's untouched values are the operation's own on `image`.
 fn defaults_are_the_operation_s(image: &ImageContext) {
     let resolved = operation_defaults(image);
-    let defaults = WhiteBalance.defaults(image);
+    let defaults = WhiteBalance.defaults(image, &base(image));
     for control in WhiteBalance.definition().controls {
         let default = as_param(defaults.get(control.id).unwrap());
         assert_eq!(
@@ -216,14 +235,13 @@ fn w0_every_control_at_its_default_renders_as_no_edit() {
         let none = bench.edit(&Edit::default(), Frame);
         let mut moved = Edit::default();
         moved
-            .set_control(&WhiteBalance, "red", number(2.5), &image)
+            .set_control(&WhiteBalance, "red", number(2.5), &image, &base(&image))
             .unwrap();
         bench.edit(&moved, Frame);
         for edit in untouched(&image) {
             let values = edit.tool(TOOL).unwrap();
-            let off = values.off_defaults(&WhiteBalance.defaults(&image));
-            let base = Base::new(OPERATIONS, &image);
-            assert!(WhiteBalance.bind(&off, &image, &base).is_empty());
+            let off = values.off_defaults(&WhiteBalance.defaults(&image, &base(&image)));
+            assert!(WhiteBalance.bind(&off, &image, &base(&image)).is_empty());
             assert!(exact(&none, &bench.edit(&edit, Frame)), "W0 on {pipe:?}");
         }
     }
@@ -265,7 +283,7 @@ fn w1_a_control_moved_and_reset_renders_as_no_edit() {
         let left = every(&edit, &image);
         assert_eq!(
             coefficients(&left),
-            coefficients(&WhiteBalance.defaults(&image))
+            coefficients(&WhiteBalance.defaults(&image, &base(&image)))
         );
         assert_eq!(left.get("light"), Some(&setting("custom")), "{control}");
         assert!(exact(&none, &bench.edit(&edit, Frame)), "{control}");
@@ -332,10 +350,10 @@ fn ratio_of(shown: f32) -> f32 {
     (-f64::from(shown) / 100.0).exp() as f32
 }
 
-/// Temperature and tint as the tool's view gives them for `coefficients`, the tint as
-/// darktable's ratio.
-fn viewed(coefficients: [f32; 3], image: &ImageContext) -> [f32; 2] {
-    let mut values = WhiteBalance.defaults(image);
+/// Temperature and tint as the tool's view gives them for `coefficients`, the rest at
+/// `defaults`, the tool's for `image`, the tint as darktable's ratio.
+fn viewed(coefficients: [f32; 3], defaults: &Controls, image: &ImageContext) -> [f32; 2] {
+    let mut values = defaults.clone();
     for (control, value) in COEFFICIENTS.into_iter().zip(coefficients) {
         values.set(control, number(value));
     }
@@ -393,6 +411,7 @@ struct RoundTrips {
 
 /// W3's round trips on `image`, the twins across 4000 K left out unless `twins`.
 fn round_trips(image: &ImageContext, twins: bool) -> RoundTrips {
+    let defaults = WhiteBalance.defaults(image, &base(image));
     let (mut kelvin, mut relative, mut tint) = (0.0f64, 0.0f64, 0.0f64);
     for [t, k] in grid(60) {
         let coordinates = [t as f32, k as f32];
@@ -400,13 +419,13 @@ fn round_trips(image: &ImageContext, twins: bool) -> RoundTrips {
         if !in_range(coefficients) || (!twins && (TWINS.0..=TWINS.1).contains(&coordinates[0])) {
             continue;
         }
-        let [back, back_tint] = viewed(coefficients, image);
+        let [back, back_tint] = viewed(coefficients, &defaults, image);
         kelvin = kelvin.max(f64::from((back - coordinates[0]).abs()));
         relative = relative.max(f64::from((back / coordinates[0] - 1.0).abs()));
         tint = tint.max(f64::from((back_tint - coordinates[1]).abs()));
     }
-    let shot = coefficients(&WhiteBalance.defaults(image));
-    let back = unviewed(viewed(shot, image), image);
+    let shot = coefficients(&defaults);
+    let back = unviewed(viewed(shot, &defaults, image), image);
     let units = (0..3)
         .map(|c| (back[c] - shot[c]).abs() / shot[c].abs().max(1.0) / f32::EPSILON)
         .fold(0.0, f32::max);
@@ -575,7 +594,8 @@ fn w4_the_x_t50_s_as_shot_reads_as_darktable_s_panel() {
         [-0.4248, 1.2164, 0.2343],
         [-0.0514, 0.1097, 0.5848],
     ]);
-    let [t, tint] = viewed(coefficients(&WhiteBalance.defaults(&image)), &image);
+    let defaults = WhiteBalance.defaults(&image, &base(&image));
+    let [t, tint] = viewed(coefficients(&defaults), &defaults, &image);
     assert_eq!(
         (t.round(), (tint * 1000.0).round()),
         (6311.0, 1022.0),
@@ -602,12 +622,12 @@ fn w4_the_x_t50_s_as_shot_reads_as_darktable_s_panel() {
 /// keeps, darktable's `mod_coeff`.
 fn w5_holds(image: &ImageContext) {
     let camera = image.camera.as_ref().unwrap();
-    let as_shot = coefficients(&WhiteBalance.defaults(image));
+    let as_shot = coefficients(&WhiteBalance.defaults(image, &base(image)));
     // darktable's D65coeffs: from the colour matrix, else every one 1.
     let daylight = camera.xyz_to_camera.map_or([1.0; 3], |matrix| {
         apertrust_color::daylight_multipliers(&matrix).map(|v| v as f32)
     });
-    let defaults = WhiteBalance.defaults(image);
+    let defaults = WhiteBalance.defaults(image, &base(image));
     let fourth = defaults.get("emerald").cloned();
     // The late correction as shot writes, on where the camera has a colour matrix.
     let late = Some(ControlValue::Bool(camera.xyz_to_camera.is_some()));
@@ -629,7 +649,7 @@ fn w5_holds(image: &ImageContext) {
             late,
             "{option}"
         );
-        let mut every = WhiteBalance.defaults(image);
+        let mut every = WhiteBalance.defaults(image, &base(image));
         for (control, value) in values.iter() {
             every.set(control, value.clone());
         }
@@ -853,7 +873,7 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
         ];
         let mut edit = Edit::default();
         for (name, _, value) in &theirs {
-            edit.set_control(&WhiteBalance, name, value.clone(), &image)
+            edit.set_control(&WhiteBalance, name, value.clone(), &image, &base(&image))
                 .unwrap();
         }
         let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
@@ -898,7 +918,7 @@ fn w9_temperature_and_tint_need_the_camera_s_matrix() {
     without.camera.as_mut().unwrap().xyz_to_camera = None;
     let definition = WhiteBalance.definition();
     for (image, matrix) in [(&with, true), (&without, false)] {
-        let values = WhiteBalance.defaults(image);
+        let values = WhiteBalance.defaults(image, &base(image));
         for id in ["temperature", "tint"] {
             assert_eq!(WhiteBalance.available(id, &values, image), matrix, "{id}");
         }
@@ -969,7 +989,7 @@ fn w13_without_multipliers_or_a_matrix_the_first_preset_entry_is_as_shot() {
     };
     let as_shot = |image: &ImageContext| {
         defaults_are_the_operation_s(image);
-        let defaults = WhiteBalance.defaults(image);
+        let defaults = WhiteBalance.defaults(image, &base(image));
         (coefficients(&defaults), defaults.number("emerald"))
     };
     let first = [(3.0f64 / 1.2) as f32, 1.0, (2.4f64 / 1.2) as f32];
@@ -1048,7 +1068,7 @@ fn w15_a_pick_on_a_grey_patch_makes_it_neutral() {
         input_maximum: [1.0; 3],
         input_profile: None,
     };
-    let values = WhiteBalance.defaults(&image);
+    let values = WhiteBalance.defaults(&image, &base(&image));
     let picked = WhiteBalance
         .pick(
             "spot",
@@ -1063,7 +1083,7 @@ fn w15_a_pick_on_a_grey_patch_makes_it_neutral() {
         .unwrap();
     let mut edit = Edit::default();
     let picker = WhiteBalance.definition().picker("spot").unwrap();
-    edit.pick(&WhiteBalance, picker, &picked.writes, &image)
+    edit.pick(&WhiteBalance, picker, &picked.writes, &image, &base(&image))
         .unwrap();
     assert_eq!(
         edit.tool(TOOL).and_then(|values| values.get("light")),
@@ -1161,8 +1181,8 @@ fn w19_temperature_and_tint_past_the_sliders_are_applied_and_read_back() {
         println!("W19: {case}: {:?}", coefficients(&values));
         assert_eq!(values.number("red") > 8.0, past, "{case}: {values:?}");
         let written = edit.tool(TOOL).unwrap();
-        let off = written.off_defaults(&WhiteBalance.defaults(&image));
-        let bound = WhiteBalance.bind(&off, &image, &Base::new(OPERATIONS, &image));
+        let off = written.off_defaults(&WhiteBalance.defaults(&image, &base(&image)));
+        let bound = WhiteBalance.bind(&off, &image, &base(&image));
         // Green, 1 at the defaults too, sets nothing.
         let set: Vec<_> = (bound.iter())
             .filter(|setting| COEFFICIENTS.contains(&setting.param))
@@ -1271,7 +1291,8 @@ fn w_rows_on_the_corpus() {
         let trips = round_trips(&image, false);
         assert!(trips.hold(), "W3 on {name}: {trips:?}");
         // builtin.rs's check for the view: every temperature at the as-shot tint.
-        let [_, tint] = viewed(coefficients(&WhiteBalance.defaults(&image)), &image);
+        let defaults = WhiteBalance.defaults(&image, &base(&image));
+        let [_, tint] = viewed(coefficients(&defaults), &defaults, &image);
         for step in 0..=100 {
             let t = TEMPERATURE_RANGE.0
                 + (TEMPERATURE_RANGE.1 - TEMPERATURE_RANGE.0) * step as f64 / 100.0;
@@ -1280,7 +1301,7 @@ fn w_rows_on_the_corpus() {
         }
         w4_holds(&image);
         w5_holds(&image);
-        let shot = viewed(coefficients(&WhiteBalance.defaults(&image)), &image);
+        let shot = viewed(coefficients(&defaults), &defaults, &image);
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         let mut corners = Vec::new();
         let (mut outside, mut refused, mut points) = (0, 0, 0);
@@ -1530,7 +1551,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
     let (mut checked, mut left, mut interpolated, mut outside) = (0, 0, 0, 0);
     for (n, (make, model, entries)) in file_cameras().iter().enumerate() {
         let image = with_presets(make, model, entries);
-        let as_shot = coefficients(&WhiteBalance.defaults(&image));
+        let as_shot = coefficients(&WhiteBalance.defaults(&image, &base(&image)));
         for first in darktable_list(entries) {
             let preset = id_of(&entries[first].name);
             let option = camera_option(preset);
@@ -1573,7 +1594,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
             // Written whole, read back as the preset, even where its coefficients are as
             // shot's or camera reference's: master's `gui_update` labels as shot and
             // camera reference by their mode alone and matches a saved camera preset.
-            let mut values = WhiteBalance.defaults(&image);
+            let mut values = WhiteBalance.defaults(&image, &base(&image));
             for (control, value) in given.unwrap().iter() {
                 values.set(control, value.clone());
             }
@@ -1586,7 +1607,7 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
                 continue;
             }
             let mut edit = Edit::default();
-            edit.apply_preset(&WhiteBalance, SETTINGS_ROW, preset, &image)
+            edit.apply_preset(&WhiteBalance, SETTINGS_ROW, preset, &image, &base(&image))
                 .unwrap();
             let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
                 .all()
@@ -1629,7 +1650,7 @@ fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {
         entry("flash", 2, 3.0),
     ];
     let image = with_presets("Maker", "Model", &entries);
-    let as_shot = coefficients(&WhiteBalance.defaults(&image));
+    let as_shot = coefficients(&WhiteBalance.defaults(&image, &base(&image)));
     // Daylight: -3 and -1, none at 0 and none around it.
     let values = WhiteBalance
         .preset(SETTINGS_ROW, "daylight", &image)
@@ -1701,7 +1722,7 @@ fn w10_the_c5050z_s_presets_past_8_are_applied_unclamped() {
         assert_eq!(coefficients(&values), expected, "{label}");
         assert!(expected[2] > 8.0, "{label}");
         assert_eq!(values.get("light"), Some(&camera_option(preset)), "{label}");
-        let mut every = WhiteBalance.defaults(&image);
+        let mut every = WhiteBalance.defaults(&image, &base(&image));
         for (control, value) in values.iter() {
             every.set(control, value.clone());
         }
@@ -1723,7 +1744,7 @@ fn w11_a_finetuned_preset_reads_user_modified_and_binds_darktable_s_coefficients
             .filter_map(|first| darktable_at_zero(entries, first))
             .map(|c| [c[0], c[1], c[2]])
             .collect();
-        let as_shot = coefficients(&WhiteBalance.defaults(&image));
+        let as_shot = coefficients(&WhiteBalance.defaults(&image, &base(&image)));
         for entry in entries.iter().filter(|entry| entry.tuning != 0) {
             let stored = [0, 1, 2].map(|c| entry.channels[c] as f32);
             let near = |other: &[f32; 3]| (0..3).all(|c| (other[c] - stored[c]).abs() < 1e-5);
@@ -1734,7 +1755,7 @@ fn w11_a_finetuned_preset_reads_user_modified_and_binds_darktable_s_coefficients
                 continue;
             }
             let preset = id_of(&entry.name);
-            let mut values = WhiteBalance.defaults(&image);
+            let mut values = WhiteBalance.defaults(&image, &base(&image));
             for (control, value) in COEFFICIENTS.iter().zip(stored) {
                 values.set(control, number(value));
             }
@@ -1748,7 +1769,7 @@ fn w11_a_finetuned_preset_reads_user_modified_and_binds_darktable_s_coefficients
             assert_eq!(coefficients(&values), stored);
             let mut edit = Edit::default();
             for (control, value) in values.iter() {
-                edit.set_control(&WhiteBalance, control, value.clone(), &image)
+                edit.set_control(&WhiteBalance, control, value.clone(), &image, &base(&image))
                     .unwrap();
             }
             let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
@@ -1835,6 +1856,7 @@ fn off_plans_no_temperature_and_no_late_correction() {
             "prepare_for_colour_calibration",
             ControlValue::Bool(late_correction),
             &image,
+            &base(&image),
         )
         .unwrap();
         off.enable(&WhiteBalance, false).unwrap();
@@ -1880,7 +1902,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
     assert!(definition.excludes("colour_calibration"));
     assert!(ColourCalibration.definition().excludes(TOOL));
     let image = raw_context(1, 1, 0.0);
-    let values = WhiteBalance.defaults(&image);
+    let values = WhiteBalance.defaults(&image, &base(&image));
     let matrices = Matrices::camera(&image.camera.as_ref().unwrap().xyz_to_camera.unwrap());
     let ready = |image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
         let come: Vec<_> = (readings.iter())

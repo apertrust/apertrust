@@ -51,17 +51,20 @@ pub struct More {
 }
 
 impl More {
-    /// What `tool` shows first for `values` on the photo `image`, More `open` as the app
-    /// keeps it: none where the tool is shown whole, with no More line and no Show All
-    /// Controls (rule 2). The tool's code runs on the UI thread, so one that panics is shown
-    /// whole.
+    /// What `tool` shows first for `values` on the photo `image`, its defaults for the photo
+    /// `defaults` as the session reports them, More `open` as the app keeps it: none where
+    /// the tool is shown whole, with no More line and no Show All Controls (rule 2). The
+    /// tool's code runs on the UI thread, so one that panics is shown whole.
     pub fn of(
         tool: &dyn ProcessingTool,
-        values: &Controls,
+        (values, defaults): (&Controls, &Controls),
         image: &ImageContext,
         open: bool,
     ) -> Option<More> {
-        let main = catch_unwind(AssertUnwindSafe(|| MainControls::of(tool, values, image))).ok()?;
+        let main = catch_unwind(AssertUnwindSafe(|| {
+            MainControls::of(tool, values, defaults, image)
+        }))
+        .ok()?;
         (main.more() > 0).then_some(More { main, open })
     }
 

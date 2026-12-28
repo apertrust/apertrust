@@ -290,13 +290,14 @@ impl Edit {
         control: &str,
         value: ControlValue,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let (id, control) = find_control(tool, control)?;
-        checked(tool, control, &value, image)?;
+        checked(tool, control, &value, image, base)?;
         // A tool's code may panic, as its binding is guarded against: the range is then
         // the definition's, which the check above holds the value to.
         let every = matches!(value, ControlValue::Number(_))
-            .then(|| catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok())
+            .then(|| catch_unwind(AssertUnwindSafe(|| self.every(tool, image, base))).ok())
             .flatten();
         in_range(tool, control, &value, every.as_ref())?;
         let values = self.tools.entry(id.to_owned()).or_default();
@@ -318,9 +319,10 @@ impl Edit {
         tool: &dyn ProcessingTool,
         values: &[(String, ControlValue)],
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let before = self.clone();
-        let result = self.write_controls(tool, values, image);
+        let result = self.write_controls(tool, values, image, base);
         if result.is_err() {
             *self = before;
         }
@@ -333,17 +335,18 @@ impl Edit {
         tool: &dyn ProcessingTool,
         values: &[(String, ControlValue)],
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let mut written = Vec::with_capacity(values.len());
         for (control, value) in values {
             let (id, control) = find_control(tool, control)?;
-            checked(tool, control, value, image)?;
+            checked(tool, control, value, image, base)?;
             let values = self.tools.entry(id.to_owned()).or_default();
             values.set(control.id, value.clone());
             values.set_mark(control.id, Some(Mark::Kept));
             written.push((control, value));
         }
-        let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok();
+        let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image, base))).ok();
         for (control, value) in written {
             in_range(tool, control, value, every.as_ref())?;
         }
@@ -439,8 +442,9 @@ impl Edit {
         preset: &str,
         option: &str,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
-        self.apply_preset_recalling(tool, preset, option, &Controls::new(), image)
+        self.apply_preset_recalling(tool, preset, option, &Controls::new(), image, base)
             .map(drop)
     }
 
@@ -455,6 +459,7 @@ impl Edit {
         option: &str,
         memory: &Controls,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<FellBack, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
@@ -481,7 +486,7 @@ impl Edit {
             // A tool's code may panic, as its binding is guarded against: the option is
             // refused, never the photo.
             let listed = catch_unwind(AssertUnwindSafe(|| {
-                tool.listed(row.id, &self.every(tool, image), image)
+                tool.listed(row.id, &self.every(tool, image, base), image)
             }))
             .map_err(|panic| failed(panic_message(panic.as_ref())))?;
             if !listed.iter().any(|listed| listed.id == option) {
@@ -516,7 +521,7 @@ impl Edit {
             found
                 .check(value)
                 .map_err(|error| failed(error.to_string()))?;
-            if let Some(unlisted) = unlisted(tool, found, value, image) {
+            if let Some(unlisted) = unlisted(tool, found, value, image, base) {
                 return Err(failed(format!(
                     "{control} {unlisted}, which this photo does not list"
                 )));
@@ -532,7 +537,7 @@ impl Edit {
         }
         self.switch_on(tool);
         match before {
-            Some(before) => self.follow(&before, tool, &written, image),
+            Some(before) => self.follow(&before, tool, &written, image, base),
             None => Ok(FellBack::new()),
         }
     }
@@ -553,6 +558,7 @@ impl Edit {
         picker: &Picker,
         writes: &Controls,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let id = tool.definition().tool.id;
         let failed = |message: String| EditError::PickFailed {
@@ -560,7 +566,7 @@ impl Edit {
             picker: picker.id,
             message,
         };
-        let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok();
+        let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image, base))).ok();
         let mut checked = Vec::new();
         for (control, value) in writes.iter() {
             if !picker.writes.contains(&control) {
@@ -585,7 +591,7 @@ impl Edit {
             found
                 .check(&value)
                 .map_err(|error| failed(error.to_string()))?;
-            if let Some(unlisted) = unlisted(tool, found, &value, image) {
+            if let Some(unlisted) = unlisted(tool, found, &value, image, base) {
                 return Err(failed(format!(
                     "{control} {unlisted}, which this photo does not list"
                 )));
@@ -646,12 +652,13 @@ impl Edit {
         coordinate: &str,
         value: ControlValue,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let (id, view, at, found) = find_coordinate(tool, coordinate)?;
         let value = found
             .check(&value)
             .map_err(|source| EditError::Control { tool: id, source })?;
-        let mut coordinates = self.coordinates(held, tool, view, image)?;
+        let mut coordinates = self.coordinates(held, tool, view, image, base)?;
         if coordinates[at] == value {
             self.keep_coordinate(tool, found.id, true)?;
             self.switch_on(tool);
@@ -671,10 +678,11 @@ impl Edit {
         tool: &dyn ProcessingTool,
         coordinate: &str,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         let (id, view, at, found) = find_coordinate(tool, coordinate)?;
-        let defaults = default_coordinates(tool, view, image)?;
-        let mut coordinates = self.coordinates(held, tool, view, image)?;
+        let defaults = default_coordinates(tool, view, image, base)?;
+        let mut coordinates = self.coordinates(held, tool, view, image, base)?;
         let unchanged = coordinates[at] == defaults[at];
         coordinates[at] = defaults[at];
         if coordinates == defaults {
@@ -730,19 +738,25 @@ impl Edit {
         tool: &dyn ProcessingTool,
         view: &View,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<Vec<f32>, EditError> {
         let definition = tool.definition();
         if let Some(coordinates) = held.get(self, definition.tool.id, view) {
             return Ok(coordinates.to_vec());
         }
-        viewed(tool, view, image, || self.every(tool, image))
+        viewed(tool, view, image, || self.every(tool, image, base))
     }
 
     /// Every control of the tool on `image`: the edit's value over its default for the
     /// photo.
-    pub(crate) fn every(&self, tool: &dyn ProcessingTool, image: &ImageContext) -> Controls {
+    pub(crate) fn every(
+        &self,
+        tool: &dyn ProcessingTool,
+        image: &ImageContext,
+        base: &Base,
+    ) -> Controls {
         let definition = tool.definition();
-        let mut values = tool.defaults(image);
+        let mut values = tool.defaults(image, base);
         if let Some(set) = self.tools.get(definition.tool.id) {
             for control in definition.controls {
                 if let Some(value) = set.get(control.id) {
@@ -772,8 +786,9 @@ impl Edit {
         tool: &dyn ProcessingTool,
         set: &[&str],
         image: &ImageContext,
+        base: &Base,
     ) -> Result<FellBack, EditError> {
-        self.follow_as(before, tool, (set, Own::Refused), image)
+        self.follow_as(before, tool, (set, Own::Refused), image, base)
     }
 
     /// [`Self::follow`] for several controls a change set together
@@ -788,8 +803,9 @@ impl Edit {
         tool: &dyn ProcessingTool,
         set: &[&str],
         image: &ImageContext,
+        base: &Base,
     ) -> Result<FellBack, EditError> {
-        self.follow_as(before, tool, (set, Own::Kept), image)
+        self.follow_as(before, tool, (set, Own::Kept), image, base)
     }
 
     /// [`Self::follow`] or [`Self::follow_together`], by what a follow write to a control
@@ -800,8 +816,9 @@ impl Edit {
         tool: &dyn ProcessingTool,
         set: (&[&str], Own),
         image: &ImageContext,
+        base: &Base,
     ) -> Result<FellBack, EditError> {
-        let result = self.write_follows(before, tool, set, image);
+        let result = self.write_follows(before, tool, set, image, base);
         if result.is_err() {
             *self = before.clone();
         }
@@ -815,6 +832,7 @@ impl Edit {
         tool: &dyn ProcessingTool,
         (set, own): (&[&str], Own),
         image: &ImageContext,
+        base: &Base,
     ) -> Result<FellBack, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
@@ -829,7 +847,10 @@ impl Edit {
             .find(|control| set.contains(&control.id))
             .map_or("defaults", |control| control.id);
         let (now, then) = catch_unwind(AssertUnwindSafe(|| {
-            (self.every(tool, image), before.every(tool, image))
+            (
+                self.every(tool, image, base),
+                before.every(tool, image, base),
+            )
         }))
         .map_err(|panic| failed(by, panic_message(panic.as_ref())))?;
         // Each write with the control whose follow wrote it.
@@ -877,7 +898,7 @@ impl Edit {
         // (decision 30); a write a later one replaces, or one of the value a control holds
         // already, from another photo's edit, changes nothing and fails nothing.
         for (by, control, value) in &writes {
-            if let Some(unlisted) = unlisted(tool, control, value, image) {
+            if let Some(unlisted) = unlisted(tool, control, value, image, base) {
                 let written = control.id;
                 return Err(failed(
                     by,
@@ -896,7 +917,7 @@ impl Edit {
         }
         // A write of a control's default for the photo resets it, value and mark, as a
         // command's own reset does, so a change and its reset leave the edit untouched.
-        let defaults = tool.defaults(image);
+        let defaults = tool.defaults(image, base);
         let values = self.tools.entry(id.to_owned()).or_default();
         for (_, control, value) in writes {
             let control = control.id;
@@ -926,15 +947,21 @@ impl Edit {
         before: &Edit,
         tools: &[&dyn ProcessingTool],
         image: &ImageContext,
+        base: &Base,
     ) -> Result<(), EditError> {
         for &tool in tools {
             let id = tool.definition().tool.id;
             // A tool's code may panic, as its binding is guarded against: that tool
             // clamps nothing, and the change goes on.
             let Ok((now, then, writes, defaults)) = catch_unwind(AssertUnwindSafe(|| {
-                let now = self.every(tool, image);
+                let now = self.every(tool, image, base);
                 let writes = check::clamp(tool, &now);
-                (now, before.every(tool, image), writes, tool.defaults(image))
+                (
+                    now,
+                    before.every(tool, image, base),
+                    writes,
+                    tool.defaults(image, base),
+                )
             })) else {
                 continue;
             };
@@ -970,6 +997,7 @@ impl Edit {
         &mut self,
         tools: &[&dyn ProcessingTool],
         image: &ImageContext,
+        base: &Base,
     ) -> Vec<String> {
         let mut warnings = Vec::new();
         for &tool in tools {
@@ -980,9 +1008,9 @@ impl Edit {
             // A tool's code may panic, as its binding is guarded against: that tool is
             // left as it is, and the photo opens.
             let Ok((now, writes, defaults)) = catch_unwind(AssertUnwindSafe(|| {
-                let now = self.every(tool, image);
+                let now = self.every(tool, image, base);
                 let writes = check::clamp(tool, &now);
-                (now, writes, tool.defaults(image))
+                (now, writes, tool.defaults(image, base))
             })) else {
                 continue;
             };
@@ -1015,7 +1043,7 @@ impl Edit {
     /// where darktable redraws, as a photo opens and after a move of the history's end:
     /// a change not yet a step. A tool whose code panics, or that gives a control it
     /// lacks or a value its control cannot take, is left as it is.
-    pub fn redraw(&mut self, tools: &[&dyn ProcessingTool], image: &ImageContext) {
+    pub fn redraw(&mut self, tools: &[&dyn ProcessingTool], image: &ImageContext, base: &Base) {
         for &tool in tools {
             let definition = tool.definition();
             let id = definition.tool.id;
@@ -1025,8 +1053,8 @@ impl Edit {
             // A tool's code may panic, as its binding is guarded against: that tool is
             // left as it is, and the photo opens.
             let Ok((writes, defaults)) = catch_unwind(AssertUnwindSafe(|| {
-                let now = self.every(tool, image);
-                (tool.redrawn(&now, image), tool.defaults(image))
+                let now = self.every(tool, image, base);
+                (tool.redrawn(&now, image), tool.defaults(image, base))
             })) else {
                 continue;
             };
@@ -1147,6 +1175,7 @@ impl Edit {
         tool: &dyn ProcessingTool,
         values: &ToolValues,
         image: &ImageContext,
+        base: &Base,
     ) -> Result<Vec<String>, EditError> {
         let definition = tool.definition();
         let id = definition.tool.id;
@@ -1156,7 +1185,7 @@ impl Edit {
             let (_, control) = find_control(tool, name)?;
             let value = (control.clamp(value.clone()))
                 .map_err(|source| EditError::Control { tool: id, source })?;
-            if let Some(option) = unlisted(tool, control, &value, image) {
+            if let Some(option) = unlisted(tool, control, &value, image, base) {
                 return Err(EditError::NotListed {
                     tool: id,
                     control: control.id,
@@ -1172,7 +1201,7 @@ impl Edit {
         set.set_on(definition, on);
         self.tools.insert(id.to_owned(), set);
         self.tidy(id);
-        Ok(self.clamp_read(&[tool], image))
+        Ok(self.clamp_read(&[tool], image, base))
     }
 
     /// Keeps a control or releases it. Keeping an untouched control holds it at its
@@ -1278,6 +1307,7 @@ pub fn listed(
     tool: &dyn ProcessingTool,
     control: &Control,
     image: &ImageContext,
+    base: &Base,
 ) -> (Vec<&'static str>, Option<String>) {
     let ControlKind::Choice { options, .. } = control.kind else {
         return (Vec::new(), None);
@@ -1286,7 +1316,7 @@ pub fn listed(
     // option, never none.
     let given = catch_unwind(AssertUnwindSafe(|| {
         let listed = tool.options(control.id, image);
-        let default = tool.defaults(image).get(control.id).cloned();
+        let default = tool.defaults(image, base).get(control.id).cloned();
         (listed, default.unwrap_or_else(|| control.default()))
     }));
     match given {
@@ -1382,12 +1412,13 @@ fn checked(
     control: &'static Control,
     value: &ControlValue,
     image: &ImageContext,
+    base: &Base,
 ) -> Result<(), EditError> {
     let id = tool.definition().tool.id;
     control
         .check(value)
         .map_err(|source| EditError::Control { tool: id, source })?;
-    match unlisted(tool, control, value, image) {
+    match unlisted(tool, control, value, image, base) {
         Some(option) => Err(EditError::NotListed {
             tool: id,
             control: control.id,
@@ -1431,13 +1462,14 @@ fn unlisted(
     control: &Control,
     value: &ControlValue,
     image: &ImageContext,
+    base: &Base,
 ) -> Option<&'static str> {
     let (ControlKind::Choice { options, .. }, ControlValue::Choice(i)) = (control.kind, value)
     else {
         return None;
     };
     let option = options.get(*i as usize).copied()?;
-    let (listed, _) = listed(tool, control, image);
+    let (listed, _) = listed(tool, control, image, base);
     (!listed.contains(&option)).then_some(option)
 }
 
@@ -1492,8 +1524,9 @@ pub fn default_coordinates(
     tool: &dyn ProcessingTool,
     view: &View,
     image: &ImageContext,
+    base: &Base,
 ) -> Result<Vec<f32>, EditError> {
-    viewed(tool, view, image, || tool.defaults(image))
+    viewed(tool, view, image, || tool.defaults(image, base))
 }
 
 /// [`ProcessingTool::view`] of the values `values` gives, one coordinate for each of the
@@ -1672,7 +1705,7 @@ fn bind(
     edit: &Edit,
     operations: &[&dyn Operation],
     image: &ImageContext,
-    base: &mut Option<Base>,
+    base: &Base,
 ) -> Result<Vec<apertrust_tools::Setting>, ToolError> {
     let Some(values) = edit.tools.get(tool.definition().tool.id) else {
         return Ok(Vec::new());
@@ -1685,11 +1718,10 @@ fn bind(
     // A tool's code may panic, as `Base::float` does on a parameter it lacks: that
     // tool is left out, never the photo.
     let settings = catch_unwind(AssertUnwindSafe(|| {
-        let values = values.off_defaults(&tool.defaults(image));
+        let values = values.off_defaults(&tool.defaults(image, base));
         if values.is_empty() && !switched {
             return Vec::new();
         }
-        let base = base.get_or_insert_with(|| Base::new(operations, image));
         tool.bind(&values, image, base)
     }))
     .map_err(|panic| ToolError::Panicked(panic_message(panic.as_ref())))?;
@@ -1732,12 +1764,30 @@ pub fn instances<'a>(
     tools: &[&dyn ProcessingTool],
     image: &ImageContext,
 ) -> Bound<'a> {
+    instances_over(
+        edit,
+        operations,
+        tools,
+        image,
+        &Base::new(operations, image),
+    )
+}
+
+/// [`instances`] over `base`, the operations' defaults for `image`, which the caller holds:
+/// the session builds it once a photo (decision 173), so an operation's search of a
+/// database for its defaults runs once, not at every plan.
+pub fn instances_over<'a>(
+    edit: &Edit,
+    operations: &[&'a dyn Operation],
+    tools: &[&dyn ProcessingTool],
+    image: &ImageContext,
+    base: &Base,
+) -> Bound<'a> {
     // By operation and instance number, each operation's instances in their numbers' order.
     let mut bound: BTreeMap<(&'static str, u32), ParamValues> = BTreeMap::new();
     let mut failed = Vec::new();
-    let mut base = None;
     for &tool in tools {
-        match bind(tool, edit, operations, image, &mut base) {
+        match bind(tool, edit, operations, image, base) {
             Ok(settings) => {
                 // A switched tool on plans each operation it owns a parameter of, its
                 // first instance, but one that runs none at its defaults (decision 150).

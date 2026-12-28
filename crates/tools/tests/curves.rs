@@ -141,9 +141,23 @@ impl Bench {
 fn set(edit: &mut Edit, control: &str, value: ControlValue) {
     let before = edit.clone();
     let image = common::photo();
-    edit.set_control(&Curves, control, value, &image).unwrap();
+    edit.set_control(
+        &Curves,
+        control,
+        value,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let written = [Curves.definition().control(control).unwrap().id];
-    edit.follow(&before, &Curves, &written, &image).unwrap();
+    edit.follow(
+        &before,
+        &Curves,
+        &written,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
 }
 
 /// An edit with the Luma curve through `points`, middle grey in the centre as darktable's
@@ -162,8 +176,14 @@ fn curve_edit(points: &[[f32; 2]], preserve: u32) -> Edit {
 fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     let mut edit = Edit::default();
     for (control, value) in set {
-        edit.set_control(&Curves, control, value.clone(), &common::photo())
-            .unwrap();
+        edit.set_control(
+            &Curves,
+            control,
+            value.clone(),
+            &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
+        )
+        .unwrap();
     }
     edit
 }
@@ -270,7 +290,8 @@ fn t0_holds(bench: &mut Bench) {
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in straight_edits() {
         if let Some(values) = edit.tool("curves") {
-            let values = values.off_defaults(&Curves.defaults(&bench.image));
+            let values = values
+                .off_defaults(&Curves.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image)));
             let bound = Curves.bind(&values, &bench.image, &base);
             assert!(
                 bound.iter().all(|setting| setting.instance == 0),
@@ -681,7 +702,7 @@ fn t7_adding_a_point_on_a_curve_moves_it_within_its_bound() {
 /// centre, picking the grey whose lightness is `x`: Point's and Area's.
 fn picked_points(points: &[[f32; 2]], x: f32) -> Vec<Vec<[f32; 2]>> {
     let image = common::photo();
-    let mut values = Curves.defaults(&image);
+    let mut values = Curves.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set(LUMA_MIDDLE_GREY, ControlValue::Bool(true));
     values.set(LUMA, ControlValue::Points(points.to_vec()));
     let v = profile().uncompensate_middle_grey(x);
@@ -822,6 +843,7 @@ fn t11_points_the_operation_cannot_take_are_refused_and_never_bound() {
             LUMA,
             ControlValue::Points(points),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
     };
     // The most points, 20, RGB curve's nodes, the ends among them.
@@ -863,7 +885,7 @@ fn t11_points_the_operation_cannot_take_are_refused_and_never_bound() {
         let edit = curve_edit(&points, preserve as u32);
         let values = edit.tool("curves").unwrap();
         let settings = Curves.bind(
-            &values.off_defaults(&Curves.defaults(&image)),
+            &values.off_defaults(&Curves.defaults(&image, &Base::new(OPERATIONS, &image))),
             &image,
             &base,
         );
@@ -1290,7 +1312,12 @@ fn t30_a_place_switched_while_the_tool_stays_off_changes_nothing() {
         values.set(WORKS_ON, ControlValue::Choice(FINAL_TONES));
         let mut switched = edit.clone();
         switched
-            .set_tool(&Curves, &values, &common::photo())
+            .set_tool(
+                &Curves,
+                &values,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
             .unwrap();
         assert!(!switched.is_on(&Curves), "T30: {set:?}");
         assert_ne!(switched, edit, "T30: {set:?}");

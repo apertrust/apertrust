@@ -266,7 +266,7 @@ sequenceDiagram
 1. **Coalesce.** Commands arrive faster than frames while a slider moves. The engine drains its channel, applies every command and renders only the latest state (decision 17).
 2. **Bind.** The session turns tool values into operation parameters (decisions 28 and 32).
    - Each tool's binding is a pure function of its own values, the photo's image context at full resolution and `base`, exactly each operation's `Operation::defaults(image)`. It returns the parameters it sets.
-   - One function, `apertrust-engine::edit::instances`, adds them to the operations an unedited photo runs, and plans an optional operation only while a binding sets it.
+   - One function, `apertrust-engine::edit::instances`, adds them to the operations an unedited photo runs, and plans an optional operation only while a binding sets it. The session calls it as `edit::instances_over`, over the `Base` it builds once a photo, which every tool's defaults read too (decision 173).
    - Everything that builds instances uses that function, an empty edit giving the defaults: the session, export and the CLI, the sidecar reader, `apertrust-golden`'s whole-pipeline defaults and the engine's tests of the default pipeline.
    - A tool is bound with only its controls off their defaults for the photo, and not at all when it has none. So an edit whose tools are untouched, or set back to their defaults, gives exactly the default pipeline, whatever the bindings do.
    - A setting its tool does not own, or one its schema refuses, is an error, never applied.
@@ -1917,7 +1917,8 @@ A number control may also appear in one band graph's row, `Row::Custom` with `Wi
 ```rust
 pub trait ProcessingTool: Send + Sync {
     fn definition(&self) -> &'static ProcessingDefinition;
-    fn defaults(&self, image: &ImageContext) -> Controls;    // the definition's unless from the photo
+    fn defaults(&self, image: &ImageContext, base: &Base)
+        -> Controls;                                         // the definition's unless from the photo or its operations' defaults in base (decision 173)
     fn owns(&self) -> &'static [Owned];                      // every parameter it owns (decision 4)
     fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base)
         -> Vec<Setting>;                                     // empty at the module's defaults
@@ -2866,7 +2867,7 @@ Decision 28. The session saves the edit after each completed change (a `done` va
 Decision 109, built with a style on every selected photo (#373; `session/batch.rs`): a photo that is not open is changed through its sidecar, by a job, with no decode and no GPU. A batch's Undo and Redo on other photos, `undo-batch`, is built too.
 
 - **What is read:** the raw's metadata without its pixels (`RawFile::metadata`, 38 to 44 ms for the 61 MP 7R V on the M4's SSD, [Opening a photo](#opening-a-photo)). It is made the image context as the open's stage 2 makes it, which `apertrust-raw`'s corpus test holds equal to the decode's but for the pixels. The sidecar is read through the edit writer after the writes handed over before (`Writer::read`), with its stamp, its size, modified time and the BLAKE3 hash of the bytes read, as `apertrust-cli edit` stamps a file. It is read with the tool definitions (`sidecar::from_xml_at`). A log that already holds the command's batch id is left as it is.
-- **What the image context serves:** `Edit::set_tool`'s checks, a choice's options on the photo (`ProcessingTool::options`), the defaults for the photo that `Edit::clamp_read` folds in before it clamps (`ProcessingTool::defaults`), and White Balance's redraw (`ProcessingTool::redrawn`). A range that follows other controls reads the values alone. Nothing of a tool needs the pixels, so no kind of tool is skipped or deferred.
+- **What the image context serves:** `Edit::set_tool`'s checks, a choice's options on the photo (`ProcessingTool::options`), the defaults for the photo that `Edit::clamp_read` folds in before it clamps (`ProcessingTool::defaults`, over the operations' defaults the job builds from the same context, decision 173), and White Balance's redraw (`ProcessingTool::redrawn`). A range that follows other controls reads the values alone. Nothing of a tool needs the pixels, so no kind of tool is skipped or deferred.
 - **The change** is made on the log by the function the live photo uses, so a photo changed this way and one changed open give the same log ([history.md](history.md#a-batch-on-several-photos)).
 - **Routed by the engine thread,** which alone knows which photo is open. A photo open and live, opened since the command, is changed as the live photo is, with an undo record on its own stack. One opening waits until it is live or its open ends, a cancel dropping what waits. Any other's XML, built on the job's worker, goes to the edit writer. A batch's Undo on other photos, `undo-batch`, is routed the same way.
 - **In the order sent:** a command changing the active photo while an earlier batch's job still has that photo to come has the engine thread apply the batch to it first, then the command. The job, reaching it, finds the batch's id in its log and leaves it. A take-back or a put-back still waiting has the photo to come where the move before it has changed it so far, as it will once it starts, so a write that landed after the Undo is caught up too.

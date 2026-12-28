@@ -29,7 +29,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ColourBalance.defaults(&image));
+    let values =
+        values.off_defaults(&ColourBalance.defaults(&image, &Base::new(OPERATIONS, &image)));
     ColourBalance.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
@@ -567,7 +568,7 @@ fn pick(picker: &str, reading: &Reading, command: bool) -> Option<Picked> {
     ColourBalance.pick(
         picker,
         reading,
-        &ColourBalance.defaults(&image),
+        &ColourBalance.defaults(&image, &Base::new(OPERATIONS, &image)),
         &image,
         &[],
         None,

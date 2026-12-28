@@ -475,7 +475,7 @@ impl ProcessingTool for Sample {
             }
             return Some(values);
         }
-        let defaults = self.defaults(image);
+        let defaults = self.definition().defaults();
         let mut values = Controls::new();
         for &control in row.controls {
             values.set(control, defaults.get(control)?.clone());
@@ -769,7 +769,7 @@ impl ProcessingTool for Following {
             return Sample.preset(preset, option, image);
         }
         let grain = match (preset, option) {
-            ("look", "untouched") => self.defaults(image).number("grain"),
+            ("look", "untouched") => self.definition().defaults().number("grain"),
             ("look", "coarse") => 60.0,
             _ => return None,
         };
@@ -1289,7 +1289,7 @@ impl ProcessingTool for Defaultless {
         &DEFAULTLESS
     }
 
-    fn defaults(&self, _: &ImageContext) -> Controls {
+    fn defaults(&self, _: &ImageContext, _: &Base) -> Controls {
         panic!("no defaults for this photo")
     }
 

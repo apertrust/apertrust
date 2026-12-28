@@ -332,7 +332,14 @@ fn a_cancel_after_a_take_in_puts_back_the_memory_of_the_rebased_edit() {
     let mut newer = fold.clone();
     let red = ControlValue::Number(2.5);
     let image = testing::image();
-    (newer.set_control(&WhiteBalance, "red", red.clone(), &image)).unwrap();
+    (newer.set_control(
+        &WhiteBalance,
+        "red",
+        red.clone(),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     let changes = Change::between(&fold, &newer, &[]);
     theirs.add_change(changes, StepSource::You, None, None, clock);
     clocks.push(clock);

@@ -872,7 +872,8 @@ impl Engine {
             edit.turn_on(found);
             // Planned with the photo's own context: the Adjust photo mode on ends as the
             // picker turns on (decision 124).
-            let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
+            let bound =
+                edit::instances_over(&edit, self.operations, &self.tools, &open.image, &open.base);
             let (instance, tone) = read_at(found, declared, channel);
             let unplanned = reads_unplanned(found);
             let numbered = (bound.instances.iter())
@@ -1112,7 +1113,7 @@ impl Engine {
         // A slider's gesture under way ends as a step of its own source first.
         self.end_gesture();
         let applies = (self.open.as_ref()).is_some_and(|open| open.edit.unapplied.contains(id));
-        let changed = self.change(|edit, _, _, _| {
+        let changed = self.change(|edit, _, _, _, _| {
             edit.unapplied.remove(id);
             edit.turn_on(found);
             Ok(())
@@ -1223,10 +1224,16 @@ impl Engine {
         };
         let id = tool.definition().tool.id;
         catch_unwind(AssertUnwindSafe(|| {
-            let image =
-                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            let image = values::for_tool(
+                tool,
+                &open.edit,
+                &self.tools,
+                self.operations,
+                &open.image,
+                &open.base,
+            );
             let set = open.edit.tool(id);
-            let defaults = tool.defaults(&image);
+            let defaults = tool.defaults(&image, &open.base);
             let mut values = Controls::new();
             for control in tool.definition().controls {
                 let value = (set.and_then(|set| set.get(control.id)))
@@ -1385,7 +1392,13 @@ impl Engine {
         };
         // As the live frame plans it (decision 124).
         let live = open.live_image();
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let bound = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &live,
+            &open.base,
+        );
         let probing = probing(
             &mut self.pickers,
             pipeline.plan(),
@@ -1687,7 +1700,7 @@ impl Engine {
     ) -> Result<Option<Picked>, SessionError> {
         let tool = edit::tool(&self.tools, id)?;
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-        let values = open.edit.every(tool, &open.image);
+        let values = open.edit.every(tool, &open.image, &open.base);
         let settings = self.pickers.settings.get(id).cloned().unwrap_or_default();
         let channel = (self.pickers.active)
             .and_then(|active| active.tool)
@@ -1700,7 +1713,13 @@ impl Engine {
             .map(|last| last.reading);
         // With what White balance applies, as Colour calibration's measure reads its light
         // (decision 27).
-        let instances = edit::instances(&open.edit, self.operations, &self.tools, &open.image);
+        let instances = edit::instances_over(
+            &open.edit,
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
         let image = values::with_white_balance(&open.image, &instances.instances);
         let picked = catch_unwind(AssertUnwindSafe(|| {
             tool.pick(
@@ -1749,8 +1768,8 @@ impl Engine {
         picked: Picked,
     ) -> Result<bool, SessionError> {
         self.end_gesture();
-        let changed = self.change(|edit, tools, _, image| {
-            edit.pick(edit::tool(tools, id)?, picker, &picked.writes, image)
+        let changed = self.change(|edit, tools, _, image, base| {
+            edit.pick(edit::tool(tools, id)?, picker, &picked.writes, image, base)
         })?;
         if changed && let Some(open) = &mut self.open {
             open.gesture = None;
@@ -1917,7 +1936,13 @@ impl Engine {
     pub(super) fn geometries(&self) -> Result<Geometries, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let live = open.live_image();
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let bound = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &live,
+            &open.base,
+        );
         Ok(Geometries::of(&bound.instances, &live)?)
     }
 }

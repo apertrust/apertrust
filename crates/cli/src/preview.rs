@@ -35,7 +35,7 @@ use apertrust_engine::scopes::{Graphs, Meter, Reading};
 use apertrust_engine::settings as engine;
 use apertrust_export::{Format, png};
 use apertrust_plugin::{Operation, ParamValues};
-use apertrust_tools::ControlValue;
+use apertrust_tools::{Base, ControlValue};
 
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
 use crate::{OPERATIONS, TOOLS, backend_named, drag, notes};
@@ -281,8 +281,9 @@ pub(crate) async fn preview(
 
     // Each change sets the Exposure tool's Exposure, as the app's slider does.
     let (mut edit, newer) = saved_edit(path, OPERATIONS, TOOLS, engine.tone_mapper)?;
+    let base = Base::new(OPERATIONS, &image);
     if !newer {
-        clamp_read(&mut edit, TOOLS, &image);
+        clamp_read(&mut edit, TOOLS, &image, &base);
     }
     let tool = edit::tool(TOOLS, EXPOSURE.0)?;
     let base_ev = match options.exposure {
@@ -290,7 +291,7 @@ pub(crate) async fn preview(
         None => edit
             .tool(EXPOSURE.0)
             .and_then(|values| values.number(EXPOSURE.1))
-            .unwrap_or_else(|| tool.defaults(&image).number(EXPOSURE.1)),
+            .unwrap_or_else(|| tool.defaults(&image, &base).number(EXPOSURE.1)),
     };
     // Each change moves a hundredth of a stop, back from +4 rather than past it.
     let step = if base_ev + 0.01 > 4.0 { -0.01 } else { 0.01 };
@@ -298,19 +299,19 @@ pub(crate) async fn preview(
     // applied (decision 78).
     edit.apply(EXPOSURE.0);
     // The raw's histogram where the edit reads it, as the session counts it (decision 87).
-    let read = instances(&edit, &image, &[])?;
+    let read = instances(&edit, (&image, &base), &[])?;
     raw_histogram::fill(&gpu, &read, &mut image, &input).await?;
     let image = image;
     let plan_of =
         |instances: &[Instance]| pipeline::plan(instances, &image, sensor, options.pipe, &limits);
     // The photo at the Exposure set, which a drag and an operation joining start from.
-    edit.set_control(tool, EXPOSURE.1, ControlValue::Number(base_ev), &image)
-        .context("preview --exposure")?;
-    let at_base = instances(&edit, &image, &[])?;
+    let at = ControlValue::Number(base_ev);
+    (edit.set_control(tool, EXPOSURE.1, at, &image, &base)).context("preview --exposure")?;
+    let at_base = instances(&edit, (&image, &base), &[])?;
     let mut plan_at = |ev: f32| -> Result<pipeline::Plan> {
-        edit.set_control(tool, EXPOSURE.1, ControlValue::Number(ev), &image)
+        edit.set_control(tool, EXPOSURE.1, ControlValue::Number(ev), &image, &base)
             .context("preview --exposure")?;
-        Ok(plan_of(&instances(&edit, &image, &[])?)?)
+        Ok(plan_of(&instances(&edit, (&image, &base), &[])?)?)
     };
     let mut pipeline = Pipeline::new(&gpu, plan_at(base_ev)?, input.clone()).await?;
     let first = pipeline.render(&gpu)?;

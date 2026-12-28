@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use apertrust_tools::ControlValue;
+use apertrust_operations::OPERATIONS;
+use apertrust_tools::{Base, ControlValue};
 use apertrust_ui::Locale;
 
 /// The line says More (n) with "· N changed" after it while rows are changed, and Less
@@ -69,7 +70,9 @@ fn more(id: &str, set: &[(&'static str, ControlValue)], open: bool) -> Option<Mo
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    More::of(tool, &values, &ImageContext::full(84, 62), open)
+    let image = ImageContext::full(84, 62);
+    let defaults = tool.defaults(&image, &Base::new(OPERATIONS, &image));
+    More::of(tool, (&values, &defaults), &image, open)
 }
 
 /// More (n) counts what the tools crate's helper counts, and a tool shown whole has no More

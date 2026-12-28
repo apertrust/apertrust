@@ -594,6 +594,7 @@ fn a_newer_file_taken_in_over_default_steps_never_written_loses_no_move() {
         "black_level_correction",
         black,
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     ))
     .unwrap();
     let changes = crate::history::Change::between(&Edit::default(), &blacker, &[]);
@@ -737,6 +738,7 @@ fn a_newer_file_taken_in_gets_no_default_step_never_written() {
         "black_level_correction",
         black,
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     ))
     .unwrap();
     let changes = crate::history::Change::between(&Edit::default(), &blacker, &[]);
@@ -2018,7 +2020,14 @@ fn add_at(path: &Path, value: f32, clock: Clock) {
     let mut log = read.log.clone();
     let mut edit = log.fold();
     let amount = ControlValue::Number(value);
-    (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
+    (edit.set_control(
+        &Soften,
+        "mix",
+        amount,
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    ))
+    .unwrap();
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     log.add_change(changes, StepSource::You, None, None, clock);
     let mut clocks = read.clocks().to_vec();
@@ -2646,7 +2655,14 @@ fn rewrite_elsewhere(path: &Path, steps: &[usize], end: usize) {
     let mut log = crate::history::Log::from_steps(kept, end);
     let mut edit = log.fold();
     let amount = ControlValue::Number(40.0);
-    (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
+    (edit.set_control(
+        &Soften,
+        "mix",
+        amount,
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    ))
+    .unwrap();
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     let last = (read.log.steps().iter().map(|step| step.clock))
         .max()
@@ -2987,7 +3003,14 @@ fn moved_elsewhere(path: &Path, end: usize, add: bool) {
     if add {
         let mut edit = log.fold();
         let amount = ControlValue::Number(40.0);
-        (edit.set_control(&Soften, "mix", amount, &testing::image())).unwrap();
+        (edit.set_control(
+            &Soften,
+            "mix",
+            amount,
+            &testing::image(),
+            &Base::new(OPERATIONS, &testing::image()),
+        ))
+        .unwrap();
         let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
         log.add_change(changes, StepSource::You, None, None, clock);
     }

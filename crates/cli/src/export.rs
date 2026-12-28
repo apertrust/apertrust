@@ -54,6 +54,7 @@ use apertrust_export::size::Request;
 use apertrust_export::{Format, Places, variables};
 use apertrust_library::presets;
 use apertrust_plugin::ImageDesc;
+use apertrust_tools::Base;
 
 use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
@@ -506,10 +507,11 @@ fn export(
     let raw = apertrust_raw::decode_file(path)?;
     let mut image = raw::image_context(&raw);
     image.warp_interpolator = engine.warp_interpolator;
+    let base = Base::new(OPERATIONS, &image);
     if !newer {
-        clamp_read(&mut edit, TOOLS, &image);
+        clamp_read(&mut edit, TOOLS, &image, &base);
     }
-    set_controls(&mut edit, &sets, OPERATIONS, TOOLS, &image)?;
+    set_controls(&mut edit, &sets, OPERATIONS, TOOLS, (&image, &base))?;
     // The budget measured once a command, before any upload, which the plan counts as
     // its input (decision 117).
     if gpu.is_none() {
@@ -518,7 +520,7 @@ fn export(
         *gpu = Some((opened, budget));
     }
     let (gpu, budget) = gpu.as_ref().expect("made above");
-    let instances = instances(&edit, &image, skips)?;
+    let instances = instances(&edit, (&image, &base), skips)?;
     let limits = Limits {
         budget: *budget,
         ..Limits::of(gpu)

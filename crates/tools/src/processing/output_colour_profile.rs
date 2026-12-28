@@ -225,7 +225,8 @@ mod tests {
         for (control, value) in set {
             values.set(control, value.clone());
         }
-        let values = values.off_defaults(&OutputColourProfile.defaults(image));
+        let values = values
+            .off_defaults(&OutputColourProfile.defaults(image, &Base::new(OPERATIONS, image)));
         OutputColourProfile.bind(&values, image, &Base::new(OPERATIONS, image))
     }
 
@@ -299,7 +300,9 @@ mod tests {
             let Some(Value::Choice(theirs)) = base.get(COLOROUT, TYPE_PARAM) else {
                 panic!("the profile is a choice");
             };
-            let ours = OutputColourProfile.defaults(&image).choice(TYPE);
+            let ours = OutputColourProfile
+                .defaults(&image, &Base::new(OPERATIONS, &image))
+                .choice(TYPE);
             assert_eq!(
                 operation_choice(PROFILES[ours as usize]),
                 Some(PROFILE_TYPES[theirs as usize])
@@ -380,7 +383,7 @@ mod tests {
     #[test]
     fn it_is_unavailable_on_every_photo() {
         for image in images() {
-            let values = OutputColourProfile.defaults(&image);
+            let values = OutputColourProfile.defaults(&image, &Base::new(OPERATIONS, &image));
             assert!(!OutputColourProfile.available(TYPE, &values, &image));
         }
     }

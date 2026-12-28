@@ -298,7 +298,7 @@ impl ProcessingTool for InputColourProfile {
     /// colorin's defaults for the photo: the photo's own matrix on a colour raw, linear
     /// Rec2020 otherwise. This crate cannot call colorin, so its rule is repeated here; a
     /// test holds the two to agree.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let profile = camera_matrix(image).unwrap_or("linear_rec2020_rgb");
         defaults.set(
@@ -414,7 +414,8 @@ mod tests {
         for (control, value) in set {
             values.set(control, value.clone());
         }
-        let values = values.off_defaults(&InputColourProfile.defaults(image));
+        let values =
+            values.off_defaults(&InputColourProfile.defaults(image, &Base::new(OPERATIONS, image)));
         InputColourProfile.bind(&values, image, &Base::new(OPERATIONS, image))
     }
 
@@ -518,7 +519,7 @@ mod tests {
         ];
         for (image, expected) in images().iter().zip(expected) {
             let base = Base::new(OPERATIONS, image);
-            let ours = InputColourProfile.defaults(image);
+            let ours = InputColourProfile.defaults(image, &Base::new(OPERATIONS, image));
             for (control, param, options) in [
                 (TYPE, TYPE_PARAM, &INPUT_PROFILES[..]),
                 (TYPE_WORK, TYPE_WORK_PARAM, &WORKING_PROFILES[..]),
@@ -554,7 +555,7 @@ mod tests {
                     .bind(&ToolValues::new(), &image, &base)
                     .is_empty()
             );
-            let defaults = InputColourProfile.defaults(&image);
+            let defaults = InputColourProfile.defaults(&image, &Base::new(OPERATIONS, &image));
             let written: Vec<(&str, ControlValue)> = [TYPE, TYPE_WORK, NORMALIZE]
                 .into_iter()
                 .map(|control| (control, defaults.get(control).cloned().unwrap()))
@@ -568,7 +569,7 @@ mod tests {
     #[test]
     fn i2_each_option_writes_the_operation_s_choice_by_its_name() {
         for image in images() {
-            let defaults = InputColourProfile.defaults(&image);
+            let defaults = InputColourProfile.defaults(&image, &Base::new(OPERATIONS, &image));
             for (control, param, options, choices) in [
                 (TYPE, TYPE_PARAM, &INPUT_PROFILES[..], PROFILE_TYPES),
                 (

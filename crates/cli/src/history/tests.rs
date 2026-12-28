@@ -26,6 +26,7 @@ use super::*;
 use crate::edit::{EditArgs, FlagOrder};
 use crate::set_flags::SetFlags;
 use crate::{OPERATIONS, TOOLS};
+use apertrust_tools::Base;
 
 /// A folder of a test's own holding a photo, `IMG.ARW`, which is no raw, removed when the
 /// test ends.
@@ -185,7 +186,13 @@ fn the_listing_counts_the_steps_the_next_edit_keeps_as_the_log_does() {
     let kept = log.kept_after_end().count();
     let count = log.steps().len();
     assert_eq!((count, kept), (11, 8));
-    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    let steps = Described::default().steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &ImageContext::full(0, 0),
+        &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+    );
     let listed = listing("IMG.ARW", &steps, 0);
     let said = format!(
         "{count} undone: the next edit drops {} and keeps {kept}",
@@ -370,7 +377,13 @@ fn enable_at_original_is_one_step_of_its_tool() {
     let unapplied: Vec<String> = log.unapplied(log.end()).into_iter().collect();
     assert_eq!(unapplied, ["colour_calibration", "dynamic_range"]);
     // Listed with its on/off row's change, Exposure off before it, on after.
-    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    let steps = Described::default().steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &ImageContext::full(0, 0),
+        &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+    );
     assert_eq!(steps[7].changes[0].enabled, Some([false, true]));
 }
 
@@ -385,7 +398,13 @@ fn edit_s_note_is_stored_as_written_and_listed() {
     let warmer = text::Note::Text("Warmer look".to_owned());
     assert_eq!(noted[10..], [None, Some(&warmer), Some(&warmer), None]);
     let log = photo.log();
-    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    let steps = Described::default().steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &ImageContext::full(0, 0),
+        &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+    );
     let listed = listing("IMG.ARW", &steps, log.end());
     assert!(
         listed.contains("12–13  2 steps · \"Warmer look\"\n"),
@@ -552,7 +571,14 @@ fn undo_stops_above_a_default_step_redo_applied() {
     let mut edit = read.fold();
     let exposure = apertrust_engine::edit::tool(TOOLS, "exposure").unwrap();
     let number = ControlValue::Number(1.0);
-    (edit.set_control(exposure, "exposure", number, &ImageContext::full(0, 0))).unwrap();
+    (edit.set_control(
+        exposure,
+        "exposure",
+        number,
+        &ImageContext::full(0, 0),
+        &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+    ))
+    .unwrap();
     let log = Log::afresh(&edit, &defaults, clock);
     let (steps, end) = (log.steps().len(), log.end());
     let file = sidecar::Edits::new("test");
@@ -566,8 +592,13 @@ fn undo_stops_above_a_default_step_redo_applied() {
         (made.written, made.said.as_str()),
         (false, "Nothing to undo")
     );
-    let described =
-        Described::default().steps(&made.log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
+    let described = Described::default().steps(
+        &made.log,
+        TOOLS,
+        OPERATIONS,
+        &ImageContext::full(0, 0),
+        &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+    );
     let listed = listing("IMG.ARW", &described, made.log.end());
     // The end's line, past the Defaults group, tagged as a default step.
     let line = (listed.lines())

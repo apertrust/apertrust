@@ -180,7 +180,7 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
             }
         }
         for id in definition.publishes {
-            let values = tool.defaults(&image);
+            let values = tool.defaults(&image, &Base::new(OPERATIONS, &image));
             assert!(tool.publish(id, &values, &image).is_some(), "{id}");
         }
     }
@@ -945,7 +945,7 @@ fn preset_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<Strin
                     .filter(|c| Some(**c) != aside)
                     .all(|c| other.get(c) == values.get(c))
             };
-            let mut holding = tool.defaults(image);
+            let mut holding = tool.defaults(image, &Base::new(OPERATIONS, image));
             if values.is_empty() {
                 problems.push(format!("{name}: {option} writes nothing"));
             }
@@ -1016,7 +1016,10 @@ fn list_problems(tool: &dyn ProcessingTool, images: &[ImageContext]) -> Vec<Stri
             .map(|image| tool.options(control.id, image))
             .collect();
         for (image, listed) in images.iter().zip(&lists) {
-            let default = tool.defaults(image).get(control.id).cloned();
+            let default = tool
+                .defaults(image, &Base::new(OPERATIONS, image))
+                .get(control.id)
+                .cloned();
             let default = default.unwrap_or_else(|| control.default());
             if let Some(problem) = check::listed(control, listed, &default) {
                 problems.push(format!("{id}: {problem}"));
@@ -1218,7 +1221,7 @@ fn view_problems(tool: &dyn ProcessingTool, image: &ImageContext, exempt: bool) 
     for view in definition.views {
         let name = format!("{}.{}", definition.tool.id, view.id);
         let n = view.coordinates.len();
-        let defaults = tool.defaults(image);
+        let defaults = tool.defaults(image, &Base::new(OPERATIONS, image));
         match tool.view(view.id, &defaults, image) {
             Some(defaults) if defaults.len() == n => {
                 for (coordinate, value) in view.coordinates.iter().zip(&defaults) {
@@ -1300,7 +1303,11 @@ fn exempt_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<Strin
             .position(|c| c.id == *swept)
             .unwrap();
         let coordinate = &view.coordinates[at];
-        let Some(defaults) = tool.view(view.id, &tool.defaults(image), image) else {
+        let Some(defaults) = tool.view(
+            view.id,
+            &tool.defaults(image, &Base::new(OPERATIONS, image)),
+            image,
+        ) else {
             problems.push(format!("{name}: no view at the defaults"));
             continue;
         };
@@ -1464,7 +1471,7 @@ fn every_message_a_definition_implies_is_translated() {
         ]
         .map(|(place, stats)| PlaceRead { place, stats });
         for image in &images {
-            let defaults = tool.defaults(image);
+            let defaults = tool.defaults(image, &Base::new(OPERATIONS, image));
             if let Some((id, _)) = tool.summary(&defaults, image) {
                 wanted.push(id.to_owned());
             }
@@ -1512,15 +1519,35 @@ fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
         camera: Some(camera),
         ..raw.clone()
     };
-    let mut reference = tool.defaults(&raw);
+    let mut reference = tool.defaults(&raw, &Base::new(OPERATIONS, &raw));
     reference.set("light", ControlValue::Choice(3));
     let states = [
         (&raw, &reference, "prepare_for_colour_calibration"),
-        (&handed, &tool.defaults(&handed), "temperature"),
-        (&handed, &tool.defaults(&handed), "red"),
-        (&handed, &tool.defaults(&handed), "spot"),
-        (&no_matrix, &tool.defaults(&no_matrix), "tint"),
-        (&monochrome, &tool.defaults(&monochrome), "light"),
+        (
+            &handed,
+            &tool.defaults(&handed, &Base::new(OPERATIONS, &handed)),
+            "temperature",
+        ),
+        (
+            &handed,
+            &tool.defaults(&handed, &Base::new(OPERATIONS, &handed)),
+            "red",
+        ),
+        (
+            &handed,
+            &tool.defaults(&handed, &Base::new(OPERATIONS, &handed)),
+            "spot",
+        ),
+        (
+            &no_matrix,
+            &tool.defaults(&no_matrix, &Base::new(OPERATIONS, &no_matrix)),
+            "tint",
+        ),
+        (
+            &monochrome,
+            &tool.defaults(&monochrome, &Base::new(OPERATIONS, &monochrome)),
+            "light",
+        ),
     ];
     for (image, values, id) in states {
         assert!(!tool.available(id, values, image), "{id} available");

@@ -516,6 +516,18 @@ fn at_aspect(values: &Controls, grab: FrameGrab, image: &ImageContext) -> Option
     Some(commit_box(applied, ratio, stage))
 }
 
+/// [`Crop`]'s defaults for the photo, which read the photo alone.
+pub(crate) fn photo_defaults(image: &ImageContext) -> Controls {
+    let mut defaults = DEFINITION.defaults();
+    let user_crop = image.camera.as_ref().and_then(|camera| camera.user_crop);
+    if let Some([top, left, bottom, right]) = user_crop {
+        for (margin, value) in every_margin([left, top, right, bottom]).iter() {
+            defaults.set(margin, value.clone());
+        }
+    }
+    defaults
+}
+
 impl ProcessingTool for Crop {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
@@ -526,15 +538,8 @@ impl ProcessingTool for Crop {
     /// user crop's left by 100, Right 100 less its right by 100, and so on. This crate
     /// cannot call the operation's own, so it is restated here; the tool's tests check
     /// the two agree.
-    fn defaults(&self, image: &ImageContext) -> Controls {
-        let mut defaults = DEFINITION.defaults();
-        let user_crop = image.camera.as_ref().and_then(|camera| camera.user_crop);
-        if let Some([top, left, bottom, right]) = user_crop {
-            for (margin, value) in every_margin([left, top, right, bottom]).iter() {
-                defaults.set(margin, value.clone());
-            }
-        }
-        defaults
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
+        photo_defaults(image)
     }
 
     fn owns(&self) -> &'static [Owned] {
@@ -827,8 +832,8 @@ impl ProcessingTool for Crop {
 
     /// Its defaults, a DNG's user crop or else the whole frame, but the aspect's terms, which its Aspect row shows
     /// while it is off.
-    fn off_values(&self, values: &Controls, image: &ImageContext) -> Controls {
-        let mut off = self.defaults(image);
+    fn off_values(&self, values: &Controls, image: &ImageContext, base: &Base) -> Controls {
+        let mut off = self.defaults(image, base);
         for term in REMEMBERED {
             if let Some(value) = values.get(term) {
                 off.set(term, value.clone());

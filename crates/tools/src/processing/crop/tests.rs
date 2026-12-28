@@ -34,7 +34,10 @@ fn photo(width: u32, height: u32) -> ImageContext {
 
 /// Every control, the tool's defaults with `set` over them.
 fn every(set: &[(&'static str, f32)]) -> Controls {
-    let mut values = Crop.defaults(&photo(6000, 4000));
+    static BASE: std::sync::OnceLock<Base> = std::sync::OnceLock::new();
+    let image = photo(6000, 4000);
+    let base = BASE.get_or_init(|| Base::new(OPERATIONS, &image));
+    let mut values = Crop.defaults(&image, base);
     for (control, value) in set {
         values.set(control, ControlValue::Number(*value));
     }
@@ -63,7 +66,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 #[test]
 fn off_its_frame_is_whole_at_its_terms() {
     let image = ImageContext::full(6000, 4000);
-    let mut kept = Crop.defaults(&image);
+    let mut kept = Crop.defaults(&image, &Base::new(OPERATIONS, &image));
     for (control, value) in [
         ("left", 20.0),
         ("right", 20.0),
@@ -72,10 +75,13 @@ fn off_its_frame_is_whole_at_its_terms() {
     ] {
         kept.set(control, ControlValue::Number(value));
     }
-    let mut off = Crop.defaults(&image);
+    let mut off = Crop.defaults(&image, &Base::new(OPERATIONS, &image));
     off.set(RATIO_D, ControlValue::Number(3.0));
     off.set(RATIO_N, ControlValue::Number(2.0));
-    assert_eq!(Crop.off_values(&kept, &image), off);
+    assert_eq!(
+        Crop.off_values(&kept, &image, &Base::new(OPERATIONS, &image)),
+        off
+    );
 }
 
 /// Its frame on the photo (decision 124): the photo mode `crop`, crop's `uncropped` view,
@@ -307,7 +313,7 @@ fn it_binds_each_margin_as_its_edge() {
     ] {
         values.set(control, ControlValue::Number(value));
     }
-    let values = values.off_defaults(&Crop.defaults(&image));
+    let values = values.off_defaults(&Crop.defaults(&image, &Base::new(OPERATIONS, &image)));
     let bound = Crop.bind(&values, &image, &base);
     assert_eq!(
         bound,

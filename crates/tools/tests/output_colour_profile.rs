@@ -112,7 +112,13 @@ fn rendered_profile(instances: &[Instance], image: &ImageContext) -> (&'static s
 fn untouched(image: &ImageContext) -> [Edit; 2] {
     let mut written = Edit::default();
     written
-        .set_control(&OutputColourProfile, TYPE, profile("srgb"), image)
+        .set_control(
+            &OutputColourProfile,
+            TYPE,
+            profile("srgb"),
+            image,
+            &Base::new(OPERATIONS, image),
+        )
         .unwrap();
     let mut kept = Edit::default();
     kept.keep(&OutputColourProfile, TYPE, true).unwrap();
@@ -126,7 +132,9 @@ fn o0_holds(bench: &mut Bench) {
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched(&bench.image) {
         let values = edit.tool(TOOL).unwrap();
-        let values = values.off_defaults(&OutputColourProfile.defaults(&bench.image));
+        let values = values.off_defaults(
+            &OutputColourProfile.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image)),
+        );
         assert!(
             OutputColourProfile
                 .bind(&values, &bench.image, &base)
@@ -182,7 +190,9 @@ fn o0_on_the_corpus() {
 fn bound(bench: &Bench, name: &str) -> Vec<Instance<'static>> {
     let mut values = ToolValues::new();
     values.set(TYPE, profile(name));
-    let values = values.off_defaults(&OutputColourProfile.defaults(&bench.image));
+    let values = values.off_defaults(
+        &OutputColourProfile.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image)),
+    );
     let base = Base::new(OPERATIONS, &bench.image);
     let mut instances = bench.instances(&Edit::default(), Frame);
     for setting in OutputColourProfile.bind(&values, &bench.image, &base) {
@@ -210,8 +220,14 @@ fn o1_holds(bench: &mut Bench) {
     assert_eq!(choosable, ["srgb"]);
     for name in choosable {
         let mut edit = Edit::default();
-        edit.set_control(&OutputColourProfile, TYPE, profile(name), &bench.image)
-            .unwrap();
+        edit.set_control(
+            &OutputColourProfile,
+            TYPE,
+            profile(name),
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         let instances = bench.instances(&edit, Frame);
         assert_eq!(rendered_profile(&instances, &bench.image).0, name);
         let moved = bench.render(&instances);
@@ -219,8 +235,14 @@ fn o1_holds(bench: &mut Bench) {
         edit.reset_control(&OutputColourProfile, TYPE).unwrap();
         assert_eq!(edit, Edit::default());
         assert!(exact(&none, &bench.edit(&edit, Frame)), "O1, {name} reset");
-        edit.set_control(&OutputColourProfile, TYPE, profile(name), &bench.image)
-            .unwrap();
+        edit.set_control(
+            &OutputColourProfile,
+            TYPE,
+            profile(name),
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         bench.edit(&edit, Frame);
         edit.reset_tool(&OutputColourProfile);
         assert!(
@@ -277,7 +299,13 @@ fn o3_every_profile_but_srgb_is_refused() {
     let before = edit.clone();
     for image in [small_raw(-0.67).1, sweep(-0.67).1] {
         for name in PROFILES.into_iter().filter(|&p| p != "srgb") {
-            let refused = edit.set_control(&OutputColourProfile, TYPE, profile(name), &image);
+            let refused = edit.set_control(
+                &OutputColourProfile,
+                TYPE,
+                profile(name),
+                &image,
+                &Base::new(OPERATIONS, &image),
+            );
             assert!(
                 matches!(
                     refused,
@@ -326,7 +354,9 @@ fn o4_it_is_never_offered_on_a_layer() {
 #[test]
 fn o5_every_photo_renders_darktable_s_srgb() {
     for bench in small_benches(Pipe::Export) {
-        let shown = OutputColourProfile.defaults(&bench.image).choice(TYPE);
+        let shown = OutputColourProfile
+            .defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+            .choice(TYPE);
         assert_eq!(PROFILES[shown as usize], "srgb");
         let mut edits = vec![Edit::default()];
         edits.extend(untouched(&bench.image));

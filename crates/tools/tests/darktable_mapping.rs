@@ -172,7 +172,7 @@ fn bound(
         }
         values.set(id, value.clone());
     }
-    let values = values.off_defaults(&tool.defaults(image));
+    let values = values.off_defaults(&tool.defaults(image, &Base::new(OPERATIONS, image)));
     catch_unwind(AssertUnwindSafe(|| tool.bind(&values, image, base)))
         .map_err(|_| format!("`{}`'s binding panicked", definition.tool.id))
 }

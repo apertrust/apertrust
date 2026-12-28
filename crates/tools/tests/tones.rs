@@ -470,12 +470,24 @@ fn luminance(pixel: &[f32; 4]) -> f32 {
 fn with_shifts(base: &Edit, shifts: &Shifts, exposure: Option<f32>, image: &ImageContext) -> Edit {
     let mut edit = base.clone();
     for (control, value) in PARAMETERS.into_iter().zip(shifts.to_array()) {
-        edit.set_control(&Tones, control, ControlValue::Number(value), image)
-            .unwrap();
+        edit.set_control(
+            &Tones,
+            control,
+            ControlValue::Number(value),
+            image,
+            &Base::new(OPERATIONS, image),
+        )
+        .unwrap();
     }
     if let Some(value) = exposure {
-        edit.set_control(&Exposure, "exposure", ControlValue::Number(value), image)
-            .unwrap();
+        edit.set_control(
+            &Exposure,
+            "exposure",
+            ControlValue::Number(value),
+            image,
+            &Base::new(OPERATIONS, image),
+        )
+        .unwrap();
     }
     edit
 }

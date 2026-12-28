@@ -64,7 +64,7 @@ fn bind(set: &[(&str, ControlValue)], image: &ImageContext) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&WhiteBalance.defaults(image));
+    let values = values.off_defaults(&WhiteBalance.defaults(image, &Base::new(OPERATIONS, image)));
     WhiteBalance.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -157,7 +157,7 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
             .schema()
             .resolve_over(&operation().defaults(&image), &ParamValues::new())
             .unwrap();
-        let defaults = WhiteBalance.defaults(&image);
+        let defaults = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
         for control in &CONTROLS {
             let default = as_param(defaults.get(control.id).unwrap());
             assert_eq!(
@@ -200,7 +200,7 @@ fn its_sliders_are_darktable_s() {
 fn at_its_defaults_it_sets_nothing() {
     for image in images() {
         assert!(bind(&[], &image).is_empty());
-        let defaults = WhiteBalance.defaults(&image);
+        let defaults = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
         let written: Vec<(&str, ControlValue)> = CONTROLS
             .iter()
             .map(|control| (control.id, defaults.get(control.id).unwrap().clone()))
@@ -246,7 +246,7 @@ fn it_owns_every_parameter_of_the_operation() {
 fn the_label_is_the_mode() {
     let mut image = crate::testing::image();
     image.camera.as_mut().unwrap().white_balance = Some(vec![9.0, 1.0, 1.5]);
-    let defaults = WhiteBalance.defaults(&image);
+    let defaults = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_eq!(defaults.get("red"), Some(&ControlValue::Number(8.0)));
     let label = |values: &Controls| WhiteBalance.matching(SETTINGS_ROW, values, &image);
     assert_eq!(label(&defaults).as_deref(), Some("as_shot"));
@@ -328,7 +328,7 @@ fn pick_by(picker: &str, m: [f32; 3]) -> Option<Picked> {
     WhiteBalance.pick(
         picker,
         &reading(m),
-        &WhiteBalance.defaults(&image),
+        &WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image)),
         &image,
         &[],
         None,
@@ -393,7 +393,7 @@ fn a_pick_is_darktable_s_color_picker_apply() {
     let mut empty = reading([0.0, 0.4, 0.3]);
     (empty.input.min[0], empty.input.max[0]) = (f32::MAX, -f32::MAX);
     let image = crate::testing::image();
-    let values = WhiteBalance.defaults(&image);
+    let values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     let none = WhiteBalance.pick(
         "spot",
         &empty,
@@ -409,7 +409,7 @@ fn a_pick_is_darktable_s_color_picker_apply() {
 
 /// The coefficients a pick of `m` writes over the photo's defaults, `preset` with them.
 fn picked_values(image: &ImageContext, m: [f32; 3]) -> Controls {
-    let mut values = WhiteBalance.defaults(image);
+    let mut values = WhiteBalance.defaults(image, &Base::new(OPERATIONS, image));
     for (control, value) in pick_by("spot", m).unwrap().writes.iter() {
         values.set(control, value.clone());
     }
@@ -427,7 +427,7 @@ fn settings_reads_from_image_area_while_preset_holds_it_whatever_the_coefficient
         Some("picked_area")
     );
     // The as-shot coefficients under from image area still read from image area.
-    let mut as_shot = WhiteBalance.defaults(&image);
+    let mut as_shot = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     as_shot.set("light", ControlValue::Choice(SPOT));
     assert_eq!(
         WhiteBalance
@@ -450,7 +450,7 @@ fn redrawn_from_image_area_becomes_user_modified() {
         writes
     };
     assert_eq!(preset(&picked_values(&image, [0.2, 0.4, 0.3])), only(USER));
-    let mut as_shot = WhiteBalance.defaults(&image);
+    let mut as_shot = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     as_shot.set("light", ControlValue::Choice(SPOT));
     assert_eq!(preset(&as_shot), only(USER));
     let mut daylight = as_shot.clone();
@@ -480,7 +480,7 @@ fn redrawn_from_image_area_becomes_user_modified() {
 #[test]
 fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     let image = crate::testing::image();
-    let defaults = WhiteBalance.defaults(&image);
+    let defaults = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     let opened = WhiteBalance.remember(Moment::Opened, &Controls::new(), &defaults, &image);
     assert_eq!(opened, four(&defaults, false));
     // Redrawn at the defaults, as shot: not set, so filled.
@@ -550,7 +550,7 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
 #[test]
 fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
     for image in images() {
-        let mut values = WhiteBalance.defaults(&image);
+        let mut values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
         for control in COEFFICIENTS {
             values.set(control, ControlValue::Number(2.1));
             let writes = WhiteBalance.follow(control, &values, &image);
@@ -660,11 +660,14 @@ fn the_tint_view_round_trips_every_stored_value() {
 #[test]
 fn an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse() {
     for image in images().into_iter().filter(|i| matrix(i).is_some()) {
-        let mut user = WhiteBalance.defaults(&image);
+        let mut user = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
         for (control, value) in COEFFICIENTS.into_iter().zip([2.4, 1.0, 1.7]) {
             user.set(control, ControlValue::Number(value));
         }
-        for values in [WhiteBalance.defaults(&image), user] {
+        for values in [
+            WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image)),
+            user,
+        ] {
             let green = values.number("green");
             let coordinates = WhiteBalance
                 .view(TEMPERATURE_TINT, &values, &image)
@@ -754,7 +757,7 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
 #[test]
 fn prepare_for_colour_calibration_is_unavailable_only_in_calibration_reference() {
     let image = crate::testing::image();
-    let mut values = WhiteBalance.defaults(&image);
+    let mut values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     let available =
         |values: &Controls, control: &str| WhiteBalance.available(control, values, &image);
     for light in 0..OPTIONS.len() as u32 {
@@ -790,7 +793,10 @@ fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
         ids,
         ["red", "green", "blue", "prepare_for_colour_calibration"]
     );
-    let defaults = WhiteBalance.defaults(&crate::testing::image());
+    let defaults = WhiteBalance.defaults(
+        &crate::testing::image(),
+        &Base::new(OPERATIONS, &crate::testing::image()),
+    );
     assert!(defaults.flag("prepare_for_colour_calibration"));
 }
 
@@ -825,7 +831,7 @@ fn colour_calibration_s_own_light_hands_the_light_over() {
         let handed = source == CatSource::OwnLight;
         for prepare in [false, true] {
             for light in [AS_SHOT, USER, D65] {
-                let mut values = WhiteBalance.defaults(&image);
+                let mut values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
                 values.set("light", ControlValue::Choice(light));
                 values.set(
                     "prepare_for_colour_calibration",
@@ -876,7 +882,7 @@ fn colour_calibration_s_own_light_hands_the_light_over() {
 fn prepare_unchecked_doubles_the_white_balance_as_darktable_finds_it() {
     let d65 = [2.0, 1.0, 1.5];
     let image = crate::testing::image();
-    let values = WhiteBalance.defaults(&image);
+    let values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     for source in [
         CatSource::None,
         CatSource::FromWhiteBalance,
@@ -951,7 +957,7 @@ fn no_colour_matrix_and_a_monochrome_sensor_say_why_their_rows_are_unavailable()
                 cat_source: source,
                 ..image.clone()
             };
-            let mut values = WhiteBalance.defaults(&image);
+            let mut values = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
             for light in [AS_SHOT, USER] {
                 values.set("light", ControlValue::Choice(light));
                 for id in ids {

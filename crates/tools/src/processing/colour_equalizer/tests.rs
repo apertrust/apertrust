@@ -29,7 +29,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ColourEqualizer.defaults(&image));
+    let values =
+        values.off_defaults(&ColourEqualizer.defaults(&image, &Base::new(OPERATIONS, &image)));
     ColourEqualizer.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 

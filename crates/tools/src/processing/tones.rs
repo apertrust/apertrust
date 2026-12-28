@@ -147,7 +147,7 @@ mod tests {
         for &(control, value) in set {
             values.set(control, ControlValue::Number(value));
         }
-        let values = values.off_defaults(&Tones.defaults(&image));
+        let values = values.off_defaults(&Tones.defaults(&image, &Base::new(OPERATIONS, &image)));
         Tones.bind(&values, &image, &Base::new(OPERATIONS, &image))
     }
 

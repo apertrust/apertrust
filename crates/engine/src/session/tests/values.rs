@@ -275,8 +275,14 @@ fn an_option_from_another_photo_s_edit_is_kept_rendered_and_saved_as_it_is() {
         camera.exposure_bias = -0.7;
     }
     let camera = ControlValue::Choice(CAMERA);
-    edit.set_control(&Sample, "method", camera.clone(), &biased)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "method",
+        camera.clone(),
+        &biased,
+        &Base::new(OPERATIONS, &biased),
+    )
+    .unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, &[&Sample], BUILD);
     std::fs::write(sidecar::path_for(&path), &xml).unwrap();
     // Opened on a photo that records no bias, which does not list camera: kept, the
@@ -709,10 +715,22 @@ fn a_range_that_follows_another_control_is_reported_and_its_clamp_is_one_change(
     let path = scratch("ranges-read");
     let mut edit = Edit::default();
     let image = testing::image();
-    edit.set_control(&Sample, "coarseness", ControlValue::Number(150.0), &image)
-        .unwrap();
-    edit.set_control(&Sample, "bias", ControlValue::Number(20.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Sample,
+        "coarseness",
+        ControlValue::Number(150.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    edit.set_control(
+        &Sample,
+        "bias",
+        ControlValue::Number(20.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, &[&Sample], "test");
     std::fs::write(sidecar::path_for(&path), xml).unwrap();
     let mut driven = Driven::new(&[&Sample]);
@@ -995,6 +1013,7 @@ fn a_rotated_photo_opens_with_its_geometry_s_extent() {
         "rotation",
         ControlValue::Number(2.0),
         &image,
+        &Base::new(OPERATIONS, &image),
     )
     .unwrap();
     let xml = sidecar::to_xml(&edit, OPERATIONS, ROTATING, BUILD);
@@ -1035,6 +1054,7 @@ fn the_lens_shifts_labels_swap_where_the_photo_is_turned_a_quarter_after_the_too
             "transform",
             ControlValue::Choice(index as u32),
             &image,
+            &Base::new(OPERATIONS, &image),
         )
         .unwrap();
         let instances = edit::instances(&edit, OPERATIONS, BOTH, &image).instances;

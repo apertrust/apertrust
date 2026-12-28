@@ -73,9 +73,15 @@ enum Place {
 
 impl MainControls {
     /// What `tool` shows first on the photo `image` while its controls hold `values`,
-    /// every control's, the edit's over the defaults: all of it, n 0, where its main
-    /// controls are none or hide nothing (rule 2).
-    pub fn of(tool: &dyn ProcessingTool, values: &Controls, image: &ImageContext) -> MainControls {
+    /// every control's, the edit's over the defaults, whose defaults for the photo are
+    /// `defaults`, as the session reports them: all of it, n 0, where its main controls are
+    /// none or hide nothing (rule 2).
+    pub fn of(
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+        defaults: &Controls,
+        image: &ImageContext,
+    ) -> MainControls {
         let definition = tool.definition();
         let tabs = tool.tabs(values);
         let whole = MainControls {
@@ -88,7 +94,7 @@ impl MainControls {
         if definition.tool.main_controls.is_empty() {
             return whole;
         }
-        let lists = Lists::new(tool, values, image);
+        let lists = Lists::new(tool, values, defaults, image);
         let mut walk = Walk::new(&lists, false);
         walk.rows(definition.tool.before, false);
         let (strip, start) = (tabs.len() > 1, walk.above);
@@ -200,7 +206,12 @@ struct Lists<'d> {
 }
 
 impl<'d> Lists<'d> {
-    fn new(tool: &'d dyn ProcessingTool, values: &'d Controls, image: &'d ImageContext) -> Self {
+    fn new(
+        tool: &'d dyn ProcessingTool,
+        values: &'d Controls,
+        defaults: &Controls,
+        image: &'d ImageContext,
+    ) -> Self {
         let definition = tool.definition();
         let listed = definition.tool.main_controls;
         let mut main: BTreeSet<&'static str> = listed.iter().copied().collect();
@@ -226,7 +237,7 @@ impl<'d> Lists<'d> {
             image,
             main,
             modes,
-            defaults: tool.defaults(image),
+            defaults: defaults.clone(),
         }
     }
 

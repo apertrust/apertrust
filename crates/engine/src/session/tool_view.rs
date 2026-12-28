@@ -182,7 +182,13 @@ impl Engine {
             ),
         };
         let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), None);
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let bound = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &live,
+            &open.base,
+        );
         let plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits);
         let plan = plan
             .inspect_err(

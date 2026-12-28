@@ -229,6 +229,16 @@ pub(crate) fn values(state: &ToolState) -> Controls {
     values
 }
 
+/// Every control's default for the photo as the session reports it in `state`, the tool's
+/// defaults over its operations' (decision 173), which the app cannot work out itself.
+pub(crate) fn defaults(state: &ToolState) -> Controls {
+    let mut defaults = Controls::new();
+    for shown in &state.controls {
+        defaults.set(shown.control, shown.default.clone());
+    }
+    defaults
+}
+
 /// Shows each control's availability, and each action's at a row's end, as the session
 /// will report it now that the values `state` shows have moved from `before`: where the
 /// tool's `available` answers otherwise for them than for `before`, the control or the

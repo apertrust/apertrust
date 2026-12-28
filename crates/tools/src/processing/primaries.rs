@@ -304,7 +304,8 @@ mod tests {
         for &(control, value) in set {
             values.set(control, ControlValue::Number(value));
         }
-        let values = values.off_defaults(&Primaries.defaults(&image));
+        let values =
+            values.off_defaults(&Primaries.defaults(&image, &Base::new(OPERATIONS, &image)));
         Primaries.bind(&values, &image, &Base::new(OPERATIONS, &image))
     }
 

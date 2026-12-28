@@ -26,8 +26,8 @@ use apertrust_engine::history::{Clock, Log, MachineId, advance, latest};
 use apertrust_engine::pipeline::Instance;
 use apertrust_engine::{raw, sidecar};
 use apertrust_plugin::{ImageContext, Operation};
-use apertrust_tools::ProcessingTool;
 use apertrust_tools::processing::dynamic_range::Method;
+use apertrust_tools::{Base, ProcessingTool};
 
 use crate::{OPERATIONS, TOOLS};
 
@@ -81,19 +81,25 @@ pub(crate) fn image_of(photo: &Path) -> Result<ImageContext, apertrust_raw::Erro
     Ok(raw::image_context(&raw))
 }
 
-/// Brings a saved edit's numbers inside the ranges its tools' values give on `image`
-/// (decision 30), each with a warning. Never for an edit a newer Apertrust wrote, which
-/// is rendered as it was, as the session shows it (decision 43).
-pub(crate) fn clamp_read(edit: &mut Edit, tools: &[&dyn ProcessingTool], image: &ImageContext) {
-    for warning in edit.clamp_read(tools, image) {
+/// Brings a saved edit's numbers inside the ranges its tools' values give on `image`, its
+/// operations' defaults `base` (decision 30), each with a warning. Never for an edit a
+/// newer Apertrust wrote, which is rendered as it was, as the session shows it (decision 43).
+pub(crate) fn clamp_read(
+    edit: &mut Edit,
+    tools: &[&dyn ProcessingTool],
+    image: &ImageContext,
+    base: &Base,
+) {
+    for warning in edit.clamp_read(tools, image, base) {
         tracing::warn!(target: "pipe", "{warning}");
     }
 }
 
-/// The instances `edit` renders on `image` (`edit::instances`), less those left out.
+/// The instances `edit` renders on `image` over `base` (`edit::instances_over`), less those
+/// left out.
 pub(crate) fn instances(
     edit: &Edit,
-    image: &ImageContext,
+    (image, base): (&ImageContext, &Base),
     skips: &[String],
 ) -> Result<Vec<Instance<'static>>> {
     for id in skips {
@@ -103,7 +109,7 @@ pub(crate) fn instances(
     }
     // A tool whose binding fails is an error here: an export renders the edit as it
     // is, or not at all.
-    let mut instances = edit::instances(edit, OPERATIONS, TOOLS, image).all()?;
+    let mut instances = edit::instances_over(edit, OPERATIONS, TOOLS, image, base).all()?;
     instances.retain(|instance| {
         !skips
             .iter()

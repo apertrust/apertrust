@@ -216,7 +216,11 @@ fn zone_and_change_follow_the_reading_and_the_bands() {
     let open = driven.engine.open.as_ref().expect("open");
     let image = open.image.clone();
     let expected = |id, values: &Controls| ToneEqualizer.readout(id, values, &image, Some(&zone));
-    let values = open.edit.every(&ToneEqualizer, &open.image);
+    let values = open.edit.every(
+        &ToneEqualizer,
+        &open.image,
+        &Base::new(OPERATIONS, &open.image),
+    );
     assert_eq!(shows(&read, ZONE), expected(ZONE, &values));
     assert_eq!(shows(&read, ZONE).and_then(|r| r.value), Some(zone.mean));
     assert_eq!(shows(&read, CHANGE), expected(CHANGE, &values));
@@ -230,7 +234,11 @@ fn zone_and_change_follow_the_reading_and_the_bands() {
         done: true,
     }]);
     let open = driven.engine.open.as_ref().expect("open");
-    let values = open.edit.every(&ToneEqualizer, &open.image);
+    let values = open.edit.every(
+        &ToneEqualizer,
+        &open.image,
+        &Base::new(OPERATIONS, &open.image),
+    );
     let changed = told(&events).expect("told again as the bands change");
     // Its zone as it was read, its place unmoved; Change from the bands now.
     assert_eq!(stats(changed.pointer.as_ref()), Some(zone));

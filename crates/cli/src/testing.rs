@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use apertrust_engine::edit::Edit;
 use apertrust_plugin::{ImageContext, Operation};
-use apertrust_tools::ProcessingTool;
 use apertrust_tools::testing::Sample;
+use apertrust_tools::{Base, ProcessingTool};
 
 use crate::set_flags::{SetFlags, read_sets, set_controls, set_params};
 
@@ -52,7 +52,8 @@ pub(crate) fn apply_on(
     image: &ImageContext,
 ) -> Result<()> {
     let sets = read_sets(&flags.sets, tools)?;
-    set_controls(edit, &sets, operations, tools, image)?;
+    let base = Base::new(operations, image);
+    set_controls(edit, &sets, operations, tools, (image, &base))?;
     set_params(edit, &flags.params, operations, tools)
 }
 

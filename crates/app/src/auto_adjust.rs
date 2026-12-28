@@ -252,6 +252,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_operations::OPERATIONS;
+    use apertrust_tools::Base;
     use apertrust_tools::testing::{self, LIFTING_BRIGHT, Leveling, Lifting, Sample};
 
     use super::*;
@@ -274,12 +276,12 @@ mod tests {
     #[test]
     fn a_tool_s_reason_is_its_message() {
         let image = testing::image();
-        let mut values = Lifting.defaults(&image);
+        let mut values = Lifting.defaults(&image, &Base::new(OPERATIONS, &image));
         assert_eq!(unready(&Lifting, &values, &image, &[], &[]), None);
         values.set("brightness", ControlValue::Number(2.5));
         let why = unready(&Lifting, &values, &image, &[], &[]);
         assert_eq!(why, Some(Some(LIFTING_BRIGHT)));
-        let sample = Sample.defaults(&image);
+        let sample = Sample.defaults(&image, &Base::new(OPERATIONS, &image));
         assert_eq!(unready(&Sample, &sample, &image, &[], &[]), None);
     }
 

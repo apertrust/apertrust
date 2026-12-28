@@ -20,6 +20,8 @@
 //! whole tool.
 
 use apertrust_engine::edit::Edit;
+use apertrust_operations::OPERATIONS;
+use apertrust_tools::Base;
 use apertrust_tools::{ControlKind, TOOLS};
 
 use super::*;
@@ -312,9 +314,11 @@ fn a_built_in_preset_applied_over_an_edit_sets_every_control() {
         }
         earlier.set_on(definition, true);
         let mut edit = Edit::default();
-        edit.set_tool(found, &earlier, &image).unwrap();
-        edit.set_tool(found, &values, &image).unwrap();
-        edit.redraw(&[found], &image);
+        edit.set_tool(found, &earlier, &image, &Base::new(OPERATIONS, &image))
+            .unwrap();
+        edit.set_tool(found, &values, &image, &Base::new(OPERATIONS, &image))
+            .unwrap();
+        edit.redraw(&[found], &image, &Base::new(OPERATIONS, &image));
         let now = edit.tool(tool).expect("the tool's values");
         for control in definition.controls {
             assert_eq!(

@@ -80,7 +80,7 @@ impl Engine {
         readings: &[(&str, &ReadoutValue)],
     ) -> Option<Vec<(String, ControlValue)>> {
         let open = self.open.as_ref()?;
-        let values = open.edit.every(processing, &open.image);
+        let values = open.edit.every(processing, &open.image, &open.base);
         let reads = processing.definition().computed_by(compute);
         let computed = computed(open, self.operations, &self.tools, reads);
         let applied = catch_unwind(AssertUnwindSafe(|| {
@@ -90,6 +90,7 @@ impl Engine {
                 &self.tools,
                 self.operations,
                 &open.image,
+                &open.base,
             );
             processing.apply(compute, readings, &computed, &values, &image)
         }));
@@ -120,7 +121,8 @@ fn computed(
     if reads.is_empty() {
         return Vec::new();
     }
-    let instances = edit::instances(&open.edit, operations, tools, &open.image).instances;
+    let instances =
+        edit::instances_over(&open.edit, operations, tools, &open.image, &open.base).instances;
     let mut plans = values::UpTo::new(&instances, &open.image, open.raw.sensor);
     (reads.iter())
         .filter_map(|read| {

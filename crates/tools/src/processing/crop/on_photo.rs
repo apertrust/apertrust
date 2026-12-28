@@ -26,11 +26,11 @@ use apertrust_color::crop::MIN_CROP_SIZE;
 use apertrust_plugin::ImageContext;
 
 use super::frame::{aspect, aspect_apply, commit_box, frame_of, steps};
-use super::{ASPECTS, Crop, edges, every_margin, exported, input, ratio, writes_to};
+use super::{ASPECTS, edges, every_margin, exported, input, ratio, writes_to};
+use crate::Controls;
 use crate::photo_modes::{
     FrameGrab, Keys, Mark, MarkLabel, MarkWords, OperationGesture, Shape, Style, frame_grab,
 };
-use crate::{Controls, ProcessingTool};
 
 /// The frame after a drag from `from` to `to` that grabbed `grab` of `start`, `x`, `y`,
 /// `w` and `h` in shares of an input `stage` wide and high, with `keys` held at its press,
@@ -220,7 +220,7 @@ pub fn gesture(
 /// with its size and ratio, so
 /// a drag turns it on.
 pub fn marks(values: Option<&Controls>, image: &ImageContext) -> Vec<Mark> {
-    let values = values.map_or_else(|| Crop.defaults(image), Controls::clone);
+    let values = values.map_or_else(|| super::photo_defaults(image), Controls::clone);
     vec![Mark {
         shape: Shape::Outline(outline(frame_of(edges(&values)))),
         style: Style::Frame,

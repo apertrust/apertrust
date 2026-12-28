@@ -17,6 +17,8 @@
 //! Edits as they are sent: the pending display and the steps it makes.
 
 use super::*;
+use apertrust_operations::OPERATIONS;
+use apertrust_tools::Base;
 
 /// What the Viewer says over the photo, as another program's change to the
 /// history, is a status screen readers hear, its words the panel's.
@@ -93,12 +95,17 @@ enum Step {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the session's report built from the edit, then a table of steps, each held to it"
+)]
 fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
     use apertrust_engine::edit::{self, Edit, Held};
     use apertrust_engine::session::{ControlState, CoordinateState, ToolState};
     use apertrust_tools::testing::{self, Twin};
 
     let image = testing::image();
+    let base = Base::new(OPERATIONS, &image);
     let tools: &[&dyn ProcessingTool] = &[&Twin];
     let definition = Twin.definition();
     let coordinate = |id| definition.coordinate(id).is_some();
@@ -107,7 +114,7 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
     // view of the values, with the mark its controls share.
     let report = |edit: &Edit, held: &Held| {
         let set = edit.tool("twin");
-        let defaults = Twin.defaults(&image);
+        let defaults = Twin.defaults(&image, &base);
         let controls: Vec<ControlState> = definition
             .controls
             .iter()
@@ -129,8 +136,8 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
             .collect();
         let mut views = Vec::new();
         for view in definition.views {
-            let values = edit.coordinates(held, &Twin, view, &image).unwrap();
-            let defaults = edit::default_coordinates(&Twin, view, &image).unwrap();
+            let values = edit.coordinates(held, &Twin, view, &image, &base).unwrap();
+            let defaults = edit::default_coordinates(&Twin, view, &image, &base).unwrap();
             let marks: Vec<_> = view
                 .controls
                 .iter()
@@ -183,10 +190,12 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
         let number = ControlValue::Number;
         let done = match step {
             Step::Set(id, v) if coordinate(id) => {
-                edit.set_coordinate(held, &Twin, id, number(v), &image)
+                edit.set_coordinate(held, &Twin, id, number(v), &image, &base)
             }
-            Step::Set(id, v) => edit.set_control(&Twin, id, number(v), &image),
-            Step::Reset(id) if coordinate(id) => edit.reset_coordinate(held, &Twin, id, &image),
+            Step::Set(id, v) => edit.set_control(&Twin, id, number(v), &image, &base),
+            Step::Reset(id) if coordinate(id) => {
+                edit.reset_coordinate(held, &Twin, id, &image, &base)
+            }
             Step::Reset(id) => edit.reset_control(&Twin, id),
             Step::Keep(id, kept) if coordinate(id) => edit.keep_coordinate(&Twin, id, kept),
             Step::Keep(id, kept) => edit.keep(&Twin, id, kept),
@@ -295,7 +304,7 @@ fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
 
     // White Balance at its defaults, as the session reports it.
     let definition = WhiteBalance.definition();
-    let defaults = WhiteBalance.defaults(&image);
+    let defaults = WhiteBalance.defaults(&image, &Base::new(OPERATIONS, &image));
     let view = &definition.views[0];
     let viewed = WhiteBalance.view(view.id, &defaults, &image).unwrap();
     let report = Values {

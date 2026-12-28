@@ -23,6 +23,7 @@ use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
 use apertrust_engine::session::{PhotoModeRef, ReadoutState, ToolState};
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::pick::Readout;
 use apertrust_tools::processing::dynamic_range::DynamicRange;
@@ -71,7 +72,7 @@ fn a_button_s_writes_are_one_change() {
     }
 
     let image = testing::image();
-    let values = Orientation.defaults(&image);
+    let values = Orientation.defaults(&image, &Base::new(OPERATIONS, &image));
     let orientation: &[&dyn ProcessingTool] = &[&Orientation];
     let writes = |tools, tool, action, view_only| {
         action_writes(tools, &[], tool, action, &values, &image, view_only)

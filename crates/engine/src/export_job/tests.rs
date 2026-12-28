@@ -135,8 +135,14 @@ fn edit_at(value: Option<f32>) -> Edit {
     if let Some(value) = value {
         let number = ControlValue::Number(value);
         let image = tools::image();
-        edit.set_control(&Sample, "brightness", number, &image)
-            .unwrap();
+        edit.set_control(
+            &Sample,
+            "brightness",
+            number,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
     }
     edit
 }
@@ -160,8 +166,14 @@ fn rotated() -> Edit {
     let mut edit = Edit::default();
     let number = ControlValue::Number(3.0);
     let image = tools::image();
-    edit.set_control(&RotateAndPerspective, "rotation", number, &image)
-        .unwrap();
+    edit.set_control(
+        &RotateAndPerspective,
+        "rotation",
+        number,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit
 }
 

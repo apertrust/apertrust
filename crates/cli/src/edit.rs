@@ -27,7 +27,7 @@ use apertrust_engine::history::{
 use apertrust_engine::{session, sidecar};
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::processing::dynamic_range::Method;
-use apertrust_tools::{Mark, ProcessingTool, ToolValues};
+use apertrust_tools::{Base, Mark, ProcessingTool, ToolValues};
 
 use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params, tell_fell_back};
 use crate::sidecar_edit::{clamp_read, image_of, refuse_on_card, saved, stamp, write_history};
@@ -76,16 +76,16 @@ fn reset_control(
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
     reset: &str,
-    image: &ImageContext,
+    (image, base): (&ImageContext, &Base),
 ) -> Result<()> {
     let (id, name) = reset.split_once('.').context("expected TOOL.CONTROL")?;
     let tool = edit::tool(tools, id)?;
     let before = edit.clone();
-    let staged = &session::for_tool(tool, edit, tools, operations, image);
+    let staged = &session::for_tool(tool, edit, tools, operations, image, base);
     edit.reset_control(tool, name)?;
-    let fell = edit.follow(&before, tool, edit::written(tool, name), staged)?;
+    let fell = edit.follow(&before, tool, edit::written(tool, name), staged, base)?;
     tell_fell_back(edit, tool, &fell);
-    edit.clamp(&before, tools, image)?;
+    edit.clamp(&before, tools, image, base)?;
     Ok(())
 }
 
@@ -356,16 +356,17 @@ pub(crate) fn edit_once(
             }
         },
     };
-    clamp_read(&mut edit, tools, &image);
+    let base = Base::new(operations, &image);
+    clamp_read(&mut edit, tools, &image, &base);
     for reset in args.resets.iter() {
-        reset_control(&mut edit, operations, tools, reset, &image)
+        reset_control(&mut edit, operations, tools, reset, (&image, &base))
             .with_context(|| format!("--reset {reset}"))?;
     }
     for reset in args.param_resets.iter() {
         reset_param(&mut edit, operations, tools, reset)
             .with_context(|| format!("--reset-param {reset}"))?;
     }
-    set_controls(&mut edit, &sets, operations, tools, &image)?;
+    set_controls(&mut edit, &sets, operations, tools, (&image, &base))?;
     set_params(&mut edit, &args.flags.params, operations, tools)?;
     for (id, on) in args.toggles() {
         let flag = if on { "--enable" } else { "--disable" };

@@ -490,6 +490,22 @@ static OWNS: [Owned; 6] = [
     Owned::new(OPERATION, "late_correction"),
 ];
 
+/// [`WhiteBalance`]'s defaults for the photo, which read the photo alone.
+fn photo_defaults(image: &ImageContext) -> Controls {
+    let mut defaults = DEFINITION.defaults();
+    if colour_raw(image).is_none() {
+        return defaults;
+    }
+    for (control, value) in FOUR.into_iter().zip(as_shot(image)) {
+        defaults.set(control, ControlValue::Number(value));
+    }
+    defaults.set(
+        "prepare_for_colour_calibration",
+        ControlValue::Bool(late_correction(image)),
+    );
+    defaults
+}
+
 impl ProcessingTool for WhiteBalance {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
@@ -500,19 +516,8 @@ impl ProcessingTool for WhiteBalance {
     /// held to the range, as shot, with the late correction where the camera has a colour
     /// matrix (`prepare_for_colour_calibration`); on any other image the definition's, every
     /// coefficient 1, as shot, no late correction.
-    fn defaults(&self, image: &ImageContext) -> Controls {
-        let mut defaults = DEFINITION.defaults();
-        if colour_raw(image).is_none() {
-            return defaults;
-        }
-        for (control, value) in FOUR.into_iter().zip(as_shot(image)) {
-            defaults.set(control, ControlValue::Number(value));
-        }
-        defaults.set(
-            "prepare_for_colour_calibration",
-            ControlValue::Bool(late_correction(image)),
-        );
-        defaults
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
+        photo_defaults(image)
     }
 
     fn owns(&self) -> &'static [Owned] {
@@ -719,7 +724,7 @@ impl ProcessingTool for WhiteBalance {
     ) -> Controls {
         let set = memory.get(SET).is_some();
         match moment {
-            Moment::Opened | Moment::Reset => four(&self.defaults(image), false),
+            Moment::Opened | Moment::Reset => four(&photo_defaults(image), false),
             Moment::Redrawn if !set || !found(values, image) => four(values, true),
             Moment::Moved(control)
                 if FOUR.contains(&control) || matches!(control, "temperature" | "tint") =>

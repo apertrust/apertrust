@@ -381,12 +381,19 @@ impl Engine {
         {
             return;
         }
-        let shown = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
-        let saved = edit::instances(
+        let shown = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
+        let saved = edit::instances_over(
             &open.saved_edit(),
             self.operations,
             &self.tools,
             &open.image,
+            &open.base,
         );
         let shown_reads = raw_histogram::read_by(&shown.instances, &open.image);
         let either: Vec<pipeline::Instance> = (shown.instances.into_iter())
@@ -568,7 +575,8 @@ impl Engine {
         // photo mode on's view (decision 124) and the View on (decision 107).
         let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
         let shown_edit = open.shown();
-        let bound = edit::instances(&shown_edit, self.operations, &self.tools, &live);
+        let bound =
+            edit::instances_over(&shown_edit, self.operations, &self.tools, &live, &open.base);
         // The tools whose readouts the plan hosts where their operation would run, which
         // no instance planned counts (decision 150).
         let reading = readouts::reading(&shown_edit, &self.tools);

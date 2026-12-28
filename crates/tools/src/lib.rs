@@ -168,8 +168,12 @@ pub trait ProcessingTool: Send + Sync {
     fn definition(&self) -> &'static ProcessingDefinition;
 
     /// Each control's untouched value for the photo: the definition's, unless it comes
-    /// from the photo, as White Balance's as-shot temperature will.
-    fn defaults(&self, _image: &ImageContext) -> Controls {
+    /// from the photo, as White Balance's as-shot temperature does, or from its
+    /// operations' own defaults for the photo in `base`, as Lens Correction's camera and
+    /// lens do (decision 173). A control whose operation works its default out from more
+    /// than the image context, as lensfun's database, reads it from `base`, so the tool on
+    /// at its defaults binds the operation's defaults exactly.
+    fn defaults(&self, _image: &ImageContext, _base: &Base) -> Controls {
         self.definition().defaults()
     }
 
@@ -701,8 +705,8 @@ pub trait ProcessingTool: Send + Sync {
     /// ([`Self::gesture`]), from `values`, every control it keeps, the edit's over the
     /// defaults: what its page shows then, its defaults (decision 32), as provided. Crop
     /// keeps its aspect's terms, which its Aspect row shows while it is off.
-    fn off_values(&self, _values: &Controls, image: &ImageContext) -> Controls {
-        self.defaults(image)
+    fn off_values(&self, _values: &Controls, image: &ImageContext, base: &Base) -> Controls {
+        self.defaults(image, base)
     }
 
     /// The tool's controls on the photo while its Adjust photo mode `mode` is on (decision

@@ -497,7 +497,13 @@ pub fn moved(tool: &dyn ProcessingTool) -> Edit {
             ControlKind::Bool { default } => ControlValue::Bool(!default),
             ControlKind::Points { .. } | ControlKind::Text { .. } => continue,
         };
-        let _ = edit.set_control(tool, control.id, value, &image);
+        let _ = edit.set_control(
+            tool,
+            control.id,
+            value,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        );
     }
     let id = tool.definition().tool.id;
     let held = edit.tool(id).cloned().unwrap_or_default();
