@@ -677,6 +677,8 @@ Gate: is Apertrust replacing another editor in its author's daily use?
   - [x] Sigmoid's read-only strip: its curve shared with the operation's setup in `apertrust-color`, over the photo's light, the operation's `sigmoid_input_histogram` readout.
   - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop. Lens correction is ported from darktable 5.8.0, ahead of the rest (decision 166; [ports/lens.md](ports/lens.md#slices), [ports/lens-lensfun.md](ports/lens-lensfun.md#slices)).
+  - [x] For 0.1 (#2207): the corrections Fujifilm, Sony, DNG, Olympus and Panasonic raws carry, as darktable reads them, and the manual vignette, with the tool's embedded method, Only manual vignette and the Manual vignette correction group ([tools/lens-correction.md](tools/lens-correction.md#built-and-planned)).
+  - [ ] For 0.2: the rest of the embedded method and the Lensfun method.
 - [ ] The move of every port to darktable 5.8.0 as the reference release (decisions 3 and 166): the golden references rendered again, each ported module's upstream diff followed, the shared warp interpolator's `floorf` and its −1 bound, White Balance's and Colour Calibration's processing from master to the tag, the OpcodeList3 GainMap for demosaic and rawprepare, and Lens correction's separate darktable-cli removed.
 - [ ] Diffuse or sharpen, and sharpen.
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
@@ -1373,7 +1375,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | bloom | [x] | [ ] | 3 |
 | sigmoid | [x] | [x] a method of Dynamic Range | 3 |
 | filmic rgb | [x] | [ ] | 3 |
-| lens correction | [ ] | [ ] | 3 |
+| lens correction | [ ] the corrections Fujifilm, Sony, DNG, Olympus and Panasonic raws carry, as darktable reads them, and the manual vignette built, the Lensfun method planned | [ ] the embedded method, Only manual vignette and Manual vignette correction built, the rest of the embedded method and the Lensfun method planned | 3 |
 | chromatic aberrations | [ ] | [ ] | 3 |
 | rotate and perspective | [x] | [x] | 2 |
 | orientation | [x] | [x] | 2 |
