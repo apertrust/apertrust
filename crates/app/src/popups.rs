@@ -51,13 +51,14 @@ impl Native {
 
 impl Service for Native {
     /// Both kinds today are plain lists; a kind that holds controls, as the slider popup
-    /// will, stays drawn, and so does a list that takes typed text, which AppKit's has no
-    /// field for, and one whose items have a second line or an accessible name of their
+    /// will, stays drawn, and so does a list that takes typed text or searches, which
+    /// AppKit's has no field for, and one whose items have a second line or an accessible name of their
     /// own, which AppKit's menus have no place for. An item's icon is AppKit's item image,
     /// so a list with icons is native.
     fn takes(&self, request: &Request) -> bool {
         matches!(request.kind, Kind::PullDown | Kind::Dropdown)
             && !request.typed
+            && request.search.is_none()
             && !request.has_details()
             && !request.has_accessible_names()
     }

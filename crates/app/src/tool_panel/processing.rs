@@ -1439,7 +1439,12 @@ fn choice_row(
                     None
                 }
                 // A control's list takes no typed text, and draws no end items yet.
-                Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..))
+                Some(
+                    ChoiceAction::Quad
+                    | ChoiceAction::Typed(_)
+                    | ChoiceAction::End(..)
+                    | ChoiceAction::Picked(_),
+                )
                 | None => None,
             }
         }

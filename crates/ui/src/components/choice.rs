@@ -116,6 +116,8 @@ pub enum ChoiceAction {
     /// Text that is no enabled option's words was typed in a list that takes it
     /// ([`Choice::typed`]) and Enter pressed, for the caller to read.
     Typed(String),
+    /// An item of the list the caller gave ([`Choice::list_of`]) was chosen, by its id.
+    Picked(String),
 }
 
 pub struct Choice<'a> {
@@ -154,7 +156,18 @@ pub struct Choice<'a> {
     refused: Option<&'a str>,
     /// Its end items, after the option ([`Choice::end`]).
     end: Vec<EndItem<'a>>,
+    /// The list the caller builds as the row opens, in place of one of its options
+    /// ([`Choice::list_of`]).
+    list_of: Option<ListOf<'a>>,
+    /// Whether the list is the caller's, whose items are reported by their ids.
+    picks: bool,
+    /// Whether the not-kept marker shows at rest ([`Choice::hollow`]).
+    hollow: bool,
 }
+
+/// What builds a list the caller gives a [`Choice`]: given the option's place, the request
+/// to open.
+type ListOf<'a> = Box<dyn FnOnce(Rect) -> Request + 'a>;
 
 impl<'a> Choice<'a> {
     /// `label` is the short, translated label; the full name defaults to it. The options
@@ -184,6 +197,9 @@ impl<'a> Choice<'a> {
             typed: false,
             refused: None,
             end: Vec::new(),
+            list_of: None,
+            picks: false,
+            hollow: false,
         }
     }
 
@@ -319,6 +335,23 @@ impl<'a> Choice<'a> {
     pub fn typed(mut self, refused: Option<&'a str>) -> Self {
         self.typed = true;
         self.refused = refused;
+        self
+    }
+
+    /// Opens `list` as the row's list, in place of one of its options: the caller builds it
+    /// as the row opens, given the option's place, and every item chosen is reported by its
+    /// id ([`ChoiceAction::Picked`]). The lens list's, whose entries are those of a long
+    /// list the row's options could not hold ([`super::LensList`]).
+    pub fn list_of(mut self, list: impl FnOnce(Rect) -> Request + 'a) -> Self {
+        self.list_of = Some(Box::new(list));
+        self.picks = true;
+        self
+    }
+
+    /// The marker is drawn hollow, as under the pointer, at rest too: the value is not one
+    /// the list holds ([`super::LensList`]). Only a row given a mark has one.
+    pub fn hollow(mut self, hollow: bool) -> Self {
+        self.hollow = hollow;
         self
     }
 
@@ -632,7 +665,8 @@ impl<'a> Choice<'a> {
             if ui.is_rect_visible(marker_at) {
                 let near = under_pointer(ui, plate, Some(id))
                     || response.has_focus()
-                    || marker.has_focus();
+                    || marker.has_focus()
+                    || self.hollow;
                 let fade = |c: Color32| {
                     if self.enabled {
                         c
@@ -700,8 +734,11 @@ impl<'a> Choice<'a> {
             if open {
                 popup::close(ui.ctx(), list);
             } else {
-                let request = self.list(places.option).inside(plate).opened_by(id);
-                popup::open(ui.ctx(), list, request);
+                let request = match self.list_of.take() {
+                    Some(list_of) => list_of(places.option),
+                    None => self.list(places.option),
+                };
+                popup::open(ui.ctx(), list, request.inside(plate).opened_by(id));
             }
         }
         // Drawn and answered in the frame it opens in, where the app does not draw it
@@ -713,6 +750,11 @@ impl<'a> Choice<'a> {
         // is consumed and nothing is set.
         let can = self.enabled && ui.is_enabled();
         match popup::answer(ui.ctx(), list) {
+            Some(Answer::Chosen(chosen)) if self.picks => {
+                if can {
+                    action = Some(ChoiceAction::Picked(chosen));
+                }
+            }
             Some(Answer::Chosen(chosen)) => {
                 if let Ok(i) = chosen.parse::<usize>()
                     && self.selected != Some(i)
@@ -751,6 +793,12 @@ impl<'a> Choice<'a> {
         }
         action
     }
+}
+
+/// The id of the popup of the list of the row of `ui` named `name` (`Choice::name`), which
+/// the row opens, so a component built on it can find its list open ([`popup::is_open`]).
+pub(super) fn list_id(ui: &Ui, name: &str) -> egui::Id {
+    ui.make_persistent_id(("choice", name)).with("list")
 }
 
 /// A Boxed choice's box alone, as wide as the caller gives it, which the caller hangs a

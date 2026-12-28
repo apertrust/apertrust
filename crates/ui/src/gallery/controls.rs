@@ -895,7 +895,13 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
                 Mark::Kept
             };
         }
-        Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
+        Some(
+            ChoiceAction::Quad
+            | ChoiceAction::Typed(_)
+            | ChoiceAction::End(..)
+            | ChoiceAction::Picked(_),
+        )
+        | None => {}
     }
     match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
         .name("White balance mode")
@@ -915,7 +921,13 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
     {
         Some(ChoiceAction::Set(i)) => demo.mode = Some(i),
         Some(ChoiceAction::Quad) => demo.picking = !demo.picking,
-        Some(ChoiceAction::ToggleKeep | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
+        Some(
+            ChoiceAction::ToggleKeep
+            | ChoiceAction::Typed(_)
+            | ChoiceAction::End(..)
+            | ChoiceAction::Picked(_),
+        )
+        | None => {}
     }
     // A list that takes typed text, as Crop's Aspect: a ratio typed as x:y, shown as
     // Custom, or refused, the value in its error state while the row has the focus.
@@ -955,7 +967,13 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
                 demo.aspect_typed = format!("{d}:{n}");
             }
         }
-        Some(ChoiceAction::ToggleKeep | ChoiceAction::Quad | ChoiceAction::End(..)) | None => {}
+        Some(
+            ChoiceAction::ToggleKeep
+            | ChoiceAction::Quad
+            | ChoiceAction::End(..)
+            | ChoiceAction::Picked(_),
+        )
+        | None => {}
     }
     let disabled = Choice::new("Adaptation", &["CAT16", "Bradford", "XYZ scaling"], 1)
         .name("Chromatic adaptation, disabled")

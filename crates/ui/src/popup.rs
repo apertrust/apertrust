@@ -286,6 +286,15 @@ pub enum Kind {
     Grid,
 }
 
+/// The words of a searchable dropdown ([`Request::searchable`]), translated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Search {
+    /// What its filter line says while nothing is typed.
+    pub hint: String,
+    /// What it says in place of the matches while the text typed matches nothing.
+    pub none: String,
+}
+
 /// A popup to show: its entries, where it hangs from and its name for screen readers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
@@ -313,6 +322,9 @@ pub struct Request {
     /// darktable's does, and answers any other text ([`Answer::Typed`]).
     /// Always drawn: AppKit's list has no field to type in.
     pub typed: bool,
+    /// A dropdown whose entries hold submenus and that its typed text searches
+    /// ([`Request::searchable`]); `None` for every other.
+    pub search: Option<Search>,
     /// What a [`Kind::Slider`] popup draws, plain data: the row's rectangles, the value,
     /// the span and the track's look. None for every other kind.
     pub slider: Option<Box<slider::Spec>>,
@@ -333,6 +345,7 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            search: None,
             slider: None,
             grid: None,
         }
@@ -350,6 +363,42 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            search: None,
+            slider: None,
+            grid: None,
+        }
+    }
+
+    /// A dropdown of `entries` for the value of the control at `anchor`, with a filter line
+    /// over them, which `search` words: the lens list's, whose entries are a heading, items,
+    /// a separator and a submenu of items for each maker. Choosing an item answers with its
+    /// id.
+    ///
+    /// Typed text, every character but a space before any, is kept and replaces the
+    /// entries with one flat list of the items of every submenu and of the top that it
+    /// matches, anywhere in their words, whatever the case, each shown as the submenu's
+    /// words, a comma and the item's ("Fujifilm, XF16mmF1.4 R WR") and found by that; the
+    /// matches are in SemiBold, the first is highlighted and Enter chooses the highlighted
+    /// one. Backspace takes a character back, and with none left the entries return. With
+    /// nothing typed the arrows, → and ← move through the entries and their submenus as a
+    /// menu's do. A level taller than the window scrolls. Always drawn: AppKit's list has
+    /// no field to type in.
+    pub fn searchable(
+        anchor: Rect,
+        name: impl Into<String>,
+        entries: Vec<Entry>,
+        search: Search,
+    ) -> Self {
+        Request {
+            kind: Kind::Dropdown,
+            anchor,
+            inside: anchor,
+            name: name.into(),
+            entries,
+            expanded: None,
+            opener: None,
+            typed: false,
+            search: Some(search),
             slider: None,
             grid: None,
         }
@@ -366,6 +415,7 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            search: None,
             slider: Some(Box::new(spec)),
             grid: None,
         }
@@ -389,6 +439,7 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            search: None,
             slider: None,
             grid: Some(Box::new(grid::Spec { icons, columns })),
         }
@@ -554,6 +605,16 @@ pub fn open(ctx: &Context, id: Id, request: Request) {
 /// the pass it opens in.
 pub fn show(ctx: &Context) {
     drawn::show(ctx);
+}
+
+/// Puts `entries` in the place of the entries of the open searchable dropdown `id`
+/// ([`Request::searchable`]), keeping its anchor, its opener and where it takes presses: a
+/// list that was opened with a notice in its place until the names it holds arrived.
+/// Nothing typed or chosen in it is kept: it starts again on its first line, as it would
+/// opened with them. Does nothing for any other popup, or one that is closed.
+pub fn replace(ctx: &Context, id: Id, entries: Vec<Entry>) {
+    drawn::with(ctx, |popups| popups.replace(id, entries));
+    ctx.request_repaint();
 }
 
 /// Closes the popup `id`, if it is open, with [`Answer::Dismissed`] and the focus given
