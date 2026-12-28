@@ -17,37 +17,12 @@
 //! The counts, the entries and their order below are lensfun 0.3.4's own for these files,
 //! as `lfDatabase::Load` reads them.
 
-use std::path::PathBuf;
-use std::sync::LazyLock;
+mod common;
+
 use std::time::Instant;
 
 use apertrust_lensfun::{Database, Lens, LensType, TcaModel, VignettingModel};
-
-/// Each XML file of `data/lensfun/`, by name, in name order, with its bytes.
-fn files() -> Vec<(String, Vec<u8>)> {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/lensfun");
-    let mut names: Vec<String> = std::fs::read_dir(&folder)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name.ends_with(".xml"))
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .map(|name| (name.clone(), std::fs::read(folder.join(&name)).unwrap()))
-        .collect()
-}
-
-fn read(files: &[(String, Vec<u8>)]) -> Database {
-    Database::from_files(
-        files
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice())),
-    )
-    .unwrap()
-}
-
-static DATABASE: LazyLock<Database> = LazyLock::new(|| read(&files()));
+use common::{DATABASE, files, read};
 
 fn lens(model: &str) -> &'static Lens {
     DATABASE

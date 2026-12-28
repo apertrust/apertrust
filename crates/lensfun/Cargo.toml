@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-lensfun"
-description = "A Rust port of the lensfun 0.3.4 library: its database reader and lookup, in lensfun's order"
+description = "A Rust port of the lensfun 0.3.4 library: its database reader, lookup, interpolation and modifier"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

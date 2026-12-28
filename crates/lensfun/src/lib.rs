@@ -34,20 +34,31 @@
 //!   fuzzy match of names, `lfFuzzyStrCmp`, on GLib's case folding;
 //! - `sorted`: lensfun's sorted arrays, `_lf_ptr_array_insert_sorted`,
 //!   `_lf_ptr_array_insert_unique` and `_lf_ptr_array_find_sorted`;
-//! - `atof`: C's `atof` and `atoi` in the C locale, as lensfun reads numbers.
+//! - `atof`: C's `atof` and `atoi` in the C locale, as lensfun reads numbers;
+//! - `interpolate`: a lens's calibrations interpolated at a photo's settings,
+//!   `InterpolateDistortion`, `InterpolateTCA`, `InterpolateVignetting`, `InterpolateFov`
+//!   and `InterpolateRealFocal`;
+//! - `modifier`: `lfModifier`, its constants, the callbacks `Initialize` adds, as data, a
+//!   pixel put through them and the automatic scale, `GetAutoScale`;
+//! - `maps`: each callback's arithmetic for one point, the coordinate maps with the twenty
+//!   projections and where they stay finite, TCA, and vignetting's multiplier.
 //!
 //! [`Database::find_cameras_ext`] and [`Database::find_lenses`] search it as lensfun's
 //! `FindCamerasExt` and `FindLenses` do, each list in lensfun's order with its scores.
+//! [`Modifier`] then gives lensfun's corrections for a lens found, pixel by pixel.
 //!
-//! Everything is in f32 where lensfun's fields are floats. The interpolation of the
-//! calibrations and the modifier come with the next build task.
+//! Everything is in f32 where lensfun's values are floats, and in f64 where its arithmetic
+//! is.
 
 mod atof;
 mod camera;
 mod database;
+mod interpolate;
 mod lens;
 mod lookup;
+mod maps;
 mod markup;
+mod modifier;
 mod mount;
 mod name;
 mod sorted;
@@ -60,6 +71,8 @@ pub use lens::{
     DistortionModel, Lens, LensType, TcaModel, VignettingModel,
 };
 pub use lookup::{Found, Search};
+pub use maps::{ColourMap, CoordMap, NEWTON_EPS, Projection, STAND_IN, SubpixelMap};
+pub use modifier::{Callback, Modifier, Modify, Settings, hugin_focal_correction};
 pub use mount::Mount;
 pub use strings::MlStr;
 

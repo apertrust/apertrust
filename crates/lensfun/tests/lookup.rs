@@ -18,54 +18,10 @@
 //! (`docs/ports/lens-lensfun.md`, The lookup). Every list must be lensfun's, entry for
 //! entry, in its order, with its scores.
 
-use std::path::PathBuf;
-use std::sync::LazyLock;
+mod common;
 
-use apertrust_lensfun::{Camera, Database, Found, Lens, MlStr, Search};
-
-/// The database, its XML files read in name order, as the helper reads them.
-static DATABASE: LazyLock<Database> = LazyLock::new(|| {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/lensfun");
-    let mut names: Vec<String> = std::fs::read_dir(&folder)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name.ends_with(".xml"))
-        .collect();
-    names.sort();
-    let files: Vec<(String, Vec<u8>)> = names
-        .into_iter()
-        .map(|name| (name.clone(), std::fs::read(folder.join(&name)).unwrap()))
-        .collect();
-    Database::from_files(
-        files
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice())),
-    )
-    .unwrap()
-});
-
-/// A fixture's field as the helper escapes it: `\\`, `\t`, `\n` and `\xHH`.
-fn unescape(field: &str) -> String {
-    let mut bytes = Vec::new();
-    let mut rest = field.bytes();
-    while let Some(byte) = rest.next() {
-        if byte != b'\\' {
-            bytes.push(byte);
-            continue;
-        }
-        match rest.next() {
-            Some(b't') => bytes.push(b'\t'),
-            Some(b'n') => bytes.push(b'\n'),
-            Some(b'x') => {
-                let hex: Vec<u8> = rest.by_ref().take(2).collect();
-                bytes.push(u8::from_str_radix(std::str::from_utf8(&hex).unwrap(), 16).unwrap());
-            }
-            Some(other) => bytes.push(other),
-            None => bytes.push(b'\\'),
-        }
-    }
-    String::from_utf8(bytes).unwrap()
-}
+use apertrust_lensfun::{Camera, Found, Lens, MlStr, Search};
+use common::{DATABASE, unescape};
 
 /// An empty field is no string, as lensfun reads an empty maker or model.
 fn given(field: &str) -> Option<&str> {

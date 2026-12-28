@@ -21,7 +21,7 @@ This document says how a dependency is chosen and tracked, which libraries Apert
 | Area | Dependency | Detail |
 | --- | --- | --- |
 | Raw decoding | rawler (LGPL-2.1, pure Rust), pinned by a corpus test on 40 samples (decision 23) | [Raw decoding: rawler](#raw-decoding-rawler) |
-| Lens correction | lensfun's database, shipped as files beside the program, and its models, ported to Rust over quick-xml and run in a Slang kernel; the database's reader, its read from the package, checked by hash, and its lookup built, the rest planned (decisions 5 and 165) | [Lens correction](#lens-correction-lensfuns-database-and-models) |
+| Lens correction | lensfun's database, shipped as files beside the program, and its models, ported to Rust over quick-xml and run in a Slang kernel; the database's reader, its read from the package, checked by hash, its lookup, and its interpolation and modifier with their maps on the CPU built, the rest planned (decisions 5 and 165) | [Lens correction](#lens-correction-lensfuns-database-and-models) |
 | Colour management | moxcms behind a small interface in `apertrust-color`, to be validated against lcms2 in CI, never shipped | [Colour management](#colour-management-moxcms-validated-against-lcms2) |
 | Metadata | XMP by `apertrust-library`'s `xmp` module on quick-xml; EXIF by rawler (decision 50) | [Metadata](#metadata-xmp-by-apertrusts-own-layer-exif-by-rawler) |
 | Images other than raws | A Rust decoder per format in `apertrust-raw`, by tier; planned (decision 111) | [Images other than raws, planned](#images-other-than-raws-planned) |
