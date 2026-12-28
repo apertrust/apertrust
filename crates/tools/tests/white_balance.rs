@@ -1889,7 +1889,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
         WhiteBalance.auto_adjust_ready(&values, image, &[], &come)
     };
     let apply = |image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
-        WhiteBalance.apply(LIGHT_FROM_PHOTO, readings, &values, image)
+        WhiteBalance.apply(LIGHT_FROM_PHOTO, readings, &[], &values, image)
     };
     // A grey under each light, found and written as the sliders write it.
     for (t, tint) in [(3200.0, 1.0), (5500.0, 0.97), (8000.0, 1.03)] {
@@ -1923,7 +1923,7 @@ fn w18_auto_adjust_computes_the_light_from_the_photo_and_hands_it_back() {
         assert_eq!(written, COEFFICIENTS.into(), "{t} K");
         // Another compute writes nothing.
         assert_eq!(
-            WhiteBalance.apply("other", &readings, &values, &image),
+            WhiteBalance.apply("other", &readings, &[], &values, &image),
             None
         );
     }

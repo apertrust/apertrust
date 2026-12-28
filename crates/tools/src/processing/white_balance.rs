@@ -814,6 +814,7 @@ impl ProcessingTool for WhiteBalance {
         &self,
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
+        _: &[(&str, f32)],
         _: &Controls,
         image: &ImageContext,
     ) -> Option<Controls> {

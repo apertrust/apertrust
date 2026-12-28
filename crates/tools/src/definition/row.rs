@@ -487,14 +487,27 @@ pub struct ModeEnd {
     pub unported: bool,
 }
 
-/// An [`End::Compute`]: its id, an action's, and its face. Until what it computes is built
-/// it is unported, as a [`ModeEnd`] is.
+/// An [`End::Compute`]: its id, an action's, its face, and what operations compute that
+/// it works out from. Until what it computes is built it is unported, as a [`ModeEnd`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComputeEnd {
     /// snake_case, unique among the tool's actions.
     pub id: &'static str,
     pub face: Face,
     pub unported: bool,
+    /// The values operations compute (decision 87) that the tool's
+    /// [`crate::ProcessingTool::apply`] takes with the readings, each of an operation the
+    /// tool owns a parameter of, as Lens Correction's Scale reads lens's
+    /// `lensfun_autoscale`: most read none.
+    pub computed: &'static [ComputedRead],
+}
+
+/// A value an operation computes that a [`ComputeEnd`] reads: its id, which the operation
+/// is asked with ([`apertrust_plugin::Operation::computed`]), and the operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComputedRead {
+    pub id: &'static str,
+    pub operation: &'static str,
 }
 
 /// An [`End::View`]: the view, by its id, and the operation that shows it in place of its

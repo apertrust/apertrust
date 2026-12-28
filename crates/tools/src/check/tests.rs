@@ -938,3 +938,39 @@ fn a_text_control_maps_one_text_parameter_of_its_most_bytes_as_it_is() {
     }
     assert_eq!(refused(vec![camera, lens], controls), Ok(()));
 }
+
+/// [`testing::LensNames`]' definition on a tool owning only grain's strength, so its Scale's
+/// compute reads what an operation computes that the tool owns no parameter of.
+struct Unowning;
+
+impl ProcessingTool for Unowning {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        testing::LensNames.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        static OWNS: [Owned; 1] = [Owned::new("grain", "strength")];
+        &OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+}
+
+/// A compute end item reads only what an operation its tool owns a parameter of computes,
+/// as a computed row does (decision 87).
+#[test]
+fn a_compute_reads_what_an_operation_its_tool_drives_computes() {
+    let (_, rejected) = accept(&[&Unowning], OPERATIONS);
+    assert_eq!(
+        rejected,
+        [Rejected {
+            tool: "lens_names",
+            error: ToolError::ComputedOperation {
+                computed: "lensfun_autoscale",
+                operation: "lens",
+            },
+        }]
+    );
+}

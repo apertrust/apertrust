@@ -134,6 +134,7 @@ const WAND: End = End::Compute(ComputeEnd {
     id: "fit",
     face: Face::Icon(ButtonIcon::Straighten),
     unported: false,
+    computed: &[],
 });
 
 /// A page ending with `group`, whose tool declares the readout a built compute works from.

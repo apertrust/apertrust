@@ -16,16 +16,20 @@
 
 //! [`LensNames`], a switched tool that binds Lens correction's Lensfun method with text
 //! controls for the camera and the lens and number controls for the crop factor, the
-//! focal length and the scale, each one parameter of `lens` as it is: for the session's
-//! tests of the lists on request and the follow writes of a choice (decision 171). Lens
-//! correction's own Lensfun rows are its own tasks.
+//! focal length and the scale, each one parameter of `lens` as it is, and Scale's automatic
+//! scale, a compute end item reading lens's `lensfun_autoscale`: for the session's tests of
+//! the lists on request, the follow writes of a choice (decision 171) and a compute's
+//! computed value (decision 87). Lens correction's own Lensfun rows are its own tasks.
 
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
-use crate::definition::{Control, ProcessingDefinition, Row, Slider, Tab, ToolDefinition};
+use crate::definition::{
+    ButtonIcon, ComputeEnd, ComputedRead, Control, End, Face, ProcessingDefinition, Row, Slider,
+    Tab, ToolDefinition,
+};
 use crate::mapping::{self, Map, Mapping};
 use crate::processing::lens_correction::LENSFUN_DATABASE;
-use crate::{Base, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 /// A switched tool whose `camera` and `lens` are text controls with lists, and whose
 /// `crop`, `focal` and `scale` take a choice's follow writes. Its controls in no row,
@@ -34,6 +38,12 @@ pub struct LensNames;
 
 /// The most bytes of lens's names, darktable's `char[128]`.
 const NAME_BYTES: usize = 127;
+
+/// Scale's compute end item: lens's automatic scale, within Scale's range.
+pub const AUTO_SCALE: &str = "auto_scale";
+
+/// What lens computes that [`AUTO_SCALE`] reads.
+const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
 
 static CONTROLS: [Control; 5] = [
     Control::text_of("camera", "", NAME_BYTES),
@@ -60,7 +70,15 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             rows: &[
                 Row::Slider(Slider::new("crop")),
                 Row::Slider(Slider::new("focal")),
-                Row::Slider(Slider::new("scale")),
+                Row::Slider(Slider::new("scale").end(End::Compute(ComputeEnd {
+                    id: AUTO_SCALE,
+                    face: Face::Icon(ButtonIcon::Wand),
+                    unported: false,
+                    computed: &[ComputedRead {
+                        id: LENSFUN_AUTOSCALE,
+                        operation: "lens",
+                    }],
+                }))),
             ],
         }],
     ),
@@ -117,5 +135,22 @@ impl ProcessingTool for LensNames {
         std::iter::once(method)
             .chain(mapping::bind(&DEFINITION, values))
             .collect()
+    }
+
+    fn apply(
+        &self,
+        compute: &str,
+        _: &[(&str, &ReadoutValue)],
+        computed: &[(&str, f32)],
+        _: &Controls,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        if compute != AUTO_SCALE {
+            return None;
+        }
+        let &(_, scale) = computed.iter().find(|(id, _)| *id == LENSFUN_AUTOSCALE)?;
+        let mut writes = Controls::new();
+        writes.set("scale", ControlValue::Number(scale.clamp(0.1, 2.0)));
+        Some(writes)
     }
 }

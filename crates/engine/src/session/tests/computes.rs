@@ -1,0 +1,89 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A compute end item that reads what an operation computes (decision 87): the session
+//! works the value out for the edit as it stands and passes it to the tool's `apply`, as
+//! [`LensNames`]' Scale reads lens's automatic scale for the camera and lens chosen.
+
+use apertrust_tools::testing::{AUTO_SCALE, LensNames};
+
+use super::*;
+
+/// [`LensNames`]' `control` set to `value`, the change done.
+fn set_lens(control: &str, value: ControlValue) -> Command {
+    Command::SetControl {
+        tool: "lens_names".to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    }
+}
+
+/// [`LensNames`]' Scale's number in `events`' values.
+fn scale(events: &[Event]) -> f32 {
+    match control(values(events), "lens_names", "scale").value {
+        ControlValue::Number(scale) => scale,
+        ref value => panic!("{value:?}"),
+    }
+}
+
+/// Scale's automatic scale writes lens's `lensfun_autoscale` for the camera and the lens
+/// the tool holds, the scale the lens's choice wrote at the same focal length, in one
+/// step, and 1 for a lens lensfun lacks; with the tool off the edit plans no lens, so
+/// nothing is worked out.
+#[test]
+fn a_compute_reads_what_its_operation_computes_for_the_edit_as_it_stands() {
+    let path = scratch("computes-autoscale");
+    let mut driven = Driven::new(&[&LensNames]);
+    driven.open(&path);
+    let text = |name: &str| ControlValue::Text(name.to_owned());
+    let events = driven.run([
+        set_lens("camera", text("X-T5")),
+        set_lens("lens", text("XF18mmF2 R")),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let chosen = scale(&events);
+    assert_ne!(chosen, 1.0);
+    let events = driven.run([set_lens("scale", ControlValue::Number(1.5))]);
+    let steps = history(&events).steps.len();
+    let auto = Command::Compute {
+        tool: "lens_names".to_owned(),
+        compute: AUTO_SCALE.to_owned(),
+    };
+    let events = driven.run([auto.clone()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(scale(&events), chosen);
+    assert_eq!(history(&events).steps.len(), steps + 1);
+
+    // A lens lensfun lacks: its scale, 1, as darktable's `_get_autoscale_lf` gives.
+    driven.run([set_lens("lens", text("Nonesuch 1mm f/99"))]);
+    let events = driven.run([auto.clone()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(scale(&events), 1.0);
+    // Off, the edit plans no lens, so nothing computes and nothing is worked out.
+    let off = Command::Enable {
+        tool: "lens_names".to_owned(),
+        on: false,
+    };
+    driven.run([off]);
+    let events = driven.run([auto]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::NotComputed { .. }]),
+        "{events:?}"
+    );
+    driven.writes();
+    remove(&path);
+}

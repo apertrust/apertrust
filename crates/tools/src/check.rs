@@ -31,7 +31,7 @@ use apertrust_plugin::{
 use serde::{Deserialize, Serialize};
 
 use crate::definition::{
-    Computed, ControlKind, DefinitionError, MAX_POINTS, ProcessingDefinition, Row, Space,
+    Computed, ControlKind, DefinitionError, End, MAX_POINTS, ProcessingDefinition, Row, Space,
 };
 use crate::mapping::{Map, Params};
 use crate::{
@@ -185,7 +185,8 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         control: Id,
     },
-    /// A computed value of an operation the tool owns no parameter of (decision 87).
+    /// A computed value of an operation the tool owns no parameter of (decision 87), a
+    /// row's or one a compute end item reads.
     #[error(
         "its computed value {computed} is an operation's, {operation}, which it owns no parameter of"
     )]
@@ -359,6 +360,16 @@ fn admit(
             return Err(ToolError::ComputedOperation {
                 computed: id,
                 operation,
+            });
+        }
+    }
+    // And each a compute end item reads.
+    let computes = (definition.rows().flat_map(Row::end)).filter_map(End::compute);
+    for read in computes.flat_map(|end| end.computed) {
+        if !owns.iter().any(|owned| owned.operation == read.operation) {
+            return Err(ToolError::ComputedOperation {
+                computed: read.id,
+                operation: read.operation,
             });
         }
     }

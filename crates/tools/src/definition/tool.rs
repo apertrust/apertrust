@@ -20,12 +20,12 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, ButtonIcon, Computed, Control, ControlKind, Curve, End, Face, Field, Gesture,
-    LineStart, MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef,
-    Space, Tab, ToolCursor, ToolbarItem, View, ViewEnd, WellItem,
+    ActionEnd, ButtonIcon, Computed, ComputedRead, Control, ControlKind, Curve, End, Face, Field,
+    Gesture, LineStart, MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow,
+    ShortcutDef, Space, Tab, ToolCursor, ToolbarItem, View, ViewEnd, WellItem,
 };
 #[cfg(doc)]
-use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section, TemperatureScale};
+use super::{ComputeEnd, FieldOf, MOST_ON_TOOLBAR, Place, Section, TemperatureScale};
 use crate::Owned;
 use crate::values::{ControlValue, Controls};
 
@@ -808,6 +808,16 @@ impl ProcessingDefinition {
             .filter(|compute| !compute.unported)
             .map(|compute| compute.id)
             .chain(wand)
+    }
+
+    /// What its `Compute` end item `compute` reads of what operations compute
+    /// ([`ComputeEnd::computed`]); none for a compute no end item names, as an auto
+    /// adjust's own.
+    pub fn computed_by(&self, compute: &str) -> &'static [ComputedRead] {
+        (self.rows().flat_map(Row::end))
+            .filter_map(End::compute)
+            .find(|end| end.id == compute)
+            .map_or(&[], |end| end.computed)
     }
 
     /// Its `View` end items (decision 107), at a line's end, a slider's or a group's header,

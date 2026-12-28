@@ -236,6 +236,7 @@ static ROWS: [Row; 4] = [
                 id: "auto",
                 face: Face::Text,
                 unported: true,
+                computed: &[],
             }),
         ],
     },
