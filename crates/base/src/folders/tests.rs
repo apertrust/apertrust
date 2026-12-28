@@ -646,3 +646,63 @@ fn a_write_probe_preserves_existing_files() {
     writable(folder.path()).unwrap();
     assert_eq!(std::fs::read(probe).unwrap(), b"keep");
 }
+
+/// An install of its own in `root`: the executable's path, and the package's resources
+/// folder, holding [`PACKAGE_KIND`] when `kind`.
+fn package(root: &Path, kind: bool) -> (PathBuf, PathBuf) {
+    let exe = root.join("prefix/bin/apertrust");
+    std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    let resources = package_resources(&exe).expect("the package keeps resources in a folder");
+    if kind {
+        std::fs::create_dir_all(&resources).unwrap();
+        std::fs::write(resources.join(PACKAGE_KIND), "tarball\n").unwrap();
+    }
+    (exe, resources)
+}
+
+/// A package's resources folder, the one its kind's file is in, wins over the repository's.
+#[test]
+fn a_package_reads_its_own_resources_folder() {
+    let root = tempfile::tempdir().unwrap();
+    let (exe, resources) = package(root.path(), true);
+    let repository = root.path().join("data");
+    std::fs::create_dir_all(&repository).unwrap();
+    let (folder, from) = resources_for(&exe, &repository).unwrap();
+    assert_eq!((folder, from), (resources, "the package"));
+}
+
+/// A build in no package, as `cargo run` and the tests, reads the repository's `data/`.
+#[test]
+fn a_build_in_no_package_reads_the_repository_s_data() {
+    let root = tempfile::tempdir().unwrap();
+    let (exe, _) = package(root.path(), false);
+    let repository = root.path().join("data");
+    std::fs::create_dir_all(&repository).unwrap();
+    let (folder, from) = resources_for(&exe, &repository).unwrap();
+    assert_eq!((folder, from), (repository, "the repository"));
+    // This build's own is the repository's, with lensfun's database in it.
+    let data = repository_data();
+    assert!(
+        data.ends_with("data") && data.join("lensfun").is_dir(),
+        "{}",
+        data.display()
+    );
+    assert_eq!(resources().unwrap(), data);
+}
+
+/// Neither a package's folder nor the repository's: an error naming both.
+#[test]
+fn no_resources_folder_names_where_it_looked() {
+    let root = tempfile::tempdir().unwrap();
+    let (exe, resources) = package(root.path(), false);
+    let repository = root.path().join("data");
+    let error = resources_for(&exe, &repository).unwrap_err();
+    let message = error.to_string();
+    assert!(matches!(error, ResourcesError::Missing { .. }), "{error:?}");
+    assert!(
+        message.contains(&*resources.to_string_lossy())
+            && message.contains(&*repository.to_string_lossy())
+            && message.contains(PACKAGE_KIND),
+        "{message}"
+    );
+}

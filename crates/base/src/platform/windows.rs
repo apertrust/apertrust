@@ -197,6 +197,15 @@ pub(crate) const SHORT_READ_ENDS: bool = true;
 #[cfg(any(feature = "folders", test))]
 pub(crate) const FOLDER_IN_LOWER_CASE: bool = false;
 
+/// The folder the package keeps its resources in for the executable `exe`, beside its
+/// kind's file (`folders::package_resources`): the executable's own, in the installer's
+/// folder as in the zip's.
+#[cfg(any(feature = "folders", test))]
+pub(crate) fn package_resources(exe: &Path) -> Result<PathBuf, &'static str> {
+    let folder = exe.parent().ok_or("the program is in no folder")?;
+    Ok(folder.to_owned())
+}
+
 /// Nothing: the read-back opens the file unbuffered (`open_unbuffered`).
 #[cfg(any(feature = "fs", test))]
 pub(crate) fn uncache_writes(file: &File) -> io::Result<()> {

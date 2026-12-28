@@ -18,8 +18,9 @@ build = []
 # The log: darktable's `-d` domains, short lines and the startup banner (decision 44), for the binaries. The design system never turns it on.
 log = ["dep:thiserror", "dep:tracing-log", "dep:tracing-subscriber"]
 # Apertrust's folders: the user data folder and the cache folder, each with how it was
-# chosen (decisions 43 and 76), for the binaries. The design system and the golden
-# harness never turn it on.
+# chosen (decisions 43 and 76), for the binaries, and the package's resources folder, for
+# lens correction's read of lensfun's database (decision 165). The design system never
+# turns it on.
 folders = ["dep:directories", "dep:thiserror", "dep:tempfile"]
 # Background jobs: darktable's control jobs, its queues, workers, progress and cancel
 # (decision 57), with std threads and tracing alone, for the engine and the library.

@@ -331,25 +331,3 @@ impl Lifecycle {
         self.0.low_memory();
     }
 }
-
-/// Where the package kind's file is for the executable `exe`: `share/<name>/package-kind`
-/// of the prefix the executable's `bin` is in, the name the executable's own (`package`).
-pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
-    Some(
-        exe.parent()?
-            .join("../share")
-            .join(exe.file_name()?)
-            .join(crate::package::FILE),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_kind_file_is_in_the_prefix_s_share_folder() {
-        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
-        assert!(file.ends_with("bin/../share/apertrust-nightly/package-kind"));
-    }
-}

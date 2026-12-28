@@ -19,7 +19,6 @@
 //! start's named pipe (`channel`).
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::dpi::PhysicalPosition;
@@ -170,11 +169,6 @@ pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
     let _ = (window, token);
 }
 
-/// Where the package kind's file is for the executable `exe`: beside it (`package`).
-pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
-    Some(exe.parent()?.join(crate::package::FILE))
-}
-
 /// A name beyond ASCII, which Windows keeps as UTF-16.
 #[cfg(test)]
 pub(crate) fn odd_name() -> std::ffi::OsString {
@@ -183,15 +177,10 @@ pub(crate) fn odd_name() -> std::ffi::OsString {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::path::{Path, PathBuf};
+
     use crate::instance::{JOIN, Join};
     use crate::launch::{arguments, arguments_in, handed};
-
-    #[test]
-    fn the_kind_file_is_beside_the_executable() {
-        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
-        assert!(file.ends_with("package-kind") && file.starts_with("/x/bin"));
-    }
 
     /// Hand-offs join within [`JOIN`], since Explorer starts the app
     /// once per file.

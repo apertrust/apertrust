@@ -18,8 +18,6 @@
 //! caption buttons, the system's browser, the dialogs' X11 and Wayland parts, and the
 //! second start's socket (`channel`).
 
-use std::path::{Path, PathBuf};
-
 use apertrust_ui::components::{CaptionStyle, FileManager};
 use egui_winit::winit::event_loop::EventLoopBuilder;
 use egui_winit::winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
@@ -165,26 +163,9 @@ pub(crate) fn activate_with_token(window: Option<&Window>, token: &Token) {
     }
 }
 
-/// Where the package kind's file is for the executable `exe`: `share/<name>/package-kind`
-/// of the prefix the executable's `bin` is in, the name the executable's own (`package`).
-pub(crate) fn kind_file(exe: &Path) -> Option<PathBuf> {
-    Some(
-        exe.parent()?
-            .join("../share")
-            .join(exe.file_name()?)
-            .join(crate::package::FILE),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_kind_file_is_in_the_prefix_s_share_folder() {
-        let file = kind_file(Path::new("/x/bin/apertrust-nightly")).unwrap();
-        assert!(file.ends_with("bin/../share/apertrust-nightly/package-kind"));
-    }
 
     #[test]
     fn xdg_open_takes_the_url_as_one_argument() {

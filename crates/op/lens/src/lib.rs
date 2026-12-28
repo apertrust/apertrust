@@ -32,8 +32,13 @@
 //! `apertrust-color`'s bicubic taps, with the warp's derivative entry points (decision
 //! 167). [`Lens`] is the operation, whose `defaults`, `prepare` and `geometry` are this
 //! crate's functions of those names.
+//!
+//! For the Lensfun method, not ported yet ([`NotPorted`]), [`lensfun`] reads lensfun's
+//! database once from the package's resources, each file checked against the SHA-256 its
+//! build script wrote, or says why it is unavailable (decision 165).
 
 mod geometry;
+pub mod lensfun;
 mod setup;
 mod spline;
 #[cfg(any(test, feature = "testing"))]

@@ -34,3 +34,9 @@ fn finder_selects_a_file_and_opens_a_folder() {
     let (_, args) = reveal_command(&dashed);
     assert!(Path::new(&args[0]).is_absolute(), "{args:?}");
 }
+
+#[test]
+fn the_package_s_resources_are_the_bundle_s() {
+    let folder = crate::folders::package_resources(Path::new("/x/bin/apertrust-nightly")).unwrap();
+    assert!(folder.ends_with("bin/../Resources"), "{}", folder.display());
+}

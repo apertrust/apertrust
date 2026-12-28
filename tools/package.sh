@@ -213,7 +213,16 @@ licences() {
     mkdir -p "$1/licences"
     cp LICENSE CREDITS.md "$1/"
     cp crates/ui/assets/fonts/OFL.txt crates/ui/assets/icons/LICENSE-Lucide \
-        licences/components.md "$1/licences/"
+        licences/LGPL-3.0.txt licences/components.md "$1/licences/"
+}
+
+# lensfun's database, data/lensfun's files and their legal code unmodified, copied as the
+# folder $1, beside the package's kind (decision 165; docs/packaging.md, The packages): for
+# the packages this script lays out itself, and the APK's assets.
+lensfun() {
+    mkdir -p "${1%/*}"
+    rm -rf "$1"
+    cp -R data/lensfun "$1"
 }
 
 # The package's kind, $2, written as the file $1, which the app reads to know which package
@@ -305,9 +314,10 @@ package_android() {
     local libs=$stage/jniLibs assets=$stage/assets
     rm -rf "$libs" "$assets" "$stage/out"
     mkdir -p "$libs/arm64-v8a" "$stage/out"
-    # The licences, handed over as the APK's assets.
+    # The licences and lensfun's database, handed over as the APK's assets.
     licences "$assets"
     write_kind "$assets/package-kind" apk
+    lensfun "$assets/lensfun"
     local strip
     strip=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin/llvm-strip)
     "$strip" --strip-unneeded -o "$libs/arm64-v8a/libapertrust.so" \
@@ -482,9 +492,16 @@ pack_snap() {
     # Nightly's for --nightly.
     cp "crates/app/assets/icons/png/linux/hicolor/256x256/apps/$id.png" "$dir/snap/gui/icon.png"
     cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
-    # The snap's own kind, which the tarball's, in the part that unpacks it, never gives.
+    # The snap's own kind, which the tarball's, in the part that unpacks it, never gives,
+    # with lensfun's database beside it, as the snap's share/<name> holds the kind (the
+    # tarball's goes to its usr/share). The database is the tarball's own, so a snap packed
+    # from an older tarball holds the files its binary's hashes name.
     rm -rf "$dir/kind"
     write_kind "$dir/kind/share/$package/package-kind" snap
+    local base=${tarball##*/}
+    base=${base%.tar.gz}
+    tar -xzf "$tarball" -C "$dir/kind/share/$package" --strip-components=3 \
+        "$base/share/$package/lensfun"
     sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
         -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
         -e "s|@TARBALL@|${tarball##*/}|g" -e "s|@SHA256@|$(sha256sum "$tarball" | cut -d' ' -f1)|g" \
@@ -815,6 +832,7 @@ package() {
             cp "$icon" "$folder"
         done
         licences "$prefix/share/doc/$package"
+        lensfun "$prefix/share/$package/lensfun"
         # The newest glibc the binaries need, which the .deb depends on; the .rpm's
         # requirements cargo-generate-rpm reads from the binaries itself.
         glibc=$(objdump -T "$bin_dir/$package" "$bin_dir/$package-cli" \
@@ -905,7 +923,8 @@ package() {
         ;;
     windows)
         rename_package -setup.exe "$base-setup.exe"
-        # A portable zip: the three executables and the licences in one folder.
+        # A portable zip: the three executables, the licences and lensfun's database in one
+        # folder.
         name=$base-portable
         tree=$stage/zip/$product
         rm -rf "$stage/zip"
@@ -914,6 +933,7 @@ package() {
             "$tree/"
         licences "$tree"
         write_kind "$tree/package-kind" zip
+        lensfun "$tree/lensfun"
         powershell -NoProfile -Command \
             "Compress-Archive -Path '$(cygpath -w "$tree")' -DestinationPath '$(cygpath -w "$out/$name.zip")' -Force"
         ;;
