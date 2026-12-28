@@ -7720,13 +7720,13 @@ There is also `Row::Fields` for a utility's settings and a processing tool's wor
 Row::Line { start: LineStart, readouts: &'static [ReadoutDef], end: &'static [End] }
 pub enum LineStart { None, Label(&'static str), Control(&'static str), Warning(&'static [&'static str]), CurveReadout, Spread }
 
-/// What sits at a row's end, a closed list; `Picker` and `Action` built, the rest planned.
+/// What sits at a row's end, a closed list, every item built.
 pub enum End {
     Picker(&'static str),  // a picker of `ProcessingDefinition::pickers`, on and off, or read once
     Action(ActionEnd),     // pure, `ProcessingTool::action`; a face, an optional menu, variants, reads
-    Compute(ActionEnd),    // a result the tool's operation computes, written by the tool's `apply`
-    Mode(&'static str),    // a cursor of the tool's, its button a second door to it
-    View(&'static str),    // a mask on the photo, view state, one across the edit
+    Compute(ComputeEnd),   // a result from the readouts and what operations compute (`computed`), written by `apply`
+    Mode(ModeEnd),         // one of the tool's Adjust photo modes, its button a second door to it
+    View(ViewEnd),         // what a control acts on, shown on the photo, view state, one across the edit
     Warning(&'static str), // a read-only sign while the tool's check reports it
     Show(&'static str),    // Show Tool: another tool shown, its section opened
 }
@@ -7777,7 +7777,7 @@ pub enum End {
   - AgX's Match Exposure reads Exposure's `effective_exposure`, darktable's `dt_dev_exposure_get_effective_exposure`, and nothing else of the edit. That is the stored Exposure with its two camera compensations, in Automatic mode too, as darktable caches it before its automatic exposure is worked out (`exposure.c:604-642`).
   - A test holds every fact an action reads to a built tool's published one.
 - **Variants:** a variant is an action of its own, its id beside the plain one's, as `tool-rotate_and_perspective-apply_rotation` beside `tool-rotate_and_perspective-apply`. A click runs the plain action, Ctrl (Cmd on the Mac) or Shift its variant; the tooltip lists the keys; shortcuts, scripts and the MCP reach each by its id, and Touch mode gives each a route (decision 94). A gesture's keys on the photo stay the gesture's (`PickKeys`).
-- **`Compute`:** sends the session's compute command, `Command::Compute`. The tool's operation measures what it needs on the current render, its readouts (decision 19), and the tool's pure `ProcessingTool::apply` writes the result as one change, as a pick is applied.
+- **`Compute`:** sends the session's compute command, `Command::Compute`. The tool's operation measures what it needs on the current render, its readouts (decision 19), the session works out what operations compute that the end item reads (`ComputeEnd::computed`, decision 87), and the tool's pure `ProcessingTool::apply` writes the result as one change, as a pick is applied.
   - It is enabled while the tool is on and its reading is in. It is disabled from its press until a reading counted through it has come (`Readouts::computing`, for every compute of the tool; only for a tool that declares readouts, so a compute with none never waits). The session refuses it where it is not current.
   - Built for the tone equalizer's Fit zones, darktable's two wands as one change, on its Zones group's header. Built also for Fit zone shift and Fit zone spread, each of the two alone, on the Zone shift and Zone spread sliders' ends (`End::Compute` on a slider, which `ProcessingDefinition::check` allows with an icon face).
   - The others are built with their tools: demosaic's capture sharpen radius, Rotate and Perspective's Auto, finding lines and fitting its kind, and the colour checker's validate and recompute. Rotate and Perspective has no Fit buttons, each structure cursor's Apply fitting its own direction ([cursors.md](cursors.md#photo-modes)).

@@ -30,7 +30,7 @@ How does an operation get a statistic of the raw, and how does its result reach 
 - **rawprepare's levels:** `ImageDesc::raw_black` and `raw_white`, darktable's `dsc.rawprepare`: rawprepare's four black levels averaged and rounded, and its white point, set by its output and carried to every later operation as `maximum` and `white_balance` are ([0021](0021-the-operation-interface.md)). Exposure converts the metered value with them, so an edit to Raw Black/White Point moves its exposure as darktable's does.
 - **The panel:** `Operation::computed(id, params, image, input) -> Option<f32>` is a number the operation's setup computes for its tool, exposure's `computed_exposure`. It is the same function `prepare` applies.
 
-  A tool shows it as a computed value (`Row::Computed`: an id, the operation, a unit and decimals). The session reports it with the tool's state (`ToolState::computed`, `ComputedState`). It is computed while the row shows, from a plan of the operations up to it, so on rawprepare's levels as the edit sets them.
+  A tool shows it as a computed value (`Row::Computed`: an id, the operation, a unit and decimals). The session reports it with the tool's state (`ToolState::computed`, `ComputedState`). It is computed while the row shows, from a plan of the operations up to it, so on rawprepare's levels as the edit sets them. A tool's `Compute` end item reads it too, named in `ComputeEnd::computed`: the session works it out the same way for the edit as it stands and passes it to the tool's `apply` with the readings (decision 107), as Lens correction's Scale will read `lensfun_autoscale`.
 
   Computed values are not decision 19's readouts, which are counted on the GPU for a client that asks. Those names stay theirs.
 
