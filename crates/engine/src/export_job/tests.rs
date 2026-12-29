@@ -16,6 +16,7 @@
 
 use std::sync::Arc;
 use std::sync::mpsc;
+use std::time::Duration;
 
 use apertrust_export::png;
 use apertrust_export::settings::OnConflict;
@@ -774,6 +775,111 @@ fn a_refused_export_offers_no_retry() {
     client.until(|e| not_retryable(e, retry, job));
     drop(client);
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A destination folder that does not answer, as on a share that hangs, stops the job
+/// before any photo within the bound it is asked in, while its ask still hangs: failed with
+/// the cause that says so, nothing made or written, every photo left for Try again, which
+/// exports them once the folder answers.
+#[test]
+fn a_destination_that_does_not_answer_stops_the_job_before_any_photo_within_the_bound() {
+    // The ask's wait, and how long the folder hangs: an ask with no bound takes all of it.
+    // The job also reads the system's mounts, within 2 s of their own.
+    const WAIT: Duration = Duration::from_millis(50);
+    const HANG: Duration = Duration::from_secs(10);
+    let gpu = gpu();
+    let folder = scratch("not-answering");
+    let photos = ["a.ARW", "b.ARW", "c.ARW"].map(|name| folder.join(name));
+    let out = folder.join("out");
+    let mut client = Client::start(&gpu);
+    client.send(Command::Test(TestCommand::HangExportFolder {
+        wait: WAIT,
+        hang: HANG,
+    }));
+    let started = Instant::now();
+    let command = client.send(export(&[&photos[0], &photos[1], &photos[2]], &out));
+    let job = client.job(command);
+    let own = client.ended(job);
+    let took = started.elapsed();
+    assert!(took < HANG / 2, "ended in {took:?}");
+    let Some(JobEvent::Ended {
+        state: State::Finished,
+        outcome: Some(outcome),
+        failure: Some(failure),
+        offers,
+        ..
+    }) = own.last()
+    else {
+        panic!("it did not end failed: {own:?}");
+    };
+    assert_eq!(failure.cause, "not-answering", "{failure:?}");
+    assert_eq!(failure.item, None);
+    assert_eq!(
+        failure.reason,
+        format!("{} is not answering", out.display())
+    );
+    assert_eq!(outcome.id, "job-export-failed-outcome");
+    assert_eq!(offers, &[Offer::Retry { items: 3 }]);
+    let stopped = Summary {
+        not_reached: 3,
+        ..Summary::default()
+    };
+    let statuses = client.exported(job);
+    assert_eq!(summary(&statuses), stopped);
+    assert!(results(&statuses).is_empty());
+    assert_eq!(listed(&folder), Vec::<String>::new());
+
+    // Try again, the folder answering now, exports every photo.
+    let retry = client.send(Command::RetryJob { job });
+    let again = client.job(retry);
+    let own = client.ended(again);
+    assert!(
+        matches!(
+            own.last(),
+            Some(JobEvent::Ended { failure: None, offers, .. }) if offers.is_empty()
+        ),
+        "{own:?}"
+    );
+    let written = Summary {
+        written: 3,
+        ..Summary::default()
+    };
+    assert_eq!(summary(&client.exported(again)), written);
+    assert_eq!(listed(&out), ["a.png", "b.png", "c.png"]);
+    drop(client);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The cause is the destination's, so a photo failing so would end the job.
+#[test]
+fn a_destination_that_does_not_answer_ends_a_job() {
+    let failure = Failure::new(Cause::NotAnswering, None, "not answering");
+    assert!(failure.destination());
+    assert!(failure.ends_job());
+}
+
+/// The folder a job asks before it looks in it: the path's up to its first variable or
+/// escape, a leading `~` the home folder.
+#[test]
+fn the_folder_a_job_asks_is_the_path_s_up_to_its_first_variable() {
+    let home = Some(Path::new("/home/ana"));
+    let asked = |path| asked_folder(path, home);
+    let folder = |path: &str| Some(PathBuf::from(path));
+    assert_eq!(asked("/out/$(FILE.NAME)"), folder("/out"));
+    assert_eq!(asked("/out/photo"), folder("/out"));
+    assert_eq!(asked("/out/"), folder("/out"));
+    assert_eq!(asked("/out/$(EXIF.YEAR)/$(FILE.NAME)"), folder("/out"));
+    assert_eq!(asked("/out/a_$(FILE.NAME)"), folder("/out"));
+    assert_eq!(asked("/out/sub\\_1/$(FILE.NAME)"), folder("/out"));
+    assert_eq!(asked("/$(FILE.NAME)"), folder("/"));
+    assert_eq!(asked("D:/out/$(FILE.NAME)"), folder("D:/out"));
+    assert_eq!(asked("~/out/$(FILE.NAME)"), folder("/home/ana/out"));
+    assert_eq!(asked("~/$(FILE.NAME)"), folder("/home/ana"));
+    assert_eq!(asked("out/$(FILE.NAME)"), folder("out"));
+    // Nothing fixed to ask.
+    assert_eq!(asked("$(FILE.FOLDER)/out/$(FILE.NAME)"), None);
+    assert_eq!(asked("$(FILE.NAME)"), None);
+    assert_eq!(asked("photo"), None);
 }
 
 #[test]

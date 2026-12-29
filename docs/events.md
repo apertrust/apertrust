@@ -625,6 +625,7 @@ Kept from darktable:
   - The export's, in `crates/engine/src/export_job/tests.rs`:
     - its events in order, from `Added` with its title at 0, total, folder and queued detail to `Ended` with its outcome (`an_export_s_events_come_in_order`);
     - its failure's cause, photo and file and its `Retry` (`a_refused_readback_render_fails_the_photo_and_writes_no_file`, `a_photo_s_failure_is_its_own_and_the_destination_s_ends_the_job`);
+    - a destination that does not answer stopping the job before any photo within the bound, every photo left for Try again (`a_destination_that_does_not_answer_stops_the_job_before_any_photo_within_the_bound`);
     - no `Retry` after a cancel or a refusal (`a_cancel_mid_photo_leaves_no_temporary_file`, `a_cancel_after_a_failed_photo_offers_no_retry`, `a_refused_export_offers_no_retry`).
   - Try again through the session:
     - `RetryJob` exporting the photo that failed alone, its edit as it is then, its `Added` naming `retries`, refused a second time and for a job that offered none (`a_failed_photo_tried_again_exports_alone_once`);

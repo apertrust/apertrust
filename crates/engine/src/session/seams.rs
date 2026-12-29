@@ -25,7 +25,7 @@
 //! would otherwise skip (decision 119).
 
 #[cfg(test)]
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::Engine;
 #[cfg(test)]
@@ -49,6 +49,9 @@ pub enum TestCommand {
     HoldExport(Hold),
     /// Holds the next export preview before it looks.
     HoldPreview(Hold),
+    /// Hangs the next export's destination folder, as on a share that does not answer: it
+    /// answers after `hang`, and the job waits `wait` for it in place of 2 s.
+    HangExportFolder { wait: Duration, hang: Duration },
     /// Holds the next summary before it is built.
     HoldSummary(Hold),
     /// Holds the next folder's reading before it begins, or the job of the next photos
@@ -90,6 +93,9 @@ pub(super) struct Seams {
     pub(super) export: Option<Hold>,
     /// The next export preview.
     pub(super) preview: Option<Hold>,
+    /// How long the next export's destination folder is waited for, and how long it takes
+    /// to answer.
+    pub(super) export_folder: Option<[Duration; 2]>,
     /// The next summary.
     pub(super) summary: Option<Hold>,
     /// The next folder's reading, or the next photos opened alone.
@@ -158,6 +164,9 @@ impl Engine {
             }
             TestCommand::HoldExport(hold) => self.seams.export = Some(hold),
             TestCommand::HoldPreview(hold) => self.seams.preview = Some(hold),
+            TestCommand::HangExportFolder { wait, hang } => {
+                self.seams.export_folder = Some([wait, hang]);
+            }
             TestCommand::HoldSummary(hold) => self.seams.summary = Some(hold),
             TestCommand::HoldFolder(hold) => self.seams.folder = Some(hold),
             TestCommand::HoldWalk(hold) => self.seams.walk = Some(hold),

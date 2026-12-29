@@ -66,6 +66,7 @@ use apertrust_export::disk::{self, Disk, Prepared, Skipped, Stored, Target};
 use apertrust_export::size::{self, Request};
 use apertrust_export::variables::{DateTime, Size};
 use apertrust_export::{ExportSettings, Format, Image, Places};
+use apertrust_library::volumes;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, WarpInterpolator};
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{Base, ProcessingTool};
@@ -78,6 +79,7 @@ use crate::export::{
     Commands, ExportError, Hand, MapResult, Mapping, Readback, Rendered, Submit, Tiling,
     export_handing,
 };
+use crate::export_preview::Ask;
 use crate::gpu::GpuContext;
 use crate::jobs::{self, Context, Destination, Interrupted, Job, Message, Offer, TaskError, Tasks};
 use crate::names::{self, CopyFields, Shot, Sizes};
@@ -245,6 +247,9 @@ pub enum Cause {
     Gone,
     /// The folder cannot be made or written for another reason, such as permissions.
     Folder,
+    /// The folder, on no mount known to be local, did not answer within the bound, as on a
+    /// share that hangs: the job stopped before any photo, which Try again exports.
+    NotAnswering,
     /// The file could not be written or renamed into place for another reason.
     Write,
     /// A bug in the engine, or the engine stopping.
@@ -267,17 +272,18 @@ impl Cause {
             Cause::ReadOnly => "read-only",
             Cause::Gone => "gone",
             Cause::Folder => "folder",
+            Cause::NotAnswering => "not-answering",
             Cause::Write => "write",
             Cause::Engine => "engine",
         }
     }
 
     /// The destination's causes: those [`disk::Error::destination`] and
-    /// [`apertrust_export::Error::destination`] say are.
+    /// [`apertrust_export::Error::destination`] say are, and a folder that does not answer.
     pub fn destination(self) -> bool {
         matches!(
             self,
-            Cause::DiskFull | Cause::ReadOnly | Cause::Gone | Cause::Folder
+            Cause::DiskFull | Cause::ReadOnly | Cause::Gone | Cause::Folder | Cause::NotAnswering
         )
     }
 
@@ -474,6 +480,9 @@ pub(crate) struct Run {
     /// The photos' sidecars, in their order, as the edit writer reads them.
     pub snapshot: Receiver<Vec<Snapshot>>,
     pub outbox: Outbox,
+    /// How the destination folder is asked, as the preview asks each folder
+    /// ([`crate::export_preview::ask`]).
+    pub ask: Ask,
     /// Where the job leaves the session its retry, as it offers Try again (decision 72).
     pub retries: Retries,
     /// Holds the job's first render step for a test.
@@ -639,6 +648,15 @@ fn destination(folder: &str, home: Option<&Path>) -> Option<Destination> {
     Some(Destination::Folder(PathBuf::from(folder)))
 }
 
+/// The folder every photo goes under, which the job asks before it looks in it: the
+/// folder `path` names up to its first variable or escape, a leading `~` the person's
+/// `home` as File on disk reads it; none where the path starts with one, or names no folder.
+fn asked_folder(path: &str, home: Option<&Path>) -> Option<PathBuf> {
+    let fixed = path.find(['$', '\\']).map_or(path, |at| &path[..at]);
+    let folder = typed_folder(fixed)?;
+    Some(PathBuf::from(disk::home_for_tilde(folder, home)))
+}
+
 /// The ended row's title: what became of the job's photos, cancelled, failed, or finished.
 fn outcome(summary: &Summary, total: usize, cancelled: bool, failed: bool) -> Message {
     let id = if cancelled {
@@ -713,6 +731,23 @@ impl Run {
             Ok(disk) => disk,
             Err(error) => return refused(Failure::disk(&error, None), summary),
         };
+        // The folder the photos go under, asked before anything looks in it, as the preview
+        // asks each folder: one that does not answer within the bound stops the job before
+        // any photo, every photo left for Try again, unless a cancel came as it waited.
+        if let Some(folder) = asked_folder(&settings.path, home) {
+            let mounts = volumes::mounts();
+            if (self.ask)(&folder, mounts.as_deref()).is_none() {
+                summary.not_reached = total;
+                if context.cancelled() {
+                    summary.cancelled = true;
+                    return end(summary, None, Vec::new());
+                }
+                let reason = format!("{} is not answering", folder.display());
+                let failure = Failure::new(Cause::NotAnswering, None, reason);
+                tracing::debug!(target: "pipe", "export stopped: {}", failure.message);
+                return end(summary, Some(failure.ended(None)), (0..total).collect());
+            }
+        }
         // The edits as they were when Export was pressed (D12).
         let snapshot = match context.wait(&self.snapshot) {
             Ok(snapshot) => snapshot,
