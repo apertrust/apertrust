@@ -19,7 +19,7 @@
 //! [`LensNames`]' Scale reads lens's automatic scale for the camera and lens chosen.
 
 use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::lens_correction::Ungated;
+use apertrust_tools::processing::lens_correction::LensCorrection;
 use apertrust_tools::testing::{AUTO_SCALE, LensNames};
 
 use super::*;
@@ -123,7 +123,7 @@ fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
     };
     let text = |name: &str| ControlValue::Text(name.to_owned());
     let path = scratch("computes-lens-range");
-    let mut driven = Driven::new(&[&Ungated]);
+    let mut driven = Driven::new(&[&LensCorrection]);
     let opened = driven.open(&path);
     let ids = [
         "lensfun_min_focal",
@@ -170,7 +170,7 @@ fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
         on,
     };
     let path = scratch("computes-lens-range-off");
-    let mut driven = Driven::new(&[&Ungated, &Exposure]);
+    let mut driven = Driven::new(&[&LensCorrection, &Exposure]);
     driven.engine.load = loading(synthetic_on_an_x_t5);
     let opened = driven.open(&path);
     let range = [
@@ -228,7 +228,7 @@ fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
 #[test]
 fn an_off_tool_s_lists_are_kept_while_its_own_values_stay() {
     let path = scratch("computes-lens-range-kept");
-    let mut driven = Driven::new(&[&Ungated, &Exposure]);
+    let mut driven = Driven::new(&[&LensCorrection, &Exposure]);
     driven.engine.load = loading(synthetic_on_an_x_t5);
     let opened = driven.open(&path);
     let built = |driven: &Driven| {

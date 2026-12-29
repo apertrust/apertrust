@@ -1057,7 +1057,7 @@ struct UnowningLists;
 
 impl ProcessingTool for UnowningLists {
     fn definition(&self) -> &'static ProcessingDefinition {
-        crate::processing::lens_correction::Ungated.definition()
+        crate::processing::lens_correction::LensCorrection.definition()
     }
 
     fn owns(&self) -> &'static [Owned] {
@@ -1291,28 +1291,27 @@ fn a_note_has_a_warning_line_and_a_line_a_note_turns_on_is_a_note() {
 /// of the six notes the lens operation lists, which it says its notes turn on.
 #[test]
 fn lens_correction_has_a_warning_line_for_each_of_the_lens_operation_s_notes() {
-    use crate::processing::lens_correction::{LensCorrection, Ungated, lensfun};
+    use crate::processing::lens_correction::{LensCorrection, lensfun};
     let lens = OPERATIONS
         .iter()
         .find(|operation| operation.manifest().id == "lens")
         .expect("the lens operation is built in");
     assert_eq!(lens.manifest().notes, lensfun::NOTED);
-    for tool in [&LensCorrection as &dyn ProcessingTool, &Ungated] {
-        assert_eq!(tool.noted(), lensfun::NOTED);
-        let (accepted, rejected) = accept(&[tool], OPERATIONS);
-        assert_eq!((accepted.len(), rejected), (1, Vec::new()));
-        // The page's order: the shading line under Corrections, then the five under Lens
-        // model.
-        assert_eq!(
-            tool.definition().warning_lines(),
-            [
-                "shading_overcorrected",
-                "database_unavailable",
-                "camera_not_detected",
-                "camera_not_found",
-                "lens_not_detected",
-                "lens_not_found",
-            ]
-        );
-    }
+    let tool: &dyn ProcessingTool = &LensCorrection;
+    assert_eq!(tool.noted(), lensfun::NOTED);
+    let (accepted, rejected) = accept(&[tool], OPERATIONS);
+    assert_eq!((accepted.len(), rejected), (1, Vec::new()));
+    // The page's order: the shading line under Corrections, then the five under Lens
+    // model.
+    assert_eq!(
+        tool.definition().warning_lines(),
+        [
+            "shading_overcorrected",
+            "database_unavailable",
+            "camera_not_detected",
+            "camera_not_found",
+            "lens_not_detected",
+            "lens_not_found",
+        ]
+    );
 }

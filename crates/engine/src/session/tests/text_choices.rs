@@ -21,7 +21,7 @@
 
 use apertrust_operations::lens::{self, Lens};
 use apertrust_plugin::TextChoices;
-use apertrust_tools::processing::lens_correction::Ungated;
+use apertrust_tools::processing::lens_correction::LensCorrection;
 use apertrust_tools::testing::LensNames;
 
 use super::*;
@@ -234,7 +234,7 @@ fn a_name_chosen_writes_its_follow_writes_in_the_same_step() {
 #[test]
 fn lens_correction_s_camera_and_lens_rows_write_their_follow_writes() {
     let path = scratch("text-chosen-lens-correction");
-    let mut driven = Driven::new(&[&Ungated]);
+    let mut driven = Driven::new(&[&LensCorrection]);
     driven.open(&path);
     let set = |control: &str, value: ControlValue| Command::SetControl {
         tool: "lens_correction".to_owned(),

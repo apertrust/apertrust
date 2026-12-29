@@ -849,7 +849,6 @@ tool-lens_correction-control-steepness-full = Крутизна
 tool-lens_correction-control-steepness-promise = Наскільки круто зростає освітлення за межами радіуса: вищі значення сильніше освітлюють кути.
 tool-lens_correction-unavailable-not_recorded = Корекції цього фото їх не містять.
 tool-lens_correction-unavailable-method_not_applied = Метод корекції не може діяти на цьому фото.
-tool-lens_correction-unavailable-lensfun_not_ported = База даних Lensfun ще недоступна. Виберіть «Лише ручна корекція віньєтування», щоб застосувати це.
 tool-lens_correction-unavailable-monochrome = Монохромне фото не має кольорової кайми, яку можна виправити.
 tool-lens_correction-warning-database_unavailable = Профілі об'єктивів недоступні в цьому встановленні.
 tool-lens_correction-warning-database_unavailable-promise = Базу даних Lensfun не вдається прочитати в цьому встановленні, тож метод «База даних Lensfun» нічого не коригує. Ручна корекція віньєтування діє й надалі.

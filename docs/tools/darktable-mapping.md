@@ -255,7 +255,7 @@ Operations: `lens`.
 | --- | --- | --- |
 | Correction method (`method`) | `lens.method` | one of: |
 | ↳ Embedded metadata (`embedded_metadata`) | | `embedded_metadata` |
-| ↳ Lensfun database (`lensfun_database`) | | not ported |
+| ↳ Lensfun database (`lensfun_database`) | | `lensfun` |
 | ↳ Only manual vignette (`only_manual_vignette`) | | `only_vignette` |
 | Corrections (`corrections`) | `lens.modify_flags` | one of: |
 | ↳ None (`none`) | | `none` |

@@ -22,11 +22,9 @@
 //! closed at first, holding Distortion, Vignetting, TCA red, TCA blue and Image scale;
 //! Lensfun database shows the Camera model and Lens model rows, the line of Focal length,
 //! Aperture and Distance, Target geometry, Scale, Mode, TCA override and, while it is on,
-//! TCA red and TCA blue (`lensfun`); Only manual
-//! vignette hides Corrections and the method's rows. Lensfun database is listed and drawn
-//! disabled, and gated: while the gate stays, the tool binds nothing for it (`Tool`). The
-//! six warning lines that the operation's notes turn on are drawn: five under Lens model,
-//! of which one shows at a time, and the shading warning under Corrections
+//! TCA red and TCA blue (`lensfun`); Only manual vignette hides Corrections and the
+//! method's rows. The six warning lines that the operation's notes turn on are drawn: five
+//! under Lens model, of which one shows at a time, and the shading warning under Corrections
 //! ([`lensfun::NOT_APPLIED_LINE`], [`lensfun::SHADING_LINE`]). The camera's crop factor has no
 //! row, and the Corrections done readout and Show vignette correction come with their own
 //! pull requests.
@@ -62,38 +60,8 @@ use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolVa
 pub mod lensfun;
 mod lists;
 
-/// Lens Correction, `GATED` while Lensfun database is gated: `LensCorrection`, which the
-/// app shows, or `Ungated`, which the tests of its binding and its rows drive.
-///
-/// While Lensfun database is gated, a method that holds it applies to no photo: the tool
-/// binds nothing, the method row shows it chosen and disabled, and Only manual vignette
-/// stays the choice that applies. The one check is `applies`; the change that lifts the
-/// gate removes it, and with it `Ungated` and this parameter.
-pub struct Tool<const GATED: bool>;
-
-/// Lens Correction as the app shows it, Lensfun database gated.
-pub type LensCorrection = Tool<true>;
-
-/// Lens Correction with Lensfun database not gated: the same tool, whose method applies
-/// to every photo. For tests only, no list of tools holds it; the change that lifts the
-/// gate removes it.
-#[doc(hidden)]
-pub type Ungated = Tool<false>;
-
-// A type alias of a generic unit struct names no value, so each tool's value is a constant
-// of its alias's name, as a unit struct's is.
-#[expect(
-    non_upper_case_globals,
-    reason = "the tool's value, named as its type, as a unit struct's is"
-)]
-pub const LensCorrection: LensCorrection = Tool;
-
-#[doc(hidden)]
-#[expect(
-    non_upper_case_globals,
-    reason = "the tool's value, named as its type, as a unit struct's is"
-)]
-pub const Ungated: Ungated = Tool;
+/// Lens Correction.
+pub struct LensCorrection;
 
 /// The tool's id.
 pub const LENS_CORRECTION: &str = "lens_correction";
@@ -177,7 +145,7 @@ static CONTROLS: [Control; 22] = [
         kind: ControlKind::Choice {
             options: &METHODS,
             default: EMBEDDED_METADATA,
-            unported: &["lensfun_database"],
+            unported: &[],
         },
         unit: None,
         unported: false,
@@ -379,10 +347,6 @@ static OWNS: [Owned; 22] = [
 const NOT_RECORDED: &str = "not_recorded";
 /// Why a control but the method is disabled while the method cannot apply (`applies`).
 const METHOD_NOT_APPLIED: &str = "method_not_applied";
-/// Why the manual vignette's controls are disabled while the method is Lensfun database,
-/// which the tool does not bind yet (`applies`), where Only manual vignette would apply
-/// them.
-const LENSFUN_NOT_PORTED: &str = "lensfun_not_ported";
 /// Why TCA override and its two sliders are disabled on a monochrome raw, whose sensor has
 /// no colour fringes to correct (`lensfun::TCA_OVERRIDE`): darktable hides them there.
 const MONOCHROME: &str = "monochrome";
@@ -421,15 +385,11 @@ fn acts(control: &str, (distortion, tca, vignetting): (bool, bool, bool)) -> boo
     }
 }
 
-/// Whether the method `method` can apply to `image`: not Lensfun database while it is
-/// `gated`, until the rows that choose the camera and the lens are drawn (the gate
-/// the change that draws those rows lifts, by removing its arm), nor Embedded metadata on a photo
-/// that records no corrections, held by an edit made on another. Correction method's row
-/// shows either drawn disabled with its reason. No command can set Lensfun database
-/// ([`ControlKind::Choice::unported`]), but a photo without corrections has it by default.
-fn applies(method: u32, image: &ImageContext, gated: bool) -> bool {
+/// Whether the method `method` can apply to `image`: Embedded metadata not on a photo that
+/// records no corrections, held by an edit made on another. Correction method's row shows
+/// it drawn disabled with its reason.
+fn applies(method: u32, image: &ImageContext) -> bool {
     match method {
-        LENSFUN_DATABASE => !gated,
         EMBEDDED_METADATA => recorded(image).is_some(),
         _ => true,
     }
@@ -459,7 +419,7 @@ fn monochrome(image: &ImageContext) -> bool {
         .is_some_and(|camera| camera.cfa.is_none())
 }
 
-impl<const GATED: bool> ProcessingTool for Tool<GATED> {
+impl ProcessingTool for LensCorrection {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }
@@ -521,7 +481,7 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
     /// hides.
     fn available(&self, control: &str, values: &Controls, image: &ImageContext) -> bool {
         let method = values.choice("method");
-        if control != "method" && !applies(method, image, GATED) {
+        if control != "method" && !applies(method, image) {
             return false;
         }
         let acts_under = |own: &[&str], under| !own.contains(&control) || method == under;
@@ -540,10 +500,9 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
     }
 
     /// Why a fine-tune is disabled where the raw's data holds no such correction, any
-    /// control but the method while the method cannot apply, the manual vignette's saying
-    /// that Lensfun database is not ported yet where Only manual vignette would apply them,
-    /// and TCA override with its sliders on a monochrome raw; while Corrections is None
-    /// the control's own tooltip stands.
+    /// control but the method while the method cannot apply, and TCA override with its
+    /// sliders on a monochrome raw; while Corrections is None the control's own tooltip
+    /// stands.
     fn unavailable(
         &self,
         id: &str,
@@ -551,14 +510,10 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
         image: &ImageContext,
     ) -> Option<&'static str> {
         let method = values.choice("method");
-        let not_applied = id != "method" && !applies(method, image, GATED);
-        let manual = PERCENTAGES.iter().any(|&(control, _)| control == id);
+        let not_applied = id != "method" && !applies(method, image);
         let no_fringes =
             method == LENSFUN_DATABASE && monochrome(image) && lensfun::TCA_OVERRIDE.contains(&id);
         (not_recorded(id, image).then_some(NOT_RECORDED))
-            .or_else(|| {
-                (not_applied && manual && method == LENSFUN_DATABASE).then_some(LENSFUN_NOT_PORTED)
-            })
             .or_else(|| not_applied.then_some(METHOD_NOT_APPLIED))
             .or_else(|| no_fringes.then_some(MONOCHROME))
     }
@@ -578,7 +533,7 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
         let method = values
             .choice("method")
             .unwrap_or_else(|| default_method(image));
-        if !applies(method, image, GATED) {
+        if !applies(method, image) {
             return Vec::new();
         }
         let only_vignette = method == ONLY_MANUAL_VIGNETTE;

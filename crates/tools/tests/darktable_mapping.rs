@@ -38,7 +38,7 @@ use std::path::PathBuf;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::lens::LENSFUN;
 use apertrust_plugin::{FujifilmCorrection, ImageContext, Kind, LensCorrection, Value};
-use apertrust_tools::processing::lens_correction::{Ungated, lensfun};
+use apertrust_tools::processing::lens_correction::lensfun;
 use apertrust_tools::{
     Base, Control, ControlKind, ControlValue, Owned, ProcessingTool, Row, Setting, TOOLS,
     ToolValues, messages,
@@ -140,20 +140,6 @@ fn bound(
     image: &ImageContext,
     base: &Base,
 ) -> Result<Vec<Setting>, String> {
-    // Lens Correction's Lensfun method binds only with its gate lifted; the page records
-    // what it will bind (`lens_correction::Ungated`).
-    let lensfun = ControlValue::Choice(LENSFUN);
-    let tool: &dyn ProcessingTool = match control {
-        Some((id, value))
-            if lensfun_only(tool, id)
-                || (tool.definition().tool.id == "lens_correction"
-                    && id == "method"
-                    && *value == lensfun) =>
-        {
-            &Ungated
-        }
-        _ => tool,
-    };
     let definition = tool.definition();
     let mut values = ToolValues::new();
     values.set_on(definition, true);

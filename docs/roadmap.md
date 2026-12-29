@@ -678,7 +678,8 @@ Gate: is Apertrust replacing another editor in its author's daily use?
   - [ ] Filmic.
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop. Lens correction is ported from darktable 5.8.0, ahead of the rest (decision 166; [ports/lens.md](ports/lens.md#slices), [ports/lens-lensfun.md](ports/lens-lensfun.md#slices)).
   - [x] For 0.1 (#2207): the corrections Fujifilm, Sony, DNG, Olympus and Panasonic raws carry, as darktable reads them, and the manual vignette, with the tool's embedded method, Only manual vignette and the Manual vignette correction group ([tools/lens-correction.md](tools/lens-correction.md#built-and-planned)).
-  - [ ] For 0.2: the rest of the embedded method and the Lensfun method.
+  - [x] For 0.1: the Lensfun method, with its database shipped beside the program, the tool's rows for the camera and the lens, and its warning lines ([tools/lens-correction.md](tools/lens-correction.md#built-and-planned)).
+  - [ ] For 0.2: the rest of the embedded method.
 - [ ] The move of every port to darktable 5.8.0 as the reference release (decisions 3 and 166): the golden references rendered again, each ported module's upstream diff followed, the shared warp interpolator's `floorf` and its −1 bound, White Balance's and Colour Calibration's processing from master to the tag, the OpcodeList3 GainMap for demosaic and rawprepare, and Lens correction's separate darktable-cli removed.
 - [ ] Highlight Reconstruction off by default on a raw with no clipped photosite, darktable 5.8's switch-off as the photo's default with no history step, after 0.1; the move to 5.8 does not wait for it, since the pixels are the same (decision 174; [engine.md](engine.md#clipped-photosites)). One pull request each: the engine's count, `ImageContext::clipped` and the Raw facts cache kind; `ProcessingTool::off_by_default` through the tool layer, the sidecar and `ToolState`; Highlight Reconstruction's answer, its rows and its tooltip.
 - [ ] Diffuse or sharpen, and sharpen.
@@ -1376,7 +1377,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | bloom | [x] | [ ] | 3 |
 | sigmoid | [x] | [x] a method of Dynamic Range | 3 |
 | filmic rgb | [x] | [ ] | 3 |
-| lens correction | [ ] the corrections Fujifilm, Sony, DNG, Olympus and Panasonic raws carry, as darktable reads them, and the manual vignette built, the Lensfun method planned | [ ] the embedded method, Only manual vignette and Manual vignette correction built, the rest of the embedded method and the Lensfun method planned | 3 |
+| lens correction | [ ] the corrections Fujifilm, Sony, DNG, Olympus and Panasonic raws carry, as darktable reads them, and the manual vignette built, with the Lensfun method | [ ] the embedded method, the Lensfun method, Only manual vignette and Manual vignette correction built, the rest of the embedded method planned | 3 |
 | chromatic aberrations | [ ] | [ ] | 3 |
 | rotate and perspective | [x] | [x] | 2 |
 | orientation | [x] | [x] | 2 |

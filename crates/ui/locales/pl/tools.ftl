@@ -847,7 +847,6 @@ tool-lens_correction-control-steepness-full = Nachylenie
 tool-lens_correction-control-steepness-promise = Jak stromo rośnie rozjaśnienie poza promieniem: wyższe wartości mocniej rozjaśniają narożniki.
 tool-lens_correction-unavailable-not_recorded = Korekcje tego zdjęcia ich nie zawierają.
 tool-lens_correction-unavailable-method_not_applied = Metoda korekcji nie może działać na tym zdjęciu.
-tool-lens_correction-unavailable-lensfun_not_ported = Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować.
 tool-lens_correction-unavailable-monochrome = Zdjęcie monochromatyczne nie ma barwnych obwódek do skorygowania.
 tool-lens_correction-warning-database_unavailable = Profile obiektywów nie są dostępne w tej instalacji.
 tool-lens_correction-warning-database_unavailable-promise = Nie można odczytać bazy Lensfun w tej instalacji, więc tryb Baza Lensfun niczego nie koryguje. Manualna korekcja winietowania nadal działa.
