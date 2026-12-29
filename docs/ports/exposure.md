@@ -6,6 +6,7 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
 
 - `src/iop/exposure.c`: the params (`:66-75`), `legacy_params()` (`:157-310`), `reload_defaults()` (`:346-372`), `_get_exposure_bias()` (`:569-581`), `_get_highlight_bias()` (`:584-602`), `commit_params()` (`:605-641`) and `process()` (`:541`); `gui_update()`'s toggle (`:695-705`), `gui_init()`'s (`:1202-1209`) and the picker's `_auto_set_exposure()` (`:866-965`).
 - `src/common/exif.cc`: `_check_highlight_preservation()` (`:1146-1283`), which `dt_exif_img_check_additional_tags()` (`:1285-1310`) calls on every raw rawspeed decodes (`src/imageio/imageio_rawspeed.cc:278`) and every raw LibRaw decodes, the path a CR3 takes (`src/imageio/imageio_libraw.c:490`). It sets the image's `exif_highlight_preservation` (`src/common/image.h:266`), which the library's database does not keep.
+- `_check_highlight_preservation()` at darktable 5.8.0 instead (`release-5.8.0`, `src/common/exif.cc:1948-2091`) for Canon's Highlight Tone Priority and Nikon's order of ColorSpace and Active D-Lighting, commits a8908e2622 and 4a67b36f52, ahead of the reference release (decision 3).
 - Exiv2 0.28, the version darktable 5.6.2's packages ship (`libexiv2.28`), through which darktable reads the maker notes.
 - Automatic mode, darktable's deflicker:
   - `src/iop/exposure.c`'s:
@@ -43,7 +44,7 @@ Brightens or darkens the photo as if it had been exposed differently: every RGB 
 
 Some cameras underexpose the raw in their highlight-preserving modes and brighten their own JPEG to match. These modes are:
 
-- Canon's Auto Lighting Optimizer;
+- Canon's Auto Lighting Optimizer and Highlight Tone Priority;
 - Fujifilm's dynamic range DR200 and DR400;
 - Nikon's HLG tone mode and Active D-Lighting;
 - Olympus's gradation.
@@ -97,21 +98,22 @@ What is an identity: exposure at the bias it compensates with black 0, `scale` 1
 
 ## The held-back exposure (`_check_highlight_preservation`)
 
-darktable reads the first of these tags the raw holds, through Exiv2's keys, `FIND_EXIF_TAG` finding a tag present and holding a value, in this order, and sets `exif_highlight_preservation` in EV, 0 where none applies:
+darktable reads the first of these tags the raw holds, through Exiv2's keys, `FIND_EXIF_TAG` finding a tag present and holding a value, in this order, and sets `exif_highlight_preservation` in EV, 0 where none applies. Canon's two add up. The Highlight Tone Priority row and the two Nikon rows are darktable 5.8.0's, ahead of the reference release (below):
 
 | Maker | Tag (Exiv2's key) | Values | EV |
 | --- | --- | --- | --- |
 | Canon | `Exif.Canon.LightingOpt` (0x4018), its third value; with Exiv2 0.28, which decodes the tag into an array, `Exif.CanonLiOp.AutoLightingOptimizer`, the same value | Auto Lighting Optimizer: 0 standard, 1 low, 2 strong, 3 off | 0.50, 0.33, 0.66, 0 |
+| Canon | `Exif.CanonLiOp.HighlightTonePriority`, the same tag's fourth value, read wherever the raw holds it | Highlight Tone Priority: 1 on (D+), 2 enhanced (D+2); 0 off | 1 more, on top of the optimizer's; 0 |
 | Fujifilm | `Exif.Fujifilm.DevelopmentDynamicRange` (0x1403), or where it is missing `Exif.Fujifilm.AutoDynamicRange` (0x140b) | 100, 200, 400 % | 0, 1, 2 |
-| Nikon | `Exif.Nikon3.ColorSpace` (0x001e) | 4, HLG | 2; any other value 0, and darktable stops there |
-| Nikon | `Exif.Nikon3.ActiveDLighting` (0x0022), only where ColorSpace is missing | 3 normal, 5 high, 7 extra high, 8 to 11 extra high 1 to 4; 0 off, 1 low, 65535 auto | 0.33, 0.66, 1.00, 1.10, 1.20, 1.30, 1.33; 0 |
+| Nikon | `Exif.Nikon3.ColorSpace` (0x001e) at 4 | HLG tone mode | 2 |
+| Nikon | `Exif.Nikon3.ActiveDLighting` (0x0022), where ColorSpace is missing or not HLG | 3 normal, 5 high, 7 extra high, 8 to 11 extra high 1 to 4; 0 off, 1 low, 65535 auto | 0.33, 0.66, 1.00, 1.10, 1.20, 1.30, 1.33; 0 |
 | Olympus, OM System | `Exif.OlympusCs.Gradation` (CameraSettings 0x2020, tag 0x050f), or `Exif.OlympusRd2.Gradation` (RawDevelopment2 0x2031, tag 0x0112) | a fourth value 1, auto overriding the user's choice; else −1, −1, 1, low key | 0.33; 0.66; high key and the rest 0 |
 | Pentax | `Exif.Pentax.DynamicRangeExpansion` (0x0069), its first byte 1 | dynamic range expansion on | 1, as darktable means it; 0 through Exiv2 0.28 (below) |
 | Sony | `Exif.Sony1.DynamicRangeOptimizer`, `Exif.Sony2.DynamicRangeOptimizer` | | 0, left to do in darktable |
 
 - **Pentax through Exiv2 0.28:** darktable reads the tag's bytes with `Value::dataArea()`, which only a tag pointing at a data area fills; for this tag it is empty, so `c_data(0)` is null and the first byte reads 0. With Exiv2 0.27, darktable reads the bytes through `toString()` instead and would count +1 EV. darktable-cli 5.6.2 renders the K-3 Mark III, whose raw records expansion on (`1 2 0 0`), the same with the compensation on or off (Results).
-- **Nikon:** every Nikon raw of the corpus records ColorSpace, sRGB, so darktable reads none of their Active D-Lighting: the Z 9's normal would be 0.33 EV, and darktable-cli renders it with none (Results).
-- **Canon:** darktable reads the Auto Lighting Optimizer only. Highlight Tone Priority, the fourth value of the same tag, is not read. A raw that keeps the optimizer only in its custom functions, as the 5D Mark II's sRAW does, records none.
+- **Nikon:** every Nikon raw of the corpus records ColorSpace, sRGB. The reference release takes the ColorSpace row for any value and stops there, so it reads no Active D-Lighting on them. 5.8.0 takes it only for HLG (commit 4a67b36f52), so the Z 9's Active D-Lighting normal gives 0.33 EV (Results).
+- **Canon:** 5.8.0 adds Highlight Tone Priority (commit a8908e2622), which the reference release does not read: D+ and D+2 both hold about 1 EV back, added to the optimizer's. The corpus's Canon raws record it off. A raw that keeps the optimizer only in its custom functions, as the 5D Mark II's sRAW does, records neither.
 
 **`_get_highlight_bias`:** the value where it is above 0, clamped to −1 to +4 EV; 0 otherwise. darktable shows the toggle only where this is above 0.
 
@@ -226,6 +228,7 @@ None.
 
 ## Deliberate differences
 
+- **Two of darktable 5.8.0's changes to the held-back exposure, ahead of the reference release:** Canon's Highlight Tone Priority adds 1 EV, and Nikon's Active D-Lighting is read under any colour space but HLG. Size, against darktable-cli 5.6.2: +1 EV on a Canon raw with Highlight Tone Priority on; on a Nikon raw with Active D-Lighting normal or stronger, the level's estimate, +0.33 EV on the Z 9. The corpus's other raws are unchanged.
 - **Pentax's dynamic range expansion** reads as darktable-cli 5.6.2 reads it through Exiv2 0.28, as none (above), so the K-3 Mark III renders as darktable renders it. Apertrust reads no Pentax tag. Size: none against darktable-cli; +1 EV on a Pentax raw with expansion on against what darktable means.
 - **Only the newer Olympus maker note** is read: "OLYMPUS\0" and "OM SYSTEM". The older "OLYMP\0" note, of cameras from before gradation, is not. No raw of the corpus has one.
 - **One instance:** darktable turns the compensation on for a module's first instance only. Apertrust's operation has one instance per edit until layers (Phase 4), when an instance after the first must default to off.
@@ -302,7 +305,7 @@ Parameters (black, exposure), the kernel's order. The compensations, and automat
 ## Test plan
 
 - **Golden case `exposure`** (darktable test 0001): +1 EV, black 0, an image that is not a raw.
-- **The held-back exposure against darktable:** darktable-cli renders a corpus raw twice from the whole-pipeline comparison's history (decision 62), once with `compensate_hilite_pres` on, darktable reading the maker notes itself, once off with Apertrust's value added to the exposure. Equal renders mean equal values.
+- **The held-back exposure against darktable:** darktable-cli renders a corpus raw twice from the whole-pipeline comparison's history (decision 62), once with `compensate_hilite_pres` on, darktable reading the maker notes itself, once off with Apertrust's value added to the exposure. Equal renders mean equal values. For 5.8.0's two changes the pair renders with 5.8.0's darktable-cli (`DARKTABLE_NEXT_CLI`). The whole-pipeline test writes Apertrust's value into darktable's exposure, so it does not check the reading.
 - **`apertrust-golden pipeline`** on the raws with a held-back exposure: Apertrust's default render, the value included, against darktable's.
 - **Reader:** `crates/raw/src/highlight.rs`'s tests: darktable's table per mode, and every corpus raw read as Exiv2 0.28.9 reads it (`--ignored`, with the corpus).
 - **Operation and tool:** the bias added after the camera's, its bounds, the toggle's default, availability and migration; the invariant rows E0, E32 and E33 (`docs/tools/exposure.md`).
@@ -321,24 +324,29 @@ Parameters (black, exposure), the kernel's order. The compensations, and automat
 Apple M4.
 
 - **Reader:** every one of the 40 corpus raws reads as Exiv2 0.28.9 reads it:
-  - Canon's Auto Lighting Optimizer standard on the 5D Mark IV, 90D, M50, R5 and R6 Mark II, off on the 7D Mark II, none on the 5D Mark II's sRAW;
+  - Canon's Auto Lighting Optimizer standard on the 5D Mark IV, 90D, M50, R5 and R6 Mark II, off on the 7D Mark II, with Highlight Tone Priority off on all six, and neither on the 5D Mark II's sRAW;
   - Fujifilm's DR100 on four RAFs, none on the X-H2S;
-  - Nikon's ColorSpace sRGB on all six NEFs;
+  - Nikon's ColorSpace sRGB on all six NEFs, and Active D-Lighting normal on both Z 9s, auto on the D5100 and off on the two D850s and the Z 6;
   - Olympus's gradation normal on both ORFs.
-- **The held-back exposure against darktable** (800 px renders, darktable-cli 5.6.2): ΔE2000 mean and max 0.0000 on all 13 raws checked.
+- **The held-back exposure against darktable** (800 px renders, darktable-cli 5.6.2): ΔE2000 mean and max 0.0000 on the 12 raws checked whose reading 5.8.0 does not change (the Z 9 is listed under 5.8.0's two changes, below).
   - +0.5 EV on the 5D Mark IV, 90D, M50, R5 and R6 Mark II.
   - None on these raws:
     - the 7D Mark II (optimizer off);
     - the K-3 Mark III (expansion on, Pentax);
-    - the Z 9 (Active D-Lighting normal under ColorSpace);
     - the D5100;
     - the X-T5 (DR100);
     - the OM-1 Mark II and E-M1 Mark III (gradation normal);
     - the A7R V.
   - On the K-3 Mark III, darktable's own reading against +1 EV gives a mean of 9.72, so darktable gives none there.
+- **5.8.0's two changes against darktable** (800 px renders, darktable-cli 5.8.0, darktable's official package): ΔE2000 mean and max 0.0000 on each raw checked.
+  - +0.33 EV on the Z 9's lossless NEF, Active D-Lighting normal under sRGB. Its High Efficiency NEF reads the same, and rawler does not decode it.
+  - +1.0 EV on a Canon EOS RP CR3 outside the corpus, Highlight Tone Priority enhanced and the optimizer off.
+  - +0.5 EV on the 90D; none on the D5100 (Active D-Lighting auto) and the D850 (off).
+  - darktable-cli 5.6.2 reads neither change. Its reading against Apertrust's value gives a mean of 3.33 on the Z 9 and 9.24 on the EOS RP.
 - **`apertrust-golden pipeline`** with the held-back exposure given back by default (the 90D's exposure +1.867 EV where it was +1.367): every raw passes the exit test, ΔE2000 mean 0.001 on each. The maxima:
   - the 5D Mark IV 1.29, the 90D 0.54, the M50 2.72, the R5 3.36 (in 4 tiles) and the R6 Mark II 0.79, each with 0.0000% of pixels over 2.3;
-  - the 7D Mark II and the K-3 Mark III, none held back, 0.73 and 0.95.
+  - the 7D Mark II and the K-3 Mark III, none held back, 0.73 and 0.95;
+  - the Z 9 with 5.8.0's 0.33 EV, 1.51 (in 6 tiles), and the D5100 1.22, each with 0.0000% of pixels over 2.3.
 - **Golden case `exposure`** (3908×2602): ΔE2000 mean 0.0000, p95 0.0000, max 0.0002.
 - **Gradient check:** on the case, black 5.2e-7 and exposure 6.9e-6 relative to finite differences, forward against reverse 2.7e-8 and 3.6e-8 per pixel; on the synthetic sweep, 1.2e-5 and 7.5e-6, forward against reverse 2.7e-8 and 2.9e-8. The kernel is unchanged, and automatic mode leaves these as they were.
 
