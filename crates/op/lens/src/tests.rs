@@ -488,3 +488,27 @@ fn only_manual_vignette_corrects_nothing_else() {
         assert!(geometry(&params, &image).is_none());
     }
 }
+
+/// `can_note` gates only the values report's plan (decision 171), so a method it says
+/// gives no note must give none from `prepare` either, or the report would drop it. The
+/// photo is one the Lensfun method notes on, so the check has a note to miss.
+#[test]
+fn a_method_that_cannot_note_prepares_no_note() {
+    let image = fujifilm_photo(X_T3_SIZE, &x_t3());
+    let input = ImageDesc::rgba(X_T3_SIZE[0], X_T3_SIZE[1]);
+    let mut noted = false;
+    for (method, name) in METHODS.iter().enumerate() {
+        let method = u32::try_from(method).unwrap();
+        let params = vignetted(
+            &params(&[("method", Value::Choice(method))]),
+            MANUAL_VIGNETTE,
+        );
+        let prepared = prepare(&params, &image, &input).unwrap();
+        if Lens.can_note(&params) {
+            noted |= !prepared.notes.is_empty();
+        } else {
+            assert!(prepared.notes.is_empty(), "{name}: {:?}", prepared.notes);
+        }
+    }
+    assert!(noted, "no method noted on this photo");
+}

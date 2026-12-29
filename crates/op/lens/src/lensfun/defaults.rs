@@ -21,11 +21,10 @@
 //! camera and the lens named from the EXIF, the camera's crop factor, the lens's type as
 //! the target geometry and the automatic scale at the full-resolution size.
 
-use apertrust_lensfun::{
-    Camera as LfCamera, Database, LensType, Modifier, Modify, Search, Settings,
-};
+use apertrust_lensfun::{Camera as LfCamera, Database, LensType, Modifier, Modify, Settings};
 use apertrust_plugin::{ImageContext, text};
 
+use super::kept;
 use crate::{ALL, DISTORTION, DISTORTION_VIGNETTING, MODIFY_FLAG_BITS, TCA, VIGNETTING};
 use crate::{RECTILINEAR, is_monochrome};
 
@@ -98,10 +97,10 @@ pub fn fixed(name: &str) -> String {
 }
 
 /// darktable's `reload_defaults` for the Lensfun method's fields on `image`, searching
-/// `database`; with none, the defaults where no camera is found, as darktable's with a
+/// `database`, each search kept (`kept`); with none, the defaults where no camera is found, as darktable's with a
 /// database lensfun could not load, which then holds no camera. The method is not chosen
 /// here ([`crate::defaults`]).
-pub fn reload_defaults(database: Option<&Database>, image: &ImageContext) -> Defaults {
+pub fn reload_defaults(database: Option<&'static Database>, image: &ImageContext) -> Defaults {
     let camera = image.camera.as_ref();
     let exif = camera.map(|camera| &camera.exif_lens);
     let maker = exif.map_or("", |exif| exif.maker.as_str());
@@ -127,18 +126,16 @@ pub fn reload_defaults(database: Option<&Database>, image: &ImageContext) -> Def
     let Some(database) = database.filter(|_| !maker.is_empty() || !model.is_empty()) else {
         return defaults;
     };
-    let cameras = database.find_cameras_ext(Some(maker), Some(model), Search::DEFAULT);
-    let Some(camera) = cameras.first().map(|found| found.entry) else {
+    let Some(camera) = kept::camera(database, Some(maker), Some(model)) else {
         return defaults;
     };
     let fixed_lens = is_fixed_lens(camera);
-    let mut lenses =
-        database.find_lenses(Some(camera), None, Some(&defaults.lens), Search::DEFAULT);
+    let mut lenses = kept::lenses(database, Some(camera), Some(&defaults.lens));
     if lenses.is_empty() && fixed_lens {
         // A fixed-lens camera whose name finds none, as "(65535)" or a name the database
         // calls its fixed lens otherwise: searched again with no name.
         defaults.lens.clear();
-        lenses = database.find_lenses(Some(camera), None, None, Search::DEFAULT);
+        lenses = kept::lenses(database, Some(camera), None);
     }
     if !lenses.is_empty() {
         let mut chosen = 0;
@@ -181,20 +178,20 @@ pub fn reload_defaults(database: Option<&Database>, image: &ImageContext) -> Def
 }
 
 /// darktable's `_get_autoscale_lf`: the automatic scale of the first lens
-/// `FindLenses(camera, NULL, lens, 0)` finds, from a modifier at the full-resolution `size`
+/// `FindLenses(camera, NULL, lens, 0)` finds, the search kept (`kept`), from a modifier at the full-resolution `size`
 /// with every correction `modify_flags` asks for, the geometry and the scale (`LF_MODIFY_ALL`
 /// of `_modflags_to_lensfun_mods`) at scale 1; 1 with no lens's name or none found.
 /// darktable's tool computes it so for the camera its model alone finds, or none.
 pub fn autoscale(
-    database: &Database,
-    camera: Option<&LfCamera>,
+    database: &'static Database,
+    camera: Option<&'static LfCamera>,
     values: &Autoscale<'_>,
     [width, height]: [u32; 2],
 ) -> f32 {
     if values.lens.is_empty() {
         return 1.0;
     }
-    let lenses = database.find_lenses(camera, None, Some(values.lens), Search::DEFAULT);
+    let lenses = kept::lenses(database, camera, Some(values.lens));
     let Some(lens) = lenses.first().map(|found| found.entry) else {
         return 1.0;
     };

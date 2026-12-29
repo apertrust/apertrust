@@ -149,12 +149,19 @@ pub(super) fn computed(plans: &mut UpTo, id: &str, operation: &str) -> Option<f3
         Some(at) => plan.operations[at - 1].output_desc,
         None => plan.output().1,
     };
-    let operation = target.operation;
-    let params = operation
+    let params = resolved(target, image)?;
+    target.operation.computed(id, &params, image, &input)
+}
+
+/// `instance`'s parameters over its operation's defaults for `image`; `None` where they do
+/// not resolve, as the plan then fails.
+pub(super) fn resolved(instance: &pipeline::Instance, image: &ImageContext) -> Option<ParamValues> {
+    let operation = instance.operation;
+    let defaults = operation.defaults(image);
+    operation
         .schema()
-        .resolve_over(&operation.defaults(image), &target.params)
-        .ok()?;
-    operation.computed(id, &params, image, &input)
+        .resolve_over(&defaults, &instance.params)
+        .ok()
 }
 
 /// The options each choice of `tools` lists on `image`, by tool and control

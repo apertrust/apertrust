@@ -30,7 +30,7 @@ Three paths, each fitted to what it carries:
 | What | Path | When it is computed |
 | --- | --- | --- |
 | The corrections done | `Operation::computed("corrections_done")`, decision 87's path | each values report, while its row shows |
-| Why nothing is corrected, and the shading warning | notes that `prepare` returns with its passes | in every plan; reported with the values while an instance that lists notes renders |
+| Why nothing is corrected, and the shading warning | notes that `prepare` returns with its passes | in every plan; reported with the values while an instance that can give one renders |
 | The camera and lens lists | `Operation::text_choices`, asked by `Command::TextChoices` | only when a client asks |
 
 ### Notes from `prepare`
@@ -85,8 +85,8 @@ pub enum NoteKind {
 ### The session reports them
 
 - **`ToolState::notes: Vec<Note>`** (built): the notes of the tool's instances that render, in pipeline order. The session also turns on each `WarningState` whose id a note holds. So the tool's warning line (`LineStart::Warning`) shows it with its words from the locales, `tool-lens_correction-warning-<id>`, and no new row kind is needed.
-- **When:** on each values report, only while an instance that renders belongs to an operation whose manifest lists notes. The session then plans the edit up to that operation for an export, pure planning with no GPU, as it does for a computed value, and takes the notes from the plan. One plan serves that operation's computed values too.
-- **Not cached.** Decision 87 measured such a plan at 0.035 ms a report on the M4. Lens correction's manifest lists its notes for every method, so its plan runs whichever method is on; with the Lensfun method on a 24 MP raw it takes 2.7 ms a report on the M4 (`docs/ports/lens-lensfun.md`, slice 22).
+- **When:** on each values report, only while an instance that renders can give a note with its parameters: `Operation::can_note(params)`, by default whether its manifest lists any. It gives no note and no reason, and only the values report asks it, so the notes still come from `prepare` alone; a test holds that a method it says cannot note prepares none. Lens correction answers true for the Lensfun method alone, so the embedded method and only manual vignette plan nothing for their notes. The session then plans the edit up to that operation for an export, pure planning with no GPU, as it does for a computed value, and takes the notes from the plan. One plan serves that operation's computed values too.
+- **lensfun's searches kept.** Decision 87 measured such a plan at 0.035 ms a report on the M4. Lens correction's plan searches lensfun's database for the same camera and lens in its `prepare`, at each question the planner asks of its geometry and at each resolve of its defaults, each search a scan of the whole database. `apertrust-op-lens` keeps the last eight of each search by every argument it reads, so a repeat gives the entries a new search finds (`lensfun/kept.rs`). With the Lensfun method on a 24 MP raw the plan takes 1.1 to 1.3 ms a report on a busy M4, against 4.5 to 11.4 ms searching anew there and 2.7 ms on a quiet one; most of the rest is the geometry's input region, which sweeps the image's border through lensfun's maps, 1.0 ms. With the embedded method or only manual vignette no plan is made for the notes, which take 0.008 to 0.009 ms a report, against 1.2 to 1.8 ms and 0.12 to 0.14 ms planning (`docs/ports/lens-lensfun.md`, slices 22 and 29).
 - **A tool that is off or hidden** has no instance that renders, so it reports no notes (decision 32).
 - **The log:** the session warns once a photo under `pipe` with each note's text.
 - **An export** (built) carries them for every photo, whoever started it. `PhotoResult::Written` gains `notes: Vec<ToolNote>`, with `ToolNote { tool: Id, note: Note }`, from the photo's export plan. `tool` is the tool whose binding made the instance, since clients speak tools (decision 4).

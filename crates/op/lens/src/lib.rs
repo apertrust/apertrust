@@ -105,6 +105,12 @@ impl Operation for Lens {
         prepare(params, image, input)
     }
 
+    /// Only the Lensfun method gives notes ([`lensfun::NOTES`]): the embedded method and
+    /// only manual vignette give none.
+    fn can_note(&self, params: &ParamValues) -> bool {
+        params.choice("method") == LENSFUN
+    }
+
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
         if params.choice("method") == LENSFUN {
             return lensfun::geometry(params, image)

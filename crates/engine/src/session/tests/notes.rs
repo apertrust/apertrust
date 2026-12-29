@@ -266,13 +266,19 @@ const CAMERA_G1: &str = "DMC-G1";
 /// A switched tool that binds `lens`'s Lensfun method for the Lumix 14-45mm on a DMC-G1,
 /// or for a lens lensfun's database lacks, or with the photo's own names, which the
 /// synthetic photo's metadata leaves empty, or on the photo's camera and settings with the
-/// Lumix S 20-60mm, as a person picks a lens by hand; the corrections done shown, and a
-/// warning line of the notes it can give. Lens correction binds the Lensfun method once
-/// its rows are built.
+/// Lumix S 20-60mm, as a person picks a lens by hand; or the only manual vignette method,
+/// which gives no note; the corrections done shown, and a warning line of the notes it
+/// can give. Lens correction binds the Lensfun method once its rows are built.
 struct Lumix;
 
-/// Lumix's lenses, by its Lens.
-const LUMIX_LENSES: [&str; 4] = ["lumix_14_45", "unknown", "photos_own", "lumix_s_20_60"];
+/// Lumix's lenses, by its Lens, and only manual vignette.
+const LUMIX_LENSES: [&str; 5] = [
+    "lumix_14_45",
+    "unknown",
+    "photos_own",
+    "lumix_s_20_60",
+    "only_vignette",
+];
 
 static LUMIX_DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition::processing(
@@ -336,16 +342,21 @@ impl ProcessingTool for Lumix {
 
     /// The Lensfun method, every correction as the operation's defaults ask, on the DMC-G1
     /// at 20 mm, f/5.6 and 1000 m, but with the photo's names for `photos_own`, and the
-    /// photo's camera and settings for `lumix_s_20_60`.
+    /// photo's camera and settings for `lumix_s_20_60`; only manual vignette for
+    /// `only_vignette`.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
         let method = Setting::new("lens", "method", Value::Choice(LENSFUN));
         let lens = match values.choice("lens").unwrap_or(0) {
             0 => "Lumix G Vario 14-45mm f/3.5-5.6 Asph. Mega",
             1 => "no such lens at all",
             2 => return vec![method],
-            _ => {
+            3 => {
                 let lens = Value::Text("Lumix S 20-60/F3.5-5.6".to_owned());
                 return vec![method, Setting::new("lens", "lens", lens)];
+            }
+            _ => {
+                let only_vignette = Value::Choice(lens::ONLY_VIGNETTE);
+                return vec![Setting::new("lens", "method", only_vignette)];
             }
         };
         vec![
@@ -419,6 +430,13 @@ fn the_values_carry_lens_correction_s_notes_and_corrections_done() {
     let state = tool_state(&events, "lumix");
     let no_camera = vec!["camera_not_detected"];
     assert_eq!(noted_and_on(state), (no_camera.clone(), no_camera));
+    // Only manual vignette gives no note, so plans none for one, but its corrections done
+    // still get their plan.
+    let events = driven.run([lumix(4)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let state = tool_state(&events, "lumix");
+    assert_eq!(noted_and_on(state), (vec![], vec![]));
+    assert_eq!(corrections_done(state), Some("none"));
 
     // Hidden or off, the tool renders nothing, so it reports no note.
     let events = driven.run([lumix(0), hide("lumix", true)]);
@@ -450,6 +468,54 @@ fn the_values_carry_lens_correction_s_notes_and_corrections_done() {
     assert_eq!(corrections_done(state), Some("all"));
     driven.writes();
     remove(&path);
+}
+
+/// The values report plans for the notes only up to an instance that can give one: Lens
+/// correction's with the Lensfun method, never with the embedded method or only manual
+/// vignette, which give none; an operation that does not say, as [`Noting`], while its
+/// manifest lists a note, and none whose manifest lists none, as exposure.
+#[test]
+fn the_notes_are_planned_only_up_to_an_instance_that_can_give_one() {
+    let image = ImageContext::full(600, 400);
+    let with = |operation: &'static dyn Operation, method: Option<u32>| {
+        let mut params = ParamValues::default();
+        if let Some(method) = method {
+            params.set("method", Value::Choice(method));
+        }
+        pipeline::Instance {
+            operation,
+            params,
+            number: 0,
+            second_slot: false,
+        }
+    };
+    let id = |instances: &[pipeline::Instance]| {
+        let noting = crate::session::notes::noting(instances, &image);
+        noting.map(|instance| instance.operation.manifest().id)
+    };
+    for (method, planned) in [
+        (LENSFUN, Some("lens")),
+        (lens::EMBEDDED_METADATA, None),
+        (lens::ONLY_VIGNETTE, None),
+    ] {
+        let instances = [with(&lens::Lens, Some(method))];
+        assert_eq!(
+            id(&instances),
+            planned,
+            "{}",
+            lens::METHODS[method as usize]
+        );
+    }
+    let exposure = (OPERATIONS.iter())
+        .find(|operation| operation.manifest().id == "exposure")
+        .unwrap();
+    assert!(exposure.manifest().notes.is_empty());
+    let lensfun = with(&lens::Lens, Some(LENSFUN));
+    let embedded = with(&lens::Lens, Some(lens::EMBEDDED_METADATA));
+    assert_eq!(id(&[lensfun.clone(), with(*exposure, None)]), Some("lens"));
+    assert_eq!(id(&[embedded.clone(), with(*exposure, None)]), None);
+    assert_eq!(id(&[lensfun, with(&Noting, None)]), Some("noting"));
+    assert_eq!(id(&[embedded, with(&Noting, None)]), Some("noting"));
 }
 
 /// The two Panasonic DC-S5M2 raws of the raw.pixls.us corpus, whose camera applied its
@@ -528,8 +594,9 @@ fn the_s5m2_raws_warn_of_their_shading_once_the_lensfun_method_is_picked() {
 }
 
 /// The values report's plan up to lens on the open photo, as it takes its notes and its
-/// corrections done, the operations before lens alone, and lens's `prepare` and its geometry alone, each timed 50 times after 5 to warm up:
-/// the median, the least and the most.
+/// corrections done, the operations before lens alone, lens's `prepare` and its geometry
+/// alone, and the report of the notes with the embedded method and with only manual
+/// vignette, each timed 50 times after 5 to warm up: the median, the least and the most.
 fn time_the_plan(driven: &Driven) {
     let engine = &driven.engine;
     let open = engine.open.as_ref().unwrap();
@@ -590,4 +657,22 @@ fn time_the_plan(driven: &Driven) {
     timed("lens's geometry", &mut || {
         assert!(lens::Lens.geometry(&params, &live).is_some());
     });
+    // The report of the notes with the embedded method, and with only manual vignette.
+    for method in [lens::EMBEDDED_METADATA, lens::ONLY_VIGNETTE] {
+        let mut instances = bound.instances.clone();
+        let lens_at = (instances.iter())
+            .position(|instance| instance.operation.manifest().id == "lens")
+            .unwrap();
+        instances[lens_at]
+            .params
+            .set("method", Value::Choice(method));
+        let what = format!(
+            "the notes with the {} method",
+            lens::METHODS[method as usize]
+        );
+        timed(&what, &mut || {
+            let mut plans = crate::session::values::UpTo::new(&instances, &live, open.raw.sensor);
+            assert!(crate::session::notes::noted(&mut plans, &engine.tools).is_empty());
+        });
+    }
 }

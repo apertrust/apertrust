@@ -43,7 +43,7 @@ pub const NOTES: [&str; 6] = [
 /// `database_unavailable` with its reason, which names the file: the render copies, and
 /// warns of nothing.
 pub fn notes(
-    database: Result<&Database, &Unavailable>,
+    database: Result<&'static Database, &Unavailable>,
     params: &ParamValues,
     image: &ImageContext,
     committed: &Committed,

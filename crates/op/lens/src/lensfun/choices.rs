@@ -50,7 +50,7 @@ use crate::{DISTORT, MANIFEST, TARGET_GEOMS};
 ///
 /// lensfun's database unavailable, as [`apertrust_plugin::Unavailable`].
 pub fn text_choices_with(
-    database: Result<&Database, &Unavailable>,
+    database: Result<&'static Database, &Unavailable>,
     param: &str,
     params: &ParamValues,
     image: &ImageContext,
@@ -115,7 +115,7 @@ pub fn text_choices_with(
 /// None where nothing is found, as darktable writes nothing for a camera or a lens it does
 /// not know, or the database is unavailable.
 pub fn text_chosen_with(
-    database: Result<&Database, &Unavailable>,
+    database: Result<&'static Database, &Unavailable>,
     param: &str,
     params: &ParamValues,
     image: &ImageContext,
