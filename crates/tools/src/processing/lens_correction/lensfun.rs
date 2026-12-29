@@ -1,0 +1,279 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2019-2026  darktable developers (ported from src/iop/lens.cc)
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Lens Correction's Lensfun method (`docs/tools/lens-correction.md`, Controls): the
+//! controls that bind its parameters, the rows that show them under Lensfun database in
+//! darktable's `gui_init` order, their mapping to `lens`, the photo's own defaults for them
+//! and the automatic scale's write.
+//!
+//! The camera's and the lens's names, the focal length, the aperture and the distance, and
+//! the camera's crop factor have no row yet: the lens list row and the line of three fields
+//! come with the app that draws them, so the tool keeps them with no row
+//! ([`kept`](crate::ProcessingDefinition::kept)) and they are set by a script, an edit or a choice's
+//! follow writes (decision 171), never from the page. The crop factor never has one: only a
+//! camera chosen writes it.
+//!
+//! The tool's defaults for a photo are the EXIF's, as `reload_defaults` reads them
+//! (`lens.cc:3816-3934`), and where lensfun's database finds the photo's camera and lens, the
+//! operation's own (the camera's crop factor, the lens's type as the target geometry, the
+//! automatic scale) differ from them: the tool reaches no operation crate, so it cannot know
+//! them, and a value at the tool's default is not written, leaving the operation's.
+
+use apertrust_plugin::{ImageContext, text};
+
+use crate::definition::{
+    ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Row, Slider,
+};
+use crate::mapping::{self, Map, Mapping};
+use crate::{ControlValue, Controls, Owned, Setting, ToolValues};
+
+use super::{DEFINITION, LENS};
+
+/// Target geometry's options, darktable's eight with a label, in the order of its enum
+/// (`dt_iop_lens_lenstype_t`) after "unknown", which has none.
+pub const TARGET_GEOMETRIES: [&str; 8] = [
+    "rectilinear",
+    "fisheye",
+    "panoramic",
+    "equirectangular",
+    "orthographic",
+    "stereographic",
+    "equisolid_angle",
+    "thoby_fisheye",
+];
+
+/// Mode's options, in the order of the operation's `inverse` choices.
+pub const MODES: [&str; 2] = ["correct", "distort"];
+
+/// Scale's compute end item.
+pub const AUTOMATIC_SCALE: &str = "automatic_scale";
+
+/// What `lens` computes that [`AUTOMATIC_SCALE`] reads: the automatic scale for the camera
+/// and the lens the parameters name.
+const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
+
+/// The most bytes of a camera's or a lens's name, darktable's `char[128]` with its
+/// terminator.
+pub const NAME_BYTES: usize = 127;
+
+/// The most a distance, in metres, takes: darktable's default for a photo that records none.
+pub const DISTANCE_MAX: f32 = 1000.0;
+
+/// The controls with no row yet (`ProcessingDefinition::kept`): the camera's and the lens's
+/// names, the three fields' values and the camera's crop factor.
+pub static KEPT: [&str; 6] = [
+    "camera_model",
+    "lens_model",
+    "crop_factor",
+    "focal_length",
+    "aperture",
+    "distance",
+];
+
+/// Every control that acts only while the method is Lensfun database.
+pub static LENSFUN_ONLY: [&str; 12] = [
+    "camera_model",
+    "lens_model",
+    "crop_factor",
+    "focal_length",
+    "aperture",
+    "distance",
+    "target_geometry",
+    "scale",
+    "mode",
+    "tca_override",
+    "tca_red",
+    "tca_blue",
+];
+
+/// TCA override and the two sliders it turns on, which darktable hides on a monochrome raw,
+/// whose sensor has no colour fringes.
+pub static TCA_OVERRIDE: [&str; 3] = ["tca_override", "tca_red", "tca_blue"];
+
+/// Each control against the parameter of `lens` it binds, darktable's `lens.cc` names, and
+/// how: a number, a flag or a name as it is, and the two choices by their option's id
+/// against the operation's own index. The text controls' rows are the ones the session
+/// finds a choice's follow writes by (decision 171).
+pub static MAPPING: [Mapping; 12] = [
+    same("camera_model", "camera"),
+    same("lens_model", "lens"),
+    same("crop_factor", "crop"),
+    same("focal_length", "focal"),
+    same("aperture", "aperture"),
+    same("distance", "distance"),
+    Mapping {
+        control: "target_geometry",
+        param: Owned::new(LENS, "target_geom"),
+        // The operation's choices, "unknown" first, which no option stands for.
+        map: Map::Choice(&[
+            ("rectilinear", 1),
+            ("fisheye", 2),
+            ("panoramic", 3),
+            ("equirectangular", 4),
+            ("orthographic", 5),
+            ("stereographic", 6),
+            ("equisolid_angle", 7),
+            ("thoby_fisheye", 8),
+        ]),
+    },
+    same("scale", "scale"),
+    Mapping {
+        control: "mode",
+        param: Owned::new(LENS, "inverse"),
+        map: Map::Choice(&[("correct", 0), ("distort", 1)]),
+    },
+    same("tca_override", "tca_override"),
+    same("tca_red", "tca_r"),
+    same("tca_blue", "tca_b"),
+];
+
+const fn same(control: &'static str, param: &'static str) -> Mapping {
+    Mapping {
+        control,
+        param: Owned::new(LENS, param),
+        map: Map::Same,
+    }
+}
+
+/// The rows of Lensfun database, shown while it is the method, after the two rows that
+/// choose the camera and the lens and the line of the three fields, which are not built:
+/// darktable's order (`gui_init`, `lens.cc:4869-5110`).
+pub static ROWS: [Row; 5] = [
+    Row::Choice {
+        control: "target_geometry",
+        style: ChoiceStyle::List,
+        end: &[],
+    },
+    Row::Slider(
+        Slider::new("scale")
+            .decimals(3)
+            .end(End::Compute(ComputeEnd {
+                id: AUTOMATIC_SCALE,
+                face: Face::Icon(ButtonIcon::Wand),
+                unported: false,
+                computed: &[ComputedRead {
+                    id: LENSFUN_AUTOSCALE,
+                    operation: LENS,
+                }],
+            })),
+    ),
+    Row::Choice {
+        control: "mode",
+        style: ChoiceStyle::List,
+        end: &[],
+    },
+    Row::Toggle {
+        control: "tca_override",
+        end: &[],
+    },
+    // darktable shows the two sliders only while the override is on.
+    Row::When {
+        control: "tca_override",
+        is: &["true"],
+        rows: &[
+            Row::Slider(Slider::new("tca_red").decimals(5)),
+            Row::Slider(Slider::new("tca_blue").decimals(5)),
+        ],
+    },
+];
+
+/// darktable's `_lens_sanitize` (`lens.cc:3785`): the lens's name cut before its first " or "
+/// or " (", unless that is at its very start, where it is kept whole, as Exiv2's lists of
+/// candidates and unknown ids ("Unknown (0x0821)") write them. The operation's own
+/// restates it for its defaults, which the tool cannot call.
+fn sanitize(lens: &str) -> &str {
+    let cut = [lens.find(" or "), lens.find(" (")]
+        .into_iter()
+        .flatten()
+        .min();
+    match cut {
+        Some(at) if at > 0 => &lens[..at],
+        _ => lens,
+    }
+}
+
+/// `name` as a name control holds it: ended before a control character, which a text control
+/// cannot hold, as darktable's string ends at a NUL, then cut to its most bytes on a
+/// character's boundary.
+fn name(name: &str) -> ControlValue {
+    let end = name.find(char::is_control).unwrap_or(name.len());
+    ControlValue::Text(text::cut(&name[..end], NAME_BYTES).to_owned())
+}
+
+/// `value` as the number control `control` holds it: 0 where it is not finite, and brought
+/// within its range.
+fn number(control: &str, value: f32) -> ControlValue {
+    let value = ControlValue::Number(if value.is_finite() { value } else { 0.0 });
+    let found = DEFINITION.control(control);
+    found
+        .and_then(|found| found.clamp(value.clone()).ok())
+        .unwrap_or(value)
+}
+
+/// Writes the photo's own values of the Lensfun method's controls into `defaults`, the
+/// EXIF's as `reload_defaults` reads them: the camera's model, the lens's name sanitized,
+/// the crop factor, the focal length, the aperture, and the focus distance, 1000 m where
+/// the photo records none. A photo that is not a raw gives none of them.
+pub fn defaults(defaults: &mut Controls, image: &ImageContext) {
+    let camera = image.camera.as_ref();
+    let exif = camera.map(|camera| &camera.exif_lens);
+    defaults.set(
+        "camera_model",
+        name(exif.map_or("", |exif| exif.model.as_str())),
+    );
+    defaults.set(
+        "lens_model",
+        name(sanitize(exif.map_or("", |exif| exif.lens.as_str()))),
+    );
+    let distance = exif.map_or(0.0, |exif| exif.focus_distance);
+    let distance = if distance.is_finite() && distance != 0.0 {
+        distance
+    } else {
+        DISTANCE_MAX
+    };
+    for (control, value) in [
+        ("crop_factor", camera.map_or(0.0, |c| c.crop_factor)),
+        ("focal_length", camera.map_or(0.0, |c| c.focal_length)),
+        ("aperture", exif.map_or(0.0, |exif| exif.aperture)),
+        ("distance", distance),
+    ] {
+        defaults.set(control, number(control, value));
+    }
+}
+
+/// The parameters of `lens` the Lensfun method's controls set, each control `values` holds
+/// off its default: darktable's, as the mapping table gives them.
+pub fn bind(values: &ToolValues) -> Vec<Setting> {
+    mapping::bind(&DEFINITION, values)
+}
+
+/// What the compute `compute` writes while the method is Lensfun database: Scale at the
+/// automatic scale `lens` computed for the current camera and lens, within Scale's range
+/// as darktable's slider takes it (`_autoscale_pressed_lf`). Nothing for another compute,
+/// another method, or where `lens` gave none.
+pub fn apply(compute: &str, computed: &[(&str, f32)], values: &Controls) -> Option<Controls> {
+    if compute != AUTOMATIC_SCALE || values.choice("method") != super::LENSFUN_DATABASE {
+        return None;
+    }
+    let &(_, scale) = computed.iter().find(|(id, _)| *id == LENSFUN_AUTOSCALE)?;
+    let mut writes = Controls::new();
+    writes.set("scale", number("scale", scale));
+    Some(writes)
+}
+
+#[cfg(test)]
+mod tests;

@@ -736,7 +736,8 @@ tool-white_balance-picker-spot-promise = Uczyń obszar neutralnym: przeciągnij 
 tool-white_balance-cursor-spot-how = Kliknij neutralny obszar lub zaznacz go przeciągnięciem
 
 ## Korekcja obiektywu (docs/tools/lens-correction.md): terminy z polskiego tłumaczenia
-## darktable; opis, podpowiedź trybu, brak korekcji i jeszcze niedostępna baza Lensfun to szkice Apertrust.
+## darktable; opis, podpowiedź trybu, brak korekcji, zdjęcie monochromatyczne oraz podpowiedzi aparatu,
+## obiektywu i współczynnika crop to szkice Apertrust.
 
 tool-lens_correction-title = Korekcja obiektywu
     .search = Korekcja obiektywu|winietowanie|aberracje
@@ -775,6 +776,55 @@ tool-lens_correction-control-fine_tune_tca_blue-promise = Dostrajanie błękitu 
 tool-lens_correction-control-image_scale-label = Skala obrazu
 tool-lens_correction-control-image_scale-full = Skala obrazu
 tool-lens_correction-control-image_scale-promise = Skalowanie obrazu.
+tool-lens_correction-control-camera_model-label = Model aparatu
+tool-lens_correction-control-camera_model-full = Model aparatu
+tool-lens_correction-control-camera_model-promise = Aparat, jak podaje go baza Lensfun.
+tool-lens_correction-control-lens_model-label = Model obiektywu
+tool-lens_correction-control-lens_model-full = Model obiektywu
+tool-lens_correction-control-lens_model-promise = Obiektyw, jak podaje go baza Lensfun.
+tool-lens_correction-control-crop_factor-label = Współczynnik crop
+tool-lens_correction-control-crop_factor-full = Współczynnik crop
+tool-lens_correction-control-crop_factor-promise = Współczynnik crop aparatu.
+tool-lens_correction-control-focal_length-label = Ogniskowa
+tool-lens_correction-control-focal_length-full = Ogniskowa
+tool-lens_correction-control-focal_length-promise = Ogniskowa (mm).
+tool-lens_correction-control-aperture-label = Przysłona
+tool-lens_correction-control-aperture-full = Przysłona
+tool-lens_correction-control-aperture-promise = Liczba przysłony.
+tool-lens_correction-control-distance-label = Odległość
+tool-lens_correction-control-distance-full = Odległość
+tool-lens_correction-control-distance-promise = Odległość do fotografowanego obiektu.
+tool-lens_correction-control-target_geometry-label = Geometria docelowa
+tool-lens_correction-control-target_geometry-full = Geometria docelowa
+tool-lens_correction-control-target_geometry-promise = Geometria docelowa.
+tool-lens_correction-control-target_geometry-option-rectilinear = Prostoliniowa
+tool-lens_correction-control-target_geometry-option-fisheye = Rybie oko
+tool-lens_correction-control-target_geometry-option-panoramic = Panoramiczna
+tool-lens_correction-control-target_geometry-option-equirectangular = Walcowa równoodległościowa
+tool-lens_correction-control-target_geometry-option-orthographic = Ortograficzna
+tool-lens_correction-control-target_geometry-option-stereographic = Stereograficzna
+tool-lens_correction-control-target_geometry-option-equisolid_angle = Równopowierzchniowa
+tool-lens_correction-control-target_geometry-option-thoby_fisheye = Rybie oko Thoby
+tool-lens_correction-control-scale-label = Skala
+tool-lens_correction-control-scale-full = Skala
+tool-lens_correction-control-scale-promise = Skala skorygowanego obrazu.
+tool-lens_correction-action-automatic_scale-label = Skala automatyczna
+tool-lens_correction-action-automatic_scale-full = Skala automatyczna
+tool-lens_correction-action-automatic_scale-promise = Automatycznie skaluj do dostępnego rozmiaru obrazu na podstawie danych bazy Lensfun.
+tool-lens_correction-control-mode-label = Tryb
+tool-lens_correction-control-mode-full = Tryb
+tool-lens_correction-control-mode-promise = Skoryguj zniekształcenia lub zastosuj je.
+tool-lens_correction-control-mode-option-correct = Korekcja
+tool-lens_correction-control-mode-option-distort = Zniekształcenie
+tool-lens_correction-control-tca_override-label = Nadpisanie poprzecznej aberracji chromatycznej
+tool-lens_correction-control-tca_override-full = Nadpisanie poprzecznej aberracji chromatycznej
+tool-lens_correction-control-tca_override-promise = Zastąp poprzeczną aberrację chromatyczną z profilu obiektywu wartościami TCA czerwone i TCA niebieskie.
+tool-lens_correction-control-tca_red-label = TCA czerwone
+tool-lens_correction-control-tca_red-full = TCA czerwone
+tool-lens_correction-control-tca_red-promise = Poprzeczna aberracja chromatyczna czerwonego.
+tool-lens_correction-control-tca_blue-label = TCA niebieskie
+tool-lens_correction-control-tca_blue-full = TCA niebieskie
+tool-lens_correction-control-tca_blue-promise = Poprzeczna aberracja chromatyczna niebieskiego.
 tool-lens_correction-collapsible-manual_vignette_correction = Manualna korekcja winietowania
 tool-lens_correction-control-strength-label = Siła
 tool-lens_correction-control-strength-full = Siła
@@ -788,6 +838,7 @@ tool-lens_correction-control-steepness-promise = Stromość efektu korekcji poza
 tool-lens_correction-unavailable-not_recorded = Korekcje tego zdjęcia ich nie zawierają.
 tool-lens_correction-unavailable-method_not_applied = Metoda korekcji nie może działać na tym zdjęciu.
 tool-lens_correction-unavailable-lensfun_not_ported = Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować.
+tool-lens_correction-unavailable-monochrome = Zdjęcie monochromatyczne nie ma barwnych obwódek do skorygowania.
 
 ## Obrót i perspektywa (docs/tools/rotate-and-perspective.md)
 

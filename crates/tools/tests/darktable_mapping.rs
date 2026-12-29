@@ -36,7 +36,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
 use apertrust_operations::OPERATIONS;
+use apertrust_operations::lens::LENSFUN;
 use apertrust_plugin::{FujifilmCorrection, ImageContext, Kind, LensCorrection, Value};
+use apertrust_tools::processing::lens_correction::{Ungated, lensfun};
 use apertrust_tools::{
     Base, Control, ControlKind, ControlValue, Owned, ProcessingTool, Row, Setting, TOOLS,
     ToolValues, messages,
@@ -113,24 +115,45 @@ fn values_of(control: &Control) -> Vec<ControlValue> {
             [0.5, 0.75],
             [1.0, 1.0],
         ])],
+        // A name off the default, which none of the tools' text controls holds.
         ControlKind::Text { default, .. } => {
-            vec![
-                ControlValue::Text(String::new()),
-                ControlValue::Text(default.to_owned()),
-            ]
+            let name = "Apertrust";
+            debug_assert_ne!(default, name);
+            vec![ControlValue::Text(name.to_owned())]
         }
     }
 }
 
+/// Whether `control` is one of Lens Correction's that acts only under its Lensfun method,
+/// which is probed against that method's own untouched state, not the photo's default.
+fn lensfun_only(tool: &dyn ProcessingTool, control: &str) -> bool {
+    tool.definition().tool.id == "lens_correction" && lensfun::LENSFUN_ONLY.contains(&control)
+}
+
 /// What `tool`'s binding sets with `control` alone at a value, as the session binds it:
-/// the tool on, only controls off their defaults, and a Dynamic Range control's method
-/// chosen, which its binding binds alone (decision 142).
+/// the tool on, only controls off their defaults, a Dynamic Range control's method
+/// chosen, which its binding binds alone (decision 142), and Lens Correction's Lensfun
+/// method for a control that acts only under it ([`lensfun_only`]).
 fn bound(
     tool: &dyn ProcessingTool,
     control: Option<(&str, &ControlValue)>,
     image: &ImageContext,
     base: &Base,
 ) -> Result<Vec<Setting>, String> {
+    // Lens Correction's Lensfun method binds only with its gate lifted; the page records
+    // what it will bind (`lens_correction::Ungated`).
+    let lensfun = ControlValue::Choice(LENSFUN);
+    let tool: &dyn ProcessingTool = match control {
+        Some((id, value))
+            if lensfun_only(tool, id)
+                || (tool.definition().tool.id == "lens_correction"
+                    && id == "method"
+                    && *value == lensfun) =>
+        {
+            &Ungated
+        }
+        _ => tool,
+    };
     let definition = tool.definition();
     let mut values = ToolValues::new();
     values.set_on(definition, true);
@@ -143,6 +166,9 @@ fn bound(
             if let Some((index, _)) = method {
                 values.set(METHOD, ControlValue::Choice(index));
             }
+        }
+        if lensfun_only(tool, id) {
+            values.set("method", ControlValue::Choice(LENSFUN));
         }
         values.set(id, value.clone());
     }
@@ -170,6 +196,12 @@ fn probe(tool: &dyn ProcessingTool, image: &ImageContext, base: &Base) -> Result
     let untouched = bound(tool, None, image, base)?;
     let mut controls = Vec::new();
     for control in tool.definition().controls {
+        let untouched = if lensfun_only(tool, control.id) {
+            let lensfun = ControlValue::Choice(LENSFUN);
+            bound(tool, Some(("method", &lensfun)), image, base)?
+        } else {
+            untouched.clone()
+        };
         let mut tried = Vec::new();
         for value in values_of(control) {
             let settings = bound(tool, Some((control.id, &value)), image, base)?;
@@ -253,6 +285,7 @@ fn as_is(value: &ControlValue, param: Option<Value>) -> bool {
         (ControlValue::Number(v), Some(Value::Int(p))) => (p as f32 - v).abs() <= 1e-4,
         (ControlValue::Bool(v), Some(Value::Bool(p))) => *v == p,
         (ControlValue::Choice(v), Some(Value::Choice(p))) => *v == p,
+        (ControlValue::Text(v), Some(Value::Text(p))) => *v == p,
         _ => false,
     }
 }

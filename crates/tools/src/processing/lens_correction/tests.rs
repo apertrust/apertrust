@@ -140,9 +140,11 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 /// The page: Correction method, Corrections, then the embedded method's Fine-tuning group,
-/// closed at first, holding the five sliders, then the Manual vignette correction group,
-/// closed at first, holding Strength, Radius and Steepness. Corrections done, Show vignette
-/// correction and the Lensfun rows are not built.
+/// closed at first, holding the five sliders, the Lensfun method's rows in darktable's order,
+/// then the Manual vignette correction group, closed at first, holding Strength, Radius and
+/// Steepness. Corrections done, Show vignette correction and the Lensfun method's rows that
+/// choose the camera and the lens and the line of three fields are not built: their
+/// controls are kept with no row.
 #[test]
 fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     let shown: Vec<&str> = DEFINITION
@@ -159,13 +161,35 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
             "fine_tune_tca_red",
             "fine_tune_tca_blue",
             "image_scale",
+            "target_geometry",
+            "scale",
+            "mode",
+            "tca_override",
+            "tca_red",
+            "tca_blue",
             "strength",
             "radius",
             "steepness",
         ]
     );
-    let controls: Vec<&str> = CONTROLS.iter().map(|control| control.id).collect();
+    // Every control but the kept ones has its row, in the controls' order.
+    let controls: Vec<&str> = CONTROLS
+        .iter()
+        .map(|control| control.id)
+        .filter(|id| !DEFINITION.kept.contains(id))
+        .collect();
     assert_eq!(controls, shown);
+    assert_eq!(
+        DEFINITION.kept,
+        [
+            "camera_model",
+            "lens_model",
+            "crop_factor",
+            "focal_length",
+            "aperture",
+            "distance",
+        ]
+    );
     assert!(matches!(
         ROWS[2],
         Row::When {
@@ -180,6 +204,14 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     ));
     assert!(matches!(
         ROWS[3],
+        Row::When {
+            control: "method",
+            is: ["lensfun_database"],
+            ..
+        }
+    ));
+    assert!(matches!(
+        ROWS[4],
         Row::Group(Group {
             id: "manual_vignette_correction",
             kind: GroupKind::Collapsible,
@@ -203,12 +235,11 @@ fn it_is_switched_background_only_and_not_safe_to_copy() {
     assert!(DEFINITION.auto_adjust.is_none());
 }
 
-/// It owns every parameter of `lens` and fixes the Lensfun method's, which no control sets
-/// until its rows are built, at the operation's values for the photo, the camera's and the
-/// lens's names the photo's; each fine-tune is its parameter's
-/// range and default, each manual vignette percentage its parameter's times 100, each
-/// choice the operation's, option for option, and its defaults bind the operation's for
-/// each photo (N1).
+/// It owns every parameter of `lens`, each with a control and none fixed; each fine-tune is
+/// its parameter's range and default, each manual vignette percentage its parameter's
+/// times 100, each choice the operation's, option for option, and its defaults bind the
+/// operation's for each photo (N1). The Lensfun method's controls are held to the
+/// operation's by `lensfun/tests.rs`.
 #[test]
 fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
     let schema = Lens.schema();
@@ -218,29 +249,14 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
     for param in &params {
         assert!(owned.contains(param), "{param}");
     }
-    let fixed: Vec<&str> = LensCorrection
-        .fixed()
-        .iter()
-        .map(|owned| owned.param)
-        .collect();
-    assert_eq!(
-        fixed,
-        [
-            "inverse",
-            "scale",
-            "crop",
-            "focal",
-            "aperture",
-            "distance",
-            "target_geom",
-            "camera",
-            "lens",
-            "tca_override",
-            "tca_r",
-            "tca_b",
-        ]
-    );
-    for control in &CONTROLS {
+    assert!(LensCorrection.fixed().is_empty());
+    let embedded = |id: &str| {
+        BOUND
+            .iter()
+            .chain(&PERCENTAGES)
+            .any(|&(control, _)| control == id)
+    };
+    for control in CONTROLS.iter().filter(|control| embedded(control.id)) {
         let ControlKind::Number {
             min, max, default, ..
         } = control.kind
@@ -316,6 +332,9 @@ fn its_sliders_are_darktable_s() {
         DarktableSlider::new("fine_tune_tca_red", (0.0, 2.0), 3),
         DarktableSlider::new("fine_tune_tca_blue", (0.0, 2.0), 3),
         DarktableSlider::new("image_scale", (0.1, 2.0), 4),
+        DarktableSlider::new("scale", (0.1, 2.0), 3),
+        DarktableSlider::new("tca_red", (0.99, 1.01), 5),
+        DarktableSlider::new("tca_blue", (0.99, 1.01), 5),
         DarktableSlider::new("strength", (0.0, 1.0), 1).shown_as(100.0, 0.0),
         DarktableSlider::new("radius", (0.0, 1.0), 1).shown_as(100.0, 0.0),
         DarktableSlider::new("steepness", (0.0, 1.0), 1).shown_as(100.0, 0.0),
@@ -524,8 +543,8 @@ fn shown(rows: &'static [Row], values: &Controls, out: &mut Vec<&'static str>) {
     }
 }
 
-/// Only manual vignette hides Corrections and Fine-tuning, which the other methods show, and
-/// every method shows Manual vignette correction.
+/// Only manual vignette hides Corrections and the method's own rows, which the other methods
+/// show, and every method shows Manual vignette correction.
 #[test]
 fn only_manual_vignette_hides_corrections_and_fine_tuning() {
     let image = recording(Some(sony()));
@@ -548,8 +567,14 @@ fn only_manual_vignette_hides_corrections_and_fine_tuning() {
     ];
     let expected = |own: &[&'static str]| [own, &vignette].concat();
     assert_eq!(page(EMBEDDED_METADATA), expected(&embedded));
-    // Lensfun's rows are not built: its page is Correction method and Corrections.
-    assert_eq!(page(LENSFUN_DATABASE), expected(&embedded[..2]));
+    // Lensfun's rows that are built: Target geometry, Scale, Mode and TCA override; its two
+    // sliders show only while the override is on.
+    let lensfun = [
+        &embedded[..2],
+        &["target_geometry", "scale", "mode", "tca_override"],
+    ]
+    .concat();
+    assert_eq!(page(LENSFUN_DATABASE), expected(&lensfun));
     assert_eq!(page(ONLY_MANUAL_VIGNETTE), expected(&embedded[..1]));
 }
 
@@ -578,9 +603,10 @@ fn the_method_lists_what_the_photo_has() {
     }
 }
 
-/// Lensfun database is listed and refused as a value until its port.
+/// Lensfun database is listed and refused as a value until the rows that choose the camera
+/// and the lens are drawn.
 #[test]
-fn lensfun_database_is_refused_until_it_is_ported() {
+fn lensfun_database_is_refused_as_a_value_until_its_rows_are_drawn() {
     let method = DEFINITION.control("method").unwrap();
     assert!(
         method
@@ -678,10 +704,12 @@ fn the_fine_tunes_are_disabled_where_corrections_leaves_theirs_out() {
     for option in 0..CORRECTIONS.len() as u32 {
         values.set("corrections", ControlValue::Choice(option));
         for control in CONTROLS.iter().map(|c| c.id) {
-            let expected = FINE_TUNES
-                .iter()
-                .position(|&fine| fine == control)
-                .is_none_or(|at| live[option as usize][at]);
+            // The Lensfun method's controls act on nothing under Embedded metadata.
+            let expected = !lensfun::LENSFUN_ONLY.contains(&control)
+                && FINE_TUNES
+                    .iter()
+                    .position(|&fine| fine == control)
+                    .is_none_or(|at| live[option as usize][at]);
             assert_eq!(
                 LensCorrection.available(control, &values, &image),
                 expected,
@@ -774,5 +802,100 @@ fn a_fine_tune_of_a_correction_the_raw_does_not_hold_says_why() {
     {
         let image = recording(Some(olympus(false)));
         assert_eq!(LensCorrection.unavailable(control, &values, &image), None);
+    }
+}
+
+/// While Lensfun database is gated, a photo whose method it is, by default or by an edit
+/// from elsewhere, renders without the tool: the tool binds nothing, every control but the
+/// method is disabled, "Lensfun database isn't available yet" the reason of the manual
+/// vignette's, and Only manual vignette stays the choice that applies. The pull
+/// request that lifts the gate deletes this test; the Lensfun method's binding is held by
+/// `lensfun/tests.rs`.
+#[test]
+fn lensfun_database_binds_nothing_while_it_is_gated() {
+    let moved: [(&str, ControlValue); 6] = [
+        ("method", ControlValue::Choice(LENSFUN_DATABASE)),
+        ("corrections", ControlValue::Choice(5)),
+        ("strength", number(25.0)),
+        ("scale", number(0.8)),
+        ("mode", ControlValue::Choice(1)),
+        ("tca_override", ControlValue::Bool(true)),
+    ];
+    for image in photos() {
+        // The photo's default method, Lensfun database on a raw without corrections.
+        let base = Base::new(OPERATIONS, &image);
+        let by_default = default_method(&image) == LENSFUN_DATABASE;
+        assert_eq!(
+            LensCorrection
+                .bind(&ToolValues::new(), &image, &base)
+                .is_empty(),
+            by_default
+        );
+        assert_eq!(
+            Ungated.bind(&ToolValues::new(), &image, &base),
+            vec![Setting::new(
+                LENS,
+                "method",
+                Value::Choice(default_method(&image))
+            )]
+        );
+        // Every control moved with the method held: the gate binds none of it, the other
+        // tool binds the method and the controls it owns.
+        let mut values = ToolValues::new();
+        for (control, value) in &moved {
+            values.set(control, value.clone());
+        }
+        let values = values.off_defaults(&LensCorrection.defaults(&image));
+        assert_eq!(LensCorrection.bind(&values, &image, &base), []);
+        let settings = Ungated.bind(&values, &image, &base);
+        for param in [
+            "method",
+            "modify_flags",
+            "v_strength",
+            "scale",
+            "inverse",
+            "tca_override",
+        ] {
+            assert!(settings.iter().any(|set| set.param == param), "{param}");
+        }
+        // The page: only the method is live, the manual vignette's controls with their
+        // own reason, every other one with the method's.
+        let mut held = LensCorrection.defaults(&image);
+        held.set("method", ControlValue::Choice(LENSFUN_DATABASE));
+        for control in CONTROLS.iter().map(|c| c.id) {
+            let live = control == "method";
+            assert_eq!(
+                LensCorrection.available(control, &held, &image),
+                live,
+                "{control}"
+            );
+            let expected = if live {
+                None
+            } else if not_recorded(control, &image) {
+                Some("not_recorded")
+            } else if percentage(control).is_some() {
+                Some("lensfun_not_ported")
+            } else {
+                Some("method_not_applied")
+            };
+            assert_eq!(
+                LensCorrection.unavailable(control, &held, &image),
+                expected,
+                "{control}"
+            );
+            // Without the gate they follow the method and the photo.
+            if percentage(control).is_some() {
+                assert!(Ungated.available(control, &held, &image), "{control}");
+            }
+        }
+        // Only manual vignette applies on the same photo, binding the manual vignette.
+        let only = bind(
+            &image,
+            &[
+                ("method", ControlValue::Choice(ONLY_MANUAL_VIGNETTE)),
+                ("strength", number(25.0)),
+            ],
+        );
+        assert_eq!(only.len(), 2, "{only:?}");
     }
 }

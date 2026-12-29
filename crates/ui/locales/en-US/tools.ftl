@@ -100,6 +100,7 @@ tool-rotate_and_perspective-action-auto-promise = Automatically analyze line str
 
 tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners, from the corrections the raw carries.
 tool-lens_correction-control-radius-promise = Radius of uncorrected center.
+tool-lens_correction-unavailable-monochrome = A monochrome photo has no color fringes to correct.
 
 ## Orientation
 

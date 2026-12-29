@@ -14,14 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Lens Correction's invariants for the embedded method and Only manual vignette
-//! (`docs/tools/lens-correction.md`,
+//! Lens Correction's invariants for the embedded method, Only manual vignette and the
+//! Lensfun method's rows (`docs/tools/lens-correction.md`,
 //! Invariants), one test per row, each named after its row: a switched tool's (decision
 //! 32), N0 off, N1 on at darktable's defaults, N3 each control moved and the tool reset,
 //! N4 the order, then N5, the method's options, N6, the fine-tunes' conditions, N8,
-//! Corrections None, N9, the tool not safe to copy, and N14, on a layer. N2, the first
-//! step on `xtransIV.raf`, N7, Corrections done, the Lensfun rows N10 to N12 and N15, and
-//! N13, Show vignette correction, come with the parts that build them. The small raw and
+//! Corrections None, N9, the tool not safe to copy, N14, on a layer, N16, the Lensfun
+//! controls and the methods that bind them, N17, Target geometry and Mode, and N18, TCA
+//! override on and off and on a monochrome raw. N2, the first
+//! step on `xtransIV.raf`, N7, Corrections done, N10 to N12 and N15, the lens list, the
+//! fields line and the warning lines, and N13, Show vignette correction, come with the
+//! parts that build them. The small raw and
 //! the synthetic sweep run on CI's software GPUs, N1 and N5 to N9 on the CPU; N6 and N8's
 //! conditions and N14 are held by the tool's own tests too (`lens_correction/tests.rs`).
 //! The raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
@@ -45,15 +48,17 @@ mod corpus;
 )]
 mod switched;
 
-use apertrust_engine::edit::{Edit, EditError};
+use apertrust_engine::edit::{self, Edit, EditError};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::lens::{self, Lens};
 use apertrust_plugin::{
-    FujifilmCorrection, ImageContext, LensCorrection, Operation, ParamValues, Value,
+    FujifilmCorrection, ImageContext, ImageDesc, LensCorrection, Operation, ParamValues, Value,
 };
-use apertrust_tools::processing::lens_correction::{LENS_CORRECTION, LensCorrection as Tool};
-use apertrust_tools::{ControlValue, ProcessingTool, TOOLS, check};
+use apertrust_tools::processing::lens_correction::{
+    LENS_CORRECTION, LensCorrection as Tool, Ungated,
+};
+use apertrust_tools::{ControlKind, ControlValue, End, ProcessingTool, Row, Slider, TOOLS, check};
 use apertrust_ui::{Locale, Translator};
 
 use common::{Bench, exact, same_pixels, small_raw, sweep};
@@ -63,6 +68,10 @@ use switched::{Frame, Rows};
 const LENS: &str = "lens";
 
 const TOOL: &Tool = &Tool;
+
+/// The same tool with Lensfun database not gated, which N16 to N18 drive: the tool as the
+/// app shows it binds nothing for that method (`n16_the_gated_tool_binds_nothing...`).
+const UNGATED: &Ungated = &Ungated;
 
 const ROWS: Rows = Rows {
     tool: TOOL,
@@ -413,7 +422,7 @@ fn n5_embedded_metadata_held_by_a_pasted_edit_is_not_applied_without_corrections
 /// reason a control gives for being disabled has its words in every language.
 #[test]
 fn n6_the_reason_a_control_is_disabled_has_its_words() {
-    for reason in ["not_recorded", "method_not_applied", "lensfun_not_ported"] {
+    for reason in ["not_recorded", "method_not_applied", "monochrome"] {
         let id = apertrust_tools::messages::unavailable(LENS_CORRECTION, reason);
         for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
             assert!(Translator::new(locale).has(&id), "{}: no {id}", locale.id());
@@ -465,6 +474,305 @@ fn n9_the_tool_is_not_safe_to_copy() {
         .find(|tool| tool.definition().tool.id == LENS_CORRECTION)
         .expect("built in");
     assert!(!built.definition().copy_safe);
+}
+
+// N16: the Lensfun method's controls.
+
+/// The parameters of `lens` that `edit` binds on `image` through the tool with Lensfun
+/// database not gated, `None` where it plans none.
+fn bound_ungated(edit: &Edit, image: &ImageContext) -> Option<ParamValues> {
+    let tools: [&dyn ProcessingTool; 1] = [UNGATED];
+    edit::instances(edit, OPERATIONS, &tools, image)
+        .all()
+        .unwrap()
+        .into_iter()
+        .find(|instance| instance.operation.manifest().id == LENS)
+        .map(|instance| instance.params)
+}
+
+/// Each control of the Lensfun method moved from its default, with the parameter of `lens`
+/// it binds and the value it binds: Target geometry by its option's place in the
+/// operation's choices, "unknown" being the first.
+const LENSFUN_MOVES: [(&str, f32, &str, Value); 12] = [
+    ("camera_model", 0.0, "camera", Value::Float(0.0)),
+    ("lens_model", 0.0, "lens", Value::Float(0.0)),
+    ("crop_factor", 1.6, "crop", Value::Float(1.6)),
+    ("focal_length", 35.0, "focal", Value::Float(35.0)),
+    ("aperture", 2.8, "aperture", Value::Float(2.8)),
+    ("distance", 3.0, "distance", Value::Float(3.0)),
+    ("target_geometry", 1.0, "target_geom", Value::Choice(2)),
+    ("scale", 0.8, "scale", Value::Float(0.8)),
+    ("mode", 1.0, "inverse", Value::Choice(1)),
+    ("tca_override", 1.0, "tca_override", Value::Bool(true)),
+    ("tca_red", 1.002, "tca_r", Value::Float(1.002)),
+    ("tca_blue", 0.998, "tca_b", Value::Float(0.998)),
+];
+
+/// An edit that moves the Lensfun control `control` by `value`: a name by the text its
+/// parameter takes, a number as itself, a choice by its option's index, a flag by whether
+/// it is nonzero.
+fn lensfun_edit(control: &'static str, value: f32, image: &ImageContext) -> Edit {
+    let value = match control {
+        "camera_model" => ControlValue::Text("Apertrust Camera".into()),
+        "lens_model" => ControlValue::Text("Apertrust 50mm".into()),
+        "target_geometry" | "mode" => ControlValue::Choice(value as u32),
+        "tca_override" => ControlValue::Bool(value != 0.0),
+        _ => ControlValue::Number(value),
+    };
+    let mut edit = Edit::default();
+    edit.set_control(UNGATED, control, value, image).unwrap();
+    edit
+}
+
+/// The value `lens` takes for the Lensfun control `control`, as the table gives it with
+/// the names its text.
+fn lensfun_value(control: &str, value: &Value) -> Value {
+    match control {
+        "camera_model" => Value::Text("Apertrust Camera".into()),
+        "lens_model" => Value::Text("Apertrust 50mm".into()),
+        _ => value.clone(),
+    }
+}
+
+/// On a raw that carries no corrections, whose method is Lensfun database, each control
+/// of the method off its default binds its parameter of `lens` as it is, beside the
+/// method; under Only manual vignette, and under Embedded metadata on a raw that carries
+/// corrections, none of them binds, whatever it holds.
+#[test]
+fn n16_the_lensfun_controls_bind_under_the_lensfun_method_and_no_other() {
+    let image = common::photo();
+    let corrected = corrected(common::photo());
+    for (control, value, param, bound_as) in LENSFUN_MOVES {
+        let bound_as = lensfun_value(control, &bound_as);
+        let edit = lensfun_edit(control, value, &image);
+        let params = bound_ungated(&edit, &image).expect("the tool is on");
+        assert_eq!(params.choice("method"), lens::LENSFUN, "{control}");
+        assert_eq!(params.get(param), Some(bound_as.clone()), "{control}");
+        assert_eq!(params.iter().count(), 2, "{control}: {params:?}");
+        // The controls hold their values under another method and bind none of them.
+        for (photo, method) in [
+            (&image, lens::ONLY_VIGNETTE),
+            (&corrected, lens::EMBEDDED_METADATA),
+        ] {
+            let mut edit = lensfun_edit(control, value, photo);
+            edit.set_control(UNGATED, "method", ControlValue::Choice(method), photo)
+                .unwrap();
+            let params = bound_ungated(&edit, photo).expect("the tool is on");
+            assert_eq!(params.choice("method"), method, "{control}");
+            assert_eq!(params.get(param), None, "{control} under method {method}");
+        }
+    }
+}
+
+/// While Lensfun database is gated, the tool as the app shows it binds nothing for it: an
+/// edit holding the method and every Lensfun control plans no `lens`, so the photo renders
+/// without a correction the person can neither see nor change. The pull request that lifts
+/// the gate deletes this test.
+#[test]
+fn n16_the_gated_tool_binds_nothing_for_lensfun_database() {
+    let image = common::photo();
+    for (control, value, _, _) in LENSFUN_MOVES {
+        let mut edit = Edit::default();
+        let moved = lensfun_edit(control, value, &image);
+        for (id, held) in moved
+            .tool(LENS_CORRECTION)
+            .cloned()
+            .unwrap_or_default()
+            .values()
+        {
+            edit.set_control(TOOL, id, held.clone(), &image).unwrap();
+        }
+        assert!(edit.is_on(TOOL), "{control}");
+        assert_eq!(switched::bound(&edit, LENS, &image), None, "{control}");
+    }
+}
+
+/// Each Lensfun control moved while the tool is off binds nothing: an edit holding them
+/// plans no `lens`, and on again the values are as they were (decision 32).
+#[test]
+fn n16_the_tool_off_binds_no_lensfun_control() {
+    let image = common::photo();
+    for (control, value, param, _) in LENSFUN_MOVES {
+        let mut edit = lensfun_edit(control, value, &image);
+        assert!(edit.is_on(UNGATED), "{control}");
+        edit.enable(UNGATED, false).unwrap();
+        assert!(!edit.is_on(UNGATED), "{control}");
+        assert_eq!(bound_ungated(&edit, &image), None, "{control}");
+        edit.enable(UNGATED, true).unwrap();
+        let params = bound_ungated(&edit, &image).expect("on again");
+        assert!(params.get(param).is_some(), "{control} kept while off");
+    }
+    for edit in switched::off(UNGATED) {
+        assert_eq!(bound_ungated(&edit, &image), None);
+    }
+}
+
+/// The controls no row draws yet are kept, never offered a row: the definition lists them
+/// and the tool binds them all the same, so a script or an edit that holds them is
+/// applied.
+#[test]
+fn n16_the_controls_without_a_row_are_kept_and_still_bind() {
+    let definition = UNGATED.definition();
+    for control in [
+        "camera_model",
+        "lens_model",
+        "crop_factor",
+        "focal_length",
+        "aperture",
+        "distance",
+    ] {
+        assert!(definition.kept.contains(&control), "{control}");
+        assert!(
+            definition
+                .rows()
+                .all(|row| !row.controls().contains(&control)),
+            "{control} has a row"
+        );
+    }
+}
+
+/// Scale's automatic scale is a compute whose read is `lensfun_autoscale` of `lens`: the
+/// operation gives a number for it, the tool writes it to Scale within its range, and a
+/// value the operation does not give writes nothing.
+#[test]
+fn n16_the_automatic_scale_reads_the_operation_s_automatic_scale() {
+    let image = common::photo();
+    let (compute, read) = UNGATED
+        .definition()
+        .rows()
+        .find_map(|row| match row {
+            Row::Slider(Slider {
+                control: "scale",
+                end: Some(End::Compute(compute)),
+                ..
+            }) => Some((compute, compute.computed)),
+            _ => None,
+        })
+        .expect("Scale has a compute end");
+    assert_eq!(read.len(), 1);
+    assert_eq!(
+        (read[0].id, read[0].operation),
+        (lens::LENSFUN_AUTOSCALE, LENS)
+    );
+    let mut values = UNGATED.defaults(&image);
+    values.set("method", ControlValue::Choice(1));
+    let params = lens::defaults(&image);
+    let scale = Lens
+        .computed(read[0].id, &params, &image, &ImageDesc::rgba(84, 62))
+        .expect("the operation computes the automatic scale");
+    assert!(scale.is_finite() && scale > 0.0, "{scale}");
+    let writes = UNGATED
+        .apply(compute.id, &[], &[(read[0].id, scale)], &values, &image)
+        .expect("a write");
+    let ControlValue::Number(written) = writes.get("scale").unwrap().clone() else {
+        panic!("Scale is a number");
+    };
+    assert_eq!(written, scale.clamp(0.1, 2.0));
+    assert!(
+        UNGATED
+            .apply(compute.id, &[], &[], &values, &image)
+            .is_none()
+    );
+}
+
+// N17: Target geometry and Mode.
+
+/// Each Target geometry option binds the place of its operation's choice, and Mode's two
+/// options theirs, correct and distort; the operation accepts every one on a photo.
+#[test]
+fn n17_target_geometry_and_mode_bind_the_operation_s_choices() {
+    let image = common::photo();
+    let options = UNGATED.definition().control("target_geometry").unwrap();
+    let ControlKind::Choice { options, .. } = options.kind else {
+        panic!("Target geometry is a choice");
+    };
+    assert_eq!(options.len() + 1, lens::TARGET_GEOMS.len());
+    for (index, option) in options.iter().enumerate() {
+        let edit = lensfun_edit("target_geometry", index as f32, &image);
+        let params = bound_ungated(&edit, &image).unwrap();
+        // The default option, rectilinear, is the photo's own: not written.
+        let place = if index == 0 {
+            None
+        } else {
+            Some(Value::Choice(index as u32 + 1))
+        };
+        assert_eq!(params.get("target_geom"), place, "{option}");
+        let resolved = Lens
+            .schema()
+            .resolve_over(&lens::defaults(&image), &params)
+            .unwrap();
+        assert!(
+            lens::prepare(&resolved, &image, &ImageDesc::rgba(84, 62)).is_ok(),
+            "{option}"
+        );
+    }
+    for (index, mode) in lens::MODES.iter().enumerate() {
+        let edit = lensfun_edit("mode", index as f32, &image);
+        let params = bound_ungated(&edit, &image).unwrap();
+        let expected = if index == 0 {
+            None
+        } else {
+            Some(Value::Choice(lens::DISTORT))
+        };
+        assert_eq!(params.get("inverse"), expected, "{mode}");
+        let resolved = Lens
+            .schema()
+            .resolve_over(&lens::defaults(&image), &params)
+            .unwrap();
+        assert!(
+            lens::prepare(&resolved, &image, &ImageDesc::rgba(84, 62)).is_ok(),
+            "{mode}"
+        );
+    }
+}
+
+// N18: TCA override.
+
+/// TCA override on binds the flag and its two sliders their values, off it keeps the
+/// sliders' values while the operation ignores them; on a monochrome raw the three are
+/// disabled with the reason `monochrome`, on a colour one they are live.
+#[test]
+fn n18_tca_override_binds_on_and_off_and_is_disabled_on_a_monochrome_raw() {
+    let colour = common::photo();
+    let mut monochrome = common::photo();
+    monochrome.camera.as_mut().unwrap().cfa = None;
+    let mut on = Edit::default();
+    for (control, value) in [
+        ("tca_override", ControlValue::Bool(true)),
+        ("tca_red", ControlValue::Number(1.004)),
+        ("tca_blue", ControlValue::Number(0.996)),
+    ] {
+        on.set_control(UNGATED, control, value, &colour).unwrap();
+    }
+    let params = bound_ungated(&on, &colour).unwrap();
+    assert_eq!(params.get("tca_override"), Some(Value::Bool(true)));
+    assert_eq!(params.get("tca_r"), Some(Value::Float(1.004)));
+    assert_eq!(params.get("tca_b"), Some(Value::Float(0.996)));
+    on.set_control(UNGATED, "tca_override", ControlValue::Bool(false), &colour)
+        .unwrap();
+    let params = bound_ungated(&on, &colour).unwrap();
+    assert_eq!(params.get("tca_override"), None);
+    assert_eq!(params.get("tca_r"), Some(Value::Float(1.004)));
+    for (image, live) in [(&colour, true), (&monochrome, false)] {
+        let mut values = UNGATED.defaults(image);
+        values.set("tca_override", ControlValue::Bool(true));
+        for control in ["tca_override", "tca_red", "tca_blue"] {
+            assert_eq!(
+                UNGATED.available(control, &values, image),
+                live,
+                "{control}"
+            );
+            assert_eq!(
+                UNGATED.unavailable(control, &values, image),
+                (!live).then_some("monochrome"),
+                "{control}"
+            );
+        }
+        // Scale, Target geometry and Mode stay live on both.
+        for control in ["target_geometry", "scale", "mode"] {
+            assert!(UNGATED.available(control, &values, image), "{control}");
+        }
+    }
 }
 
 // N14: on a layer.

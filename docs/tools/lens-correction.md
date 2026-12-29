@@ -20,7 +20,7 @@ In darktable's `gui_init` order, one-line rows, no tabs:
 2. **Corrections**, a list, and the **Corrections done** readout under it. Both are hidden for Only manual vignette, as darktable hides them.
 3. **The method's own rows,** darktable's stack:
    - **Embedded metadata:** the Fine-tuning group, collapsible, closed at first.
-   - **Lensfun database:** Camera model, Lens model, the Focal length, Aperture and Distance line, Target geometry, Scale, Mode, TCA override, TCA red and TCA blue.
+   - **Lensfun database:** Camera model, Lens model, the Focal length, Aperture and Distance line, Target geometry, Scale, Mode, TCA override, TCA red and TCA blue. The first three rows are planned; the rest are built.
    - **Only manual vignette:** nothing.
 4. **Manual vignette correction,** a collapsible group, closed at first, under every method: Strength, Radius and Steepness. Show vignette correction, at Strength's end, is planned.
 
@@ -39,9 +39,10 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 | `image_scale` | Image scale | slider, Fine-tuning, with automatic scale | 0.1 to 2 | 1 | `scale_md` |
 | `camera_model` | Camera model | lens list row | the database's cameras | the photo's camera, as found | `camera` |
 | `lens_model` | Lens model | lens list row | the database's lenses for the camera | the photo's lens, as found | `lens` |
-| `focal_length` | Focal length | field of one line | above 0 mm | the photo's | `focal` |
-| `aperture` | Aperture | field of one line | above 0 | the photo's | `aperture` |
-| `distance` | Distance | field of one line | above 0 m to 1000 m | the photo's, else 1000 m | `distance` |
+| `crop_factor` | Crop factor | no row, set by choosing a camera | 0 to 100 | the photo's | `crop` |
+| `focal_length` | Focal length | field of one line | 0 mm to 10000 mm | the photo's | `focal` |
+| `aperture` | Aperture | field of one line | 0 to 1000 | the photo's | `aperture` |
+| `distance` | Distance | field of one line | 0 m to 1000 m | the photo's, else 1000 m | `distance` |
 | `target_geometry` | Target geometry | list | darktable's eight | the lens's type, else Rectilinear | `target_geom` |
 | `scale` | Scale | slider, with automatic scale | 0.1 to 2 | the automatic scale for the lens | `scale` |
 | `mode` | Mode | list | Correct, Distort | Correct | `inverse` |
@@ -52,7 +53,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 | `radius` | Radius | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_radius` |
 | `steepness` | Steepness | slider, Manual vignette correction | 0 % to 100 % | 50 % | `v_steepness` |
 
-- **Fixed:** `md_version` at version 2, `scale_md_v1` and `has_been_set` have no control; the binding writes `has_been_set`, and darktable's edits keep darktable's meaning of it when decoded ([port](../ports/lens-lensfun.md#parameter-versions)) ([Fixed parameters](README.md#fixed-parameters)). `crop`, the camera's crop factor, has no row: choosing a camera writes it, a follow write (rule 13). Until the Lensfun method's rows are built, its fields are fixed at the operation's values for the photo.
+- **Fixed:** `md_version` at version 2, `scale_md_v1` and `has_been_set` have no control; the binding writes `has_been_set`, and darktable's edits keep darktable's meaning of it when decoded ([port](../ports/lens-lensfun.md#parameter-versions)) ([Fixed parameters](README.md#fixed-parameters)). `crop`, the camera's crop factor, is the control Crop factor, which never has a row: choosing a camera writes it, a follow write (rule 13). Until the app draws the lens list row and the fields line, Camera model, Lens model, Crop factor, Focal length, Aperture and Distance have no row either: the tool keeps them, so a script, an edit from another photo or a follow write sets them, and the photo's own values stand where none does.
 - **Main controls:** Correction method, Corrections and Lens model ([Main controls](#main-controls)).
 - **Presets:** none. darktable's module has no `init_presets`.
 - **From a script:** `SetControl { tool: "lens_correction", control: "distortion", value: 0.8, done: true }`, or `apertrust-cli edit FILE --set lens_correction.distortion=0.8`.
@@ -64,7 +65,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 - **Never a correction presented as done that is not.** The Corrections done readout reports what the operation applies to this photo. Where the camera or the lens is not found, or lensfun's database is unavailable, the photo renders without the Lensfun corrections, as darktable renders it. The readout says None, a warning line says why, and the session reports the operation's note that it was not applied (decision 171). The CLI prints it as a warning and MCP results carry it, so it is never silent.
 - **Vignetting corrected twice is said.** Where Lensfun's vignetting adds to the camera's own shading compensation, a warning line says so. The correction is applied, so a script gets a warning with the tool's state, not an error.
 - **The lens follows the photo** unless the person chose it: Camera model, Lens model and the three fields hold the photo's values as their defaults. Only values set by hand are kept, so wherever the tool is copied the untouched lens is found again on each photo. The tool is not safe to copy (`copy_safe` false, decision 106), so Copy Edit leaves it out and a new style starts with it unchecked ([The lens follows the photo](#the-lens-follows-the-photo)).
-- **Rows follow darktable's conditions** (rule 5): the fine-tunes by the raw's kind of corrections, TCA override hidden on a monochrome raw, TCA red and TCA blue shown only while TCA override is on. A fine-tune shown for a correction the raw's data does not hold is disabled, as Panasonic's Vignetting, TCA red and TCA blue (decision 30).
+- **Rows follow darktable's conditions** (rule 5): the fine-tunes by the raw's kind of corrections, TCA red and TCA blue shown only while TCA override is on. A fine-tune shown for a correction the raw's data does not hold is disabled, as Panasonic's Vignetting, TCA red and TCA blue (decision 30). TCA override, TCA red and TCA blue are drawn disabled on a monochrome raw, where darktable hides them: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision.
 - **A tool takes no right-click** (rule 14). It adds nothing to the photo's or a thumbnail's menu and offers nothing for the Toolbar ([Menus and the Toolbar](#menus-and-the-toolbar)).
 - **One owner per parameter:** every `lens` parameter but the fixed ones is this tool's.
 
@@ -72,15 +73,17 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 - **Built (0.1, Phase 3), the binding of the embedded method and Only manual vignette:** Correction method, listing Embedded metadata only on a raw that carries corrections, Only manual vignette, and Lensfun database drawn disabled; Corrections; the Fine-tuning group, closed at first, with Distortion, Vignetting, TCA red, TCA blue and Image scale, shown while the method is Embedded metadata; and the Manual vignette correction group, closed at first, under every method, with Strength, Radius and Steepness, each a percentage of the fraction the operation stores. Only manual vignette hides Corrections and Fine-tuning and binds the manual vignette alone. The tool is switched, background only, not safe to copy and not in styles, in Geometry first. A fine-tune the raw's data cannot move is drawn disabled, for Sony, Fujifilm, DNG, Olympus and Panasonic raws, a DNG's included, where the controls table has them hidden: decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. On a Panasonic raw Vignetting, TCA red and TCA blue are drawn disabled, as Olympus's Vignetting is.
 - **Planned for 0.2 (Phase 3),** each part its own pull requests:
-  1. **The rest of the embedded method:** the Corrections done readout, Show vignette correction at Strength's end and Image scale's automatic scale. A raw without embedded corrections defaults to Lensfun database, whose rows are not built yet (its operation renders correct and distort mode, its projections among them): the tool then binds nothing, its method row shows Lensfun database chosen and disabled, and Only manual vignette stays the choice that applies. The automatic scale waits for the compute's readout (decision 19), which a built compute needs.
-  2. **The Lensfun method,** its database already shipped beside the program (decision 165): the lens list rows over `Operation::text_choices`, the fields line, Target geometry, Scale, Mode and TCA, then the six warning lines that the operation's notes turn on, the shading warning among them, with the tools' check that each note has its line (decision 171; the port's tasks 20, 22 and 25 to 28). Until it lands, Lensfun database stays drawn disabled.
+  1. **The rest of the embedded method:** the Corrections done readout, Show vignette correction at Strength's end and Image scale's automatic scale, whose compute is the one Scale's end already uses.
+  2. **The rest of the Lensfun method,** its database already shipped beside the program (decision 165): the lens list rows over `Operation::text_choices`, the fields line, then the six warning lines that the operation's notes turn on, the shading warning among them, with the tools' check that each note has its line (decision 171; the port's tasks 20, 22 and 25 to 28). Until they land, Lensfun database stays drawn disabled and gated. Before the gate is lifted the tool's defaults must equal the operation's for the photos whose camera and lens the database lists (the camera's crop factor, the lens's type as the target geometry, the automatic scale, a fixed lens's name): they are the EXIF's now, so `check::switched_defaults` fails for such a photo, and a value set equal to its tool default is not kept, which would revert it to the operation's.
+     - **Built, gated, with the rows that need no new kind of row:** with the method Lensfun database the tool binds Camera model, Lens model, Crop factor, Focal length, Aperture, Distance, Target geometry, Scale, Mode, TCA override, TCA red and TCA blue to the parameters of `lens`, beside Corrections and the manual vignette; with another method they bind nothing. The page shows Target geometry, Scale with its automatic scale, Mode and TCA override, and TCA red and TCA blue only while TCA override is on, in darktable's order. Scale's end is a compute that reads the operation's `lensfun_autoscale` and writes Scale. The camera's, the lens's, the crop factor's and the three fields' controls have no row yet ([Camera model and Lens model](#camera-model-and-lens-model)); their defaults are the photo's EXIF. While a person cannot choose the camera and the lens, a gate keeps the method from applying: `LensCorrection` binds nothing for Lensfun database, shows it chosen and disabled, and leaves Only manual vignette the choice that applies ([States](#states)). `Ungated` is the same tool without the gate, which the tests of the binding and the rows drive. The change that draws the lens list rows removes the gate, one check in `applies`.
 - **Not planned:** darktable's "use latest algorithm" check box, shown only for an edit made with version 1 of the embedded algorithm (rule 12). The import of darktable's edits leaves such a module out, naming it (decision 51).
 
 ### Where the code and tests are
 
 - `crates/tools/src/processing/lens_correction.rs`: the definition and the binding; its unit tests, `lens_correction/tests.rs`, hold the page, the sliders against darktable's, the ownership, the options per photo and the fine-tunes' conditions.
+- `crates/tools/src/processing/lens_correction/lensfun.rs`: the Lensfun method's controls' rows, mapping, EXIF defaults and automatic scale write; its tests, `lensfun/tests.rs`, drive the tool through `Ungated` and hold the controls against the operation's choices and ranges.
 - The operation: `crates/op/lens`, specified in [../ports/lens.md](../ports/lens.md); `corrections_done(params, image)` is its pure readout.
-- `crates/tools/tests/lens_correction.rs`: the invariant rows N0, N1, N3, N4, N5, N8, N9 and N14 and the words of the reasons a control is disabled (N6's); N3 and N4 move the manual vignette's controls and Only manual vignette; the rows that need the parts below come with them.
+- `crates/tools/tests/lens_correction.rs`: the invariant rows N0, N1, N3, N4, N5, N8, N9, N14 and N16 to N18 and the words of the reasons a control is disabled (N6's); N3 and N4 move the manual vignette's controls and Only manual vignette; the rows that need the parts below come with them.
 - The app draws the page from the definition ([gui.md](../gui.md#tool-panels-from-definitions)); the lens list row is a new row kind, planned with the Lensfun part.
 
 ### Checking a change
@@ -113,16 +116,17 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 | TCA red (`fine_tune_tca_red`) | slider in Fine-tuning | 0 to 2 | 1 | 3 | Embedded metadata, except on a DNG; disabled on Panasonic, and on an Olympus raw without its CA data | "Tune the TCA red correction." |
 | TCA blue (`fine_tune_tca_blue`) | slider in Fine-tuning | 0 to 2 | 1 | 3 | as TCA red | "Tune the TCA blue correction." |
 | Image scale (`image_scale`) | slider in Fine-tuning; its end the automatic scale | 0.1 to 2 | 1 | 4 | Embedded metadata | "Image scaling."; its end "Automatic scale to available image size." |
+| Crop factor (`crop_factor`) | no row, set by choosing a camera | 0 to 100 | the photo's, as found | | Lensfun database | the label only: darktable has no widget for it (`crop`) |
 | Camera model (`camera_model`) | lens list row | the database's cameras, by maker | the photo's, as the database finds it | | Lensfun database | the chosen camera's maker, model, mount and crop factor; while none is found, "This camera isn't in the Lensfun database. Choose one from the list." |
 | Lens model (`lens_model`) | lens list row | the database's lenses that fit the camera, by maker; with no camera found, every lens | the photo's, as the database finds it | | Lensfun database | the chosen lens's maker, model, focal range, aperture, crop factor, type and mounts; while none is found, "No matching lens in the Lensfun database. Choose one from the full list." |
-| Focal length (`focal_length`) | field, unit mm | above 0 | the photo's (`exif_focal_length`); a prime lens's own focal length | darktable's `_precision` | Lensfun database | "Focal length (mm)." |
-| Aperture (`aperture`) | field, after "f/" | above 0 | the photo's (`exif_aperture`) | darktable's `_precision` | Lensfun database | "F-number (aperture)." |
+| Focal length (`focal_length`) | field, unit mm | above 0 to 10000; a photo that records none holds 0 | the photo's (`exif_focal_length`); a prime lens's own focal length | darktable's `_precision` | Lensfun database | "Focal length (mm)." |
+| Aperture (`aperture`) | field, after "f/" | above 0 to 1000; a photo that records none holds 0 | the photo's (`exif_aperture`) | darktable's `_precision` | Lensfun database | "F-number (aperture)." |
 | Distance (`distance`) | field, unit m | above 0 to 1000 | the photo's focus distance, else 1000 | darktable's `_precision` | Lensfun database | "Distance to subject." |
 | Target geometry (`target_geometry`) | list | Rectilinear, Fisheye, Panoramic, Equirectangular, Orthographic, Stereographic, Equisolid angle, Thoby fisheye | the lens's type in the database, else Rectilinear | | Lensfun database | "Target geometry." |
 | Scale (`scale`) | slider; its end the automatic scale | 0.1 to 2 | the automatic scale for the camera and lens, else 1 | 3 | Lensfun database | "Scale of the corrected image."; its end "Automatic scale to available image size due to Lensfun data." |
 | Mode (`mode`) | list | Correct, Distort | Correct | | Lensfun database | "Correct distortions or apply them." |
-| TCA override (`tca_override`) | toggle | off or on | off | | Lensfun database, not on a monochrome raw | "Override the lens profile's transverse chromatic aberration with TCA red and TCA blue." |
-| TCA red (`tca_red`) | slider | 0.99 to 1.01 | 1 | 5 | Lensfun database, TCA override on, not on a monochrome raw | "Transversal chromatic aberration red." |
+| TCA override (`tca_override`) | toggle | off or on | off | | Lensfun database; disabled on a monochrome raw, where darktable hides it | "Override the lens profile's transverse chromatic aberration with TCA red and TCA blue." |
+| TCA red (`tca_red`) | slider | 0.99 to 1.01 | 1 | 5 | Lensfun database, TCA override on; disabled on a monochrome raw, where darktable hides it | "Transversal chromatic aberration red." |
 | TCA blue (`tca_blue`) | slider | 0.99 to 1.01 | 1 | 5 | as TCA red | "Transversal chromatic aberration blue." |
 | Strength (`strength`) | slider in Manual vignette correction, %; its end, planned, Show vignette correction | 0 % to 100 % | 0 % | 1 | always | "Amount of the applied optical vignetting correction." |
 | Radius (`radius`) | slider in Manual vignette correction, % | 0 % to 100 % | 50 % | 1 | always | "Radius of uncorrected centre." |
@@ -134,7 +138,8 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 - **Disabled, never hidden:**
   - while Corrections is None, the fine-tunes and the embedded method's Scale, which can change nothing (decision 30). The Lensfun method's Scale and Target geometry stay live: lensfun applies them whatever Corrections asks (darktable's `_modflags_to_lensfun_mods`);
   - a fine-tune for a correction the raw's data does not hold: Vignetting on Olympus and Panasonic, TCA red and TCA blue on Panasonic and on an Olympus raw without its CA data. darktable shows them live, and moving them changes nothing. Each one's tooltip says "This photo's corrections hold none." in place of its promise (`ProcessingTool::unavailable`);
-  - until the Lensfun part is built, the Lensfun database option, its rows hidden ([States](#states)).
+  - until the lens list row is drawn, the Lensfun database option, which the tool binds nothing for ([States](#states));
+  - TCA override, TCA red and TCA blue on a monochrome raw, which has no colour fringes to correct: darktable hides them, and decision 30 allows only Exposure's two camera rows to be hidden, so hiding them waits for a decision. Each one's tooltip says "A monochrome photo has no colour fringes to correct." in place of its promise.
 
 #### Correction method
 
@@ -161,7 +166,7 @@ Each row below is in page order. "Shown" gives darktable's conditions (`gui_chan
 
 #### Camera model and Lens model
 
-The Lensfun method's camera and lens are each a **lens list row**, a kind of row not built yet. Its value is text, the database's model name, as darktable stores `camera[128]` and `lens[128]`. Its lists come from the operation through `Operation::text_choices` (built, decisions 165 and 171; [port](../ports/lens-lensfun.md#tool-binding-notes), slice 20), since `apertrust-tools` reaches no operation crate. The app asks for them with `Command::TextChoices` as the list opens, and with the typed name where the camera is unknown.
+The Lensfun method's camera and lens are each a **lens list row**, a kind of row not built yet. Their controls are built: `camera_model` and `lens_model` hold text, bind `camera` and `lens` as they are, and default to the photo's EXIF, the lens name cut as darktable's `_lens_sanitize` cuts it, both at most 127 bytes. Until the row is drawn the controls have none, so only a script, an edit or a follow write sets them, and `apertrust-cli edit --set` writes the name alone, with no follow writes: the camera's crop factor and the lens's scale are not written. Its value is text, the database's model name, as darktable stores `camera[128]` and `lens[128]`. Its lists come from the operation through `Operation::text_choices` (built, decisions 165 and 171; [port](../ports/lens-lensfun.md#tool-binding-notes), slice 20), since `apertrust-tools` reaches no operation crate. The app asks for them with `Command::TextChoices` as the list opens, and with the typed name where the camera is unknown.
 
 - **At rest,** a Blended choice row ([gui.md](../gui.md#choice-rows-two-styles)): the label at the start, the kept marker after it, then the value, "Fujifilm, X-T3" or "Fujifilm, XF16-55mmF2.8 R LM WR", maker and model as darktable writes them, cut with … where narrow and whole in the tooltip.
 - **The tooltip** gives darktable's details, one per line:
@@ -203,12 +208,12 @@ One line of three fields, `Row::Fields` (decision 107), as darktable's `dt_gui_h
 #### Scale
 
 - **Scale** is darktable's Lensfun scale slider, digits 3, its default the automatic scale `reload_defaults` works out for the photo's camera and lens.
-- **Its end,** a `Compute` end item with the refresh icon, the automatic scale (decision 107), one change: the session works out the operation's `computed("lensfun_autoscale")` for the current camera and lens on the full-resolution photo and passes it to the tool's `apply` (built, `ComputeEnd::computed`), which writes it (planned). Image scale's end is the same compute for the embedded method, its `apply` writing 1.
+- **Its end,** a `Compute` end item, drawn with the wand icon until the app has a refresh one, the automatic scale (decision 107), one change: the session works out the operation's `computed("lensfun_autoscale")` for the current camera and lens on the full-resolution photo and passes it to the tool's `apply` (built, `ComputeEnd::computed`), which writes it to Scale, within Scale's range (built). The session refuses a compute while the tool is off. Image scale's end is the same compute for the embedded method, its `apply` writing 1 (planned).
 - **One compute, `automatic_scale`,** serves both: it writes the chosen method's scale. Only one of the two rows shows at a time.
 
 #### TCA override
 
-TCA override is a toggle row. While on, TCA red and TCA blue replace the profile's linear TCA. All three are hidden on a monochrome raw, which has no colour fringes to correct.
+TCA override is a toggle row. While on, TCA red and TCA blue replace the profile's linear TCA, and the two sliders show only then, as darktable shows them. All three are disabled on a monochrome raw, which has no colour fringes to correct, where darktable hides them (decision 30; [Controls](#controls)); while the gate holds, they bind nothing.
 
 #### Manual vignette correction
 
@@ -256,7 +261,7 @@ Every state is drawn where it lives (decision 118): on the tool's rows, never a 
 | Vignetting overcorrected | Lensfun, mode Correct, vignetting asked for and done, and the camera applied its own shading compensation | a warning line under Corrections done, "Vignetting may be overcorrected" | as asked: vignetting corrected again | the tool applied, with the warning in its state (`shading_overcorrected`) |
 | Panasonic raw | embedded distortion alone | Vignetting, TCA red and TCA blue disabled; Corrections done "Only distortion" under All | Panasonic's distortion | |
 | Corrections None | Corrections set to None | the fine-tunes and the embedded method's Scale disabled; Corrections done "None" | the manual vignette alone, and for Lensfun its Scale and Target geometry | |
-| Monochrome raw | a monochrome sensor | Corrections defaults to Distortion & vignetting; TCA override, TCA red and TCA blue hidden | as darktable's | |
+| Monochrome raw | a monochrome sensor | Corrections defaults to Distortion & vignetting; TCA override, TCA red and TCA blue disabled, "A monochrome photo has no colour fringes to correct." (darktable hides them) | as darktable's | |
 
 - **The warning line** is `LineStart::Warning` (rule 10), one line, the warning sign and the words in `warning`, its tooltip the full reason. It is the only inline text the tool shows, since without it the tool silently corrects nothing.
   - Camera not found: "Fujifilm X-T3 isn't in the Lensfun database. Choose your camera from Camera model's list."
@@ -341,6 +346,8 @@ darktable's labels and tooltips from its catalogue, in British English, capitali
 | Distortion, Vignetting, TCA red, TCA blue, Image scale | Дисторсія, Віньєтування, Поперечні ХА - червона, Поперечні ХА - синя, Масштаб зображення | Zniekształcenie, Winietowanie, TCA czerwone, TCA niebieskie, Skala obrazu | labels |
 | Automatic scale to available image size. | Автоматичне масштабування до доступного розміру зображення. | Automatycznie skaluj do dostępnego rozmiaru obrazu. | Image scale's end |
 | Camera model, Lens model | Модель камери, Модель об'єктива | Model aparatu, Model obiektywu | labels |
+| Crop factor; Automatic scale | Кроп-фактор; Автоматичний масштаб | Współczynnik crop; Skala automatyczna | Apertrust's, the control's label and the end's name |
+| The camera, as the Lensfun database lists it.; The lens, as the Lensfun database lists it.; The camera's crop factor. | Камера, як її наводить база даних Lensfun.; Об'єктив, як його наводить база даних Lensfun.; Кроп-фактор камери. | Aparat, jak podaje go baza Lensfun.; Obiektyw, jak podaje go baza Lensfun.; Współczynnik crop aparatu. | Apertrust's, the tooltips of Camera model, Lens model and Crop factor, where darktable has none |
 | Matches for this photo | Збіги для цього фото | Pasujące do tego zdjęcia | Apertrust's, the lists' heading |
 | Focal length, Aperture, Distance | Фокусна відстань, Діафрагма, Відстань | Ogniskowa, Przysłona, Odległość | labels |
 | Target geometry | Цільова геометрія | Geometria docelowa | label and tooltip |
@@ -365,6 +372,7 @@ darktable's labels and tooltips from its catalogue, in British English, capitali
 | This photo's corrections hold none. | Корекції цього фото їх не містять. | Korekcje tego zdjęcia ich nie zawierają. | Apertrust's, a disabled fine-tune's tooltip, in place of its promise |
 | The correction method can't apply to this photo. | Метод корекції не може діяти на цьому фото. | Metoda korekcji nie może działać na tym zdjęciu. | Apertrust's, the tooltip of every row but Correction method while the method chosen cannot apply |
 | Lensfun database isn't available yet. Choose Only manual vignette to apply this. | База даних Lensfun ще недоступна. Виберіть «Лише ручна корекція віньєтування», щоб застосувати це. | Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować. | Apertrust's, the tooltip of the manual vignette's rows while Lensfun database is chosen |
+| A monochrome photo has no colour fringes to correct. | Монохромне фото не має кольорової кайми, яку можна виправити. | Zdjęcie monochromatyczne nie ma barwnych obwódek do skorygowania. | Apertrust's, the tooltip of TCA override, TCA red and TCA blue on a monochrome raw, in place of their promise |
 | vignette, chromatic aberrations, distortion | the English words, darktable's `uk.po` leaving them untranslated | winietowanie, aberracje | darktable's aliases, for Find Tool |
 
 darktable's Polish "TCA blue" fine-tune tooltip says red ("dostrajanie czerwieni"), a slip in its catalogue. The Polish word here is "dostrajanie błękitu w korekcie aberracji chromatycznej", Apertrust's.
@@ -394,6 +402,9 @@ A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the m
 | N12 | Camera or lens not found, or not detected | The row shows the metadata's name with its tooltip, the lens list empty where the camera is unknown, a typed name finding its matches on every mount; the readout None, the warning line, the other rows live, the operation's note that it was not applied, a warning from the CLI with exit status 0 | Exact | CPU; the app in kittest |
 | N13 | Show vignette correction | On and off by its button, Esc and the tool's reset; never stored, never exported | Exact | The app in kittest |
 | N14 | On a layer | Never offered | Exact | CPU |
+| N16 | The Lensfun controls | Each control of the method off its default binds its parameter of `lens` as it is under Lensfun database, and binds nothing under the other methods; the tool off binds none; the controls with no row yet are kept; Scale's compute reads `lensfun_autoscale` and writes Scale; through the tool as the app shows it, with the gate on, Lensfun database binds nothing | Exact | CPU |
+| N17 | Target geometry and Mode | Each option binds the place of the operation's choice, Rectilinear and Correct being the photo's own; the operation prepares each | Exact | CPU |
+| N18 | TCA override | On and off bind the flag and keep the two sliders' values; the three disabled with the reason `monochrome` on a monochrome raw, live on a colour one | Exact | CPU |
 | N15 | The shading warning | Shown with Lensfun, Correct, vignetting asked for and done on a raw with shading compensation; each condition alone false hides it; the tool still applied, a warning and no error from the CLI | Exact | CPU, the corpus's DC-S5M2 raws; the app in kittest |
 
 ### In the panel
@@ -428,7 +439,7 @@ What darktable's page has that the tool does not:
   - `method` is `method`, `corrections` is `modify_flags`;
   - `distortion` is `cor_dist_ft`, `vignetting` `cor_vig_ft`, `image_scale` `scale_md`;
   - TCA red and TCA blue appear twice, so both take their full names (decision 136, rule 5): the fine-tunes, in darktable's "fine-tune" section, are `fine_tune_tca_red` (`cor_ca_r_ft`) and `fine_tune_tca_blue` (`cor_ca_b_ft`); Lensfun's, in no section, `tca_red` (`tca_r`) and `tca_blue` (`tca_b`);
-  - `camera_model` is `camera`, `lens_model` `lens`, `focal_length` `focal`, `target_geometry` `target_geom`, `mode` `inverse`.
+  - `camera_model` is `camera`, `lens_model` `lens`, `crop_factor` `crop` (the label is Apertrust's, rule 5, for darktable's parameter without a widget), `focal_length` `focal`, `target_geometry` `target_geom`, `mode` `inverse`.
 - **One automatic scale compute** for both methods' scale rows, since only one shows at a time and a script then needs no method to name it.
 - **The lens list row** is a new row kind: its value text, its options the session's from `Operation::text_choices`, asked for with `Command::TextChoices`, too many to be a definition's options (rule 8). Its list is drawn on every platform and filters to a flat list of matches, since a thousand lenses need a search that AppKit's type-select cannot give.
 - **Live while nothing is found,** as 5.8.0 has them, though they then change nothing: the readout and the warning line say nothing is corrected, so no correction is presented as done (decision 30's exception; rule 20).

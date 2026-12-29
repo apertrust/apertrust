@@ -16,30 +16,37 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Lens Correction (`docs/tools/lens-correction.md`): darktable 5.8.0's lens correction as
-//! the user edits with it, in the first pass (decisions 2 and 166), for the embedded
-//! method and Only manual vignette: Correction method, Corrections, then the Fine-tuning
-//! group, closed at first, holding Distortion, Vignetting, TCA red, TCA blue and Image
-//! scale, shown while the method is Embedded metadata, then the Manual vignette correction
-//! group, closed at first, under every method. Only manual vignette hides Corrections and
-//! Fine-tuning. Lensfun database is listed and drawn disabled, and the Corrections done
-//! readout and Show vignette correction come with their own pull requests.
+//! the user edits with it, in the first pass (decisions 2 and 166): Correction method,
+//! Corrections, then the method's own rows, then the Manual vignette correction group,
+//! closed at first, under every method. Embedded metadata shows the Fine-tuning group,
+//! closed at first, holding Distortion, Vignetting, TCA red, TCA blue and Image scale;
+//! Lensfun database shows Target geometry, Scale, Mode, TCA override and, while it is on,
+//! TCA red and TCA blue (`lensfun`); Only manual vignette hides Corrections and the
+//! method's rows. Lensfun database is listed and drawn disabled, and gated: while the rows
+//! that choose the camera and the lens and the line of focal length, aperture and distance
+//! wait for the app to draw them, the tool binds nothing for it, so a correction no one can
+//! see or change never renders (`Tool`). Those controls are kept with no row, and the
+//! Corrections done readout and Show vignette correction come with their own pull requests.
 //!
 //! It drives `lens`, which an unedited photo does not run, and is switched (decision 32):
 //! off until a command writes a control, then on with darktable's `reload_defaults` for
 //! the photo: Embedded metadata where the raw carries corrections, else Lensfun database,
-//! and every correction, or distortion and vignetting alone on a monochrome raw. Each control
-//! is one parameter as it is, but for the manual vignette's three, which darktable's
-//! sliders show as percentages of a fraction. The Image scale's automatic scale, which
-//! writes 1, waits for the compute's readout (decision 19).
+//! and every correction, or distortion and vignetting alone on a monochrome raw. Each
+//! control is one parameter as it is, but for the manual vignette's three, which
+//! darktable's sliders show as percentages of a fraction, and Target geometry and Mode,
+//! whose options the operation's choices follow by name. The Image scale's automatic
+//! scale, which writes 1, waits for the compute's readout (decision 19); Scale's reads the
+//! operation's (`lensfun::apply`).
 //!
 //! The tool lists Embedded metadata only on a raw that carries corrections, and draws a
 //! fine-tune of a correction the raw's data does not hold disabled, as darktable's
 //! `gui_changed` (`lens.cc:4744-4829`) hides or leaves live by the kind of corrections the
-//! raw records (decision 30: only Exposure's two camera rows are ever hidden). It is not
-//! safe to copy and not in styles, as darktable's `IOP_FLAGS_UNSAFE_COPY` makes it
+//! raw records, and the TCA override and its two sliders on a monochrome raw, which
+//! darktable hides (decision 30: only Exposure's two camera rows are ever hidden). It is
+//! not safe to copy and not in styles, as darktable's `IOP_FLAGS_UNSAFE_COPY` makes it
 //! (decision 106).
 
-use apertrust_plugin::{ImageContext, LensCorrection as Recorded, Value};
+use apertrust_plugin::{ImageContext, LensCorrection as Recorded, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -49,7 +56,42 @@ use crate::definition::{
 use crate::mapping;
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
-pub struct LensCorrection;
+pub mod lensfun;
+
+/// Lens Correction, `GATED` while Lensfun database is gated: `LensCorrection`, which the
+/// app shows, or `Ungated`, which the tests of its binding and its rows drive.
+///
+/// While Lensfun database is gated, a method that holds it applies to no photo: the tool
+/// binds nothing, the method row shows it chosen and disabled, and Only manual vignette
+/// stays the choice that applies. The camera and the lens cannot be chosen yet, so a
+/// correction the person cannot see, choose or change must not render (rule 20). The one
+/// check is `applies`; the change that draws the lens list rows removes it, and with it
+/// `Ungated` and this parameter.
+pub struct Tool<const GATED: bool>;
+
+/// Lens Correction as the app shows it, Lensfun database gated.
+pub type LensCorrection = Tool<true>;
+
+/// Lens Correction with Lensfun database not gated: the same tool, whose method applies
+/// to every photo. For tests only, no list of tools holds it; the change that lifts the
+/// gate removes it.
+#[doc(hidden)]
+pub type Ungated = Tool<false>;
+
+// A type alias of a generic unit struct names no value, so each tool's value is a constant
+// of its alias's name, as a unit struct's is.
+#[expect(
+    non_upper_case_globals,
+    reason = "the tool's value, named as its type, as a unit struct's is"
+)]
+pub const LensCorrection: LensCorrection = Tool;
+
+#[doc(hidden)]
+#[expect(
+    non_upper_case_globals,
+    reason = "the tool's value, named as its type, as a unit struct's is"
+)]
+pub const Ungated: Ungated = Tool;
 
 /// The tool's id.
 pub const LENS_CORRECTION: &str = "lens_correction";
@@ -125,8 +167,9 @@ const FINE_TUNES: [&str; 5] = [
 ];
 
 /// darktable's hard ranges and defaults, its params' introspection's; each step darktable's
-/// `dt_bauhaus_slider_get_step` over its range, 0.01 for a span of 2.
-static CONTROLS: [Control; 10] = [
+/// `dt_bauhaus_slider_get_step` over its range, 0.01 for a span of 2. The Lensfun method's
+/// follow, in darktable's `gui_init` order, the camera's crop factor after the camera's name.
+static CONTROLS: [Control; 22] = [
     Control {
         id: "method",
         kind: ControlKind::Choice {
@@ -152,6 +195,45 @@ static CONTROLS: [Control; 10] = [
     Control::number("fine_tune_tca_red", (0.0, 2.0), 0.01, 1.0, None),
     Control::number("fine_tune_tca_blue", (0.0, 2.0), 0.01, 1.0, None),
     Control::number("image_scale", (0.1, 2.0), 0.01, 1.0, None),
+    // The Lensfun method's. The names are what the lens list rows choose, darktable's
+    // `char[128]`; the three fields are above 0 where a photo records them, 0 where it
+    // does not, and the crop factor is the camera's, which a camera chosen writes.
+    Control::text_of("camera_model", "", lensfun::NAME_BYTES),
+    Control::text_of("lens_model", "", lensfun::NAME_BYTES),
+    Control::number("crop_factor", (0.0, 100.0), 0.01, 0.0, None),
+    Control::number(
+        "focal_length",
+        (0.0, 10_000.0),
+        1.0,
+        0.0,
+        Some(Unit::Millimetres),
+    ),
+    Control::number("aperture", (0.0, 1000.0), 0.1, 0.0, None),
+    Control::number("distance", (0.0, lensfun::DISTANCE_MAX), 0.1, 1000.0, None),
+    Control {
+        id: "target_geometry",
+        kind: ControlKind::Choice {
+            options: &lensfun::TARGET_GEOMETRIES,
+            default: 0,
+            unported: &[],
+        },
+        unit: None,
+        unported: false,
+    },
+    Control::number("scale", (0.1, 2.0), 0.01, 1.0, None),
+    Control {
+        id: "mode",
+        kind: ControlKind::Choice {
+            options: &lensfun::MODES,
+            default: 0,
+            unported: &[],
+        },
+        unit: None,
+        unported: false,
+    },
+    Control::flag("tca_override", false),
+    Control::number("tca_red", (0.99, 1.01), 0.0001, 1.0, None),
+    Control::number("tca_blue", (0.99, 1.01), 0.0001, 1.0, None),
     // darktable's 0 to 1 fractions as percentages, a step of 1 % (`dt_bauhaus_slider_get_step`
     // over a factor of 100), its defaults 0, 0.5 and 0.5.
     Control::number("strength", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
@@ -176,7 +258,7 @@ static MANUAL_VIGNETTE: [Row; 3] = [
     Row::Slider(Slider::new("steepness").decimals(1)),
 ];
 
-static ROWS: [Row; 4] = [
+static ROWS: [Row; 5] = [
     Row::Choice {
         control: "method",
         style: ChoiceStyle::List,
@@ -202,6 +284,12 @@ static ROWS: [Row; 4] = [
             rows: &FINE_TUNING,
             ..Group::NONE
         })],
+    },
+    // The Lensfun method's.
+    Row::When {
+        control: "method",
+        is: &["lensfun_database"],
+        rows: &lensfun::ROWS,
     },
     Row::Group(Group {
         id: "manual_vignette_correction",
@@ -246,18 +334,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
-    kept: &[],
-    mapping: &[],
+    kept: &lensfun::KEPT,
+    mapping: &lensfun::MAPPING,
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
 };
 
 /// Every parameter of `lens` the schema holds: the embedded method's and the manual
-/// vignette's, which its controls bind, then the Lensfun method's, which no control sets
-/// until its rows are built, so the tool holds them at the operation's values for the photo
-/// ([`ProcessingTool::fixed`]), the camera's and the lens's names the photo's (decision
-/// 169).
+/// vignette's, the Lensfun method's, and `method` and `modify_flags`, which every method
+/// shares. Each has a control.
 static OWNS: [Owned; 22] = [
     Owned::new(LENS, "method"),
     Owned::new(LENS, "modify_flags"),
@@ -283,17 +369,18 @@ static OWNS: [Owned; 22] = [
     Owned::new(LENS, "tca_b"),
 ];
 
-/// Where the Lensfun method's parameters start in [`OWNS`].
-const LENSFUN_FIELDS: usize = 10;
-
 /// The reason a fine-tune of a correction the raw's data does not hold gives for being
 /// disabled (`tool-lens_correction-unavailable-not_recorded`).
 const NOT_RECORDED: &str = "not_recorded";
 /// Why a control but the method is disabled while the method cannot apply (`applies`).
 const METHOD_NOT_APPLIED: &str = "method_not_applied";
 /// Why the manual vignette's controls are disabled while the method is Lensfun database,
-/// which the tool does not bind yet, where Only manual vignette would apply them.
+/// which the tool does not bind yet (`applies`), where Only manual vignette would apply
+/// them.
 const LENSFUN_NOT_PORTED: &str = "lensfun_not_ported";
+/// Why TCA override and its two sliders are disabled on a monochrome raw, whose sensor has
+/// no colour fringes to correct (`lensfun::TCA_OVERRIDE`): darktable hides them there.
+const MONOCHROME: &str = "monochrome";
 
 /// Whether `control` is a fine-tune of a correction the raw's data does not hold, which
 /// moving changes nothing of: Distortion on a DNG without WarpRectilinear, Vignetting on a
@@ -329,12 +416,15 @@ fn acts(control: &str, (distortion, tca, vignetting): (bool, bool, bool)) -> boo
     }
 }
 
-/// Whether the method `method` can apply to `image`: not Lensfun database, not ported yet,
-/// nor Embedded metadata on a photo that records no corrections, held by an edit made on
-/// another. Correction method's row shows either, drawn disabled with its reason.
-fn applies(method: u32, image: &ImageContext) -> bool {
+/// Whether the method `method` can apply to `image`: not Lensfun database while it is
+/// `gated`, until the rows that choose the camera and the lens are drawn (the gate
+/// the change that draws those rows lifts, by removing its arm), nor Embedded metadata on a photo
+/// that records no corrections, held by an edit made on another. Correction method's row
+/// shows either drawn disabled with its reason. No command can set Lensfun database
+/// ([`ControlKind::Choice::unported`]), but a photo without corrections has it by default.
+fn applies(method: u32, image: &ImageContext, gated: bool) -> bool {
     match method {
-        LENSFUN_DATABASE => false,
+        LENSFUN_DATABASE => !gated,
         EMBEDDED_METADATA => recorded(image).is_some(),
         _ => true,
     }
@@ -364,15 +454,16 @@ fn monochrome(image: &ImageContext) -> bool {
         .is_some_and(|camera| camera.cfa.is_none())
 }
 
-impl ProcessingTool for LensCorrection {
+impl<const GATED: bool> ProcessingTool for Tool<GATED> {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }
 
     /// The definition's, with `reload_defaults`' method and corrections for the photo
     /// (`lens.cc:3816-3953`): Embedded metadata where the raw carries corrections, else
-    /// Lensfun database, which is not ported yet; every correction, distortion and
-    /// vignetting on a monochrome raw.
+    /// Lensfun database; every correction, distortion and vignetting on a monochrome raw;
+    /// and the Lensfun method's camera, lens, focal length, aperture and distance from the
+    /// photo's EXIF ([`lensfun::defaults`]).
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let method = default_method(image);
@@ -383,17 +474,12 @@ impl ProcessingTool for LensCorrection {
         };
         defaults.set("method", ControlValue::Choice(method));
         defaults.set("corrections", ControlValue::Choice(corrections));
+        lensfun::defaults(&mut defaults, image);
         defaults
     }
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
-    }
-
-    /// The Lensfun method's parameters, which no control sets yet: the operation's
-    /// values for the photo, darktable's `reload_defaults`.
-    fn fixed(&self) -> &'static [Owned] {
-        &OWNS[LENSFUN_FIELDS..]
     }
 
     /// The method lists Embedded metadata only on a raw that carries corrections, as
@@ -407,6 +493,8 @@ impl ProcessingTool for LensCorrection {
                 .filter(|&method| method != "embedded_metadata" || recorded(image).is_some())
                 .collect(),
             "corrections" => CORRECTIONS.to_vec(),
+            "target_geometry" => lensfun::TARGET_GEOMETRIES.to_vec(),
+            "mode" => lensfun::MODES.to_vec(),
             _ => Vec::new(),
         }
     }
@@ -415,9 +503,21 @@ impl ProcessingTool for LensCorrection {
     /// leaving all out (`acts`), nor where the raw's data holds none of it
     /// (`not_recorded`; decision 30, darktable shows these live or hides them, and moving
     /// them changes nothing). Every control but the method acts on nothing while the
-    /// method cannot apply to the photo (`applies`), since the tool then binds nothing.
+    /// method cannot apply to the photo (`applies`), since the tool then binds nothing,
+    /// the fine-tunes and Image scale while the method is not Embedded metadata and the
+    /// Lensfun method's controls while it is not Lensfun database, whose rows are then
+    /// hidden, and TCA override and its sliders on a monochrome raw, which darktable
+    /// hides.
     fn available(&self, control: &str, values: &Controls, image: &ImageContext) -> bool {
-        if control != "method" && !applies(values.choice("method"), image) {
+        let method = values.choice("method");
+        if control != "method" && !applies(method, image, GATED) {
+            return false;
+        }
+        let acts_under = |own: &[&str], under| !own.contains(&control) || method == under;
+        if !acts_under(&FINE_TUNES, EMBEDDED_METADATA)
+            || !acts_under(&lensfun::LENSFUN_ONLY, LENSFUN_DATABASE)
+            || (monochrome(image) && lensfun::TCA_OVERRIDE.contains(&control))
+        {
             return false;
         }
         let asked = ASKS
@@ -428,10 +528,11 @@ impl ProcessingTool for LensCorrection {
         !left_out && !not_recorded(control, image)
     }
 
-    /// Why a fine-tune is disabled where the raw's data holds no such correction, and
-    /// any control but the method while the method cannot apply, the manual vignette's
-    /// saying that Lensfun database is not ported yet where Only manual vignette would
-    /// apply them; while Corrections is None the control's own tooltip stands.
+    /// Why a fine-tune is disabled where the raw's data holds no such correction, any
+    /// control but the method while the method cannot apply, the manual vignette's saying
+    /// that Lensfun database is not ported yet where Only manual vignette would apply them,
+    /// and TCA override with its sliders on a monochrome raw; while Corrections is None
+    /// the control's own tooltip stands.
     fn unavailable(
         &self,
         id: &str,
@@ -439,40 +540,44 @@ impl ProcessingTool for LensCorrection {
         image: &ImageContext,
     ) -> Option<&'static str> {
         let method = values.choice("method");
-        let not_applied = id != "method" && !applies(method, image);
+        let not_applied = id != "method" && !applies(method, image, GATED);
         let manual = PERCENTAGES.iter().any(|&(control, _)| control == id);
+        let no_fringes =
+            method == LENSFUN_DATABASE && monochrome(image) && lensfun::TCA_OVERRIDE.contains(&id);
         (not_recorded(id, image).then_some(NOT_RECORDED))
             .or_else(|| {
                 (not_applied && manual && method == LENSFUN_DATABASE).then_some(LENSFUN_NOT_PORTED)
             })
             .or_else(|| not_applied.then_some(METHOD_NOT_APPLIED))
+            .or_else(|| no_fringes.then_some(MONOCHROME))
     }
 
     /// Each control off its default sets its parameter, as it is, the manual vignette's
     /// percentages as the fractions darktable stores; the method and the
     /// corrections by their options' places among the operation's choices, which the
     /// tool's lists keep. Only manual vignette sets the manual vignette alone, since its
-    /// Corrections and Fine-tuning are hidden and the operation reads none of them. The
-    /// method is always set, so the tool on plans its operation
-    /// ([`Self::planned_while_on`]), but for a method that cannot apply to the photo
-    /// (`applies`): that binds nothing, so the photo renders without the tool, as its
-    /// method row shows, where the operation would refuse it and fail the whole render.
+    /// Corrections and Fine-tuning are hidden and the operation reads none of them;
+    /// Embedded metadata the fine-tunes, and Lensfun database its own controls
+    /// ([`lensfun::bind`]), each hidden while the method is another. The method is
+    /// always set, so the tool on plans its operation ([`Self::planned_while_on`]), but
+    /// for a method that cannot apply to the photo (`applies`): that binds nothing, so the
+    /// photo renders without the tool, as its method row shows, where the operation would
+    /// refuse it and fail the whole render.
     fn bind(&self, values: &ToolValues, image: &ImageContext, _base: &Base) -> Vec<Setting> {
         let method = values
             .choice("method")
             .unwrap_or_else(|| default_method(image));
-        if !applies(method, image) {
+        if !applies(method, image, GATED) {
             return Vec::new();
         }
-        let hidden = method == ONLY_MANUAL_VIGNETTE;
-        let method = Setting::new(LENS, "method", Value::Choice(method));
+        let only_vignette = method == ONLY_MANUAL_VIGNETTE;
         let chosen = values
             .choice("corrections")
-            .filter(|_| !hidden)
+            .filter(|_| !only_vignette)
             .map(|corrections| Setting::new(LENS, "modify_flags", Value::Choice(corrections)));
         let numbers = BOUND
             .iter()
-            .filter(|_| !hidden)
+            .filter(|_| method == EMBEDDED_METADATA)
             .filter_map(|&(control, param)| {
                 Some(Setting::new(
                     LENS,
@@ -480,6 +585,10 @@ impl ProcessingTool for LensCorrection {
                     Value::Float(values.number(control)?),
                 ))
             });
+        let own = (method == LENSFUN_DATABASE)
+            .then(|| lensfun::bind(values))
+            .into_iter()
+            .flatten();
         let fractions = PERCENTAGES.iter().filter_map(|&(control, param)| {
             let shown = values.number(control)?;
             Some(Setting::new(
@@ -488,11 +597,25 @@ impl ProcessingTool for LensCorrection {
                 Value::Float(mapping::stored(shown, PERCENT)),
             ))
         });
-        std::iter::once(method)
+        std::iter::once(Setting::new(LENS, "method", Value::Choice(method)))
             .chain(chosen)
             .chain(numbers)
+            .chain(own)
             .chain(fractions)
             .collect()
+    }
+
+    /// The automatic scale of Lensfun database's Scale, from the operation's
+    /// ([`lensfun::apply`]).
+    fn apply(
+        &self,
+        compute: &str,
+        _readings: &[(&str, &ReadoutValue)],
+        computed: &[(&str, f32)],
+        values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Controls> {
+        lensfun::apply(compute, computed, values)
     }
 
     /// Its operation runs only while its binding sets it, which it does unless the method
