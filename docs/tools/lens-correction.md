@@ -203,7 +203,7 @@ One line of three fields, `Row::Fields` (decision 107), as darktable's `dt_gui_h
 #### Scale
 
 - **Scale** is darktable's Lensfun scale slider, digits 3, its default the automatic scale `reload_defaults` works out for the photo's camera and lens.
-- **Its end,** a `Compute` end item with the refresh icon, the automatic scale (decision 107), one change: the session works out the operation's `computed("lensfun_autoscale")` for the current camera and lens on the full-resolution photo, and the tool's `apply` writes it (planned). Image scale's end is the same compute for the embedded method, its `apply` writing 1.
+- **Its end,** a `Compute` end item with the refresh icon, the automatic scale (decision 107), one change: the session works out the operation's `computed("lensfun_autoscale")` for the current camera and lens on the full-resolution photo and passes it to the tool's `apply` (built, `ComputeEnd::computed`), which writes it (planned). Image scale's end is the same compute for the embedded method, its `apply` writing 1.
 - **One compute, `automatic_scale`,** serves both: it writes the chosen method's scale. Only one of the two rows shows at a time.
 
 #### TCA override

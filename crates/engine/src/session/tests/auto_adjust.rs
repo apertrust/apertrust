@@ -719,7 +719,13 @@ fn light_from_photo(driven: &mut Driven, tool: &dyn ProcessingTool) -> Option<Co
         &open.image,
     );
     let values = open.edit.every(tool, &image);
-    tool.apply(LIGHT_FROM_PHOTO, &[(CHROMA_GRID, &value)], &values, &image)
+    tool.apply(
+        LIGHT_FROM_PHOTO,
+        &[(CHROMA_GRID, &value)],
+        &[],
+        &values,
+        &image,
+    )
 }
 
 /// W17: White balance's auto adjust (decision 156) writes the coefficients its compute
@@ -1532,7 +1538,7 @@ fn metered_level(driven: &mut Driven) -> f32 {
     let readings = [(METERED, &value)];
     let mut values = Controls::new();
     values.set("level", ControlValue::Number(0.0));
-    let writes = Metering.apply("meter", &readings, &values, &testing::image());
+    let writes = Metering.apply("meter", &readings, &[], &values, &testing::image());
     writes.expect("it works out a level").number("level")
 }
 

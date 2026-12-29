@@ -15,13 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, Control,
-    ControlKind, Coordinate, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, Field,
-    FieldOf, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives, MenuEntry,
-    MenuItem, ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout, PresetRow,
-    ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator,
-    SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, TemperatureScale, ToolDefinition, Track, Unit,
-    View, ViewEnd, Widget, is_id,
+    ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead,
+    Control, ControlKind, Coordinate, Curve, Cut, DefinitionError, End, Excluded, Face, Fact,
+    Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives,
+    MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout,
+    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section,
+    Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, TemperatureScale, ToolDefinition,
+    Track, Unit, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -3395,6 +3395,7 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
             id,
             face: Face::Text,
             unported,
+            computed: &[],
         })
     }
     let contrast = || Row::Slider(Slider::new("contrast"));
@@ -3449,6 +3450,7 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
         id: "auto",
         face: Face::Icon(ButtonIcon::Wand),
         unported: false,
+        computed: &[],
     });
     let wanded = Row::Slider(Slider::new("contrast").end(wand));
     let wands = ProcessingDefinition {
@@ -3577,6 +3579,7 @@ fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_
         id: "fit",
         face: Face::Icon(ButtonIcon::Straighten),
         unported: true,
+        computed: &[],
     });
     let eye = End::View(ViewEnd {
         id: "zones",
@@ -3635,6 +3638,7 @@ fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_
             id: "fit",
             face: Face::Text,
             unported: true,
+            computed: &[],
         }
     });
     let built = group_ending("fit", GroupKind::Options, CONTRAST, &[built]);
@@ -3642,6 +3646,18 @@ fn a_group_s_header_holds_a_compute_or_a_view_on_a_collapsible_or_options_group_
         page_ending(std::slice::from_ref(&built)).check(),
         Err(DefinitionError::EndNotBuilt("fit"))
     );
+    // Or from what an operation computes (decision 87), with no readout.
+    let computing = End::Compute(ComputeEnd {
+        id: "fit",
+        face: Face::Text,
+        unported: false,
+        computed: &[ComputedRead {
+            id: "lensfun_autoscale",
+            operation: "lens",
+        }],
+    });
+    let computing = group_ending("fit", GroupKind::Options, CONTRAST, &[computing]);
+    assert_eq!(page_ending(&[computing]).check(), Ok(()));
 }
 
 /// A one-shot picker (`Picker::once`) is the one picker a group's header draws, on a
@@ -3907,6 +3923,7 @@ fn an_icon_of_each_state_is_an_action_s_face_worded_by_each_state() {
         id: "auto",
         face: either,
         unported: true,
+        computed: &[],
     });
     let computed = line(LineStart::Label("auto"), None, &[compute]);
     assert_eq!(

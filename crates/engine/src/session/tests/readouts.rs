@@ -408,6 +408,7 @@ fn fit_zones_writes_what_the_tool_works_out_from_the_current_reading() {
         .apply(
             "fit_zones",
             &[("mask_histogram", value)],
+            &[],
             &shown,
             &testing::image(),
         )
@@ -473,6 +474,7 @@ fn a_slider_s_wand_writes_its_own_control_alone() {
             .apply(
                 wand,
                 &[("mask_histogram", value)],
+                &[],
                 &shown,
                 &testing::image(),
             )

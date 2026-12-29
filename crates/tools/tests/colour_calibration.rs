@@ -1620,7 +1620,7 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
             let come = [(CHROMA_GRID, Ok(&reading))];
             let ready = ColourCalibration.auto_adjust_ready(&values, &image, &[], &come);
             assert_eq!(ready, Ok(()), "{case}");
-            let writes = ColourCalibration.apply(LIGHT_FROM_PHOTO, &readings, &values, &image);
+            let writes = ColourCalibration.apply(LIGHT_FROM_PHOTO, &readings, &[], &values, &image);
             let writes = writes.expect(&case);
             let ControlValue::Choice(light) = writes.get("light").cloned().expect(&case) else {
                 panic!("{case}: Light");
@@ -1647,7 +1647,7 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
             models.insert(model.to_darktable());
             // Another compute writes nothing.
             assert_eq!(
-                ColourCalibration.apply("other", &readings, &values, &image),
+                ColourCalibration.apply("other", &readings, &[], &values, &image),
                 None
             );
         }
@@ -1682,7 +1682,7 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
         ColourCalibration.auto_adjust_ready(values, image, &[], &come)
     };
     let apply = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
-        ColourCalibration.apply(LIGHT_FROM_PHOTO, readings, values, image)
+        ColourCalibration.apply(LIGHT_FROM_PHOTO, readings, &[], values, image)
     };
     // It cannot tell: a reading strongly saturated, one of too few cells.
     let [r, _, b] = Matrices::camera(&matrix).coefficients(5000.0, 1.0);

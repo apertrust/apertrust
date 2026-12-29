@@ -741,6 +741,7 @@ fn a_utility_s_group_carries_no_end_items() {
             id: "fit",
             face: Face::Icon(ButtonIcon::Straighten),
             unported: false,
+            computed: &[],
         })],
     })];
     assert_eq!(with(ROWS).check(), Err(DefinitionError::GroupEnd("more")));

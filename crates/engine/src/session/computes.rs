@@ -16,15 +16,16 @@
 
 //! A tool's `Compute` end item run by the session (decision 107): what the tool's pure
 //! `ProcessingTool::apply` works out from the current reading of each of its readouts
-//! (decision 19), applied as one `SetControls`, so it is one change and one step of the
-//! tool, as a client's own writes are.
+//! (decision 19) and what operations compute that the end item reads (decision 87),
+//! applied as one `SetControls`, so it is one change and one step of the tool, as a
+//! client's own writes are.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_plugin::ReadoutValue;
-use apertrust_tools::{ControlValue, ProcessingTool};
+use apertrust_plugin::{Operation, ReadoutValue};
+use apertrust_tools::{ComputedRead, ControlValue, ProcessingTool};
 
-use super::{Command, Engine, SessionError, values};
+use super::{Command, Engine, Open, SessionError, values};
 use crate::edit;
 
 impl Engine {
@@ -68,9 +69,10 @@ impl Engine {
         Ok(Command::SetControls { tool, values })
     }
 
-    /// What `processing`'s `compute` writes from `readings` over the open photo's edit, on
-    /// the photo's context as the tool's pure functions take it, as the controls to set:
-    /// none where the tool works out nothing, or its code panics.
+    /// What `processing`'s `compute` writes from `readings` and what the end item reads of
+    /// what operations compute over the open photo's edit, on the photo's context as the
+    /// tool's pure functions take it, as the controls to set: none where the tool works
+    /// out nothing, or its code panics.
     pub(super) fn apply_compute(
         &self,
         processing: &dyn ProcessingTool,
@@ -79,6 +81,8 @@ impl Engine {
     ) -> Option<Vec<(String, ControlValue)>> {
         let open = self.open.as_ref()?;
         let values = open.edit.every(processing, &open.image);
+        let reads = processing.definition().computed_by(compute);
+        let computed = computed(open, self.operations, &self.tools, reads);
         let applied = catch_unwind(AssertUnwindSafe(|| {
             let image = values::for_tool(
                 processing,
@@ -87,7 +91,7 @@ impl Engine {
                 self.operations,
                 &open.image,
             );
-            processing.apply(compute, readings, &values, &image)
+            processing.apply(compute, readings, &computed, &values, &image)
         }));
         let writes = applied
             .inspect_err(|_| {
@@ -102,4 +106,28 @@ impl Engine {
                 .collect(),
         )
     }
+}
+
+/// What each of `reads` computes from the open photo as its edit renders it, on the
+/// photo's own context, as an export plans it (decision 87), by id: none of an operation
+/// the edit plans no instance of, or that computes nothing.
+fn computed(
+    open: &Open,
+    operations: &[&dyn Operation],
+    tools: &[&dyn ProcessingTool],
+    reads: &[ComputedRead],
+) -> Vec<(&'static str, f32)> {
+    if reads.is_empty() {
+        return Vec::new();
+    }
+    let instances = edit::instances(&open.edit, operations, tools, &open.image).instances;
+    let mut plans = values::UpTo::new(&instances, &open.image, open.raw.sensor);
+    (reads.iter())
+        .filter_map(|read| {
+            Some((
+                read.id,
+                values::computed(&mut plans, read.id, read.operation)?,
+            ))
+        })
+        .collect()
 }

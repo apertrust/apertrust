@@ -364,6 +364,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     id: FIT_ZONE_SHIFT,
                                     face: Face::Icon(ButtonIcon::Wand),
                                     unported: false,
+                                    computed: &[],
                                 },
                             ))),
                             Row::When {
@@ -374,6 +375,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                         id: FIT_ZONE_SPREAD,
                                         face: Face::Icon(ButtonIcon::Wand),
                                         unported: false,
+                                        computed: &[],
                                     }),
                                 ))],
                             },
@@ -411,6 +413,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 id: FIT_ZONES,
                                 face: Face::Icon(ButtonIcon::Wand),
                                 unported: false,
+                                computed: &[],
                             }),
                             End::View(ViewEnd {
                                 id: ZONES,
@@ -674,6 +677,7 @@ impl ProcessingTool for ToneEqualizer {
         &self,
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
+        _: &[(&str, f32)],
         values: &Controls,
         _: &ImageContext,
     ) -> Option<Controls> {

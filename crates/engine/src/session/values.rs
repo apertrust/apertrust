@@ -134,16 +134,16 @@ impl<'a, 'o> UpTo<'a, 'o> {
     }
 }
 
-/// What `computed`'s operation computes from the photo as `plans`' instances render it
+/// What `operation` computes as `id` from the photo as `plans`' instances render it
 /// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
 /// an export plans the operations up to it, so on the levels rawprepare leaves, or on the
 /// plan's output where the plan leaves it out as having nothing to do. `None` where the
 /// edit plans no instance of the operation, or the plan fails.
-fn computed(plans: &mut UpTo, computed: &apertrust_tools::Computed) -> Option<f32> {
-    let target = plans.instance(computed.operation)?;
+pub(super) fn computed(plans: &mut UpTo, id: &str, operation: &str) -> Option<f32> {
+    let target = plans.instance(operation)?;
     let image = plans.image;
-    let plan = plans.plan(computed.operation)?;
-    let at = (plan.operations.iter()).position(|operation| operation.id == computed.operation);
+    let plan = plans.plan(operation)?;
+    let at = (plan.operations.iter()).position(|planned| planned.id == operation);
     let input = match at {
         Some(0) => plan.input,
         Some(at) => plan.operations[at - 1].output_desc,
@@ -154,7 +154,7 @@ fn computed(plans: &mut UpTo, computed: &apertrust_tools::Computed) -> Option<f3
         .schema()
         .resolve_over(&operation.defaults(image), &target.params)
         .ok()?;
-    operation.computed(computed.id, &params, image, &input)
+    operation.computed(id, &params, image, &input)
 }
 
 /// The options each choice of `tools` lists on `image`, by tool and control
@@ -548,7 +548,7 @@ impl Open {
         let noted = notes::noted(&mut plans, tools);
         notes::report(&mut tools_state, noted, &mut self.noted);
         for (at, row, shown) in shown_computed {
-            tools_state[at].computed[row].value = computed(&mut plans, &shown);
+            tools_state[at].computed[row].value = computed(&mut plans, shown.id, shown.operation);
         }
         Values {
             tools: tools_state,

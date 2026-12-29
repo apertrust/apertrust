@@ -21,6 +21,7 @@ mod auto_adjust;
 mod batch;
 mod chunks;
 mod classifiers;
+mod computes;
 mod controls;
 mod crop_frame;
 mod device_lost;

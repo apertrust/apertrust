@@ -67,10 +67,10 @@ use serde::{Deserialize, Serialize};
 
 pub use definition::{
     AUTO_ADJUST, ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd,
-    Computed, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorDoes, CursorGroup,
-    CursorGroupDef, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, FactEnd, Field,
-    FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Listed,
-    ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
+    Computed, ComputedRead, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorDoes,
+    CursorGroup, CursorGroupDef, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, FactEnd,
+    Field, FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart,
+    Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
     MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn, OperationReadout, PhotoModeDef, Picker,
     PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef,
     Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords,
@@ -530,17 +530,21 @@ pub trait ProcessingTool: Send + Sync {
     /// What its `Compute` end item `compute` writes (decision 107; [`End::Compute`]), or
     /// the compute its auto adjust names ([`AutoAdjust::Compute`]): each control it sets
     /// with its new value, worked out from `readings`, the current reading of each of
-    /// [`ProcessingDefinition::readouts`] by id (decision 19), `values`, every control, the
-    /// edit's over the defaults, and `image`, the photo's context with the tool's stage, as
-    /// [`Self::pick`] has it, White Balance's camera matrix among it (decision 156). The
-    /// session runs it on `Command::Compute` and in `Command::AutoAdjust`, and applies what
-    /// it gives as one `SetControls`. Pure, as [`Self::bind`] is, so the tool's tests drive
-    /// it with readings and no GPU. `None`, as provided, for a compute the tool does not
-    /// run, and where the readings give nothing to write.
+    /// [`ProcessingDefinition::readouts`] by id (decision 19), `computed`, what operations
+    /// compute that the end item reads ([`ComputeEnd::computed`], decision 87) by id, each
+    /// left out where the edit plans none of its operation or it computes nothing, `values`,
+    /// every control, the edit's over the defaults, and `image`, the photo's context with
+    /// the tool's stage, as [`Self::pick`] has it, White Balance's camera matrix among it
+    /// (decision 156). The session runs it on `Command::Compute` and in
+    /// `Command::AutoAdjust`, and applies what it gives as one `SetControls`. Pure, as
+    /// [`Self::bind`] is, so the tool's tests drive it with readings and no GPU. `None`, as
+    /// provided, for a compute the tool does not run, and where the readings give nothing
+    /// to write.
     fn apply(
         &self,
         _compute: &str,
         _readings: &[(&str, &ReadoutValue)],
+        _computed: &[(&str, f32)],
         _values: &Controls,
         _image: &ImageContext,
     ) -> Option<Controls> {

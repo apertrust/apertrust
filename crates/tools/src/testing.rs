@@ -21,7 +21,7 @@
 //! darktable's sliders, which each tool's slider table is held to
 //! ([`slider_differences`]); [`UnknownCamera`], whose every render notes that Lens
 //! correction's Lensfun method finds no camera; [`LensNames`], whose camera and lens are
-//! text controls with lists; and, in this crate alone, the fixtures the
+//! text controls with lists and whose Scale computes lens's automatic scale; and, in this crate alone, the fixtures the
 //! tests of a tool's definition share (`definition`).
 
 mod auto_adjusting;
@@ -33,7 +33,7 @@ mod unknown_camera;
 pub use auto_adjusting::{
     LIFTING_BRIGHT, Leveling, Lifting, METER, METERED, METERED_ENOUGH, Metering,
 };
-pub use lens_names::LensNames;
+pub use lens_names::{AUTO_SCALE, LensNames};
 pub use unknown_camera::{UNKNOWN_CAMERA, UNKNOWN_CAMERA_NOTE, UnknownCamera};
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};

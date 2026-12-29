@@ -1289,6 +1289,7 @@ impl ProcessingTool for ColourCalibration {
         &self,
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
+        _: &[(&str, f32)],
         values: &Controls,
         image: &ImageContext,
     ) -> Option<Controls> {

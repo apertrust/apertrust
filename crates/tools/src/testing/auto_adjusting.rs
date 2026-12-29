@@ -308,6 +308,7 @@ impl ProcessingTool for Metering {
         &self,
         compute: &str,
         readings: &[(&str, &ReadoutValue)],
+        _: &[(&str, f32)],
         values: &Controls,
         _: &ImageContext,
     ) -> Option<Controls> {

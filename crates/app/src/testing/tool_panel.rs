@@ -825,6 +825,7 @@ pub(crate) static WANDED: ProcessingDefinition = ProcessingDefinition {
                             id: FIT,
                             face: apertrust_tools::Face::Icon(apertrust_tools::ButtonIcon::Wand),
                             unported: false,
+                            computed: &[],
                         })],
                     }),
                 ],
