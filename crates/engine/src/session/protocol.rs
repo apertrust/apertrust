@@ -1550,8 +1550,9 @@ pub struct ReadoutState {
 /// A computed value ([`apertrust_tools::Row::Computed`], or one a field's list is cut to,
 /// [`apertrust_tools::FieldList`]): the number its operation computes from the photo as the
 /// edit renders it, as `prepare` computes it (`Operation::computed`), asked only while the
-/// tool's controls show the row or the line; `None` while hidden, and while the operation
-/// computes none, as without a raw's histogram or a lens found.
+/// tool's controls show the row or the line, a list's as if the tool were on while it is
+/// off; `None` while hidden, and while the operation computes none, as without a raw's
+/// histogram or a lens found.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComputedState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]

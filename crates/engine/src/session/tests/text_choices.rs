@@ -94,17 +94,6 @@ fn listed(driven: &Driven, param: &str, camera: &str, typed: Option<&str>) -> Te
         .unwrap()
 }
 
-/// The synthetic photo, its EXIF naming a Fujifilm X-T5 and its XF18mmF2 R.
-fn synthetic_on_an_x_t5(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
-    let (mut metadata, mosaic) = synthetic(path)?;
-    if let Some(camera) = metadata.image.camera.as_mut() {
-        camera.exif_lens.maker = "FUJIFILM".to_owned();
-        camera.exif_lens.model = "X-T5".to_owned();
-        camera.exif_lens.lens = "XF18mmF2 R".to_owned();
-    }
-    Ok((metadata, mosaic))
-}
-
 /// The lists come on request, as lens gives them for the edit as it stands, in the
 /// command's number: every camera, the synthetic photo naming none; the lenses for the
 /// camera chosen; a typed name's lenses on every mount; with the tool off on a photo

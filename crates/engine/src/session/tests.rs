@@ -95,6 +95,6 @@ use support::{
     direct, edit, ended, failures, file, fitted, follow, frame, frame_after, frame_pixels,
     frame_through, framed, gpu, grain_and_bias, hide, history, job_of, last_frame, library_of,
     live, look, of_job, on, open_folder, open_live, pair, photo_folder, pixels, placed, rated,
-    refusal, reset, set, slot_of, spawned, start, start_with, synthetic, taken, undo, until,
-    unviewed, values, viewed, write_elsewhere, written,
+    refusal, reset, set, slot_of, spawned, start, start_with, synthetic, synthetic_on_an_x_t5,
+    taken, undo, until, unviewed, values, viewed, write_elsewhere, written,
 };

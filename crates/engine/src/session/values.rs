@@ -30,7 +30,10 @@ use std::time::Instant;
 
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues};
 use apertrust_tools::check;
-use apertrust_tools::{Base, ControlKind, Controls, Mark, ProcessingTool, Setting, ToolValues};
+use apertrust_tools::{
+    Base, ControlKind, Controls, Mark, ProcessingDefinition, ProcessingTool, Row, Setting,
+    ToolValues,
+};
 
 use super::{
     ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
@@ -162,6 +165,20 @@ pub(super) fn resolved(instance: &pipeline::Instance, image: &ImageContext) -> O
         .schema()
         .resolve_over(&defaults, &instance.params)
         .ok()
+}
+
+/// Whether `id` is a value one of `definition`'s field lists is cut to
+/// ([`apertrust_tools::FieldList::reads`]): the only computed values the values report
+/// reads as if the tool were on while it is off.
+fn lists_read(definition: &ProcessingDefinition, id: &str) -> bool {
+    let lists = (definition.rows()).flat_map(|row| match row {
+        Row::Fields(fields) => fields.fields,
+        _ => &[],
+    });
+    let mut reads = lists
+        .filter_map(|field| field.of.list())
+        .flat_map(|list| list.reads);
+    reads.any(|read| read.id == id)
 }
 
 /// The options each choice of `tools` lists on `image`, by tool and control
@@ -485,7 +502,10 @@ impl Open {
                 let computed = definition.computed(&values);
                 for (row, (value, shown)) in computed.iter().enumerate() {
                     if *shown {
-                        shown_computed.push((at, row, *value));
+                        // An off tool's field lists follow the photo as if it were on, as
+                        // darktable fills Lens correction's with its module off.
+                        let as_on = !enabled && lists_read(definition, value.id);
+                        shown_computed.push((at, row, *value, as_on));
                     }
                 }
                 ToolState {
@@ -557,8 +577,21 @@ impl Open {
         let mut plans = UpTo::new(&instances, &live, self.raw.sensor);
         let noted = notes::noted(&mut plans, tools);
         notes::report(&mut tools_state, noted, &mut self.noted);
-        for (at, row, shown) in shown_computed {
+        let (as_on, as_rendered): (Vec<_>, Vec<_>) =
+            shown_computed.into_iter().partition(|(.., as_on)| *as_on);
+        for (at, row, shown, _) in as_rendered {
             tools_state[at].computed[row].value = computed(&mut plans, shown.id, shown.operation);
+        }
+        // Each off tool's lists from its own plans, its instances made once a report.
+        let mut off_tools: Vec<usize> = as_on.iter().map(|&(at, ..)| at).collect();
+        off_tools.dedup();
+        for at in off_tools {
+            let on = self.as_on(tools[at], operations, tools, &live);
+            let mut plans = UpTo::new(&on, &live, self.raw.sensor);
+            for &(_, row, shown, _) in as_on.iter().filter(|&&(of, ..)| of == at) {
+                tools_state[at].computed[row].value =
+                    computed(&mut plans, shown.id, shown.operation);
+            }
         }
         Values {
             tools: tools_state,
@@ -575,6 +608,27 @@ impl Open {
                 })
                 .collect(),
         }
+    }
+
+    /// The instances of the edit as the live frame shows them on `live`, but with `tool`,
+    /// which is off, bound as switched on with its own values: what its field lists are cut
+    /// to while it is off ([`lists_read`]).
+    fn as_on<'o>(
+        &self,
+        tool: &dyn ProcessingTool,
+        operations: &[&'o dyn Operation],
+        tools: &[&dyn ProcessingTool],
+        live: &ImageContext,
+    ) -> Vec<pipeline::Instance<'o>> {
+        let id = tool.definition().tool.id;
+        let mut edit = self.shown().into_owned();
+        // A hidden tool's own values, which the shown edit leaves out.
+        if let Some(own) = self.edit.tools.get(id) {
+            edit.tools.insert(id.to_owned(), own.clone());
+        }
+        // Never refused: an always-on tool is never off.
+        let _ = edit.enable(tool, true);
+        edit::instances_over(&edit, operations, tools, live, &self.base).instances
     }
 
     /// Each of the tool's preset rows while its controls hold `values`, every control,
