@@ -1,6 +1,6 @@
 # Port spec: demosaic
 
-Source: darktable (the reference release, commit 20891f6c6f), `src/iop/demosaic.c` (`reload_defaults()`, `commit_params()`, `process()`), with `src/iop/demosaicing/ppg.c` (`demosaic_ppg`), `rcd.c` (`rcd_demosaic`), `xtrans.c` (`xtrans_markesteijn_interpolate`) and `vng.c` (`_vng_lininterpolate`). OpenCL: `data/kernels/demosaic_rcd.cl` and `demosaic_markesteijn.cl`, whose per-pixel form the kernel follows. The reference is darktable's CPU path.
+Source: darktable (the reference release, commit 20891f6c6f), `src/iop/demosaic.c` (`reload_defaults()`, `commit_params()`, `process()`), with `src/iop/demosaicing/ppg.c` (`demosaic_ppg`), `rcd.c` (`rcd_demosaic`), `xtrans.c` (`xtrans_markesteijn_interpolate`) and `vng.c` (`_vng_lininterpolate`). OpenCL: `data/kernels/demosaic_rcd.cl` and `demosaic_markesteijn.cl`, whose per-pixel form the kernel follows. The reference is darktable's CPU path. Markesteijn's homogeneity threshold and the third of its 2×2 blocks of green follow darktable 5.8.0 instead (`release-5.8.0`, commits c57e176834 and 152028f1f7), ahead of the reference release (decision 3).
 
 Status: ported.
 
@@ -62,10 +62,10 @@ The kernel follows the CPU loops' bounds exactly, and their planes:
 - green in four directions;
 - red and blue at solitary greens (six steps, alternately horizontal and vertical, the better of the two by steepness for the last two directions);
 - red at blue and blue at red;
-- red and blue for the 2×2 blocks of green (the first two directions only, as darktable fills them);
+- red and blue for the 2×2 blocks of green (the first two directions only, as darktable fills them), multiplied by a third as 5.8.0 does, not divided by 3;
 - YPbPr (ITU-R BT.2020);
 - second derivatives along each direction;
-- homogeneity counts against 8 times the smallest derivative, then their 5×5 sums;
+- homogeneity counts against 8 times the smallest derivative, at least 1e-10 as in 5.8.0, then their 5×5 sums;
 - the mean of the directions within an eighth of the most homogeneous.
  `_vng_lininterpolate` then replaces everything within 12 photosites of the edges. On the outermost photosites it takes each colour's mean in the 3×3 neighbourhood. Inside them it takes a weighted mean of each colour's neighbours (2 along the axes, 1 on the diagonals).
 
@@ -92,6 +92,7 @@ darktable's OpenCL RCD computes the discrimination planes over a wider area than
 - **A pattern of four colours and a raw with no pattern are refused** (`prepare`: colour filters other than red, green and blue; monochrome raws), so their darktable defaults, VNG4 and Monochrome, which the operation's defaults follow, never render.
 - **The declared crop** (decision 23): darktable writes the whole active area, with PPG or VNG at its edges; Apertrust writes the manufacturer's size, so on most cameras the edge bands are cropped away.
 - **Contrast sensitivity's default** is the params' 0.4. darktable's `reload_defaults` computes `cs_thrs` from the photo (`_get_variance_threshold`, `src/iop/demosaicing/capture.c`, line 49). It is 0.07 lower for a raw white point above 4096, then 0.012 lower for each 100 ISO below 600 and higher above, the ISO within 100 to 1000. Capture sharpening is not ported, so it never renders.
+- **Two of darktable 5.8.0's Markesteijn fixes, ahead of the reference release:** the homogeneity threshold is `max(8 × smallest, 1e-10)`, so a flat region of zero derivatives, black or clipped, is not decided by exact equality, and the 2×2 blocks of green multiply by a third, as a division rounds differently (WGSL's to 2.5 ULP) and tips the choices after it. 5.8.0's other Markesteijn changes are in code not ported: the same third in the 3-pass green recalculation and in frequency domain chroma, and the OpenCL kernels.
 - **Memory:** RCD's planes take about 26 bytes per photosite and Markesteijn's 96 (darktable's CPU path works in tiles); the engine's tiling bounds them.
 
 ## Tool binding notes
@@ -124,7 +125,7 @@ None: the raw stage exports no derivatives (decision 21).
 
 ## Test plan
 
-- **`apertrust-golden raw-run`:** rawprepare, temperature and demosaic with their defaults on the GPU, against darktable's render with the same parameters and its own demosaic, compared over the declared crop. Passes when under 0.05% of pixels differ by more than 1e-4 and the mean difference is under 1e-6. Rounding tips the occasional direction choice, most often Markesteijn's homogeneity ties across flat, clipped highlights (the X100VI's differing pixels have a median green of 0.995, at the white point). A porting error shows as a mean above 1e-6 and whole percents of pixels, as the lossy ARWs' different input does.
+- **`apertrust-golden raw-run`:** rawprepare, temperature and demosaic with their defaults on the GPU, against darktable's render with the same parameters and its own demosaic, compared over the declared crop. It renders darktable's side with the reference release (`--reference` takes `release` or `master`, decision 166). Passes when under 0.05% of pixels differ by more than 1e-4 and the mean difference is under 1e-6. Rounding tips the occasional direction choice, most often Markesteijn's homogeneity ties across flat, clipped highlights (the X100VI's differing pixels have a median green of 0.995, at the white point). A porting error shows as a mean above 1e-6 and whole percents of pixels, as the lossy ARWs' different input does.
 - **Engine tests:** a grey scene, white balanced, demosaics to grey everywhere, edge bands and interior, Bayer and X-Trans, at the declared crop.
 - **Unit tests:** the default method by sensor, the passes and planes, the pattern's colours from the mosaic's place on the sensor, the X-Trans hexagons and solitary green, what is not ported.
 
@@ -137,9 +138,12 @@ Apple M4, darktable's five test raws and the 40 raw.pixls.us samples: rawprepare
 | Bayer, RCD | 25 | 8e-9 to 8e-7 | 0.0000% to 0.0042% | 1.2e-3 to 6e-1 (Pixel 4a) |
 | X-Trans, Markesteijn | 5 | 2e-8 to 3e-7 | 0.0030% to 0.0194% (X-T5), 0.0130% (X100VI) | 5e-3 to 3e-2 |
 
+With 5.8.0's threshold and third, on an AMD Radeon 780M (RADV), the five X-Trans raws differ from the reference release in 0.0069% to 0.0294% of pixels (X-T5), a mean of 6e-8 to 2e-7, and from 5.8.0's official package in 0.0034% to 0.0158%, a mean of 3e-8 to 1e-7, in a one-off `raw-run` with 5.8.0 as darktable's side, highlight reconstruction off on both sides (Open questions); the whole pipeline of the three corpus X-Trans raws stays within the exit test's bound against the reference release (0.0003% to 0.0005% of pixels over ΔE 2.3).
+
 Every edge band matches exactly: PPG's 9 photosites around RCD and the 12 of linear VNG around Markesteijn. The differences are isolated clusters in the interior where a direction choice tips. The three Sony lossy ARWs differ from the start (decision 23), by 4e-5 to 1.4e-4 on average after demosaic; they are not counted above.
 
 ## Open questions
 
 - A raw with no colour filters: the image context gives `cfa: None` to every raw that is not a mosaic. That covers two kinds. One is a linear raw (the corpus's lossy Adobe DNG, iPhone 12 Pro DNG, Canon sRAW and Sony small lossless ARW). The other is a raw of a monochrome sensor (the Leica M Monochrom). darktable reads the first as a colour sraw: demosaic is not applicable and `reload_defaults` gives RCD. It reads only the second, of one component a pixel, as its monochrome sraw, with Monochrome. The context cannot tell them apart yet, so the defaults take the monochrome sraw's. Settle it when the pipeline first takes either. Highlight reconstruction's spec notes the same gap.
+- `raw-run` against 5.8.0: the harness has no such reference for the raw stage, so the two 5.8.0 fixes are checked against it only by a one-off run until the project moves to 5.8.0 or `raw-run` takes `--reference next`.
 - Memory: RCD's and Markesteijn's planes at 50 to 100 megapixels, where the engine's tiling has to bound them.

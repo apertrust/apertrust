@@ -1986,8 +1986,8 @@ fn xt_two_by_two(@builtin(global_invocation_id) id_18 : vec3<u32>)
     if((any(((a_2 + b_1) != vec2<i32>(i32(0))))))
     {
         var g_3 : f32 = 3.0f * centre_2.y - 2.0f * pa_0.y - pb_0.y;
-        centre_2[i32(0)] = (g_3 + 2.0f * pa_0.x + pb_0.x) / 3.0f;
-        centre_2[i32(2)] = (g_3 + 2.0f * pa_0.z + pb_0.z) / 3.0f;
+        centre_2[i32(0)] = (g_3 + 2.0f * pa_0.x + pb_0.x) * 0.3333333432674408f;
+        centre_2[i32(2)] = (g_3 + 2.0f * pa_0.z + pb_0.z) * 0.3333333432674408f;
     }
     else
     {
@@ -2142,8 +2142,8 @@ fn xt_homogeneity(@builtin(global_invocation_id) id_21 : vec3<u32>)
     }
     var idx_22 : i32 = index_0(col_34, row_34);
     var plane_2 : i32 = i32(params_0.demosaic_0.width_1 * params_0.demosaic_0.height_1);
-    var d_7 : i32 = i32(0);
     var threshold_1 : f32 = 3.4028234663852886e+38f;
+    var d_7 : i32 = i32(0);
     loop
     {
         if((d_7 < i32(4)))
@@ -2154,11 +2154,12 @@ fn xt_homogeneity(@builtin(global_invocation_id) id_21 : vec3<u32>)
             break;
         }
         var _S158 : f32 = min(threshold_1, work_0[d_7 * plane_2 + idx_22]);
-        d_7 = d_7 + i32(1);
+        var _S159 : i32 = d_7 + i32(1);
         threshold_1 = _S158;
+        d_7 = _S159;
     }
-    var threshold_2 : f32 = threshold_1 * 8.0f;
-    aux_0[idx_22] = vec4<f32>(homogeneity_0(i32(0), col_34, row_34, plane_2, threshold_2), homogeneity_0(i32(1), col_34, row_34, plane_2, threshold_2), homogeneity_0(i32(2), col_34, row_34, plane_2, threshold_2), homogeneity_0(i32(3), col_34, row_34, plane_2, threshold_2));
+    var _S160 : f32 = max(8.0f * threshold_1, 1.00000001335143196e-10f);
+    aux_0[idx_22] = vec4<f32>(homogeneity_0(i32(0), col_34, row_34, plane_2, _S160), homogeneity_0(i32(1), col_34, row_34, plane_2, _S160), homogeneity_0(i32(2), col_34, row_34, plane_2, _S160), homogeneity_0(i32(3), col_34, row_34, plane_2, _S160));
     return;
 }
 
@@ -2169,23 +2170,23 @@ fn xt_homogeneity_sum(@builtin(global_invocation_id) id_22 : vec3<u32>)
     var h_5 : i32;
     var col_35 : i32;
     var row_35 : i32;
-    var _S159 : bool = photosite_0(id_22, &(col_35), &(row_35));
-    var _S160 : bool;
-    if(!_S159)
+    var _S161 : bool = photosite_0(id_22, &(col_35), &(row_35));
+    var _S162 : bool;
+    if(!_S161)
     {
-        _S160 = true;
+        _S162 = true;
     }
     else
     {
-        _S160 = !within_0(col_35, row_35, i32(12));
+        _S162 = !within_0(col_35, row_35, i32(12));
     }
-    if(_S160)
+    if(_S162)
     {
         return;
     }
-    var _S161 : vec4<f32> = vec4<f32>(0.0f);
+    var _S163 : vec4<f32> = vec4<f32>(0.0f);
     var v_6 : i32 = i32(-2);
-    var sum_4 : vec4<f32> = _S161;
+    var sum_4 : vec4<f32> = _S163;
     loop
     {
         if((v_6 <= i32(2)))
@@ -2211,8 +2212,8 @@ fn xt_homogeneity_sum(@builtin(global_invocation_id) id_22 : vec3<u32>)
         }
         v_6 = v_6 + i32(1);
     }
-    var _S162 : i32 = index_0(col_35, row_35);
-    var _S163 : i32 = i32(params_0.demosaic_0.width_1 * params_0.demosaic_0.height_1);
+    var _S164 : i32 = index_0(col_35, row_35);
+    var _S165 : i32 = i32(params_0.demosaic_0.width_1 * params_0.demosaic_0.height_1);
     h_5 = i32(0);
     loop
     {
@@ -2223,7 +2224,7 @@ fn xt_homogeneity_sum(@builtin(global_invocation_id) id_22 : vec3<u32>)
         {
             break;
         }
-        work_0[h_5 * _S163 + _S162] = sum_4[h_5];
+        work_0[h_5 * _S165 + _S164] = sum_4[h_5];
         h_5 = h_5 + i32(1);
     }
     return;
@@ -2235,32 +2236,32 @@ fn xt_final(@builtin(global_invocation_id) id_23 : vec3<u32>)
 {
     var col_36 : i32;
     var row_36 : i32;
-    var _S164 : bool = photosite_0(id_23, &(col_36), &(row_36));
-    var _S165 : bool;
-    if(!_S164)
+    var _S166 : bool = photosite_0(id_23, &(col_36), &(row_36));
+    var _S167 : bool;
+    if(!_S166)
     {
-        _S165 = true;
+        _S167 = true;
     }
     else
     {
-        _S165 = !within_0(col_36, row_36, i32(12));
+        _S167 = !within_0(col_36, row_36, i32(12));
     }
-    if(_S165)
+    if(_S167)
     {
         return;
     }
     var idx_23 : i32 = index_0(col_36, row_36);
     var plane_3 : i32 = i32(params_0.demosaic_0.width_1 * params_0.demosaic_0.height_1);
-    var _S166 : u32 = u32(work_0[idx_23]);
-    var _S167 : u32 = u32(work_0[plane_3 + idx_23]);
-    var _S168 : u32 = u32(work_0[i32(2) * plane_3 + idx_23]);
-    var _S169 : u32 = u32(work_0[i32(3) * plane_3 + idx_23]);
-    var hm_0 : vec4<u32> = vec4<u32>(_S166, _S167, _S168, _S169);
-    var _S170 : u32 = max(max(_S166, _S167), max(_S168, _S169));
-    var best_0 : u32 = _S170 - ((_S170 >> (u32(3))));
-    var _S171 : vec4<f32> = vec4<f32>(0.0f);
+    var _S168 : u32 = u32(work_0[idx_23]);
+    var _S169 : u32 = u32(work_0[plane_3 + idx_23]);
+    var _S170 : u32 = u32(work_0[i32(2) * plane_3 + idx_23]);
+    var _S171 : u32 = u32(work_0[i32(3) * plane_3 + idx_23]);
+    var hm_0 : vec4<u32> = vec4<u32>(_S168, _S169, _S170, _S171);
+    var _S172 : u32 = max(max(_S168, _S169), max(_S170, _S171));
+    var best_0 : u32 = _S172 - ((_S172 >> (u32(3))));
+    var _S173 : vec4<f32> = vec4<f32>(0.0f);
     var d_8 : u32 = u32(0);
-    var sum_6 : vec4<f32> = _S171;
+    var sum_6 : vec4<f32> = _S173;
     loop
     {
         if((d_8 < u32(4)))
