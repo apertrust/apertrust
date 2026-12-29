@@ -16,7 +16,8 @@
 
 //! [`file_name`], a file's name or the whole path where it has none, [`home_dir`], the
 //! person's home folder, [`writable`], whether anyone may write a folder,
-//! [`CASE_INSENSITIVE`], whether the system's volumes fold a name's case, and
+//! [`CASE_INSENSITIVE`] and [`FORM_INSENSITIVE`], whether the system's volumes fold a
+//! name's case and its Unicode form, and
 //! [`CANONICAL_IS_VERBATIM`], whether a resolved path is a verbatim one, need no feature,
 //! nor do what the system's own flags say of a file or a folder
 //! ([`hidden_by_flag`], [`PACKAGE_EXTENSIONS`], [`file_flags`], [`file_attributes`]) and
@@ -95,6 +96,12 @@ pub fn writable(metadata: &std::fs::Metadata) -> bool {
 /// elsewhere. A volume may be the other kind (a case-sensitive APFS volume, a
 /// case-insensitive ext4 folder), which only the volume can say.
 pub const CASE_INSENSITIVE: bool = crate::platform::CASE_INSENSITIVE;
+
+/// Whether the system's volumes open a name under any Unicode form of it, `é` composed or
+/// decomposed: on macOS, whose APFS and HFS+ volumes do and hand names back decomposed
+/// or as they were written; not elsewhere. As [`CASE_INSENSITIVE`], the platform's
+/// default, which a volume may not follow.
+pub const FORM_INSENSITIVE: bool = crate::platform::FORM_INSENSITIVE;
 
 /// Whether a path the system resolves, `std::fs::canonicalize`'s, is a verbatim one,
 /// `\\?\C:\…`, which the file manager and the dialogs show as it is: on Windows. There the

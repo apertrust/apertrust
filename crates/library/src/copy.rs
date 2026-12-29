@@ -80,8 +80,8 @@ pub struct PhotoFiles {
 
 impl PhotoFiles {
     /// The photo whose main file is `main` in `folder`, with the files beside it that carry
-    /// its whole name, as the listing pairs them, byte for byte: its `.apxmp`, `.apdata`
-    /// and darktable's `.xmp`, each where it is a plain file.
+    /// its whole name: its `.apxmp`, `.apdata` and darktable's `.xmp`, each where it is a
+    /// plain file, under the name the disk resolves as the listing pairs them.
     pub fn find(folder: &Path, main: &str) -> io::Result<Self> {
         let mut companions = Vec::new();
         for suffix in [

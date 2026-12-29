@@ -39,6 +39,9 @@ flate2.workspace = true
 getrandom.workspace = true
 # The sidecar's XML (decision 54, layer 1).
 quick-xml.workspace = true
+# Unicode's composition, which a sidecar's name is matched to its raw's in where the
+# system's volumes ignore a name's form (decision 54).
+icu_normalizer.workspace = true
 # The commands, events and errors the session protocol carries (decision 108).
 serde.workspace = true
 # The volumes mounted, their names, mount points, removable flags and free space, for

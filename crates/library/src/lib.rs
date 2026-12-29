@@ -22,7 +22,7 @@
 //! (decision 106), [`clock`], the hybrid logical clock and the machine id that version 2
 //! holds, [`copy`], the checked copy of one photo's files into another folder (decisions 85
 //! and 101), [`fields`], a virtual copy's values beside the edit, its rating and metadata fields, [`darktable`],
-//! what darktable's own `.xmp` says of them, [`listing`], one folder's raws and their sidecars, listed on a worker thread, [`index`], that listing
+//! what darktable's own `.xmp` says of them, [`listing`], one folder's raws and their sidecars, listed on a worker thread, [`names`], how it compares their names as the disk does, [`index`], that listing
 //! with each sidecar read, in memory, [`walk`], the walk of a folder's whole tree for its
 //! folders' raw counts, [`import`], Import's code (decision 85): [`import::source`], its source,
 //! the card rule and a card's `DCIM` or a folder listed for its raws, [`import::imported`],
@@ -42,6 +42,7 @@ pub mod fields;
 pub mod import;
 pub mod index;
 pub mod listing;
+pub mod names;
 pub mod ops;
 pub mod presets;
 pub mod samples;

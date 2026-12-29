@@ -467,6 +467,7 @@ dependencies = [
  "chrono",
  "flate2",
  "getrandom 0.4.4",
+ "icu_normalizer",
  "quick-xml 0.43.0",
  "serde",
  "sha2",

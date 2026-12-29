@@ -60,7 +60,7 @@ The full sequence is in [Opening a folder, end to end](#opening-a-folder-end-to-
 
 ### Where the code lives
 
-- `crates/library/src/` is `apertrust-library`, with no GPU and no engine. The modules are `sidecar`, `xmp`, `clock`, `fields`, `darktable`, `listing`, `index`, `walk`, `ops`, `import`, `copy`, `thumbnails`, `volumes`, `samples`, `summary` and `presets`.
+- `crates/library/src/` is `apertrust-library`, with no GPU and no engine. The modules are `sidecar`, `xmp`, `clock`, `fields`, `darktable`, `listing`, `names`, `index`, `walk`, `ops`, `import`, `copy`, `thumbnails`, `volumes`, `samples`, `summary` and `presets`.
 - The engine's session serves the library: `Command::Library` and `Event::Library`, with `ops` re-exported as `session::library`. The engine's own `sidecar` module types an edit on top of the library's text layer ([What depends on what](#what-depends-on-what)).
 - The app holds the open folder in `crates/app/src/folder.rs`, through the mirror in `crates/app/src/mirror.rs`, and asks for thumbnails in `crates/app/src/thumbnails.rs`. It calls `presets` directly, in `crates/app/src/presets.rs` and `crates/app/src/styles.rs`.
 - The CLI's `library scan` is `crates/cli/src/library.rs`, and its `import` is `crates/cli/src/import.rs` ([The CLI](#the-cli)).
@@ -823,7 +823,7 @@ Decision 53. `crates/library/src/listing.rs`. `Listing::start(folder, options)` 
 | --- | --- |
 | A raw, by `apertrust_raw::extensions()` in any case | Listed as a `ListedPhoto` with its name and `FileStat` (size and modified time, following links), and its sidecar's, where it has one |
 | Planned (decision 111): an image that is not a raw, by the extensions of the formats built | Listed as a `ListedPhoto`, as a raw is, and counted apart from the raws; until step 17, a JPEG beside a raw of the same base name is counted, not listed |
-| `NAME.apxmp`, the raw's whole name plus `sidecar::SUFFIX` | The raw's sidecar, matched byte for byte for now; with no raw, an `Orphan` |
+| `NAME.apxmp`, the raw's whole name plus `sidecar::SUFFIX` | The raw's sidecar, its name matched as the system's volumes compare names (case folded on macOS and Windows, Unicode form on macOS, `names::NameFolding`), the sidecar of the raw's own name first; with no raw, an `Orphan` |
 | A subfolder, or a link to one | Its name alone, never descended into |
 | A name starting with a dot | Skipped and counted as hidden, except a stale temporary (below) |
 | A folder the system's own flag hides: Finder's `UF_HIDDEN` on the Mac (one `lstat` a folder), the hidden attribute on Windows (the directory listing's own data) | Skipped and counted as hidden |
@@ -1091,7 +1091,7 @@ The fingerprint is the file's size plus BLAKE3 over its first and last 64 KiB (`
 
 #### Names
 
-A sidecar matches its photo by exact bytes, as built, else (planned) in NFC with case folding when one photo matches, the fingerprint confirming. Apertrust never renames the person's files, Import naming only the copies it makes, and the names it makes pass Windows' and OneDrive's rules on every system. A rename outside Apertrust is re-paired by size and fingerprint, the activity saying so (step 18), wherever the orphan and the photo are in one indexed scope; Move to…, Rename and Copy to… inside Apertrust carry sidecars, `.apdata` and attached files (step 19, [Move to… and Copy to…](#move-to-and-copy-to)).
+A sidecar beside its photo matches it as the system's volumes compare names, as built (case folded on macOS and Windows, Unicode form on macOS, exact on Linux), else (planned) in NFC with case folding when one photo matches, the fingerprint confirming. Apertrust never renames the person's files, Import naming only the copies it makes, and the names it makes pass Windows' and OneDrive's rules on every system. A rename outside Apertrust is re-paired by size and fingerprint, the activity saying so (step 18), wherever the orphan and the photo are in one indexed scope; Move to…, Rename and Copy to… inside Apertrust carry sidecars, `.apdata` and attached files (step 19, [Move to… and Copy to…](#move-to-and-copy-to)).
 
 #### Listing in bulk
 
