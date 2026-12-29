@@ -67,6 +67,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/vignette.c", "data/kernels/extended.cl"],
     }),
+    notes: &[],
 };
 
 /// darktable `dt_iop_vignette_params_t` version 4, by its field names, with its

@@ -74,6 +74,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/demosaic_markesteijn.cl",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable's demosaicing methods, by Apertrust's choice name and darktable's value.
@@ -481,6 +482,7 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
         passes,
         scratch,
         readouts: Vec::new(),
+        notes: Vec::new(),
     }
 }
 
@@ -556,6 +558,7 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
         passes,
         scratch: vec![Scratch { bytes: plane_bytes }; 6],
         readouts: Vec::new(),
+        notes: Vec::new(),
     }
 }
 

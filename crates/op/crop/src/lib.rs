@@ -67,6 +67,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/crop.c", "src/common/imagebuf.c"],
     }),
+    notes: &[],
 };
 
 /// The aspect's terms' range: every one of darktable's aspects, and every whole number
@@ -256,6 +257,7 @@ impl Operation for Crop {
             passes: Vec::new(),
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 

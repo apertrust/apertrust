@@ -97,6 +97,7 @@ static MANIFEST: Manifest = Manifest {
             "src/iop/choleski.h",
         ],
     }),
+    notes: &[],
 };
 
 const fn band(name: &'static str) -> Param {
@@ -253,6 +254,7 @@ impl Operation for ToneEqual {
             passes: prepared.passes(),
             scratch: prepared.scratch(),
             readouts: prepared.readouts(),
+            notes: Vec::new(),
         })
     }
 

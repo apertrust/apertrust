@@ -67,6 +67,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/exposure.c", "data/kernels/basic.cl"],
     }),
+    notes: &[],
 };
 
 /// darktable's modes, `dt_iop_exposure_mode_t`: manual, and automatic, its deflicker.

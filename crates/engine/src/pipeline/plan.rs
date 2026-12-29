@@ -23,9 +23,9 @@ use std::ops::Range;
 
 use apertrust_base::wire::Id;
 use apertrust_plugin::{
-    AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation,
-    OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError, Resource, Slot, Stage,
-    Unavailable,
+    AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Kernel, NotPorted, Note,
+    Operation, OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError, Resource,
+    Slot, Stage, Unavailable,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -286,6 +286,9 @@ pub struct PlannedOperation {
     /// than one binding, which a readout's pass binds whole (decision 14), so none of their
     /// readings can come.
     pub readouts_too_large: bool,
+    /// What its `prepare` told about this render (decision 171), the same in each tile of
+    /// a tiled plan; [`Plan::notes`] gives each instance's once.
+    pub notes: Vec<Note>,
 }
 
 /// A readout's pass in the fitted viewport (decision 19; `docs/engine.md`, Readouts), with
@@ -422,6 +425,10 @@ pub struct Plan {
     /// In the fitted viewport or the detail with geometry, its scale and the region its
     /// start writes, held or not (decision 16); `None` in every other plan.
     pub fitting: Option<Fitting>,
+    /// The notes of each instance left out of the plan as it has nothing to do (decision
+    /// 171): its operation, its instance's number and its notes, after how many of
+    /// [`Self::operations`] it comes, so [`Plan::notes`] keeps pipeline order.
+    pub left_out_notes: Vec<(usize, &'static str, u32, Vec<Note>)>,
 }
 
 impl Plan {
@@ -433,6 +440,34 @@ impl Plan {
             .map_or((Buffer::Input, self.input), |op| {
                 (op.output, op.output_desc)
             })
+    }
+
+    /// Each instance's notes (decision 171), with its operation and its instance's number,
+    /// in pipeline order: once, however many tiles of the plan prepare it, and those of an
+    /// instance left out of the plan as it has nothing to do among them.
+    pub fn notes(&self) -> Vec<(&'static str, u32, &Note)> {
+        let planned = self.operations.iter().enumerate();
+        let mut left_out = self.left_out_notes.iter().peekable();
+        let mut given: Vec<(&'static str, u32, &[Note])> = Vec::new();
+        for (index, op) in planned {
+            while let Some((_, id, instance, notes)) =
+                left_out.next_if(|(after, ..)| *after <= index)
+            {
+                given.push((id, *instance, notes));
+            }
+            given.push((op.id, op.instance, &op.notes));
+        }
+        given.extend(left_out.map(|(_, id, instance, notes)| (*id, *instance, &notes[..])));
+        let mut noted: Vec<(&'static str, u32)> = Vec::new();
+        let mut notes = Vec::new();
+        for (id, instance, these) in given {
+            if these.is_empty() || noted.contains(&(id, instance)) {
+                continue;
+            }
+            noted.push((id, instance));
+            notes.extend(these.iter().map(|note| (id, instance, note)));
+        }
+        notes
     }
 
     /// The output's stage at full resolution: the developed image, or the last geometry's

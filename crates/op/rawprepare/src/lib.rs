@@ -61,6 +61,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/rawprepare.c", "data/kernels/basic.cl"],
     }),
+    notes: &[],
 };
 
 const fn level(name: &'static str, default: i64) -> Param {

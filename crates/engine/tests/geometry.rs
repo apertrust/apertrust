@@ -77,6 +77,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
         views: &[],
         readouts: &[],
         provenance: None,
+        notes: &[],
     }
 }
 
@@ -157,6 +158,7 @@ impl Operation for Window {
             passes: Vec::new(),
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 
@@ -253,6 +255,7 @@ impl Operation for Turn {
             passes: vec![Pass::per_pixel(params, Vec::new())],
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 
@@ -2466,6 +2469,7 @@ impl Operation for Rotation {
             passes: vec![Pass::per_pixel(params, Vec::new())],
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         })
     }
 

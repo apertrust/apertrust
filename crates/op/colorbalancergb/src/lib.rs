@@ -94,6 +94,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/extended.cl",
         ],
     }),
+    notes: &[],
 };
 
 /// A luminance or chroma offset, darktable's -1 to 1, default 0.

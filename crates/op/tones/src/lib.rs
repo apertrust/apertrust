@@ -66,6 +66,7 @@ static MANIFEST: Manifest = Manifest {
     readouts: &[],
     // No darktable module is behind it.
     provenance: None,
+    notes: &[],
 };
 
 /// The four sliders, in EV: Shadows' range is ±3, the others' ±2 (decision 131;

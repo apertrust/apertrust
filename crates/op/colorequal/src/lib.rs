@@ -85,6 +85,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/colorequal.cl",
         ],
     }),
+    notes: &[],
 };
 
 /// The colour names of darktable's eight nodes, in its order.

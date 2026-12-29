@@ -76,6 +76,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/colorspaces_inline_conversions.h",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable `dt_iop_bloom_params_t` version 1, by its field names, with its

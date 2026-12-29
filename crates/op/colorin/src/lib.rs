@@ -65,6 +65,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/colorin.c", "src/common/colorspaces.c"],
     }),
+    notes: &[],
 };
 
 /// darktable's colour profile types (`apertrust-color`).

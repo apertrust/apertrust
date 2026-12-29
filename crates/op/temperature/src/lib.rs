@@ -82,6 +82,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "19b8bd7bcd",
         sources: &["src/iop/temperature.c", "data/kernels/basic.cl"],
     }),
+    notes: &[],
 };
 
 /// A coefficient, up to [`COEFFICIENT_MAX`]: darktable's `$MAX` of 8 is its sliders'.

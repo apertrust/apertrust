@@ -69,6 +69,7 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/agx.c", "data/kernels/agx.cl"],
     }),
+    notes: &[],
 };
 
 /// The largest rotation darktable allows, in radians: about 30°.

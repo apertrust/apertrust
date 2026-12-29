@@ -76,6 +76,7 @@ static MANIFEST: Manifest = Manifest {
             "src/common/imagebuf.c",
         ],
     }),
+    notes: &[],
 };
 
 /// darktable `dt_iop_soften_params_t` version 1, by its field names, with its

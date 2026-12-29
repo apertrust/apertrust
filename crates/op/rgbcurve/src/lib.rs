@@ -88,6 +88,7 @@ static MANIFEST: Manifest = Manifest {
             "data/kernels/rgbcurve.cl",
         ],
     }),
+    notes: &[],
 };
 
 const fn nodes(name: &'static str) -> Param {

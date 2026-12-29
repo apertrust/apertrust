@@ -56,8 +56,8 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 
 ### Built and planned
 
-- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; notes from `prepare` (decision 171); `Operation::text_choices` and `text_chosen` (decisions 165 and 171) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); notes from `prepare`, which the plan keeps (decision 171); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; the session's and the clients' report of notes, and the first operation to give one (decision 171); `Operation::text_choices` and `text_chosen` (decisions 165 and 171) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
 
 ### Checking a change
 
@@ -202,14 +202,15 @@ Readouts (decision 19), apart from the passes, are what an operation measures of
 
 ### Notes
 
-Decision 171, planned. A note says something about a render that is made; a refusal (`PrepareError`) is for one that cannot be made.
+Decision 171. A note says something about a render that is made; a refusal (`PrepareError`) is for one that cannot be made. The interface and the plan are built; the session's report, the clients' and Lens correction's notes are planned.
 
 - **`prepare` returns them** in `Prepared::notes`, each a `Note { id, kind, text }` (`src/note.rs`). The manifest lists every id it can give (`Manifest::notes`), empty for most operations.
 - **The kinds** (`NoteKind`): `NotApplied`, what the parameters ask is left out since the photo lacks what it needs; `Unavailable`, left out since the install lacks it; `Warning`, applied as asked but maybe not what the person wants.
 - **A note depends on the parameters and the photo alone.** It reads neither the input's description nor the image context's fields the planner sets for one plan: the pipe's kind, its scale, the output region, the window or the photo mode. So a viewport, a tile and an export give the same notes. It changes no pixel.
-- **The session reports them** with the tool's state (`ToolState::notes`), turning on the tool's warning of the same id, and with an export's result for each photo. The CLI prints each as a warning and MCP results carry it ([engine.md](engine.md#limits-and-errors)).
+- **The plan keeps them** in each operation's `PlannedOperation::notes` (or, for an instance the plan leaves out as having nothing to do, as the Lensfun method that copies its input, in `Plan::left_out_notes`), and `Plan::notes()` gives each instance's once, with its operation and instance, however many tiles prepare it.
+- **The session is to report them** with the tool's state (`ToolState::notes`), turning on the tool's warning of the same id, and with an export's result for each photo. The CLI prints each as a warning and MCP results carry it ([engine.md](engine.md#limits-and-errors)).
 - **`text`** is the operation's own words, in English, for the log, the CLI and MCP. The app words a note from its locales, by its id.
-- Lens correction's Lensfun method is the first: `database_unavailable`, `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+- Lens correction's Lensfun method is to be the first: `database_unavailable`, `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
 
 ### Statistics of the raw
 

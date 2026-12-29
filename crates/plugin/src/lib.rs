@@ -66,6 +66,7 @@
 pub mod darktable;
 mod image;
 mod manifest;
+mod note;
 mod operation;
 mod params;
 mod pass;
@@ -79,6 +80,7 @@ pub use image::{
     WarpInterpolator, WhiteBalancePreset,
 };
 pub use manifest::{Domain, Manifest, Provenance, Slot, Stage, ViewDef};
+pub use note::{Note, NoteKind};
 pub use operation::{
     Binding, Geometry, NotPorted, Operation, Pass, PassKind, PrepareError, Prepared, Resource,
     Scratch, Strips, Unavailable,

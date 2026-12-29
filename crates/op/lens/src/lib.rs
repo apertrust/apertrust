@@ -158,6 +158,7 @@ pub static MANIFEST: Manifest = Manifest {
             "src/common/math.h",
         ],
     }),
+    notes: &[],
 };
 
 /// The correction methods, darktable's `dt_iop_lens_method_t`.
@@ -481,6 +482,7 @@ pub fn prepare(
             passes: Vec::new(),
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         });
     }
     // The gain alone: no knots, no flags for the kernel, so the derivative entry points,
@@ -532,6 +534,7 @@ pub fn prepare(
             )],
             scratch: Vec::new(),
             readouts: Vec::new(),
+            notes: Vec::new(),
         });
     }
     let mut passes = Vec::new();
@@ -556,6 +559,7 @@ pub fn prepare(
         passes,
         scratch,
         readouts: Vec::new(),
+        notes: Vec::new(),
     })
 }
 
