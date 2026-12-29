@@ -38,7 +38,7 @@ use apertrust_base::fs::file_name;
 use apertrust_library::clock::{Clock, wall_clock};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::dynamic_range::{DYNAMIC_RANGE, METHOD, chosen};
-use apertrust_tools::{Moment, ProcessingTool, ToolValues};
+use apertrust_tools::{Base, Moment, ProcessingTool, ToolValues};
 
 use super::history::{PhotoHistory, as_read};
 use super::{Effect, Engine, SessionError, StyleMode};
@@ -135,15 +135,15 @@ fn method_of(edit: &Edit) -> &'static str {
 /// tool redrawn, as darktable's preset runs `gui_update` once its parameters are written.
 pub(super) fn set_tool(
     edit: &mut Edit,
-    (tools, image): (&[&dyn ProcessingTool], &ImageContext),
+    (tools, image, base): (&[&dyn ProcessingTool], &ImageContext, &Base),
     tool: &str,
     values: &ToolValues,
 ) -> Result<(), EditError> {
     let found = edit::tool(tools, tool)?;
-    for warning in edit.set_tool(found, values, image)? {
+    for warning in edit.set_tool(found, values, image, base)? {
         tracing::warn!(target: "pipe", "{warning}");
     }
-    edit.redraw(&[found], image);
+    edit.redraw(&[found], image, base);
     Ok(())
 }
 
@@ -171,7 +171,7 @@ pub(super) fn style_photo(
     history: &mut PhotoHistory,
     edit: &mut Edit,
     (style, defaults): (Style<'_>, &Defaults),
-    (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
+    (tools, image, base): (&[&'static dyn ProcessingTool], &ImageContext, &Base),
     batch: Batch,
 ) -> Result<Styled, EditError> {
     let replace = style.applied.mode() == StyleMode::Replace;
@@ -191,7 +191,7 @@ pub(super) fn style_photo(
      -> Result<(), EditError> {
         let before = styled.clone();
         change(styled)?;
-        styled.clamp(&before, tools, image)?;
+        styled.clamp(&before, tools, image, base)?;
         if *styled != before {
             wrote.push(writes);
         }
@@ -206,7 +206,7 @@ pub(super) fn style_photo(
         if !order.contains(&tool.as_str()) {
             order.push(tool);
         }
-        let set = |edit: &mut Edit| set_tool(edit, (tools, image), tool, values);
+        let set = |edit: &mut Edit| set_tool(edit, (tools, image, base), tool, values);
         command(&mut styled, &set, Wrote::Tool(tool.clone()))?;
     }
     // A style goes to the top of the list; a copied edit leaves the list as it is.
@@ -267,18 +267,18 @@ pub(super) fn style_log(
     (log, clocks): (Log, Vec<Clock>),
     defaults: &Defaults,
     style: Style<'_>,
-    (tools, image): (&[&'static dyn ProcessingTool], &ImageContext),
+    (tools, image, base): (&[&'static dyn ProcessingTool], &ImageContext, &Base),
     batch: Batch,
 ) -> Result<Option<Restyled>, EditError> {
     if (log.steps().iter()).any(|step| step.batch == Some(batch.id)) {
         return Ok(None);
     }
     let mut history = PhotoHistory::read_at(log, clocks, defaults, batch.wall);
-    history.set_reader(tools, image);
+    history.set_reader(tools, image, base);
     let mut edit = history.stepped().clone();
-    as_read(&mut edit, tools, image);
+    as_read(&mut edit, tools, image, base);
     let styled = (style, defaults);
-    let done = style_photo(&mut history, &mut edit, styled, (tools, image), batch)?;
+    let done = style_photo(&mut history, &mut edit, styled, (tools, image, base), batch)?;
     Ok(done.stepped.then(|| {
         let (log, clocks) = history.into_log();
         (log, clocks, done.moved)
@@ -306,7 +306,7 @@ impl Engine {
             &mut open.history,
             &mut open.edit,
             (style, &defaults),
-            (&self.tools, &image),
+            (&self.tools, &image, &open.base),
             batch,
         )?;
         self.batches.moved = moved;
@@ -363,7 +363,7 @@ impl Engine {
         };
         let style = styles.remove(at);
         let mut back = Vec::new();
-        let changed = self.change(|edit, tools, _, image| {
+        let changed = self.change(|edit, tools, _, image, base| {
             let mut redrawn = Vec::new();
             for kept in &style.tools {
                 // A tool this session lacks holds nothing it could put back.
@@ -381,7 +381,7 @@ impl Engine {
                 back.push(kept.tool.clone());
                 redrawn.push(found);
             }
-            edit.redraw(&redrawn, image);
+            edit.redraw(&redrawn, image, base);
             Ok(())
         })?;
         for tool in &back {

@@ -453,7 +453,7 @@ impl ProcessingTool for Exposure {
     /// The definition's, but Exposure is the photo's, as the exposure operation's default
     /// is ([`default_exposure`]), and Undo exposure compensation is off for an image that
     /// is not a raw, as the operation's own default is (`Operation::defaults`).
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         defaults.set(
             "undo_exposure_compensation",

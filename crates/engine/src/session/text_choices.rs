@@ -23,7 +23,7 @@
 
 use apertrust_plugin::{ImageContext, Operation, ParamValues};
 use apertrust_tools::mapping::{self, Mapping, Params};
-use apertrust_tools::{ControlKind, ControlValue, ProcessingDefinition, ProcessingTool};
+use apertrust_tools::{Base, ControlKind, ControlValue, ProcessingDefinition, ProcessingTool};
 
 use super::{Engine, Event, SessionError};
 use crate::edit::{self, Edit, EditError};
@@ -54,9 +54,14 @@ impl Engine {
         };
         let row = text_row(definition, control).ok_or_else(no_choices)?;
         let open = self.open.as_ref().ok_or(SessionError::NoPhoto)?;
-        let (operation, params) =
-            params(&open.edit, &self.tools, self.operations, &open.image, row)
-                .ok_or_else(no_choices)?;
+        let (operation, params) = params(
+            &open.edit,
+            &self.tools,
+            self.operations,
+            (&open.image, &open.base),
+            row,
+        )
+        .ok_or_else(no_choices)?;
         let choices = operation
             .text_choices(row.param.param, &params, &open.image, typed)
             .transpose()
@@ -84,23 +89,23 @@ fn text_row(definition: &'static ProcessingDefinition, control: &str) -> Option<
 }
 
 /// `row`'s operation, with the parameters its instance renders with for `edit` on
-/// `image`: what the tools' bindings set over the operation's defaults for the photo, its
-/// defaults alone where the edit plans no such instance, as while the tool is off.
+/// `image`: what the tools' bindings set over the operation's defaults for the photo,
+/// `base`'s, those alone where the edit plans no such instance, as while the tool is off.
 fn params<'a>(
     edit: &Edit,
     tools: &[&dyn ProcessingTool],
     operations: &[&'a dyn Operation],
-    image: &ImageContext,
+    (image, base): (&ImageContext, &Base),
     row: &Mapping,
 ) -> Option<(&'a dyn Operation, ParamValues)> {
     let owned = row.param;
     let operation = (operations.iter().copied()).find(|op| op.manifest().id == owned.operation)?;
-    let bound = edit::instances(edit, operations, tools, image);
+    let bound = edit::instances_over(edit, operations, tools, image, base);
     let instance = (bound.instances.into_iter())
         .find(|i| i.operation.manifest().id == owned.operation && i.number == owned.instance);
     let set = instance.map(|instance| instance.params).unwrap_or_default();
-    let defaults = operation.defaults(image);
-    let params = (operation.schema().resolve_over(&defaults, &set)).ok()?;
+    let defaults = base.params(owned.operation)?;
+    let params = (operation.schema().resolve_over(defaults, &set)).ok()?;
     Some((operation, params))
 }
 
@@ -116,13 +121,13 @@ pub(super) fn chosen(
     (tool, control): (&dyn ProcessingTool, &str),
     tools: &[&dyn ProcessingTool],
     operations: &[&dyn Operation],
-    (photo, image): (&ImageContext, &ImageContext),
+    (photo, image, base): (&ImageContext, &ImageContext, &Base),
 ) -> Result<(), EditError> {
     let definition = tool.definition();
     let Some(row) = text_row(definition, control) else {
         return Ok(());
     };
-    let Some((operation, params)) = params(edit, tools, operations, photo, row) else {
+    let Some((operation, params)) = params(edit, tools, operations, (photo, base), row) else {
         return Ok(());
     };
     let writes = operation.text_chosen(row.param.param, &params, photo);
@@ -147,5 +152,5 @@ pub(super) fn chosen(
     if controls.is_empty() {
         return Ok(());
     }
-    edit.set_controls(tool, &controls, image)
+    edit.set_controls(tool, &controls, image, base)
 }

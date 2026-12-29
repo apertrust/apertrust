@@ -148,13 +148,19 @@ fn operation_choice(method: &str) -> &'static str {
 /// Edits that leave the photo untouched: every control written at its default for the
 /// photo, the photo's own method among them, and every control kept there.
 fn untouched(image: &ImageContext) -> [Edit; 2] {
-    let defaults = Demosaic.defaults(image);
+    let defaults = Demosaic.defaults(image, &Base::new(OPERATIONS, image));
     let mut written = Edit::default();
     let mut kept = Edit::default();
     for control in Demosaic.definition().controls {
         let value = defaults.get(control.id).unwrap().clone();
         written
-            .set_control(&Demosaic, control.id, value, image)
+            .set_control(
+                &Demosaic,
+                control.id,
+                value,
+                image,
+                &Base::new(OPERATIONS, image),
+            )
             .unwrap();
         kept.keep(&Demosaic, control.id, true).unwrap();
     }
@@ -168,7 +174,8 @@ fn d0_holds(bench: &mut Bench) {
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched(&bench.image) {
         let values = edit.tool(DEMOSAIC).unwrap();
-        let values = values.off_defaults(&Demosaic.defaults(&bench.image));
+        let values = values
+            .off_defaults(&Demosaic.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image)));
         assert!(Demosaic.bind(&values, &bench.image, &base).is_empty());
         assert!(
             exact(&none, &bench.edit(&edit, Frame)),
@@ -235,14 +242,26 @@ fn d1_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
     let (_, other) = methods(&bench.image);
     let mut edit = Edit::default();
-    let refused = edit.set_control(&Demosaic, METHOD, method(other), &bench.image);
+    let refused = edit.set_control(
+        &Demosaic,
+        METHOD,
+        method(other),
+        &bench.image,
+        &Base::new(OPERATIONS, &bench.image),
+    );
     assert!(
         matches!(&refused, Err(EditError::NotListed { option, .. }) if option == other),
         "{refused:?}"
     );
     let from = other_photo(&bench.image);
-    edit.set_control(&Demosaic, METHOD, method(other), &from)
-        .unwrap();
+    edit.set_control(
+        &Demosaic,
+        METHOD,
+        method(other),
+        &from,
+        &Base::new(OPERATIONS, &from),
+    )
+    .unwrap();
     let instances = bench.instances(&edit, Frame);
     let demosaic = instances
         .iter()
@@ -263,8 +282,14 @@ fn d1_holds(bench: &mut Bench) {
     assert_eq!(edit, Edit::default());
     assert!(exact(&none, &bench.edit(&edit, Frame)), "D1, reset control");
     let mut edit = Edit::default();
-    edit.set_control(&Demosaic, METHOD, method(other), &from)
-        .unwrap();
+    edit.set_control(
+        &Demosaic,
+        METHOD,
+        method(other),
+        &from,
+        &Base::new(OPERATIONS, &from),
+    )
+    .unwrap();
     bench.edit(&edit, Frame);
     edit.reset_tool(&Demosaic);
     assert!(
@@ -340,7 +365,9 @@ fn rendered_method(edit: &Edit, image: &ImageContext) -> u32 {
 #[test]
 fn d3_its_defaults_are_darktable_s_for_the_photo() {
     for (_, image) in [small_raw(-0.67), small_x_trans()] {
-        let shown = Demosaic.defaults(&image).choice(METHOD) as usize;
+        let shown = Demosaic
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .choice(METHOD) as usize;
         let darktable = darktable_default(&image);
         assert_eq!(METHODS[shown], methods(&image).0);
         assert_eq!(rendered_method(&Edit::default(), &image), darktable);
@@ -382,8 +409,14 @@ fn d3_on_the_corpus() {
 fn d4_what_is_not_ported_is_refused() {
     let (_, image) = small_x_trans();
     let mut edit = Edit::default();
-    edit.set_control(&Demosaic, METHOD, method("markesteijn_1_pass"), &image)
-        .unwrap();
+    edit.set_control(
+        &Demosaic,
+        METHOD,
+        method("markesteijn_1_pass"),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let before = edit.clone();
     let mut tries: Vec<(&str, ControlValue)> = METHODS
         .iter()
@@ -409,7 +442,13 @@ fn d4_what_is_not_ported_is_refused() {
         tries.push((control, ControlValue::Number(high)));
     }
     for (control, value) in tries {
-        let refused = edit.set_control(&Demosaic, control, value.clone(), &image);
+        let refused = edit.set_control(
+            &Demosaic,
+            control,
+            value.clone(),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        );
         let not_ported = matches!(
             refused,
             Err(EditError::Control {

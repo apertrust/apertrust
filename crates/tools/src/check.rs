@@ -509,7 +509,7 @@ pub fn drivers(
 ) -> Vec<&'static Control> {
     let definition = tool.definition();
     let base = Base::new(operations, image);
-    let defaults = tool.defaults(image);
+    let defaults = tool.defaults(image, &base);
     // What the binding makes of the parameter for `values`.
     let bound = |values: &ToolValues| {
         let set = tool.bind(&values.off_defaults(&defaults), image, &base);
@@ -615,7 +615,7 @@ pub fn switched_defaults(
     }
     let base = Base::new(operations, image);
     let mut values = ToolValues::new();
-    for (control, value) in tool.defaults(image).iter() {
+    for (control, value) in tool.defaults(image, &base).iter() {
         values.set(control, value.clone());
     }
     values.set_enabled(true);
@@ -741,8 +741,8 @@ pub fn sweep(
     image: &ImageContext,
 ) -> Vec<String> {
     let definition = tool.definition();
-    let defaults = tool.defaults(image);
     let base = Base::new(operations, image);
+    let defaults = tool.defaults(image, &base);
     let mut problems = Vec::new();
     let plans_itself = definition.switched && !tool.planned_while_on();
     if !plans_itself && !tool.bind(&ToolValues::new(), image, &base).is_empty() {
@@ -1007,8 +1007,8 @@ pub fn round_trip(
         values.set(control, value.clone());
     }
     values.set_on(definition, true);
-    let values = values.off_defaults(&tool.defaults(image));
     let base = Base::new(operations, image);
+    let values = values.off_defaults(&tool.defaults(image, &base));
     let settings = tool.bind(&values, image, &base);
     let mut problems = Vec::new();
     for ((operation, instance), stored) in params.iter() {

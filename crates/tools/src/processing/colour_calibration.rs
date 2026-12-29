@@ -932,7 +932,7 @@ impl ProcessingTool for ColourCalibration {
     }
 
     /// The definition's, but the Adaptation tab's light and adaptation are the photo's: As shot.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let shot = as_shot(image);
         let [x, y] = shot.xy;

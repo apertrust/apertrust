@@ -20,8 +20,10 @@
 
 use super::super::{FREEHAND_ROTATION, RotateAndPerspective};
 use super::*;
+use crate::Base;
 use crate::ProcessingTool;
 use crate::photo_modes::Keys;
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
 
 /// A 3:2 photo and its output, uncropped at no rotation.
@@ -41,7 +43,7 @@ fn photo() -> ImageContext {
 /// its follow writes for them.
 fn values(rotation: f32, cropmode: u32) -> Controls {
     let image = photo();
-    let mut values = RotateAndPerspective.defaults(&image);
+    let mut values = RotateAndPerspective.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set("rotation", ControlValue::Number(rotation));
     values.set("automatic_cropping", ControlValue::Choice(cropmode));
     let follow = RotateAndPerspective.follow("rotation", &values, &image);

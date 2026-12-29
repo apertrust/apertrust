@@ -16,8 +16,8 @@
 
 use apertrust_engine::edit::EditError;
 use apertrust_plugin::Value;
-use apertrust_tools::ControlValue;
 use apertrust_tools::testing::Sample;
+use apertrust_tools::{Base, ControlValue};
 use clap::{CommandFactory, FromArgMatches};
 
 use apertrust_tools::processing::dynamic_range::Method;
@@ -139,7 +139,10 @@ fn set_and_reset_take_tool_controls() {
         OPERATIONS,
         WITH_SAMPLE,
         "sample.brightness",
-        &ImageContext::full(0, 0),
+        (
+            &ImageContext::full(0, 0),
+            &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+        ),
     )
     .unwrap();
     reset_control(
@@ -147,7 +150,10 @@ fn set_and_reset_take_tool_controls() {
         OPERATIONS,
         WITH_SAMPLE,
         "sample.size",
-        &ImageContext::full(0, 0),
+        (
+            &ImageContext::full(0, 0),
+            &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+        ),
     )
     .unwrap();
     assert!(edit.is_empty());
@@ -157,7 +163,10 @@ fn set_and_reset_take_tool_controls() {
             OPERATIONS,
             WITH_SAMPLE,
             "sample.contrast",
-            &ImageContext::full(0, 0)
+            (
+                &ImageContext::full(0, 0),
+                &Base::new(OPERATIONS, &ImageContext::full(0, 0))
+            )
         )
         .is_err()
     );
@@ -202,7 +211,7 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
         OPERATIONS,
         TOOLS,
         "dynamic_range.agx_black_point",
-        &image,
+        (&image, &Base::new(OPERATIONS, &image)),
     )
     .unwrap();
     assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
@@ -224,7 +233,7 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     apply_on(&mut edit, &rotated, OPERATIONS, TOOLS, &image).unwrap();
     let values = edit.tool(ROTATE_AND_PERSPECTIVE).unwrap();
     let margins = MARGINS.map(|id| values.number(id).unwrap_or(f32::NAN));
-    let mut every = RotateAndPerspective.defaults(&image);
+    let mut every = RotateAndPerspective.defaults(&image, &Base::new(OPERATIONS, &image));
     every.set("rotation", ControlValue::Number(2.0));
     let fit = RotateAndPerspective.follow("rotation", &every, &image);
     assert_eq!(margins, MARGINS.map(|id| fit.number(id)), "{margins:?}");
@@ -239,7 +248,7 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
         OPERATIONS,
         TOOLS,
         "rotate_and_perspective.rotation",
-        &image,
+        (&image, &Base::new(OPERATIONS, &image)),
     )
     .unwrap();
     // The fit of no rotation, full but for float error, as the session's reset leaves it.
@@ -285,15 +294,31 @@ fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
     // as the session hands it, with `change_holding`'s clamp: write, follow, clamp.
     let session = |edit: &mut Edit, set: Option<ControlValue>, tool: &str, control: &str| {
         let tool = edit::tool(TOOLS, tool).unwrap();
-        let staged = &apertrust_engine::session::for_tool(tool, edit, TOOLS, OPERATIONS, &image);
+        let staged = &apertrust_engine::session::for_tool(
+            tool,
+            edit,
+            TOOLS,
+            OPERATIONS,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        );
         let before = edit.clone();
         match set {
-            Some(value) => edit.set_control(tool, control, value, staged).unwrap(),
+            Some(value) => edit
+                .set_control(tool, control, value, staged, &Base::new(OPERATIONS, staged))
+                .unwrap(),
             None => edit.reset_control(tool, control).unwrap(),
         }
-        edit.follow(&before, tool, edit::written(tool, control), staged)
+        edit.follow(
+            &before,
+            tool,
+            edit::written(tool, control),
+            staged,
+            &Base::new(OPERATIONS, staged),
+        )
+        .unwrap();
+        edit.clamp(&before, TOOLS, &image, &Base::new(OPERATIONS, &image))
             .unwrap();
-        edit.clamp(&before, TOOLS, &image).unwrap();
     };
     let number = ControlValue::Number;
     for (flag, value) in [
@@ -319,7 +344,14 @@ fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
         assert_eq!(cli, expected, "--set {flag}");
         // A follow wrote another control too.
         assert!(cli.tool(tool).unwrap().values().count() > 1, "--set {flag}");
-        reset_control(&mut cli, OPERATIONS, TOOLS, target, &image).unwrap();
+        reset_control(
+            &mut cli,
+            OPERATIONS,
+            TOOLS,
+            target,
+            (&image, &Base::new(OPERATIONS, &image)),
+        )
+        .unwrap();
         session(&mut expected, None, tool, control);
         assert_eq!(cli, expected, "--reset {target}");
     }
@@ -397,7 +429,10 @@ fn param_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
         OPERATIONS,
         TOOLS,
         "exposure.exposure",
-        &ImageContext::full(0, 0),
+        (
+            &ImageContext::full(0, 0),
+            &Base::new(OPERATIONS, &ImageContext::full(0, 0)),
+        ),
     )
     .unwrap();
     reset_param(&mut edit, OPERATIONS, WITH_SAMPLE, "exposure.black").unwrap();
@@ -656,6 +691,7 @@ fn the_edit_command_refuses_a_newer_apertrust_s_edit_and_leaves_it_as_it_is() {
             "grain",
             ControlValue::Number(40.0),
             &apertrust_tools::testing::image(),
+            &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
         )
         .unwrap();
     let xml = sidecar::to_xml(&grainy, OPERATIONS, WITH_SAMPLE, "0.9.0").replacen(

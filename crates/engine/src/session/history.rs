@@ -456,10 +456,12 @@ impl PhotoHistory {
         &mut self,
         tools: &[&'static dyn ProcessingTool],
         image: &ImageContext,
+        base: &apertrust_tools::Base,
     ) {
         self.reader = Some(Reader {
             tools: tools.to_vec(),
             image: image.clone(),
+            base: base.clone(),
         });
         self.set_stepped(self.stepped.clone());
     }
@@ -1478,15 +1480,16 @@ impl PhotoHistory {
         tools: &[&'static dyn ProcessingTool],
         operations: &'static [&'static dyn Operation],
         image: &ImageContext,
+        base: &apertrust_tools::Base,
     ) -> History {
         self.changed = false;
         History {
             through,
-            steps: (self.described).steps(&self.log, tools, operations, image),
+            steps: (self.described).steps(&self.log, tools, operations, image, base),
             end: self.log.end(),
             undo: self.next(true),
             redo: self.next(false),
-            held: self.held(tools, operations, image),
+            held: self.held(tools, operations, image, base),
         }
     }
 
@@ -1497,11 +1500,12 @@ impl PhotoHistory {
         tools: &[&'static dyn ProcessingTool],
         operations: &'static [&'static dyn Operation],
         image: &ImageContext,
+        base: &apertrust_tools::Base,
     ) -> Vec<Arc<HistoryStep>> {
         let Some(Record::Added { at, kept, held }) = self.undone.last() else {
             return Vec::new();
         };
-        let steps = (self.described).held(&self.log, *at, held, tools, operations, image);
+        let steps = (self.described).held(&self.log, *at, held, tools, operations, (image, base));
         steps.into_iter().skip(*kept).collect()
     }
 }
@@ -2482,7 +2486,13 @@ impl Engine {
         // The batches Undo and Redo would move over, by their records, the steps Redo puts
         // back held outside the log.
         let moving = [false, true].map(|redo| open.history.batch_moving(redo));
-        let mut fact = (open.history).fact(self.applied, &self.tools, self.operations, &open.image);
+        let mut fact = (open.history).fact(
+            self.applied,
+            &self.tools,
+            self.operations,
+            &open.image,
+            &open.base,
+        );
         // A remembered batch on several photos names how many (decision 109).
         let moves = [&mut fact.undo, &mut fact.redo].into_iter().zip(moving);
         for ((moved, batch), redo) in moves.zip([false, true]) {
@@ -2516,13 +2526,15 @@ pub(super) fn as_read_only(open: &Open) -> bool {
 pub(super) struct Reader {
     tools: Vec<&'static dyn ProcessingTool>,
     image: ImageContext,
+    /// The operations' defaults for the photo (decision 173).
+    base: apertrust_tools::Base,
 }
 
 impl Reader {
     fn read(&self, edit: &Edit) -> Edit {
         let mut read = edit.clone();
-        read.clamp_read(&self.tools, &self.image);
-        read.redraw(&self.tools, &self.image);
+        read.clamp_read(&self.tools, &self.image, &self.base);
+        read.redraw(&self.tools, &self.image, &self.base);
         read
     }
 }
@@ -2532,11 +2544,16 @@ impl Reader {
 /// 30), each clamp warned of, then its tools redrawn as darktable's `gui_update` redraws
 /// its modules ([`Edit::redraw`]); a change not yet a step, saved with its own tool's next
 /// step ([`PhotoHistory::complete`]).
-pub(super) fn as_read(edit: &mut Edit, tools: &[&dyn ProcessingTool], image: &ImageContext) {
-    for warning in edit.clamp_read(tools, image) {
+pub(super) fn as_read(
+    edit: &mut Edit,
+    tools: &[&dyn ProcessingTool],
+    image: &ImageContext,
+    base: &apertrust_tools::Base,
+) {
+    for warning in edit.clamp_read(tools, image, base) {
         tracing::warn!(target: "pipe", "{warning}");
     }
-    edit.redraw(tools, image);
+    edit.redraw(tools, image, base);
 }
 
 /// The edit a move of the end makes a step of first, as a change not yet a step: `open`'s,
@@ -2563,7 +2580,7 @@ fn moved_to(open: &mut Open, moved: Option<Edit>, tools: &[&dyn ProcessingTool])
     };
     // Held to the ranges its tools' values give on the photo and redrawn, as an opened edit
     // is: a change not yet a step.
-    as_read(&mut edit, tools, &open.image);
+    as_read(&mut edit, tools, &open.image, &open.base);
     let changed = edit != open.edit;
     open.edit = edit;
     open.remember(tools, Moment::Redrawn, None);

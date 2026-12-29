@@ -113,8 +113,14 @@ fn params() -> impl Iterator<Item = (&'static str, &'static str)> {
 fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     let mut edit = Edit::default();
     for (control, value) in set {
-        edit.set_control(&ColourCalibration, control, value.clone(), &common::photo())
-            .unwrap();
+        edit.set_control(
+            &ColourCalibration,
+            control,
+            value.clone(),
+            &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
+        )
+        .unwrap();
     }
     edit
 }
@@ -122,8 +128,15 @@ fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
 /// `image` as the session hands it to Colour Calibration over `edit`: with what White
 /// balance applies (decision 27).
 fn handed(edit: &Edit, image: &ImageContext) -> ImageContext {
-    apertrust_engine::session::for_tool(&ColourCalibration, edit, TOOLS, OPERATIONS, image)
-        .into_owned()
+    apertrust_engine::session::for_tool(
+        &ColourCalibration,
+        edit,
+        TOOLS,
+        OPERATIONS,
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .into_owned()
 }
 
 /// `control` set to `value` on `image` as the session sets it: with its follow writes
@@ -131,11 +144,23 @@ fn handed(edit: &Edit, image: &ImageContext) -> ImageContext {
 fn set_following(edit: &mut Edit, control: &str, value: ControlValue, image: &ImageContext) {
     let image = &handed(edit, image);
     let before = edit.clone();
-    edit.set_control(&ColourCalibration, control, value, image)
-        .unwrap();
+    edit.set_control(
+        &ColourCalibration,
+        control,
+        value,
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
     let set = edit::written(&ColourCalibration, control);
-    edit.follow(&before, &ColourCalibration, set, image)
-        .unwrap();
+    edit.follow(
+        &before,
+        &ColourCalibration,
+        set,
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
 }
 
 /// An edit with these controls set, in this order, as the session sets them.
@@ -150,7 +175,7 @@ fn followed(set: &[(&str, ControlValue)], image: &ImageContext) -> Edit {
 /// Every control as `edit` leaves it on `image`: its value over its default for the photo.
 fn every(edit: &Edit, image: &ImageContext) -> Controls {
     let definition = ColourCalibration.definition();
-    let mut values = ColourCalibration.defaults(image);
+    let mut values = ColourCalibration.defaults(image, &Base::new(OPERATIONS, image));
     for (control, value) in edit.tool(TOOL).iter().flat_map(|set| set.values()) {
         values.set(definition.control(control).unwrap().id, value.clone());
     }
@@ -218,7 +243,7 @@ fn as_control(control: &str, value: Value) -> ControlValue {
 /// its default, and each kept there.
 fn untouched(image: &ImageContext) -> Vec<Edit> {
     let controls = ColourCalibration.definition().controls;
-    let defaults = ColourCalibration.defaults(image);
+    let defaults = ColourCalibration.defaults(image, &Base::new(OPERATIONS, image));
     let written: Vec<(&str, ControlValue)> = controls
         .iter()
         .map(|control| (control.id, defaults.get(control.id).unwrap().clone()))
@@ -235,7 +260,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 /// leaves alone, darktable's 3.
 fn defaults_are_the_operation_s(image: &ImageContext) {
     let resolved = operation_defaults(image);
-    let controls = ColourCalibration.defaults(image);
+    let controls = ColourCalibration.defaults(image, &Base::new(OPERATIONS, image));
     for (control, param) in params() {
         let default = as_param(control, controls.get(control).unwrap());
         assert_eq!(resolved.get(param), Some(default), "{control}");
@@ -252,7 +277,9 @@ fn c0_holds(bench: &mut Bench) {
     for edit in untouched(&bench.image) {
         let values = edit.tool(TOOL).unwrap();
         let base = Base::new(OPERATIONS, &bench.image);
-        let off = values.off_defaults(&ColourCalibration.defaults(&bench.image));
+        let off = values.off_defaults(
+            &ColourCalibration.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image)),
+        );
         assert!(ColourCalibration.bind(&off, &bench.image, &base).is_empty());
         let at_defaults = bench.edit(&edit, Frame);
         assert!(exact(&none, &at_defaults), "C0 on {:?}", bench.pipe);
@@ -380,8 +407,14 @@ fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
     let before = edit.clone();
     edit.reset_control(&ColourCalibration, control).unwrap();
     let set = edit::written(&ColourCalibration, control);
-    edit.follow(&before, &ColourCalibration, set, image)
-        .unwrap();
+    edit.follow(
+        &before,
+        &ColourCalibration,
+        set,
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
 }
 
 /// Each move as the session makes it, then reset by `ResetTool` (the header's reset)
@@ -546,9 +579,10 @@ fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
 
 // C5: the Adaptation tab's view.
 
-/// Hue and chroma as the view gives them for `x` and `y`, the rest at `image`'s defaults.
-fn viewed(xy: [f32; 2], image: &ImageContext) -> [f32; 2] {
-    let mut values = ColourCalibration.defaults(image);
+/// Hue and chroma as the view gives them for `x` and `y`, the rest at `defaults`, the
+/// tool's for `image`.
+fn viewed(xy: [f32; 2], defaults: &Controls, image: &ImageContext) -> [f32; 2] {
+    let mut values = defaults.clone();
     values.set("x", number(xy[0]));
     values.set("y", number(xy[1]));
     let coordinates = ColourCalibration.view(HUE_CHROMA, &values, image).unwrap();
@@ -577,11 +611,12 @@ fn hue_apart(a: f32, b: f32) -> f64 {
 /// the chroma's, and the hue's as an arc, in chroma's units, everywhere.
 fn round_trips(chroma: f32) -> (f64, f64, f64) {
     let image = raw_context(8, 8, 0.0);
+    let defaults = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let (mut hue, mut radius, mut arc) = (0.0f64, 0.0f64, 0.0f64);
     for i in 0..=720 {
         for j in 0..=600 {
             let coordinates = [i as f32 / 2.0, j as f32 / 2.0];
-            let [h, c] = viewed(unviewed(coordinates, &image), &image);
+            let [h, c] = viewed(unviewed(coordinates, &image), &defaults, &image);
             radius = radius.max((f64::from(c) - f64::from(coordinates[1])).abs());
             if coordinates[1] > 0.0 {
                 let apart = hue_apart(h, coordinates[0]);
@@ -606,11 +641,12 @@ fn c5_hue_and_chroma_round_trip_over_their_ranges() {
     assert!(hue < 1e-4 && chroma < 1e-4 && arc < 1e-4);
     // x and y through the view and back, over the light every coordinate reaches.
     let image = raw_context(8, 8, 0.0);
+    let defaults = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let mut worst = 0.0f32;
     for i in 0..=360 {
         for j in 0..=100 {
             let xy = unviewed([i as f32, j as f32 * 3.0], &image);
-            let back = unviewed(viewed(xy, &image), &image);
+            let back = unviewed(viewed(xy, &defaults, &image), &image);
             let units =
                 |a: f32, b: f32| (a - b).abs() / a.abs().max(b.abs()).max(0.1) / f32::EPSILON;
             worst = worst.max(units(xy[0], back[0]).max(units(xy[1], back[1])));
@@ -777,7 +813,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // What darktable's `gui_changed` reads White Balance's light from, `dt_dev_get_gui_wb`:
     // White Balance's defaults, which no Colour Calibration edit changes.
     let gui = handed(&Edit::default(), &image);
-    let defaults = Light::of(&ColourCalibration.defaults(&image));
+    let defaults = Light::of(&ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image)));
     let ours = |edit: &Edit| Light::of(&every(edit, &image));
     let mut transitions = 0;
     for from in ILLUMINANTS {
@@ -857,11 +893,18 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
             coordinate,
             number(value),
             &image,
+            &Base::new(OPERATIONS, &image),
         )
         .unwrap();
         let set = edit::written(&ColourCalibration, coordinate);
-        edit.follow(&before, &ColourCalibration, set, &image)
-            .unwrap();
+        edit.follow(
+            &before,
+            &ColourCalibration,
+            set,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
+        .unwrap();
         let mut theirs = ours(&before);
         let now = ours(&edit);
         (theirs.x, theirs.y) = (now.x, now.y);
@@ -945,17 +988,42 @@ fn c6_a_hue_moved_and_reset_leaves_the_edit_untouched() {
     let (mut edit, mut held) = (Edit::default(), Held::default());
     let set = edit::written(&ColourCalibration, "hue");
     let before = edit.clone();
-    edit.set_coordinate(&mut held, &ColourCalibration, "hue", number(200.0), &image)
-        .unwrap();
-    edit.follow(&before, &ColourCalibration, set, &image)
-        .unwrap();
+    edit.set_coordinate(
+        &mut held,
+        &ColourCalibration,
+        "hue",
+        number(200.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    edit.follow(
+        &before,
+        &ColourCalibration,
+        set,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let moved = edit.tool(TOOL).unwrap();
     assert!(moved.get("temperature").is_some());
     let before = edit.clone();
-    edit.reset_coordinate(&mut held, &ColourCalibration, "hue", &image)
-        .unwrap();
-    edit.follow(&before, &ColourCalibration, set, &image)
-        .unwrap();
+    edit.reset_coordinate(
+        &mut held,
+        &ColourCalibration,
+        "hue",
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
+    edit.follow(
+        &before,
+        &ColourCalibration,
+        set,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     assert_eq!(edit, Edit::default());
 }
 
@@ -1025,7 +1093,7 @@ fn c7_the_adaptation_tab_shows_its_rows_as_darktable_does() {
     let image = raw_context(8, 8, 0.0);
     for adaptation in ["classic", "best", "original", "simple", "none"] {
         for option in ILLUMINANTS {
-            let mut values = ColourCalibration.defaults(&image);
+            let mut values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
             values.set("method", choice("method", adaptation));
             values.set("light", illuminant(option));
             let mut expected = vec![];
@@ -1211,7 +1279,7 @@ fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
         for adaptation in ["classic", "best", "original", "simple"] {
             let mut set = mix.to_vec();
             set.push(("method", choice("method", adaptation)));
-            let mut values = ColourCalibration.defaults(&image);
+            let mut values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
             for (control, value) in &set {
                 values.set(control, value.clone());
             }
@@ -1450,9 +1518,9 @@ fn c0_on_the_corpus() {
 fn c5_on_the_corpus() {
     let mut raws = 0;
     each_corpus_raw(|name, image, _| {
-        let defaults = ColourCalibration.defaults(&image);
+        let defaults = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
         let xy = [defaults.number("x"), defaults.number("y")];
-        let [hue, chroma] = viewed(xy, &image);
+        let [hue, chroma] = viewed(xy, &defaults, &image);
         assert!((0.0..=360.0).contains(&hue), "{name}: hue {hue}");
         assert!((0.0..=300.0).contains(&chroma), "{name}: chroma {chroma}");
         let back = unviewed([hue, chroma], &image);
@@ -1539,7 +1607,7 @@ fn c10_auto_adjust_writes_the_light_the_estimate_gives() {
     use apertrust_plugin::AppliedWhiteBalance;
     use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO};
     let (image, matrix) = c10_photo();
-    let values = ColourCalibration.defaults(&image);
+    let values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let matrices = Matrices::camera(&matrix);
     let d65 = apertrust_color::daylight_multipliers(&matrix);
     let estimated = |reading: &ReadoutValue| {
@@ -1674,7 +1742,7 @@ fn c10_auto_adjust_is_not_ready_where_it_cannot_tell() {
     use apertrust_tools::processing::white_balance::{CHROMA_GRID, LIGHT_FROM_PHOTO};
     use apertrust_tools::{NoReading, Reason};
     let (image, matrix) = c10_photo();
-    let values = ColourCalibration.defaults(&image);
+    let values = ColourCalibration.defaults(&image, &Base::new(OPERATIONS, &image));
     let ready = |values: &Controls, image: &ImageContext, readings: &[(&str, &ReadoutValue)]| {
         let come: Vec<_> = (readings.iter())
             .map(|&(id, value)| (id, Ok(value)))

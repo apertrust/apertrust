@@ -52,7 +52,7 @@ use apertrust_library::fields::{self as library_fields, FieldChange, Fields};
 use apertrust_library::listing;
 use apertrust_library::sidecar::VirtualCopy;
 use apertrust_plugin::Operation;
-use apertrust_tools::{ProcessingTool, ToolValues};
+use apertrust_tools::{Base, ProcessingTool, ToolValues};
 use serde::{Deserialize, Serialize};
 
 use super::fields::{self, Changed, FieldRecord};
@@ -1821,6 +1821,7 @@ fn reach(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Option<Outcom
         Ok(metadata) => metadata.image,
         Err(error) => return skipped(Skip::Unreadable(error.to_string())),
     };
+    let base = Base::new(run.operations, &image);
     // The method the reset moved, kept once the write lands, as a rating's record is.
     let moved = std::cell::Cell::new(None);
     let reached = change_photo(run, context, photo, |_, log, clocks| {
@@ -1830,7 +1831,7 @@ fn reach(run: &Run, context: &Context<'_>, photo: &Path) -> Result<Option<Outcom
             (log, clocks),
             &run.defaults,
             style,
-            (&run.tools, &image),
+            (&run.tools, &image, &base),
             pending.batch,
         ) {
             Ok(Some((log, clocks, shifted))) => {

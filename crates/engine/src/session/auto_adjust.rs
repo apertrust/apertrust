@@ -292,9 +292,15 @@ impl Engine {
     ) -> Option<Result<(), Reason>> {
         let open = self.open.as_ref()?;
         let asked = catch_unwind(AssertUnwindSafe(|| {
-            let image =
-                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
-            let values = open.edit.every(tool, &image);
+            let image = values::for_tool(
+                tool,
+                &open.edit,
+                &self.tools,
+                self.operations,
+                &open.image,
+                &open.base,
+            );
+            let values = open.edit.every(tool, &image, &open.base);
             tool.auto_adjust_ready(&values, &image, settings, readings)
         }));
         match asked {
@@ -338,9 +344,15 @@ impl Engine {
             return Ok(false);
         };
         let why = catch_unwind(AssertUnwindSafe(|| {
-            let image =
-                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
-            let values = open.edit.every(tool, &image);
+            let image = values::for_tool(
+                tool,
+                &open.edit,
+                &self.tools,
+                self.operations,
+                &open.image,
+                &open.base,
+            );
+            let values = open.edit.every(tool, &image, &open.base);
             tool.unavailable(id, &values, &image)
         }))
         .unwrap_or(None);
@@ -501,7 +513,7 @@ impl Engine {
 
     /// Puts back the tool `id` a compute turned on as it was. Whether the edit changed.
     fn auto_adjust_revert(&mut self, id: &str, before: ToolState) -> bool {
-        let put_back = self.change(|edit, _, _, _| {
+        let put_back = self.change(|edit, _, _, _, _| {
             edit.put_back(id, before);
             Ok(())
         });

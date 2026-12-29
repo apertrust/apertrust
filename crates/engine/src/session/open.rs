@@ -55,7 +55,7 @@ use apertrust_library::ops::{self as library, Origin, RawStamp, RawThumbnails, T
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Operation};
 use apertrust_raw::{Exif, Pixels, RawImage};
 use apertrust_tools::processing::dynamic_range::Method;
-use apertrust_tools::{Moment, ProcessingTool};
+use apertrust_tools::{Base, Moment, ProcessingTool};
 
 use super::cache::Upkeep;
 use super::values::{self, listed_options, photo_rows};
@@ -379,6 +379,9 @@ pub(crate) enum EmbeddedRead {
 /// What step 2 read: the raw's metadata and the photo's edit.
 pub(crate) struct Read {
     pub metadata: Metadata,
+    /// Every operation's defaults for the photo on `metadata`'s image context, which its
+    /// tools' defaults read (decision 173), built once here, off the engine thread.
+    pub base: Base,
     pub edit: Edit,
     pub hash: Option<[u8; 32]>,
     pub view_only: Option<ViewOnly>,
@@ -709,8 +712,10 @@ fn edit(
     if let Some(card) = &card {
         tracing::debug!(target: "pipe", "view only: {}, {card}", file_name(&run.path));
     }
+    let base = Base::new(run.operations, &metadata.image);
     let mut read = Read {
         metadata,
+        base,
         edit: Edit::default(),
         hash: None,
         view_only: card.clone(),
@@ -779,11 +784,12 @@ fn edit(
     // from image area becoming what its coefficients match; an edit open for viewing only
     // is redrawn alone, in the session, which never writes it. Both are a change not yet a
     // step, nothing written.
+    let image = &read.metadata.image;
     if view_only.is_none() {
-        super::history::as_read(&mut edit, &run.tools, &read.metadata.image);
+        super::history::as_read(&mut edit, &run.tools, image, &read.base);
         identify(&mut file);
     } else {
-        edit.redraw(&run.tools, &read.metadata.image);
+        edit.redraw(&run.tools, image, &read.base);
     }
     Ok(Read {
         edit,
@@ -940,6 +946,7 @@ impl Engine {
     fn install(&mut self, read: open::Read, open: u64) -> Photo {
         let open::Read {
             mut metadata,
+            base: photo_base,
             hash,
             edit,
             view_only,
@@ -963,7 +970,7 @@ impl Engine {
             Some(_) => crate::history::Defaults::default(),
         };
         let mut history = history::PhotoHistory::read(log, clocks, &defaults);
-        history.set_reader(&self.tools, &metadata.image);
+        history.set_reader(&self.tools, &metadata.image, &photo_base);
         // A photo with no history starts on what its default steps hold: Dynamic range on
         // the Default tone mapper's method (decision 142); one open for viewing only, given
         // none, as on a card, on that method too.
@@ -993,7 +1000,7 @@ impl Engine {
             sensor: [metadata.sensor.width, metadata.sensor.height],
             image: Box::new(image.clone()),
         };
-        let options = listed_options(&self.tools, &image);
+        let options = listed_options(&self.tools, &image, &photo_base);
         let rows = photo_rows(&self.tools, &image);
         // Its saves are the ones its thumbnail waits for, and the file as read is what the
         // first compares.
@@ -1003,6 +1010,7 @@ impl Engine {
             sidecar: save::Sidecar::read(&path, file, opened),
             thumbnail: thumbnail::rendered::Live::opened(hash, self.tone_mapper),
             image,
+            base: photo_base,
             raw: Raw {
                 input: None,
                 sensor: metadata.sensor,
@@ -1051,7 +1059,13 @@ impl Engine {
         };
         let start = Instant::now();
         let live = open.live_image();
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let bound = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &live,
+            &open.base,
+        );
         let pipe = Pipe::Viewport { width, height };
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
         let planned = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits);
@@ -1105,7 +1119,9 @@ impl Engine {
             if history::as_read_only(photo) {
                 photo.edit = photo.history.stepped().clone();
             }
-            photo.options = listed_options(&self.tools, &metadata.image);
+            // The operations' defaults read the image context too (decision 173).
+            photo.base = Base::new(self.operations, &metadata.image);
+            photo.options = listed_options(&self.tools, &metadata.image, &photo.base);
             photo.rows = photo_rows(&self.tools, &metadata.image);
             photo.image = metadata.image;
             photo.photo.width = photo.image.width;
@@ -1113,11 +1129,13 @@ impl Engine {
             *photo.photo.image = photo.image.clone();
             // Clamped again to the ranges the decode's context gives and redrawn, as an
             // opened edit is; one open for viewing only redrawn alone.
-            photo.history.set_reader(&self.tools, &photo.image);
+            photo
+                .history
+                .set_reader(&self.tools, &photo.image, &photo.base);
             if photo.view_only.is_none() {
-                history::as_read(&mut photo.edit, &self.tools, &photo.image);
+                history::as_read(&mut photo.edit, &self.tools, &photo.image, &photo.base);
             } else {
-                photo.edit.redraw(&self.tools, &photo.image);
+                photo.edit.redraw(&self.tools, &photo.image, &photo.base);
             }
             // darktable's panel memory as the photo loads on the decode's context, then
             // as it is drawn, so a memory not set takes the decode's defaults.

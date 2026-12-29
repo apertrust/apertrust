@@ -45,6 +45,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorbalancergb::ColorBalanceRgb as ColourBalanceOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::colour_balance::{ColourBalance, FORMULA, PARAMETERS};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
@@ -207,8 +208,14 @@ fn b4_the_golden_cases_values_bind_to_darktable_s_parameters() {
         let mut edit = Edit::default();
         for p in &PARAMETERS {
             let value = ControlValue::Number(field(p.param) * p.scale);
-            edit.set_control(&ColourBalance, p.control, value, &common::photo())
-                .unwrap();
+            edit.set_control(
+                &ColourBalance,
+                p.control,
+                value,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
+            .unwrap();
         }
         let formula = fields.get(32).map_or(0, |word| u32::from_le_bytes(*word));
         edit.set_control(
@@ -216,6 +223,7 @@ fn b4_the_golden_cases_values_bind_to_darktable_s_parameters() {
             FORMULA,
             ControlValue::Choice(formula),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
         .unwrap();
 
@@ -398,14 +406,20 @@ fn b8_a_pick_writes_the_patch_s_hue_and_luminance() {
                 command,
                 shift: false,
             };
-            let defaults = ColourBalance.defaults(&image);
+            let defaults = ColourBalance.defaults(&image, &Base::new(OPERATIONS, &image));
             let picked = ColourBalance
                 .pick(picker, &flat(rgb), &defaults, &image, &[], None, None, keys)
                 .unwrap();
             let mut edit = Edit::default();
             let declared = definition.picker(picker).unwrap();
-            edit.pick(&ColourBalance, declared, &picked.writes, &image)
-                .unwrap();
+            edit.pick(
+                &ColourBalance,
+                declared,
+                &picked.writes,
+                &image,
+                &Base::new(OPERATIONS, &image),
+            )
+            .unwrap();
             assert!(edit.is_on(&ColourBalance), "{picker}");
             let values = edit.tool(TOOL).unwrap();
             let got = f64::from(values.number(control).unwrap());

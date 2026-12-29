@@ -197,7 +197,7 @@ impl ProcessingTool for RawBlackWhitePoint {
 
     /// The definition's, but a raw's levels are its own ([`levels`]), the operation's
     /// defaults for it.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         if let Some((black, white)) = levels(image) {
             for (id, level) in BLACK.into_iter().zip(black) {
@@ -325,7 +325,8 @@ mod tests {
         for &(control, value) in set {
             values.set(control, ControlValue::Number(value));
         }
-        let values = values.off_defaults(&RawBlackWhitePoint.defaults(image));
+        let values =
+            values.off_defaults(&RawBlackWhitePoint.defaults(image, &Base::new(OPERATIONS, image)));
         RawBlackWhitePoint.bind(&values, image, &Base::new(OPERATIONS, image))
     }
 
@@ -400,7 +401,7 @@ mod tests {
     #[test]
     fn its_defaults_are_the_operation_s_for_the_photo() {
         for image in images() {
-            let ours = RawBlackWhitePoint.defaults(&image);
+            let ours = RawBlackWhitePoint.defaults(&image, &Base::new(OPERATIONS, &image));
             let theirs = operation_defaults(&image);
             for (id, param) in BLACK.into_iter().chain([WHITE]).zip(LEVEL_PARAMS) {
                 assert_eq!(ours.number(id) as i64, theirs.int(param), "{id}");
@@ -408,7 +409,7 @@ mod tests {
             assert_eq!(ours.choice(FLAT_FIELD), theirs.choice(FLAT_FIELD_PARAM));
         }
         let defaults = |image: &ImageContext| {
-            let defaults = RawBlackWhitePoint.defaults(image);
+            let defaults = RawBlackWhitePoint.defaults(image, &Base::new(OPERATIONS, image));
             (BLACK.map(|id| defaults.number(id)), defaults.number(WHITE))
         };
         assert_eq!(
@@ -441,7 +442,7 @@ mod tests {
                     .is_empty()
             );
             // Every level written at the photo's default is still nothing to set.
-            let defaults = RawBlackWhitePoint.defaults(&image);
+            let defaults = RawBlackWhitePoint.defaults(&image, &Base::new(OPERATIONS, &image));
             let written: Vec<(&str, f32)> = BLACK
                 .into_iter()
                 .chain([WHITE])
@@ -495,7 +496,7 @@ mod tests {
         );
         assert_eq!(flat_field.check(&ControlValue::Choice(0)), Ok(()));
         for image in images() {
-            let defaults = RawBlackWhitePoint.defaults(&image);
+            let defaults = RawBlackWhitePoint.defaults(&image, &Base::new(OPERATIONS, &image));
             assert!(!RawBlackWhitePoint.available(FLAT_FIELD, &defaults, &image));
             // The levels act on a raw only, whatever the values.
             for id in BLACK.into_iter().chain([WHITE]) {
@@ -545,13 +546,13 @@ mod tests {
     #[test]
     fn a_black_pattern_reads_at_the_same_positions_as_the_operation_s() {
         let image = raw(pattern(2, 2, &[1.0, 2.0, 3.0, 4.0]), 100.0);
-        let ours = RawBlackWhitePoint.defaults(&image);
+        let ours = RawBlackWhitePoint.defaults(&image, &Base::new(OPERATIONS, &image));
         let theirs = operation_defaults(&image);
         assert_eq!(BLACK.map(|id| ours.number(id)), [1.0, 2.0, 3.0, 4.0]);
         assert_eq!(PARAMS.map(|id| theirs.int(id)), [1, 2, 3, 4]);
         // A pattern of rows repeats across the columns; a white halfway rounds up.
         let image = raw(pattern(1, 2, &[600.0, 620.0]), 4095.5);
-        let ours = RawBlackWhitePoint.defaults(&image);
+        let ours = RawBlackWhitePoint.defaults(&image, &Base::new(OPERATIONS, &image));
         assert_eq!(
             BLACK.map(|id| ours.number(id)),
             [600.0, 600.0, 620.0, 620.0]

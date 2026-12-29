@@ -101,7 +101,8 @@ fn bind(image: &ImageContext, set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&LensCorrection.defaults(image));
+    let values =
+        values.off_defaults(&LensCorrection.defaults(image, &Base::new(OPERATIONS, image)));
     LensCorrection.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -344,7 +345,7 @@ fn its_sliders_are_darktable_s() {
 #[test]
 fn its_defaults_are_the_operation_s_for_the_photo() {
     for image in photos() {
-        let defaults = LensCorrection.defaults(&image);
+        let defaults = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         let theirs = lens::defaults(&image);
         let carries = recorded(&image).is_some();
         assert_eq!(
@@ -385,7 +386,7 @@ fn at_its_defaults_it_sets_only_the_method() {
             LensCorrection.bind(&ToolValues::new(), &image, &base),
             expected
         );
-        let defaults = LensCorrection.defaults(&image);
+        let defaults = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         let set: Vec<(&str, ControlValue)> = CONTROLS
             .iter()
             .map(|c| (c.id, defaults.get(c.id).unwrap().clone()))
@@ -467,7 +468,7 @@ fn each_manual_vignette_control_binds_its_fraction_under_every_method() {
             assert_eq!(settings, expected, "{control} under {method}");
             // At its default it writes nothing.
             let default = LensCorrection
-                .defaults(&image)
+                .defaults(&image, &Base::new(OPERATIONS, &image))
                 .get(control)
                 .unwrap()
                 .clone();
@@ -543,7 +544,7 @@ fn shown(rows: &'static [Row], values: &Controls, out: &mut Vec<&'static str>) {
 fn only_manual_vignette_hides_corrections_and_fine_tuning() {
     let image = recording(Some(sony()));
     let page = |method: u32| {
-        let mut values = LensCorrection.defaults(&image);
+        let mut values = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("method", ControlValue::Choice(method));
         let mut out = Vec::new();
         shown(DEFINITION.tool.tabs[0].rows, &values, &mut out);
@@ -598,7 +599,9 @@ fn the_method_lists_what_the_photo_has() {
             assert_eq!(options, ["lensfun_database", "only_manual_vignette"]);
         }
         // The list holds the photo's default.
-        let default = METHODS[LensCorrection.defaults(&image).choice("method") as usize];
+        let default = METHODS[LensCorrection
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .choice("method") as usize];
         assert!(options.contains(&default), "{default}");
         assert_eq!(LensCorrection.options("corrections", &image), CORRECTIONS);
     }
@@ -658,7 +661,7 @@ fn the_fine_tunes_follow_the_corrections_the_raw_records() {
     ];
     for (correction, acts) in table {
         let image = recording(correction.clone());
-        let values = LensCorrection.defaults(&image);
+        let values = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         for (control, acts) in controls.iter().zip(acts) {
             assert_eq!(
                 LensCorrection.available(control, &values, &image),
@@ -689,7 +692,7 @@ fn the_fine_tunes_follow_the_corrections_the_raw_records() {
 #[test]
 fn the_fine_tunes_are_disabled_where_corrections_leaves_theirs_out() {
     let image = recording(Some(sony()));
-    let mut values = LensCorrection.defaults(&image);
+    let mut values = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
     // Each option's fine-tunes live, in FINE_TUNES' order: distortion, vignetting, TCA red,
     // TCA blue, Image scale.
     let live: [[bool; 5]; 8] = [
@@ -730,14 +733,18 @@ fn the_fine_tunes_are_disabled_where_corrections_leaves_theirs_out() {
 fn every_control_but_the_method_is_disabled_while_the_method_cannot_apply() {
     let without = recording(None);
     let with = recording(Some(sony()));
-    let mut lensfun = LensCorrection.defaults(&with);
+    let mut lensfun = LensCorrection.defaults(&with, &Base::new(OPERATIONS, &with));
     lensfun.set("method", ControlValue::Choice(LENSFUN_DATABASE));
-    let mut embedded = LensCorrection.defaults(&with);
+    let mut embedded = LensCorrection.defaults(&with, &Base::new(OPERATIONS, &with));
     embedded.set("method", ControlValue::Choice(EMBEDDED_METADATA));
-    let mut only = LensCorrection.defaults(&with);
+    let mut only = LensCorrection.defaults(&with, &Base::new(OPERATIONS, &with));
     only.set("method", ControlValue::Choice(ONLY_MANUAL_VIGNETTE));
     for (image, values, applies) in [
-        (&without, &LensCorrection.defaults(&without), false),
+        (
+            &without,
+            &LensCorrection.defaults(&without, &Base::new(OPERATIONS, &without)),
+            false,
+        ),
         (&without, &embedded, false),
         (&with, &lensfun, false),
         (&with, &embedded, true),
@@ -772,7 +779,10 @@ fn every_control_but_the_method_is_disabled_while_the_method_cannot_apply() {
 #[test]
 fn a_fine_tune_of_a_correction_the_raw_does_not_hold_says_why() {
     // Embedded metadata chosen, which applies to each raw below.
-    let values = LensCorrection.defaults(&recording(Some(sony())));
+    let values = LensCorrection.defaults(
+        &recording(Some(sony())),
+        &Base::new(OPERATIONS, &recording(Some(sony()))),
+    );
     let controls = [
         "distortion",
         "vignetting",
@@ -846,7 +856,8 @@ fn lensfun_database_binds_nothing_while_it_is_gated() {
         for (control, value) in &moved {
             values.set(control, value.clone());
         }
-        let values = values.off_defaults(&LensCorrection.defaults(&image));
+        let values =
+            values.off_defaults(&LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image)));
         assert_eq!(LensCorrection.bind(&values, &image, &base), []);
         let settings = Ungated.bind(&values, &image, &base);
         for param in [
@@ -861,7 +872,7 @@ fn lensfun_database_binds_nothing_while_it_is_gated() {
         }
         // The page: only the method is live, the manual vignette's controls with their
         // own reason, every other one with the method's.
-        let mut held = LensCorrection.defaults(&image);
+        let mut held = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         held.set("method", ControlValue::Choice(LENSFUN_DATABASE));
         for control in CONTROLS.iter().map(|c| c.id) {
             let live = control == "method";

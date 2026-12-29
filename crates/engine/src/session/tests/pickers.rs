@@ -2657,7 +2657,7 @@ fn exposure_s_pick_reads_through_the_input_profile_the_edit_chose() {
         let y: f64 = (0..3).map(|c| f64::from(row[c]) * f64::from(mean[c])).sum();
         // darktable's correction toward L 50, the grey `((50 + 16) / 116)³`, plus what the
         // operation takes off at Exposure's defaults.
-        let defaults = Exposure.defaults(image);
+        let defaults = Exposure.defaults(image, &Base::new(OPERATIONS, image));
         let camera = defaults.flag("undo_exposure_compensation");
         let highlights = defaults.flag("undo_highlight_protection");
         let taken_off = exposure::taken_off(image, camera, highlights);
@@ -3120,10 +3120,23 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
     let image = testing::image();
     let red = ControlValue::Number(2.5);
     newer
-        .set_control(&WhiteBalance, "red", red.clone(), &image)
+        .set_control(
+            &WhiteBalance,
+            "red",
+            red.clone(),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
         .unwrap();
     let as_shot = ControlValue::Choice(0);
-    (newer.set_control(&WhiteBalance, "light", as_shot.clone(), &image)).unwrap();
+    (newer.set_control(
+        &WhiteBalance,
+        "light",
+        as_shot.clone(),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     theirs.add_change(
         Change::between(&fold, &newer, &[]),
         StepSource::You,
@@ -4082,6 +4095,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
                 tools,
                 operations,
                 &open.image,
+                &Base::new(OPERATIONS, &open.image),
             );
             ColourCalibration
                 .pick(
@@ -4279,6 +4293,7 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
             tools,
             operations,
             &open.image,
+            &Base::new(OPERATIONS, &open.image),
         );
         ColourCalibration.readout("cct", &colour_calibration(values), &image, None)
     };

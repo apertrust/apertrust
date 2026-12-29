@@ -34,6 +34,7 @@ fn brightened(brightness: f32) -> Edit {
         "brightness",
         ControlValue::Number(brightness),
         &image,
+        &Base::new(OPERATIONS, &image),
     ))
     .unwrap();
     edit
@@ -43,7 +44,14 @@ fn brightened(brightness: f32) -> Edit {
 fn grained(edit: &Edit, strength: f32) -> Edit {
     let mut grained = edit.clone();
     let image = testing::image();
-    (grained.set_control(&Grain, "strength", ControlValue::Number(strength), &image)).unwrap();
+    (grained.set_control(
+        &Grain,
+        "strength",
+        ControlValue::Number(strength),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     grained
 }
 
@@ -91,7 +99,14 @@ fn a_change_s_entries_hold_each_changed_tool_s_whole_state_an_empty_one_its_rese
     let before = brightened(0.5);
     let mut after = before.clone();
     let image = testing::image();
-    (after.set_control(&Sample, "grain", ControlValue::Number(10.0), &image)).unwrap();
+    (after.set_control(
+        &Sample,
+        "grain",
+        ControlValue::Number(10.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     let after = grained(&after, 30.0);
     let entries = Entry::between(&before, &after);
     // Sample whole, its brightness with its grain; Grain on.
@@ -477,7 +492,14 @@ fn a_step_is_described_control_by_control_before_and_after() {
     let image = testing::image();
     let one = brightened(0.5);
     let mut two = grained(&one, 30.0);
-    (two.set_control(&Sample, "brightness", ControlValue::Number(1.0), &image)).unwrap();
+    (two.set_control(
+        &Sample,
+        "brightness",
+        ControlValue::Number(1.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     (two.set_param(
         OPERATIONS,
         TOOLS,
@@ -493,7 +515,13 @@ fn a_step_is_described_control_by_control_before_and_after() {
     // Reset: one step of each.
     add(&mut log, 5, &two, &Edit::default(), &[Wrote::All]);
     let mut described = Described::default();
-    let steps = described.steps(&log, TOOLS, OPERATIONS, &image);
+    let steps = described.steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     let brightness = |before: f32, after: f32, mark: [Option<Mark>; 2]| ControlChange {
         control: "brightness",
         before: ControlValue::Number(before),
@@ -555,13 +583,32 @@ fn a_step_is_described_control_by_control_before_and_after() {
     assert_eq!(reset[0].enabled, Some([true, false]));
     assert_eq!(reset[1].controls, [brightness(1.0, 0.0, [kept, None])]);
     // Described once: kept while the steps before them stay.
-    let again = described.steps(&log, TOOLS, OPERATIONS, &image);
+    let again = described.steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(steps.iter().zip(&again).all(|(a, b)| Arc::ptr_eq(a, b)));
     log.set_end(4);
     let mut three = two.clone();
-    (three.set_control(&Sample, "brightness", ControlValue::Number(0.5), &image)).unwrap();
+    (three.set_control(
+        &Sample,
+        "brightness",
+        ControlValue::Number(0.5),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     log.add(step(6, changed(&two, &three)));
-    let after = described.steps(&log, TOOLS, OPERATIONS, &image);
+    let after = described.steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(Arc::ptr_eq(&after[3], &steps[3]));
     assert_eq!(after[4].id, StepId(6));
     assert_eq!(
@@ -576,11 +623,23 @@ fn a_merge_with_the_same_clock_refreshes_its_description() {
     let mut log = Log::default();
     log.add(step(1, changed(&Edit::default(), &brightened(0.75))));
     let mut described = Described::default();
-    let first = described.steps(&log, TOOLS, OPERATIONS, &image);
+    let first = described.steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     let clock = log.steps()[0].clock;
     let replacement = Entry::between(&Edit::default(), &brightened(0.25)).remove(0);
     assert!(log.merge(&replacement, clock));
-    let next = described.steps(&log, TOOLS, OPERATIONS, &image);
+    let next = described.steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(!Arc::ptr_eq(&first[0], &next[0]));
     let brightness = next[0].changes[0]
         .controls
@@ -613,7 +672,13 @@ fn a_tool_or_operation_this_build_does_not_know_is_listed_by_its_stored_name() {
         }),
     ));
     log.add(step(3, changed(&Edit::default(), &brightened(0.5))));
-    let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &image);
+    let steps = Described::default().steps(
+        &log,
+        TOOLS,
+        OPERATIONS,
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     // As a newer build wrote them: their names, and nothing this build could describe.
     let unknown = |name: &str| ToolChange {
         tool: Cow::Owned(name.to_owned()),

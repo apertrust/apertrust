@@ -44,6 +44,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::hazeremoval::{self, Settings};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::haze_removal::{DISTANCE, HazeRemoval, STRENGTH};
 use apertrust_tools::{ControlValue, TOOLS};
 
@@ -193,6 +194,7 @@ fn z4_the_golden_cases_values_bind_to_darktable_s_parameters() {
                 control,
                 ControlValue::Number(value),
                 &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
             )
             .unwrap();
         }

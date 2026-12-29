@@ -486,7 +486,13 @@ impl Engine {
     /// Default tone mapper's method (decision 142).
     fn at_the_defaults(&self, open: &Open, instances: &[pipeline::Instance]) -> bool {
         let unedited = Edit::unedited(self.tone_mapper);
-        let defaults = edit::instances(&unedited, self.operations, &self.tools, &open.image);
+        let defaults = edit::instances_over(
+            &unedited,
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
         instances.len() == defaults.instances.len()
             && (instances.iter().zip(&defaults.instances)).all(|(a, b)| {
                 let base = a.operation.defaults(&open.image);
@@ -506,7 +512,13 @@ impl Engine {
             return true;
         }
         let saved = open.saved_edit();
-        let bound = edit::instances(&saved, self.operations, &self.tools, &open.image);
+        let bound = edit::instances_over(
+            &saved,
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
         bound.failed.is_empty() && self.at_the_defaults(open, &bound.instances)
     }
 
@@ -514,7 +526,13 @@ impl Engine {
     /// tools not applied at the file's end among it ([`Open::saved_edit`]).
     pub(in crate::session) fn thumbnail_plan(&self, open: &Open) -> Result<ThumbnailPlan, String> {
         let saved = open.saved_edit();
-        let bound = edit::instances(&saved, self.operations, &self.tools, &open.image);
+        let bound = edit::instances_over(
+            &saved,
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
         if let Some((tool, error)) = bound.failed.first() {
             return Err(format!("tool {tool} left out: {error}"));
         }
@@ -601,11 +619,12 @@ impl Engine {
         // An edit reading the raw's histogram whose count failed tries again later, never
         // marked done; a count that succeeds plans it at once (decision 87).
         if open.image.raw_histogram.is_none() {
-            let saved = edit::instances(
+            let saved = edit::instances_over(
                 &open.saved_edit(),
                 self.operations,
                 &self.tools,
                 &open.image,
+                &open.base,
             );
             if crate::raw_histogram::read_by(&saved.instances, &open.image) {
                 tracing::debug!(target: "pipe", "thumbnail of {photo}: waits for the raw's histogram");

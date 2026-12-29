@@ -1064,7 +1064,8 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     let viewed = ColourCalibration.view(
         "hue_chroma",
         &{
-            let mut values = ColourCalibration.defaults(&testing::image());
+            let mut values = ColourCalibration
+                .defaults(&testing::image(), &Base::new(OPERATIONS, &testing::image()));
             values.set("x", ControlValue::Number(x));
             values.set("y", ControlValue::Number(y));
             values

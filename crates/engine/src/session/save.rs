@@ -356,11 +356,12 @@ impl Engine {
                 clocks,
                 &crate::history::Defaults::default(),
             );
-            open.history.set_reader(&self.tools, &open.image);
+            open.history
+                .set_reader(&self.tools, &open.image, &open.base);
             open.edit = loaded.edit;
             // Shown as read, redrawn but not clamped, in the session alone: it is never
             // written.
-            open.edit.redraw(&self.tools, &open.image);
+            open.edit.redraw(&self.tools, &open.image, &open.base);
             open.remember(&self.tools, Moment::Redrawn, None);
             open.view_only = Some(view_only.clone());
             open.gesture = None;
@@ -402,14 +403,14 @@ impl Engine {
                 remember(
                     memories,
                     &gesture.edit,
-                    image,
+                    (image, &open.base),
                     &self.tools,
                     Moment::Redrawn,
                     None,
                 );
             }
             open.edit = crate::history::rebase(&open.edit, &from, &now);
-            history::as_read(&mut open.edit, &self.tools, &open.image);
+            history::as_read(&mut open.edit, &self.tools, &open.image, &open.base);
             open.remember(&self.tools, Moment::Redrawn, None);
             open.held.prune(&open.edit);
             open.sidecar.unsaved = true;

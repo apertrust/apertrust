@@ -462,9 +462,11 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
     /// The definition's, with `reload_defaults`' method and corrections for the photo
     /// (`lens.cc:3816-3953`): Embedded metadata where the raw carries corrections, else
     /// Lensfun database; every correction, distortion and vignetting on a monochrome raw;
-    /// and the Lensfun method's camera, lens, focal length, aperture and distance from the
-    /// photo's EXIF ([`lensfun::defaults`]).
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    /// and the Lensfun method's camera, lens, crop factor, target geometry and scale as
+    /// the operation's defaults for the photo in `base` give them, lensfun's database's
+    /// where it finds the photo's camera and lens, its focal length, aperture and distance
+    /// the EXIF's ([`lensfun::defaults`]).
+    fn defaults(&self, image: &ImageContext, base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let method = default_method(image);
         let corrections = if monochrome(image) {
@@ -474,7 +476,7 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
         };
         defaults.set("method", ControlValue::Choice(method));
         defaults.set("corrections", ControlValue::Choice(corrections));
-        lensfun::defaults(&mut defaults, image);
+        lensfun::defaults(&mut defaults, image, base);
         defaults
     }
 

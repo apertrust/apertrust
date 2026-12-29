@@ -31,15 +31,16 @@ mod common;
 
 use apertrust_engine::edit::Edit;
 use apertrust_engine::pipeline::{Instance, Pipe};
+use apertrust_operations::OPERATIONS;
 use apertrust_operations::agx::Agx;
 use apertrust_operations::sigmoid::Sigmoid;
 use apertrust_plugin::{Operation, ParamValues};
-use apertrust_tools::ControlValue;
 use apertrust_tools::processing::dynamic_range::sigmoid::{
     BASE_PRIMARIES, BRIGHT_COLOURS, CONTRAST, CONTRAST_BALANCE, KEEP_HUES, OUTPUT_BLACK,
     OUTPUT_WHITE, RESTORE,
 };
 use apertrust_tools::processing::dynamic_range::{DynamicRange, METHOD};
+use apertrust_tools::{Base, ControlValue};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, exact, id, small_raw, sweep};
 
@@ -71,12 +72,24 @@ fn value_of(control: &str, value: f32) -> ControlValue {
 fn sigmoid_with(set: &[(&str, f32)]) -> Edit {
     let photo = common::photo();
     let mut edit = Edit::default();
-    edit.set_control(&DynamicRange, METHOD, SIGMOID, &photo)
-        .unwrap();
+    edit.set_control(
+        &DynamicRange,
+        METHOD,
+        SIGMOID,
+        &photo,
+        &Base::new(OPERATIONS, &photo),
+    )
+    .unwrap();
     for &(control, value) in set {
         let value = value_of(control, value);
-        edit.set_control(&DynamicRange, control, value, &photo)
-            .unwrap();
+        edit.set_control(
+            &DynamicRange,
+            control,
+            value,
+            &photo,
+            &Base::new(OPERATIONS, &photo),
+        )
+        .unwrap();
     }
     edit
 }

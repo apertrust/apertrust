@@ -26,7 +26,9 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::*;
 use apertrust_engine::session::{PhotoModeRef, ToolState};
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
+use apertrust_tools::Base;
 use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::curves::Curves;
@@ -869,6 +871,7 @@ fn an_option_not_ported_is_listed_but_cannot_be_chosen_and_the_session_refuses_i
         "method",
         ControlValue::Choice(2),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     );
     assert!(
         matches!(
@@ -1324,7 +1327,10 @@ fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Chan
 fn custom_is_offered_and_applied() {
     // The photo's defaults, as shot, so Custom is another option.
     let mut state = untouched(&WhiteBalance);
-    for (control, value) in WhiteBalance.defaults(&testing::image()).iter() {
+    for (control, value) in WhiteBalance
+        .defaults(&testing::image(), &Base::new(OPERATIONS, &testing::image()))
+        .iter()
+    {
         set(&mut state, control, value.clone(), None);
     }
     let mut harness = panel(&WhiteBalance, state);
@@ -2421,7 +2427,7 @@ fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
     });
     let rows = |photo: &ImageContext, listed: &str, unlisted: &str| {
         let mut state = untouched(&Demosaic);
-        let defaults = Demosaic.defaults(photo);
+        let defaults = Demosaic.defaults(photo, &Base::new(OPERATIONS, photo));
         let shown = state
             .controls
             .iter_mut()
@@ -2490,7 +2496,7 @@ fn demosaic_draws_darktable_s_rows_for_the_photo_s_method() {
         .iter_mut()
         .find(|c| c.control == "method")
         .unwrap();
-    let markesteijn = Demosaic.defaults(&x_trans);
+    let markesteijn = Demosaic.defaults(&x_trans, &Base::new(OPERATIONS, &x_trans));
     shown.value = markesteijn.get("method").unwrap().clone();
     shown.options = Demosaic.options("method", &bayer);
     let mut harness = panel(&Demosaic, state);

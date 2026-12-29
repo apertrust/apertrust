@@ -23,6 +23,8 @@
 
 use apertrust_engine::edit::Edit;
 use apertrust_engine::pipeline::{Instance, Pipe};
+use apertrust_operations::OPERATIONS;
+use apertrust_tools::Base;
 use apertrust_tools::ProcessingTool;
 
 use crate::common::{self, Bench, Rendered, exact, small_raw};
@@ -100,7 +102,14 @@ impl OffRows {
         let id = self.tool.definition().tool.id;
         for &control in self.tool.reset_keeps() {
             if let Some(value) = edit.tool(id).and_then(|values| values.get(control)) {
-                (kept.set_control(self.tool, control, value.clone(), &common::photo())).unwrap();
+                (kept.set_control(
+                    self.tool,
+                    control,
+                    value.clone(),
+                    &common::photo(),
+                    &Base::new(OPERATIONS, &common::photo()),
+                ))
+                .unwrap();
             }
         }
         edit.reset_tool(self.tool);

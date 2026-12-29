@@ -57,7 +57,7 @@ fn bind_under(
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Ungated.defaults(image));
+    let values = values.off_defaults(&Ungated.defaults(image, &Base::new(OPERATIONS, image)));
     Ungated.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
@@ -67,7 +67,7 @@ fn bound(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Vec<Sett
 
 /// The tool's values for `image` with the method Lensfun database and `set` on top.
 fn values_of(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Controls {
-    let mut values = Ungated.defaults(image);
+    let mut values = Ungated.defaults(image, &Base::new(OPERATIONS, image));
     values.set("method", ControlValue::Choice(LENSFUN_DATABASE));
     for (control, value) in set {
         values.set(control, value.clone());
@@ -270,7 +270,7 @@ fn its_rows_follow_darktable_s_order_and_tca_shows_only_while_the_override_is_on
     );
     // Under another method the rows are not on the page (`Row::When` of the method).
     let lensfun_rows = |method: u32| {
-        let mut values = Ungated.defaults(&image);
+        let mut values = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("method", ControlValue::Choice(method));
         let mut out = Vec::new();
         let mut stack: Vec<&'static [Row]> = vec![DEFINITION.tool.tabs[0].rows];
@@ -418,9 +418,10 @@ fn the_shared_corrections_and_the_manual_vignette_bind_with_the_lensfun_controls
     );
 }
 
-/// The photo's own values of the Lensfun controls are the EXIF's as `reload_defaults`
-/// reads them: the model, the sanitized lens, the crop factor, the focal length, the
-/// aperture and the focus distance, 1000 m where it records none.
+/// With no operation's defaults to read, the photo's own values of the Lensfun controls are
+/// the EXIF's as `reload_defaults` reads them: the model, the sanitized lens, the crop
+/// factor, the focal length, the aperture and the focus distance, 1000 m where it records
+/// none.
 #[test]
 fn its_defaults_are_the_exif_s() {
     let exif = ExifLens {
@@ -431,7 +432,11 @@ fn its_defaults_are_the_exif_s() {
         focus_distance: 4.5,
     };
     let mut defaults = Controls::new();
-    super::defaults(&mut defaults, &photo(exif.clone(), 50.0, 1.0));
+    super::defaults(
+        &mut defaults,
+        &photo(exif.clone(), 50.0, 1.0),
+        &Base::default(),
+    );
     assert_eq!(text(&defaults, "camera_model"), Some("Canon EOS R5"));
     assert_eq!(
         text(&defaults, "lens_model"),
@@ -452,7 +457,7 @@ fn its_defaults_are_the_exif_s() {
             focus_distance,
             ..exif.clone()
         };
-        super::defaults(&mut defaults, &photo(exif, 50.0, 1.0));
+        super::defaults(&mut defaults, &photo(exif, 50.0, 1.0), &Base::default());
         assert_eq!(
             defaults.number("distance"),
             DISTANCE_MAX,
@@ -460,15 +465,13 @@ fn its_defaults_are_the_exif_s() {
         );
     }
     let mut defaults = Controls::new();
-    super::defaults(&mut defaults, &ImageContext::full(8, 8));
+    super::defaults(&mut defaults, &ImageContext::full(8, 8), &Base::default());
     assert_eq!(text(&defaults, "camera_model"), Some(""));
     assert_eq!(text(&defaults, "lens_model"), Some(""));
     assert_eq!(defaults.number("focal_length"), 0.0);
     assert_eq!(defaults.number("distance"), DISTANCE_MAX);
-    // The tool's defaults for the photo bind the operation's: nothing but the method. A
-    // camera and a lens lensfun's database lists have defaults of the operation's own (the
-    // automatic scale, the lens's type), which the tool cannot know, so the photo's are ones
-    // it does not list.
+    // The tool's defaults for a camera and a lens the database does not list bind the
+    // operation's: nothing but the method.
     let exif = ExifLens {
         maker: "Apertrust".into(),
         model: "Apertrust Test Camera".into(),
@@ -479,6 +482,62 @@ fn its_defaults_are_the_exif_s() {
     assert_eq!(bound(&image, &[]), [lensfun_method()]);
     let problems = check::switched_defaults(&Ungated, OPERATIONS, &image);
     assert!(problems.is_empty(), "{problems:?}");
+}
+
+/// Where `base` holds the operation's defaults, the camera's and the lens's names, the crop
+/// factor, the target geometry and the scale are the operation's, mapped back through the
+/// binding; the three fields stay the EXIF's. A lens of unknown type, target geometry 0,
+/// which no option holds, leaves Rectilinear (decision 173).
+#[test]
+fn its_defaults_read_the_operation_s_where_base_holds_them() {
+    let exif = ExifLens {
+        maker: "Sony".into(),
+        model: "DSC-RX100M3".into(),
+        lens: String::new(),
+        aperture: 5.6,
+        focus_distance: 0.0,
+    };
+    let image = photo(exif, 8.8, 2.7);
+    let mut own = lens::defaults(&image);
+    for (param, value) in [
+        ("camera", Value::Text("Operation camera".into())),
+        ("lens", Value::Text("Operation lens".into())),
+        ("crop", Value::Float(2.5)),
+        ("target_geom", Value::Choice(2)),
+        ("scale", Value::Float(1.25)),
+        ("focal", Value::Float(20.0)),
+        ("aperture", Value::Float(2.0)),
+        ("distance", Value::Float(3.0)),
+    ] {
+        own.set(param, value);
+    }
+    let base = |own: &ParamValues| Base(std::collections::BTreeMap::from([(LENS, own.clone())]));
+    let defaults = Ungated.defaults(&image, &base(&own));
+    assert_eq!(text(&defaults, "camera_model"), Some("Operation camera"));
+    assert_eq!(text(&defaults, "lens_model"), Some("Operation lens"));
+    // Option 1 is Fisheye, the operation's 2.
+    assert_eq!(defaults.choice("target_geometry"), 1);
+    for (control, expected) in [
+        ("crop_factor", 2.5),
+        ("scale", 1.25),
+        ("focal_length", 8.8),
+        ("aperture", 5.6),
+        ("distance", DISTANCE_MAX),
+    ] {
+        assert_eq!(defaults.number(control), expected, "{control}");
+    }
+    own.set("target_geom", Value::Choice(0));
+    assert_eq!(
+        Ungated
+            .defaults(&image, &base(&own))
+            .choice("target_geometry"),
+        0
+    );
+    // No `lens` in `base`: the EXIF's.
+    let defaults = Ungated.defaults(&image, &Base::default());
+    assert_eq!(text(&defaults, "camera_model"), Some("DSC-RX100M3"));
+    assert_eq!(defaults.number("crop_factor"), 2.7);
+    assert_eq!(defaults.number("scale"), 1.0);
 }
 
 /// The lens's name is cut as darktable's `_lens_sanitize` cuts it: before " or " or " (",
@@ -612,7 +671,7 @@ fn tca_override_is_disabled_on_a_monochrome_raw_only() {
 fn the_lensfun_controls_are_disabled_under_another_method() {
     let image = photo(ExifLens::default(), 0.0, 0.0);
     for method in [EMBEDDED_METADATA, ONLY_MANUAL_VIGNETTE] {
-        let mut values = Ungated.defaults(&image);
+        let mut values = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("method", ControlValue::Choice(method));
         for control in LENSFUN_ONLY {
             assert!(!Ungated.available(control, &values, &image), "{control}");

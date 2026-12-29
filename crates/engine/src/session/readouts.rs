@@ -836,7 +836,13 @@ impl Engine {
         // edit bound only while one is on.
         let reading = if self.readouts.mode.is_some() {
             let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
-            let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+            let bound = edit::instances_over(
+                &open.shown(),
+                self.operations,
+                &self.tools,
+                &live,
+                &open.base,
+            );
             Some((live, bound))
         } else {
             None

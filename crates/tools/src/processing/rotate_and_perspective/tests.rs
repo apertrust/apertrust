@@ -40,7 +40,7 @@ fn photo(width: u32, height: u32, focal_length: f32, crop_factor: f32) -> ImageC
 
 /// Every control, the tool's defaults on `image` with `set` over them.
 fn every(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Controls {
-    let mut values = RotateAndPerspective.defaults(image);
+    let mut values = RotateAndPerspective.defaults(image, &Base::new(OPERATIONS, image));
     for (control, value) in set {
         values.set(control, value.clone());
     }
@@ -53,7 +53,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&RotateAndPerspective.defaults(&image));
+    let values =
+        values.off_defaults(&RotateAndPerspective.defaults(&image, &Base::new(OPERATIONS, &image)));
     RotateAndPerspective.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
@@ -282,7 +283,7 @@ fn it_owns_every_parameter_its_ranges_and_defaults_darktable_s() {
         photo(6000, 4000, 5000.0, 2000.0),
     ] {
         assert!(check::switched_defaults(&RotateAndPerspective, OPERATIONS, &image).is_empty());
-        let defaults = RotateAndPerspective.defaults(&image);
+        let defaults = RotateAndPerspective.defaults(&image, &Base::new(OPERATIONS, &image));
         let theirs = ashift::defaults(&image);
         for control in ["focal_length", "crop_factor"] {
             assert_eq!(
@@ -338,7 +339,7 @@ fn at_its_defaults_it_sets_nothing() {
             .is_empty()
     );
     let defaults: Vec<(&str, ControlValue)> = RotateAndPerspective
-        .defaults(&image)
+        .defaults(&image, &Base::new(OPERATIONS, &image))
         .iter()
         .map(|(id, value)| (id, value.clone()))
         .collect();

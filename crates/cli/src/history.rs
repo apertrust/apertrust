@@ -37,7 +37,7 @@ use apertrust_engine::history::{
 use apertrust_engine::sidecar::{self, Reason, ViewOnly};
 use apertrust_library::clock::format_when;
 use apertrust_plugin::{ImageContext, Operation};
-use apertrust_tools::{ControlValue, ProcessingTool};
+use apertrust_tools::{Base, ControlValue, ProcessingTool};
 
 /// `history FILE` and its moves, one at most.
 #[derive(Debug, clap::Args)]
@@ -135,7 +135,8 @@ pub fn run(
         },
     };
     let image = image_of(photo);
-    let steps = Described::default().steps(&log, tools, operations, &image);
+    let base = Base::new(operations, &image);
+    let steps = Described::default().steps(&log, tools, operations, &image, &base);
     let name = apertrust_base::fs::file_name(photo);
     print!("{}", listing(&name, &steps, log.end()));
     if let Some(view_only) = view_only {

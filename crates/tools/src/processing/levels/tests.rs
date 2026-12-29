@@ -29,7 +29,7 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Levels.defaults(&image));
+    let values = values.off_defaults(&Levels.defaults(&image, &Base::new(OPERATIONS, &image)));
     Levels.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 

@@ -277,7 +277,7 @@ Details: [plugins.md](plugins.md), with the order in [engine.md, Order](engine.m
 
 #### Tools
 
-`apertrust-tools` describes each processing tool as static data: darktable's page with its tabs and groups, plain, collapsible and options (decision 100). It binds the tool to operation parameters with a pure function the session runs (decisions 28 to 33).
+`apertrust-tools` describes each processing tool as static data: darktable's page with its tabs and groups, plain, collapsible and options (decision 100). It binds the tool to operation parameters with a pure function the session runs (decisions 28 to 33). A tool's defaults for a photo read its operations' defaults from the same `Base` its binding gets, which the session builds once a photo (decision 173).
 
 The utilities are declared there too: History, Scopes, Collections, Styles and Export, with one header and one page drawer from their definitions.
 

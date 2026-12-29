@@ -93,7 +93,11 @@ impl Driven {
     /// The nine bands as the edit holds them.
     fn bands(&self) -> [f32; 9] {
         let open = self.engine.open.as_ref().expect("open");
-        let values = open.edit.every(&ToneEqualizer, &open.image);
+        let values = open.edit.every(
+            &ToneEqualizer,
+            &open.image,
+            &Base::new(OPERATIONS, &open.image),
+        );
         BANDS.map(|band| values.number(band))
     }
 

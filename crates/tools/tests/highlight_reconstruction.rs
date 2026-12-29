@@ -71,8 +71,14 @@ impl common::Measure for Frame {
 fn edit_of(set: &[(&dyn ProcessingTool, &str, f32)], image: &ImageContext) -> Edit {
     let mut edit = Edit::default();
     for &(tool, control, value) in set {
-        edit.set_control(tool, control, ControlValue::Number(value), image)
-            .unwrap();
+        edit.set_control(
+            tool,
+            control,
+            ControlValue::Number(value),
+            image,
+            &Base::new(OPERATIONS, image),
+        )
+        .unwrap();
     }
     edit
 }
@@ -87,13 +93,19 @@ fn clip(value: f32, image: &ImageContext) -> Edit {
 /// Edits that leave every control at its default for the photo: each written at it, and
 /// each kept there.
 fn untouched(image: &ImageContext) -> Vec<Edit> {
-    let defaults = HighlightReconstruction.defaults(image);
+    let defaults = HighlightReconstruction.defaults(image, &Base::new(OPERATIONS, image));
     let mut written = Edit::default();
     let mut kept = Edit::default();
     for control in HighlightReconstruction.definition().controls {
         let value = defaults.get(control.id).unwrap().clone();
         written
-            .set_control(&HighlightReconstruction, control.id, value, image)
+            .set_control(
+                &HighlightReconstruction,
+                control.id,
+                value,
+                image,
+                &Base::new(OPERATIONS, image),
+            )
             .unwrap();
         kept.keep(&HighlightReconstruction, control.id, true)
             .unwrap();
@@ -104,7 +116,7 @@ fn untouched(image: &ImageContext) -> Vec<Edit> {
 /// Whether the tool's binding sets nothing for `edit` on the photo.
 fn binds_nothing(edit: &Edit, image: &ImageContext) -> bool {
     let values = edit.tool(TOOL).unwrap();
-    let defaults = HighlightReconstruction.defaults(image);
+    let defaults = HighlightReconstruction.defaults(image, &Base::new(OPERATIONS, image));
     let base = Base::new(OPERATIONS, image);
     HighlightReconstruction
         .bind(&values.off_defaults(&defaults), image, &base)
@@ -122,7 +134,7 @@ fn operation_defaults(image: &ImageContext) -> ParamValues {
 /// Whether the tool's defaults are the operation's for the photo: the threshold bit for
 /// bit, and inpaint opposed.
 fn defaults_are_the_operation_s(image: &ImageContext) -> bool {
-    let ours = HighlightReconstruction.defaults(image);
+    let ours = HighlightReconstruction.defaults(image, &Base::new(OPERATIONS, image));
     let theirs = operation_defaults(image);
     ours.number(CLIP).to_bits() == theirs.float("clip").to_bits()
         && ours.choice("method") == 0
@@ -247,7 +259,10 @@ fn k2_holds(new: impl Fn() -> Bench) {
     let mut bench = new();
     let (threshold, white) = (
         threshold(&bench.image) - 0.05,
-        RawBlackWhitePoint.defaults(&bench.image).number(WHITE) - 100.0,
+        RawBlackWhitePoint
+            .defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+            .number(WHITE)
+            - 100.0,
     );
     let threshold_first = [
         (
@@ -320,7 +335,9 @@ fn k3_the_threshold_binds_darktable_s_parameters() {
     for limit in [1.0, 0.9] {
         let mut image = small_raw(0.0).1;
         image.camera.as_mut().unwrap().linear_response_limit = limit;
-        let default = HighlightReconstruction.defaults(&image).number(CLIP);
+        let default = HighlightReconstruction
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .number(CLIP);
         assert_eq!(default.to_bits(), 1.0f32.min(limit).to_bits());
         for value in [0.0, 0.5, 0.9, 0.987, 1.0, 1.3, 2.0] {
             let edit = clip(value, &image);
@@ -383,7 +400,9 @@ fn k3_on_the_corpus() {
     let (mut raws, mut recorded) = (0, 0);
     each_corpus_raw(|name, image, _| {
         let limit = image.camera.as_ref().unwrap().linear_response_limit;
-        let default = HighlightReconstruction.defaults(&image).number(CLIP);
+        let default = HighlightReconstruction
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .number(CLIP);
         assert_eq!(default.to_bits(), 1.0f32.min(limit).to_bits(), "{name}");
         if limit != 1.0 {
             recorded += 1;

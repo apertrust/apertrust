@@ -169,11 +169,11 @@ pub use apertrust_library::summary as facts;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
 pub use apertrust_plugin::{PlaceStats, Value};
 use apertrust_tools::processing::dynamic_range::Method;
+use apertrust_tools::{Base, Controls, Moment, ProcessingTool};
 pub use apertrust_tools::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, Range, Setting, ToolValues, ValueFormat,
     photo_modes,
 };
-use apertrust_tools::{Controls, Moment, ProcessingTool};
 use apertrust_tools::{check, messages};
 
 #[cfg(test)]
@@ -606,6 +606,10 @@ struct Open {
     /// Its rendered thumbnail: the saved edit it is made of, and when it is due.
     thumbnail: thumbnail::rendered::Live,
     image: ImageContext,
+    /// Every operation's defaults for the photo on `image`, built once a photo and again
+    /// where its decode's context replaces the metadata's, which every tool's defaults
+    /// read (decision 173).
+    base: Base,
     /// The raw as its open read and decoded it.
     raw: open::Raw,
     /// Where the view is placed on it.
@@ -671,13 +675,14 @@ struct Gesture {
     memories: BTreeMap<&'static str, Controls>,
 }
 
-/// `memories`, the tools' memories while the edit is `edit` on `image`, after `moment`
+/// `memories`, the tools' memories while the edit is `edit` on `image`, its operations'
+/// defaults `base`, after `moment`
 /// ([`ProcessingTool::remember`]), every tool's, or `only`'s. A tool whose code panics keeps
 /// the memory it had.
 fn remember(
     memories: &mut BTreeMap<&'static str, Controls>,
     edit: &Edit,
-    image: &ImageContext,
+    (image, base): (&ImageContext, &Base),
     tools: &[&dyn ProcessingTool],
     moment: Moment<'_>,
     only: Option<&str>,
@@ -689,7 +694,7 @@ fn remember(
         }
         let memory = memories.get(id).cloned().unwrap_or_default();
         let remembered = catch_unwind(AssertUnwindSafe(|| {
-            tool.remember(moment, &memory, &edit.every(tool, image), image)
+            tool.remember(moment, &memory, &edit.every(tool, image, base), image)
         }));
         match remembered {
             Ok(next) if next.is_empty() => {
@@ -2075,21 +2080,24 @@ impl Engine {
                 done,
             } => {
                 let mut fell = FellBack::new();
-                let changed = self.change_holding(|edit, held, tools, operations, photo| {
-                    let tool = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(tool, edit, tools, operations, photo);
-                    let before = edit.clone();
-                    if tool.definition().coordinate(&control).is_some() {
-                        edit.set_coordinate(held, tool, &control, value, image)?;
-                    } else {
-                        edit.set_control(tool, &control, value, image)?;
-                        // A name chosen writes what its operation gives for it (decision 171).
-                        let chosen = (tool, control.as_str());
-                        text_choices::chosen(edit, chosen, tools, operations, (photo, image))?;
-                    }
-                    fell = edit.follow(&before, tool, edit::written(tool, &control), image)?;
-                    Ok(())
-                })?;
+                let changed =
+                    self.change_holding(|edit, held, tools, operations, photo, base| {
+                        let tool = edit::tool(tools, &tool)?;
+                        let image = &values::for_tool(tool, edit, tools, operations, photo, base);
+                        let before = edit.clone();
+                        if tool.definition().coordinate(&control).is_some() {
+                            edit.set_coordinate(held, tool, &control, value, image, base)?;
+                        } else {
+                            edit.set_control(tool, &control, value, image, base)?;
+                            // A name chosen writes what its operation gives for it (decision 171).
+                            let chosen = (tool, control.as_str());
+                            let photo = (photo, &**image, base);
+                            text_choices::chosen(edit, chosen, tools, operations, photo)?;
+                        }
+                        let written = edit::written(tool, &control);
+                        fell = edit.follow(&before, tool, written, image, base)?;
+                        Ok(())
+                    })?;
                 self.remember_moved(&tool, &control, changed);
                 self.fell_back(&tool, fell);
                 (changed, done)
@@ -2101,14 +2109,14 @@ impl Engine {
             Command::SetControls { tool, values } => {
                 // Every control written first, then the follow writes once over them all.
                 let mut fell = FellBack::new();
-                let changed = self.change(|edit, tools, operations, image| {
+                let changed = self.change(|edit, tools, operations, image, base| {
                     let tool = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(tool, edit, tools, operations, image);
+                    let image = &values::for_tool(tool, edit, tools, operations, image, base);
                     let before = edit.clone();
-                    edit.set_controls(tool, &values, image)?;
+                    edit.set_controls(tool, &values, image, base)?;
                     let set: Vec<&str> =
                         values.iter().map(|(control, _)| control.as_str()).collect();
-                    fell = edit.follow_together(&before, tool, &set, image)?;
+                    fell = edit.follow_together(&before, tool, &set, image, base)?;
                     Ok(())
                 })?;
                 for (control, _) in &values {
@@ -2120,24 +2128,26 @@ impl Engine {
             Command::ResetControl { tool, control } => {
                 // A reset is a change to the default, with its follow writes.
                 let mut fell = FellBack::new();
-                let changed = self.change_holding(|edit, held, tools, operations, image| {
-                    let tool = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(tool, edit, tools, operations, image);
-                    let before = edit.clone();
-                    if tool.definition().coordinate(&control).is_some() {
-                        edit.reset_coordinate(held, tool, &control, image)?;
-                    } else {
-                        edit.reset_control(tool, &control)?;
-                    }
-                    fell = edit.follow(&before, tool, edit::written(tool, &control), image)?;
-                    Ok(())
-                })?;
+                let changed =
+                    self.change_holding(|edit, held, tools, operations, image, base| {
+                        let tool = edit::tool(tools, &tool)?;
+                        let image = &values::for_tool(tool, edit, tools, operations, image, base);
+                        let before = edit.clone();
+                        if tool.definition().coordinate(&control).is_some() {
+                            edit.reset_coordinate(held, tool, &control, image, base)?;
+                        } else {
+                            edit.reset_control(tool, &control)?;
+                        }
+                        let written = edit::written(tool, &control);
+                        fell = edit.follow(&before, tool, written, image, base)?;
+                        Ok(())
+                    })?;
                 self.remember_moved(&tool, &control, changed);
                 self.fell_back(&tool, fell);
                 (changed, true)
             }
             Command::ResetTool { tool } => {
-                let changed = self.change(|edit, tools, _, _| {
+                let changed = self.change(|edit, tools, _, _, _| {
                     edit.reset_tool(edit::tool(tools, &tool)?);
                     Ok(())
                 })?;
@@ -2145,8 +2155,8 @@ impl Engine {
                 (changed, true)
             }
             Command::SetTool { tool, values } => {
-                let changed = self.change(|edit, tools, _, image| {
-                    styles::set_tool(edit, (tools, image), &tool, &values)
+                let changed = self.change(|edit, tools, _, image, base| {
+                    styles::set_tool(edit, (tools, image, base), &tool, &values)
                 })?;
                 // darktable's preset runs `gui_update` once its parameters are written.
                 self.remember_redrawn(Some(&tool), changed);
@@ -2154,7 +2164,7 @@ impl Engine {
             }
             Command::Enable { tool, on } => {
                 let changed =
-                    self.change(|edit, tools, _, _| edit.enable(edit::tool(tools, &tool)?, on))?;
+                    self.change(|edit, tools, _, _, _| edit.enable(edit::tool(tools, &tool)?, on))?;
                 (changed, true)
             }
             Command::Keep {
@@ -2162,7 +2172,7 @@ impl Engine {
                 control,
                 kept,
             } => {
-                self.change(|edit, tools, _, _| {
+                self.change(|edit, tools, _, _, _| {
                     let tool = edit::tool(tools, &tool)?;
                     if tool.definition().coordinate(&control).is_some() {
                         edit.keep_coordinate(tool, &control, kept)
@@ -2213,10 +2223,11 @@ impl Engine {
                     .and_then(|open| open.memories.get(tool.as_str()).cloned())
                     .unwrap_or_default();
                 let mut fell = FellBack::new();
-                let changed = self.change(|edit, tools, operations, image| {
+                let changed = self.change(|edit, tools, operations, image, base| {
                     let found = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(found, edit, tools, operations, image);
-                    fell = edit.apply_preset_recalling(found, &preset, &option, &memory, image)?;
+                    let image = &values::for_tool(found, edit, tools, operations, image, base);
+                    fell =
+                        edit.apply_preset_recalling(found, &preset, &option, &memory, image, base)?;
                     Ok(())
                 })?;
                 self.fell_back(&tool, fell);
@@ -2228,7 +2239,7 @@ impl Engine {
                 value,
                 instance,
             } => {
-                let changed = self.change(|edit, tools, operations, _| {
+                let changed = self.change(|edit, tools, operations, _, _| {
                     edit.set_param(operations, tools, (&operation, instance), &param, value)
                 })?;
                 (changed, false)
@@ -2246,7 +2257,7 @@ impl Engine {
             }
             Command::Reset => {
                 let defaults = self.defaults();
-                let changed = self.change(|edit, _, _, _| styles::reset(edit, &defaults))?;
+                let changed = self.change(|edit, _, _, _, _| styles::reset(edit, &defaults))?;
                 self.remember_redrawn(None, changed);
                 (changed, true)
             }
@@ -2369,13 +2380,14 @@ impl Engine {
             &[&dyn ProcessingTool],
             &[&dyn Operation],
             &ImageContext,
+            &Base,
         ) -> Result<(), EditError>,
     ) -> Result<bool, SessionError> {
         if let Some(view_only) = self.open.as_ref().and_then(|open| open.view_only.as_ref()) {
             return Err(SessionError::ViewOnly(view_only.clone()));
         }
-        self.change_holding(|edit, _, tools, operations, image| {
-            change(edit, tools, operations, image)
+        self.change_holding(|edit, _, tools, operations, image, base| {
+            change(edit, tools, operations, image, base)
         })
     }
 
@@ -2390,6 +2402,7 @@ impl Engine {
             &[&dyn ProcessingTool],
             &[&dyn Operation],
             &ImageContext,
+            &Base,
         ) -> Result<(), EditError>,
     ) -> Result<bool, SessionError> {
         let Some(open) = &mut self.open else {
@@ -2402,10 +2415,14 @@ impl Engine {
             &self.tools,
             self.operations,
             &open.image,
+            &open.base,
         );
         // A number a moved range leaves outside comes back inside, in the same change
         // (decision 30).
-        let changed = changed.and_then(|()| open.edit.clamp(&before, &self.tools, &open.image));
+        let changed = changed.and_then(|()| {
+            open.edit
+                .clamp(&before, &self.tools, &open.image, &open.base)
+        });
         open.held.prune(&open.edit);
         changed?;
         let changed = open.edit != before;
@@ -2545,7 +2562,7 @@ impl Open {
         remember(
             &mut self.memories,
             &self.edit,
-            &self.image,
+            (&self.image, &self.base),
             tools,
             moment,
             only,

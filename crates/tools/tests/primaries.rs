@@ -49,6 +49,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::primaries::{PARAMS_SIZE, Primaries as Kernel};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::primaries::{PARAMETERS, Primaries};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
@@ -212,8 +213,14 @@ fn p4_the_golden_case_s_values_bind_to_darktable_s_parameters() {
     let mut edit = Edit::default();
     for p in &PARAMETERS {
         let value = ControlValue::Number(p.shown(field(p.param)));
-        edit.set_control(&Primaries, p.control, value, &common::photo())
-            .unwrap();
+        edit.set_control(
+            &Primaries,
+            p.control,
+            value,
+            &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
+        )
+        .unwrap();
     }
 
     let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)

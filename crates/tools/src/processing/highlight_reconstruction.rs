@@ -287,7 +287,7 @@ impl ProcessingTool for HighlightReconstruction {
 
     /// The definition's, but the threshold is the photo's ([`threshold`]), the
     /// operation's default for it.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         defaults.set(CLIP, ControlValue::Number(threshold(image)));
         defaults

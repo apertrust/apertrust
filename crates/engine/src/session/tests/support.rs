@@ -603,7 +603,7 @@ pub(super) fn grain_and_bias(values: &Values) -> [(ControlValue, Option<Mark>); 
 
 /// The pair's coordinates for grain and bias, the tool's view of them.
 pub(super) fn viewed(grain_and_bias: &[(ControlValue, Option<Mark>); 2]) -> Vec<f32> {
-    let mut values = Sample.defaults(&testing::image());
+    let mut values = Sample.defaults(&testing::image(), &Base::default());
     for (id, (value, _)) in ["grain", "bias"].into_iter().zip(grain_and_bias) {
         values.set(id, value.clone());
     }
@@ -722,7 +722,7 @@ impl ProcessingTool for Touchy {
         &TOUCHY
     }
 
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = TOUCHY.defaults();
         defaults.set("level", photo_level(image).get("level").unwrap().clone());
         defaults
@@ -754,6 +754,7 @@ pub(super) fn brightened(build: &str) -> String {
         "brightness",
         ControlValue::Number(0.5),
         &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
     )
     .unwrap();
     sidecar::to_xml(&edit, OPERATIONS, &[&Sample], build)
@@ -1077,9 +1078,15 @@ pub(super) fn write_elsewhere(
     );
     let mut edit = log.fold();
     let image = testing::image();
-    (edit.set_tool(tool, &values, &image)).unwrap();
+    (edit.set_tool(tool, &values, &image, &Base::new(OPERATIONS, &image))).unwrap();
     if styled {
-        (edit.set_tool(&Soften, &on("mix", 20.0), &image)).unwrap();
+        (edit.set_tool(
+            &Soften,
+            &on("mix", 20.0),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        ))
+        .unwrap();
     }
     let changes = crate::history::Change::between(&log.fold(), &edit, &[]);
     log.add_change(

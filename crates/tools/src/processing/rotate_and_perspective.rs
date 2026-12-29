@@ -438,7 +438,7 @@ impl ProcessingTool for RotateAndPerspective {
     }
 
     /// The definition's, the focal length and crop factor the photo's.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let camera = image.camera.as_ref();
         let (f_length, crop_factor) = photo_lens(

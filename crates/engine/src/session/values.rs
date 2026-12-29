@@ -170,13 +170,14 @@ pub(super) fn resolved(instance: &pipeline::Instance, image: &ImageContext) -> O
 pub(super) fn listed_options(
     tools: &[&'static dyn ProcessingTool],
     image: &ImageContext,
+    base: &Base,
 ) -> BTreeMap<(&'static str, &'static str), Vec<&'static str>> {
     let mut lists = BTreeMap::new();
     for &tool in tools {
         let id = tool.definition().tool.id;
         let choices = tool.definition().controls.iter();
         for control in choices.filter(|c| matches!(c.kind, ControlKind::Choice { .. })) {
-            let (listed, failed) = edit::listed(tool, control, image);
+            let (listed, failed) = edit::listed(tool, control, image, base);
             if let Some(message) = failed {
                 let control = control.id;
                 tracing::warn!(target: "pipe", "tool {id}'s {control} lists every option: {message}");
@@ -286,15 +287,16 @@ pub(super) fn stage(
 
 /// `image` for `tool`'s pure functions over `edit`, as the session hands them, and the
 /// CLI's `edit` and `export` with it: with what White balance applies and the stage it
-/// reads, as `edit`'s instances plan them (`with_white_balance`, `stage`).
+/// reads, as `edit`'s instances plan them over `base` (`with_white_balance`, `stage`).
 pub fn for_tool<'a>(
     tool: &dyn ProcessingTool,
     edit: &Edit,
     tools: &[&dyn ProcessingTool],
     operations: &[&dyn Operation],
     image: &'a ImageContext,
+    base: &Base,
 ) -> Cow<'a, ImageContext> {
-    let instances = edit::instances(edit, operations, tools, image).instances;
+    let instances = edit::instances_over(edit, operations, tools, image, base).instances;
     let image = with_white_balance(image, &instances);
     let stage = stage(tool, operations, &instances, &image);
     Cow::Owned(image.with_stage(stage).into_owned())
@@ -346,13 +348,14 @@ impl Open {
         // view (decision 124): its extent the frame's.
         let instances = {
             let live = photo_mode::live(&self.image, self.photo_mode.as_ref(), self.view.as_ref());
-            edit::instances(&self.shown(), operations, tools, &live).instances
+            edit::instances_over(&self.shown(), operations, tools, &live, &self.base).instances
         };
         // A tool's stage, and what White balance applies, are the edit's, as its commands'
         // follow writes read them, `Hide` hiding nothing of them, in an export, on the
         // photo's own context: the shown instances unless a tool is hidden.
-        let unhidden = (!self.hidden.is_empty())
-            .then(|| edit::instances(&self.edit, operations, tools, &self.image).instances);
+        let unhidden = (!self.hidden.is_empty()).then(|| {
+            edit::instances_over(&self.edit, operations, tools, &self.image, &self.base).instances
+        });
         let staged_from = unhidden.as_deref().unwrap_or(&instances);
         // What White balance applies in them, for every tool (decision 27).
         let tools_image = with_white_balance(&self.image, staged_from);
@@ -382,7 +385,7 @@ impl Open {
                 // its defaults panic, its controls show the definition's, live; the
                 // render, which asks for them too, leaves the tool out and reports it
                 // while the edit holds values of it.
-                let defaults = catch_unwind(AssertUnwindSafe(|| tool.defaults(&image)))
+                let defaults = catch_unwind(AssertUnwindSafe(|| tool.defaults(&image, &self.base)))
                     .unwrap_or_else(|_| definition.defaults());
                 let values = over(&defaults);
                 // A control not ported can change nothing on any photo; the others, as
@@ -517,7 +520,7 @@ impl Open {
                 }
             })
             .collect();
-        let base = Base::new(operations, &self.image);
+        let base = &self.base;
         let mut settings = Vec::new();
         for operation in operations {
             let manifest = operation.manifest();
@@ -831,9 +834,9 @@ impl Open {
         for view in tool.definition().views {
             let viewed = self
                 .edit
-                .coordinates(&self.held, tool, view, image)
+                .coordinates(&self.held, tool, view, image, &self.base)
                 .and_then(|values| {
-                    let defaults = edit::default_coordinates(tool, view, image)?;
+                    let defaults = edit::default_coordinates(tool, view, image, &self.base)?;
                     Ok((values, defaults))
                 });
             let (viewed, defaults) = match viewed {

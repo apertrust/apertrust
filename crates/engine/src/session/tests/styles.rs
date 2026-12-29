@@ -969,7 +969,13 @@ fn step_at(path: &Path, when: u64) {
     let mut log = read.log.clone();
     let clock = Clock::at(when, None, "00000000".parse().unwrap());
     let mut edit = log.fold();
-    (edit.set_tool(&Soften, &on("mix", 5.0), &testing::image())).unwrap();
+    (edit.set_tool(
+        &Soften,
+        &on("mix", 5.0),
+        &testing::image(),
+        &Base::new(OPERATIONS, &testing::image()),
+    ))
+    .unwrap();
     let changes = Change::between(&log.fold(), &edit, &[]);
     log.add_change(changes, StepSource::You, None, None, clock);
     let mut clocks = read.clocks().to_vec();
@@ -1102,7 +1108,7 @@ fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) 
             (log_read.clone(), clocks.clone()),
             &defaults,
             style,
-            (BOTH, &image),
+            (BOTH, &image, &Base::new(OPERATIONS, &image)),
             batch,
         )
         .unwrap()
@@ -1157,7 +1163,13 @@ fn the_same_log_opened_or_not(prefix: &str, cases: Vec<(&str, Setup, Command)>) 
             "{case}: the vector advanced"
         );
         // The batch reached it already: left as it is.
-        let again = style_log((not_open, vector), &defaults, style, (BOTH, &image), batch);
+        let again = style_log(
+            (not_open, vector),
+            &defaults,
+            style,
+            (BOTH, &image, &Base::new(OPERATIONS, &image)),
+            batch,
+        );
         assert!(again.unwrap().is_none(), "{case}: applied once");
         remove(&path);
     }

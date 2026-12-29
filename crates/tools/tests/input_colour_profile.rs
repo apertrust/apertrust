@@ -48,7 +48,7 @@ use apertrust_plugin::{ImageContext, ParamValues, Value};
 use apertrust_tools::processing::input_colour_profile::{
     GAMUT_CLIPPING, INPUT_PROFILES, InputColourProfile, WORKING_PROFILES,
 };
-use apertrust_tools::{ControlError, ControlValue, ProcessingTool, TOOLS};
+use apertrust_tools::{Base, ControlError, ControlValue, ProcessingTool, TOOLS};
 
 use common::{Bench, Rendered, exact, id, same_pixels, small_raw};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw};
@@ -165,13 +165,19 @@ fn rendered(instances: &[Instance], image: &ImageContext) -> [&'static str; 3] {
 /// Edits that leave `image` untouched: every control written at its default for the
 /// photo, and every control kept there.
 fn untouched(image: &ImageContext) -> [Edit; 2] {
-    let defaults = InputColourProfile.defaults(image);
+    let defaults = InputColourProfile.defaults(image, &Base::new(OPERATIONS, image));
     let mut written = Edit::default();
     let mut kept = Edit::default();
     for control in [TYPE, TYPE_WORK, NORMALIZE] {
         let value = defaults.get(control).cloned().unwrap();
         written
-            .set_control(&InputColourProfile, control, value, image)
+            .set_control(
+                &InputColourProfile,
+                control,
+                value,
+                image,
+                &Base::new(OPERATIONS, image),
+            )
             .unwrap();
         kept.keep(&InputColourProfile, control, true).unwrap();
     }
@@ -258,7 +264,9 @@ fn direct(bench: &Bench, param: &str, name: &str) -> Vec<Instance<'static>> {
 fn i1_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
     let control = InputColourProfile.definition().control(TYPE).unwrap();
-    let default = INPUT_PROFILES[InputColourProfile.defaults(&bench.image).choice(TYPE) as usize];
+    let default = INPUT_PROFILES[InputColourProfile
+        .defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+        .choice(TYPE) as usize];
     let choosable: Vec<&str> = InputColourProfile
         .options(TYPE, &bench.image)
         .into_iter()
@@ -271,8 +279,14 @@ fn i1_holds(bench: &mut Bench) {
     for name in choosable {
         let mut edit = Edit::default();
         let value = option(&INPUT_PROFILES, name);
-        edit.set_control(&InputColourProfile, TYPE, value.clone(), &bench.image)
-            .unwrap();
+        edit.set_control(
+            &InputColourProfile,
+            TYPE,
+            value.clone(),
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         let instances = bench.instances(&edit, Frame);
         assert_eq!(
             rendered(&instances, &bench.image),
@@ -292,8 +306,14 @@ fn i1_holds(bench: &mut Bench) {
         edit.reset_control(&InputColourProfile, TYPE).unwrap();
         assert_eq!(edit, Edit::default());
         assert!(exact(&none, &bench.edit(&edit, Frame)), "I1, {name} reset");
-        edit.set_control(&InputColourProfile, TYPE, value, &bench.image)
-            .unwrap();
+        edit.set_control(
+            &InputColourProfile,
+            TYPE,
+            value,
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         bench.edit(&edit, Frame);
         edit.reset_tool(&InputColourProfile);
         assert!(
@@ -309,12 +329,20 @@ fn i1_holds(bench: &mut Bench) {
 /// keys, exactly.
 fn i1_gamut_clipping_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
-    let default = INPUT_PROFILES[InputColourProfile.defaults(&bench.image).choice(TYPE) as usize];
+    let default = INPUT_PROFILES[InputColourProfile
+        .defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+        .choice(TYPE) as usize];
     for (index, &name) in GAMUT_CLIPPING.iter().enumerate().skip(1) {
         let mut edit = Edit::default();
         let value = option(&GAMUT_CLIPPING, name);
-        edit.set_control(&InputColourProfile, NORMALIZE, value.clone(), &bench.image)
-            .unwrap();
+        edit.set_control(
+            &InputColourProfile,
+            NORMALIZE,
+            value.clone(),
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         let instances = bench.instances(&edit, Frame);
         assert_eq!(
             rendered(&instances, &bench.image),
@@ -337,8 +365,14 @@ fn i1_gamut_clipping_holds(bench: &mut Bench) {
         edit.reset_control(&InputColourProfile, NORMALIZE).unwrap();
         assert_eq!(edit, Edit::default());
         assert!(exact(&none, &bench.edit(&edit, Frame)), "I1, {name} reset");
-        edit.set_control(&InputColourProfile, NORMALIZE, value, &bench.image)
-            .unwrap();
+        edit.set_control(
+            &InputColourProfile,
+            NORMALIZE,
+            value,
+            &bench.image,
+            &Base::new(OPERATIONS, &bench.image),
+        )
+        .unwrap();
         bench.edit(&edit, Frame);
         edit.reset_tool(&InputColourProfile);
         assert!(
@@ -412,8 +446,13 @@ fn i3_every_option_not_ported_is_refused() {
             (NORMALIZE, &GAMUT_CLIPPING[..], &GAMUT_CLIPPING[..]),
         ] {
             for &name in options.iter().filter(|o| !ported.contains(o)) {
-                let refused =
-                    edit.set_control(&InputColourProfile, control, option(options, name), image);
+                let refused = edit.set_control(
+                    &InputColourProfile,
+                    control,
+                    option(options, name),
+                    image,
+                    &Base::new(OPERATIONS, image),
+                );
                 assert!(
                     matches!(
                         refused,
@@ -434,6 +473,7 @@ fn i3_every_option_not_ported_is_refused() {
             TYPE,
             option(&INPUT_PROFILES, other),
             image,
+            &Base::new(OPERATIONS, image),
         );
         assert!(
             matches!(refused, Err(EditError::NotListed { .. })),
@@ -489,7 +529,9 @@ fn i5_every_photo_renders_darktable_s_defaults() {
         .into_iter()
         .zip(["standard_colour_matrix", "embedded_matrix"])
     {
-        let shown = InputColourProfile.defaults(&bench.image).choice(TYPE);
+        let shown = InputColourProfile
+            .defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+            .choice(TYPE);
         assert_eq!(INPUT_PROFILES[shown as usize], matrix);
         let mut edits = vec![Edit::default()];
         edits.extend(untouched(&bench.image));
@@ -512,7 +554,9 @@ fn i5_on_the_corpus() {
         let instances = edit::instances(&Edit::default(), OPERATIONS, TOOLS, &image)
             .all()
             .unwrap();
-        let shown = InputColourProfile.defaults(&image).choice(TYPE);
+        let shown = InputColourProfile
+            .defaults(&image, &Base::new(OPERATIONS, &image))
+            .choice(TYPE);
         assert_eq!(
             rendered(&instances, &image)[0],
             INPUT_PROFILES[shown as usize],

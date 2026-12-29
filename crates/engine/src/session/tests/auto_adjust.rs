@@ -717,8 +717,11 @@ fn light_from_photo(driven: &mut Driven, tool: &dyn ProcessingTool) -> Option<Co
         &engine.tools,
         engine.operations,
         &open.image,
+        &Base::new(OPERATIONS, &open.image),
     );
-    let values = open.edit.every(tool, &image);
+    let values = open
+        .edit
+        .every(tool, &image, &Base::new(OPERATIONS, &image));
     tool.apply(
         LIGHT_FROM_PHOTO,
         &[(CHROMA_GRID, &value)],

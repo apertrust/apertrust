@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+use apertrust_tools::Base;
 use std::time::Duration;
 
 use apertrust_library::sidecar::RDF_NAMESPACE as RDF;
@@ -323,6 +324,7 @@ fn edited() -> Edit {
         "strength",
         ControlValue::Number(0.1 + 0.2),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     )
     .unwrap();
     edit.set_control(
@@ -330,6 +332,7 @@ fn edited() -> Edit {
         "style",
         ControlValue::Choice(1),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     )
     .unwrap();
     edit.set_control(
@@ -337,6 +340,7 @@ fn edited() -> Edit {
         "preserve",
         ControlValue::Bool(false),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     )
     .unwrap();
     edit.set_control(
@@ -344,6 +348,7 @@ fn edited() -> Edit {
         "curve",
         ControlValue::Points(vec![[0.25, 0.2], [0.75, 0.8]]),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     )
     .unwrap();
     // Released, keeping its value, so not every set control is kept.
@@ -434,6 +439,7 @@ fn a_curve_of_its_two_ends_moved_reads_back() {
         "curve",
         ControlValue::Points(vec![[0.0, 0.1], [1.0, 0.9]]),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     )
     .unwrap();
     let xml = to_xml(&edit, OPERATIONS, TOOLS, BUILD);
@@ -925,8 +931,14 @@ fn a_switched_tool_on_writes_enabled_and_one_off_no_values() {
     use apertrust_tools::processing::grain::Grain;
     let image = apertrust_tools::testing::image();
     let mut edit = Edit::default();
-    edit.set_control(&Grain, "strength", ControlValue::Number(25.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Grain,
+        "strength",
+        ControlValue::Number(25.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit.reset_control(&Grain, "strength").unwrap();
     let xml = to_xml(&edit, OPERATIONS, WITH_GRAIN, BUILD);
     for written in [
@@ -1015,8 +1027,14 @@ fn a_switched_tool_off_with_values_writes_enabled_false_and_reads_back() {
     use apertrust_tools::processing::grain::Grain;
     let image = apertrust_tools::testing::image();
     let mut edit = Edit::default();
-    edit.set_control(&Grain, "strength", ControlValue::Number(40.0), &image)
-        .unwrap();
+    edit.set_control(
+        &Grain,
+        "strength",
+        ControlValue::Number(40.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     edit.enable(&Grain, false).unwrap();
     let xml = to_xml(&edit, OPERATIONS, WITH_GRAIN, BUILD);
     for written in [r#"apertrust:enabled="false""#, r#"control:strength="40""#] {
@@ -1031,7 +1049,13 @@ fn a_switched_tool_off_with_values_writes_enabled_false_and_reads_back() {
 
     let mut at_defaults = Edit::default();
     at_defaults
-        .set_control(&Grain, "strength", ControlValue::Number(25.0), &image)
+        .set_control(
+            &Grain,
+            "strength",
+            ControlValue::Number(25.0),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        )
         .unwrap();
     at_defaults.enable(&Grain, false).unwrap();
     let xml = to_xml(&at_defaults, OPERATIONS, WITH_GRAIN, BUILD);
@@ -1061,8 +1085,14 @@ fn a_tool_on_by_default_off_writes_enabled_false_and_one_without_it_reads_on() {
     let mut at_defaults = Edit::default();
     at_defaults.enable(&Exposure, false).unwrap();
     let mut held = Edit::default();
-    held.set_control(&Exposure, "exposure", ControlValue::Number(1.5), &image)
-        .unwrap();
+    held.set_control(
+        &Exposure,
+        "exposure",
+        ControlValue::Number(1.5),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     held.enable(&Exposure, false).unwrap();
     for edit in [at_defaults, held] {
         let xml = to_xml(&edit, OPERATIONS, WITH_EXPOSURE, BUILD);
@@ -1076,8 +1106,14 @@ fn a_tool_on_by_default_off_writes_enabled_false_and_one_without_it_reads_on() {
     }
 
     let mut on = Edit::default();
-    on.set_control(&Exposure, "exposure", ControlValue::Number(1.5), &image)
-        .unwrap();
+    on.set_control(
+        &Exposure,
+        "exposure",
+        ControlValue::Number(1.5),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     let xml = to_xml(&on, OPERATIONS, WITH_EXPOSURE, BUILD);
     assert!(!xml.contains("apertrust:enabled"), "{xml}");
     for enabled in ["", r#" apertrust:enabled="true""#] {
@@ -1149,6 +1185,7 @@ fn logged() -> (Log, Vec<Clock>) {
         "strength",
         ControlValue::Number(0.75),
         &apertrust_tools::testing::image(),
+        &Base::new(OPERATIONS, &apertrust_tools::testing::image()),
     ))
     .unwrap();
     let step = |id: u64, counter: u32, change| Step {
@@ -1589,6 +1626,7 @@ const CRASH_WRITER: &str = "APERTRUST_SIDECAR_CRASH_WRITER";
 fn two_logs(steps: usize) -> [(String, Edit); 2] {
     [0.25, 0.75].map(|last| {
         let image = apertrust_tools::testing::image();
+        let base = Base::new(OPERATIONS, &image);
         let mut log = Log::default();
         let mut edit = Edit::default();
         for step in 0..steps {
@@ -1599,7 +1637,8 @@ fn two_logs(steps: usize) -> [(String, Edit); 2] {
                 (step % 100) as f32 / 100.0
             };
             let value = ControlValue::Number(value);
-            edit.set_control(&Look, "strength", value, &image).unwrap();
+            edit.set_control(&Look, "strength", value, &image, &base)
+                .unwrap();
             let changes = Change::between(&before, &edit, &[]);
             let clock = clock(PI_DAY + step as u64, 0, "5e1f22c9");
             log.add_change(changes, StepSource::You, None, None, clock);
@@ -1707,9 +1746,23 @@ fn a_1000_step_log_reads_within_20_ms_and_writes_within_50_ms() {
         let before = edit.clone();
         let ev = -2.0 + (step % 400) as f32 * 0.01;
         let black = (step % 50) as f32 * 0.001;
-        (edit.set_control(&Exposure, "exposure", ControlValue::Number(ev), &image)).unwrap();
+        (edit.set_control(
+            &Exposure,
+            "exposure",
+            ControlValue::Number(ev),
+            &image,
+            &Base::new(OPERATIONS, &image),
+        ))
+        .unwrap();
         let black = ControlValue::Number(black);
-        (edit.set_control(&Exposure, "black_level_correction", black, &image)).unwrap();
+        (edit.set_control(
+            &Exposure,
+            "black_level_correction",
+            black,
+            &image,
+            &Base::new(OPERATIONS, &image),
+        ))
+        .unwrap();
         let changes = Change::between(&before, &edit, &[]);
         let clock = Clock::now(last.as_ref(), machine);
         last = Some(clock);

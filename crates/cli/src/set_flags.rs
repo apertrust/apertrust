@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::session;
 use apertrust_plugin::{ImageContext, Operation};
-use apertrust_tools::{Control, ControlKind, ControlValue, ProcessingTool};
+use apertrust_tools::{Base, Control, ControlKind, ControlValue, ProcessingTool};
 
 /// Values set on top of the saved edit, as a client of the session sets them: tool
 /// controls, and parameters no tool owns yet (decision 28).
@@ -101,17 +101,17 @@ pub(crate) fn set_controls(
     sets: &[ControlSet],
     operations: &[&dyn Operation],
     tools: &[&dyn ProcessingTool],
-    image: &ImageContext,
+    (image, base): (&ImageContext, &Base),
 ) -> Result<()> {
     for set in sets {
         let before = edit.clone();
         let written = edit::written(set.tool, set.control.id);
-        let staged = &session::for_tool(set.tool, edit, tools, operations, image);
-        edit.set_control(set.tool, set.control.id, set.value.clone(), staged)
-            .and_then(|()| edit.follow(&before, set.tool, written, staged))
+        let staged = &session::for_tool(set.tool, edit, tools, operations, image, base);
+        edit.set_control(set.tool, set.control.id, set.value.clone(), staged, base)
+            .and_then(|()| edit.follow(&before, set.tool, written, staged, base))
             .and_then(|fell| {
                 tell_fell_back(edit, set.tool, &fell);
-                edit.clamp(&before, &[set.tool], image)
+                edit.clamp(&before, &[set.tool], image, base)
             })
             .with_context(|| format!("--set {}", set.flag))?;
         // A change of its tool, which applies it where a saved end leaves it not applied,

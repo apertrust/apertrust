@@ -29,11 +29,12 @@ use apertrust_engine::session::{
     ActionState, ControlState, ControlValue, CoordinateState, Mark, PhotoModeRef, PresetState,
     ToolState, UnavailableState, WarningState,
 };
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::ImageContext;
-use apertrust_tools::Controls;
 use apertrust_tools::processing::dynamic_range::DynamicRange;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::testing::{self, Sample};
+use apertrust_tools::{Base, Controls};
 use apertrust_tools::{
     ChoiceStyle, ControlKind, Moment, ProcessingDefinition, ProcessingTool, Row, Slider,
     ToolDefinition, check,
@@ -168,7 +169,7 @@ fn actions(tool: &dyn ProcessingTool, values: &Controls, image: &ImageContext) -
 /// an untouched photo.
 fn views(tool: &dyn ProcessingTool) -> Vec<CoordinateState> {
     let image = testing::image();
-    let defaults = tool.defaults(&image);
+    let defaults = tool.defaults(&image, &Base::new(OPERATIONS, &image));
     let mut views = Vec::new();
     for view in tool.definition().views {
         let coordinates = tool.view(view.id, &defaults, &image).unwrap();
@@ -296,7 +297,10 @@ pub(crate) fn white_balance_on(image: &ImageContext, set: &[(&str, ControlValue)
     use apertrust_tools::processing::white_balance::WhiteBalance;
     let image = image.clone();
     let mut state = untouched(&WhiteBalance);
-    for (control, value) in WhiteBalance.defaults(&image).iter() {
+    for (control, value) in WhiteBalance
+        .defaults(&image, &Base::new(OPERATIONS, &image))
+        .iter()
+    {
         self::set(&mut state, control, value.clone(), None);
     }
     for (control, value) in set {

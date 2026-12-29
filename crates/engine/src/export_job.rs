@@ -67,8 +67,8 @@ use apertrust_export::size::{self, Request};
 use apertrust_export::variables::{DateTime, Size};
 use apertrust_export::{ExportSettings, Format, Image, Places};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, WarpInterpolator};
-use apertrust_tools::ProcessingTool;
 use apertrust_tools::processing::dynamic_range::Method;
+use apertrust_tools::{Base, ProcessingTool};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -864,14 +864,16 @@ impl Run {
         };
         // As the session reads an edit: a number outside its range clamped, a newer
         // Apertrust's edit exported as this build shows it (decisions 30 and 43).
+        let base = Base::new(self.operations, &image);
         if !newer {
-            for warning in edit.clamp_read(&self.tools, &image) {
+            for warning in edit.clamp_read(&self.tools, &image, &base) {
                 tracing::warn!(target: "pipe", "{warning}");
             }
         }
         // A tool whose binding fails fails the photo: an export renders the edit as it
         // is, or not at all.
-        let instances = match edit::instances(&edit, self.operations, &self.tools, &image).all() {
+        let bound = edit::instances_over(&edit, self.operations, &self.tools, &image, &base);
+        let instances = match bound.all() {
             Ok(instances) => instances,
             Err(error) => return failed(Cause::Binding, None, &error),
         };

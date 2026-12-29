@@ -279,9 +279,15 @@ impl Engine {
         };
         let definition = tool.definition();
         let read = self.open.as_mut().and_then(|open| {
-            let values = open.edit.every(tool, &open.image);
-            let image =
-                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            let values = open.edit.every(tool, &open.image, &open.base);
+            let image = values::for_tool(
+                tool,
+                &open.edit,
+                &self.tools,
+                self.operations,
+                &open.image,
+                &open.base,
+            );
             let read = catch_unwind(AssertUnwindSafe(|| {
                 (definition.mode_readouts(mode))
                     .map(|readout| tool.readout(readout.id, &values, &image, shown))
@@ -356,9 +362,9 @@ impl Engine {
                 under_way: OperationGesture::Drag { secondary: was, .. },
             }) if pressed == press && was == secondary => (began, from, stage, keys),
             _ => (
-                match open.edit.every(tool, &open.image) {
+                match open.edit.every(tool, &open.image, &open.base) {
                     every if open.edit.is_on(tool) => every,
-                    every => tool.off_values(&every, &open.image),
+                    every => tool.off_values(&every, &open.image, &open.base),
                 },
                 around.at(press),
                 around.stage,
@@ -375,7 +381,14 @@ impl Engine {
             done,
         };
         // The photo's context as the tool's code is handed it, with its stage.
-        let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+        let image = values::for_tool(
+            tool,
+            &open.edit,
+            &self.tools,
+            self.operations,
+            &open.image,
+            &open.base,
+        );
         let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &image);
         let gesture_on = (open.gesture.as_ref()).is_some_and(|under_way| under_way.tool == id);
         if !done {
@@ -433,7 +446,13 @@ impl Engine {
     fn around(&self, operation: &str) -> Result<Around, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let live = open.live_image();
-        let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+        let bound = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &live,
+            &open.base,
+        );
         let instances = &bound.instances;
         let order = |id: &str| (self.operations.iter()).position(|op| op.manifest().id == id);
         let place = order(operation);
@@ -477,9 +496,17 @@ impl Engine {
         else {
             return Vec::new();
         };
-        let values = (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image));
+        let values =
+            (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image, &open.base));
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
-        let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+        let image = values::for_tool(
+            tool,
+            &open.edit,
+            &self.tools,
+            self.operations,
+            &open.image,
+            &open.base,
+        );
         let read = reading.map_or_else(Vec::new, |reading| around.read(reading));
         let marks = tool.marks(
             adjust.id,
@@ -580,7 +607,13 @@ impl Engine {
         if before == open.photo_mode {
             return false;
         }
-        let shown = edit::instances(&open.shown(), self.operations, &self.tools, &open.image);
+        let shown = edit::instances_over(
+            &open.shown(),
+            self.operations,
+            &self.tools,
+            &open.image,
+            &open.base,
+        );
         let either =
             |id: &str| (before.iter().chain(&open.photo_mode)).any(|view| view.operation == id);
         (shown.instances.iter()).any(|instance| either(instance.operation.manifest().id))

@@ -28,19 +28,20 @@
 //! never has one: only a camera chosen writes it. They are set by a script, an edit or a
 //! choice's follow writes, never from the page.
 //!
-//! The tool's defaults for a photo are the EXIF's, as `reload_defaults` reads them
-//! (`lens.cc:3816-3934`), and where lensfun's database finds the photo's camera and lens, the
-//! operation's own (the camera's crop factor, the lens's type as the target geometry, the
-//! automatic scale) differ from them: the tool reaches no operation crate, so it cannot know
-//! them, and a value at the tool's default is not written, leaving the operation's.
+//! The tool's defaults for a photo are the operation's, as `reload_defaults` gives them
+//! (`lens.cc:3816-3934`), read from the operation's defaults for the photo (decision 173):
+//! the EXIF's, and where lensfun's database finds the photo's camera and lens, the camera's
+//! crop factor, the lens's type as the target geometry, the automatic scale and a fixed
+//! lens's name. The tool reaches no operation crate, so it reads them from the `Base` it is
+//! given, never searching the database itself.
 
-use apertrust_plugin::{ImageContext, text};
+use apertrust_plugin::{ImageContext, ParamValues, text};
 
 use crate::definition::{
     ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Row, Slider,
 };
 use crate::mapping::{self, Map, Mapping};
-use crate::{ControlValue, Controls, Owned, Setting, ToolValues};
+use crate::{Base, ControlValue, Controls, Owned, Setting, ToolValues};
 
 use super::{DEFINITION, LENS};
 
@@ -80,6 +81,16 @@ pub const NAME_BYTES: usize = 127;
 
 /// The most a distance, in metres, takes: darktable's default for a photo that records none.
 pub const DISTANCE_MAX: f32 = 1000.0;
+
+/// The controls whose defaults for the photo are the operation's own, as `base` holds them,
+/// where lensfun's database finds what the EXIF names ([`defaults`]).
+const FROM_THE_OPERATION: [&str; 5] = [
+    "camera_model",
+    "lens_model",
+    "crop_factor",
+    "target_geometry",
+    "scale",
+];
 
 /// The controls with no row yet (`ProcessingDefinition::kept`): the three fields' values and
 /// the camera's crop factor.
@@ -238,8 +249,12 @@ fn number(control: &str, value: f32) -> ControlValue {
 /// Writes the photo's own values of the Lensfun method's controls into `defaults`, the
 /// EXIF's as `reload_defaults` reads them: the camera's model, the lens's name sanitized,
 /// the crop factor, the focal length, the aperture, and the focus distance, 1000 m where
-/// the photo records none. A photo that is not a raw gives none of them.
-pub fn defaults(defaults: &mut Controls, image: &ImageContext) {
+/// the photo records none. A photo that is not a raw gives none of them. Then those the
+/// operation works out from lensfun's database, which `base` holds (decision 173): the
+/// camera's and the lens's names, a fixed lens's among them, the camera's crop factor, the
+/// lens's type as the target geometry and the automatic scale (`FROM_THE_OPERATION`),
+/// each where `lens` gives one a control can hold.
+pub fn defaults(defaults: &mut Controls, image: &ImageContext, base: &Base) {
     let camera = image.camera.as_ref();
     let exif = camera.map(|camera| &camera.exif_lens);
     defaults.set(
@@ -263,6 +278,28 @@ pub fn defaults(defaults: &mut Controls, image: &ImageContext) {
         ("distance", distance),
     ] {
         defaults.set(control, number(control, value));
+    }
+    let Some(own) = base.params(LENS) else {
+        return;
+    };
+    for row in MAPPING
+        .iter()
+        .filter(|row| FROM_THE_OPERATION.contains(&row.control))
+    {
+        let Some(value) = own.get(row.param.param) else {
+            continue;
+        };
+        let mut one = ParamValues::new();
+        one.set(row.param.param, value);
+        let mut params = mapping::Params::new();
+        params.set(LENS, 0, one);
+        // A value no option or range of the control holds, as a lens of unknown type,
+        // leaves the EXIF's, or the definition's.
+        if let Ok(unbound) = mapping::unbind(&DEFINITION, &params) {
+            for (control, value) in unbound.iter() {
+                defaults.set(control, value.clone());
+            }
+        }
     }
 }
 

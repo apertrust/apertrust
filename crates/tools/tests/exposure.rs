@@ -151,6 +151,7 @@ fn edit_of(set: &[(&str, f32)]) -> Edit {
             control,
             value_of(control, value),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
         .unwrap();
     }
@@ -210,7 +211,9 @@ fn e0_holds(bench: &mut Bench) {
         assert!(
             Exposure
                 .bind(
-                    &values.off_defaults(&Exposure.defaults(&bench.image)),
+                    &values.off_defaults(
+                        &Exposure.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image))
+                    ),
                     &bench.image,
                     &Base::new(OPERATIONS, &bench.image)
                 )
@@ -623,7 +626,7 @@ fn flat_pick_by(
         .pick(
             picker,
             &reading,
-            &Exposure.defaults(image),
+            &Exposure.defaults(image, &Base::new(OPERATIONS, image)),
             image,
             settings,
             None,
@@ -771,7 +774,7 @@ fn e56_auto_adjust_is_not_ready_in_automatic_mode_nor_toward_no_reference() {
     assert_eq!(picker.id, "exposure");
     assert!(picker.writes.contains(&"exposure"));
     let image = raw_context(1, 1, 0.0);
-    let manual = Exposure.defaults(&image);
+    let manual = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
     let mut automatic = manual.clone();
     automatic.set("mode", ControlValue::Choice(1));
     let reference = |set: Option<f32>| {
@@ -825,7 +828,14 @@ fn e9_the_golden_case_s_values_bind_to_darktable_s_parameters_bit_for_bit() {
             ("black_level_correction", ControlValue::Number(black - own)),
             ("undo_exposure_compensation", ControlValue::Bool(false)),
         ] {
-            edit.set_control(&Exposure, control, value, &image).unwrap();
+            edit.set_control(
+                &Exposure,
+                control,
+                value,
+                &image,
+                &Base::new(OPERATIONS, &image),
+            )
+            .unwrap();
         }
         let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
             .all()
@@ -982,6 +992,7 @@ fn e32_automatic_mode_and_its_settings_are_taken_over_their_ranges() {
             control,
             value_of(control, value),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
         .unwrap_or_else(|error| panic!("E32: {control} {value}: {error}"));
         assert_ne!(edit, exposed, "E32: {control} {value}");
@@ -1241,7 +1252,8 @@ fn contrast_and_its_pivot_are_no_longer_exposure_s() {
                 &Exposure,
                 control,
                 ControlValue::Number(10.0),
-                &common::photo()
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo())
             )
             .is_err(),
             "{control}"
@@ -1267,7 +1279,13 @@ fn e36_a_pasted_automatic_mode_can_be_set_back_to_manual_and_not_again() {
     assert_eq!(mode(&pasted), Some(ControlValue::Choice(1)));
     let before = pasted.clone();
     assert_eq!(
-        pasted.set_control(&Exposure, "mode", ControlValue::Choice(1), &plain),
+        pasted.set_control(
+            &Exposure,
+            "mode",
+            ControlValue::Choice(1),
+            &plain,
+            &Base::new(OPERATIONS, &plain)
+        ),
         Err(edit::EditError::NotListed {
             tool: "exposure",
             control: "mode",
@@ -1276,7 +1294,13 @@ fn e36_a_pasted_automatic_mode_can_be_set_back_to_manual_and_not_again() {
     );
     assert_eq!(pasted, before);
     pasted
-        .set_control(&Exposure, "mode", ControlValue::Choice(0), &plain)
+        .set_control(
+            &Exposure,
+            "mode",
+            ControlValue::Choice(0),
+            &plain,
+            &Base::new(OPERATIONS, &plain),
+        )
         .unwrap();
     assert_eq!(mode(&pasted), Some(ControlValue::Choice(0)));
 }
@@ -1352,7 +1376,7 @@ fn its_defaults_and_bias_agree_with_the_exposure_operation() {
         let base = Base::new(OPERATIONS, &image);
         let compensated = base.flag("exposure", "compensate_exposure_bias");
         let given_back = base.flag("exposure", "compensate_hilite_pres");
-        let defaults = Exposure.defaults(&image);
+        let defaults = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
         assert_eq!(defaults.flag("undo_exposure_compensation"), compensated);
         assert_eq!(defaults.flag("undo_highlight_protection"), given_back);
         let params = base.params("exposure").unwrap();

@@ -537,7 +537,14 @@ const DEFAULTS: &[&str] = &["white_balance", "a", "exposure"];
 fn exposed(ev: f32) -> Edit {
     let mut edit = Edit::default();
     let image = testing::image();
-    (edit.set_control(&Exposure, "exposure", ControlValue::Number(ev), &image)).unwrap();
+    (edit.set_control(
+        &Exposure,
+        "exposure",
+        ControlValue::Number(ev),
+        &image,
+        &apertrust_tools::Base::new(OPERATIONS, &image),
+    ))
+    .unwrap();
     edit
 }
 
@@ -1047,6 +1054,7 @@ fn a_cancelled_gesture_is_forgotten() {
 #[ignore = "a measurement, run on its own in release"]
 fn the_fact_s_budgets() {
     let image = testing::image();
+    let base = apertrust_tools::Base::new(OPERATIONS, &image);
     let tools = apertrust_tools::TOOLS;
     for steps in [200, 1000] {
         let mut history = reopened(&Edit::default());
@@ -1059,13 +1067,13 @@ fn the_fact_s_budgets() {
             (0..5)
                 .map(|_| {
                     history.described = Described::default();
-                    timed(|| history.fact(1, tools, OPERATIONS, &image)).0
+                    timed(|| history.fact(1, tools, OPERATIONS, &image, &base)).0
                 })
                 .collect(),
         );
         // A batch's: one more step, the one before it taken back first so the log keeps
         // its length, then the fact.
-        history.fact(1, tools, OPERATIONS, &image);
+        history.fact(1, tools, OPERATIONS, &image, &base);
         let mut fact = None;
         let warm = median(
             (steps..steps + 51)
@@ -1073,7 +1081,7 @@ fn the_fact_s_budgets() {
                     let last = history.stepped.clone();
                     history.undo(&last);
                     history.complete_now(&exposed(ev(i)), StepSource::You, None);
-                    let (time, built) = timed(|| history.fact(1, tools, OPERATIONS, &image));
+                    let (time, built) = timed(|| history.fact(1, tools, OPERATIONS, &image, &base));
                     fact = Some(built);
                     time
                 })

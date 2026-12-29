@@ -105,8 +105,14 @@ fn edit_of(set: &[(&str, f32)]) -> Edit {
 fn change(edit: &mut Edit, control: &str, value: ControlValue) -> Result<(), EditError> {
     let before = edit.clone();
     let photo = common::photo();
-    edit.set_control(&DynamicRange, control, value, &photo)?;
-    edit.clamp(&before, TOOLS, &photo)
+    edit.set_control(
+        &DynamicRange,
+        control,
+        value,
+        &photo,
+        &Base::new(OPERATIONS, &photo),
+    )?;
+    edit.clamp(&before, TOOLS, &photo, &Base::new(OPERATIONS, &photo))
 }
 
 impl Bench {
@@ -138,6 +144,7 @@ fn untouched() -> Vec<Edit> {
                 control.id,
                 control.default(),
                 &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
             )
             .unwrap();
         kept.keep(&DynamicRange, control.id, true).unwrap();
@@ -152,7 +159,7 @@ fn a0_holds(bench: &mut Bench) {
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched() {
         let values = edit.tool(DYNAMIC_RANGE).unwrap();
-        let defaults = DynamicRange.defaults(&bench.image);
+        let defaults = DynamicRange.defaults(&bench.image, &Base::new(OPERATIONS, &bench.image));
         assert!(
             DynamicRange
                 .bind(&values.off_defaults(&defaults), &bench.image, &base)
@@ -408,8 +415,14 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
     let mut edit = Edit::default();
     for p in &PARAMETERS {
         let shown = ControlValue::Number(p.shown(float(p.param)));
-        edit.set_control(&DynamicRange, p.control, shown, &common::photo())
-            .unwrap();
+        edit.set_control(
+            &DynamicRange,
+            p.control,
+            shown,
+            &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
+        )
+        .unwrap();
     }
     let pivot = pivot_ev(float(PIVOT_PARAM), float(BLACK_PARAM), float(WHITE_PARAM));
     edit.set_control(
@@ -417,6 +430,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         PIVOT,
         ControlValue::Number(pivot),
         &common::photo(),
+        &Base::new(OPERATIONS, &common::photo()),
     )
     .unwrap();
     let Value::Choice(base) = field(BASE_PRIMARIES_PARAM) else {
@@ -427,6 +441,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         BASE_PRIMARIES,
         ControlValue::Choice(base),
         &common::photo(),
+        &Base::new(OPERATIONS, &common::photo()),
     )
     .unwrap();
     for (control, param) in FLAGS {
@@ -438,6 +453,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
             control,
             ControlValue::Bool(on),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
         .unwrap();
     }
@@ -708,6 +724,7 @@ fn a6_what_is_not_ported_is_refused() {
             BASE_PRIMARIES,
             ControlValue::Choice(0),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )),
         ControlError::Unported {
             control: BASE_PRIMARIES,
@@ -789,15 +806,21 @@ fn reading(pixels: &[[f32; 4]]) -> Reading {
 /// `picker`'s pick of `area` at the tool's defaults, written into an edit as the session
 /// writes it.
 fn picked(picker: &str, area: &[[f32; 4]], image: &ImageContext) -> Edit {
-    let values = DynamicRange.defaults(image);
+    let values = DynamicRange.defaults(image, &Base::new(OPERATIONS, image));
     let keys = PickKeys::default();
     let reading = reading(area);
     let picked =
         (DynamicRange.pick(picker, &reading, &values, image, &[], None, None, keys)).unwrap();
     let mut edit = Edit::default();
     let declared = DynamicRange.definition().picker(picker).unwrap();
-    edit.pick(&DynamicRange, declared, &picked.writes, image)
-        .unwrap();
+    edit.pick(
+        &DynamicRange,
+        declared,
+        &picked.writes,
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
     edit
 }
 
@@ -888,7 +911,7 @@ fn a13_auto_adjust_is_fit_to_photo_s_picker_and_ready_only_for_agx() {
     assert_eq!(picker.writes, [WHITE, BLACK, PIVOT]);
     assert!(definition.auto_adjust_excludes.is_empty());
     let (_, image) = ramp();
-    let mut values = DynamicRange.defaults(&image);
+    let mut values = DynamicRange.defaults(&image, &Base::new(OPERATIONS, &image));
     assert_eq!(
         DynamicRange.auto_adjust_ready(&values, &image, &[], &[]),
         Ok(())

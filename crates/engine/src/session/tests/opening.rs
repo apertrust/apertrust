@@ -782,3 +782,70 @@ fn a_raw_modified_before_1970_is_named_by_its_fingerprint() {
     drop(driven);
     remove(&path);
 }
+
+/// How many times [`Counted`]'s defaults were asked for.
+static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Lens correction, counting each time its defaults are asked for. A photo runs it only
+/// while a tool over it is on, so with none only the operations' defaults the session
+/// builds for a photo ask for them.
+struct Counted;
+
+impl Operation for Counted {
+    fn manifest(&self) -> &'static apertrust_plugin::Manifest {
+        apertrust_operations::lens::Lens.manifest()
+    }
+
+    fn schema(&self) -> &'static apertrust_plugin::Schema {
+        apertrust_operations::lens::Lens.schema()
+    }
+
+    fn kernel(&self) -> &'static apertrust_plugin::Kernel {
+        apertrust_operations::lens::Lens.kernel()
+    }
+
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        apertrust_operations::lens::Lens.defaults(image)
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &apertrust_plugin::ImageDesc,
+    ) -> Result<apertrust_plugin::Prepared, apertrust_plugin::PrepareError> {
+        apertrust_operations::lens::Lens.prepare(params, image, input)
+    }
+}
+
+/// The session builds every operation's defaults once a photo (decision 173): the open
+/// builds them, and the controls set, the values reported, the frames rendered and the
+/// history taken back after it read the same; the next photo builds its own.
+#[test]
+fn the_operations_defaults_are_built_once_a_photo() {
+    let operations: Vec<&dyn Operation> = (OPERATIONS.iter())
+        .map(|&operation| match operation.manifest().id {
+            "lens" => &Counted,
+            _ => operation,
+        })
+        .collect();
+    let operations = Box::leak(operations.into_boxed_slice());
+    let asked = || ASKED.load(std::sync::atomic::Ordering::Relaxed);
+    let (first, second) = (scratch("built-once-a"), scratch("built-once-b"));
+    let mut driven = Driven::among(gpu(), operations, &[&Sample], ViewOptions::default());
+    driven.open(&first);
+    assert_eq!(asked(), 1, "the open");
+    for brightness in [0.6, 0.7, 0.8] {
+        let events = driven.run([set("brightness", ControlValue::Number(brightness), true)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    driven.run([Command::Undo]);
+    driven.settle();
+    assert_eq!(asked(), 1, "the changes after it");
+    driven.open(&second);
+    assert_eq!(asked(), 2, "the next photo");
+    driven.writes();
+    remove(&first);
+    remove(&second);
+}

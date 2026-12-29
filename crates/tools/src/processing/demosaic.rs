@@ -478,7 +478,7 @@ impl ProcessingTool for Demosaic {
     }
 
     /// The definition's, with the photo's method.
-    fn defaults(&self, image: &ImageContext) -> Controls {
+    fn defaults(&self, image: &ImageContext, _base: &Base) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let default = Sensor::of(image).default_method();
         defaults.set(METHOD, ControlValue::Choice(method(default)));

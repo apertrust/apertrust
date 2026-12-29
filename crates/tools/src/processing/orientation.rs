@@ -390,7 +390,8 @@ mod tests {
             for (index, _) in ORIENTATIONS.iter().enumerate() {
                 let mut values = ToolValues::new();
                 values.set(TRANSFORM, ControlValue::Choice(index as u32));
-                let values = values.off_defaults(&Orientation.defaults(&image));
+                let values = values
+                    .off_defaults(&Orientation.defaults(&image, &Base::new(OPERATIONS, &image)));
                 let written = Orientation.bind(&values, &image, &base);
                 let expected = (index != 0)
                     .then(|| Setting::new(FLIP, ORIENTATION_PARAM, Value::Choice(index as u32)));
@@ -482,7 +483,7 @@ mod tests {
                 );
                 // Shown as itself, or as auto on a photo whose EXIF gives it.
                 for (choice, image) in [(u32::from(bits) + 1, photo(0)), (0, photo(bits))] {
-                    let mut values = Orientation.defaults(&image);
+                    let mut values = Orientation.defaults(&image, &Base::new(OPERATIONS, &image));
                     values.set(TRANSFORM, ControlValue::Choice(choice));
                     let read = PublishedValues::new();
                     let writes = Orientation.action(action, &values, &read, &image).unwrap();

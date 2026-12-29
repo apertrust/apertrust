@@ -46,6 +46,7 @@ use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::toneequal::{self, Geometry, ToneEqual};
 use apertrust_plugin::{ImageContext, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::tone_equalizer::{
     BANDS, BRIGHTNESS_FROM, CURVE_SMOOTHING, PRESERVE_DETAILS, SMOOTHING_PASSES, ToneEqualizer,
 };
@@ -281,8 +282,14 @@ fn q4_the_golden_cases_values_bind_to_darktable_s_parameters() {
         let int = |param: &str| i32::from_le_bytes(field(param));
         let mut edit = Edit::default();
         let mut set = |control: &str, value: ControlValue| {
-            edit.set_control(&ToneEqualizer, control, value, &common::photo())
-                .unwrap();
+            edit.set_control(
+                &ToneEqualizer,
+                control,
+                value,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
+            .unwrap();
         };
         // Each control with darktable's parameter it shows.
         let floats = [

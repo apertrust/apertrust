@@ -1143,8 +1143,9 @@ impl Shell {
         }
         let id = tool.definition().tool.id;
         let values = crate::mirror::pending::values(state);
+        let defaults = crate::mirror::pending::defaults(state);
         let open = self.group_open_or(id, crate::more::OPEN, false);
-        crate::more::More::of(tool, &values, image, open)
+        crate::more::More::of(tool, (&values, &defaults), image, open)
     }
 
     /// How `tool`'s tabs with two views show now: as the user left it, at first in the

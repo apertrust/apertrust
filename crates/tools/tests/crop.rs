@@ -48,6 +48,7 @@ use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::crop::{Crop as CropOperation, CropGeometry};
 use apertrust_plugin::{Geometry, ImageContext, Operation, ParamValues, PipeKind, Value};
+use apertrust_tools::Base;
 use apertrust_tools::photo_modes::FrameGrab;
 use apertrust_tools::processing::crop::frame::{
     PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
@@ -81,7 +82,7 @@ fn photo(width: u32, height: u32) -> ImageContext {
 
 /// Every control of the tool in `edit`, its defaults where the edit holds none.
 fn every(edit: &Edit, image: &ImageContext) -> Controls {
-    let mut values = TOOL.defaults(image);
+    let mut values = TOOL.defaults(image, &Base::new(OPERATIONS, image));
     if let Some(held) = edit.tool(CROP) {
         for control in TOOL.definition().controls {
             if let Some(value) = held.get(control.id) {
@@ -100,17 +101,32 @@ fn set_together(edit: &mut Edit, values: &Controls, image: &ImageContext) {
         .iter()
         .map(|(control, value)| (control.to_owned(), value.clone()))
         .collect();
-    edit.set_controls(TOOL, &values, image).unwrap();
+    edit.set_controls(TOOL, &values, image, &Base::new(OPERATIONS, image))
+        .unwrap();
     let set: Vec<&str> = values.iter().map(|(control, _)| control.as_str()).collect();
-    edit.follow_together(&before, TOOL, &set, image).unwrap();
+    edit.follow_together(&before, TOOL, &set, image, &Base::new(OPERATIONS, image))
+        .unwrap();
 }
 
 /// `control` set to `value` with its follow writes, as the session sets one.
 fn set_following(edit: &mut Edit, control: &str, value: f32, image: &ImageContext) {
     let before = edit.clone();
-    (edit.set_control(TOOL, control, ControlValue::Number(value), image)).unwrap();
-    edit.follow(&before, TOOL, edit::written(TOOL, control), image)
-        .unwrap();
+    (edit.set_control(
+        TOOL,
+        control,
+        ControlValue::Number(value),
+        image,
+        &Base::new(OPERATIONS, image),
+    ))
+    .unwrap();
+    edit.follow(
+        &before,
+        TOOL,
+        edit::written(TOOL, control),
+        image,
+        &Base::new(OPERATIONS, image),
+    )
+    .unwrap();
 }
 
 /// The edges the edit's margins hold, left, top, right and bottom.
@@ -318,7 +334,8 @@ fn x4_the_golden_cases_values_bind_to_darktable_s_parameters() {
         let edge = |name: &str| edge_of(&theirs, name);
         let pairs = shown_controls(&theirs);
         let mut edit = Edit::default();
-        edit.set_controls(TOOL, &pairs, &image).unwrap();
+        edit.set_controls(TOOL, &pairs, &image, &Base::new(OPERATIONS, &image))
+            .unwrap();
         let ours = bound(&edit, &image).expect("planned");
         for param in ["ratio_d", "ratio_n"] {
             assert_eq!(ours.get(param), theirs.get(param), "{name}: {param}");
@@ -362,7 +379,8 @@ fn x6_identity_margins_are_a_no_op_but_for_the_export_s_alignment() {
             (RATIO_D.to_owned(), ControlValue::Number(d as f32)),
             (RATIO_N.to_owned(), ControlValue::Number(n as f32)),
         ];
-        edit.set_controls(TOOL, &pairs, &export).unwrap();
+        edit.set_controls(TOOL, &pairs, &export, &Base::new(OPERATIONS, &export))
+            .unwrap();
         assert_eq!(frame(&edit, &export), [0.0, 0.0, 1.0, 1.0], "{option}");
         let params = bound(&edit, &export).expect("planned");
         assert!(CropGeometry::of(&params, &viewport).is_none(), "{option}");
@@ -459,7 +477,13 @@ fn x9_a_margin_never_passes_its_opposite() {
     set_following(&mut edit, "right", 30.0, &image);
     let range = TOOL.range("left", &every(&edit, &image)).unwrap();
     assert_eq!((range.min, range.max), (0.0, 69.0));
-    let refused = edit.set_control(TOOL, "left", ControlValue::Number(80.0), &image);
+    let refused = edit.set_control(
+        TOOL,
+        "left",
+        ControlValue::Number(80.0),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    );
     assert!(
         matches!(refused, Err(EditError::Control { .. })),
         "{refused:?}"
@@ -480,7 +504,7 @@ fn x9_a_margin_never_passes_its_opposite() {
     let mut read = sidecar::from_xml(&xml, OPERATIONS, TOOLS, &[])
         .unwrap()
         .edit;
-    let warnings = read.clamp_read(TOOLS, &image);
+    let warnings = read.clamp_read(TOOLS, &image, &Base::new(OPERATIONS, &image));
     assert_eq!(warnings.len(), 2, "{warnings:?}");
     let read = every(&read, &image);
     assert_eq!([read.number("left"), read.number("right")], [69.0, 19.0]);
@@ -525,10 +549,24 @@ fn x10_size_is_the_export_s_size() {
             let mut edit = Edit::default();
             if turned {
                 let six = ControlValue::Choice(6);
-                edit.set_control(&Orientation, TRANSFORM, six, &photo)
-                    .unwrap();
+                edit.set_control(
+                    &Orientation,
+                    TRANSFORM,
+                    six,
+                    &photo,
+                    &Base::new(OPERATIONS, &photo),
+                )
+                .unwrap();
             }
-            let image = for_tool(TOOL, &edit, TOOLS, OPERATIONS, &photo).into_owned();
+            let image = for_tool(
+                TOOL,
+                &edit,
+                TOOLS,
+                OPERATIONS,
+                &photo,
+                &Base::new(OPERATIONS, &photo),
+            )
+            .into_owned();
             assert_eq!(
                 image.stage,
                 Some(if turned { [4000, 6000] } else { [6000, 4000] })
@@ -624,7 +662,8 @@ fn x11_an_aspect_option_holds_the_frame_at_it() {
             let mut edit = Edit::default();
             set_following(&mut edit, "left", 20.0, &image);
             let was = frame(&edit, &image);
-            edit.apply_preset(TOOL, ASPECT, option, &image).unwrap();
+            edit.apply_preset(TOOL, ASPECT, option, &image, &Base::new(OPERATIONS, &image))
+                .unwrap();
             let ratio = terms(option);
             let aspect = aspect(ratio, [width, height], [width, height]);
             let applied = aspect_apply(
@@ -704,10 +743,18 @@ fn x13_the_flip_s_button_shows_the_frame_s_way_up() {
                     (RATIO_N.to_owned(), ControlValue::Number(n as f32)),
                 ],
                 &image,
+                &Base::new(OPERATIONS, &image),
             )
             .unwrap();
         } else {
-            edit.apply_preset(TOOL, ASPECT, "freehand", &image).unwrap();
+            edit.apply_preset(
+                TOOL,
+                ASPECT,
+                "freehand",
+                &image,
+                &Base::new(OPERATIONS, &image),
+            )
+            .unwrap();
         }
         let values = every(&edit, &image);
         assert!(!TOOL.available(FLIP, &values, &image), "{ratio:?}");
@@ -910,8 +957,13 @@ fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
 fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
     let mut image = photo(3908, 2602);
     let mut edit = Edit::default();
-    edit.set_controls(TOOL, &shown_controls(&darktable_s("crop-freehand")), &image)
-        .unwrap();
+    edit.set_controls(
+        TOOL,
+        &shown_controls(&darktable_s("crop-freehand")),
+        &image,
+        &Base::new(OPERATIONS, &image),
+    )
+    .unwrap();
     for action in ["rotate_90_clockwise", "flip_horizontally"] {
         let values = every(&edit, &image);
         let writes = TOOL.after_action(orientation::ORIENTATION, action, &values, &image);

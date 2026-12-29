@@ -264,7 +264,8 @@ mod tests {
         for (control, value) in set {
             values.set(control, value.clone());
         }
-        let values = values.off_defaults(&Vignetting.defaults(&image));
+        let values =
+            values.off_defaults(&Vignetting.defaults(&image, &Base::new(OPERATIONS, &image)));
         Vignetting.bind(&values, &image, &Base::new(OPERATIONS, &image))
     }
 
@@ -466,7 +467,7 @@ mod tests {
     #[test]
     fn the_width_height_ratio_is_unavailable_while_automatic_ratio_is_on() {
         let image = crate::testing::image();
-        let mut values = Vignetting.defaults(&image);
+        let mut values = Vignetting.defaults(&image, &Base::new(OPERATIONS, &image));
         let available =
             |values: &Controls, control: &str| Vignetting.available(control, values, &image);
         assert!(CONTROLS.iter().all(|c| available(&values, c.id)));

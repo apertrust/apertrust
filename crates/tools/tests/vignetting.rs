@@ -54,7 +54,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_operations::vignette::{self, PARAMS_SIZE, Vignette};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues, Value};
 use apertrust_tools::processing::vignetting::Vignetting;
-use apertrust_tools::{ControlValue, Controls, ProcessingTool, TOOLS};
+use apertrust_tools::{Base, ControlValue, Controls, ProcessingTool, TOOLS};
 
 use common::{
     BEFORE_THE_WORKING_SPACE, Bench, Picture, Rendered, exact, id, jump, small_raw, sweep,
@@ -93,8 +93,14 @@ const ON: ControlValue = ControlValue::Bool(true);
 fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     let mut edit = Edit::default();
     for (control, value) in set {
-        edit.set_control(&Vignetting, control, value.clone(), &common::photo())
-            .unwrap();
+        edit.set_control(
+            &Vignetting,
+            control,
+            value.clone(),
+            &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
+        )
+        .unwrap();
     }
     edit
 }
@@ -454,7 +460,7 @@ fn v4_the_clipped_case_is_out_of_the_tool_s_reach() {
 #[test]
 fn v6_the_ratio_is_unavailable_and_changes_nothing_while_automatic_ratio_is_on() {
     let (picture, image) = sweep(-0.67);
-    let mut values = Vignetting.defaults(&image);
+    let mut values = Vignetting.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set("automatic_ratio", ON);
     let available = |values: &Controls| Vignetting.available("width_height_ratio", values, &image);
     assert!(!available(&values));

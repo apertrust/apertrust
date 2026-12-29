@@ -1437,8 +1437,6 @@ pub struct Described {
     source: Vec<Step>,
     /// Each tool's defaults for the photo, asked once.
     defaults: BTreeMap<&'static str, Controls>,
-    /// The operations' defaults for the photo, for unowned parameters, made once asked.
-    base: Option<Base>,
 }
 
 impl Described {
@@ -1451,6 +1449,7 @@ impl Described {
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
         image: &ImageContext,
+        base: &Base,
     ) -> Vec<Arc<HistoryStep>> {
         let kept = self
             .source
@@ -1461,7 +1460,7 @@ impl Described {
         self.steps.truncate(kept);
         self.source.truncate(kept);
         let (before, after) = log.steps().split_at(kept);
-        let described = self.describe(log, before, after, tools, operations, image);
+        let described = self.describe(log, before, after, tools, operations, (image, base));
         self.steps.extend(described);
         self.source.extend_from_slice(after);
         self.steps.clone()
@@ -1479,10 +1478,10 @@ impl Described {
         held: &[Step],
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
-        image: &ImageContext,
+        (image, base): (&ImageContext, &Base),
     ) -> Vec<Arc<HistoryStep>> {
         let before = &log.steps()[..at.min(log.steps().len())];
-        self.describe(log, before, held, tools, operations, image)
+        self.describe(log, before, held, tools, operations, (image, base))
     }
 
     /// `steps`, described as they stand after `before` on the photo `image`: each entry's
@@ -1495,7 +1494,7 @@ impl Described {
         steps: &[Step],
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
-        image: &ImageContext,
+        (image, base): (&ImageContext, &Base),
     ) -> Vec<Arc<HistoryStep>> {
         if steps.is_empty() {
             return Vec::new();
@@ -1514,7 +1513,7 @@ impl Described {
                     let before = last.get(&entry.key()).copied();
                     let applied = before.is_some()
                         || !matches!(entry, Entry::Tool { tool, .. } if unapplied.contains(tool));
-                    self.change(before, applied, entry, tools, operations, image)
+                    self.change(before, applied, entry, tools, operations, (image, base))
                 })
                 .collect();
             described.push(Arc::new(HistoryStep {
@@ -1543,9 +1542,9 @@ impl Described {
         entry: &Entry,
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
-        image: &ImageContext,
+        (image, base): (&ImageContext, &Base),
     ) -> ToolChange {
-        self.known(before, applied, entry, tools, operations, image)
+        self.known(before, applied, entry, tools, operations, (image, base))
             .unwrap_or_else(|| {
                 let (Entry::Tool { tool: name, .. }
                 | Entry::Operation {
@@ -1568,7 +1567,7 @@ impl Described {
         entry: &Entry,
         tools: &[&'static dyn ProcessingTool],
         operations: &[&'static dyn Operation],
-        image: &ImageContext,
+        (image, base): (&ImageContext, &Base),
     ) -> Option<ToolChange> {
         match entry {
             Entry::Tool { tool, values } => {
@@ -1577,7 +1576,7 @@ impl Described {
                 // A tool's code may panic, as its binding is guarded against: its
                 // controls then read the definition's defaults, as the values do.
                 let defaults = self.defaults.entry(definition.tool.id).or_insert_with(|| {
-                    catch_unwind(AssertUnwindSafe(|| tool.defaults(image)))
+                    catch_unwind(AssertUnwindSafe(|| tool.defaults(image, base)))
                         .unwrap_or_else(|_| definition.defaults())
                 });
                 let empty = ToolValues::new();
@@ -1616,9 +1615,6 @@ impl Described {
             Entry::Operation { operation, params } => {
                 let operation = *operations.iter().find(|o| o.manifest().id == operation)?;
                 let id = operation.manifest().id;
-                let base = self
-                    .base
-                    .get_or_insert_with(|| Base::new(operations, image));
                 let empty = ParamValues::new();
                 let before = match before {
                     Some(Entry::Operation { params, .. }) => params,

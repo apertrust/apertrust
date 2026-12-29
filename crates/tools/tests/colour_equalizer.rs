@@ -47,6 +47,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorequal::ColorEqual;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
+use apertrust_tools::Base;
 use apertrust_tools::processing::colour_equalizer::{
     ColourEqualizer, FOLLOW_COLOUR_AREAS, PARAMETERS,
 };
@@ -213,8 +214,14 @@ fn h4_the_golden_cases_values_bind_to_darktable_s_parameters() {
                 panic!("{name}: {}", p.param);
             };
             let value = ControlValue::Number(p.shown(darktable));
-            edit.set_control(&ColourEqualizer, p.control, value, &common::photo())
-                .unwrap();
+            edit.set_control(
+                &ColourEqualizer,
+                p.control,
+                value,
+                &common::photo(),
+                &Base::new(OPERATIONS, &common::photo()),
+            )
+            .unwrap();
         }
         let Some(Value::Bool(filter)) = theirs.get("use_filter") else {
             panic!("{name}: use_filter");
@@ -224,6 +231,7 @@ fn h4_the_golden_cases_values_bind_to_darktable_s_parameters() {
             FOLLOW_COLOUR_AREAS,
             ControlValue::Bool(filter),
             &common::photo(),
+            &Base::new(OPERATIONS, &common::photo()),
         )
         .unwrap();
 

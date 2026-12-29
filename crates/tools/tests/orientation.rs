@@ -121,7 +121,13 @@ fn f0_at_its_default_it_renders_as_no_edit() {
             let base = Base::new(OPERATIONS, &bench.image);
             let mut written = Edit::default();
             written
-                .set_control(&Orientation, TRANSFORM, chosen("autodetect"), &bench.image)
+                .set_control(
+                    &Orientation,
+                    TRANSFORM,
+                    chosen("autodetect"),
+                    &bench.image,
+                    &Base::new(OPERATIONS, &bench.image),
+                )
                 .unwrap();
             let mut kept = Edit::default();
             kept.keep(&Orientation, TRANSFORM, true).unwrap();
@@ -147,8 +153,14 @@ fn f1_each_orientation_turns_the_frame_and_its_reset_renders_as_no_edit() {
             let extent = [bench.image.width, bench.image.height];
             for (index, option) in ORIENTATIONS.iter().enumerate().skip(2) {
                 let mut edit = Edit::default();
-                edit.set_control(&Orientation, TRANSFORM, chosen(option), &bench.image)
-                    .unwrap();
+                edit.set_control(
+                    &Orientation,
+                    TRANSFORM,
+                    chosen(option),
+                    &bench.image,
+                    &Base::new(OPERATIONS, &bench.image),
+                )
+                .unwrap();
                 let turned = bench.edit(&edit, Frame);
                 assert!(!exact(&turned, &none), "{option}");
                 if pipe == Pipe::Export {
@@ -163,8 +175,14 @@ fn f1_each_orientation_turns_the_frame_and_its_reset_renders_as_no_edit() {
             }
             // No rotation renders as a photo the right way up, auto's.
             let mut edit = Edit::default();
-            edit.set_control(&Orientation, TRANSFORM, chosen("no_rotation"), &bench.image)
-                .unwrap();
+            edit.set_control(
+                &Orientation,
+                TRANSFORM,
+                chosen("no_rotation"),
+                &bench.image,
+                &Base::new(OPERATIONS, &bench.image),
+            )
+            .unwrap();
             assert!(same_pixels(&bench.edit(&edit, Frame).pixels, &none.pixels));
         }
     }
@@ -193,6 +211,7 @@ fn f2_auto_turns_a_raw_as_its_exif_says() {
                 TRANSFORM,
                 ControlValue::Choice(index as u32),
                 &bench.image,
+                &Base::new(OPERATIONS, &bench.image),
             )
             .unwrap();
         let chosen = bench.edit(&chosen_edit, Frame);
