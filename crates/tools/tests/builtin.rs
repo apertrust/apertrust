@@ -32,7 +32,6 @@ use apertrust_plugin::{
     SonyCorrection, WhiteBalancePreset,
 };
 use apertrust_tools::photo_modes::{PlaceRead, Placed};
-use apertrust_tools::processing::lens_correction::{Ungated, lensfun};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
@@ -1571,11 +1570,8 @@ fn drivers_find_each_mapping_row_s_number_control() {
                 if !matches!(control.kind, ControlKind::Number { .. }) || row.param.instance != 0 {
                     continue;
                 }
-                // Lens Correction's Lensfun controls bind only with its gate lifted.
-                let gated = definition.tool.id == "lens_correction"
-                    && lensfun::LENSFUN_ONLY.contains(&row.control);
                 let found = check::drivers(
-                    if gated { &Ungated } else { *tool },
+                    *tool,
                     OPERATIONS,
                     image,
                     row.param.operation,

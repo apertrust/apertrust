@@ -22,7 +22,7 @@ use super::*;
 use crate::definition::{ComputeEnd, ControlKind, End, LineStart};
 use crate::{Base, ProcessingTool, check};
 
-use super::super::{EMBEDDED_METADATA, LENSFUN_DATABASE, ONLY_MANUAL_VIGNETTE, Ungated};
+use super::super::{EMBEDDED_METADATA, LENSFUN_DATABASE, LensCorrection, ONLY_MANUAL_VIGNETTE};
 
 /// A colour raw's context with the camera's EXIF `exif`, its focal length and crop factor.
 fn photo(exif: ExifLens, focal_length: f32, crop_factor: f32) -> ImageContext {
@@ -57,8 +57,9 @@ fn bind_under(
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Ungated.defaults(image, &Base::new(OPERATIONS, image)));
-    Ungated.bind(&values, image, &Base::new(OPERATIONS, image))
+    let values =
+        values.off_defaults(&LensCorrection.defaults(image, &Base::new(OPERATIONS, image)));
+    LensCorrection.bind(&values, image, &Base::new(OPERATIONS, image))
 }
 
 fn bound(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Vec<Setting> {
@@ -67,7 +68,7 @@ fn bound(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Vec<Sett
 
 /// The tool's values for `image` with the method Lensfun database and `set` on top.
 fn values_of(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Controls {
-    let mut values = Ungated.defaults(image, &Base::new(OPERATIONS, image));
+    let mut values = LensCorrection.defaults(image, &Base::new(OPERATIONS, image));
     values.set("method", ControlValue::Choice(LENSFUN_DATABASE));
     for (control, value) in set {
         values.set(control, value.clone());
@@ -274,7 +275,7 @@ fn its_rows_follow_darktable_s_order_and_tca_shows_only_while_the_override_is_on
     );
     // Under another method the rows are not on the page (`Row::When` of the method).
     let lensfun_rows = |method: u32| {
-        let mut values = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
+        let mut values = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("method", ControlValue::Choice(method));
         let mut out = Vec::new();
         let mut stack: Vec<&'static [Row]> = vec![DEFINITION.tool.tabs[0].rows];
@@ -484,7 +485,7 @@ fn its_defaults_are_the_exif_s() {
     };
     let image = photo(exif, 50.0, 1.0);
     assert_eq!(bound(&image, &[]), [lensfun_method()]);
-    let problems = check::switched_defaults(&Ungated, OPERATIONS, &image);
+    let problems = check::switched_defaults(&LensCorrection, OPERATIONS, &image);
     assert!(problems.is_empty(), "{problems:?}");
 }
 
@@ -516,7 +517,7 @@ fn its_defaults_read_the_operation_s_where_base_holds_them() {
         own.set(param, value);
     }
     let base = |own: &ParamValues| Base(std::collections::BTreeMap::from([(LENS, own.clone())]));
-    let defaults = Ungated.defaults(&image, &base(&own));
+    let defaults = LensCorrection.defaults(&image, &base(&own));
     assert_eq!(text(&defaults, "camera_model"), Some("Operation camera"));
     assert_eq!(text(&defaults, "lens_model"), Some("Operation lens"));
     // Option 1 is Fisheye, the operation's 2.
@@ -532,13 +533,13 @@ fn its_defaults_read_the_operation_s_where_base_holds_them() {
     }
     own.set("target_geom", Value::Choice(0));
     assert_eq!(
-        Ungated
+        LensCorrection
             .defaults(&image, &base(&own))
             .choice("target_geometry"),
         0
     );
     // No `lens` in `base`: the EXIF's.
-    let defaults = Ungated.defaults(&image, &Base::default());
+    let defaults = LensCorrection.defaults(&image, &Base::default());
     assert_eq!(text(&defaults, "camera_model"), Some("DSC-RX100M3"));
     assert_eq!(defaults.number("crop_factor"), 2.7);
     assert_eq!(defaults.number("scale"), 1.0);
@@ -633,7 +634,7 @@ fn the_automatic_scale_writes_scale_under_lensfun_database_alone() {
         );
     }
     // The tool's `apply` is the same write.
-    let tool = Ungated.apply(
+    let tool = LensCorrection.apply(
         AUTOMATIC_SCALE,
         &[],
         &[(lens::LENSFUN_AUTOSCALE, 0.9)],
@@ -656,12 +657,12 @@ fn tca_override_is_disabled_on_a_monochrome_raw_only() {
         for control in LENSFUN_ONLY {
             let expected = live || !TCA_OVERRIDE.contains(&control);
             assert_eq!(
-                Ungated.available(control, &values, &image),
+                LensCorrection.available(control, &values, &image),
                 expected,
                 "{control}"
             );
             assert_eq!(
-                Ungated.unavailable(control, &values, &image),
+                LensCorrection.unavailable(control, &values, &image),
                 (!expected).then_some("monochrome"),
                 "{control}"
             );
@@ -675,12 +676,15 @@ fn tca_override_is_disabled_on_a_monochrome_raw_only() {
 fn the_lensfun_controls_are_disabled_under_another_method() {
     let image = photo(ExifLens::default(), 0.0, 0.0);
     for method in [EMBEDDED_METADATA, ONLY_MANUAL_VIGNETTE] {
-        let mut values = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
+        let mut values = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
         values.set("method", ControlValue::Choice(method));
         for control in LENSFUN_ONLY {
-            assert!(!Ungated.available(control, &values, &image), "{control}");
+            assert!(
+                !LensCorrection.available(control, &values, &image),
+                "{control}"
+            );
             assert_ne!(
-                Ungated.unavailable(control, &values, &image),
+                LensCorrection.unavailable(control, &values, &image),
                 Some("monochrome")
             );
         }
@@ -696,7 +700,7 @@ fn the_lensfun_defaults_sweep_inside_the_schema_for_every_photo() {
         monochrome_raw(),
         ImageContext::full(8, 8),
     ] {
-        assert!(check::sweep(&Ungated, OPERATIONS, &image).is_empty());
+        assert!(check::sweep(&LensCorrection, OPERATIONS, &image).is_empty());
     }
 }
 
@@ -734,7 +738,7 @@ fn the_not_applied_warning_line_is_under_lens_model_with_the_five_notes_in_order
 /// of the six lines is a pure check's: only the operation's note turns it on.
 #[test]
 fn the_shading_warning_line_is_under_corrections_and_a_note_alone_turns_the_lines_on() {
-    let rows = &Ungated.definition().tool.tabs[0].rows;
+    let rows = &LensCorrection.definition().tool.tabs[0].rows;
     let corrections = rows
         .iter()
         .position(|row| {
@@ -751,12 +755,12 @@ fn the_shading_warning_line_is_under_corrections_and_a_note_alone_turns_the_line
         }
     ));
     let image = crate::testing::image();
-    let defaults = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
+    let defaults = LensCorrection.defaults(&image, &Base::new(OPERATIONS, &image));
     for id in NOTED {
-        assert!(!Ungated.warning(id, &defaults, &image), "{id}");
+        assert!(!LensCorrection.warning(id, &defaults, &image), "{id}");
     }
     // Every note is a line, and every warning of the page is a note.
-    let mut warnings = Ungated.definition().warnings();
+    let mut warnings = LensCorrection.definition().warnings();
     warnings.sort_unstable();
     let mut noted = NOTED.to_vec();
     noted.sort_unstable();

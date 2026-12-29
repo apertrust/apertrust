@@ -17,8 +17,8 @@
 //! [`UnknownCamera`], a switched tool that binds Lens correction's Lensfun method on a
 //! camera lensfun's database lacks, so every photo renders with the method's note that it
 //! is not applied (decision 171) while the tool is on, for the clients' tests that they
-//! say it: the export job's results, the CLI's warning lines and MCP's results. Lens
-//! correction binds the method once its Lensfun rows are built.
+//! say it: the export job's results, the CLI's warning lines and MCP's results, on any
+//! photo, whatever camera it was taken with.
 
 use apertrust_plugin::{ImageContext, Value};
 

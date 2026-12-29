@@ -20,13 +20,12 @@
 
 use apertrust_engine::session::ControlState;
 use apertrust_plugin::{Note, NoteKind, TextChoice, TextChoices};
-use apertrust_tools::processing::lens_correction::Ungated;
+use apertrust_tools::processing::lens_correction::LensCorrection;
 
 use super::*;
 
-/// The tools of the bench's session: Lens correction as the Lensfun method works, its gate
-/// lifted.
-pub(super) static TOOLS: [&dyn ProcessingTool; 1] = [&Ungated];
+/// The tools of the bench's session: Lens correction.
+pub(super) static TOOLS: [&dyn ProcessingTool; 1] = [&LensCorrection];
 
 pub(super) fn choice(group: &str, label: &str) -> TextChoice {
     TextChoice {
@@ -61,12 +60,12 @@ fn note(id: &'static str) -> Note {
 /// The values of Lens correction on the Lensfun method with `camera` and `lens` held and
 /// `notes` of the operation's on, through the command `through`.
 pub(super) fn values(through: u64, camera: &str, lens: &str, notes: &[&'static str]) -> Values {
-    let mut state = crate::testing::tool_panel::untouched(&Ungated);
+    let mut state = crate::testing::tool_panel::untouched(&LensCorrection);
     let set = |state: &mut apertrust_engine::session::ToolState, id: &str, value: ControlValue| {
         let found: &mut ControlState = state.controls.iter_mut().find(|c| c.control == id).unwrap();
         found.value = value;
     };
-    let method = Ungated.definition().control("method").unwrap();
+    let method = LensCorrection.definition().control("method").unwrap();
     let apertrust_tools::ControlKind::Choice { options, .. } = method.kind else {
         panic!("the method is a choice");
     };
@@ -86,7 +85,7 @@ pub(super) fn values(through: u64, camera: &str, lens: &str, notes: &[&'static s
         ControlValue::Text(lens.to_owned()),
     );
     // What the controls can do follows the method.
-    crate::testing::tool_panel::report_availability(&Ungated, &mut state);
+    crate::testing::tool_panel::report_availability(&LensCorrection, &mut state);
     state.off = false;
     state.enabled = true;
     state.notes = notes.iter().copied().map(note).collect();

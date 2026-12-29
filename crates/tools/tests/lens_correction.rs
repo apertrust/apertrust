@@ -49,7 +49,7 @@ mod corpus;
 )]
 mod switched;
 
-use apertrust_engine::edit::{self, Edit, EditError};
+use apertrust_engine::edit::{Edit, EditError};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::lens::{self, Lens};
@@ -59,9 +59,7 @@ use apertrust_plugin::{
 };
 use apertrust_tools::Base;
 use apertrust_tools::mapping::Map;
-use apertrust_tools::processing::lens_correction::{
-    LENS_CORRECTION, LensCorrection as Tool, Ungated,
-};
+use apertrust_tools::processing::lens_correction::{LENS_CORRECTION, LensCorrection as Tool};
 use apertrust_tools::{
     ControlKind, ControlValue, End, FieldOf, ProcessingTool, Row, Separator, Slider, TOOLS, Unit,
     check,
@@ -75,10 +73,6 @@ use switched::{Frame, Rows};
 const LENS: &str = "lens";
 
 const TOOL: &Tool = &Tool;
-
-/// The same tool with Lensfun database not gated, which N16 to N18 drive: the tool as the
-/// app shows it binds nothing for that method (`n16_the_gated_tool_binds_nothing...`).
-const UNGATED: &Ungated = &Ungated;
 
 const ROWS: Rows = Rows {
     tool: TOOL,
@@ -230,14 +224,16 @@ fn n1_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
                 let set: Vec<_> = params.iter().collect();
                 assert_eq!(set.len(), 1, "{params:?}");
                 assert_eq!(params.choice("method"), defaults.choice("method"));
-                assert_eq!(params.choice("method"), lens::EMBEDDED_METADATA);
+                let carries =
+                    (image.camera.as_ref()).is_some_and(|camera| camera.lens_correction.is_some());
+                let method = if carries {
+                    lens::EMBEDDED_METADATA
+                } else {
+                    lens::LENSFUN
+                };
+                assert_eq!(params.choice("method"), method);
             }
-            None => assert!(
-                image
-                    .camera
-                    .as_ref()
-                    .is_none_or(|c| c.lens_correction.is_none())
-            ),
+            None => panic!("the tool is on, so it plans the operation"),
         }
         for edit in switched::off(TOOL) {
             assert!(switched::bound(&edit, LENS, &image).is_none());
@@ -289,7 +285,7 @@ fn fisheye_40d() -> ImageContext {
 /// target geometry by its option's place after "unknown" (decision 173).
 fn assert_the_defaults_are_the_operation_s(name: &str, image: &ImageContext) {
     let base = Base::new(OPERATIONS, image);
-    let defaults = UNGATED.defaults(image, &base);
+    let defaults = TOOL.defaults(image, &base);
     let own = base.params(LENS).expect("lens is an operation");
     for (control, param) in [("camera_model", "camera"), ("lens_model", "lens")] {
         let name_of = ControlValue::Text(own.text(param).to_owned());
@@ -308,7 +304,7 @@ fn assert_the_defaults_are_the_operation_s(name: &str, image: &ImageContext) {
 
 /// On a photo whose camera and lens lensfun's database lists, the tool's defaults are the
 /// operation's, the database's crop factor, the fixed lens's empty name, the lens's type and
-/// the automatic scale among them, so the tool without the gate, on at its defaults, binds
+/// the automatic scale among them, so the tool on at its defaults binds
 /// the operation's defaults exactly (decision 173).
 #[test]
 fn n1_on_a_photo_the_database_lists_binds_the_operation_s_defaults() {
@@ -319,7 +315,7 @@ fn n1_on_a_photo_the_database_lists_binds_the_operation_s_defaults() {
     let geometry = lens::defaults(&fisheye_40d()).choice("target_geom");
     assert_eq!(lens::TARGET_GEOMS[geometry as usize], "equisolid");
     for (name, image) in [("RX100 III", rx100_iii()), ("40D fisheye", fisheye_40d())] {
-        let problems = check::switched_defaults(UNGATED, OPERATIONS, &image);
+        let problems = check::switched_defaults(TOOL, OPERATIONS, &image);
         assert!(problems.is_empty(), "{name}: {problems:?}");
         assert_the_defaults_are_the_operation_s(name, &image);
     }
@@ -379,9 +375,9 @@ fn n1_without_the_database_binds_the_operation_s_defaults() {
         ("40D fisheye", fisheye_40d()),
         ("no corrections", common::photo()),
     ] {
-        let problems = check::switched_defaults(UNGATED, &operations, &image);
+        let problems = check::switched_defaults(TOOL, &operations, &image);
         assert!(problems.is_empty(), "{name}: {problems:?}");
-        let defaults = UNGATED.defaults(&image, &Base::new(&operations, &image));
+        let defaults = TOOL.defaults(&image, &Base::new(&operations, &image));
         assert_eq!(defaults.number("scale"), 1.0, "{name}");
         assert_eq!(defaults.choice("target_geometry"), 0, "{name}");
         let crop = image.camera.as_ref().unwrap().crop_factor;
@@ -395,7 +391,7 @@ fn n1_without_the_database_binds_the_operation_s_defaults() {
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
 fn n1_on_the_corpus_binds_the_operation_s_defaults() {
     corpus::each_corpus_raw(|name, image, _| {
-        let problems = check::switched_defaults(UNGATED, OPERATIONS, &image);
+        let problems = check::switched_defaults(TOOL, OPERATIONS, &image);
         assert!(problems.is_empty(), "{name}: {problems:?}");
         assert_the_defaults_are_the_operation_s(name, &image);
     });
@@ -507,7 +503,7 @@ fn n4_controls_render_the_same_whichever_came_first() {
 
 /// Correction method lists Embedded metadata, Lensfun database and Only manual vignette on a
 /// raw that carries corrections, the last two on one without; writing Embedded metadata on a
-/// raw without is refused, and Lensfun database, which is not ported, on either.
+/// raw without is refused, and Lensfun database is written on either.
 #[test]
 fn n5_the_method_lists_what_the_photo_has() {
     let with = corrected(common::photo());
@@ -547,24 +543,10 @@ fn n5_the_method_lists_what_the_photo_has() {
         .unwrap_err();
     assert!(matches!(error, EditError::NotListed { .. }), "{error:?}");
     for image in [&with, &without] {
-        let error = edit
-            .set_control(
-                TOOL,
-                "method",
-                lensfun.clone(),
-                image,
-                &Base::new(OPERATIONS, image),
-            )
-            .unwrap_err();
-        assert!(matches!(error, EditError::Control { .. }), "{error:?}");
-        edit.set_control(
-            TOOL,
-            "method",
-            ControlValue::Choice(2),
-            image,
-            &Base::new(OPERATIONS, image),
-        )
-        .unwrap();
+        for method in [lensfun.clone(), ControlValue::Choice(2)] {
+            edit.set_control(TOOL, "method", method, image, &Base::new(OPERATIONS, image))
+                .unwrap();
+        }
     }
 }
 
@@ -692,7 +674,7 @@ fn n9_a_pasted_tool_gives_the_photo_its_own_automatic_scale() {
     assert_ne!(automatic(&from), automatic(&onto), "two automatic scales");
     let mut edit = lensfun_edit("scale", automatic(&from), &from);
     edit.set_control(
-        UNGATED,
+        TOOL,
         "tca_override",
         ControlValue::Bool(true),
         &from,
@@ -700,12 +682,12 @@ fn n9_a_pasted_tool_gives_the_photo_its_own_automatic_scale() {
     )
     .unwrap();
     let held = edit.tool(LENS_CORRECTION).expect("the tool holds values");
-    let copied = held.off_defaults(&UNGATED.defaults(&from, &Base::new(OPERATIONS, &from)));
+    let copied = held.off_defaults(&TOOL.defaults(&from, &Base::new(OPERATIONS, &from)));
     let mut pasted = Edit::default();
     pasted
-        .set_tool(UNGATED, &copied, &onto, &Base::new(OPERATIONS, &onto))
+        .set_tool(TOOL, &copied, &onto, &Base::new(OPERATIONS, &onto))
         .unwrap();
-    let params = bound_ungated(&pasted, &onto).expect("the tool is on");
+    let params = bound(&pasted, &onto).expect("the tool is on");
     assert_eq!(params.get("tca_override"), Some(Value::Bool(true)));
     let scale = params
         .get("scale")
@@ -715,16 +697,9 @@ fn n9_a_pasted_tool_gives_the_photo_its_own_automatic_scale() {
 
 // N16: the Lensfun method's controls.
 
-/// The parameters of `lens` that `edit` binds on `image` through the tool with Lensfun
-/// database not gated, `None` where it plans none.
-fn bound_ungated(edit: &Edit, image: &ImageContext) -> Option<ParamValues> {
-    let tools: [&dyn ProcessingTool; 1] = [UNGATED];
-    edit::instances(edit, OPERATIONS, &tools, image)
-        .all()
-        .unwrap()
-        .into_iter()
-        .find(|instance| instance.operation.manifest().id == LENS)
-        .map(|instance| instance.params)
+/// The parameters of `lens` that `edit` binds on `image`, `None` where it plans none.
+fn bound(edit: &Edit, image: &ImageContext) -> Option<ParamValues> {
+    switched::bound(edit, LENS, image)
 }
 
 /// Each control of the Lensfun method moved from its default, with the parameter of `lens`
@@ -757,14 +732,8 @@ fn lensfun_edit(control: &'static str, value: f32, image: &ImageContext) -> Edit
         _ => ControlValue::Number(value),
     };
     let mut edit = Edit::default();
-    edit.set_control(
-        UNGATED,
-        control,
-        value,
-        image,
-        &Base::new(OPERATIONS, image),
-    )
-    .unwrap();
+    edit.set_control(TOOL, control, value, image, &Base::new(OPERATIONS, image))
+        .unwrap();
     edit
 }
 
@@ -789,7 +758,7 @@ fn n16_the_lensfun_controls_bind_under_the_lensfun_method_and_no_other() {
     for (control, value, param, bound_as) in LENSFUN_MOVES {
         let bound_as = lensfun_value(control, &bound_as);
         let edit = lensfun_edit(control, value, &image);
-        let params = bound_ungated(&edit, &image).expect("the tool is on");
+        let params = bound(&edit, &image).expect("the tool is on");
         assert_eq!(params.choice("method"), lens::LENSFUN, "{control}");
         assert_eq!(params.get(param), Some(bound_as.clone()), "{control}");
         assert_eq!(params.iter().count(), 2, "{control}: {params:?}");
@@ -800,29 +769,27 @@ fn n16_the_lensfun_controls_bind_under_the_lensfun_method_and_no_other() {
         ] {
             let mut edit = lensfun_edit(control, value, photo);
             edit.set_control(
-                UNGATED,
+                TOOL,
                 "method",
                 ControlValue::Choice(method),
                 photo,
                 &Base::new(OPERATIONS, photo),
             )
             .unwrap();
-            let params = bound_ungated(&edit, photo).expect("the tool is on");
+            let params = bound(&edit, photo).expect("the tool is on");
             assert_eq!(params.choice("method"), method, "{control}");
             assert_eq!(params.get(param), None, "{control} under method {method}");
         }
     }
 }
 
-/// While Lensfun database is gated, the tool as the app shows it binds nothing for it: an
-/// edit holding the method and every Lensfun control plans no `lens`, so the photo renders
-/// without a correction the person can neither see nor change. The pull request that lifts
-/// the gate deletes this test.
+/// An edit holding the method and every Lensfun control at once plans `lens` with each of
+/// them bound, through the tools the app lists.
 #[test]
-fn n16_the_gated_tool_binds_nothing_for_lensfun_database() {
+fn n16_the_listed_tool_binds_every_lensfun_control_at_once() {
     let image = common::photo();
+    let mut edit = Edit::default();
     for (control, value, _, _) in LENSFUN_MOVES {
-        let mut edit = Edit::default();
         let moved = lensfun_edit(control, value, &image);
         for (id, held) in moved
             .tool(LENS_CORRECTION)
@@ -839,8 +806,16 @@ fn n16_the_gated_tool_binds_nothing_for_lensfun_database() {
             )
             .unwrap();
         }
-        assert!(edit.is_on(TOOL), "{control}");
-        assert_eq!(switched::bound(&edit, LENS, &image), None, "{control}");
+    }
+    assert!(edit.is_on(TOOL));
+    let params = switched::bound(&edit, LENS, &image).expect("the tool is on");
+    assert_eq!(params.choice("method"), lens::LENSFUN);
+    for (control, _, param, bound_as) in LENSFUN_MOVES {
+        assert_eq!(
+            params.get(param),
+            Some(lensfun_value(control, &bound_as)),
+            "{control}"
+        );
     }
 }
 
@@ -851,16 +826,16 @@ fn n16_the_tool_off_binds_no_lensfun_control() {
     let image = common::photo();
     for (control, value, param, _) in LENSFUN_MOVES {
         let mut edit = lensfun_edit(control, value, &image);
-        assert!(edit.is_on(UNGATED), "{control}");
-        edit.enable(UNGATED, false).unwrap();
-        assert!(!edit.is_on(UNGATED), "{control}");
-        assert_eq!(bound_ungated(&edit, &image), None, "{control}");
-        edit.enable(UNGATED, true).unwrap();
-        let params = bound_ungated(&edit, &image).expect("on again");
+        assert!(edit.is_on(TOOL), "{control}");
+        edit.enable(TOOL, false).unwrap();
+        assert!(!edit.is_on(TOOL), "{control}");
+        assert_eq!(bound(&edit, &image), None, "{control}");
+        edit.enable(TOOL, true).unwrap();
+        let params = bound(&edit, &image).expect("on again");
         assert!(params.get(param).is_some(), "{control} kept while off");
     }
-    for edit in switched::off(UNGATED) {
-        assert_eq!(bound_ungated(&edit, &image), None);
+    for edit in switched::off(TOOL) {
+        assert_eq!(bound(&edit, &image), None);
     }
 }
 
@@ -870,7 +845,7 @@ fn n16_the_tool_off_binds_no_lensfun_control() {
 /// they have the fields line.
 #[test]
 fn n16_the_crop_factor_has_no_row_and_is_kept_and_still_binds() {
-    let definition = UNGATED.definition();
+    let definition = TOOL.definition();
     assert_eq!(definition.kept, ["crop_factor"]);
     assert!(
         definition
@@ -895,7 +870,7 @@ fn n16_the_crop_factor_has_no_row_and_is_kept_and_still_binds() {
 /// tool's number controls, kept by no one and bound to its parameter of `lens`.
 #[test]
 fn n16_the_focal_length_the_aperture_and_the_distance_are_one_line_of_fields() {
-    let definition = UNGATED.definition();
+    let definition = TOOL.definition();
     let lines: Vec<_> = definition
         .rows()
         .filter_map(|row| match row {
@@ -952,7 +927,7 @@ fn n16_the_focal_length_the_aperture_and_the_distance_are_one_line_of_fields() {
 /// Target geometry, and so are not kept: a control is kept or has a row, never both.
 #[test]
 fn n16_the_camera_and_the_lens_each_have_a_lens_list_row() {
-    let definition = UNGATED.definition();
+    let definition = TOOL.definition();
     let rows: Vec<_> = definition
         .rows()
         .filter_map(|row| match row {
@@ -989,7 +964,7 @@ fn n16_the_camera_and_the_lens_each_have_a_lens_list_row() {
 /// gives for a photo's lens, a zoom's range, and for a photo whose lens is not found, none.
 #[test]
 fn n16_the_fields_lists_are_cut_to_the_lens_the_operation_finds() {
-    let definition = UNGATED.definition();
+    let definition = TOOL.definition();
     let reads: Vec<_> = definition
         .rows()
         .filter_map(|row| match row {
@@ -1045,7 +1020,7 @@ fn n16_the_fields_lists_are_cut_to_the_lens_the_operation_finds() {
         .to_vec()
     };
     let found = read_from(&lens::defaults(&image));
-    let list = |control| UNGATED.field_list(control, &found);
+    let list = |control| TOOL.field_list(control, &found);
     assert_eq!(list("focal_length"), [8.0, 10.0, 12.0, 14.0, 15.0]);
     assert_eq!(&list("aperture")[..4], [4.0, 4.5, 5.0, 5.6]);
     assert_eq!(list("aperture").last(), Some(&90.0));
@@ -1057,7 +1032,7 @@ fn n16_the_fields_lists_are_cut_to_the_lens_the_operation_finds() {
     let none = read_from(&unknown);
     assert!(none.iter().all(|(_, value)| value.is_none()), "{none:?}");
     for control in ["focal_length", "aperture", "distance"] {
-        assert!(UNGATED.field_list(control, &none).is_empty(), "{control}");
+        assert!(TOOL.field_list(control, &none).is_empty(), "{control}");
     }
 }
 
@@ -1067,7 +1042,7 @@ fn n16_the_fields_lists_are_cut_to_the_lens_the_operation_finds() {
 #[test]
 fn n16_the_automatic_scale_reads_the_operation_s_automatic_scale() {
     let image = common::photo();
-    let (compute, read) = UNGATED
+    let (compute, read) = TOOL
         .definition()
         .rows()
         .find_map(|row| match row {
@@ -1084,25 +1059,21 @@ fn n16_the_automatic_scale_reads_the_operation_s_automatic_scale() {
         (read[0].id, read[0].operation),
         (lens::LENSFUN_AUTOSCALE, LENS)
     );
-    let mut values = UNGATED.defaults(&image, &Base::new(OPERATIONS, &image));
+    let mut values = TOOL.defaults(&image, &Base::new(OPERATIONS, &image));
     values.set("method", ControlValue::Choice(1));
     let params = lens::defaults(&image);
     let scale = Lens
         .computed(read[0].id, &params, &image, &ImageDesc::rgba(84, 62))
         .expect("the operation computes the automatic scale");
     assert!(scale.is_finite() && scale > 0.0, "{scale}");
-    let writes = UNGATED
+    let writes = TOOL
         .apply(compute.id, &[], &[(read[0].id, scale)], &values, &image)
         .expect("a write");
     let ControlValue::Number(written) = writes.get("scale").unwrap().clone() else {
         panic!("Scale is a number");
     };
     assert_eq!(written, scale.clamp(0.1, 2.0));
-    assert!(
-        UNGATED
-            .apply(compute.id, &[], &[], &values, &image)
-            .is_none()
-    );
+    assert!(TOOL.apply(compute.id, &[], &[], &values, &image).is_none());
 }
 
 /// Scale set by hand to 1 where the photo's automatic scale is not, and Rectilinear chosen
@@ -1112,11 +1083,11 @@ fn n16_the_automatic_scale_reads_the_operation_s_automatic_scale() {
 #[test]
 fn n16_a_value_set_by_hand_to_the_exif_s_is_kept_and_bound() {
     let rx100 = rx100_iii();
-    let params = bound_ungated(&lensfun_edit("scale", 1.0, &rx100), &rx100).expect("on");
+    let params = bound(&lensfun_edit("scale", 1.0, &rx100), &rx100).expect("on");
     assert_eq!(params.get("scale"), Some(Value::Float(1.0)));
     let fisheye = fisheye_40d();
     let edit = lensfun_edit("target_geometry", 0.0, &fisheye);
-    let params = bound_ungated(&edit, &fisheye).expect("on");
+    let params = bound(&edit, &fisheye).expect("on");
     assert_eq!(
         params.get("target_geom"),
         Some(Value::Choice(lens::RECTILINEAR))
@@ -1148,14 +1119,14 @@ fn n16_the_lensfun_controls_default_to_the_operation_s_defaults() {
 #[test]
 fn n17_target_geometry_and_mode_bind_the_operation_s_choices() {
     let image = common::photo();
-    let options = UNGATED.definition().control("target_geometry").unwrap();
+    let options = TOOL.definition().control("target_geometry").unwrap();
     let ControlKind::Choice { options, .. } = options.kind else {
         panic!("Target geometry is a choice");
     };
     assert_eq!(options.len() + 1, lens::TARGET_GEOMS.len());
     for (index, option) in options.iter().enumerate() {
         let edit = lensfun_edit("target_geometry", index as f32, &image);
-        let params = bound_ungated(&edit, &image).unwrap();
+        let params = bound(&edit, &image).unwrap();
         // The default option, rectilinear, is the photo's own: not written.
         let place = if index == 0 {
             None
@@ -1174,7 +1145,7 @@ fn n17_target_geometry_and_mode_bind_the_operation_s_choices() {
     }
     for (index, mode) in lens::MODES.iter().enumerate() {
         let edit = lensfun_edit("mode", index as f32, &image);
-        let params = bound_ungated(&edit, &image).unwrap();
+        let params = bound(&edit, &image).unwrap();
         let expected = if index == 0 {
             None
         } else {
@@ -1209,7 +1180,7 @@ fn n18_tca_override_binds_on_and_off_and_is_disabled_on_a_monochrome_raw() {
         ("tca_blue", ControlValue::Number(0.996)),
     ] {
         on.set_control(
-            UNGATED,
+            TOOL,
             control,
             value,
             &colour,
@@ -1217,39 +1188,35 @@ fn n18_tca_override_binds_on_and_off_and_is_disabled_on_a_monochrome_raw() {
         )
         .unwrap();
     }
-    let params = bound_ungated(&on, &colour).unwrap();
+    let params = bound(&on, &colour).unwrap();
     assert_eq!(params.get("tca_override"), Some(Value::Bool(true)));
     assert_eq!(params.get("tca_r"), Some(Value::Float(1.004)));
     assert_eq!(params.get("tca_b"), Some(Value::Float(0.996)));
     on.set_control(
-        UNGATED,
+        TOOL,
         "tca_override",
         ControlValue::Bool(false),
         &colour,
         &Base::new(OPERATIONS, &colour),
     )
     .unwrap();
-    let params = bound_ungated(&on, &colour).unwrap();
+    let params = bound(&on, &colour).unwrap();
     assert_eq!(params.get("tca_override"), None);
     assert_eq!(params.get("tca_r"), Some(Value::Float(1.004)));
     for (image, live) in [(&colour, true), (&monochrome, false)] {
-        let mut values = UNGATED.defaults(image, &Base::new(OPERATIONS, image));
+        let mut values = TOOL.defaults(image, &Base::new(OPERATIONS, image));
         values.set("tca_override", ControlValue::Bool(true));
         for control in ["tca_override", "tca_red", "tca_blue"] {
+            assert_eq!(TOOL.available(control, &values, image), live, "{control}");
             assert_eq!(
-                UNGATED.available(control, &values, image),
-                live,
-                "{control}"
-            );
-            assert_eq!(
-                UNGATED.unavailable(control, &values, image),
+                TOOL.unavailable(control, &values, image),
                 (!live).then_some("monochrome"),
                 "{control}"
             );
         }
         // Scale, Target geometry and Mode stay live on both.
         for control in ["target_geometry", "scale", "mode"] {
-            assert!(UNGATED.available(control, &values, image), "{control}");
+            assert!(TOOL.available(control, &values, image), "{control}");
         }
     }
 }

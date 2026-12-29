@@ -880,7 +880,6 @@ tool-lens_correction-control-steepness-full = Steepness
 tool-lens_correction-control-steepness-promise = Steepness of the correction effect outside of radius.
 tool-lens_correction-unavailable-not_recorded = This photo’s corrections hold none.
 tool-lens_correction-unavailable-method_not_applied = The correction method can’t apply to this photo.
-tool-lens_correction-unavailable-lensfun_not_ported = Lensfun database isn’t available yet. Choose Only manual vignette to apply this.
 tool-lens_correction-unavailable-monochrome = A monochrome photo has no colour fringes to correct.
 tool-lens_correction-warning-database_unavailable = Lens profiles aren’t available in this installation.
 tool-lens_correction-warning-database_unavailable-promise = Lensfun’s database can’t be read in this installation, so Lensfun database corrects nothing. The manual vignette correction still applies.

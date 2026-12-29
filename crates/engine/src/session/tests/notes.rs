@@ -272,7 +272,7 @@ const CAMERA_G1: &str = "DMC-G1";
 /// synthetic photo's metadata leaves empty, or on the photo's camera and settings with the
 /// Lumix S 20-60mm, as a person picks a lens by hand; or the only manual vignette method,
 /// which gives no note; the corrections done shown, and a warning line of the notes it
-/// can give. Lens correction binds the Lensfun method once its rows are built.
+/// can give.
 struct Lumix;
 
 /// Lumix's lenses, by its Lens, and only manual vignette.
