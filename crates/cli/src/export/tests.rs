@@ -542,3 +542,109 @@ fn output_naming_a_folder_that_does_not_answer_stops_before_it_is_read() {
         }
     }
 }
+
+/// The direct render, whose photos are rendered outside the job, refuses a photo whose file
+/// its pattern puts in a folder of a camera card's `DCIM`, as the job does (decision 85). The
+/// pattern starts with a variable, so no folder is asked first and this per-photo check is
+/// what refuses it; a photo off the card, or put elsewhere on it than in `DCIM`, is let
+/// through. No raw is decoded: the check runs on the values the render has made, just before
+/// the folder is made.
+#[test]
+fn the_direct_render_refuses_a_photo_whose_folder_is_in_a_camera_cards_dcim() {
+    use apertrust_export::settings::OnConflict;
+
+    let card = crate::testing::Card::new("direct");
+    let elsewhere =
+        std::env::temp_dir().join(format!("apertrust-cli-direct-{}", std::process::id()));
+    let _removed = Removed(elsewhere.clone());
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let pattern = "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)";
+    let disk = Disk::new(pattern, OnConflict::CreateUniqueFilename, 2, None).unwrap();
+    let names = names::Export::new(
+        names::now(),
+        variables::Size {
+            width: 0,
+            height: 0,
+        },
+        false,
+        "0.1.0",
+        Places::default(),
+    );
+    let zero = variables::Size {
+        width: 0,
+        height: 0,
+    };
+    let sizes = names::Sizes {
+        sensor: zero,
+        developed: zero,
+        crop: zero,
+    };
+    let values = |photo: &Path| {
+        let copy = names::CopyFields::default();
+        names.values(photo, &Shot::default(), 1, sizes, &copy)
+    };
+    let error = refuse_card(&disk, &values(&card.photo()), "png").unwrap_err();
+    let made = card.photos().join("apertrust_exported");
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "{} is in the DCIM folder of the camera card EOS_DIGITAL: choose a folder outside DCIM, or off the card",
+            made.display()
+        )
+    );
+    assert!(!made.exists());
+    assert_eq!(card.files(), ["IMG.ARW"]);
+    // Off the card, the photo goes on.
+    refuse_card(&disk, &values(&elsewhere.join("b.ARW")), "png").unwrap();
+    // On the card, outside its DCIM, it goes on too.
+    let top = card.top().to_string_lossy().replace('\\', "/");
+    let outside = format!("{top}/Frame/$(FILE.NAME)");
+    let disk = Disk::new(&outside, OnConflict::CreateUniqueFilename, 2, None).unwrap();
+    refuse_card(&disk, &values(&card.photo()), "png").unwrap();
+    assert!(!card.top().join("Frame").exists());
+}
+
+/// Through the session's job, a photo of a camera card exported with the default Export
+/// settings' pattern, beside itself in its `DCIM`, is refused, so the command fails with the
+/// card's name in its reason and nothing is made on the card (decision 85).
+#[test]
+fn the_job_refuses_a_destination_in_a_camera_cards_dcim_and_the_command_fails() {
+    use std::sync::mpsc;
+
+    use apertrust_engine::gpu::GpuOptions;
+    use apertrust_export::settings::OnConflict;
+
+    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
+        eprintln!("no GPU adapter: a session needs one");
+        return;
+    };
+    let card = crate::testing::Card::new("export");
+    let (woken, wakes) = mpsc::channel();
+    let session = session::testing::start(gpu, OPERATIONS, TOOLS, "0.1.0", move || {
+        let _ = woken.send(());
+    });
+    let settings = ExportSettings {
+        path: "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)".to_owned(),
+        on_conflict: OnConflict::CreateUniqueFilename,
+        format: Format::Png(png::Options::default()),
+        size: Request::default(),
+    };
+    let files = [card.photo()];
+    let mut warnings = Vec::new();
+    let result = run_job(
+        &session,
+        &wakes,
+        &files,
+        settings,
+        Places::default(),
+        &mut warnings,
+    );
+    let message = format!("{:#}", result.unwrap_err());
+    let made = card.photos().join("apertrust_exported");
+    let expected = format!(
+        "{} is in the DCIM folder of the camera card EOS_DIGITAL: choose a folder outside DCIM, or off the card",
+        made.display()
+    );
+    assert_eq!(message, expected);
+    assert_eq!(card.files(), ["IMG.ARW"]);
+}

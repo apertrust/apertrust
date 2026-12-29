@@ -17,8 +17,8 @@
 //! What the engine's tests share across its modules (decision 119): [`Hold`], which holds a
 //! job's step until the test lets it go; a photo's folder of a test's own, [`scratch`] and
 //! [`remove`]; and an export's path, [`path_in`], and a photo's title in its sidecar,
-//! darktable's or its own ([`darktable_title`], [`sidecar_title`]); and a sidecar problem's
-//! name, [`problem_kind`].
+//! darktable's or its own ([`darktable_title`], [`sidecar_title`]); a sidecar problem's
+//! name, [`problem_kind`]; and a camera card in a folder of its own, [`Card`].
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -155,6 +155,41 @@ pub fn remove(path: &Path) {
             }
             Err(error) => panic!("removing {}: {error}", folder.display()),
         }
+    }
+}
+
+/// A camera card made in a folder of the test's own: a volume called `name` with
+/// `DCIM/100CANON` at its top, taken for a mount point (`apertrust_library::testing::mount`)
+/// until it drops, which unmounts it and removes the folder.
+pub struct Card {
+    /// The volume's mount point, the folder it is made in.
+    pub mount: PathBuf,
+    /// A folder of the card's `DCIM`, where its photos are.
+    pub photos: PathBuf,
+    /// A path in the folder it is made in, `mount`'s parent, which [`remove`] clears.
+    anchor: PathBuf,
+}
+
+impl Card {
+    /// The card `name`, its folder made under the scratch folder `test`.
+    pub fn new(test: &str, name: &str) -> Self {
+        let anchor = scratch(test);
+        let mount = anchor.parent().expect("a folder").join(name);
+        let photos = mount.join("DCIM").join("100CANON");
+        std::fs::create_dir_all(&photos).expect("the card's folders");
+        apertrust_library::testing::mount(&mount);
+        Self {
+            mount,
+            photos,
+            anchor,
+        }
+    }
+}
+
+impl Drop for Card {
+    fn drop(&mut self) {
+        apertrust_library::testing::unmount(&self.mount);
+        remove(&self.anchor);
     }
 }
 

@@ -78,6 +78,11 @@ impl Card {
         Card { folder, root }
     }
 
+    /// The card's top, its mount point.
+    pub(crate) fn top(&self) -> PathBuf {
+        self.root.clone()
+    }
+
     /// The card's folder of photos, `DCIM/100CANON`.
     pub(crate) fn photos(&self) -> PathBuf {
         self.root.join("DCIM/100CANON")

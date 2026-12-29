@@ -33,7 +33,7 @@ use crate::gpu::GpuContext;
 use crate::session::open::{self, Metadata, Mosaic};
 use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
 use crate::testing::gpu;
-use crate::testing::{Hold, path_in};
+use crate::testing::{Card, Hold, path_in};
 
 const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
@@ -319,6 +319,58 @@ fn a_folder_that_cannot_be_made_or_written_is_told_and_not_made() {
         }
     ));
     assert_eq!(listed(&out), ["file"]);
+}
+
+/// A folder in a camera card's `DCIM`, one the export would make included, is `Blocked::Card`
+/// once it has answered, the card's name in it (decision 85); one off the card, or on it
+/// outside `DCIM`, is as before.
+#[test]
+fn a_folder_in_a_camera_cards_dcim_is_told_and_not_made() {
+    let card = Card::new("card", "EOS_DIGITAL");
+    let elsewhere = scratch("card-elsewhere");
+    let on_card = card.photos.join("a.ARW");
+    let off_card = elsewhere.join("b.ARW");
+    // The default settings' way: beside each photo, a folder the export would make.
+    let path = "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)";
+    let both = vec![on_card.clone(), off_card.clone()];
+    let preview = preview(&run(both, settings(path, OnConflict::Skip), None));
+    let made = card.photos.join("apertrust_exported");
+    assert_eq!(
+        preview.folders,
+        [
+            FolderCheck {
+                folder: made.clone(),
+                preflight: Preflight::Blocked {
+                    at: made.clone(),
+                    why: Blocked::Card {
+                        name: "EOS_DIGITAL".to_owned()
+                    }
+                }
+            },
+            FolderCheck {
+                folder: elsewhere.join("apertrust_exported"),
+                preflight: Preflight::Creates {
+                    from: elsewhere.clone()
+                }
+            },
+        ]
+    );
+    // A folder of the `DCIM` that is there is refused the same way; the card's top, which
+    // is there too, is the person's.
+    let raws = vec![off_card.clone()];
+    let to = path_in(&card.photos, "$(FILE.NAME)");
+    let preview = self::preview(&run(raws.clone(), settings(&to, OnConflict::Skip), None));
+    let at = card.photos.clone();
+    let why = Blocked::Card {
+        name: "EOS_DIGITAL".to_owned(),
+    };
+    assert_eq!(preview.folders[0].preflight, Preflight::Blocked { at, why });
+    let to = path_in(&card.mount, "$(FILE.NAME)");
+    let preview = self::preview(&run(raws, settings(&to, OnConflict::Skip), None));
+    assert_eq!(preview.folders[0].preflight, Preflight::Ready);
+    assert!(!made.exists());
+    assert_eq!(listed(&card.photos), Vec::<String>::new());
+    let _ = fs::remove_dir_all(&elsewhere);
 }
 
 #[test]
@@ -889,4 +941,76 @@ fn the_session_answers_for_the_open_photo_and_writes_nothing() {
     // The folder is not made, and no edit or file is written.
     assert!(!out.join("export").exists());
     assert!(listed(&out).iter().all(|name| !name.ends_with(".png")));
+}
+
+/// A folder in a camera card's `DCIM` is the card's refusal over any other problem its
+/// preflight has, so a fixed folder there stops the job before any photo (decision 85).
+#[test]
+fn a_cards_dcim_is_refused_over_another_problem() {
+    let card = Card::new("card-over", "EOS_DIGITAL");
+    let read_only = Preflight::Blocked {
+        at: card.photos.clone(),
+        why: Blocked::ReadOnly,
+    };
+    let refused = Preflight::Blocked {
+        at: card.photos.clone(),
+        why: Blocked::Card {
+            name: "EOS_DIGITAL".to_owned(),
+        },
+    };
+    assert_eq!(refuse_card(&card.photos, read_only), refused);
+    let frame = card.mount.join("Frame");
+    let elsewhere = Preflight::Blocked {
+        at: frame.clone(),
+        why: Blocked::ReadOnly,
+    };
+    assert_eq!(refuse_card(&frame, elsewhere.clone()), elsewhere);
+}
+
+/// Where on a camera card an export is refused (decision 85): in its `DCIM` at any depth,
+/// one the export would make included, however the card's file system spells it, and
+/// nowhere else; a volume with no `DCIM` is no card.
+#[test]
+fn only_a_camera_cards_dcim_is_refused_at_any_depth() {
+    let card = Card::new("card-where", "EOS_DIGITAL");
+    let plain = scratch("card-where-plain");
+    apertrust_library::testing::mount(&plain);
+    let mount = &card.mount;
+    let cases = [
+        (mount.clone(), false, "the card's top"),
+        (
+            mount.join("Frame"),
+            false,
+            "a folder at the top, not there yet",
+        ),
+        (
+            mount.join("Frame/new"),
+            false,
+            "a folder in it, not there yet",
+        ),
+        (mount.join("DCIM"), true, "DCIM"),
+        (card.photos.clone(), true, "a folder of DCIM"),
+        (
+            mount.join("DCIM/100CANON/new/deeper"),
+            true,
+            "folders to make in DCIM",
+        ),
+        (mount.join("dcim/100CANON/new"), true, "dcim in lower case"),
+        (plain.clone(), false, "a volume with no DCIM"),
+        (
+            plain.join("DCIM/new"),
+            false,
+            "DCIM on a volume with no DCIM at its top",
+        ),
+    ];
+    for (folder, refused, what) in cases {
+        let found = on_card(&folder);
+        assert_eq!(found.is_some(), refused, "{what}: {}", folder.display());
+        if let Some(on) = found {
+            assert_eq!(on.card, "EOS_DIGITAL", "{what}");
+            assert_eq!(on.folder, folder, "{what}");
+        }
+    }
+    apertrust_library::testing::unmount(&plain);
+    let _ = fs::remove_dir_all(&plain);
 }

@@ -31,7 +31,7 @@ use crate::jobs::{JobEvent, JobId, Progress, Queue, State};
 use crate::session::open::{self, Metadata, Mosaic};
 use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
 use crate::testing::gpu;
-use crate::testing::{darktable_title, path_in, sidecar_title};
+use crate::testing::{Card as CameraCard, darktable_title, path_in, sidecar_title};
 
 /// The build the tests' sessions record.
 const BUILD: &str = "0.4.0+12~g1a2b3c4";
@@ -1563,4 +1563,143 @@ fn a_photo_the_job_decodes_warps_with_the_session_s_interpolator() {
     assert!(bytes == lanczos3, "not Lanczos3's");
     drop(client);
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// An export whose photos' own folders hold its files, as the default Export settings do,
+/// of the photos `photos`.
+fn beside(photos: &[&Path]) -> Command {
+    let Command::Export {
+        photos,
+        mut settings,
+        places,
+    } = export(photos, Path::new("unused"))
+    else {
+        unreachable!("an export");
+    };
+    settings.path = "$(FILE.FOLDER)/apertrust_exported/$(FILE.NAME)".to_owned();
+    Command::Export {
+        photos,
+        settings,
+        places,
+    }
+}
+
+/// A photo of a camera card exported beside itself, the default settings' way, into its
+/// `DCIM`, is refused before its folder is made, the card's reason naming it; the photo off
+/// the card goes on and is written (decision 85).
+#[test]
+fn a_photo_whose_destination_is_in_a_camera_cards_dcim_is_refused_and_the_others_go_on() {
+    let gpu = gpu();
+    let card = CameraCard::new("card-photo", "EOS_DIGITAL");
+    let elsewhere = scratch("card-photo-elsewhere");
+    let on_card = card.photos.join("a.ARW");
+    let off_card = elsewhere.join("b.ARW");
+    let mut client = Client::start(&gpu);
+    let command = client.send(beside(&[&on_card, &off_card]));
+    let job = client.job(command);
+    let own = client.ended(job);
+    // The photo off the card was written, so the job is not failed: the first photo's
+    // failure is the one it ends with, and Try again takes that photo alone.
+    let Some(JobEvent::Ended {
+        failure: Some(failure),
+        offers,
+        ..
+    }) = own.last()
+    else {
+        panic!("it did not end with the photo's failure: {own:?}");
+    };
+    assert_eq!(failure.cause, "card");
+    assert_eq!(offers, &[Offer::Retry { items: 1 }]);
+    let statuses = client.exported(job);
+    let results = results(&statuses);
+    let [
+        PhotoResult::Failed(refused),
+        PhotoResult::Written { path, .. },
+    ] = results[..]
+    else {
+        panic!("{results:?}");
+    };
+    assert_eq!(refused.cause, Cause::Card);
+    assert!(!refused.destination(), "the job goes on: {refused:?}");
+    let folder = card.photos.join("apertrust_exported");
+    assert_eq!(
+        refused.message,
+        format!(
+            "{} is in the DCIM folder of the camera card EOS_DIGITAL: choose a folder outside DCIM, or off the card",
+            folder.display()
+        )
+    );
+    assert_eq!(refused.file, Some(folder.join("a.png")));
+    assert_eq!(path, &elsewhere.join("apertrust_exported/b.png"));
+    // Nothing was made on the card: its photos' folder is as it was.
+    assert!(!folder.exists());
+    assert_eq!(listed(&card.photos), Vec::<String>::new());
+    drop(client);
+    let _ = std::fs::remove_dir_all(&elsewhere);
+}
+
+/// A path whose fixed part is a folder of a camera card's `DCIM` refuses the job before any
+/// photo, whatever the photos are, and offers no Try again: the same settings would be
+/// refused again.
+#[test]
+fn a_path_under_a_camera_cards_dcim_refuses_the_job_before_any_photo() {
+    let gpu = gpu();
+    let card = CameraCard::new("card-path", "EOS_DIGITAL");
+    let elsewhere = scratch("card-path-elsewhere");
+    let photos = [elsewhere.join("a.ARW"), elsewhere.join("b.ARW")];
+    let out = card.mount.join("DCIM").join("out");
+    let mut client = Client::start(&gpu);
+    let command = client.send(export(&[&photos[0], &photos[1]], &out));
+    let job = client.job(command);
+    let own = client.ended(job);
+    let Some(JobEvent::Ended {
+        failure: Some(failure),
+        offers,
+        ..
+    }) = own.last()
+    else {
+        panic!("it did not end failed: {own:?}");
+    };
+    assert_eq!(failure.cause, "card");
+    assert!(failure.reason.contains("EOS_DIGITAL"), "{failure:?}");
+    assert!(offers.is_empty(), "{offers:?}");
+    let counts = Summary {
+        not_reached: 2,
+        ..Summary::default()
+    };
+    assert_eq!(summary(&client.exported(job)), counts);
+    assert!(!out.exists());
+    drop(client);
+    let _ = std::fs::remove_dir_all(&elsewhere);
+}
+
+/// The rest of a camera card is the person's to write in (decision 85): a path to the card's
+/// top, or to a folder at its top that is not there yet, is exported to, the photos written
+/// as anywhere.
+#[test]
+fn a_path_on_a_camera_card_outside_its_dcim_is_exported_to() {
+    let gpu = gpu();
+    let card = CameraCard::new("card-outside", "EOS_DIGITAL");
+    let elsewhere = scratch("card-outside-elsewhere");
+    let photo = elsewhere.join("a.ARW");
+    for (folder, name) in [
+        (card.mount.clone(), "top"),
+        (card.mount.join("Frame"), "Frame"),
+    ] {
+        let mut client = Client::start(&gpu);
+        let command = client.send(export(&[&photo], &folder));
+        let job = client.job(command);
+        let own = client.ended(job);
+        assert!(
+            matches!(own.last(), Some(JobEvent::Ended { failure: None, .. })),
+            "{name}: {own:?}"
+        );
+        let statuses = client.exported(job);
+        let [PhotoResult::Written { path, .. }] = results(&statuses)[..] else {
+            panic!("{name}: {statuses:?}");
+        };
+        assert_eq!(path, &folder.join("a.png"), "{name}");
+        assert!(path.is_file(), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&elsewhere);
 }
