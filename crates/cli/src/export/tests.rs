@@ -423,3 +423,68 @@ fn export_unknown_camera(gpu: GpuContext, folder: &Path) -> String {
     assert!(out.join("a.png").is_file());
     String::from_utf8(warnings).unwrap()
 }
+
+/// The direct render, which `--tile`, `--skip`, `--runs`, `--set` and `--param` choose in
+/// place of the job, asks the folder the photos go under before any photo, as the job does:
+/// one that does not answer, as on a share that hangs, ends the run within the bound with
+/// the job's reason and no file or folder made. The photos are none that exist, so a run
+/// that went on to the first would fail on it in another way.
+#[test]
+fn the_direct_render_stops_on_a_folder_that_does_not_answer_before_any_photo() {
+    use apertrust_engine::gpu::GpuOptions;
+    use std::sync::Arc;
+
+    use apertrust_engine::settings::Options;
+    use apertrust_plugin::WarpInterpolator;
+    use apertrust_tools::processing::dynamic_range::Method;
+
+    // The ask's wait, and how long the folder hangs: an ask with no bound takes all of it.
+    const WAIT: Duration = Duration::from_millis(50);
+    const HANG: Duration = Duration::from_secs(10);
+    let folder = std::env::temp_dir().join(format!("apertrust-cli-hang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let _removed = Removed(folder.clone());
+    std::fs::create_dir_all(&folder).unwrap();
+    let out = folder.join("out");
+    let ask: Ask = Arc::new(|folder, _| {
+        let asked = folder.to_owned();
+        apertrust_library::testing::ask_folder_waiting(folder, None, WAIT, move || {
+            std::thread::sleep(HANG);
+            apertrust_export::disk::preflight(&asked)
+        })
+    });
+    let engine = Options {
+        gpu: GpuOptions::default(),
+        budget: None,
+        anticipate_move: 1.0,
+        warp_interpolator: WarpInterpolator::default(),
+        lower_slow_drags: false,
+        tone_mapper: Method::default(),
+        sources: [Source::Default; 3],
+    };
+    let store = Store::nowhere(&registries());
+    let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
+    let started = Instant::now();
+    let result = export_all(
+        &photos,
+        Some(&out.join("$(FILE.NAME).png")),
+        &Request::default(),
+        &store,
+        &SetFlags::default(),
+        &[],
+        engine,
+        None,
+        Some(256),
+        &ask,
+    );
+    let took = started.elapsed();
+    assert!(took < HANG / 2, "ended in {took:?}");
+    let error = result.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("{} is not answering", out.display())
+    );
+    // Nothing made: not the folder, no file, no temporary one.
+    assert!(!out.exists());
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+}

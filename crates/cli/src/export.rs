@@ -31,6 +31,7 @@ use apertrust_base::settings::{Declared, Setting, Store, Stored};
 use apertrust_engine::compute::Timings;
 use apertrust_engine::export::{Tiling, export_at};
 use apertrust_engine::export_job;
+use apertrust_engine::export_preview::{self, Ask};
 use apertrust_engine::gpu::{self, GpuContext};
 use apertrust_engine::jobs::JobEvent;
 use apertrust_engine::names::{self, Shot};
@@ -186,6 +187,7 @@ pub(crate) fn run(
         engine,
         runs.map(|runs| runs.max(1)),
         tile,
+        &export_preview::ask(),
     )
 }
 
@@ -212,7 +214,9 @@ struct Run<'a> {
 /// others go on, and the status is that of any having failed, as darktable-cli's; a
 /// failure of the destination, a folder that cannot be made or written, stops the run,
 /// since every later photo would fail the same way, as darktable's export job stops
-/// (`Error::destination`).
+/// (`Error::destination`). The direct render asks the destination's folder through `ask`
+/// before any photo, as the job does ([`export_job::ask_destination`]): one that does not
+/// answer stops the run, nothing rendered or written.
 #[allow(
     clippy::too_many_arguments,
     reason = "the export command's flags, one by one"
@@ -229,6 +233,7 @@ fn export_all(
     engine: engine::Options,
     runs: Option<u32>,
     tile: Option<u32>,
+    ask: &Ask,
 ) -> Result<()> {
     // The destination and the pattern are checked before any raw is decoded (D8).
     let (pattern, format) = destination(output, store)?;
@@ -265,6 +270,9 @@ fn export_all(
         };
         return export_in_session(files, settings, places(), engine);
     };
+    // The folder the photos go under, asked before any photo as the job asks it, so a
+    // share that hangs ends the run, not holds it.
+    export_job::ask_destination(&pattern, names.home(), ask)?;
     let run = Run {
         request,
         flags,

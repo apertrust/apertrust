@@ -272,14 +272,14 @@ pub(crate) struct Run {
 
 /// Asks a folder's preflight among the system's mounts, `None` where it does not answer in
 /// time.
-pub(crate) type Ask = Arc<dyn Fn(&Path, Option<&[Mount]>) -> Option<Preflight> + Send + Sync>;
+pub type Ask = Arc<dyn Fn(&Path, Option<&[Mount]>) -> Option<Preflight> + Send + Sync>;
 
 /// The preflight of a folder ([`disk::preflight`]) as a destination is asked
 /// ([`volumes::ask_folder`]): here and now on a mount known to be local, however long the
 /// disk takes, and anywhere else on a thread of its own within 2 s, `None` where it does not
 /// answer in time, as on a share that hangs, or an earlier preview's ask of it has hung past
 /// them.
-pub(crate) fn ask() -> Ask {
+pub fn ask() -> Ask {
     Arc::new(|folder, mounts| {
         let asked = folder.to_owned();
         volumes::ask_folder(folder, mounts, move || disk::preflight(&asked))

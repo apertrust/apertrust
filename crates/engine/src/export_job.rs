@@ -657,6 +657,28 @@ fn asked_folder(path: &str, home: Option<&Path>) -> Option<PathBuf> {
     Some(PathBuf::from(disk::home_for_tilde(folder, home)))
 }
 
+/// The folder an export's destination asked, which did not answer in the bound.
+#[derive(Debug, Error)]
+#[error("{} is not answering", .0.display())]
+pub struct NotAnswering(PathBuf);
+
+/// Asks the folder every photo of an export to `path` goes under, before anything looks in
+/// it, as the preview asks each folder (`ask`): at once on a mount known to be local, else
+/// within 2 s. Where it does not answer, as on a share that hangs, it is the export's to
+/// stop before any photo; a path that names no folder up to its first variable asks none.
+/// `home` is the person's, for a leading `~`. The job and the CLI's direct render both ask
+/// through this.
+pub fn ask_destination(path: &str, home: Option<&Path>, ask: &Ask) -> Result<(), NotAnswering> {
+    let Some(folder) = asked_folder(path, home) else {
+        return Ok(());
+    };
+    let mounts = volumes::mounts();
+    match ask(&folder, mounts.as_deref()) {
+        Some(_) => Ok(()),
+        None => Err(NotAnswering(folder)),
+    }
+}
+
 /// The ended row's title: what became of the job's photos, cancelled, failed, or finished.
 fn outcome(summary: &Summary, total: usize, cancelled: bool, failed: bool) -> Message {
     let id = if cancelled {
@@ -734,19 +756,15 @@ impl Run {
         // The folder the photos go under, asked before anything looks in it, as the preview
         // asks each folder: one that does not answer within the bound stops the job before
         // any photo, every photo left for Try again, unless a cancel came as it waited.
-        if let Some(folder) = asked_folder(&settings.path, home) {
-            let mounts = volumes::mounts();
-            if (self.ask)(&folder, mounts.as_deref()).is_none() {
-                summary.not_reached = total;
-                if context.cancelled() {
-                    summary.cancelled = true;
-                    return end(summary, None, Vec::new());
-                }
-                let reason = format!("{} is not answering", folder.display());
-                let failure = Failure::new(Cause::NotAnswering, None, reason);
-                tracing::debug!(target: "pipe", "export stopped: {}", failure.message);
-                return end(summary, Some(failure.ended(None)), (0..total).collect());
+        if let Err(not_answering) = ask_destination(&settings.path, home, &self.ask) {
+            summary.not_reached = total;
+            if context.cancelled() {
+                summary.cancelled = true;
+                return end(summary, None, Vec::new());
             }
+            let failure = Failure::new(Cause::NotAnswering, None, not_answering.to_string());
+            tracing::debug!(target: "pipe", "export stopped: {}", failure.message);
+            return end(summary, Some(failure.ended(None)), (0..total).collect());
         }
         // The edits as they were when Export was pressed (D12).
         let snapshot = match context.wait(&self.snapshot) {
