@@ -395,7 +395,7 @@ fn a_menu_item_reads_its_menu_attribute_first() {
 /// which [`Translator::attribute`] would fall back to for a word a translation lacks.
 #[test]
 fn a_translation_without_menu_words_shows_its_own_message_never_english_s() {
-    for locale in [Locale::Uk, Locale::Pl, Locale::De] {
+    for locale in translations() {
         let tr = Translator::new(locale);
         let english = with_attribute(Locale::EnGb, "menu");
         assert!(english.len() > 50, "British English has few `.menu`s");
@@ -456,6 +456,14 @@ fn american_english_spells_its_own_words_and_takes_british_english_s_others() {
     assert_eq!(us.text("action-about"), "About Apertrust");
 }
 
+/// The languages translated in full: every locale but the two Englishes and the
+/// pseudo-locale, so a new language is checked as soon as it is one.
+fn translations() -> impl Iterator<Item = Locale> {
+    Locale::ALL
+        .into_iter()
+        .filter(|locale| !matches!(locale, Locale::EnGb | Locale::EnUs | Locale::Pseudo))
+}
+
 /// Each message's variables, by id, from a locale's files.
 fn variables(locale: Locale) -> BTreeMap<String, BTreeSet<String>> {
     let mut found = BTreeMap::new();
@@ -474,6 +482,34 @@ fn variables(locale: Locale) -> BTreeMap<String, BTreeSet<String>> {
                     "{} defines {id} twice",
                     locale.id()
                 );
+            }
+        }
+    }
+    found
+}
+
+/// Each attribute's variables, by `id.attribute`, from a locale's files. `.menu` is left out:
+/// a translation writes one only where it wants other words in its menus.
+fn attribute_variables(locale: Locale) -> BTreeMap<String, BTreeSet<String>> {
+    let mut found = BTreeMap::new();
+    for source in locale.sources() {
+        let resource = FluentResource::try_new((*source).to_owned())
+            .unwrap_or_else(|(_, errors)| panic!("{}: {errors:?}", locale.id()));
+        for entry in resource.entries() {
+            if let ast::Entry::Message(message) = entry {
+                for attribute in &message.attributes {
+                    if attribute.id.name == "menu" {
+                        continue;
+                    }
+                    let mut names = BTreeSet::new();
+                    pattern_variables(&attribute.value, &mut names);
+                    let id = format!("{}.{}", message.id.name, attribute.id.name);
+                    assert!(
+                        found.insert(id.clone(), names).is_none(),
+                        "{} defines {id} twice",
+                        locale.id()
+                    );
+                }
             }
         }
     }
@@ -506,38 +542,65 @@ fn inline_variables(inline: &ast::InlineExpression<&str>, names: &mut BTreeSet<S
             names.insert(id.name.to_owned());
         }
         ast::InlineExpression::Placeable { expression } => expression_variables(expression, names),
+        // `NUMBER($value, …)`: a named argument is always a literal, never a variable.
+        ast::InlineExpression::FunctionReference { arguments, .. } => {
+            for argument in &arguments.positional {
+                inline_variables(argument, names);
+            }
+        }
         _ => {}
     }
 }
 
-#[test]
-fn every_translation_is_complete_and_uses_english_s_variables() {
-    let english = variables(Locale::EnGb);
-    for locale in [Locale::Uk, Locale::Pl, Locale::De] {
-        let translated = variables(locale);
-        let missing: Vec<_> = english
-            .keys()
-            .filter(|id| !translated.contains_key(*id))
-            .collect();
-        let unused: Vec<_> = translated
-            .keys()
-            .filter(|id| !english.contains_key(*id))
-            .collect();
-        assert!(missing.is_empty(), "{} lacks {missing:?}", locale.id());
-        assert!(
-            unused.is_empty(),
-            "{} has messages English lacks: {unused:?}",
-            locale.id()
-        );
-        for (id, names) in &english {
-            assert_eq!(
-                &translated[id],
-                names,
-                "{} uses other variables in {id}",
-                locale.id()
-            );
+/// What `translated` lacks, has beyond `english`, or gives other variables, a line each.
+fn differences(
+    english: &BTreeMap<String, BTreeSet<String>>,
+    translated: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for (id, names) in english {
+        match translated.get(id) {
+            None => found.push(format!("lacks {id}")),
+            Some(own) if own != names => {
+                found.push(format!("uses {own:?} in {id}, English {names:?}"));
+            }
+            Some(_) => {}
         }
     }
+    for id in translated.keys().filter(|id| !english.contains_key(*id)) {
+        found.push(format!("has {id}, which English lacks"));
+    }
+    found
+}
+
+/// Every language's differences are reported at once, so one run shows all there is to fix.
+#[test]
+fn every_translation_is_complete_and_uses_english_s_variables() {
+    let messages = variables(Locale::EnGb);
+    let attributes = attribute_variables(Locale::EnGb);
+    let mut found = Vec::new();
+    for locale in translations() {
+        let mut own = differences(&messages, &variables(locale));
+        own.extend(differences(&attributes, &attribute_variables(locale)));
+        found.extend(own.iter().map(|line| format!("{} {line}", locale.id())));
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// The check above sees a variable wherever Fluent takes one, a function's argument included.
+#[test]
+fn a_function_s_variables_are_found() {
+    let resource = FluentResource::try_new(
+        "a = { $n ->\n    [one] { NUMBER($x, useGrouping: \"false\") }\n   *[other] { $y }\n}\n"
+            .to_owned(),
+    )
+    .expect("the message parses");
+    let Some(ast::Entry::Message(message)) = resource.entries().next() else {
+        panic!("no message");
+    };
+    let mut names = BTreeSet::new();
+    pattern_variables(message.value.as_ref().expect("a value"), &mut names);
+    assert_eq!(names, ["n", "x", "y"].map(str::to_owned).into());
 }
 
 /// Each message's text between its placeables, its variants' included, from a locale's

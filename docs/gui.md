@@ -1220,7 +1220,7 @@ The interface is in British English, as the docs are (colour, grey, centre, cust
   - Right-to-left languages wait for bidirectional layout in egui. Until then, layout code speaks of start and end rather than left and right, as the Tools panel's placement already does, so mirroring stays a contained change.
 - **Fonts for other scripts:** the matching IBM Plex family (Plex Sans JP, KR, SC, TC, Arabic, Hebrew, Devanagari and Thai, all OFL), loaded from the app's resources only for a locale that needs it, to keep the binary small. IBM Plex Sans itself stays compiled in (decision 36).
 - **Workflow.**
-  - English messages change with the code, and Ukrainian and Polish change with them: the tests fail on a message missing from a language, on a translation English no longer has, and on a translation whose variables differ from English's. At run time, a message a translation lacks still falls back to English.
+  - English messages change with the code, and Ukrainian, Polish and German change with them: the tests fail on a message or an attribute but `.menu` missing from a language, on one English no longer has, and on one whose variables differ from English's. At run time, a message a translation lacks still falls back to English.
   - Before a release, a native speaker reviews each language's new messages; `crates/ui/locales/README.md` says which are still drafts.
   - Other languages come from contributors, on a platform that reads Fluent (Weblate does), once the repository is public.
 
