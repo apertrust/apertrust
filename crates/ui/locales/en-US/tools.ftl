@@ -104,6 +104,9 @@ tool-lens_correction-control-corrections-promise = Which flaws to correct: disto
 tool-lens_correction-control-distortion-promise = Fine-tunes the straightening of bent lines and the removal of color fringes. 1 applies the correction as stored, 0 none, above 1 more.
 tool-lens_correction-control-fine_tune_tca_red-promise = Fine-tunes the correction of the red color fringe towards the edges. 1 applies it as stored, 0 none.
 tool-lens_correction-control-fine_tune_tca_blue-promise = Fine-tunes the correction of the blue color fringe towards the edges. 1 applies it as stored, 0 none.
+tool-lens_correction-control-focal_length-promise = The focal length, in millimeters, that the correction is worked out for. It should match the zoom setting of the shot; type it in if the photo records none.
+tool-lens_correction-control-distance-promise = The distance to the subject, in meters, that the vignetting correction is worked out for. It changes little unless the shot was close up, so leave it as it is.
+tool-lens_correction-control-tca_override-promise = Replaces the lens profile’s correction of color fringes with the values of TCA red and TCA blue. Turn it on when the profile leaves fringes at the edges.
 tool-lens_correction-control-radius-promise = How far from the middle the correction stays off. Raise it to leave more of the center as it is.
 tool-lens_correction-unavailable-monochrome = A monochrome photo has no color fringes to correct.
 
