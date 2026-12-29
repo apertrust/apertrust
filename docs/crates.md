@@ -987,7 +987,7 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
 | --- | --- |
 | Adjust | White Balance, Colour Calibration, Exposure, Dynamic Range, Tone Equalizer, Haze Removal, Levels, Curves, Colour Balance, Colour Equalizer, Primaries (Tones hidden) |
 | Detail | None yet: drawn disabled |
-| Geometry | Lens Correction, Rotate and Perspective, Crop, Orientation |
+| Geometry | Rotate and Perspective, Crop, Orientation, Lens Correction |
 | Effects | Vignetting, Grain, Soften |
 | Raw | Raw Black/White Point, Highlight Reconstruction, Demosaic, Input Colour Profile, Output Colour Profile |
 
