@@ -17,6 +17,7 @@ Ported, inpaint opposed only. The kernel is `slang/highlights.slang` in `crates/
 - **Not ported:** the other methods, linear raws (sraw), four-colour sensors and monochrome raws, which return `NotPorted`.
 - **Checks:** it matches a restatement of darktable's CPU loops within 2e-6 relative on synthetic mosaics. It matches darktable itself on 29 of the 33 corpus mosaics, every one whose decoders and camera matrices agree (Results). Checked on one GPU, the Apple M4.
 - **Following darktable's master** at 19b8bd7bcd, ahead of 5.8.0's tag (decision 27; `docs/tools/white-balance.md`, Build, task 10): inpaint opposed's late correction from what temperature applied (`pipe->wb`, the image context's `applied_white_balance`), D65 over the applied coefficients and only where temperature ran; the clip method's thresholds take the same, when it is ported. The module's other changes on master, version 5 and the inpaint opposed fixes, wait for 5.8.0.
+- **darktable 5.8's switch-off** (`a42d70c8bc`): on a raw with no clipped photosite Apertrust's tool opens off as its photo's default, with no history item (decision 174, planned; Deliberate differences).
 - **Tool:** Highlight reconstruction is built ([../tools/highlight-reconstruction.md](../tools/highlight-reconstruction.md); Tool binding notes).
 
 ## Purpose
@@ -127,6 +128,11 @@ The OpenCL path rounds the masks' size to 4, not 8, keeps only the three dilated
 - **The dilation reads each entry once.** darktable's `_mask_dilated` tests one colour's mask at a time, reading the 45 entries of the square three times. The kernel ORs the entries' bits once and keeps the three colours'. The bits are the same, since a colour's dilated bit is set exactly when one of the entries has it, so the masks, the offsets and every photosite are darktable's bit for bit.
 - **Only inpaint opposed.** Clip, LCh, inpaint, guided laplacians and segmentation return `NotPorted`, with linear raws, which darktable reconstructs with `_process_linear_opposed`.
 - **No derivatives:** the raw stage exports none (decision 21).
+- **Off by default where nothing is clipped, with no history item** (decision 174, planned). darktable 5.8 turns the module off on a raw with a clean history when its first full-pipe render finds no clipped photosite, and records that as a history item (`a42d70c8bc`, darktable's pull request 22472). The pixels are the same either way, since inpaint opposed copies an input with no photosite at or above its clipping level. Apertrust gives the same state as the photo's default instead:
+  - The engine scans the full-resolution mosaic once per photo on the GPU, in the first render's submission, for a photosite at or above `0.987 × clip × coefficient` after rawprepare at the raw's own levels and the as-shot coefficients, `clip` the photo's default (Setup). The answer, one word, is `ImageContext::clipped`, cached by the raw's fingerprint.
+  - The input never reads the edit. The mosaic highlight reconstruction reads is white-balanced by the same coefficient its level is scaled by, so the coefficient cancels, and the scan counts a photosite clipped already at a relative 2^-20 below the level, more than the fp32 rounding: no white balance brings a photosite to the level where the flag says none does.
+  - The flag holds at the raw's own levels alone. While a control of Raw Black/White Point is off its photo's default, a lower white point able to bring photosites to the level, the tool is on by its kind.
+  - The tool is then off, no step and no edit entry, and its passes leave every later plan; the person turns it on with its rocker or a control.
 
 ## Tool binding notes
 

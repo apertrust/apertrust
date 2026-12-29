@@ -24,7 +24,7 @@ Values left out keep their defaults for the photo.
   - `"true"` while on;
   - absent while off with no value off its defaults;
   - `"false"` while off holding a value off its defaults, the values it keeps ([0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). Builds before it read that as a newer build's and open view-only, so it raises no version.
-  - A tool on by default writes `"false"` while off, at its defaults or not, and nothing while on (0115). Builds before its step 115.5 read that as a newer build's too.
+  - A tool on by default writes `"false"` while off, at its defaults or not, and nothing while on (0115). A tool its photo sets off by default writes `"true"` while on and nothing while off, a file without it reading as the photo's default ([0174](0174-a-tools-default-on-state-per-photo-highlight-reconstruction-off-where-nothing-is-clipped.md), planned). Builds before its step 115.5 read that as a newer build's too.
   - Any other value, or `enabled` on an always-on tool, is a newer build's.
 - **The namespaces** are on the project's domain:
   - `https://apertrust.org/ns/xmp/` for Apertrust's own properties (prefix `apertrust`);

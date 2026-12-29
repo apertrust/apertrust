@@ -39,6 +39,7 @@ A program that writes the cache creates the folder as it opens it. It writes and
 | --- | --- | --- | --- | --- |
 | Thumbnails | `thumbnails/` | limited | the library | one per photo, virtual copy and size |
 | Pipelines (if measured worthwhile) | `pipelines/` | limited | the engine | wgpu's pipeline cache, one per adapter (Vulkan only) |
+| Raw facts (planned) | `raw-facts/` | limited | the engine | one raw by its fingerprint: whether it has a clipped photosite ([0174](0174-a-tools-default-on-state-per-photo-highlight-reconstruction-off-where-nothing-is-clipped.md)) |
 | Indexes | `indexes/<tree id>/` | kept while a folder it covers has a record, limited otherwise | the library | one per folder tree ([0055](0055-the-librarys-cache.md)) |
 | Offline thumbnails | `offline/` | kept | the library | one 256 px thumbnail per photo and virtual copy of a folder kept offline or in a Library ([0101](0101-folders-first-libraries-optional.md)) |
 | Later: previews, AI results such as depth maps | their own | limited | their owners | |

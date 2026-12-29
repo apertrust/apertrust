@@ -2,7 +2,7 @@
 
 ## In short
 
-The Highlight Reconstruction is the tool `highlight_reconstruction`, version 1. It is darktable's highlight reconstruction in the first pass (decision 2). The person uses it to keep clipped highlights from turning magenta and to try to recover their colour, when the brightest areas look flat or tinted. The tool works on the background only, as the whole raw stage does, and has no Auto. It is on by default, so its table has off rows (decision 115).
+The Highlight Reconstruction is the tool `highlight_reconstruction`, version 1. It is darktable's highlight reconstruction in the first pass (decision 2). The person uses it to keep clipped highlights from turning magenta and to try to recover their colour, when the brightest areas look flat or tinted. The tool works on the background only, as the whole raw stage does, and has no Auto. It is on by default, so its table has off rows (decision 115). Planned: off by default on a raw with no clipped photosite, its photo's default (decision 174).
 
 ### The page
 
@@ -44,6 +44,7 @@ The tool owns every parameter of the operation: the method and the clipping thre
   - the other methods and their controls, with their ports (decision 51);
   - the showmask buttons, as `View` end items (decision 107), once the renderer draws their quad;
   - clip highlights alone on an image that is not a raw, with the tool's RGB pass (decision 111).
+  - off by default on a raw with no clipped photosite, with no history step, and the reason in its header's tooltip (decision 174), not in 0.1.
 
   All are in [Gaps](#gaps).
 
@@ -254,7 +255,13 @@ What darktable's page has or does that the panel does not yet:
 
    The image context has to tell a linear raw from a monochrome one first.
 3. **The other methods,** and their controls with them, wait for their ports (decision 51): reconstruct in LCh, clip highlights, segmentation based and guided laplacians.
-4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs highlight reconstruction's statistic and demosaic at full resolution, as Raw Black/White Point's do (`docs/tools/raw-black-white-point.md`, Gaps).
+4. **Off where nothing is clipped** (decision 174, planned, not in 0.1). darktable 5.8 switches the module off with a history item on a raw with a clean history when its first full-pipe render finds no clipped photosite (`a42d70c8bc`). The tool will be off by default on such a raw instead, with no history step and no edit entry:
+   - The flag, `ImageContext::clipped`, comes from the raw and its as-shot data alone: a GPU pass over the full-resolution mosaic in the first render's submission, at the photo's default clipping threshold, cached by the raw's fingerprint ([../ports/highlights.md](../ports/highlights.md#deliberate-differences)). A change of White Balance never flips it, since its coefficient scales the level too.
+   - It holds at the raw's own levels alone: while a control of Raw Black/White Point is off its photo's default, a lower white point able to clip photosites the pass did not count, the tool is on by its kind, with no reason, and off by default again once they are back.
+   - `ProcessingTool::off_by_default` answers `nothing_clipped` there. The rocker is Off and the header's tooltip says "Nothing in this photo is clipped."
+   - The person turns it on with the rocker or by moving one of its controls; its reset leaves it off.
+   - Its rows: off by default renders byte for byte as the tool on at its defaults on each raw with nothing clipped, the flag agrees with a count of rawprepare's and temperature's output on the corpus, stays the same under a change of White Balance, and gives way to on while Raw Black/White Point is off its defaults.
+5. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs highlight reconstruction's statistic and demosaic at full resolution, as Raw Black/White Point's do (`docs/tools/raw-black-white-point.md`, Gaps).
 
 ### Design choices
 

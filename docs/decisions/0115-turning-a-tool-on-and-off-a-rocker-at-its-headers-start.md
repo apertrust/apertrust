@@ -54,8 +54,9 @@ It comes in the steps under [Consequences](#consequences). Built:
   - Raw Black/White Point and Demosaic, always on, are unavailable and not run. Their rocker is Off with no button, as darktable draws a module with `hide_enable_button` and `default_enabled` false (`dt_iop_gui_set_enable_button_icon`, `imageop.c:1259`).
 
   darktable's exceptions for a monochrome raw, temperature's and highlights' button hidden, come with monochrome raws.
+- **The photo can set a tool on by default off by default** ([0174](0174-a-tools-default-on-state-per-photo-highlight-reconstruction-off-where-nothing-is-clipped.md), planned): `ProcessingTool::off_by_default(image)`, `None` for every tool but Highlight Reconstruction, which is off by default on a raw with no clipped photosite while Raw Black/White Point is untouched. It is the tool's default, decided as the photo opens, with no history step and no edit entry. Off by its photo's default, it behaves as one turned off; only the person turns it on, by its rocker, `Enable` or a write of one of its controls.
 - **A tool on by default that is off skips its operations,** as darktable's pipe skips a module that is off: `edit::instances` leaves out each operation it owns a parameter of, as it does for a tool the history leaves not applied (0078), never running it at its defaults. It keeps its values. So it adds nothing of its own whatever it holds (0032), the photo rendering as the default pipeline without its operations. White Balance off is a plain skip too, coefficients 1 and no late correction, as darktable's master's disabled `temperature` is ([0027](0027-both-of-darktables-white-balances.md)).
-- **Its reset turns it back on,** as darktable's does: `ResetTool`, its ↺, clears its values and marks and turns it on; `Reset` turns every tool on by default on. A switched tool's reset still turns it off (0032).
+- **Its reset turns it back on,** as darktable's does: `ResetTool`, its ↺, clears its values and marks and turns it on; `Reset` turns every tool on by default on. A tool its photo sets off by default is reset to that default, off (0174, planned). A switched tool's reset still turns it off (0032).
 
 ### The slot
 
@@ -112,7 +113,7 @@ The paddle's side and the mark carry the state, never colour or brightness alone
 What ↺ does:
 
 - A switched tool's ↺ turns it off and its values back to their defaults (0032).
-- One on by default's turns it on at its defaults, darktable's reset.
+- One on by default's turns it on at its defaults, darktable's reset. Planned: one its photo sets off by default is reset to that default, off (0174).
 - An always-on tool's takes its values back to their defaults.
 
 **A click,** or Space on the focused rocker:
@@ -137,7 +138,7 @@ What ↺ does:
 
 - **A tool that is not always on may be off holding values,** kept for when it is turned on again: `ToolValues::enabled` is its on state, independent of its values. A tool with no entry is in its kind's default state, off if switched, on if on by default. A tool off is a no-op whatever it holds: `edit::instances` never binds it, leaving a switched tool's optional operations out of the plan and a tool on by default's operations out of it, and a tool turned on again binds the values it kept.
 - **The `.apxmp`,** for a switched tool: `apertrust:enabled="false"` on the entry of one that is off and holds a value off its defaults; one off with none writes no `enabled`, as now, and one on writes `"true"`, as now ([0048](0048-the-apxmp-format.md)). A file without `false` reads as today: a switched tool with a value off its defaults and no `enabled` is read as on, with a warning, as no build writes it so.
-- **The `.apxmp`, for a tool on by default:** `apertrust:enabled="false"` on its entry while it is off, whether or not its values are at their defaults. While on, it writes no `enabled`, and a file without it reads as on, as every file written before. `true` there reads as on. `enabled` on an always-on tool, or holding anything but `true` or `false`, is a newer build's.
+- **The `.apxmp`, for a tool on by default:** `apertrust:enabled="false"` on its entry while it is off, whether or not its values are at their defaults. While on, it writes no `enabled`, and a file without it reads as on, as every file written before. `true` there reads as on. A tool its photo sets off by default (0174, planned) writes `enabled` only where its state differs from that default: `"true"` while on, nothing while off. On such a photo a file without `enabled` reads as that default, off. `enabled` on an always-on tool, or holding anything but `true` or `false`, is a newer build's.
 - **No version rises.** Today's builds already read `enabled` holding anything but `true`, or on a tool they do not switch, as a newer build's. They open the photo for viewing only (`Newer::Enabled`) rather than dropping it at their next save. A preset holding it is parked, and a style is applied without that entry ([0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)). An addition older builds hold back raises nothing (0048).
 - **Presets and styles** hold an entry as the `.apxmp` writes it. So one made from a tool turned off holds `enabled="false"`, and applying it turns the tool off with its values, as a darktable style can carry a module switched off.
 - **darktable's edits** ([0051](0051-importing-darktables-edits.md), planned): a module darktable's history has off with its parameters is imported as its tool off with its values kept, switched or on by default; an always-on module is never off in darktable.
@@ -155,6 +156,7 @@ What ↺ does:
   - `ResetControl` and `Keep` leave it on or off as it is.
   - `ResetTool` clears its values and marks and turns a switched tool off and a tool on by default on.
   - `Reset` turns every switched tool off and every tool on by default on.
+  - Planned: both reset a tool its photo sets off by default to that default, off (0174).
   - `SetTool` turns it on or off as `values` says, off holding its values and marks.
   - `CancelGesture` puts its on state back with its values.
 - **`ToolState`** reports:

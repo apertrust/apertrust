@@ -8069,6 +8069,8 @@ A tooltip appears over a section's header: its title, its empty space and a slot
     - every utility's header has its icon, `UtilityDefinition::icon`, the Info tool's Lucide's `info`, added for it;
   - in the app (step 115.3, its second part): the History tab's rocker, below, and `tool-<tool>-enable`, one per tool that is not always on (`actions::registry::enable_actions`), sending the rocker's `Enable`.
 
+- **Planned** (decision 174): a tool off by its photo's default, Highlight Reconstruction on a raw with no clipped photosite, draws its rocker Off as any tool off, and the header's tooltip gives the reason from `ToolState::off_by_default`: "Nothing in this photo is clipped."
+
 - **The slot:** the header's first thing, before the title, 24 × 34 points, the whole slot the rocker's target, so a click aimed at the header never toggles the tool. It is 44 × 48 points in Touch mode, in a header 48 high (decision 94). Every title starts at the same edge, whatever fills the slot. A click on the rest of the header, but its buttons, opens and closes the tool, the header never tinted under the pointer; a click on the rocker never does.
 - **The rocker:** 18 × 12 points (`sizes.rocker_width`, `rocker_height`), drawn by fill alone as the [Switch](#switches-and-boolean-rows) is, with no outline.
   - It is a track and on it a paddle two thirds as wide (12 points), flush, the track's full height, both rounded on every corner, 2 of the 12 units, nearly square, the paddle's inner edge too.
@@ -8093,7 +8095,7 @@ A tooltip appears over a section's header: its title, its empty space and a slot
     - one on by default turned off at its defaults, which the rocker turns on;
     - an untouched always-on tool.
   - It is enabled on one edited and on one turned off holding the person's changes.
-  - A switched tool's ↺ turns it off. One on by default's turns it on at its defaults.
+  - A switched tool's ↺ turns it off. One on by default's turns it on at its defaults. Planned: one its photo sets off by default is reset to that default, off (decision 174).
 - **A click,** or Space with the rocker focused, sends `Enable { tool, on }`:
   - A tool that is off is turned on, at darktable's defaults if it was never touched, else with its kept values.
   - A tool that is on is turned off, its values kept, so the export and every render leave it out.
