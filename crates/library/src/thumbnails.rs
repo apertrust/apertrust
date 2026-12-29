@@ -227,13 +227,14 @@ pub const EMBEDDED: &[u8] = b"embedded\0";
 /// which an opening photo shows first, stale or not (decision 77).
 pub const RENDERED: &[u8] = b"rendered\0";
 
-/// The operations and viewport pipeline used for rendered thumbnails. Increment this
-/// whenever an operation or the pipeline changes the pixels a saved edit produces,
-/// including colour conversion, quantisation and thumbnail averaging, and whenever a
-/// tool's or an operation's defaults change, which every render of a photo with no edit
-/// ([`UNALTERED`]) holds. This is separate
-/// from the application's build version so unrelated changes keep the cache useful.
-pub const THUMBNAIL_RENDER_VERSION: u32 = 2;
+/// The operations and viewport pipeline used for rendered thumbnails. It stays 1 until
+/// the first release, as no one outside the project holds a thumbnail cache before then.
+/// From the first release on, increment it whenever an operation or the pipeline changes
+/// the pixels a saved edit produces, including colour conversion, quantisation and
+/// thumbnail averaging, and whenever a tool's or an operation's defaults change, which
+/// every render of a photo with no edit ([`UNALTERED`]) holds. This is separate from the
+/// application's build version so unrelated changes keep the cache useful.
+pub const THUMBNAIL_RENDER_VERSION: u32 = 1;
 
 /// A rendered thumbnail's version: [`RENDERED`], the BLAKE3 hash of the sidecar's
 /// exact saved bytes ([`crate::index::hash`]), then [`THUMBNAIL_RENDER_VERSION`] as
