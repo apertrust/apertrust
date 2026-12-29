@@ -1428,6 +1428,13 @@ pub struct ToolState {
     /// (decision 27). A panel's tooltip says it in place of the row's promise.
     #[serde(default)]
     pub unavailable: Vec<UnavailableState>,
+    /// What the operations of its instances that render tell of their render (decision
+    /// 171), in pipeline order: Lens correction's Lensfun method finding no camera, or
+    /// warning that vignetting may be overcorrected. Each turns on its warning of the same
+    /// id in [`Self::warnings`], whose line says it in the tool's words; `text` is the
+    /// operation's, for the log, the CLI and MCP. None for a tool off or hidden.
+    #[serde(default)]
+    pub notes: Vec<apertrust_plugin::Note>,
 }
 
 /// Why a control, a coordinate or a picker can change nothing ([`ToolState::unavailable`]):
@@ -1450,9 +1457,10 @@ pub struct WorkedState {
     pub value: Option<f32>,
 }
 
-/// A warning at a slider's end ([`apertrust_tools::End::Warning`]): whether it shows on
-/// the values reported, by the tool's `warning` check on the photo's image context; off
-/// where the check panics (decision 107).
+/// A warning at a slider's end ([`apertrust_tools::End::Warning`]) or of a warning line:
+/// whether it shows on the values reported, by the tool's `warning` check on the photo's
+/// image context, off where the check panics (decision 107), or by a note of its id in
+/// [`ToolState::notes`] (decision 171).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WarningState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]

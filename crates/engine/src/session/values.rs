@@ -18,7 +18,7 @@
 //! controls with their ranges and the options the photo lists (decision 30), its rows on
 //! the photo (decision 88), what an operation computes from it (decision 87), its preset
 //! rows, readouts, actions and warnings (decision 107), the values its lines of fields
-//! work out and its lossless views.
+//! work out, its lossless views and its notes (decision 171, [`super::notes`]).
 //!
 //! [`Event::Values`]: super::Event::Values
 
@@ -34,10 +34,10 @@ use apertrust_tools::{Base, ControlKind, Controls, Mark, ProcessingTool, Setting
 
 use super::{
     ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
-    StyleState, ToolState, UnavailableState, Values, WarningState, WorkedState, photo_mode,
+    StyleState, ToolState, UnavailableState, Values, WarningState, WorkedState, notes, photo_mode,
 };
 use crate::edit::{self, Edit, panic_message};
-use crate::pipeline::{self, Limits, Pipe};
+use crate::pipeline::{self, Limits, Pipe, Plan};
 
 /// The tools whose code failed as the open photo's values were reported, each warned of
 /// once for the photo, by what failed.
@@ -74,36 +74,80 @@ impl Failed {
     }
 }
 
-/// What `computed`'s operation computes from the photo as `instances` render it
-/// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
-/// an export plans the operations up to it, so on the levels rawprepare leaves. `None`
-/// where the edit plans no instance of the operation, or the plan fails.
-fn computed(
-    instances: &[pipeline::Instance],
-    image: &ImageContext,
+/// The export plans of one values report, each of the edit's instances up to an
+/// operation, so what an operation computes (decision 87) and the notes of the instances
+/// up to it (decision 171) share one. Made for each report, never kept.
+pub(super) struct UpTo<'a, 'o> {
+    pub(super) instances: &'a [pipeline::Instance<'o>],
+    pub(super) image: &'a ImageContext,
     sensor: ImageDesc,
-    computed: &apertrust_tools::Computed,
-) -> Option<f32> {
-    let target = instances
-        .iter()
-        .find(|instance| instance.operation.manifest().id == computed.operation)?;
-    let slot = target.slot();
-    let before: Vec<pipeline::Instance> = instances
-        .iter()
-        .filter(|instance| instance.slot().pipeline_order(&slot).is_le())
-        .cloned()
-        .collect();
-    let start = Instant::now();
-    let plan = pipeline::plan(&before, image, sensor, Pipe::Export, &Limits::NONE).ok()?;
-    let ms = start.elapsed().as_secs_f64() * 1e3;
-    tracing::trace!(target: "perf", "computed {}: planned to {} in {ms:.2} ms", computed.id, computed.operation);
-    let at = plan
-        .operations
-        .iter()
-        .position(|operation| operation.id == computed.operation)?;
+    /// Each plan made, by the operation it is planned up to; `None` where it failed.
+    planned: Vec<(&'static str, Option<Plan>)>,
+}
+
+impl<'a, 'o> UpTo<'a, 'o> {
+    pub(super) fn new(
+        instances: &'a [pipeline::Instance<'o>],
+        image: &'a ImageContext,
+        sensor: ImageDesc,
+    ) -> Self {
+        UpTo {
+            instances,
+            image,
+            sensor,
+            planned: Vec::new(),
+        }
+    }
+
+    /// The first of the instances of `operation`.
+    pub(super) fn instance(&self, operation: &str) -> Option<&'a pipeline::Instance<'o>> {
+        let instances = self.instances;
+        (instances.iter()).find(|instance| instance.operation.manifest().id == operation)
+    }
+
+    /// The plan of the instances up to `operation`'s, at its slot, as an export plans them,
+    /// so on the levels rawprepare leaves, planned once a report. `None` where the edit plans
+    /// no instance of the operation, or the plan fails.
+    pub(super) fn plan(&mut self, operation: &str) -> Option<&Plan> {
+        if let Some(at) = (self.planned.iter()).position(|(id, _)| *id == operation) {
+            return self.planned[at].1.as_ref();
+        }
+        let target = self.instance(operation)?;
+        let slot = target.slot();
+        let before: Vec<pipeline::Instance> = (self.instances.iter())
+            .filter(|instance| instance.slot().pipeline_order(&slot).is_le())
+            .cloned()
+            .collect();
+        let start = Instant::now();
+        let plan = pipeline::plan(
+            &before,
+            self.image,
+            self.sensor,
+            Pipe::Export,
+            &Limits::NONE,
+        );
+        let ms = start.elapsed().as_secs_f64() * 1e3;
+        let id = target.operation.manifest().id;
+        tracing::trace!(target: "perf", "values: planned to {id} in {ms:.3} ms");
+        self.planned.push((id, plan.ok()));
+        self.planned.last()?.1.as_ref()
+    }
+}
+
+/// What `computed`'s operation computes from the photo as `plans`' instances render it
+/// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
+/// an export plans the operations up to it, so on the levels rawprepare leaves, or on the
+/// plan's output where the plan leaves it out as having nothing to do. `None` where the
+/// edit plans no instance of the operation, or the plan fails.
+fn computed(plans: &mut UpTo, computed: &apertrust_tools::Computed) -> Option<f32> {
+    let target = plans.instance(computed.operation)?;
+    let image = plans.image;
+    let plan = plans.plan(computed.operation)?;
+    let at = (plan.operations.iter()).position(|operation| operation.id == computed.operation);
     let input = match at {
-        0 => plan.input,
-        _ => plan.operations[at - 1].output_desc,
+        Some(0) => plan.input,
+        Some(at) => plan.operations[at - 1].output_desc,
+        None => plan.output().1,
     };
     let operation = target.operation;
     let params = operation
@@ -461,6 +505,8 @@ impl Open {
                     stage,
                     worked,
                     unavailable,
+                    // The plan's, once every tool's state is known.
+                    notes: Vec::new(),
                 }
             })
             .collect();
@@ -497,9 +543,12 @@ impl Open {
                 tool.definition().follows_turn() && turned(*tool, operations, &instances, &live);
         }
         self.placed.extent = extent;
+        // One plan up to an operation serves its notes and what it computes.
+        let mut plans = UpTo::new(&instances, &live, self.raw.sensor);
+        let noted = notes::noted(&mut plans, tools);
+        notes::report(&mut tools_state, noted, &mut self.noted);
         for (at, row, shown) in shown_computed {
-            let value = computed(&instances, &live, self.raw.sensor, &shown);
-            tools_state[at].computed[row].value = value;
+            tools_state[at].computed[row].value = computed(&mut plans, &shown);
         }
         Values {
             tools: tools_state,

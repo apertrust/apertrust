@@ -884,6 +884,11 @@ fn every_event() -> Vec<Event> {
                     },
                 ],
                 unavailable: Vec::new(),
+                notes: vec![apertrust_plugin::Note {
+                    id: "camera_not_found",
+                    kind: apertrust_plugin::NoteKind::NotApplied,
+                    text: "the Lensfun method: lensfun's database has no camera X-T3".to_owned(),
+                }],
             }],
             settings: vec![Setting {
                 operation: "rawprepare",
@@ -3019,6 +3024,31 @@ fn an_optional_id_left_out_reads_as_none() {
             ..
         }
     ));
+}
+
+/// A tool's note crosses the wire with its id, its kind and its text, which the sample's
+/// events, compared as text, cannot hold alone; a tool's state written before notes reads
+/// as noting nothing (decision 171).
+#[test]
+fn a_tool_s_notes_cross_the_wire() {
+    let values = every_event().into_iter().find_map(|event| match event {
+        Event::Values(values) => Some(values),
+        _ => None,
+    });
+    let state = &values.expect("the sample's values").tools[0];
+    assert!(!state.notes.is_empty());
+    let (json, read) = round_trip(state);
+    assert_eq!(&read, state);
+    assert!(
+        json.ends_with(
+            r#""notes":[{"id":"camera_not_found","kind":"NotApplied","text":"the Lensfun method: lensfun's database has no camera X-T3"}]}"#
+        ),
+        "{json}"
+    );
+    let mut older: serde_json::Value = serde_json::from_str(&json).unwrap();
+    older.as_object_mut().unwrap().remove("notes");
+    let older: ToolState = serde_json::from_value(older).unwrap();
+    assert!(older.notes.is_empty());
 }
 
 /// A text value, decision 169's, tagged as every other value, and a text too long

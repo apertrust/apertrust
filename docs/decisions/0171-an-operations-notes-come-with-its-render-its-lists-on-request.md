@@ -84,9 +84,9 @@ pub enum NoteKind {
 
 ### The session reports them
 
-- **`ToolState::notes: Vec<Note>`** (planned): the notes of the tool's instances that render, in pipeline order. The session also turns on each `WarningState` whose id a note holds. So the tool's warning line (`LineStart::Warning`) shows it with its words from the locales, `tool-lens_correction-warning-<id>`, and no new row kind is needed.
+- **`ToolState::notes: Vec<Note>`** (built): the notes of the tool's instances that render, in pipeline order. The session also turns on each `WarningState` whose id a note holds. So the tool's warning line (`LineStart::Warning`) shows it with its words from the locales, `tool-lens_correction-warning-<id>`, and no new row kind is needed.
 - **When:** on each values report, only while an instance that renders belongs to an operation whose manifest lists notes. The session then plans the edit up to that operation for an export, pure planning with no GPU, as it does for a computed value, and takes the notes from the plan. One plan serves that operation's computed values too.
-- **Not cached.** Decision 87 measured such a plan at 0.035 ms a report on the M4. The step that builds the report measures Lens correction's on the M4, and records it in `docs/ports/lens-lensfun.md`.
+- **Not cached.** Decision 87 measured such a plan at 0.035 ms a report on the M4. Lens correction's manifest lists its notes for every method, so its plan runs whichever method is on; with the Lensfun method on a 24 MP raw it takes 2.7 ms a report on the M4 (`docs/ports/lens-lensfun.md`, slice 22).
 - **A tool that is off or hidden** has no instance that renders, so it reports no notes (decision 32).
 - **The log:** the session warns once a photo under `pipe` with each note's text.
 - **An export** carries them for every photo, whoever started it. `PhotoResult::Written` gains `notes: Vec<ToolNote>`, with `ToolNote { tool: Id, note: Note }`, from the photo's export plan. `tool` is the tool whose binding made the instance, since clients speak tools (decision 4).
@@ -112,7 +112,7 @@ pub enum NoteKind {
 
 ### The corrections done
 
-`apertrust-op-lens` answers `computed("corrections_done")` (planned) with what `corrections_done(params, image)` gives: the index of the `modify_flags` option whose bits it applies, a whole number from 0 to 7, exact in an `f32`, never the bits themselves. The session reports it in `ToolState::computed` on each values report while its row shows, as decision 87 does for exposure. Nothing in the protocol changes for it. The tool's readout row shows that option's words, "None" among them where the Lensfun method applies nothing. That row is the tool's own task.
+`apertrust-op-lens` answers `computed("corrections_done")` (built) with what `corrections_done(params, image)` gives: the index of the `modify_flags` option whose bits it applies, a whole number from 0 to 7, exact in an `f32`, never the bits themselves. The session reports it in `ToolState::computed` on each values report while its row shows, as decision 87 does for exposure. Nothing in the protocol changes for it. The tool's readout row shows that option's words, "None" among them where the Lensfun method applies nothing. That row is the tool's own task.
 
 ### The lists on request
 

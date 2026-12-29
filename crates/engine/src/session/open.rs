@@ -62,7 +62,7 @@ use super::values::{self, listed_options, photo_rows};
 use super::view::{self, viewport_limits};
 use super::{
     Decoded, Engine, Event, Inbox, Open, OpenPreview, Opening, Outbox, Photo, PreviewSource,
-    SessionError, history, open, render, save, thumbnail,
+    SessionError, history, notes, open, render, save, thumbnail,
 };
 use crate::compute::GpuImage;
 use crate::edit::{self, Edit, Held};
@@ -1018,6 +1018,7 @@ impl Engine {
             view_only,
             photo: photo.clone(),
             failed: values::Failed::default(),
+            noted: notes::Logged::default(),
             options,
             rows,
             held: Held::default(),

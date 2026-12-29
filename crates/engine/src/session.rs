@@ -123,6 +123,7 @@ mod handle;
 mod history;
 mod import;
 mod memory;
+mod notes;
 pub(crate) mod open;
 mod outbox;
 mod photo_mode;
@@ -617,6 +618,8 @@ struct Open {
     /// The tools whose code failed as the values were reported, each warned of once for
     /// the photo.
     failed: values::Failed,
+    /// The notes the log has warned of for the photo, each once (decision 171).
+    noted: notes::Logged,
     /// The options each choice lists on the photo, by tool and control, computed once as
     /// it opened (decision 30).
     options: BTreeMap<(&'static str, &'static str), Vec<&'static str>>,
