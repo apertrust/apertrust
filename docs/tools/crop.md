@@ -24,7 +24,7 @@ The tool owns all six of the operation's parameters. Ids are the labels' English
 | `aspect_first_term` | `ratio_d` | no row: the Aspect list and the flip write it | −1 | ±16,777,216, whole |
 | `aspect_second_term` | `ratio_n` | no row: the Aspect list writes it | −1 | ±16,777,216, whole |
 
-- **The Aspect list** (`aspect_ratio`) holds darktable's 22 aspects, each writing both terms and then the four margins at that aspect. It also takes typed text (`7:5`, `5/7`, `1.4`). **The flip** (`flip`) turns the frame's way up. **Size** (`size`) types the window's width and height in pixels as an export writes them.
+- **The Aspect list** (`aspect_ratio`) holds 23 aspects, darktable's 22 and 5.8's 1.91:1, each writing both terms and then the four margins at that aspect. It also takes typed text (`7:5`, `5/7`, `1.4`). **The flip** (`flip`) turns the frame's way up. **Size** (`size`) types the window's width and height in pixels as an export writes them.
 - **Show guides** (`tools.crop.show_guides`) is a setting of the app, never in the edit.
 - **−1:−1** is darktable's "not set yet". The operation renders it as Freehand, and the app fills it with the last aspect chosen.
 - A script sends `SetControl`, and `apertrust-cli edit FILE --set crop.left=10` leaves the terms at −1:−1, rendered as Freehand, as darktable-cli does.
@@ -43,7 +43,7 @@ The tool owns all six of the operation's parameters. Ids are the labels' English
 ### Built and planned
 
 - **Built:** the tool, its binding, the follow writes, Size, the flip, the typed ratio, a DNG's user crop, Orientation's turns, the frame on the photo and its invariant rows. There are no gaps ([Gaps](#gaps)).
-- **Built:** its well items (decision 161): the frame's way up, `flip` (order 100), and the Aspect row, `aspect_ratio` (200), in the Crop group's list, drawn by the app from the declaration ([cursors.md](../cursors.md#the-api)). The list shows Landscape orientation and Portrait orientation, one checked and X on the other, a separator and the 22 aspects with the one in use checked. They are the Crop cursor's options: an aspect writes what the Aspect row writes, the terms with the four margins and the last aspect remembered, as one change, and the other way up runs `flip` as X does; each choice, the line already checked included, then makes Crop the cursor chosen and turns its frame on, as its face and C do, the line checked writing nothing. The ways up are disabled in Freehand (`tool-crop-action-flip-unavailable`). The tests are `crates/app/src/tests/crop.rs`.
+- **Built:** its well items (decision 161): the frame's way up, `flip` (order 100), and the Aspect row, `aspect_ratio` (200), in the Crop group's list, drawn by the app from the declaration ([cursors.md](../cursors.md#the-api)). The list shows Landscape orientation and Portrait orientation, one checked and X on the other, a separator and the 23 aspects with the one in use checked. They are the Crop cursor's options: an aspect writes what the Aspect row writes, the terms with the four margins and the last aspect remembered, as one change, and the other way up runs `flip` as X does; each choice, the line already checked included, then makes Crop the cursor chosen and turns its frame on, as its face and C do, the line checked writing nothing. The ways up are disabled in Freehand (`tool-crop-action-flip-unavailable`). The tests are `crates/app/src/tests/crop.rs`.
 - **Planned:** the row X5, each control on a layer, comes with layers. The margins' actions `tool-crop-control-left`, `-right`, `-top` and `-bottom` come with decision 98's actions of every control.
 
 ### Where the code and tests are
@@ -96,7 +96,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
   - Its reset brings the margins back there and turns it off.
 - **−1:−1** is darktable's "not set yet", which the operation renders as Freehand and darktable's GUI fills with the last aspect chosen ([The last aspect](#the-last-aspect)).
 
-**The Aspect list** (`Row::Preset`, `aspect_ratio`): darktable's 22 aspects in its sorted order. Each writes `aspect_first_term` and `aspect_second_term`. The follow writes on them (`PresetRow::follows`) then write the four margins at that aspect, `_aspect_apply(GRAB_HORIZONTAL)` then `_commit_box`.
+**The Aspect list** (`Row::Preset`, `aspect_ratio`): 23 aspects in darktable's sorted order. 22 are the reference release's; 1.91:1 (1080:566, `ratio_1_91_1`), between 1.85:1 and 2:1, follows darktable 5.8 ahead of it, and the rest of the tool's port does not move. Each writes `aspect_first_term` and `aspect_second_term`. The follow writes on them (`PresetRow::follows`) then write the four margins at that aspect, `_aspect_apply(GRAB_HORIZONTAL)` then `_commit_box`.
 
 - The option shown is the one whose terms are `|aspect_first_term|` and `aspect_second_term`, as `gui_update` compares them. Else it is Custom, its terms alone, "173:10", where darktable's `%d:%d %2.2f` adds their ratio.
 - The list takes typed text (`PresetRow::typed`): `x:y` or `x/y`, its terms' larger first, or a decimal through darktable's `_float_to_fract` and binary GCD. So `1.4` gives 7:5, written as both terms in one `SetControls`.

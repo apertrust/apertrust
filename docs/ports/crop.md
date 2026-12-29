@@ -54,7 +54,7 @@ darktable params version 3 (`DT_MODULE_INTROSPECTION(3, dt_iop_crop_params_t)`, 
   - −1:−1, the default, is darktable's "not set yet", which its GUI replaces with the last aspect chosen (`gui_update`, `crop.c:1130`).
 
   The operation reads the aspect only for an export's alignment (Setup). There −1:−1 aligns to nothing, as freehand does: `_reduce_aligners` gives 1:1, which is not exact.
-- **The ints' range.** darktable gives them none. ±2²⁴ holds every one of darktable's 22 aspects (`crop.c:1266`), the largest the golden cut's 16180340, and every value an f32 control holds exactly, which the tool needs (deliberate differences).
+- **The ints' range.** darktable gives them none. ±2²⁴ holds every one of the tool's 23 aspects, darktable's 22 (`crop.c:1266`) and 5.8's 1.91:1 (below), the largest the golden cut's 16180340, and every value an f32 control holds exactly, which the tool needs (deliberate differences).
 
 ## Parameter versions
 
@@ -92,7 +92,7 @@ Apertrust's are darktable's. `apertrust-raw` reads the tag from the raw's IFD, e
    - where exact, `dw = width mod align_w` and `dh = height mod align_h`, then `x += dw / 2`, `y += dh / 2`, `width = max(4, width − dw)` and `height = max(4, height − dh)` (`crop.c:560`);
 4. **inside the input** (deliberate differences): where `max(4, …)` would carry the window past the input's edge, `x` and `y` are pulled back so it ends there.
 
-darktable's exact aspects among its 22: 5:4, 14:11, 45:35 (9:7), 4:3, 7:5, 3:2, 16:10 (8:5), 16:9, 2:1 and 300:100 (3:1). Not exact, so never aligned: square, 10:8 in print (2445:2032), 8.5×11 (110:85, 22:17), ISO 216, the golden cut, widescreen (185:100, 37:20), CinemaScope, 21:9, anamorphic and 65:24.
+darktable's exact aspects among the 23: 5:4, 14:11, 45:35 (9:7), 4:3, 7:5, 3:2, 16:10 (8:5), 16:9, 2:1 and 300:100 (3:1). Not exact, so never aligned: square, 10:8 in print (2445:2032), 8.5×11 (110:85, 22:17), ISO 216, the golden cut, widescreen (185:100, 37:20), 1.91:1 (1080:566), CinemaScope, 21:9, anamorphic and 65:24.
 
 **Only an export aligns,** as darktable's `dt_pipe_is_export(…) || dt_pipe_is_thumb(…)`: `export` is `ImageContext::pipe == PipeKind::Export`, and the viewport's window is never trimmed. Apertrust's rendered thumbnails are the viewport's plans, so they do not align (deliberate differences).
 
@@ -142,6 +142,7 @@ None: both copy the input region whole.
 
 The Crop tool owns all six parameters ([../tools/crop.md](../tools/crop.md)), switched, as darktable leaves the module off on a new photo (decision 32).
 
+- **The Aspect list** is darktable's 22 aspects at the reference release (`gui_init`, `crop.c:1266-1290`) and 1.91:1 (1080:566). That one option follows darktable 5.8 (`release-5.8.0`, `crop.c:1350`), added by commit e09e0628c8, its label settled by ff3cab3805 and 1ca7a648c2. The rest of the port stays at the reference release.
 - **The units:** each margin is shown in percent from its own edge. Left and Top are `cx` and `cy` by 100. Right and Bottom are `cw` and `ch` by darktable's factor −100 and offset 100. The terms are shown as they are, whole numbers.
 - **The follow writes** (rule 13):
   - A margin moved holds the frame at the aspect from that edge: `_aspect_apply` with the edge's grab (`crop.c:772`), then `_commit_box` (`crop.c:324`). Every margin is written back, the moved one too, as `_update_sliders_and_limit` does (decision 126).
@@ -187,7 +188,7 @@ None, an understood gap as the raw stage's are. A window has no continuous param
 
   Each runs as a one-instance plan, its output's size taken from the plan. **Expected output:** the case's input, darktable's render without crop, cut to the window (decision 128), once darktable's render with crop is found there. A render with crop is found there when its size is the window's and its interior, 4 pixels in, is nearer the input at the window's corner than one pixel off in any direction (`ports::crop`, with its tests). **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`).
 - **The exit test** (`apertrust-golden pipeline --add crop-3-2`, `--add crop-freehand`): both sides crop the raw to its declared image, as with a warp added, so the fractions apply to the same image. In darktable's history crop is left out. The harness cuts its render to the window, compared whole within the exit bar (decision 128).
-- **`apertrust_color::crop`:** the window against `modify_roi_out` restated, in the viewport and in an export, both orientations and turned ratios; `_reduce_aligners` on darktable's 22 aspects; −1:−1 and freehand never aligning; a window inside a small input.
+- **`apertrust_color::crop`:** the window against `modify_roi_out` restated, in the viewport and in an export, both orientations and turned ratios; `_reduce_aligners` on the 23 aspects; −1:−1 and freehand never aligning; a window inside a small input.
 - **The operation** (`crates/op/crop`): the clamps; the input region against `modify_roi_in` at scales 1, 0.5 and 0.137, inside the input; `forward` and `backward` the corner and each other's inverse, `None` outside; an identity leaving the plan; no pass; the defaults, the schema's and a DNG's user crop (`defaults_take_a_dngs_user_crop`).
 - **The user crop** (`apertrust-raw`): darktable's checks on the values alone (`user_crop_is_darktables_check`), and the tag read from DNGs rawler's writer makes, in the raw's IFD, in the first IFD of one with no preview, and absent (`a_dngs_default_user_crop_is_read`). No raw.pixls.us DNG carries one darktable keeps: the Leica Q2's is 0, 0, 1, 1.
 - **The engine** (`crates/engine/tests/geometry.rs`):
