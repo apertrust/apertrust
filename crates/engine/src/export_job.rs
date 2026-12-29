@@ -672,10 +672,16 @@ pub fn ask_destination(path: &str, home: Option<&Path>, ask: &Ask) -> Result<(),
     let Some(folder) = asked_folder(path, home) else {
         return Ok(());
     };
+    ask_folder(&folder, ask)
+}
+
+/// Asks `folder` itself, as [`ask_destination`] asks the folder a path names: the CLI's
+/// `-o`, a path read as it is written, with no variable, escape or `~` to resolve.
+pub fn ask_folder(folder: &Path, ask: &Ask) -> Result<(), NotAnswering> {
     let mounts = volumes::mounts();
-    match ask(&folder, mounts.as_deref()) {
+    match ask(folder, mounts.as_deref()) {
         Some(_) => Ok(()),
-        None => Err(NotAnswering(folder)),
+        None => Err(NotAnswering(folder.to_owned())),
     }
 }
 
