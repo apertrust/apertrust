@@ -7,7 +7,7 @@
 Rotate and Perspective is the tool `rotate_and_perspective`, version 1. It is darktable's rotate and perspective in the first pass (decision 2), working on the background only ([Status](#status)). The person uses it to level a tilted photo and straighten lines that converge. Its header's tooltip says: "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back."
 
 - **Its page** has no tabs, in an order of its own, a deliberate departure from darktable's `gui_init`: the structure a person draws first, the sliders it sets after.
-- **Its tab** is Geometry in both built-in workspaces, before Crop and Orientation, after Lens correction once it is built (decisions 38 and 96).
+- **Its tab** is Geometry in both built-in workspaces, first, before Crop, Orientation and Lens Correction (decisions 38 and 96).
 - **The operation** is `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)). An unedited photo does not run it. It is planned while the tool is on and not at its identity.
 - **Switched** (decision 32): the tool is off on a new photo, as darktable's is, and renders nothing. Any write of a control turns it on, whatever the value, with darktable's defaults for the other controls. `Enable` turns it off and keeps its values. Its reset turns it off and clears them. Resetting one control leaves it on.
 
@@ -94,7 +94,7 @@ Tool `rotate_and_perspective`, version 1. It works on the background only and is
 
 Its header's tooltip says what it is for (`tool-rotate_and_perspective-description`, [gui.md](../gui.md#the-headers-tooltip)): "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back." An Apertrust draft; darktable's module description is "rotate or distort perspective", "corrective or creative".
 
-It is darktable's rotate and perspective in the first pass (decision 2), one page with no tabs in its own order, a deliberate departure from `gui_init`'s: the structure a person draws first, the sliders it sets after. Its tab is Geometry in both built-in workspaces, before Crop and Orientation, after Lens correction once it is built, in the one order they share (decisions 38 and 96). Find Tool matches darktable's aliases too, "rotation|keystone|distortion|crop|reframe" (`ashift.c:116-119`).
+It is darktable's rotate and perspective in the first pass (decision 2), one page with no tabs in its own order, a deliberate departure from `gui_init`'s: the structure a person draws first, the sliders it sets after. Its tab is Geometry in both built-in workspaces, first, before Crop, Orientation and Lens Correction, in the one order they share (decisions 38 and 96). Find Tool matches darktable's aliases too, "rotation|keystone|distortion|crop|reframe" (`ashift.c:116-119`).
 
 It drives one operation, `ashift` (camera RGB 15, [../ports/ashift.md](../ports/ashift.md)), which an unedited photo does not run; it is planned while the tool is on and not at its identity. The tool owns every parameter of it but `orthocorr`, Lens dependence, which darktable never shows (`gtk_widget_set_no_show_all`), fixed at 100 (rule 12).
 

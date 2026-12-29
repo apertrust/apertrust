@@ -18,7 +18,7 @@ The first pass mirrors darktable's modules ([0002](0002-rewrite-darktable-first-
 - **What each holds,** top to bottom in editing order, the order a person reaches for them:
   - Adjust: White Balance, Colour Calibration, Exposure, Dynamic Range ([0142](0142-dynamic-range-one-tool-with-a-method-row.md)), Tone Equalizer, Local contrast, Haze Removal, Levels ([0150](0150-levels-four-tabs-over-two-rgblevels-instances.md)), Curves, Colour Balance, Colour Equalizer, Primaries, and Tones ([0131](0131-tones-a-tool-of-apertrusts-own.md)) in no tab, so hidden;
   - Detail: Denoise (profiled), Sharpen, Diffuse or sharpen, Retouch (retouch layers, Phase 4: [0074](0074-masks-ported-from-darktables-master.md));
-  - Geometry: Lens correction, Rotate and Perspective, Crop, Orientation, Chromatic aberrations;
+  - Geometry: Rotate and Perspective, Crop, Orientation, Lens correction, Chromatic aberrations;
   - Effects: Vignetting, Grain, Soften, Bloom;
   - Raw, in processing order: Raw Black/White Point, Highlight Reconstruction, Demosaic, Input Colour Profile, Output Colour Profile.
 - **Why these groups:**

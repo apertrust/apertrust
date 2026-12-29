@@ -24,7 +24,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 - **Crop's frame moves with the photo.** Each button carries Crop's writes after its own, in the same change, so one Undo takes both back. Orientation knows nothing of Crop's controls: Crop lists the four buttons in `ProcessingDefinition::follows_actions` and gives its margins through `ProcessingTool::after_action`. A reset of the orientation and a script's write of it move no margin.
 - **No guides widget.** darktable's Show guides row is left out, since the Toolbar's Guides is Apertrust's one guides overlay ([Deliberate differences](#deliberate-differences)).
 - **Main controls:** Transform with its turns and flips. The tool is shown whole ([Main controls](#main-controls)).
-- **The tab** is Geometry in both built-in workspaces, last, after Crop (decisions 38 and 96).
+- **The tab** is Geometry in both built-in workspaces, after Crop and before Lens Correction (decisions 38 and 96).
 
 ### Rules a change keeps
 
@@ -73,7 +73,7 @@ Its header's tooltip says what it is for (`tool-orientation-description`, [gui.m
 
 It is darktable's orientation in the first pass (decision 2), its page as darktable draws it but for the guides widget it leaves out ([Deliberate differences](#deliberate-differences)). It has no tabs, sections or sliders. It has its transform label, a reset label of the stored orientation, with darktable's four buttons on the same line: rotate 90° anticlockwise, rotate 90° clockwise, flip horizontally and flip vertically (`gui_init`, `flip.c:596`).
 
-Its tab is Geometry in both built-in workspaces, last, after Crop, in the one order they share (decisions 38 and 96).
+Its tab is Geometry in both built-in workspaces, after Crop and before Lens Correction, in the one order they share (decisions 38 and 96).
 
 It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip.md)), which every photo runs, so it adds no operation. It owns its one parameter, darktable's stored orientation. Its default is darktable's, auto: the photo's own orientation from its EXIF data, so an untouched photo shows the right way up and the tool sets nothing. A photo the right way up has no orientation in its plan at all (the port's Setup on the CPU).
 

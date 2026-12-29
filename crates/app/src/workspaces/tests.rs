@@ -57,10 +57,10 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     (
         "geometry",
         &[
-            "lens_correction",
             "rotate_and_perspective",
             "crop",
             "orientation",
+            "lens_correction",
             "cacorrectrgb",
         ],
     ),
@@ -100,10 +100,10 @@ const ESSENTIALS_TABS: [(&str, &[&str]); 6] = [
     (
         "geometry",
         &[
-            "lens_correction",
             "rotate_and_perspective",
             "crop",
             "orientation",
+            "lens_correction",
         ],
     ),
     ("effects", &["vignetting", "grain"]),
@@ -112,7 +112,8 @@ const ESSENTIALS_TABS: [(&str, &[&str]); 6] = [
 
 /// The one order the built-in workspaces show their tools in, tab by tab, planned tools
 /// included at their places: Adjust runs light first, then range and contrast, then fine
-/// tone, then colour; Detail denoises before it sharpens; Geometry corrects, then frames.
+/// tone, then colour; Detail denoises before it sharpens; Geometry straightens, then frames,
+/// then holds the tools set once, Orientation and Lens Correction.
 /// Each workspace shows a subset of it (Complete hides Tones), so neither can list two
 /// tools the other lists the other way round.
 const SHARED_ORDER: [(&str, &[&str]); 7] = [
@@ -138,10 +139,10 @@ const SHARED_ORDER: [(&str, &[&str]); 7] = [
     (
         "geometry",
         &[
-            "lens_correction",
             "rotate_and_perspective",
             "crop",
             "orientation",
+            "lens_correction",
         ],
     ),
     ("effects", &["vignetting", "grain", "soften"]),
@@ -364,10 +365,10 @@ fn the_complete_workspace_orders_its_tools_as_the_shared_order_has_them() {
     assert_eq!(
         geometry.order,
         [
-            "lens_correction",
             "rotate_and_perspective",
             "crop",
-            "orientation"
+            "orientation",
+            "lens_correction"
         ]
     );
     assert_eq!(geometry.pinned, [SCOPES]);
