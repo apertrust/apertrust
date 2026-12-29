@@ -667,6 +667,10 @@ impl<'a> Section<'a> {
                         }
                     }
                 } else {
+                    // ＋ first, then ↺ and the presets button, as the header reads.
+                    if let Some(name) = self.rows_shown {
+                        rows = rows_shown(ui, name, rows_menu);
+                    }
                     if let Some(reset) = self.utility_reset
                         && header_button(Icon::Reset, reset, &t)
                             .enabled(self.reset)
@@ -674,10 +678,6 @@ impl<'a> Section<'a> {
                             .clicked()
                     {
                         pressed.push(SectionAction::Reset);
-                    }
-                    // ＋ before the presets button, as the header reads.
-                    if let Some(name) = self.rows_shown {
-                        rows = rows_shown(ui, name, rows_menu);
                     }
                     if let Some(name) = self.utility_presets {
                         let mut presets =

@@ -637,7 +637,7 @@ fn a_focused_header_opens_no_menu_from_the_keys_and_tab_reaches_its_options() {
 
 /// Tab and screen readers go through a header in the order it is drawn, from its start
 /// to its end: a processing tool's rocker, its title, ↺, presets and ⋯; a utility's
-/// title, its icon no stop, then ↺, ＋, presets and ⋯.
+/// title, its icon no stop, then ＋, ↺, presets and ⋯.
 #[test]
 fn tab_and_screen_readers_go_through_a_header_in_the_order_it_is_drawn() {
     let mut harness = harness()
@@ -676,8 +676,8 @@ fn tab_and_screen_readers_go_through_a_header_in_the_order_it_is_drawn() {
         "Vignetting presets",
         "Vignetting options",
         "Export",
-        "Reset export",
         "Rows Shown",
+        "Reset export",
         "Export presets",
         "Export options",
     ];
