@@ -60,13 +60,12 @@ The full list, with each package's contents, is in [The packages](#the-packages)
 
 ### What is built and planned
 
-- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, `tools/install.sh`, the experimental Android APK, the update keys in `data/update-keys.toml`, rotated with `tools/update-key.sh` ([Update keys](#update-keys)), and the macOS app's installer ([The macOS app's updates](#the-macos-apps-updates)).
+- **Built:** the macOS disk images, the Windows installer and zip, the Linux AppImage, `.deb`, `.rpm`, snap and tarball, Apertrust Nightly's nightly builds, the release workflow for version tags (not yet run on a tag), `tools/install.sh`, the experimental Android APK, the update keys in `data/update-keys.toml`, rotated with `tools/update-key.sh` ([Update keys](#update-keys)), and the macOS app's installer ([The macOS app's updates](#the-macos-apps-updates)).
 - **Planned** ([Signing and notarisation, planned](#signing-and-notarisation-planned)):
   - signing and notarisation of the macOS and Windows packages;
   - an MSIX package for the Microsoft Store;
   - Flatpak through Flathub;
   - releases of the snap to `stable` from CI;
-  - a release workflow for version tags;
   - the release notes' page on apertrust.org.
 - **Known gaps** ([Known gaps](#known-gaps)): the Windows packages are untested, macOS's dark and tinted icons need an asset catalog, and RHEL 9 is not supported.
 
@@ -729,7 +728,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **The tags**: `release-X.Y.Z`, and `release-X.Y.Za` or `release-X.Y.Zb` for an alpha or a beta, which is drafted as a pre-release; any other `release-` tag starts nothing. Each tag has its run, and a running one is never cancelled.
 - **The jobs**: `packages`, then `snap` (the x86_64 and the arm64 snap, each packed from its Linux job's tarball on a runner of its architecture, `continue-on-error`), then `publish` once every desktop build has succeeded, with the snaps that packed.
 - **The draft**: `publish` writes `SHA256SUMS` as the nightly's does and drafts the release with the files, titled `Apertrust <version>`, its description `RELEASE_NOTES.md` (below). It publishes nothing: the maintainer reads the draft, adds the screenshots and publishes it. A second run of the tag replaces the draft, and refuses to touch a release that is published. Before it, the job fails when another tag matching `release-[0-9]*` is on the commit, whose packages would take its version, and a draft whose files' names differ from what was built fails the job and stays for a look. The draft is published only once the run of its tag has passed.
-- **Not there yet**: an Android release APK, which needs a release key, and the snap's upload to the store's `stable` channel, which needs a token of its own; the release has the snap's file but never uploads it. The tag is not checked against main.
+- **Not there yet**: an Android release APK, which needs a release key, and the snap's upload to the store's `stable` channel, which needs a token of its own; the release has the snap's file but never uploads it. The release channel's signed version list, `update.toml`, is not written yet (#2033), so a release build's update check ends with an error. The tag is not checked against main.
 
 ### Release notes
 
@@ -839,7 +838,7 @@ An install whose build trusts only the leaked key cannot verify the successor's 
 - the app holds both channels' public keys;
 - the nightly workflow signs Apertrust Nightly's list with the `nightly` environment's `UPDATE_SIGNING_KEY` (Nightly builds).
 
-The release channel's list waits for a release workflow. Until it is built, a release build's check ends with the fetch's error.
+The release channel's list is planned (#2033): the release workflow does not write it yet, so a release build's check ends with the fetch's error.
 
 ### The macOS app's updates
 
