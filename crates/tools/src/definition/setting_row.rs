@@ -228,7 +228,10 @@ impl SettingRow {
         if !self.end.is_empty() {
             return Err(DefinitionError::EndNotDrawn(self.id));
         }
-        if matches!(self.kind, ControlKind::Points { .. }) {
+        if matches!(
+            self.kind,
+            ControlKind::Points { .. } | ControlKind::Text { .. }
+        ) {
             return Err(DefinitionError::Row(self.id));
         }
         if let Some(key) = self.key
@@ -241,7 +244,9 @@ impl SettingRow {
             let holds = match self.kind {
                 ControlKind::Choice { options, .. } => named == options.len(),
                 ControlKind::Bool { .. } => named == 0 || named == 2,
-                ControlKind::Number { .. } | ControlKind::Points { .. } => named == 0,
+                ControlKind::Number { .. }
+                | ControlKind::Points { .. }
+                | ControlKind::Text { .. } => named == 0,
             };
             if !holds {
                 return Err(DefinitionError::SettingWords(self.id));

@@ -25,13 +25,15 @@
 use std::collections::BTreeSet;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{ImageContext, Operation, ParamError, ParamValues, Stage, Value};
+use apertrust_plugin::{
+    ImageContext, Kind, Operation, ParamError, ParamValues, Stage, Value, text,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::definition::{
     Computed, ControlKind, DefinitionError, MAX_POINTS, ProcessingDefinition, Row, Space,
 };
-use crate::mapping::Params;
+use crate::mapping::{Map, Params};
 use crate::{
     Base, Control, ControlValue, Controls, Owned, ProcessingTool, Range, Setting, ToolValues,
 };
@@ -174,6 +176,15 @@ pub enum ToolError {
     /// off on a new photo or has no on/off button.
     #[error("it is switched and always on, two kinds at once")]
     SwitchedAndAlwaysOn,
+    /// A text control that maps no text parameter of its most bytes as it is, in one row
+    /// of the tool's mapping table (decisions 169 and 171): the session finds the parameter
+    /// whose choices its operation lists, and writes a choice's follow writes, through
+    /// that row.
+    #[error("its text control {control} maps no text parameter of its most bytes as it is")]
+    TextBinding {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        control: Id,
+    },
     /// A computed value of an operation the tool owns no parameter of (decision 87).
     #[error(
         "its computed value {computed} is an operation's, {operation}, which it owns no parameter of"
@@ -340,6 +351,7 @@ fn admit(
             });
         }
     }
+    text_bindings(definition, operations)?;
     for row in definition.rows() {
         if let Row::Computed(Computed { id, operation, .. }) = row
             && !owns.iter().any(|owned| owned.operation == *operation)
@@ -624,6 +636,38 @@ pub fn switched_defaults(
         .collect()
 }
 
+/// Whether each of `definition`'s text controls maps, as it is, one text parameter of the
+/// same most bytes, in exactly one row of its mapping table ([`ToolError::TextBinding`]).
+fn text_bindings(
+    definition: &ProcessingDefinition,
+    operations: &[&dyn Operation],
+) -> Result<(), ToolError> {
+    for control in definition.controls {
+        let ControlKind::Text { max_bytes, .. } = control.kind else {
+            continue;
+        };
+        let rows: Vec<_> = (definition.mapping.iter())
+            .filter(|row| row.control == control.id)
+            .collect();
+        let maps_its_text = |row: &&crate::mapping::Mapping| {
+            let operation = operations
+                .iter()
+                .find(|operation| operation.manifest().id == row.param.operation);
+            let param = operation.and_then(|operation| operation.schema().param(row.param.param));
+            matches!(row.map, Map::Same)
+                && param.is_some_and(|param| {
+                    matches!(param.kind, Kind::Text { max_bytes: bytes, .. } if bytes == max_bytes)
+                })
+        };
+        if !matches!(&rows[..], [row] if maps_its_text(row)) {
+            return Err(ToolError::TextBinding {
+                control: control.id,
+            });
+        }
+    }
+    Ok(())
+}
+
 /// What [`sweep`] tries a control at, from one end of its range to the other: every
 /// option of a choice but those not ported, and only its default for a control not
 /// ported, since no command or edit can set anything else.
@@ -656,6 +700,16 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
                     .collect(),
             ),
         ],
+        // The empty text, its default and one of its most bytes ending on a character of
+        // two, the cut's edge (decision 169).
+        ControlKind::Text { default, max_bytes } => {
+            let longest = format!("{}é", "a".repeat(max_bytes.saturating_sub(2)));
+            vec![
+                ControlValue::Text(String::new()),
+                ControlValue::Text(default.to_owned()),
+                ControlValue::Text(text::cut(&longest, max_bytes).to_owned()),
+            ]
+        }
     }
 }
 

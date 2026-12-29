@@ -53,6 +53,14 @@ pub enum ControlError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         control: Id,
     },
+    /// A text of more bytes than its control takes (decision 169).
+    #[error("{control} takes at most {max_bytes} bytes, not {bytes}")]
+    TooLong {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        control: Id,
+        bytes: usize,
+        max_bytes: usize,
+    },
     #[error("{control}: cannot read {text:?}")]
     Invalid {
         #[serde(deserialize_with = "apertrust_base::wire::id")]

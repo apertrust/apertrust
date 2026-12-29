@@ -32,7 +32,9 @@ use apertrust_export::{ExportSettings, Places};
 use apertrust_library::Rating;
 use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
-use apertrust_plugin::{Checkerboard, ImageContext, ReadoutValue, Value, WarpInterpolator};
+use apertrust_plugin::{
+    Checkerboard, ImageContext, ReadoutValue, TextChoices, Unavailable, Value, WarpInterpolator,
+};
 use apertrust_tools::check::ToolError;
 use apertrust_tools::processing::dynamic_range::Method;
 use apertrust_tools::{
@@ -590,6 +592,19 @@ pub enum Command {
     /// read yet `Waiting`. A photo the collection lacks counts as one with no facts. Not a
     /// command on the edit: it ends no gesture.
     Summarise { photos: Vec<PathBuf> },
+    /// The names a text control of `tool` chooses from (decision 171), answered in this
+    /// command's number by [`Event::TextChoices`]: what the operation lists for the
+    /// parameter the control maps as it is, at the open photo's edit as it stands, with
+    /// `typed` the name typed so far, if any. It changes nothing. Refused for a tool the
+    /// session lacks, a control it lacks ([`EditError`]), one with no choices
+    /// ([`SessionError::NoTextChoices`]) and with no photo open. Not a command on the edit:
+    /// it ends no gesture.
+    TextChoices {
+        tool: String,
+        control: String,
+        #[serde(default)]
+        typed: Option<String>,
+    },
     /// Downloads a newer version's package for the app to install (decision 149): the
     /// file at `url`, pinned by its `size` in bytes and its `sha256`, as the version list
     /// the app verified names it, fetched through base's downloader into `destination`, its
@@ -749,6 +764,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::TextChoices { .. }
         | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
@@ -868,7 +884,7 @@ impl Command {
             // It can stop, or run again, an export, a folder's open or a cache's Clear.
             Command::CancelJob { .. } | Command::RetryJob { .. } => Access::Organise,
             Command::Export { .. } | Command::PreviewExport { .. } => Access::Export,
-            Command::Summarise { .. } => Access::View,
+            Command::Summarise { .. } | Command::TextChoices { .. } => Access::View,
             // The person's, as it downloads an app to install.
             Command::DownloadUpdate { .. } => Access::Person,
             Command::Library(command) => match command {
@@ -1014,6 +1030,15 @@ pub enum Event {
     Summary {
         through: u64,
         summary: Arc<facts::Summary>,
+    },
+    /// The names [`Command::TextChoices`], the command numbered `command`, asked for:
+    /// what `tool`'s text `control` chooses from, or why its operation cannot list them, as
+    /// where lensfun's database is unavailable. A notice answering that one command.
+    TextChoices {
+        command: u64,
+        tool: String,
+        control: String,
+        choices: Result<TextChoices, Unavailable>,
     },
     /// What a [`Command::Library`] found or did, each naming the command it answers: a
     /// client keeps the number of its latest open or close and drops the rest.
@@ -1217,6 +1242,7 @@ impl Event {
             | Event::Saved { .. }
             | Event::Export { .. }
             | Event::UpdateDownload { .. }
+            | Event::TextChoices { .. }
             | Event::Library(_)
             | Event::Batch(_)
             | Event::Rated { .. }
@@ -1848,6 +1874,10 @@ pub enum SessionError {
     /// the edit earlier in its batch, or none its tool works anything out from.
     #[error("{tool}'s {compute} has nothing to work from yet")]
     NotComputed { tool: String, compute: String },
+    /// A [`Command::TextChoices`] for a control that is no text control with choices: one
+    /// whose parameter its operation lists no names for (decision 171).
+    #[error("{tool}'s {control} has no choices")]
+    NoTextChoices { tool: String, control: String },
     /// A [`Command::View`] past Fit that the session cannot render yet, as the reason
     /// says: an operation or a region the detail's plan refuses, a
     /// visible rectangle larger than the GPU binds, or a detail pipeline the GPU cannot
@@ -1954,8 +1984,8 @@ pub enum SessionError {
     /// draws on that device (decision 145).
     #[error("the graphics card stopped answering: {0}")]
     DeviceLost(String),
-    /// A [`Command::Rate`], [`Command::SetMetadata`] or [`Command::RenameCopy`] with no
-    /// photo open or opening.
+    /// A [`Command::Rate`], [`Command::SetMetadata`], [`Command::RenameCopy`] or
+    /// [`Command::TextChoices`] with no photo open or opening.
     #[error("no photo is open")]
     NoPhoto,
     /// A [`Command::SetMetadata`] naming a field none of

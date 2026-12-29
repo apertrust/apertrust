@@ -66,13 +66,7 @@ pub struct Committed {
 /// darktable's `_commit_params_lf` for `params` on `image`, searching `database`, with the
 /// manual vignette correction `commit_params` keeps for every method.
 pub fn commit(database: &Database, params: &ParamValues, image: &ImageContext) -> Committed {
-    let camera = params.text("camera");
-    let cameras = if camera.is_empty() {
-        Vec::new()
-    } else {
-        database.find_cameras_ext(None, Some(camera), Search::DEFAULT)
-    };
-    let camera = cameras.first().map(|found| found.entry);
+    let camera = super::stored_camera(database, params.text("camera"));
     let name = params.text("lens");
     let lens = if name.is_empty() {
         None

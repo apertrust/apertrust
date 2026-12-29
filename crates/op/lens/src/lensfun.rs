@@ -25,12 +25,16 @@
 //! database [`Unavailable`], naming the file, so one build renders an edit the same on
 //! every computer. [`defaults`] searches it as darktable's `reload_defaults` does, and
 //! [`commit`] as `_commit_params_lf` does, for the render in either mode, [`prepare`],
-//! which gives its notes with it (`notes`, decision 171).
+//! which gives its notes with it (`notes`, decision 171). Its tool's lists of cameras and
+//! lenses, and what a choice of one writes, are [`text_choices_with`] and
+//! [`text_chosen_with`] (`choices`, decision 171).
 
+mod choices;
 pub mod defaults;
 mod notes;
 mod setup;
 
+pub use choices::{text_choices_with, text_chosen_with};
 pub use notes::NOTES;
 pub use setup::{
     Committed, MODIFIER_FLOATS, Table, commit, corrections_done_with, geometry, pipe_size, prepare,
@@ -40,7 +44,7 @@ pub use setup::{
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use apertrust_lensfun::Database;
+use apertrust_lensfun::{Camera, Database, Search};
 use sha2::{Digest, Sha256};
 
 include!(concat!(env!("OUT_DIR"), "/lensfun_files.rs"));
@@ -128,6 +132,17 @@ fn read(folder: &Path, files: &[(&'static str, &'static str)]) -> Result<Databas
     }
     let files = read.iter().map(|(file, bytes)| (*file, bytes.as_slice()));
     Database::from_files(files).map_err(|error| Unavailable::Refused(error.to_string()))
+}
+
+/// The camera darktable takes for the stored name `camera`, the first that
+/// `FindCamerasExt(NULL, camera, 0)` finds by the model alone, as `_commit_params_lf` and
+/// the GUI's `gui_update` search it; none for an empty name.
+pub fn stored_camera<'a>(database: &'a Database, camera: &str) -> Option<&'a Camera> {
+    if camera.is_empty() {
+        return None;
+    }
+    let cameras = database.find_cameras_ext(None, Some(camera), Search::DEFAULT);
+    cameras.first().map(|found| found.entry)
 }
 
 /// The SHA-256 of `bytes` in lower-case hex, as the build writes it.

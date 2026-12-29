@@ -1014,7 +1014,7 @@ impl ProcessingTool for ColourCalibration {
                         Value::Choice(adaptation.to_darktable() as u32)
                     }
                     ControlValue::Choice(index) => Value::Choice(*index),
-                    ControlValue::Points(_) => return None,
+                    ControlValue::Points(_) | ControlValue::Text(_) => return None,
                 };
                 Some(Setting::new(CHANNEL_MIXER, param, value))
             })

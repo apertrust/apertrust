@@ -22,6 +22,7 @@ use crate::definition::{
     AdjustDef, End, Gesture, LineStart, OperationReadout, Picker, PickerKind, ProcessingDefinition,
     Reset, Row, Slider, Tab, ToolDefinition, ViewEnd,
 };
+use crate::mapping::Mapping;
 use crate::testing::{self, Sample};
 
 /// A tool with one control, owning `owns`, whose binding sets `sets` whenever the
@@ -879,4 +880,61 @@ fn a_round_trip_gives_back_every_value_the_setup_reads() {
     // At grain's default the lost value comes back as the default all the same.
     let at_default = mapped_params(25.0, false);
     assert!(round_trip(&Lossy, OPERATIONS, &at_default, &image, &every).is_empty());
+}
+
+/// [`testing::LensNames`] with its mapping table `mapping` and its controls `controls`.
+fn lens_names(mapping: &'static [Mapping], controls: &'static [Control]) -> ProcessingDefinition {
+    ProcessingDefinition {
+        mapping,
+        controls,
+        ..*testing::LensNames.definition()
+    }
+}
+
+/// A text control maps one text parameter of its most bytes as it is, in one row, so the
+/// session finds what its operation lists and where a choice's follow writes go; any
+/// other binding is refused (decisions 169 and 171).
+#[test]
+fn a_text_control_maps_one_text_parameter_of_its_most_bytes_as_it_is() {
+    assert_eq!(
+        text_bindings(testing::LensNames.definition(), OPERATIONS),
+        Ok(())
+    );
+    let (accepted, rejected) = accept(&[&testing::LensNames], OPERATIONS);
+    assert_eq!((accepted.len(), rejected), (1, Vec::new()));
+    let controls = testing::LensNames.definition().controls;
+    let row = |control, param, map| Mapping {
+        control,
+        param: Owned::new("lens", param),
+        map,
+    };
+    let camera = row("camera", "camera", Map::Same);
+    let lens = row("lens", "lens", Map::Same);
+    static SHORTER: [Control; 2] = [
+        Control::text_of("camera", "", 126),
+        Control::text_of("lens", "", 127),
+    ];
+    let refused = |mapping: Vec<Mapping>, controls: &'static [Control]| {
+        let definition = lens_names(Box::leak(mapping.into()), controls);
+        text_bindings(&definition, OPERATIONS)
+    };
+    let camera_refused = Err(ToolError::TextBinding { control: "camera" });
+    for (mapping, controls) in [
+        // No row, two rows, a number's parameter, another transfer and other most bytes.
+        (vec![lens], controls),
+        (vec![camera, camera, lens], controls),
+        (vec![row("camera", "crop", Map::Same), lens], controls),
+        (
+            vec![row("camera", "camera", Map::Factor(1.0)), lens],
+            controls,
+        ),
+        (vec![camera, lens], &SHORTER[..]),
+    ] {
+        assert_eq!(
+            refused(mapping.clone(), controls),
+            camera_refused,
+            "{mapping:?}"
+        );
+    }
+    assert_eq!(refused(vec![camera, lens], controls), Ok(()));
 }

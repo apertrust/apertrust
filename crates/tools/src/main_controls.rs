@@ -331,7 +331,10 @@ fn unbuilt(control: &Control) -> bool {
             unported,
         } => (options.iter().enumerate())
             .all(|(at, option)| at == default as usize || unported.contains(option)),
-        ControlKind::Number { .. } | ControlKind::Bool { .. } | ControlKind::Points { .. } => false,
+        ControlKind::Number { .. }
+        | ControlKind::Bool { .. }
+        | ControlKind::Points { .. }
+        | ControlKind::Text { .. } => false,
     };
     control.unported || only_default
 }

@@ -44,7 +44,9 @@
 //! maps the [`LensfunGeometry`]. [`shading_overcorrected`] is its warning that vignetting
 //! may be corrected twice, darktable 5.8.0's, for the tool beside the corrections done.
 //! Its `prepare` gives notes with its passes (decision 171): why it corrects nothing,
-//! where the camera or the lens is not detected or not found, and that warning.
+//! where the camera or the lens is not detected or not found, and that warning. Its tool's
+//! camera and lens lists come on request, `text_choices`, with what a choice writes,
+//! `text_chosen` (decision 171).
 
 mod geometry;
 pub mod lensfun;
@@ -58,7 +60,7 @@ use apertrust_color::interpolation::Interpolator;
 use apertrust_plugin::{
     Binding, Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
     Operation, Param, ParamValues, Pass, PassKind, PrepareError, Prepared, Provenance, Resource,
-    Schema, Scratch, Slot, Stage, Value, WarpInterpolator,
+    Schema, Scratch, Slot, Stage, TextChoices, Unavailable, Value, WarpInterpolator,
 };
 pub use geometry::{LensGeometry, LensfunGeometry};
 pub use setup::{
@@ -127,6 +129,28 @@ impl Operation for Lens {
             CORRECTIONS_DONE => corrections_done(params, image).map(|done| done as f32),
             _ => None,
         }
+    }
+
+    /// The Lensfun method's camera and lens lists from lensfun's database
+    /// ([`lensfun::text_choices_with`]).
+    fn text_choices(
+        &self,
+        param: &str,
+        params: &ParamValues,
+        image: &ImageContext,
+        typed: Option<&str>,
+    ) -> Result<Option<TextChoices>, Unavailable> {
+        lensfun::text_choices_with(lensfun::database(), param, params, image, typed)
+    }
+
+    /// What a camera or a lens chosen writes ([`lensfun::text_chosen_with`]).
+    fn text_chosen(
+        &self,
+        param: &str,
+        params: &ParamValues,
+        image: &ImageContext,
+    ) -> Vec<(&'static str, Value)> {
+        lensfun::text_chosen_with(lensfun::database(), param, params, image)
     }
 }
 
@@ -361,14 +385,8 @@ pub fn defaults(image: &ImageContext) -> ParamValues {
 /// where lensfun's database is unavailable.
 pub fn lensfun_autoscale(params: &ParamValues, image: &ImageContext) -> Option<f32> {
     let database = lensfun::database().ok()?;
-    let camera = params.text("camera");
     // darktable's tool searches the stored camera by its model alone; none without one.
-    let cameras = if camera.is_empty() {
-        Vec::new()
-    } else {
-        database.find_cameras_ext(None, Some(camera), apertrust_lensfun::Search::DEFAULT)
-    };
-    let camera = cameras.first().map(|found| found.entry);
+    let camera = lensfun::stored_camera(database, params.text("camera"));
     Some(lensfun::defaults::autoscale(
         database,
         camera,

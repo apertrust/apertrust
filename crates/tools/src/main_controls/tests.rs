@@ -509,6 +509,7 @@ fn values(tool: &dyn ProcessingTool, set: &[(&'static str, &str)]) -> Controls {
             ControlKind::Bool { .. } => ControlValue::Bool(text == "true"),
             ControlKind::Number { .. } => ControlValue::Number(text.parse().unwrap()),
             ControlKind::Points { .. } => panic!("{id}: no points in a case"),
+            ControlKind::Text { .. } => ControlValue::Text(text.to_owned()),
         };
         values.set(control.id, value);
     }

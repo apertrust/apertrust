@@ -1021,15 +1021,19 @@ impl ProcessingDefinition {
             && wheels_grouped
     }
 
-    /// Whether a mapping row's transfer fits its control: [`Map::Same`] a number or a flag,
-    /// [`Map::Factor`] a number by a factor that is finite and not 0, [`Map::Choice`] a
-    /// choice whose every option it pairs once with a stored value of its own.
+    /// Whether a mapping row's transfer fits its control: [`Map::Same`] a number, a flag or
+    /// a text, [`Map::Factor`] a number by a factor that is finite and not 0,
+    /// [`Map::Choice`] a choice whose every option it pairs once with a stored value of its
+    /// own.
     fn maps(&self, row: &Mapping) -> bool {
         let Some(control) = self.control(row.control) else {
             return false;
         };
         match (row.map, control.kind) {
-            (Map::Same, ControlKind::Number { .. } | ControlKind::Bool { .. }) => true,
+            (
+                Map::Same,
+                ControlKind::Number { .. } | ControlKind::Bool { .. } | ControlKind::Text { .. },
+            ) => true,
             (Map::Factor(factor), ControlKind::Number { .. }) => {
                 factor.is_finite() && factor != 0.0
             }
@@ -1478,6 +1482,12 @@ impl Control {
             ControlKind::Points { default } => {
                 if !points_hold(default) {
                     return Err(DefinitionError::Points(id));
+                }
+            }
+            // Its default one of its values, which takes at least one byte.
+            ControlKind::Text { default, max_bytes } => {
+                if max_bytes == 0 || apertrust_plugin::text::check(default, max_bytes).is_err() {
+                    return Err(DefinitionError::Range(id));
                 }
             }
         }

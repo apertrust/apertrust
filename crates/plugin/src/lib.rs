@@ -72,6 +72,7 @@ mod params;
 mod pass;
 mod raw_histogram;
 mod readout;
+mod text_choices;
 
 pub use image::{
     AppliedWhiteBalance, Camera, CatSource, Checkerboard, DngCorrection, ExifLens, Extent, Format,
@@ -91,3 +92,4 @@ pub use raw_histogram::{RAW_HISTOGRAM_BINS, RawHistogram};
 pub use readout::{
     Grid, Histogram, Percentile, PlaceStats, ReadoutDecl, ReadoutPass, ReadoutPlace, ReadoutValue,
 };
+pub use text_choices::{TextChoice, TextChoices, TextDetail};

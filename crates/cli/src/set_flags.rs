@@ -93,7 +93,9 @@ fn read_set<'m>(tools: &[&'m dyn ProcessingTool], set: &'m str) -> Result<Contro
 /// Sets each control read on the photo `image`, with its tool's follow writes, then brings
 /// back inside its range a number the change's move of a range leaves outside (decision
 /// 30), as the session's `SetControl` does, its tool handed the stage it reads as the
-/// session hands it (`session::for_tool`).
+/// session hands it (`session::for_tool`). A text control's choice writes none of the
+/// operation's follow writes (`Operation::text_chosen`, decision 171) that the session's
+/// `SetControl` writes: they reach the CLI with Lens Correction's rows.
 pub(crate) fn set_controls(
     edit: &mut Edit,
     sets: &[ControlSet],

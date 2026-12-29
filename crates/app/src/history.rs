@@ -2406,7 +2406,7 @@ fn control_change(
 
 /// A control's value as its row writes it: a number with its row's decimals, signed
 /// where its range spans zero, and its unit; a choice's option; on or off; a curve's
-/// points. An unowned parameter's number with the decimals it needs, up to four.
+/// points; a text as it is. An unowned parameter's number with the decimals it needs, up to four.
 fn value_text(
     definition: Option<&'static ProcessingDefinition>,
     control: &str,
@@ -2457,6 +2457,8 @@ fn value_text(
             args.set("count", points.len());
             tr.text_with("history-points", Some(&args))
         }
+        // A name, shown as it is, never translated.
+        ControlValue::Text(text) => text.clone(),
     }
 }
 

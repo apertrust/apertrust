@@ -268,7 +268,7 @@ fn is_fixed_lens(camera: &LfCamera) -> bool {
 /// The automatic scale within the schema's range, 0.1 to 2, darktable's slider's, which
 /// Apertrust's parameters are checked against; darktable stores lensfun's as it is
 /// (`docs/ports/lens-lensfun.md`, Deliberate differences, 7).
-fn clamp_scale(scale: f32) -> f32 {
+pub(super) fn clamp_scale(scale: f32) -> f32 {
     scale.clamp(0.1, 2.0)
 }
 

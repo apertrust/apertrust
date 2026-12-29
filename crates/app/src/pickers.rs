@@ -378,6 +378,7 @@ impl Picked {
             | Command::Export { .. }
             | Command::PreviewExport { .. }
             | Command::Summarise { .. }
+            | Command::TextChoices { .. }
             | Command::DownloadUpdate { .. }
             | Command::Library(_)
             | Command::Selection(_)

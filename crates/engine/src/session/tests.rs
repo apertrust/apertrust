@@ -60,6 +60,7 @@ mod styles;
 mod summary;
 mod support;
 mod tasks;
+mod text_choices;
 mod tone_mapper;
 mod tool_view;
 mod update;

@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::darktable::{DarktableParams, DarktableParamsError};
 use crate::{
     AppliedWhiteBalance, CatSource, Extent, ImageContext, ImageDesc, Kernel, Manifest, Note,
-    OutputProfile, ParamValues, ReadoutPass, ReadoutValue, Schema,
+    OutputProfile, ParamValues, ReadoutPass, ReadoutValue, Schema, TextChoices, Value,
 };
 
 /// The contract between the engine and an operation (architecture decisions 20 and 21). The engine plans and runs the pipeline through it alone.
@@ -182,6 +182,37 @@ pub trait Operation: Send + Sync {
     /// pixel. `None`, the default, for an id it does not measure.
     fn readout(&self, _id: &str, _words: &[u32]) -> Option<ReadoutValue> {
         None
+    }
+
+    /// The choices of the text parameter `param` for its tool on `image` while the
+    /// parameters hold `params`, resolved over the photo's defaults (decision 171): those
+    /// that match the photo, then every one, or with `typed` those a typed name finds.
+    /// Asked only when a client shows the list, never with the tool's state. `Ok(None)`,
+    /// the default, for a parameter with no choices; `Err` where this install lacks what
+    /// the list comes from, as lensfun's database for lens correction's cameras and lenses.
+    fn text_choices(
+        &self,
+        _param: &str,
+        _params: &ParamValues,
+        _image: &ImageContext,
+        _typed: Option<&str>,
+    ) -> Result<Option<TextChoices>, Unavailable> {
+        Ok(None)
+    }
+
+    /// The other parameters a choice of the text parameter `param` writes, for the value
+    /// `params` now hold, resolved over the photo's defaults (decision 171): lens
+    /// correction's camera writes its crop factor, and its lens the automatic scale and,
+    /// for a prime, its focal length, as darktable's GUI writes them. The session writes
+    /// them through the tool's binding in the change that sets the choice. None, the
+    /// default.
+    fn text_chosen(
+        &self,
+        _param: &str,
+        _params: &ParamValues,
+        _image: &ImageContext,
+    ) -> Vec<(Id, Value)> {
+        Vec::new()
     }
 
     /// How the operation moves pixels with `params` (decision 16); `None`, the default,

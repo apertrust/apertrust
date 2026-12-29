@@ -138,6 +138,7 @@ mod seams;
 mod selection;
 mod styles;
 mod summary;
+mod text_choices;
 mod thumbnail;
 mod tool_view;
 mod update;
@@ -283,6 +284,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Export { .. }
         | Command::PreviewExport { .. }
         | Command::Summarise { .. }
+        | Command::TextChoices { .. }
         | Command::DownloadUpdate { .. }
         | Command::Library(_)
         | Command::Selection(_)
@@ -1520,6 +1522,12 @@ impl Engine {
                     self.summarise(self.applied, photos);
                     Ok(())
                 }
+                Command::TextChoices {
+                    tool,
+                    control,
+                    typed,
+                } => (self.text_choices(&tool, &control, typed.as_deref()))
+                    .map(|event| events.push(event)),
                 Command::DownloadUpdate {
                     url,
                     size,
@@ -2004,6 +2012,7 @@ impl Engine {
                 | Command::Export { .. }
                 | Command::PreviewExport { .. }
                 | Command::Summarise { .. }
+                | Command::TextChoices { .. }
                 | Command::DownloadUpdate { .. }
                 | Command::Library(_)
                 | Command::Selection(_)
@@ -2066,14 +2075,17 @@ impl Engine {
                 done,
             } => {
                 let mut fell = FellBack::new();
-                let changed = self.change_holding(|edit, held, tools, operations, image| {
+                let changed = self.change_holding(|edit, held, tools, operations, photo| {
                     let tool = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(tool, edit, tools, operations, image);
+                    let image = &values::for_tool(tool, edit, tools, operations, photo);
                     let before = edit.clone();
                     if tool.definition().coordinate(&control).is_some() {
                         edit.set_coordinate(held, tool, &control, value, image)?;
                     } else {
                         edit.set_control(tool, &control, value, image)?;
+                        // A name chosen writes what its operation gives for it (decision 171).
+                        let chosen = (tool, control.as_str());
+                        text_choices::chosen(edit, chosen, tools, operations, (photo, image))?;
                     }
                     fell = edit.follow(&before, tool, edit::written(tool, &control), image)?;
                     Ok(())
@@ -2281,6 +2293,7 @@ impl Engine {
             | Command::Export { .. }
             | Command::PreviewExport { .. }
             | Command::Summarise { .. }
+            | Command::TextChoices { .. }
             | Command::DownloadUpdate { .. }
             | Command::Library(_)
             | Command::Selection(_)
@@ -2471,6 +2484,7 @@ impl Engine {
                 | Command::RetryJob { .. }
                 | Command::PreviewExport { .. }
                 | Command::Summarise { .. }
+                | Command::TextChoices { .. }
                 | Command::DownloadUpdate { .. }
                 | Command::Library(_)
                 | Command::Selection(_)

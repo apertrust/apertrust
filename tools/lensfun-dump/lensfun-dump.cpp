@@ -31,6 +31,8 @@
 //   lensfun-dump maps                      each map's function on a table of points
 //   lensfun-dump defaults DATA_DIR QUERIES what darktable's reload_defaults asks lensfun
 //                                          for each photo's EXIF, and its answers
+//   lensfun-dump choices DATA_DIR QUERIES  the camera and lens lists darktable's GUI shows,
+//                                          and what a choice of one writes
 //
 // DATA_DIR is a folder of lensfun's XML files, read in name order, each with
 // lfDatabase::Load (filename), so no system database or update folder is read; EXTRA is one
@@ -1045,6 +1047,39 @@ static int modflags_to_lensfun_mods (int modify_flags)
     return mods;
 }
 
+// The defaults' lens on the camera reload_defaults finds, from the EXIF's name `lens` after
+// _lens_sanitize (lens.cc:3816-3934): the name kept, or a fixed-lens camera's lens with the
+// shortest model where the name finds none; returns the target geometry, the first lens's
+// type, or rectilinear where none is found.
+static int default_lens (lfDatabase *db, const lfCamera *camera, std::string &lens)
+{
+    int target = LF_RECTILINEAR;
+    const lfLens **lenses = db->FindLenses (camera, NULL, lens.c_str (), 0);
+    if (!lenses && islower ((unsigned char) camera->Mount [0]))
+    {
+        lens = "";
+        lenses = db->FindLenses (camera, NULL, lens.c_str (), 0);
+    }
+    if (lenses)
+    {
+        int lens_i = 0;
+        if (lens.empty () && islower ((unsigned char) camera->Mount [0]))
+        {
+            size_t min_model_len = SIZE_MAX;
+            for (int i = 0; lenses [i]; i++)
+                if (strlen (lenses [i]->Model) < min_model_len)
+                {
+                    min_model_len = strlen (lenses [i]->Model);
+                    lens_i = i;
+                }
+            lens = fixed (lenses [lens_i]->Model);
+        }
+        target = lenses [lens_i]->Type;
+        lf_free (lenses);
+    }
+    return target;
+}
+
 // darktable 5.8.0's reload_defaults (lens.cc:3816-3934) for the Lensfun method's fields, its
 // lensfun calls as it makes them, on one photo's EXIF, with _get_autoscale_lf (lens.cc:1059)
 // and _get_modifier (lens.cc:1012) in lensfun 0.3.4's branch. Prints, a line each:
@@ -1082,29 +1117,7 @@ static void print_defaults (lfDatabase *db, const std::vector<std::string> &f)
         printf ("camera\t%d\t%s\t%s\t%s\t%s\t%.9g\n", c->Score, escape (c->Maker).c_str (),
                 escape (c->Model).c_str (), escape (c->Variant).c_str (),
                 escape (c->Mount).c_str (), c->CropFactor);
-        const lfLens **lenses = db->FindLenses (cam [0], NULL, lens.c_str (), 0);
-        if (!lenses && islower ((unsigned char) cam [0]->Mount [0]))
-        {
-            lens = "";
-            lenses = db->FindLenses (cam [0], NULL, lens.c_str (), 0);
-        }
-        if (lenses)
-        {
-            int lens_i = 0;
-            if (lens.empty () && islower ((unsigned char) cam [0]->Mount [0]))
-            {
-                size_t min_model_len = SIZE_MAX;
-                for (int i = 0; lenses [i]; i++)
-                    if (strlen (lenses [i]->Model) < min_model_len)
-                    {
-                        min_model_len = strlen (lenses [i]->Model);
-                        lens_i = i;
-                    }
-                lens = fixed (lenses [lens_i]->Model);
-            }
-            target = lenses [lens_i]->Type;
-            lf_free (lenses);
-        }
+        target = default_lens (db, cam [0], lens);
         crop = cam [0]->CropFactor;
         if (!lens.empty ())
         {
@@ -1177,6 +1190,215 @@ static int defaults (const char *folder, const char *queries)
     return 0;
 }
 
+// darktable 5.8.0's _parse_model (lens.cc): the text after its leading white space, at
+// most 199 bytes.
+static std::string parse_model (const std::string &text)
+{
+    size_t start = 0;
+    while (start < text.size () && isspace ((unsigned char) text [start]))
+        start++;
+    return text.substr (start, 199);
+}
+
+// The first camera FindCamerasExt (NULL, model, 0) finds, as darktable's gui_update and
+// _commit_params_lf search the stored camera, or none for an empty one.
+static const lfCamera *stored_camera (lfDatabase *db, const std::string &model)
+{
+    if (model.empty ())
+        return NULL;
+    const lfCamera **cameras = db->FindCamerasExt (NULL, model.c_str (), 0);
+    const lfCamera *first = cameras ? cameras [0] : NULL;
+    lf_free (cameras);
+    return first;
+}
+
+// A camera of a list: KEY MAKER MODEL VARIANT MOUNT CROP.
+static void print_camera_choices (const char *key, const lfCamera *const *cameras)
+{
+    for (int i = 0; cameras && cameras [i]; i++)
+    {
+        const lfCamera *c = cameras [i];
+        printf ("%s\t%s\t%s\t%s\t%s\t%.9g\n", key, escape (c->Maker).c_str (),
+                escape (c->Model).c_str (), escape (c->Variant).c_str (),
+                escape (c->Mount).c_str (), c->CropFactor);
+    }
+}
+
+// A lens of a list: KEY MAKER MODEL MOUNTS MINF MAXF MINA MAXA CROP TYPE, its mounts joined
+// by ", " as _lens_set's tooltip joins them.
+static void print_lens_choices (const char *key, const lfLens *const *lenses)
+{
+    for (int i = 0; lenses && lenses [i]; i++)
+    {
+        const lfLens *l = lenses [i];
+        std::string mounts;
+        for (int m = 0; l->Mounts && l->Mounts [m]; m++)
+            mounts += (m > 0 ? ", " : "") + std::string (l->Mounts [m]);
+        printf ("%s\t%s\t%s\t%s\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%d\n", key,
+                escape (l->Maker).c_str (), escape (l->Model).c_str (),
+                escape (mounts.c_str ()).c_str (), l->MinFocal, l->MaxFocal, l->MinAperture,
+                l->MaxAperture, l->CropFactor, l->Type);
+    }
+}
+
+// The camera and lens lists darktable 5.8.0's GUI shows, and what a choice writes, its
+// lensfun calls as it makes them (lens.cc, _camera_autosearch_clicked,
+// _camera_menusearch_clicked, _lens_autosearch_clicked, _lens_menusearch_clicked,
+// _camera_set, _lens_set, _lens_menu_select), as the Lensfun method's text_choices and
+// text_chosen restate them (decision 171). A query a line, tab-separated, with lookup's
+// escapes, each echoed with its answers after it, the empty fields at a line's end left out:
+//   cameras MODEL TYPED    the photo's model: "match" each camera FindCamerasExt (NULL, model,
+//                          0) finds, after dt_strlcpy_to_fixed and _parse_model, none for an
+//                          empty one; with TYPED, "all" each camera it finds for TYPED
+//   every_camera           "all" each camera GetCameras gives, in its order
+//   lenses MAKER MODEL LENS CAMERA TYPED
+//                          the photo's EXIF and the stored camera: "match" each lens
+//                          FindLenses (camera, NULL, default lens, LF_SEARCH_SORT_AND_UNIQUIFY)
+//                          finds, the camera the stored one's first, the default lens
+//                          reload_defaults', none for an empty one; "all" each lens it finds
+//                          with no name, or with TYPED, on every mount, with no camera
+//   chosen_camera CAMERA   "crop" the stored camera's crop factor, or "-" where none is found
+//   chosen_lens CAMERA LENS CROP FOCAL APERTURE DISTANCE WIDTH HEIGHT
+//                          the first lens FindLenses (camera, NULL, LENS, 0) finds: "focal"
+//                          its focal length for a prime, else "-"; "scale" the automatic scale
+//                          with every correction, rectilinear, in correct mode, at the focal
+//                          length written, else "-" where no lens is found
+// darktable's find camera passes a maker it leaves unset (_camera_autosearch_clicked's
+// `make`); these search by the model alone, as the render does.
+static void print_choices (lfDatabase *db, const std::vector<std::string> &f)
+{
+    if (f [0] == "cameras")
+    {
+        std::string model = parse_model (fixed (f [1]));
+        if (!model.empty ())
+        {
+            const lfCamera **cameras = db->FindCamerasExt (NULL, model.c_str (), 0);
+            print_camera_choices ("match", cameras);
+            lf_free (cameras);
+        }
+        std::string typed = parse_model (f [2]);
+        if (!typed.empty ())
+        {
+            const lfCamera **cameras = db->FindCamerasExt (NULL, typed.c_str (), 0);
+            print_camera_choices ("all", cameras);
+            lf_free (cameras);
+        }
+    }
+    else if (f [0] == "every_camera")
+        print_camera_choices ("all", db->GetCameras ());
+    else if (f [0] == "lenses")
+    {
+        const std::string &maker = f [1], &model = f [2];
+        std::string lens = fixed (lens_sanitize (f [3]));
+        const lfCamera **cam = NULL;
+        if (!maker.empty () || !model.empty ())
+            cam = db->FindCamerasExt (maker.c_str (), model.c_str (), 0);
+        if (cam)
+            default_lens (db, cam [0], lens);
+        lf_free (cam);
+        const lfCamera *camera = stored_camera (db, f [4]);
+        std::string name = parse_model (lens);
+        if (!name.empty ())
+        {
+            const lfLens **lenses =
+                db->FindLenses (camera, NULL, name.c_str (), LF_SEARCH_SORT_AND_UNIQUIFY);
+            print_lens_choices ("match", lenses);
+            lf_free (lenses);
+        }
+        std::string typed = parse_model (f [5]);
+        const lfLens **lenses =
+            typed.empty ()
+                ? db->FindLenses (camera, NULL, NULL, LF_SEARCH_SORT_AND_UNIQUIFY)
+                : db->FindLenses (NULL, NULL, typed.c_str (), LF_SEARCH_SORT_AND_UNIQUIFY);
+        print_lens_choices ("all", lenses);
+        lf_free (lenses);
+    }
+    else if (f [0] == "chosen_camera")
+    {
+        const lfCamera *camera = stored_camera (db, f [1]);
+        if (camera)
+            printf ("crop\t%.9g\n", camera->CropFactor);
+        else
+            printf ("crop\t-\n");
+    }
+    else if (f [0] == "chosen_lens")
+    {
+        const lfCamera *camera = stored_camera (db, f [1]);
+        const std::string &lens = f [2];
+        float crop = strtof (f [3].c_str (), NULL);
+        float focal = strtof (f [4].c_str (), NULL);
+        float aperture = strtof (f [5].c_str (), NULL);
+        float distance = strtof (f [6].c_str (), NULL);
+        int width = atoi (f [7].c_str ()), height = atoi (f [8].c_str ());
+        const lfLens **list =
+            lens.empty () ? NULL : db->FindLenses (camera, NULL, lens.c_str (), 0);
+        if (!list)
+        {
+            printf ("focal\t-\nscale\t-\n");
+            return;
+        }
+        if (list [0]->MinFocal >= list [0]->MaxFocal)
+        {
+            focal = list [0]->MinFocal;
+            printf ("focal");
+            put (focal);
+            printf ("\n");
+        }
+        else
+            printf ("focal\t-\n");
+        lfModifier *mod = new lfModifier (list [0], crop, width, height);
+        mod->Initialize (list [0], LF_PF_F32, focal, aperture, distance, 1.0f, LF_RECTILINEAR,
+                         modflags_to_lensfun_mods (7) & LF_MODIFY_ALL, false);
+        printf ("scale");
+        put (mod->GetAutoScale (false));
+        printf ("\n");
+        delete mod;
+        lf_free (list);
+    }
+}
+
+static int choices (const char *folder, const char *queries)
+{
+    lfDatabase *db = load (folder);
+    FILE *in = fopen (queries, "r");
+    if (!in)
+    {
+        fprintf (stderr, "cannot open %s\n", queries);
+        return 1;
+    }
+    char buffer [4096];
+    while (fgets (buffer, sizeof (buffer), in))
+    {
+        std::string line = buffer;
+        if (!line.empty () && line [line.size () - 1] == '\n')
+            line.erase (line.size () - 1);
+        if (line.empty () || line [0] == '#')
+            continue;
+        std::vector<std::string> f = split_tabs (line);
+        for (size_t i = 1; i < f.size (); i++)
+            f [i] = unescape (f [i]);
+        printf ("%s\n", line.c_str ());
+        size_t fields = f [0] == "cameras"         ? 3
+                        : f [0] == "every_camera"  ? 1
+                        : f [0] == "lenses"        ? 6
+                        : f [0] == "chosen_camera" ? 2
+                        : f [0] == "chosen_lens"   ? 9
+                                                   : 0;
+        // A line ends in no white space, so the empty fields at its end are left out.
+        if (f.size () < fields)
+            f.resize (fields);
+        if (fields == 0 || f.size () != fields)
+        {
+            fprintf (stderr, "not a query: %s\n", line.c_str ());
+            return 1;
+        }
+        print_choices (db, f);
+    }
+    fclose (in);
+    delete db;
+    return 0;
+}
+
 // The fixture's first lines: what wrote it, with which lensfun and GLib, and what its
 // lines hold.
 static void header (int argc, char **argv, const char *holds)
@@ -1205,6 +1427,8 @@ int main (int argc, char **argv)
         header (argc, argv, "Each map's function at each point, as lensfun-dump.cpp says.");
     else if (argc == 4 && !strcmp (argv [1], "defaults"))
         header (argc, argv, "Each query, then lensfun's answers, as lensfun-dump.cpp says.");
+    else if (argc == 4 && !strcmp (argv [1], "choices"))
+        header (argc, argv, "Each query, then lensfun's answers, as lensfun-dump.cpp says.");
 
     if (argc == 4 && !strcmp (argv [1], "lookup"))
         return lookup (argv [2], argv [3]);
@@ -1220,6 +1444,8 @@ int main (int argc, char **argv)
         return maps ();
     if (argc == 4 && !strcmp (argv [1], "defaults"))
         return defaults (argv [2], argv [3]);
+    if (argc == 4 && !strcmp (argv [1], "choices"))
+        return choices (argv [2], argv [3]);
     fprintf (stderr,
              "usage: lensfun-dump lookup DATA_DIR QUERIES\n"
              "       lensfun-dump names DATA_DIR\n"
@@ -1227,6 +1453,7 @@ int main (int argc, char **argv)
              "       lensfun-dump interpolate DATA_DIR EXTRA QUERIES\n"
              "       lensfun-dump modifier DATA_DIR EXTRA QUERIES\n"
              "       lensfun-dump maps\n"
-             "       lensfun-dump defaults DATA_DIR QUERIES\n");
+             "       lensfun-dump defaults DATA_DIR QUERIES\n"
+             "       lensfun-dump choices DATA_DIR QUERIES\n");
     return 2;
 }

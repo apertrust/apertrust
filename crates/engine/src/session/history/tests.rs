@@ -1221,6 +1221,9 @@ fn value_json(value: &ControlValue) -> String {
             let points: Vec<String> = points.iter().map(|[x, y]| format!("[{x},{y}]")).collect();
             format!(r#"{{"Points":[{}]}}"#, points.join(","))
         }
+        ControlValue::Text(text) => {
+            format!(r#"{{"Text":{}}}"#, serde_json::to_string(text).unwrap())
+        }
     }
 }
 

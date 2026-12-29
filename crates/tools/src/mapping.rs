@@ -41,7 +41,8 @@ pub struct Mapping {
 /// How a control's value becomes its parameter's, and back.
 #[derive(Debug, Clone, Copy)]
 pub enum Map {
-    /// The value as it is: a number as a float, a flag as a flag.
+    /// The value as it is: a number as a float, a flag as a flag, a text as a text of the
+    /// same most bytes (decision 169).
     Same,
     /// A choice's options, by id, against darktable's stored values.
     Choice(&'static [(&'static str, u32)]),
@@ -170,6 +171,7 @@ fn to_darktable(
     match (row.map, value) {
         (Map::Same, ControlValue::Number(number)) => Some(Value::Float(*number)),
         (Map::Same, ControlValue::Bool(flag)) => Some(Value::Bool(*flag)),
+        (Map::Same, ControlValue::Text(text)) => Some(Value::Text(text.clone())),
         (Map::Factor(factor), ControlValue::Number(number)) => {
             Some(Value::Float(stored(*number, factor)))
         }
@@ -192,6 +194,7 @@ fn from_darktable(kind: ControlKind, map: Map, value: Value) -> Option<ControlVa
             Some(ControlValue::Number(number))
         }
         (Map::Same, ControlKind::Bool { .. }, Value::Bool(flag)) => Some(ControlValue::Bool(flag)),
+        (Map::Same, ControlKind::Text { .. }, Value::Text(text)) => Some(ControlValue::Text(text)),
         (Map::Factor(factor), ControlKind::Number { .. }, Value::Float(number)) => {
             Some(ControlValue::Number(shown(number, factor)))
         }

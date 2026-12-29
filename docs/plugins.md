@@ -56,8 +56,8 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 
 ### Built and planned
 
-- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); notes from `prepare`, which the plan keeps and the session reports with the tool's state, Lens correction's the first (decision 171); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `Operation::text_choices` and `text_chosen` (decisions 165 and 171) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169) and a tool's text control; `Operation::text_choices` and `text_chosen` (decisions 165 and 171), Lens correction's the first; notes from `prepare`, which the plan keeps and the session reports with the tool's state, Lens correction's the first (decision 171); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
 
 ### Checking a change
 
@@ -146,11 +146,11 @@ Built for exposure, temperature, channelmixerrgb and rgbcurve, whose sidecar ent
 
 A warp that clamps its positions to its bounds and mirrors its taps at them does, rotate and perspective's. Crop's window, a translation with no pass, and orientation's turn, whose output is exactly what it reads, do not. An export at a size makes the whole stage before its resample where every geometry before the resample does or is of whole pixels. So the whole-image passes there cover the stage they are laid out as (decision 153; `docs/engine.md`, Size and resampling).
 
-**A text parameter's choices** (decisions 165 and 171, planned), in `src/text_choices.rs`; the text kind is decision 169's ([Parameters](#parameters)):
+**A text parameter's choices** (decisions 165 and 171, built), in `src/text_choices.rs`; the text kind is decision 169's ([Parameters](#parameters)):
 
-- `Operation::text_choices(param, params, image, typed) -> Result<Option<TextChoices>, Unavailable>`, `Ok(None)` by default, gives the values the parameter's tool can offer: `matches` for the photo first, then `all`, each `TextChoice { value, group, label, details }`. With `typed`, the matches of a typed name.
+- `Operation::text_choices(param, params, image, typed) -> Result<Option<TextChoices>, Unavailable>`, `Ok(None)` by default, gives the values the parameter's tool can offer: `matches` for the photo first, then `all`, each `TextChoice { value, group, label, details }`, the details a tooltip's lines by id. With `typed`, `all` holds the typed name's matches. `Err` says why the operation cannot list them.
 - `Operation::text_chosen(param, params, image)`, none by default, gives the follow writes for the value `params` hold, as parameters. The session turns each into the value of the control that owns it, through the tool's binding (decision 29), and writes them in the same change.
-- Lens correction's crate answers both for `camera` and `lens` from lensfun's database, which `apertrust-tools` cannot reach. A client asks for the lists with `Command::TextChoices`, only when it shows them, since they come to about 100 KB ([session-protocol.md](session-protocol.md#commands-planned), [lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+- Lens correction's crate answers both for `camera` and `lens` from lensfun's database, which `apertrust-tools` cannot reach (`lensfun/choices.rs`), held to lensfun's own lookups by `tools/lensfun-dump/`'s `choices` command. A client asks for the lists with `Command::TextChoices`, only when it shows them, since they come to about 100 KB ([session-protocol.md](session-protocol.md#commands), [lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
 
 ### Parameters
 
@@ -167,7 +167,7 @@ Parameters cross the interface as data (decision 21): names mapped to numbers, w
 - **As text:** `Param::parse` and `Param::text` take and give it as it is. The sidecar holds it as an attribute's text, escaped by the XMP layer.
 - **On the CPU alone:** `prepare` reads `ParamValues::text(name)` and writes only numbers for the kernels. The CLI's drag and reference matching pass text parameters by.
 - **Not `Copy`:** `Value` and `apertrust_tools::Setting` are `Clone`. `ParamValues::get` returns a clone, `iter` yields references, and `Param::check` and `Param::text` take a reference.
-- **A tool binds it** through a text control, planned with Lens Correction's Lensfun rows: `ControlKind::Text` and `ControlValue::Text`, with the same `max_bytes` (`Map::Same`). Lens Correction's lens list row draws it, its choices from `Operation::text_choices`. Until then no control holds a text, and a tool that owns a text parameter fixes it (`ProcessingTool::fixed`).
+- **A tool binds it** through a text control (built): `ControlKind::Text { default, max_bytes }` and `ControlValue::Text`, checked, cut and read as the parameter is, mapped in one row of the tool's mapping table as it is (`Map::Same`) to a text parameter of the same `max_bytes`, which the tools' check holds. Lens Correction's lens list row will draw it, its choices from `Operation::text_choices`. Until that row is built, Lens Correction fixes its text parameters (`ProcessingTool::fixed`).
 - **A darktable decoder** reads a `char[N]` up to its first NUL as UTF-8 and cuts it to `max_bytes`; bytes that are not UTF-8 refuse the entry (`NotPorted`, naming the field).
 - **An addition:** a text parameter or control raises no version. A build without it opens an edit holding it for viewing only (decision 43).
 

@@ -1,0 +1,82 @@
+# The queries `lensfun-dump choices` answers into crates/op/lens/tests/fixtures/choices.txt,
+# one a line, tab-separated, with \t, \n, \\ and \xHH escapes in a field:
+#   cameras MODEL TYPED
+#   every_camera
+#   lenses MAKER MODEL LENS CAMERA TYPED
+#   chosen_camera CAMERA
+#   chosen_lens CAMERA LENS CROP FOCAL APERTURE DISTANCE WIDTH HEIGHT
+# MODEL and MAKER, MODEL and LENS are the photo's EXIF, CAMERA and LENS of chosen_lens the
+# stored parameters, TYPED a typed name, empty for none, an empty field at a line's end
+# left out (lensfun-dump.cpp says what each
+# answers). src/lensfun/choices/tests.rs holds the Lensfun method's lists and follow
+# writes to lensfun's answers.
+
+# The cameras matching the photo: Bayer and X-Trans, interchangeable lenses and fixed,
+# a model several cameras share, an unknown one and none.
+cameras	Canon EOS 40D
+cameras	Canon EOS 5D Mark III
+cameras	X-T5
+cameras	X100V
+cameras	ILCE-7RM5
+cameras	NIKON Z 6
+cameras	E-M1MarkIII
+cameras	DSC-RX100
+cameras	LEICA Q2
+cameras	PENTAX K-1 Mark II
+cameras	DC-S5M2
+cameras	Mystery Cam X1
+cameras
+cameras	  Canon EOS 40D
+# Typed names, beside the photo's.
+cameras	Canon EOS 40D	EOS 5D
+cameras	X-T5	X-T3
+cameras		D850
+cameras		Mystery
+cameras		\x20\x20\x20
+every_camera
+# The lenses: the photo's lens found on the stored camera, and every lens for it, on
+# several mounts, a crop camera with its compatible mounts, fixed-lens compacts, an
+# X-Trans body and a lens the database lacks.
+lenses	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	Canon EOS 40D
+lenses	Canon	Canon EOS 5D Mark III	EF70-200mm f/2.8L IS II USM	Canon EOS 5D Mark III
+lenses	FUJIFILM	X-T5	XF18mmF2 R	X-T5
+lenses	SONY	ILCE-7RM5	FE 50mm F1.2 GM	ILCE-7RM5
+lenses	NIKON CORPORATION	NIKON Z 6	Nikkor Z 24-70mm f/4 S	NIKON Z 6
+lenses	OLYMPUS CORPORATION	E-M1MarkIII	M.Zuiko Digital ED 12-40mm F2.8 Pro	E-M1MarkIII
+lenses	SONY	DSC-RX100		DSC-RX100
+lenses	LEICA CAMERA AG	LEICA Q2	28.0 mm f/1.7	LEICA Q2
+lenses	FUJIFILM	X100V		X100V
+lenses	Panasonic	DC-S5M2	SAMYANG 35-150mm F2-2.8	DC-S5M2
+lenses	RICOH IMAGING COMPANY, LTD.	PENTAX K-1 Mark II		PENTAX K-1 Mark II
+# Another camera picked by hand than the photo's: the photo's lens searched on it.
+lenses	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	Canon EOS 5D Mark III
+# An unknown camera: no lens without a name, the photo's name on every mount.
+lenses	Mystery	Mystery Cam X1	Canon EF 50mm f/1.8 II	Mystery Cam X1
+lenses
+# Typed names, on every mount, with a known camera and with none.
+lenses	Canon	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	Canon EOS 40D	50mm f/1.8
+lenses	Mystery	Mystery Cam X1		Mystery Cam X1	Sigma 18-35mm
+lenses	FUJIFILM	X-T5	XF18mmF2 R	X-T5	XF 23mm
+lenses	FUJIFILM	X-T5	XF18mmF2 R	X-T5	Nothing at all
+# What a camera chosen writes: its crop factor, or nothing where it is unknown.
+chosen_camera	Canon EOS 40D
+chosen_camera	Canon EOS 5D Mark III
+chosen_camera	X-T5
+chosen_camera	DSC-RX100
+chosen_camera	Mystery Cam X1
+# What a lens chosen writes: a prime's focal length and the automatic scale, a zoom's
+# scale alone, fixed lenses, on a known camera and with none, and nothing for a lens not
+# found.
+chosen_lens	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	1.62199998	100	8	3.32	3888	2592
+chosen_lens	Canon EOS 40D	Canon EF 100mm f/2.8 Macro USM	1.62199998	50	8	3.32	3888	2592
+chosen_lens	Canon EOS 5D Mark III	Canon EF 70-200mm f/2.8L IS II USM	1	135	4	10	5760	3840
+chosen_lens	X-T5	XF18mmF2 R	1.52999997	18	2	1000	7728	5152
+# A prime stored at another focal length than its own: its own written, and the scale at
+# it. The Sigma 15mm's scale is the same at both; the Sigma 10mm's, a fisheye made
+# rectilinear, is not, so it tells the prime's focal length from the stored one.
+chosen_lens	Canon EOS 40D	Sigma 15mm f/2.8 EX DG Diagonal Fisheye	1.62199998	50	2.8	1000	3888	2592
+chosen_lens	Canon EOS 40D	Sigma 10mm f/2.8 EX DC Fisheye HSM	1.62199998	50	2.8	1000	3888	2592
+chosen_lens	DSC-RX100	DSC-RX100 & compatibles (Standard)	2.73000002	10.4	1.8	1000	5472	3648
+chosen_lens	LEICA Q2	LEICA Q2 & compatibles	1	28	1.7	1000	8368	5584
+chosen_lens	Mystery Cam X1	Canon EF 50mm f/1.8 II	1.5	50	1.8	1000	6000	4000
+chosen_lens	Canon EOS 40D	Mystery 123mm f/9	1.62199998	123	9	2	3888	2592

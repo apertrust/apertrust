@@ -64,7 +64,7 @@ Lens correction follows darktable 5.8.0 (0166). darktable 5.8.0 builds against l
 
 **The shading warning:** where the method is Lensfun, the mode correct, vignetting asked for and done, and the camera applied its own shading compensation (`Camera::shading_compensation`, 0166), the operation reports that vignetting may be corrected twice, as 5.8.0's "vignetting may be overcorrected". The tool shows it.
 
-**A text parameter's choices for its tool** (planned): `Operation::text_choices` in `apertrust-plugin`, as decision 171 shapes it. The lens crate answers it with the cameras, and with the lenses for the chosen camera or for a typed name on every mount. A client asks the session for them when it shows a list, since `apertrust-tools` reaches no operation crate. The automatic scale reaches the tool through `Operation::computed("lensfun_autoscale")`.
+**A text parameter's choices for its tool** (built): `Operation::text_choices` in `apertrust-plugin`, as decision 171 shapes it. The lens crate answers it with the cameras, and with the lenses for the chosen camera or for a typed name on every mount. A client asks the session for them when it shows a list, since `apertrust-tools` reaches no operation crate. The automatic scale reaches the tool through `Operation::computed("lensfun_autoscale")`.
 
 **No gradient slot** for the Lensfun method ([0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)): the four embedded fine-tunes' derivatives are 0 under it.
 

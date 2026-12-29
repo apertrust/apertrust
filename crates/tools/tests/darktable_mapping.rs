@@ -113,6 +113,12 @@ fn values_of(control: &Control) -> Vec<ControlValue> {
             [0.5, 0.75],
             [1.0, 1.0],
         ])],
+        ControlKind::Text { default, .. } => {
+            vec![
+                ControlValue::Text(String::new()),
+                ControlValue::Text(default.to_owned()),
+            ]
+        }
     }
 }
 
