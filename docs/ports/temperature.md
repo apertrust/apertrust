@@ -22,7 +22,7 @@ Ported. The kernel is `slang/temperature.slang` in `crates/op/temperature`, with
   - As shot and Camera reference applying the photo's own coefficients (`_own_coeffs`, `_params_mode`);
   - what it applied carried in the image context as `pipe->wb` (`_wb_from_params`).
 
-  `raw-run --reference master` renders with darktable's nightly build of that commit; every other check, the exit test included, stays on the reference release, which gets As shot with the late correction as "as shot to reference".
+  `raw-run --reference master` renders with darktable's nightly build of that commit, and `--reference next` with 5.8.0's package (decision 166); every other check, the exit test included, stays on the reference release, which gets As shot with the late correction as "as shot to reference".
 - **Off** (decision 115): a plain skip, coefficients 1 and no late correction, as master's disabled module is (Setup).
 
 ## Purpose
@@ -173,7 +173,7 @@ None: the raw stage exports no derivatives (decision 21).
 
 ## Test plan
 
-- **`apertrust-golden raw-run`:** the raw stage and colorin on the GPU with their defaults, against darktable's render with the same parameters, Apertrust's mode and late correction included. `--white-balance` sets the state on both sides: `defaults`, As shot with the late correction (decision 27); `as-shot`, without it, so colorin applies none; `camera-reference`, on master alone, since the reference release applies the stored coefficients in Camera reference where master applies the camera's D65 ones, so the harness refuses it there; `user`, the as-shot coefficients times 1.1, 1 and 0.9, user modified, with it. The reference release takes As shot with the late correction as "as shot to reference", a camera preset one position higher, and has no `user` with it. `--reference master` renders with master's darktable-cli, version 5 written as it is, highlight reconstruction off on both sides, its other changes on master not ported.
+- **`apertrust-golden raw-run`:** the raw stage and colorin on the GPU with their defaults, against darktable's render with the same parameters, Apertrust's mode and late correction included. `--white-balance` sets the state on both sides: `defaults`, As shot with the late correction (decision 27); `as-shot`, without it, so colorin applies none; `camera-reference`, on master and 5.8.0 alone, since the reference release applies the stored coefficients in Camera reference where they apply the camera's D65 ones, so the harness refuses it there; `user`, the as-shot coefficients times 1.1, 1 and 0.9, user modified, with it. The reference release takes As shot with the late correction as "as shot to reference", a camera preset one position higher, and has no `user` with it. `--reference master` renders with master's darktable-cli and `--reference next` with 5.8.0's (decision 166), version 5 written as it is, highlight reconstruction off on both sides, its other changes since the reference release not ported.
 - **`apertrust-golden raw-defaults`:** darktable's own coefficients, from a render in the display-referred workflow with temperature removed from the history and Apertrust's rawprepare parameters written in, as each colour's slope against rawprepare's output computed from the raw.
 - **Engine test** (`crates/engine/tests/pipeline.rs`): rawprepare then temperature on a sensor cropped at odd coordinates, where red and blue would swap if the colours came from the crop.
 - **Unit tests:**

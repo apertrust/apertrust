@@ -90,7 +90,7 @@ The module's own `show`, `reset` and `presets` elements are the node `tool-input
 - **`apertrust-golden raw-run`:** the raw stage and colorin with their defaults, against darktable with the same raw-stage parameters and its own default input profile (the embedded matrix for DNGs, the standard matrix otherwise). Temperature is as Apertrust has it on both sides:
   - its default, as shot with the late correction wherever the camera has a colour matrix (decision 27), "as shot to reference" to the reference release, so the late correction runs too;
   - or with `--white-balance as-shot`, without the late correction;
-  - `--white-balance camera-reference` and `user`, and `--reference master` against darktable's master (`docs/ports/temperature.md`, Test plan).
+  - `--white-balance camera-reference` and `user`, and `--reference master` against darktable's master or `--reference next` against 5.8.0 (`docs/ports/temperature.md`, Test plan).
 - **`apertrust-golden run colorin-*`:** one case per clipping profile and one with blue mapping on, test 0001-exposure's sidecar with colorin set to the standard matrix and the option. darktable cannot switch colorin off. So each case's input renders it at linear Rec2020 in with neither option, an identity. The case's temperature gives no late correction.
 - **GPU tests** (`crates/golden/tests/colorin.rs`): the clamp at its edges, just below 0, at 0, at 1 and just above 1, in each clipping profile, and blue mapping against its formula on the CPU.
 - **Unit tests:**
