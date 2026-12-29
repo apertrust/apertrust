@@ -273,8 +273,8 @@ tool-levels-control-preserve_colours-promise = Keeps each pixel's color while th
 tool-levels-picker-grey-label = Gray
 tool-levels-picker-grey-full = Pick gray
 tool-levels-picker-grey-promise = Sets Gray from a spot of the photo, in the shown tab’s channel.
-tool-levels-picker-grey-what = Click a spot to make its tone middle gray.
-tool-levels-picker-grey-what-touch = Tap a spot to make its tone middle gray.
+tool-levels-picker-grey-what = Click a spot to set Gray from its tone.
+tool-levels-picker-grey-what-touch = Tap a spot to set Gray from its tone.
 tool-levels-picker-fit_area-promise = Sets black and white to the darkest and brightest tones of an area you draw, and gray halfway, in the shown tab’s channel. Esc to stop.
 tool-levels-picker-whole_photo-promise = Sets black and white to the photo’s darkest and brightest tones, and gray halfway, in the shown tab’s channel.
 
