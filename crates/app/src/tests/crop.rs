@@ -667,7 +667,7 @@ fn choose_in_list(harness: &mut Harness<'static, Bench>, name: &str) {
     harness.run();
 }
 
-/// The Crop group's list holds the frame's two ways up, a separator and the 22 aspects, with
+/// The Crop group's list holds the frame's two ways up, a separator and the 23 aspects, with
 /// no heading and no icon: the way up the frame has checked, X on the other, the aspect it
 /// is at checked, none for a typed ratio, Freehand for 0:0.
 #[test]
@@ -678,7 +678,7 @@ fn the_crop_group_s_list_holds_the_ways_up_a_separator_and_the_aspects() {
     let lines: Vec<String> = (menu.query_all_by_role(Role::MenuItemRadio))
         .map(|line| line.accesskit_node().label().unwrap_or_default().to_owned())
         .collect();
-    assert_eq!(lines.len(), 2 + 22);
+    assert_eq!(lines.len(), 2 + 23);
     assert_eq!(
         lines[..3],
         ["Landscape orientation", "Portrait orientation", "Freehand"]
@@ -730,7 +730,7 @@ fn the_crop_group_s_list_holds_the_ways_up_a_separator_and_the_aspects() {
 /// An aspect chosen in the well leaves what the same aspect chosen in the Aspect row does:
 /// the same command, so the same edit and the same history step, and the same aspect
 /// remembered; the one already checked sends nothing, in either; and the choice makes Crop
-/// the cursor chosen, its frame turned on after the change; for each of the 22 aspects, on
+/// the cursor chosen, its frame turned on after the change; for each of the 23 aspects, on
 /// a landscape frame and a portrait one; in a window tall enough for the whole list.
 #[test]
 fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
@@ -744,7 +744,7 @@ fn an_aspect_chosen_in_the_well_does_what_the_aspect_row_does() {
     let options: Vec<String> = (menu.query_all_by_role(Role::MenuItemRadio).skip(2))
         .map(|line| line.accesskit_node().label().unwrap_or_default().to_owned())
         .collect();
-    assert_eq!(options.len(), 22);
+    assert_eq!(options.len(), 23);
     for (frame, set) in [("landscape", AT_3_2), ("portrait", PORTRAIT)] {
         for option in &options {
             let mut panel = crop_bench(&set);

@@ -274,8 +274,8 @@ fn label(values: &Controls, image: &ImageContext) -> MarkLabel {
 /// "9:7", US Letter's 110:85 as "22:17", the panorama's 300:100 as "3:1", the print's
 /// 2445:2032 as "6:5"; √2 and the golden ratio by their symbols, "√2:1" and "φ:1"
 /// (`tool-crop-frame-root-two`, `-golden`, each with its `-tall`); other terms up to 99
-/// as they are, "3:2" or "2:3" (`tool-crop-frame-aspect`); larger ones, the cinema ratios',
-/// as their ratio to two places, "1.85:1" (`-wide`, `-tall`).
+/// as they are, "3:2" or "2:3" (`tool-crop-frame-aspect`); larger ones, the cinema ratios'
+/// and 1080:566, as their ratio to two places, "1.85:1" or "1.91:1" (`-wide`, `-tall`).
 pub fn aspect_words([long, short]: [i32; 2], tall: bool) -> MarkWords {
     let option = (ASPECTS.iter())
         .find(|(_, terms)| *terms == [long, short])

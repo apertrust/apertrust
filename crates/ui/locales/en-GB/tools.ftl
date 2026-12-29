@@ -2070,6 +2070,7 @@ tool-crop-preset-aspect_ratio-option-ratio_16_10 = 16:10
 tool-crop-preset-aspect_ratio-option-ratio_phi_1 = φ:1, golden ratio
 tool-crop-preset-aspect_ratio-option-ratio_16_9 = 16:9, HDTV
 tool-crop-preset-aspect_ratio-option-ratio_1_85_1 = 1.85:1, widescreen
+tool-crop-preset-aspect_ratio-option-ratio_1_91_1 = 1.91:1
 tool-crop-preset-aspect_ratio-option-ratio_2_1 = 2:1, Univisium
 tool-crop-preset-aspect_ratio-option-ratio_2_35_1 = 2.35:1, CinemaScope
 tool-crop-preset-aspect_ratio-option-ratio_2_37_1 = 2.37:1, ultrawide

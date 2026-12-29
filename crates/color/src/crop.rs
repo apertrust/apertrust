@@ -114,8 +114,9 @@ pub fn region_corner(full: [u32; 2], scale: f32, frame: [f32; 4], at: [u32; 2]) 
 mod tests {
     use super::*;
 
-    /// darktable's 22 aspects (`crop.c:1266`), `d` and `n`, and whether each is exact.
-    const ASPECTS: [(&str, i32, i32, bool); 22] = [
+    /// darktable's aspects, 22 at `crop.c:1266` and 5.8's 1.91:1, `d` and `n`, and whether
+    /// each is exact.
+    const ASPECTS: [(&str, i32, i32, bool); 23] = [
         ("freehand", 0, 0, false),
         ("original image", 1, 0, false),
         ("square", 1, 1, false),
@@ -132,6 +133,7 @@ mod tests {
         ("golden cut", 16_180_340, 10_000_000, false),
         ("16:9", 16, 9, true),
         ("widescreen", 185, 100, false),
+        ("1.91:1", 1080, 566, false),
         ("2:1", 2, 1, true),
         ("CinemaScope", 235, 100, false),
         ("21:9", 237, 100, false),

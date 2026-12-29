@@ -155,10 +155,11 @@ fn terms(option: &str) -> [i32; 2] {
     ASPECTS.iter().find(|(id, _)| *id == option).unwrap().1
 }
 
-/// darktable's 22 aspects in its order, freehand and the original image first, the rest
-/// by their ratio; each option after Square reads its ratio first, the longer term first,
-/// "3:2" or "1.85:1", √2 and φ by their symbols, within 0.01 of its terms', then a name
-/// after a comma where it has one, and no ratio as a decimal after it.
+/// darktable's aspects in its order, 5.8's 1.91:1 among them, freehand and the original
+/// image first, the rest by their ratio; each option after Square reads its ratio first,
+/// the longer term first, "3:2" or "1.85:1", √2 and φ by their symbols, within 0.01 of
+/// its terms', then a name after a comma where it has one, and no ratio as a decimal
+/// after it.
 #[test]
 fn the_aspect_list_is_darktables() {
     let ids: Vec<&str> = ASPECTS.iter().map(|(id, _)| *id).collect();
@@ -689,6 +690,42 @@ fn x11_an_aspect_option_holds_the_frame_at_it() {
                 _ => 16.0 / 9.0,
             };
             assert!((ratio - expected_ratio).abs() < 0.01, "{option}: {w}×{h}");
+        }
+    }
+}
+
+/// darktable 5.8's 1.91:1 frames a landscape and a portrait photo at 1080:566, the
+/// photo's way up as chosen and the other after the flip, the list showing it both ways.
+#[test]
+fn x11_1_91_1_frames_the_photo_at_1080_566_both_ways_up() {
+    for (width, height) in [(6000, 4000), (4000, 6000)] {
+        let image = photo(width, height);
+        let base = Base::new(OPERATIONS, &image);
+        let mut edit = Edit::default();
+        edit.apply_preset(TOOL, ASPECT, "ratio_1_91_1", &image, &base)
+            .unwrap();
+        let photo_is_tall = height > width;
+        for tall in [photo_is_tall, !photo_is_tall] {
+            let values = every(&edit, &image);
+            let [w, h] = [WIDTH, HEIGHT].map(|side| TOOL.worked(side, &values, &image).unwrap());
+            assert_eq!(h > w, tall, "{width}×{height}: {w}×{h}");
+            let ratio = w.max(h) / w.min(h);
+            assert!(
+                (ratio - 1080.0 / 566.0).abs() < 0.002,
+                "{width}×{height}: {w}×{h}"
+            );
+            assert_eq!(
+                [values.number(RATIO_D).abs(), values.number(RATIO_N)],
+                [1080.0, 566.0]
+            );
+            assert_eq!(
+                TOOL.matching(ASPECT, &values, &image).as_deref(),
+                Some("ratio_1_91_1")
+            );
+            let writes = TOOL
+                .action(FLIP, &values, &PublishedValues::default(), &image)
+                .unwrap();
+            set_together(&mut edit, &writes, &image);
         }
     }
 }

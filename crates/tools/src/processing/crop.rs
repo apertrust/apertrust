@@ -113,8 +113,9 @@ const TERMS: f32 = 16_777_216.0;
 
 /// darktable's aspects (`gui_init`, `crop.c:1267-1290`), in its sorted order, which
 /// `_aspect_ratio_cmp` keeps and its de-duplication leaves whole: each option's id and the
-/// terms it writes, `ratio_d` then `ratio_n`.
-pub const ASPECTS: [(&str, [i32; 2]); 22] = [
+/// terms it writes, `ratio_d` then `ratio_n`. `ratio_1_91_1` alone is darktable 5.8's,
+/// ahead of the reference release (`release-5.8.0`, `crop.c:1350`).
+pub const ASPECTS: [(&str, [i32; 2]); 23] = [
     ("freehand", [0, 0]),
     ("original_image", [1, 0]),
     ("square", [1, 1]),
@@ -131,6 +132,7 @@ pub const ASPECTS: [(&str, [i32; 2]); 22] = [
     ("ratio_phi_1", [16_180_340, 10_000_000]),
     ("ratio_16_9", [16, 9]),
     ("ratio_1_85_1", [185, 100]),
+    ("ratio_1_91_1", [1080, 566]),
     ("ratio_2_1", [2, 1]),
     ("ratio_2_35_1", [235, 100]),
     ("ratio_2_37_1", [237, 100]),
@@ -144,8 +146,8 @@ pub const ASPECTS: [(&str, [i32; 2]); 22] = [
 pub const ORIGINAL: [i32; 2] = ASPECTS[1].1;
 
 /// The Aspect row's options, [`ASPECTS`]' ids.
-const OPTIONS: [&str; 22] = {
-    let mut ids = [""; 22];
+const OPTIONS: [&str; 23] = {
+    let mut ids = [""; 23];
     let mut at = 0;
     while at < ids.len() {
         ids[at] = ASPECTS[at].0;

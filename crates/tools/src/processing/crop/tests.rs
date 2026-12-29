@@ -183,11 +183,11 @@ fn its_sliders_are_darktable_s() {
     assert_eq!(range.step, moved[0].step());
 }
 
-/// darktable's 22 aspects in its sorted order, from freehand and the original image to
-/// the least square, each pair once.
+/// darktable's aspects, 22 and 5.8's 1.91:1, in its sorted order, from freehand and the
+/// original image to the least square, each pair once.
 #[test]
 fn the_aspect_list_is_darktables_in_its_order() {
-    assert_eq!(OPTIONS.len(), 22);
+    assert_eq!(OPTIONS.len(), 23);
     let ratios: Vec<f32> = ASPECTS[2..]
         .iter()
         .map(|(_, [d, n])| (*d).max(*n) as f32 / (*d).min(*n) as f32)
