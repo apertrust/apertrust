@@ -49,6 +49,8 @@ tool-raw_black_white_point-control-flat_field_correction-full = Flat field corre
 tool-raw_black_white_point-control-flat_field_correction-promise = Evens out brightness that falls off towards the corners, using a correction map stored in the raw. Only some raws carry one.
 tool-raw_black_white_point-control-flat_field_correction-option-disabled = Disabled
 tool-raw_black_white_point-control-flat_field_correction-option-embedded_gainmap = Embedded GainMap
+tool-raw_black_white_point-warning-invalid_white_point = Invalid white point
+tool-raw_black_white_point-warning-invalid_white_point-promise = The white point is not above the black level. The maximum value is used instead; set a correct white point.
 
 ## Highlight reconstruction (docs/tools/highlight-reconstruction.md): darktable's
 ## highlight reconstruction, its labels and tooltips in British English.

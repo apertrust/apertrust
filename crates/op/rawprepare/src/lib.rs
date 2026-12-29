@@ -19,15 +19,18 @@
 //! (`src/iop/rawprepare.c`): crops the sensor's 16-bit mosaic to the developed area
 //! and scales it so black is 0 and the white point 1, with a black level for each
 //! position of the 2×2 pattern of row and column parities on the sensor. The first
-//! operation of the raw stage; `docs/ports/rawprepare.md` is its spec.
+//! operation of the raw stage; `docs/ports/rawprepare.md` is its spec. A white point not
+//! above the black levels follows darktable 5.8.0 (`56b0ca0081`): the full range, with a
+//! note that the white point is invalid.
 //!
 //! Not ported yet: the embedded DNG gain maps of flat-field correction, which rawler
 //! does not read, and raws that are not 16-bit mosaics, which the engine does not
 //! upload.
 
 use apertrust_plugin::{
-    Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, PrepareError, Prepared, Provenance, Schema, Slot, Stage, Strips, Value,
+    Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Note, NoteKind,
+    Operation, Param, ParamValues, PrepareError, Prepared, Provenance, Schema, Slot, Stage, Strips,
+    Value,
 };
 
 /// Generated from `slang/rawprepare.slang`.
@@ -61,8 +64,12 @@ static MANIFEST: Manifest = Manifest {
         commit: "20891f6c6f",
         sources: &["src/iop/rawprepare.c", "data/kernels/basic.cl"],
     }),
-    notes: &[],
+    notes: &[INVALID_WHITE_POINT],
 };
+
+/// The note `prepare` gives while the white point is not above every black level, which
+/// it replaces by the full range, darktable 5.8's "invalid white point" (decision 171).
+pub const INVALID_WHITE_POINT: &str = "invalid_white_point";
 
 const fn level(name: &'static str, default: i64) -> Param {
     Param {
@@ -111,8 +118,27 @@ static SCHEMA: Schema = Schema {
 };
 
 /// The least a black level's divisor, the white point less it, may be: one level, what a
-/// white point one above the black gives, the levels being whole numbers.
+/// white point one above the black gives, the levels being whole numbers. Only a black at
+/// 65535 comes below it, where darktable 5.8's full range still divides by 0.
 const MIN_DIVISOR: f32 = 1.0;
+
+/// The white point the operation uses and publishes, and whether the parameters' was
+/// invalid: darktable 5.8's `commit_params` (`56b0ca0081`), where a white point at or
+/// below the largest black level gives every position the full range, 65535, in place of
+/// a divisor of 0 or less.
+fn white_point(params: &ParamValues) -> (u32, bool) {
+    let white = params.int("raw_white_point");
+    let max_black = BLACK
+        .iter()
+        .map(|&name| params.int(name))
+        .max()
+        .unwrap_or(0);
+    if white <= max_black {
+        (u32::from(u16::MAX), true)
+    } else {
+        (white as u32, false)
+    }
+}
 
 /// A level as darktable's parameters hold it: a whole number in 16 bits.
 fn whole(value: f32) -> i64 {
@@ -189,7 +215,7 @@ impl Operation for Rawprepare {
         // averaged and rounded, and the white point (`dsc.rawprepare`, decision 87).
         let blacks: f32 = BLACK.iter().map(|&name| params.int(name) as f32).sum();
         let raw_black = (blacks / 4.0).round() as u32;
-        let raw_white = params.int("raw_white_point") as u32;
+        let (raw_white, invalid) = white_point(params);
         // A crop that leaves nothing gives an empty output, which planning refuses.
         let output = ImageDesc {
             width: input.width.saturating_sub(left + margin("right")),
@@ -202,12 +228,11 @@ impl Operation for Rawprepare {
             raw_white,
             ..*input
         };
-        // darktable `commit_params`: subtract black, divide by white less black. A white
-        // point at or below a black level would divide by 0 or less, which darktable
-        // does, writing infinities, NaN or an inverted mosaic for every later operation;
-        // the divisor is kept at least one level, the least a white above the black gives,
-        // so the output is finite and anything else is darktable's bit for bit.
-        let white = params.int("raw_white_point") as f32;
+        // darktable `commit_params`: subtract black, divide by white less black, the white
+        // the full range where the parameters' is not above every black. A black at 65535
+        // would still divide by 0, which darktable does; that divisor is kept at one
+        // level, so the output is finite and anything else is darktable's bit for bit.
+        let white = raw_white as f32;
         let sub = BLACK.map(|name| params.int(name) as f32);
         let div = sub.map(|black| (white - black).max(MIN_DIVISOR));
         // `RawprepareParams` in the kernel.
@@ -220,9 +245,23 @@ impl Operation for Rawprepare {
         }
         let mut prepared = Prepared::per_pixel(input, bytes, Vec::new());
         prepared.output = output;
+        if invalid {
+            prepared.notes.push(Note {
+                id: INVALID_WHITE_POINT,
+                kind: NoteKind::Warning,
+                // darktable's words for its log, `commit_params`' trouble message.
+                text: "white point not above black level, using maximum".to_owned(),
+            });
+        }
         // One photosite each, read where the crop puts it on the sensor (decision 14).
         prepared.passes[0].strips = Some(Strips::PER_PIXEL);
         Ok(prepared)
+    }
+
+    /// Only a white point not above every black level gives a note, the full range taking
+    /// its place.
+    fn can_note(&self, params: &ParamValues) -> bool {
+        white_point(params).1
     }
 }
 
@@ -361,39 +400,85 @@ mod tests {
         assert_eq!(div, [65535.0; 4]);
     }
 
-    /// A white point at a black level, or below it, keeps the divisor at one level, so
-    /// every photosite from 0 to 65535 scales to a finite value; one above it is
-    /// darktable's divisor, white less black, unchanged.
+    /// The output's published levels and the notes' ids.
+    fn published(prepared: &Prepared) -> ((u32, u32), Vec<&'static str>) {
+        let levels = (prepared.output.raw_black, prepared.output.raw_white);
+        (levels, prepared.notes.iter().map(|note| note.id).collect())
+    }
+
+    /// darktable 5.8's rule: a white point at or below the largest black level, whether
+    /// below one black, below all or equal to the largest, gives every position the full
+    /// range, divides by 65535 less its black, publishes 65535 and notes the white point
+    /// invalid, which `can_note` says it can.
     #[test]
-    fn a_white_point_at_or_below_a_black_level_gives_finite_output() {
-        let image = raw(uniform(1024.0), 4095.0);
-        for (white, divisor) in [
-            (1024, 1.0),
-            (1000, 1.0),
-            (0, 1.0),
-            (1025, 1.0),
-            (4095, 3071.0),
-        ] {
-            let mut values = ParamValues::new();
-            values.set("raw_white_point", Value::Int(white));
-            let (_, sub, div) = kernel_params(&prepare(&image, &values).unwrap());
-            assert_eq!(div, [divisor; 4], "white {white}");
-            for raw in [0.0, 1024.0, 65535.0] {
-                for (sub, div) in sub.iter().zip(div) {
-                    assert!(((raw - sub) / div).is_finite(), "white {white}, raw {raw}");
-                }
-            }
-        }
-        // Per position: a black above the white point keeps its own divisor at one level.
+    fn a_white_point_not_above_every_black_level_takes_the_full_range() {
         let black = Pattern {
             width: 2,
             height: 2,
             values: vec![1000.0, 1000.0, 2000.0, 2000.0],
         };
-        let (_, sub, div) =
-            kernel_params(&prepare(&raw(black, 1500.0), &ParamValues::new()).unwrap());
-        assert_eq!(sub, [1000.0, 1000.0, 2000.0, 2000.0]);
-        assert_eq!(div, [500.0, 500.0, 1.0, 1.0]);
+        let image = raw(black, 4095.0);
+        // Below the two blacks at 2000 only, below all four, and at the largest.
+        for white in [1500, 500, 0, 2000] {
+            let mut values = ParamValues::new();
+            values.set("raw_white_point", Value::Int(white));
+            let prepared = prepare(&image, &values).unwrap();
+            let (_, sub, div) = kernel_params(&prepared);
+            assert_eq!(sub, [1000.0, 1000.0, 2000.0, 2000.0], "white {white}");
+            assert_eq!(div, [64535.0, 64535.0, 63535.0, 63535.0], "white {white}");
+            assert_eq!(
+                published(&prepared),
+                ((1500, 65535), vec![INVALID_WHITE_POINT]),
+                "white {white}"
+            );
+            assert_eq!(prepared.notes[0].kind, NoteKind::Warning);
+            let params = SCHEMA
+                .resolve_over(&Rawprepare.defaults(&image), &values)
+                .unwrap();
+            assert!(Rawprepare.can_note(&params), "white {white}");
+        }
+        // One above the largest black is valid: darktable's divisor, no note.
+        let mut values = ParamValues::new();
+        values.set("raw_white_point", Value::Int(2001));
+        let prepared = prepare(&image, &values).unwrap();
+        let (_, _, div) = kernel_params(&prepared);
+        assert_eq!(div, [1001.0, 1001.0, 1.0, 1.0]);
+        assert_eq!(published(&prepared), ((1500, 2001), vec![]));
+        let params = SCHEMA
+            .resolve_over(&Rawprepare.defaults(&image), &values)
+            .unwrap();
+        assert!(!Rawprepare.can_note(&params));
+    }
+
+    /// The raw's own levels give no note, and `can_note` says they cannot.
+    #[test]
+    fn a_white_point_above_the_black_levels_gives_no_note() {
+        let image = raw(uniform(1023.4), 13600.0);
+        let prepared = prepare(&image, &ParamValues::new()).unwrap();
+        assert!(prepared.notes.is_empty());
+        let params = SCHEMA
+            .resolve_over(&Rawprepare.defaults(&image), &ParamValues::new())
+            .unwrap();
+        assert!(!Rawprepare.can_note(&params));
+    }
+
+    /// A black at 65535 leaves no white above it, and darktable 5.8's full range divides
+    /// by 0 there: that position's divisor is kept at one level, so every photosite scales
+    /// to a finite value; the other positions take the full range.
+    #[test]
+    fn a_black_level_at_the_maximum_keeps_its_divisor_at_one_level() {
+        let mut values = ParamValues::new();
+        values.set(BLACK[3], Value::Int(65535));
+        values.set("raw_white_point", Value::Int(65535));
+        let prepared = prepare(&raw(uniform(1024.0), 4095.0), &values).unwrap();
+        let (_, sub, div) = kernel_params(&prepared);
+        assert_eq!(div, [64511.0, 64511.0, 64511.0, 1.0]);
+        for raw in [0.0, 1024.0, 65535.0] {
+            for (sub, div) in sub.iter().zip(div) {
+                assert!(((raw - sub) / div).is_finite(), "raw {raw}");
+            }
+        }
+        assert_eq!(published(&prepared).1, [INVALID_WHITE_POINT]);
     }
 
     #[test]

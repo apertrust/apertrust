@@ -288,7 +288,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
     const KINDS: &[(&str, &str)] = &[
         (
             "raw_black_white_point",
-            "slider slider slider slider slider choice",
+            "slider slider slider slider slider warning choice",
         ),
         (
             "highlight_reconstruction",

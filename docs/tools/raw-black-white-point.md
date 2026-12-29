@@ -6,7 +6,7 @@ The Raw Black/White Point is the tool `raw_black_white_point`, version 1. It is 
 
 ### The page
 
-- **One column, no tabs:** four black levels, the white point and Flat field correction, in darktable's order under darktable's labels (decision 29). The Complete workspace's tab is Raw, first, before Highlight Reconstruction (decision 38).
+- **One column, no tabs:** four black levels, the white point and Flat field correction, in darktable's order under darktable's labels (decision 29). Under White point, a warning line shows "Invalid white point" while it is not above every black level. The Complete workspace's tab is Raw, first, before Highlight Reconstruction (decision 38).
 - **No first step.** The tool drives `rawprepare` (raw 1, [../ports/rawprepare.md](../ports/rawprepare.md)), which every raw runs. So it adds no operation, and at its defaults it sets nothing and leaves the plan as it was.
 - **A change runs demosaic again,** as every raw-stage control does (decision 12; [../engine.md](../engine.md), Where the viewport's scale applies).
 - **In no group** in darktable's scene-referred preset, so it takes Base, last, as darktable's other layouts give it (decision 38; [README.md](README.md), In no group).
@@ -36,19 +36,20 @@ The tool owns every parameter of `rawprepare`. The levels are darktable's `uint1
 - **One owner per parameter.** The tool owns all of `rawprepare`'s parameters, the crop margins included, and no other tool binds them (decisions 4, 28 and 29).
 - **Flat field correction changes nothing.** Embedded GainMap is not ported, since rawler reads no DNG opcode lists. The control is drawn disabled on every photo, never hidden (decision 30).
 - **Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY`, so Copy Edit and Apply Edit skip it, a raw's levels being its own.
-- **A white point at or below a black level stays finite.** The operation keeps each divisor, white less black, at least one level (row R4).
+- **A white point not above every black level takes the full range,** as darktable 5.8.0 does. The operation uses 65535 as the white point for every position, publishes it to later operations and notes it, and the tool's warning line shows the note (row R4).
 - **The tool's levels match darktable's.** Row R3 holds darktable's own levels, set as controls, to darktable's parameters bit for bit.
 - **An old edit's `param:` values for `rawprepare`** are dropped with a warning when read.
 
 ### Built and planned
 
-- **Built:** the tool, its six controls, its binding, its invariant rows R0 to R4 and its panel.
+- **Built:** the tool, its six controls, its binding, its invariant rows R0 to R4, its invalid white point's warning line and its panel.
 - **Planned:** the monochrome and sRAW rows, which come with those raws, and a spike to time a drag's frame time ([Gaps](#gaps)).
 
 ### Where the code and tests are
 
 - `crates/tools/src/processing/raw_black_white_point.rs`: the definition and the binding, first in `TOOLS`. Its test `its_sliders_are_darktable_s` holds the sliders to darktable's.
 - `crates/tools/tests/raw_black_white_point.rs`: every invariant row, as the tests `r0_…` to `r4_…`. R3's is `r3_darktable_s_levels_bind_darktable_s_parameters`.
+- The invalid white point's line: `raw_black_white_point_has_a_warning_line_for_rawprepare_s_note` in `crates/tools/src/check/tests.rs` holds it to the operation's note, and `raw_black_white_point_warns_of_a_white_point_not_above_the_black_levels` in `crates/engine/src/session/tests/notes.rs` turns it on through the session's values report.
 - The operation: `crates/op/rawprepare`, specified in [../ports/rawprepare.md](../ports/rawprepare.md).
 - The app draws the panel from the definition ([gui.md](../gui.md)). How a tool's rows work is in [README.md](README.md).
 
@@ -150,7 +151,7 @@ The rows every first-pass table has (decision 22; [README.md](README.md), Rows e
 | R1 | Each control, moved and reset | From the photo's defaults: Black level 0 and Black level 3 up one step, White point down one; every black up 16; the white point down by a twentieth; every level at once; each reset control by control (`ResetControl`) and by the header's reset (`ResetTool`) | The plan's operations and cache keys; the frame | Each move changes the frame; each reset as R0 | Exact | The small raw through the export and the viewport; 90D through the viewport and the export |
 | R2 | Two controls, in either order | Black level 0 up 8 with White point down 100; Black level 3 up 4 with Black level 1 up 2 | Frame | The same whichever was set first | Exact | The small raw through the export; 90D through the viewport and the export |
 | R3 | Every level, the darktable match | darktable's own levels for each raw on which `apertrust-golden raw-defaults` recovers a level of darktable's that is not Apertrust's: the 40D (`mire1.cr2`), the M50, the R6 Mark II, the Z 9, the OM-1 Mark II, the K-3 Mark III and the NX1, set as the tool's controls over Apertrust's levels for the raw | The parameters the edit renders; the history entry `raw-run` would write for them (`golden::raw_stage::rawprepare_from`); the kernel's inputs through the operation's `prepare` | Apertrust's levels as defaults; darktable's history entry and `commit_params` bit for bit (below) | Exact | The levels, on the CPU; the seven raws, for the defaults |
-| R4 | White point at or below a black level | White point at the black, 0 on the small raw; Black level 0 at 100 with White point at 100; Black level 0 at 100 and Black level 3 at 200 with White point at 50 | The raw stage's output, demosaic's, before the frame's clamps could hide a value | Every value finite: the operation keeps each divisor at one level (`docs/ports/rawprepare.md`, Deliberate differences), where darktable's is 0 or negative | Exact | The small raw through the export and the viewport |
+| R4 | White point not above every black level | On the small raw, blacks 0: White point at 0; Black level 0 at 100 with White point at 50; Black level 0 at 100 and Black level 3 at 200 with White point at 150, and at 200; every black at 100 with White point at 50. Then Black level 0 at 100 with White point at 101 | The raw stage's output, demosaic's, before the frame's clamps could hide a value; the plan's notes, by tool | Each invalid white point renders exactly as the same blacks with White point at 65535, every value finite, darktable 5.8.0's full range, and notes `invalid_white_point` for this tool; the valid one renders its own scale and notes nothing | Exact | The small raw through the export and the viewport |
 
 R3 must hold:
 
@@ -172,7 +173,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/raw_black_white_point.rs
 | R1 | Holds, exactly, on the small raw through the export and the viewport, and on the 90D through the viewport and the export. Every move changes the frame, each level's one step among them, and resets render as no edit |
 | R2 | Holds, exactly, on the small raw and on the 90D through the viewport and the export |
 | R3 | Holds, exactly, on all seven raws: the tool's defaults are the levels `raw-defaults` gives as Apertrust's, and darktable's own levels set as controls give darktable's history entry and `commit_params` bit for bit |
-| R4 | Holds: every value finite, through the export and the viewport. Without the operation's guard the first case gives infinities on the export, so the row reads the raw stage, where the frame's clamps do not hide them |
+| R4 | Holds, exactly, through the export and the viewport, on the Radeon 780M (Vulkan). Without the full range the first case renders differently from White point at 65535 |
 
 **R0 in detail:** every default is the operation's, on synthetic contexts with every kind of black pattern and on all 31 corpus raws the pipeline takes. `bind` sets nothing with every control written at its default or kept there. Frames are byte-identical to no edit on the small raw through the export and the viewport, each on one pipeline that a moved level passes through first. On all 31 corpus raws, the same instances and cache keys as no edit.
 
@@ -201,15 +202,15 @@ darktable's levels, where they differ from Apertrust's:
 - **Keyboard:** every level is a `SliderRow`, stepping by 1, Shift by 10; a value is rounded to a whole number before it is sent.
 - **Flat field correction** is a `Choice` drawn disabled at Disabled on every photo. A disabled box does not open, so Embedded GainMap is not seen; once the control is available its list opens, an unported option there drawn disabled.
 - **On an image that is not a raw** every row is drawn disabled.
+- **Invalid white point,** a warning line under White point, shows only while the operation notes it (Design choices).
 
 ### Gaps
 
 What darktable's page has or does that the panel does not yet:
 
 1. **Monochrome and sRAW rows.** darktable hides Black level 1 to 3 for a monochrome sensor and Black level 3 for an sRAW, and its `gui_changed` writes the hidden ones from the others. The engine takes neither kind of raw yet (`docs/ports/rawprepare.md`, Deliberate differences), so every row shows for every photo it opens; they come with the raws.
-2. **A white point at or below a black level.** Each control's range is darktable's, so one drag of the white point, or of a black, can put the white at a black or below it. At a black, darktable divides by zero, writing infinities and NaN into highlight reconstruction, demosaic and the scopes. Below it, its divisor is negative and the photosites of that position invert. Neither the tool nor darktable keeps the white above the blacks. The operation does instead. It keeps each divisor, white less black, at least one level. Such a photosite then scales to its raw value less the black, finite, and everything else is darktable's bit for bit (`docs/ports/rawprepare.md`, Deliberate differences; row R4).
-3. **The passthrough preset** is left out, by the mapping.
-4. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White Balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
+2. **The passthrough preset** is left out, by the mapping.
+3. **A drag's frame time.** A change restarts the viewport at the uploaded mosaic and runs demosaic at full resolution, as a White Balance drag does. `docs/engine.md` estimates it from the per-operation medians: about 40 ms at the 40D's 10 MP and 240 ms at the 7R V's 61 MP on the M4, before the viewport-size rest. A spike is planned to time it.
 
 ### Design choices
 
@@ -223,4 +224,5 @@ What darktable's page has or does that the panel does not yet:
 - **Order in `TOOLS`:** first, so the session reports it and an edit saves it first.
 - **Words:** darktable's labels from its `en@truecase` catalogue; Ukrainian and Polish labels from its `uk.po` and `pl.po` at the tag, capitalised. The tooltips are Apertrust's own (decision 172). Polish keeps darktable's "Korekta płaskich obszarów" for the label.
 - **Row ids:** R, for Raw Black/White Point.
-- **The rows:** R0 to R4. No first step, as the tool adds no operation, and no layer row, as it works on the background only; R4 for the operation's guard on a white point at or below a black level.
+- **The rows:** R0 to R4. No first step, as the tool adds no operation, and no layer row, as it works on the background only; R4 for darktable 5.8.0's full range where the white point is not above every black level.
+- **The invalid white point's warning:** a warning line under White point (`LineStart::Warning`, decision 27), on while the operation's note `invalid_white_point` says so (decision 171), never from a check of the tool's own. Its words are darktable 5.8.0's trouble message, "Invalid white point", its tooltip "The white point is not above the black level. The maximum value is used instead; set a correct white point.", with Ukrainian and Polish from darktable's `uk.po` and `pl.po` at `release-5.8.0`. The CLI prints the note as a warning, as darktable-cli prints its trouble message.

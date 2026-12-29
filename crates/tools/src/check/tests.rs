@@ -1315,3 +1315,35 @@ fn lens_correction_has_a_warning_line_for_each_of_the_lens_operation_s_notes() {
         ]
     );
 }
+
+/// Raw Black/White Point has a warning line of rawprepare's one note, the white point
+/// invalid, which it says the note turns on, under White point.
+#[test]
+fn raw_black_white_point_has_a_warning_line_for_rawprepare_s_note() {
+    use crate::processing::raw_black_white_point::{
+        INVALID_WHITE_POINT, RawBlackWhitePoint, WHITE,
+    };
+    let rawprepare = OPERATIONS
+        .iter()
+        .find(|operation| operation.manifest().id == "rawprepare")
+        .expect("the rawprepare operation is built in");
+    assert_eq!(rawprepare.manifest().notes, [INVALID_WHITE_POINT]);
+    let tool: &dyn ProcessingTool = &RawBlackWhitePoint;
+    assert_eq!(tool.noted(), [INVALID_WHITE_POINT]);
+    let (accepted, rejected) = accept(&[tool], OPERATIONS);
+    assert_eq!((accepted.len(), rejected), (1, Vec::new()));
+    let definition = tool.definition();
+    assert_eq!(definition.warning_lines(), [INVALID_WHITE_POINT]);
+    let rows: Vec<&Row> = definition.rows().collect();
+    let under = rows
+        .iter()
+        .position(|row| row.controls() == [WHITE])
+        .unwrap();
+    assert!(matches!(
+        rows[under + 1],
+        Row::Line {
+            start: LineStart::Warning([INVALID_WHITE_POINT]),
+            ..
+        }
+    ));
+}

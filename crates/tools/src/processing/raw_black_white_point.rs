@@ -35,13 +35,18 @@
 //! it shows only while its preference to edit the raw crop is on, off by default, are not
 //! shown (rule 12): the tool owns them at the raw's values and never sets them.
 //!
+//! A white point not above every black level shows darktable 5.8's warning, "Invalid white
+//! point", on a line under White point, while the operation's note says it uses the full
+//! range in its place (decision 171).
+//!
 //! A change runs demosaic again, as every raw-stage control does (decision 12).
 
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Row, Slider, Tab, ToolDefinition,
+    ChoiceStyle, Control, ControlKind, LineStart, ProcessingDefinition, Row, Slider, Tab,
+    ToolDefinition,
 };
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -61,6 +66,10 @@ pub const BLACK: [&str; 4] = [
 
 /// The white point, the raw value that becomes 1.
 pub const WHITE: &str = "white_point";
+
+/// The operation's note while the white point is not above every black level, which it
+/// replaces by the full range, and the warning line that shows it (decision 171).
+pub const INVALID_WHITE_POINT: &str = "invalid_white_point";
 
 /// Flat field correction: off, or the embedded GainMap, not ported.
 const FLAT_FIELD: &str = "flat_field_correction";
@@ -132,6 +141,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     slider(BLACK[2]),
                     slider(BLACK[3]),
                     slider(WHITE),
+                    // darktable 5.8's trouble message, on only while the note says so.
+                    Row::Line {
+                        start: LineStart::Warning(&[INVALID_WHITE_POINT]),
+                        readouts: &[],
+                        end: &[],
+                    },
                     Row::Choice {
                         control: FLAT_FIELD,
                         style: ChoiceStyle::List,
@@ -210,6 +225,11 @@ impl ProcessingTool for RawBlackWhitePoint {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    /// The operation's one note, a white point not above every black level.
+    fn noted(&self) -> &'static [&'static str] {
+        &[INVALID_WHITE_POINT]
     }
 
     /// The crop margins, the sensor's geometry, which darktable shows only under a
