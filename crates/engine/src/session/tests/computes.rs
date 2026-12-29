@@ -92,7 +92,7 @@ fn a_compute_reads_what_its_operation_computes_for_the_edit_as_it_stands() {
 /// Lens Correction's three fields' lists are cut to the lens the tool's names find, which
 /// the session reports with the tool's state: the
 /// lens's shortest and longest focal length and its widest aperture; none for a lens
-/// lensfun lacks, and none while the tool is off, when the edit plans no lens.
+/// lensfun lacks, on or off.
 #[test]
 fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
     fn range(events: &[Event]) -> Vec<(&'static str, Option<f32>)> {
@@ -116,7 +116,7 @@ fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
         "lensfun_max_focal",
         "lensfun_min_aperture",
     ];
-    // Reported for every id, but off no lens is planned to compute them.
+    // Reported for every id, none as the photo names no lens.
     assert_eq!(range(&opened), ids.map(|id| (id, None)));
     let events = driven.run([
         set("camera_model", text("X-T5")),
@@ -134,12 +134,82 @@ fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
     // A lens lensfun lacks finds none.
     let events = driven.run([set("lens_model", text("Nonesuch 1mm f/99"))]);
     assert_eq!(range(&events), ids.map(|id| (id, None)));
-    // Off, the edit plans no lens.
+    // Off, still none.
     let events = driven.run([Command::Enable {
         tool: "lens_correction".to_owned(),
         on: false,
     }]);
     assert_eq!(range(&events), ids.map(|id| (id, None)));
+    driven.writes();
+    remove(&path);
+}
+
+/// With Lens Correction off, its fields' lists still follow the lens the photo names, as
+/// darktable fills its comboboxes with the module off: the values report reads what they
+/// are cut to as if the tool were on, the same range on and off. Nothing else of an off
+/// tool is read so: Exposure's computed EC is none while it is off, and Scale's
+/// automatic scale is refused.
+#[test]
+fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
+    use apertrust_tools::processing::exposure::Exposure;
+
+    fn state<'e>(events: &'e [Event], tool: &str) -> &'e ToolState {
+        (values(events).tools.iter())
+            .find(|state| state.tool == tool)
+            .unwrap_or_else(|| panic!("{tool} in the values"))
+    }
+    fn computed(events: &[Event], tool: &str) -> Vec<(&'static str, Option<f32>)> {
+        let state = state(events, tool);
+        state.computed.iter().map(|c| (c.id, c.value)).collect()
+    }
+    let enable = |tool: &str, on: bool| Command::Enable {
+        tool: tool.to_owned(),
+        on,
+    };
+    let path = scratch("computes-lens-range-off");
+    let mut driven = Driven::new(&[&Ungated, &Exposure]);
+    driven.engine.load = loading(synthetic_on_an_x_t5);
+    let opened = driven.open(&path);
+    let range = [
+        ("lensfun_min_focal", Some(18.0)),
+        ("lensfun_max_focal", Some(18.0)),
+        ("lensfun_min_aperture", Some(2.0)),
+    ];
+    // Untouched, so off: the XF18mmF2 R's range.
+    assert!(!state(&opened, "lens_correction").enabled);
+    assert_eq!(computed(&opened, "lens_correction"), range);
+    // On, the same; off again, the same.
+    let events = driven.run([enable("lens_correction", true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(state(&events, "lens_correction").enabled);
+    assert_eq!(computed(&events, "lens_correction"), range);
+    let events = driven.run([enable("lens_correction", false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(computed(&events, "lens_correction"), range);
+    // A compute of the tool off still works nothing out.
+    let events = driven.run([Command::Compute {
+        tool: "lens_correction".to_owned(),
+        compute: "automatic_scale".to_owned(),
+    }]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::NotComputed { .. }]),
+        "{events:?}"
+    );
+    // Exposure's computed EC, shown in automatic mode, is none while it is off.
+    let events = driven.run([Command::SetControl {
+        tool: "exposure".to_owned(),
+        control: "mode".to_owned(),
+        value: ControlValue::Choice(1),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let [(_, on)] = computed(&events, "exposure")[..] else {
+        panic!("one computed value");
+    };
+    assert!(on.is_some());
+    let events = driven.run([enable("exposure", false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(computed(&events, "exposure"), [("computed_exposure", None)]);
     driven.writes();
     remove(&path);
 }
