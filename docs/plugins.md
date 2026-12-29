@@ -20,6 +20,7 @@ The pipeline that runs operations is [engine.md](engine.md). The tools people ed
 - **Generated WGSL is committed and never edited by hand.**
 - **The interface has no wgpu,** so a declarative package can implement it later ([The interface](#the-interface)).
 - **A readout runs in the viewport alone,** only while a client asks, and no export, tile, fusion or derivative ever sees it ([Readouts](#readouts)).
+- **A render that leaves out what its parameters ask says so in a note,** never as a silent copy. A note depends on the parameters and the photo alone and changes no pixel (decision 171; [Notes](#notes)).
 
 ### The parts of an operation
 
@@ -31,6 +32,7 @@ The pipeline that runs operations is [engine.md](engine.md). The tools people ed
 | `prepare` | From the parameters and the image's context to uniforms and tables, as darktable's `commit_params` does | [The interface](#the-interface) |
 | Pass | One kernel dispatch: per-pixel, spatial (`PassKind::Spatial`) or whole-image (`PassKind::Reduction`) | [Passes](#passes) |
 | Readout | What an operation measures of the photo for its tool's panel | [Readouts](#readouts) |
+| Note | What `prepare` tells about its render: a correction not applied, or a warning | [Notes](#notes) |
 | Slot | The stage whose data the operation reads, then its order number | [Slots](#slots) |
 | `ImageContext` | What `prepare` knows of the image: size, scale, the camera's metadata and names, what White Balance applied, the raw's histogram | [The image context](#the-image-context) |
 | Geometry | An operation that moves pixels returns darktable's region and point maps from `Operation::geometry` | [The interface](#the-interface) |
@@ -55,7 +57,7 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 ### Built and planned
 
 - **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `Operation::text_choices` (decision 165) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; notes from `prepare` (decision 171); `Operation::text_choices` and `text_chosen` (decisions 165 and 171) and a tool's text control; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
 
 ### Checking a change
 
@@ -122,7 +124,9 @@ pub trait Operation: Send + Sync {
 **How `prepare` refuses** (decision 170): it returns `PrepareError`, with two variants, each `#[from]` its type so `?` on a helper returning `NotPorted` still works:
 
 - `NotPorted(NotPorted { operation, what })`, "{operation}: {what} is not ported yet", for what the port does not cover yet: a warp interpolator other than bicubic, a demosaic method, dithering;
-- `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation missing what the install should give it: a file it ships missing or not the build's, or a platform that gives none. Lens correction's Lensfun method refuses so when lensfun's database is unavailable, `why` the database's own reason naming the file ([lens-lensfun.md](ports/lens-lensfun.md#the-database)).
+- `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation that cannot render without what the install should give it: a file it ships missing or not the build's, or a platform that gives none.
+
+An operation that can still render without it, leaving its correction out, renders and says so in a note instead ([Notes](#notes)). Lens correction's Lensfun method refuses as `Unavailable` where lensfun's database is unavailable until it renders uncorrected with a note (decision 171, planned; [lens-lensfun.md](ports/lens-lensfun.md#the-database)).
 
 The engine turns each into its own `PlanError` variant, so a client says which, never "not ported" for a broken install (rule 20).
 
@@ -142,7 +146,11 @@ Built for exposure, temperature, channelmixerrgb and rgbcurve, whose sidecar ent
 
 A warp that clamps its positions to its bounds and mirrors its taps at them does, rotate and perspective's. Crop's window, a translation with no pass, and orientation's turn, whose output is exactly what it reads, do not. An export at a size makes the whole stage before its resample where every geometry before the resample does or is of whole pixels. So the whole-image passes there cover the stage they are laid out as (decision 153; `docs/engine.md`, Size and resampling).
 
-**A text parameter's choices** (decision 165, planned): `Operation::text_choices(param, params, image)` returns the values a text parameter's tool can offer, `None` by default; the text kind is decision 169's ([Parameters](#parameters)). Lens correction's crate answers it for `camera` and `lens` from lensfun's database, which `apertrust-tools` cannot reach, and the session reports the lists with the tool's state ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+**A text parameter's choices** (decisions 165 and 171, planned), in `src/text_choices.rs`; the text kind is decision 169's ([Parameters](#parameters)):
+
+- `Operation::text_choices(param, params, image, typed) -> Result<Option<TextChoices>, Unavailable>`, `Ok(None)` by default, gives the values the parameter's tool can offer: `matches` for the photo first, then `all`, each `TextChoice { value, group, label, details }`. With `typed`, the matches of a typed name.
+- `Operation::text_chosen(param, params, image)`, none by default, gives the follow writes for the value `params` hold, as parameters. The session turns each into the value of the control that owns it, through the tool's binding (decision 29), and writes them in the same change.
+- Lens correction's crate answers both for `camera` and `lens` from lensfun's database, which `apertrust-tools` cannot reach. A client asks for the lists with `Command::TextChoices`, only when it shows them, since they come to about 100 KB ([session-protocol.md](session-protocol.md#commands-planned), [lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
 
 ### Parameters
 
@@ -192,11 +200,22 @@ Readouts (decision 19), apart from the passes, are what an operation measures of
   - Its decode gives `ReadoutValue::Places`, each place's `PlaceStats { mean }` in its unit.
   - A reading Adjust photo mode asks for it at its places. The tone equalizer's `mask_at`, the zone at the pointer and at a fixed point, is the first, its kernel's places the block of `crates/plugin/slang/readout.slang`.
 
+### Notes
+
+Decision 171, planned. A note says something about a render that is made; a refusal (`PrepareError`) is for one that cannot be made.
+
+- **`prepare` returns them** in `Prepared::notes`, each a `Note { id, kind, text }` (`src/note.rs`). The manifest lists every id it can give (`Manifest::notes`), empty for most operations.
+- **The kinds** (`NoteKind`): `NotApplied`, what the parameters ask is left out since the photo lacks what it needs; `Unavailable`, left out since the install lacks it; `Warning`, applied as asked but maybe not what the person wants.
+- **A note depends on the parameters and the photo alone.** It reads neither the input's description nor the image context's fields the planner sets for one plan: the pipe's kind, its scale, the output region, the window or the photo mode. So a viewport, a tile and an export give the same notes. It changes no pixel.
+- **The session reports them** with the tool's state (`ToolState::notes`), turning on the tool's warning of the same id, and with an export's result for each photo. The CLI prints each as a warning and MCP results carry it ([engine.md](engine.md#limits-and-errors)).
+- **`text`** is the operation's own words, in English, for the log, the CLI and MCP. The app words a note from its locales, by its id.
+- Lens correction's Lensfun method is the first: `database_unavailable`, `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+
 ### Statistics of the raw
 
 Decision 87. An operation that needs the raw's histogram, exposure's automatic mode, says so with `Operation::reads_raw_histogram(params)`, `false` by default. The engine then counts it on the GPU once per photo and hands it to every later `prepare` as `ImageContext::raw_histogram`. This is a `RawHistogram` with darktable's percentile search, its conversion to EV and the exposure that puts a percentile at a target ([engine.md](engine.md#the-raws-histogram)). Without it, on an image that is not a raw or before it is counted, the operation renders as it can: exposure as manual mode.
 
-`Operation::computed(id, params, image, input)`, `None` by default, gives a number its setup computes for its tool's panel by id, the one `prepare` applies: exposure's `computed_exposure`. A tool shows it as a computed value (`Row::Computed`), and the session reports it with the tool's state. It is not a readout (above): nothing is counted for it.
+`Operation::computed(id, params, image, input)`, `None` by default, gives a number its setup computes for its tool's panel by id, the one `prepare` applies: exposure's `computed_exposure`, and Lens correction's `corrections_done`, the option of `modify_flags` whose bits it applies (decision 171, planned). A tool shows it as a computed value (`Row::Computed`), and the session reports it with the tool's state. It is not a readout (above): nothing is counted for it.
 
 ### The reach
 
