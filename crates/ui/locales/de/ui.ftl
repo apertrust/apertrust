@@ -2372,7 +2372,7 @@ metadata-stars =
     }
 metadata-map = Auf Karte zeigen
 metadata-map-later = Kommt mit der Karte
-preset-metadata-essentials = Essentials
+preset-metadata-essentials = Grundlagen
 preset-metadata-everything = Alles
 preset-metadata-iptc-for-agencies = IPTC für Agenturen
 metadata-dimensions = { $width } × { $height } · { $megapixels } MP
