@@ -317,6 +317,11 @@ impl<'d> Lists<'d> {
             | Row::WhenTab { .. }
             | Row::WhenView { .. }
             | Row::WhenSetting { .. } => row.rows().iter().any(|row| self.built(row)),
+            // A warning line is built whatever its end items, which it may have none of.
+            Row::Line {
+                start: LineStart::Warning(_),
+                ..
+            } => true,
             Row::Line { end, .. } => end.iter().any(ported),
             Row::Setting(setting) => {
                 crate::settings::setting(self.definition.tool.id, setting.id).is_some()

@@ -259,7 +259,7 @@ pub enum DefinitionError {
     Once(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows the picker {0}, which the tool lacks")]
     UnknownPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("a line holds no end item, or a warning line no warning")]
+    #[error("a line holds no end item but a warning line's, or a warning line no warning")]
     EmptyLine,
     #[error("a line whose end items are spread holds pickers only, none of them one-shot")]
     SpreadLine,

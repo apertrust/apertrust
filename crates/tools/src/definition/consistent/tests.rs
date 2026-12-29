@@ -1332,10 +1332,31 @@ fn a_line_and_a_toggle_take_end_items_of_any_shape() {
         picking(&[], &[ends]),
         Err(DefinitionError::EndNotDrawn("contrast"))
     );
-    // A line holds at least one end item.
+    // A line holds at least one end item, but for a warning line, which is its words alone.
     assert_eq!(
         picking(&[], &[line(control, None, &[])]),
         Err(DefinitionError::EmptyLine)
+    );
+    let warning = |ids| Row::Line {
+        start: LineStart::Warning(ids),
+        readouts: &[],
+        end: &[],
+    };
+    let contrast = Row::Slider(Slider::new("contrast"));
+    assert_eq!(
+        picking(&[], &[contrast.clone(), warning(&["too_dark"])]),
+        Ok(())
+    );
+    assert_eq!(
+        picking(&[], &[contrast.clone(), warning(&[])]),
+        Err(DefinitionError::EmptyLine)
+    );
+    assert_eq!(
+        picking(
+            &[],
+            &[contrast, warning(&["too_dark"]), warning(&["too_dark"])]
+        ),
+        Err(DefinitionError::DuplicateWarning("too_dark"))
     );
     // An action's id is the tool's once, a line's or a toggle's.
     let twice = [
