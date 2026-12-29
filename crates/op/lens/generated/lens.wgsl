@@ -1115,6 +1115,7 @@ struct Modifier_0
      checks_0 : vec4<f32>,
      rounding_0 : vec4<f32>,
      stand_in_0 : vec4<f32>,
+     mode_0 : vec4<f32>,
 };
 
 fn modifier_0() -> Modifier_0
@@ -1130,39 +1131,54 @@ fn modifier_0() -> Modifier_0
     m_0.checks_0 = vec4<f32>(table_0[u32(28)], table_0[u32(29)], table_0[u32(30)], table_0[u32(31)]);
     m_0.rounding_0 = vec4<f32>(table_0[u32(32)], table_0[u32(33)], table_0[u32(34)], table_0[u32(35)]);
     m_0.stand_in_0 = vec4<f32>(table_0[u32(36)], table_0[u32(37)], table_0[u32(38)], table_0[u32(39)]);
+    m_0.mode_0 = vec4<f32>(table_0[u32(40)], table_0[u32(41)], table_0[u32(42)], table_0[u32(43)]);
     return m_0;
 }
 
-fn devignetting_0( m_1 : Modifier_0) -> bool
+fn vignetting_1( m_1 : Modifier_0) -> bool
 {
     return (m_1.maps_0.w) != 0.0f;
 }
 
-fn normalized_0( pixel_0 : vec2<f32>,  m_2 : Modifier_0) -> vec2<f32>
+fn reverse_0( m_2 : Modifier_0) -> bool
 {
-    var _S204 : f32 = pixel_0.x;
-    var _S205 : f32 = m_2.frame_0.x;
-    var _S206 : f32 = pixel_0.y;
-    var _S207 : f32 = m_2.rounding_0.x;
-    return vec2<f32>(fma(_S204, _S205, - m_2.frame_0.y), fma(_S206, _S205, - m_2.frame_0.z)) + vec2<f32>(fma(_S204, _S207, - m_2.rounding_0.y), fma(_S206, _S207, - m_2.rounding_0.z));
+    return (m_2.mode_0.x) != 0.0f;
 }
 
-fn devignetting_factor_0( point_0 : vec2<f32>,  m_3 : Modifier_0) -> f32
+fn warps_0( m_3 : Modifier_0) -> bool
 {
-    var _S208 : f32 = m_3.vignetting_0.w;
+    return (m_3.mode_0.y) != 0.0f;
+}
+
+fn normalized_0( pixel_0 : vec2<f32>,  m_4 : Modifier_0) -> vec2<f32>
+{
+    var _S204 : f32 = pixel_0.x;
+    var _S205 : f32 = m_4.frame_0.x;
+    var _S206 : f32 = pixel_0.y;
+    var _S207 : f32 = m_4.rounding_0.x;
+    return vec2<f32>(fma(_S204, _S205, - m_4.frame_0.y), fma(_S206, _S205, - m_4.frame_0.z)) + vec2<f32>(fma(_S204, _S207, - m_4.rounding_0.y), fma(_S206, _S207, - m_4.rounding_0.z));
+}
+
+fn vignetting_factor_0( point_0 : vec2<f32>,  m_5 : Modifier_0) -> f32
+{
+    var _S208 : f32 = m_5.vignetting_0.w;
     var x_5 : f32 = point_0.x * _S208;
     var y_1 : f32 = point_0.y * _S208;
     var r2_0 : f32 = x_5 * x_5 + y_1 * y_1;
     var r4_0 : f32 = r2_0 * r2_0;
-    var c_2 : f32 = 1.0f + (m_3.vignetting_0.x * r2_0 + (m_3.vignetting_0.y * r4_0 + m_3.vignetting_0.z * (r4_0 * r2_0)));
-    var _S209 : f32;
-    if((c_2 > 0.0f))
+    var c_2 : f32 = 1.0f + (m_5.vignetting_0.x * r2_0 + (m_5.vignetting_0.y * r4_0 + m_5.vignetting_0.z * (r4_0 * r2_0)));
+    if((c_2 <= 0.0f))
     {
-        _S209 = 1.0f / c_2;
+        return 0.0f;
+    }
+    var _S209 : f32;
+    if(reverse_0(m_5))
+    {
+        _S209 = c_2;
     }
     else
     {
-        _S209 = 0.0f;
+        _S209 = 1.0f / c_2;
     }
     return _S209;
 }
@@ -1197,66 +1213,299 @@ fn lensfun_vignette(@builtin(global_invocation_id) id_2 : vec3<u32>)
     {
         v_7 = v_6;
     }
-    var m_4 : Modifier_0 = modifier_0();
-    if(devignetting_0(m_4))
+    var m_6 : Modifier_0 = modifier_0();
+    if(vignetting_1(m_6))
     {
-        v_7 = vec4<f32>(v_7.xyz * vec3<f32>(devignetting_factor_0(normalized_0(vec2<f32>(_S212), m_4), m_4)), v_7.w);
+        if(reverse_0(m_6))
+        {
+            _S211 = warps_0(m_6);
+        }
+        else
+        {
+            _S211 = false;
+        }
+        _S211 = !_S211;
+    }
+    else
+    {
+        _S211 = false;
+    }
+    if(_S211)
+    {
+        v_7 = vec4<f32>(v_7.xyz * vec3<f32>(vignetting_factor_0(normalized_0(vec2<f32>(_S212), m_6), m_6)), v_7.w);
     }
     output_0[i_5] = v_7;
     return;
 }
 
+fn fits_0( a_5 : f32,  b_2 : f32) -> bool
+{
+    var _S213 : f32 = abs(b_2);
+    var _S214 : bool;
+    if((_S213 <= 1.0f))
+    {
+        _S214 = true;
+    }
+    else
+    {
+        _S214 = ((abs(a_5)) <= (3.4028234663852886e+38f / _S213));
+    }
+    return _S214;
+}
+
+fn sums_0( a_6 : f32,  b_3 : f32) -> bool
+{
+    return ((abs(a_6)) <= (3.4028234663852886e+38f - abs(b_3)));
+}
+
+fn poly3_c0_0( rd_0 : f32,  k_2 : vec4<f32>) -> f32
+{
+    var _S215 : f32 = k_2.x;
+    var p_1 : f32 = rd_0 * rd_0;
+    var q_0 : f32 = p_1 * rd_0;
+    return q_0 + (k_2.y - _S215) * rd_0 + (fma(_S215, rd_0, - (rd_0 * _S215)) + fma(fma(rd_0, rd_0, - p_1), rd_0, fma(p_1, rd_0, - q_0)));
+}
+
+struct Inverse_0
+{
+     rd_1 : f32,
+     low_0 : vec4<f32>,
+     high_0 : vec2<f32>,
+};
+
+fn inverse_of_0( model_0 : i32,  rd_2 : f32,  k_3 : vec4<f32>) -> Inverse_0
+{
+    var s_5 : Inverse_0;
+    s_5.rd_1 = rd_2;
+    s_5.high_0 = vec2<f32>(0.0f);
+    var r2_1 : f32 = rd_2 * rd_2;
+    if(model_0 == i32(1))
+    {
+        var _S216 : f32 = 3.0f * rd_2;
+        s_5.low_0 = vec4<f32>(poly3_c0_0(rd_2, k_3), fma(_S216, rd_2, k_3.y), _S216, 1.0f);
+    }
+    else
+    {
+        if(model_0 == i32(2))
+        {
+            var _S217 : f32 = k_3.y;
+            var k2r2_0 : f32 = _S217 * r2_1;
+            var _S218 : f32 = k_3.x;
+            var _S219 : f32 = 3.0f * _S218;
+            var _S220 : f32 = 10.0f * k2r2_0;
+            s_5.low_0 = vec4<f32>(r2_1 * rd_2 * (_S218 + k2r2_0), 1.0f + r2_1 * (_S219 + 5.0f * k2r2_0), rd_2 * (_S219 + _S220), _S218 + _S220);
+            s_5.high_0 = vec2<f32>(5.0f * _S217 * rd_2, _S217);
+        }
+        else
+        {
+            if(model_0 == i32(3))
+            {
+                var _S221 : f32 = k_3.w;
+                var _S222 : f32 = k_3.x;
+                var _S223 : f32 = k_3.y;
+                var _S224 : f32 = k_3.z;
+                var _S225 : f32 = 4.0f * _S222;
+                var _S226 : f32 = 3.0f * _S223;
+                s_5.low_0 = vec4<f32>(rd_2 * (_S221 - 1.0f) + r2_1 * (_S222 * r2_1 + _S223 * rd_2 + _S224), _S225 * r2_1 * rd_2 + _S226 * r2_1 + 2.0f * _S224 * rd_2 + _S221, 6.0f * _S222 * r2_1 + _S226 * rd_2 + _S224, _S225 * rd_2 + _S223);
+                s_5.high_0 = vec2<f32>(_S222, 0.0f);
+            }
+            else
+            {
+                var _S227 : f32 = k_3.x;
+                var _S228 : f32 = k_3.z;
+                var _S229 : f32 = k_3.y;
+                var _S230 : f32 = 3.0f * _S228;
+                s_5.low_0 = vec4<f32>(rd_2 * (_S227 - 1.0f) + r2_1 * (_S228 * rd_2 + _S229), _S230 * r2_1 + 2.0f * _S229 * rd_2 + _S227, _S230 * rd_2 + _S229, _S228);
+            }
+        }
+    }
+    return s_5;
+}
+
+fn residual_0( s_6 : Inverse_0,  d_1 : f32) -> vec2<f32>
+{
+    var _S231 : f32 = s_6.low_0.y;
+    var _S232 : f32 = s_6.low_0.z;
+    var _S233 : f32 = s_6.low_0.w;
+    var _S234 : f32 = s_6.high_0.x;
+    var _S235 : f32 = s_6.high_0.y;
+    return vec2<f32>(s_6.low_0.x + d_1 * (_S231 + d_1 * (_S232 + d_1 * (_S233 + d_1 * (_S234 + d_1 * _S235)))), _S231 + d_1 * (2.0f * _S232 + d_1 * (3.0f * _S233 + d_1 * (4.0f * _S234 + d_1 * (5.0f * _S235)))));
+}
+
+fn newton_0( s_7 : Inverse_0,  d_2 : ptr<function, f32>) -> bool
+{
+    (*d_2) = 0.0f;
+    var step_0 : i32 = i32(0);
+    loop
+    {
+        if((step_0 <= i32(6)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        if(((abs(s_7.rd_1 + (*d_2))) > 1.0e+06f))
+        {
+            return false;
+        }
+        var r_4 : vec2<f32> = residual_0(s_7, (*d_2));
+        var _S236 : f32 = r_4.x;
+        var _S237 : f32 = abs(_S236);
+        if((_S237 <= 9.9999997473787516e-06f))
+        {
+            return true;
+        }
+        var _S238 : bool;
+        if(step_0 == i32(6))
+        {
+            _S238 = true;
+        }
+        else
+        {
+            _S238 = (_S237 > (1.0e+06f * abs(r_4.y)));
+        }
+        if(_S238)
+        {
+            return false;
+        }
+        (*d_2) = (*d_2) - _S236 / r_4.y;
+        step_0 = step_0 + i32(1);
+    }
+    return false;
+}
+
+fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bool) -> vec2<f32>
+{
+    var _S239 : f32 = p_2.x;
+    var _S240 : bool;
+    if(fits_0(_S239, _S239))
+    {
+        var _S241 : f32 = p_2.y;
+        _S240 = fits_0(_S241, _S241);
+    }
+    else
+    {
+        _S240 = false;
+    }
+    if(_S240)
+    {
+        var _S242 : f32 = p_2.y;
+        _S240 = sums_0(_S239 * _S239, _S242 * _S242);
+    }
+    else
+    {
+        _S240 = false;
+    }
+    if(!_S240)
+    {
+        return p_2;
+    }
+    var _S243 : f32 = p_2.y;
+    var rd_3 : f32 = sqrt(_S239 * _S239 + _S243 * _S243);
+    if(rd_3 == 0.0f)
+    {
+        _S240 = true;
+    }
+    else
+    {
+        _S240 = (rd_3 > 1.0e+06f);
+    }
+    if(_S240)
+    {
+        return p_2;
+    }
+    var d_3 : f32;
+    var _S244 : bool = newton_0(inverse_of_0(model_1, rd_3, k_4), &(d_3));
+    if(!_S244)
+    {
+        return p_2;
+    }
+    if(positive_0)
+    {
+        _S240 = (d_3 <= (- rd_3));
+    }
+    else
+    {
+        _S240 = (d_3 < (- rd_3));
+    }
+    if(_S240)
+    {
+        return p_2;
+    }
+    var t_1 : f32 = d_3 / rd_3;
+    return vec2<f32>(fma(_S239, t_1, _S239), fma(_S243, t_1, _S243));
+}
+
+fn undistort_0( p_3 : vec2<f32>,  m_7 : Modifier_0) -> vec2<f32>
+{
+    var model_2 : f32 = m_7.maps_0.y;
+    if(model_2 == 1.0f)
+    {
+        return invert_0(p_3, i32(1), m_7.distortion_0, false);
+    }
+    if(model_2 == 2.0f)
+    {
+        return invert_0(p_3, i32(2), m_7.distortion_0, false);
+    }
+    if(model_2 == 3.0f)
+    {
+        return invert_0(p_3, i32(3), m_7.distortion_0, false);
+    }
+    return p_3;
+}
+
 struct Point_0
 {
-     p_1 : vec2<f32>,
+     p_4 : vec2<f32>,
      finite_0 : bool,
      far_0 : bool,
 };
 
-fn point_of_0( p_2 : vec2<f32>) -> Point_0
+fn point_of_0( p_5 : vec2<f32>) -> Point_0
 {
-    var q_0 : Point_0;
-    q_0.p_1 = p_2;
-    q_0.finite_0 = true;
-    q_0.far_0 = false;
-    return q_0;
+    var q_1 : Point_0;
+    q_1.p_4 = p_5;
+    q_1.finite_0 = true;
+    q_1.far_0 = false;
+    return q_1;
 }
 
 struct Reduced_0
 {
-     r_4 : f32,
+     r_5 : f32,
      quadrant_0 : f32,
 };
 
 fn reduce_0( x_6 : f32) -> Reduced_0
 {
-    var k_2 : f32 = round(x_6 * 0.63661974668502808f);
-    var _S213 : f32 = - k_2;
-    var r_5 : f32 = fma(_S213, -4.37113882867379289e-08f, fma(_S213, 1.5707963705062866f, x_6));
-    var r_6 : f32;
-    if(r_5 == 0.0f)
+    var k_5 : f32 = round(x_6 * 0.63661974668502808f);
+    var _S245 : f32 = - k_5;
+    var r_6 : f32 = fma(_S245, -4.37113882867379289e-08f, fma(_S245, 1.5707963705062866f, x_6));
+    var r_7 : f32;
+    if(r_6 == 0.0f)
     {
-        r_6 = _S213 * -4.37113882867379289e-08f;
+        r_7 = _S245 * -4.37113882867379289e-08f;
     }
     else
     {
-        r_6 = r_5;
+        r_7 = r_6;
     }
     var o_0 : Reduced_0;
-    o_0.r_4 = clamp(r_6, -1.0f, 1.0f);
-    o_0.quadrant_0 = k_2 - 4.0f * floor(k_2 * 0.25f);
+    o_0.r_5 = clamp(r_7, -1.0f, 1.0f);
+    o_0.quadrant_0 = k_5 - 4.0f * floor(k_5 * 0.25f);
     return o_0;
 }
 
-fn sin_kernel_0( r_7 : f32) -> f32
+fn sin_kernel_0( r_8 : f32) -> f32
 {
-    var z_0 : f32 = r_7 * r_7;
-    return r_7 + r_7 * z_0 * (-0.1666666716337204f + z_0 * (0.0083333291113376617f + z_0 * (-0.00019839187734760344f + z_0 * 2.71691669695428573e-06f)));
+    var z_0 : f32 = r_8 * r_8;
+    return r_8 + r_8 * z_0 * (-0.1666666716337204f + z_0 * (0.0083333291113376617f + z_0 * (-0.00019839187734760344f + z_0 * 2.71691669695428573e-06f)));
 }
 
-fn cos_kernel_0( r_8 : f32) -> f32
+fn cos_kernel_0( r_9 : f32) -> f32
 {
-    var z_1 : f32 = r_8 * r_8;
+    var z_1 : f32 = r_9 * r_9;
     var h_1 : f32 = 0.5f * z_1;
     var w_6 : f32 = 1.0f - h_1;
     return w_6 + (1.0f - w_6 - h_1 + z_1 * z_1 * (0.041666667908430099f + z_1 * (-0.0013888883404433727f + z_1 * (2.4799363018246368e-05f + z_1 * -2.71972936616293737e-07f))));
@@ -1265,8 +1514,8 @@ fn cos_kernel_0( r_8 : f32) -> f32
 fn trig_tan_0( x_7 : f32) -> f32
 {
     var o_1 : Reduced_0 = reduce_0(x_7);
-    var s_5 : f32 = sin_kernel_0(o_1.r_4);
-    var c_3 : f32 = cos_kernel_0(o_1.r_4);
+    var s_8 : f32 = sin_kernel_0(o_1.r_5);
+    var c_3 : f32 = cos_kernel_0(o_1.r_5);
     var odd_0 : bool;
     if((o_1.quadrant_0) == 1.0f)
     {
@@ -1276,16 +1525,16 @@ fn trig_tan_0( x_7 : f32) -> f32
     {
         odd_0 = (o_1.quadrant_0) == 3.0f;
     }
-    var _S214 : f32;
+    var _S246 : f32;
     if(odd_0)
     {
-        _S214 = - c_3 / s_5;
+        _S246 = - c_3 / s_8;
     }
     else
     {
-        _S214 = s_5 / c_3;
+        _S246 = s_8 / c_3;
     }
-    return _S214;
+    return _S246;
 }
 
 struct Unit_0
@@ -1294,19 +1543,19 @@ struct Unit_0
      quarter_0 : bool,
 };
 
-fn atan_unit_0( t_1 : f32) -> Unit_0
+fn atan_unit_0( t_2 : f32) -> Unit_0
 {
     var o_2 : Unit_0;
-    var _S215 : bool = (t_1 > 0.41421356797218323f);
-    o_2.quarter_0 = _S215;
+    var _S247 : bool = (t_2 > 0.41421356797218323f);
+    o_2.quarter_0 = _S247;
     var u_0 : f32;
-    if(_S215)
+    if(_S247)
     {
-        u_0 = (t_1 - 1.0f) / (t_1 + 1.0f);
+        u_0 = (t_2 - 1.0f) / (t_2 + 1.0f);
     }
     else
     {
-        u_0 = t_1;
+        u_0 = t_2;
     }
     var z_2 : f32 = u_0 * u_0;
     o_2.v_8 = u_0 + u_0 * z_2 * (-0.33333316445350647f + z_2 * (0.19998478889465332f + z_2 * (-0.14243628084659576f + z_2 * (0.10594276338815689f + z_2 * -0.060788571834564209f))));
@@ -1315,9 +1564,9 @@ fn atan_unit_0( t_1 : f32) -> Unit_0
 
 fn eighths_0( n_3 : i32,  sign_2 : f32,  v_9 : f32) -> f32
 {
-    var _S216 : bool = n_3 == i32(0);
+    var _S248 : bool = n_3 == i32(0);
     var hi_0 : f32;
-    if(_S216)
+    if(_S248)
     {
         hi_0 = 0.0f;
     }
@@ -1347,7 +1596,7 @@ fn eighths_0( n_3 : i32,  sign_2 : f32,  v_9 : f32) -> f32
         }
     }
     var lo_0 : f32;
-    if(_S216)
+    if(_S248)
     {
         lo_0 = 0.0f;
     }
@@ -1379,59 +1628,59 @@ fn eighths_0( n_3 : i32,  sign_2 : f32,  v_9 : f32) -> f32
     return hi_0 + sign_2 * v_9 + lo_0;
 }
 
-fn with_sign_of_0( v_10 : f32,  s_6 : f32) -> f32
+fn with_sign_of_0( v_10 : f32,  s_9 : f32) -> f32
 {
-    return (bitcast<f32>((((((bitcast<u32>((v_10))) & (u32(2147483647)))) | ((((bitcast<u32>((s_6))) & (u32(2147483648)))))))));
+    return (bitcast<f32>((((((bitcast<u32>((v_10))) & (u32(2147483647)))) | ((((bitcast<u32>((s_9))) & (u32(2147483648)))))))));
 }
 
 fn trig_atan_0( x_8 : f32) -> f32
 {
-    var a_5 : f32 = abs(x_8);
-    var high_0 : bool = (a_5 > 1.0f);
-    var _S217 : f32;
-    if(high_0)
+    var a_7 : f32 = abs(x_8);
+    var high_1 : bool = (a_7 > 1.0f);
+    var _S249 : f32;
+    if(high_1)
     {
-        _S217 = 1.0f / a_5;
+        _S249 = 1.0f / a_7;
     }
     else
     {
-        _S217 = a_5;
+        _S249 = a_7;
     }
-    var o_3 : Unit_0 = atan_unit_0(_S217);
-    var q_1 : i32;
+    var o_3 : Unit_0 = atan_unit_0(_S249);
+    var q_2 : i32;
     if(o_3.quarter_0)
     {
-        q_1 = i32(1);
+        q_2 = i32(1);
     }
     else
     {
-        q_1 = i32(0);
+        q_2 = i32(0);
     }
-    if(high_0)
+    if(high_1)
     {
-        q_1 = i32(2) - q_1;
+        q_2 = i32(2) - q_2;
     }
-    if(high_0)
+    if(high_1)
     {
-        _S217 = -1.0f;
+        _S249 = -1.0f;
     }
     else
     {
-        _S217 = 1.0f;
+        _S249 = 1.0f;
     }
-    return with_sign_of_0(eighths_0(q_1, _S217, o_3.v_8), x_8);
+    return with_sign_of_0(eighths_0(q_2, _S249, o_3.v_8), x_8);
 }
 
 fn trig_sincos_0( x_9 : f32) -> vec2<f32>
 {
     var o_4 : Reduced_0 = reduce_0(x_9);
-    var s_7 : f32 = sin_kernel_0(o_4.r_4);
-    var c_4 : f32 = cos_kernel_0(o_4.r_4);
-    var _S218 : bool = (o_4.quadrant_0) == 0.0f;
+    var s_10 : f32 = sin_kernel_0(o_4.r_5);
+    var c_4 : f32 = cos_kernel_0(o_4.r_5);
+    var _S250 : bool = (o_4.quadrant_0) == 0.0f;
     var sine_0 : f32;
-    if(_S218)
+    if(_S250)
     {
-        sine_0 = s_7;
+        sine_0 = s_10;
     }
     else
     {
@@ -1443,7 +1692,7 @@ fn trig_sincos_0( x_9 : f32) -> vec2<f32>
         {
             if((o_4.quadrant_0) == 2.0f)
             {
-                sine_0 = - s_7;
+                sine_0 = - s_10;
             }
             else
             {
@@ -1452,7 +1701,7 @@ fn trig_sincos_0( x_9 : f32) -> vec2<f32>
         }
     }
     var cosine_0 : f32;
-    if(_S218)
+    if(_S250)
     {
         cosine_0 = c_4;
     }
@@ -1460,7 +1709,7 @@ fn trig_sincos_0( x_9 : f32) -> vec2<f32>
     {
         if((o_4.quadrant_0) == 1.0f)
         {
-            cosine_0 = - s_7;
+            cosine_0 = - s_10;
         }
         else
         {
@@ -1470,7 +1719,7 @@ fn trig_sincos_0( x_9 : f32) -> vec2<f32>
             }
             else
             {
-                cosine_0 = s_7;
+                cosine_0 = s_10;
             }
         }
     }
@@ -1491,48 +1740,48 @@ fn trig_atan2_0( y_2 : f32,  x_12 : f32) -> f32
 {
     var ax_1 : f32 = abs(x_12);
     var ay_1 : f32 = abs(y_2);
-    var _S219 : f32 = max(ax_1, ay_1);
-    var t_2 : f32;
-    if((_S219 > 0.0f))
+    var _S251 : f32 = max(ax_1, ay_1);
+    var t_3 : f32;
+    if((_S251 > 0.0f))
     {
-        t_2 = min(ax_1, ay_1) / _S219;
+        t_3 = min(ax_1, ay_1) / _S251;
     }
     else
     {
-        t_2 = 0.0f;
+        t_3 = 0.0f;
     }
-    var o_5 : Unit_0 = atan_unit_0(t_2);
+    var o_5 : Unit_0 = atan_unit_0(t_3);
     var swap_0 : bool = (ay_1 > ax_1);
     var left_0 : bool = (x_12 < 0.0f);
-    var q_2 : i32;
+    var q_3 : i32;
     if(o_5.quarter_0)
     {
-        q_2 = i32(1);
+        q_3 = i32(1);
     }
     else
     {
-        q_2 = i32(0);
+        q_3 = i32(0);
     }
     var n_4 : i32;
     if(swap_0)
     {
         if(left_0)
         {
-            q_2 = i32(2) + q_2;
+            q_3 = i32(2) + q_3;
         }
         else
         {
-            q_2 = i32(2) - q_2;
+            q_3 = i32(2) - q_3;
         }
-        n_4 = q_2;
+        n_4 = q_3;
     }
     else
     {
         if(left_0)
         {
-            q_2 = i32(4) - q_2;
+            q_3 = i32(4) - q_3;
         }
-        n_4 = q_2;
+        n_4 = q_3;
     }
     var sign_3 : f32;
     if(swap_0 != left_0)
@@ -1551,91 +1800,91 @@ fn angle_0( y_3 : f32,  x_13 : f32) -> f32
     return trig_atan2_0(y_3, x_13);
 }
 
-fn erect_direction_0( p_3 : vec2<f32>,  id_3 : f32) -> vec3<f32>
+fn erect_direction_0( p_6 : vec2<f32>,  id_3 : f32) -> vec3<f32>
 {
-    var a_6 : vec2<f32> = trig_sincos_0(p_3.y * id_3);
-    var phi_0 : vec2<f32> = trig_sincos_0(p_3.x * id_3);
-    var _S220 : f32 = a_6.y;
-    return vec3<f32>(_S220 * phi_0.x, a_6.x, _S220 * phi_0.y);
+    var a_8 : vec2<f32> = trig_sincos_0(p_6.y * id_3);
+    var phi_0 : vec2<f32> = trig_sincos_0(p_6.x * id_3);
+    var _S252 : f32 = a_8.y;
+    return vec3<f32>(_S252 * phi_0.x, a_8.x, _S252 * phi_0.y);
 }
 
-fn exact_above_0( a_7 : f32,  b_2 : f32,  limit_0 : f32) -> bool
+fn exact_above_0( a_9 : f32,  b_4 : f32,  limit_0 : f32) -> bool
 {
-    var q_3 : f32 = a_7 * b_2;
-    var e_0 : f32 = fma(a_7, b_2, - q_3);
-    var _S221 : bool;
-    if((q_3 > limit_0))
+    var q_4 : f32 = a_9 * b_4;
+    var e_0 : f32 = fma(a_9, b_4, - q_4);
+    var _S253 : bool;
+    if((q_4 > limit_0))
     {
-        _S221 = true;
+        _S253 = true;
     }
     else
     {
-        if(q_3 == limit_0)
+        if(q_4 == limit_0)
         {
-            _S221 = (e_0 > 0.0f);
+            _S253 = (e_0 > 0.0f);
         }
         else
         {
-            _S221 = false;
+            _S253 = false;
         }
     }
-    return _S221;
+    return _S253;
 }
 
-fn to_erect_0( sin_theta_0 : f32,  cos_theta_0 : f32,  p_4 : vec2<f32>,  r_9 : f32,  d_1 : f32) -> vec2<f32>
+fn to_erect_0( sin_theta_0 : f32,  cos_theta_0 : f32,  p_7 : vec2<f32>,  r_10 : f32,  d_4 : f32) -> vec2<f32>
 {
-    if(r_9 == 0.0f)
+    if(r_10 == 0.0f)
     {
         return vec2<f32>(0.0f);
     }
-    var vy_0 : f32 = sin_theta_0 * p_4.x / r_9;
-    return vec2<f32>(d_1 * angle_0(vy_0, cos_theta_0), d_1 * trig_atan_0(sin_theta_0 * p_4.y / r_9 / sqrt(cos_theta_0 * cos_theta_0 + vy_0 * vy_0)));
+    var vy_0 : f32 = sin_theta_0 * p_7.x / r_10;
+    return vec2<f32>(d_4 * angle_0(vy_0, cos_theta_0), d_4 * trig_atan_0(sin_theta_0 * p_7.y / r_10 / sqrt(cos_theta_0 * cos_theta_0 + vy_0 * vy_0)));
 }
 
 fn trig_asin_0( x_14 : f32) -> f32
 {
-    var _S222 : f32 = min(abs(x_14), 1.0f);
-    var high_1 : bool = (_S222 > 0.5f);
+    var _S254 : f32 = min(abs(x_14), 1.0f);
+    var high_2 : bool = (_S254 > 0.5f);
     var z_3 : f32;
-    if(high_1)
+    if(high_2)
     {
-        z_3 = 0.5f * (1.0f - _S222);
+        z_3 = 0.5f * (1.0f - _S254);
     }
     else
     {
-        z_3 = _S222 * _S222;
+        z_3 = _S254 * _S254;
     }
-    var s_8 : f32;
-    if(high_1)
+    var s_11 : f32;
+    if(high_2)
     {
-        s_8 = sqrt(z_3);
+        s_11 = sqrt(z_3);
     }
     else
     {
-        s_8 = _S222;
+        s_11 = _S254;
     }
-    var p_5 : f32 = s_8 + s_8 * z_3 * (0.16666659712791443f + z_3 * (0.075005106627941132f + z_3 * (0.044515721499919891f + z_3 * (0.031817615032196045f + z_3 * (0.014402598142623901f + z_3 * 0.037565212696790695f)))));
-    var r_10 : f32;
-    if(high_1)
+    var p_8 : f32 = s_11 + s_11 * z_3 * (0.16666659712791443f + z_3 * (0.075005106627941132f + z_3 * (0.044515721499919891f + z_3 * (0.031817615032196045f + z_3 * (0.014402598142623901f + z_3 * 0.037565212696790695f)))));
+    var r_11 : f32;
+    if(high_2)
     {
-        r_10 = 1.5707963705062866f - 2.0f * p_5 + -4.37113882867379289e-08f;
+        r_11 = 1.5707963705062866f - 2.0f * p_8 + -4.37113882867379289e-08f;
     }
     else
     {
-        r_10 = p_5;
+        r_11 = p_8;
     }
-    return with_sign_of_0(r_10, x_14);
+    return with_sign_of_0(r_11, x_14);
 }
 
-fn project_0( kind_0 : i32,  q_4 : Point_0,  d_2 : f32,  id_4 : f32) -> Point_0
+fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
 {
-    var _S223 : Point_0 = q_4;
-    var x_15 : f32 = _S223.p_1.x;
-    var y_4 : f32 = _S223.p_1.y;
-    var _S224 : vec2<f32> = _S223.p_1;
+    var _S255 : Point_0 = q_5;
+    var x_15 : f32 = _S255.p_4.x;
+    var y_4 : f32 = _S255.p_4.y;
+    var _S256 : vec2<f32> = _S255.p_4;
     var o_6 : vec2<f32>;
-    var _S225 : bool;
-    var s_9 : f32;
+    var _S257 : bool;
+    var s_12 : f32;
     switch(kind_0)
     {
     case i32(1):
@@ -1643,148 +1892,148 @@ fn project_0( kind_0 : i32,  q_4 : Point_0,  d_2 : f32,  id_4 : f32) -> Point_0
             var theta_0 : f32 = sqrt(x_15 * x_15 + y_4 * y_4) * id_4;
             if((theta_0 >= 1.5707963705062866f))
             {
-                var _S226 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f) * _S223.p_1;
-                _S223.far_0 = true;
-                o_6 = _S226;
+                var _S258 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f) * _S255.p_4;
+                _S255.far_0 = true;
+                o_6 = _S258;
             }
             else
             {
                 if(theta_0 != 0.0f)
                 {
-                    o_6 = vec2<f32>((trig_tan_0(theta_0) / theta_0)) * _S223.p_1;
+                    o_6 = vec2<f32>((trig_tan_0(theta_0) / theta_0)) * _S255.p_4;
                 }
                 else
                 {
-                    o_6 = _S224;
+                    o_6 = _S256;
                 }
             }
         }
     case i32(4):
         {
-            var r_11 : f32 = sqrt(x_15 * x_15 + y_4 * y_4) * id_4;
-            if(r_11 == 0.0f)
+            var r_12 : f32 = sqrt(x_15 * x_15 + y_4 * y_4) * id_4;
+            if(r_12 == 0.0f)
             {
-                s_9 = 1.0f;
+                s_12 = 1.0f;
             }
             else
             {
-                s_9 = trig_atan_0(r_11) / r_11;
+                s_12 = trig_atan_0(r_12) / r_12;
             }
-            o_6 = vec2<f32>(s_9) * _S223.p_1;
+            o_6 = vec2<f32>(s_12) * _S255.p_4;
         }
     case i32(2):
         {
             var xs_3 : f32 = x_15 * id_4;
-            o_6 = vec2<f32>(d_2 * trig_tan_0(xs_3), y_4 / trig_cos_0(xs_3));
+            o_6 = vec2<f32>(d_5 * trig_tan_0(xs_3), y_4 / trig_cos_0(xs_3));
         }
     case i32(7):
         {
-            var xs_4 : f32 = d_2 * trig_atan_0(x_15 * id_4);
+            var xs_4 : f32 = d_5 * trig_atan_0(x_15 * id_4);
             o_6 = vec2<f32>(xs_4, y_4 * trig_cos_0(xs_4 * id_4));
         }
     case i32(8), i32(11):
         {
-            var r_12 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
-            var theta_1 : f32 = r_12 * id_4;
+            var r_13 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
+            var theta_1 : f32 = r_13 * id_4;
             if(theta_1 == 0.0f)
             {
-                s_9 = id_4;
+                s_12 = id_4;
             }
             else
             {
-                s_9 = trig_sin_0(theta_1) / r_12;
+                s_12 = trig_sin_0(theta_1) / r_13;
             }
             var vx_0 : f32 = trig_cos_0(theta_1);
-            var vy_1 : f32 = s_9 * x_15;
+            var vy_1 : f32 = s_12 * x_15;
             var n_5 : f32 = sqrt(vx_0 * vx_0 + vy_1 * vy_1);
-            var along_0 : f32 = d_2 * angle_0(vy_1, vx_0);
+            var along_0 : f32 = d_5 * angle_0(vy_1, vx_0);
             if(kind_0 == i32(8))
             {
-                o_6 = vec2<f32>(along_0, d_2 * s_9 * y_4 / n_5);
+                o_6 = vec2<f32>(along_0, d_5 * s_12 * y_4 / n_5);
             }
             else
             {
-                o_6 = vec2<f32>(along_0, d_2 * trig_atan_0(s_9 * y_4 / n_5));
+                o_6 = vec2<f32>(along_0, d_5 * trig_atan_0(s_12 * y_4 / n_5));
             }
         }
     case i32(5):
         {
             var phi_1 : f32 = x_15 * id_4;
-            var s_10 : f32 = d_2 * trig_sin_0(phi_1);
-            var r_13 : f32 = sqrt(s_10 * s_10 + y_4 * y_4);
-            if(r_13 == 0.0f)
+            var s_13 : f32 = d_5 * trig_sin_0(phi_1);
+            var r_14 : f32 = sqrt(s_13 * s_13 + y_4 * y_4);
+            if(r_14 == 0.0f)
             {
-                s_9 = 0.0f;
+                s_12 = 0.0f;
             }
             else
             {
-                s_9 = d_2 * angle_0(r_13, d_2 * trig_cos_0(phi_1)) / r_13;
+                s_12 = d_5 * angle_0(r_14, d_5 * trig_cos_0(phi_1)) / r_14;
             }
-            o_6 = vec2<f32>(s_9 * s_10, s_9 * y_4);
+            o_6 = vec2<f32>(s_12 * s_13, s_12 * y_4);
         }
     case i32(3):
         {
             var phi_2 : f32 = x_15 * id_4;
-            o_6 = vec2<f32>(d_2 * trig_tan_0(phi_2), d_2 * trig_tan_0(y_4 * id_4) / trig_cos_0(phi_2));
+            o_6 = vec2<f32>(d_5 * trig_tan_0(phi_2), d_5 * trig_tan_0(y_4 * id_4) / trig_cos_0(phi_2));
         }
     case i32(10):
         {
-            o_6 = vec2<f32>(d_2 * angle_0(x_15, d_2), d_2 * angle_0(y_4, sqrt(d_2 * d_2 + x_15 * x_15)));
+            o_6 = vec2<f32>(d_5 * angle_0(x_15, d_5), d_5 * angle_0(y_4, sqrt(d_5 * d_5 + x_15 * x_15)));
         }
     case i32(6):
         {
-            var v_11 : vec3<f32> = erect_direction_0(_S223.p_1, id_4);
-            var _S227 : f32 = v_11.x;
-            var _S228 : f32 = v_11.y;
-            var r_14 : f32 = sqrt(_S227 * _S227 + _S228 * _S228);
-            if(r_14 == 0.0f)
+            var v_11 : vec3<f32> = erect_direction_0(_S255.p_4, id_4);
+            var _S259 : f32 = v_11.x;
+            var _S260 : f32 = v_11.y;
+            var r_15 : f32 = sqrt(_S259 * _S259 + _S260 * _S260);
+            if(r_15 == 0.0f)
             {
                 o_6 = vec2<f32>(0.0f);
             }
             else
             {
-                o_6 = vec2<f32>((d_2 * angle_0(r_14, v_11.z) / r_14)) * v_11.xy;
+                o_6 = vec2<f32>((d_5 * angle_0(r_15, v_11.z) / r_15)) * v_11.xy;
             }
         }
     case i32(9):
         {
-            o_6 = vec2<f32>(x_15, d_2 * trig_tan_0(y_4 * id_4));
+            o_6 = vec2<f32>(x_15, d_5 * trig_tan_0(y_4 * id_4));
         }
     case i32(12):
         {
-            o_6 = vec2<f32>(x_15, d_2 * trig_atan_0(y_4 * id_4));
+            o_6 = vec2<f32>(x_15, d_5 * trig_atan_0(y_4 * id_4));
         }
     case i32(13):
         {
-            var r_15 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
-            var _S229 : bool = (r_15 < d_2);
-            if(_S229)
+            var r_16 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
+            var _S261 : bool = (r_16 < d_5);
+            if(_S261)
             {
-                _S225 = exact_above_0(r_15, id_4, 1.0f);
+                _S257 = exact_above_0(r_16, id_4, 1.0f);
             }
             else
             {
-                _S225 = false;
+                _S257 = false;
             }
-            _S223.finite_0 = !_S225;
+            _S255.finite_0 = !_S257;
             var c_5 : f32;
-            if(_S229)
+            if(_S261)
             {
-                var _S230 : f32 = min(r_15 * id_4, 1.0f);
-                var _S231 : f32 = sqrt((1.0f - _S230) * (1.0f + _S230));
-                s_9 = _S230;
-                c_5 = _S231;
+                var _S262 : f32 = min(r_16 * id_4, 1.0f);
+                var _S263 : f32 = sqrt((1.0f - _S262) * (1.0f + _S262));
+                s_12 = _S262;
+                c_5 = _S263;
             }
             else
             {
-                s_9 = 1.0f;
+                s_12 = 1.0f;
                 c_5 = 6.12323426292583927e-17f;
             }
-            o_6 = to_erect_0(s_9, c_5, _S223.p_1, r_15, d_2);
+            o_6 = to_erect_0(s_12, c_5, _S255.p_4, r_16, d_5);
         }
     case i32(14):
         {
-            o_6 = vec2<f32>(d_2) * erect_direction_0(_S223.p_1, id_4).xy;
+            o_6 = vec2<f32>(d_5) * erect_direction_0(_S255.p_4, id_4).xy;
         }
     case i32(15):
         {
@@ -1793,30 +2042,30 @@ fn project_0( kind_0 : i32,  q_4 : Point_0,  d_2 : f32,  id_4 : f32) -> Point_0
             var rh_0 : f32 = sqrt(xs_5 * xs_5 + ys_2 * ys_2);
             if((rh_0 < 1.00000001335143196e-10f))
             {
-                const _S232 : vec2<f32> = vec2<f32>(0.0f, 1.5999999791857664e+16f);
-                _S223.far_0 = true;
-                o_6 = _S232;
+                const _S264 : vec2<f32> = vec2<f32>(0.0f, 1.5999999791857664e+16f);
+                _S255.far_0 = true;
+                o_6 = _S264;
                 break;
             }
-            var latitude_0 : f32 = trig_asin_0(clamp(4.0f * ys_2 / (4.0f + rh_0 * rh_0), -1.0f, 1.0f)) * d_2;
+            var latitude_0 : f32 = trig_asin_0(clamp(4.0f * ys_2 / (4.0f + rh_0 * rh_0), -1.0f, 1.0f)) * d_5;
             var cosc_0 : f32 = fma(- rh_0, rh_0, 4.0f);
             if(cosc_0 != 0.0f)
             {
-                _S225 = true;
+                _S257 = true;
             }
             else
             {
-                _S225 = ((abs(xs_5)) >= 1.00000001335143196e-10f);
+                _S257 = ((abs(xs_5)) >= 1.00000001335143196e-10f);
             }
-            if(_S225)
+            if(_S257)
             {
-                o_6 = vec2<f32>(angle_0(4.0f * xs_5, cosc_0) * d_2, latitude_0);
+                o_6 = vec2<f32>(angle_0(4.0f * xs_5, cosc_0) * d_5, latitude_0);
             }
             else
             {
-                var _S233 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f, latitude_0);
-                _S223.far_0 = true;
-                o_6 = _S233;
+                var _S265 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f, latitude_0);
+                _S255.far_0 = true;
+                o_6 = _S265;
             }
         }
     case i32(16):
@@ -1825,94 +2074,94 @@ fn project_0( kind_0 : i32,  q_4 : Point_0,  d_2 : f32,  id_4 : f32) -> Point_0
             var lat_0 : f32 = y_4 * id_4;
             var cosphi_0 : f32 = trig_cos_0(lat_0);
             var below_0 : f32 = fma(cosphi_0, trig_cos_0(lon_0), 1.0f);
-            var _S234 : bool = below_0 != 0.0f;
-            _S223.finite_0 = _S234;
-            if(_S234)
+            var _S266 : bool = below_0 != 0.0f;
+            _S255.finite_0 = _S266;
+            if(_S266)
             {
-                s_9 = d_2 * 2.0f / below_0;
+                s_12 = d_5 * 2.0f / below_0;
             }
             else
             {
-                s_9 = 0.0f;
+                s_12 = 0.0f;
             }
-            o_6 = vec2<f32>(s_9 * cosphi_0 * trig_sin_0(lon_0), s_9 * trig_sin_0(lat_0));
+            o_6 = vec2<f32>(s_12 * cosphi_0 * trig_sin_0(lon_0), s_12 * trig_sin_0(lat_0));
         }
     case i32(17):
         {
-            var r_16 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
-            var _S235 : bool = (r_16 < (d_2 * 2.0f));
-            if(_S235)
+            var r_17 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
+            var _S267 : bool = (r_17 < (d_5 * 2.0f));
+            if(_S267)
             {
-                _S225 = exact_above_0(r_16, id_4, 2.0f);
+                _S257 = exact_above_0(r_17, id_4, 2.0f);
             }
             else
             {
-                _S225 = false;
+                _S257 = false;
             }
-            _S223.finite_0 = !_S225;
-            if(_S235)
+            _S255.finite_0 = !_S257;
+            if(_S267)
             {
-                var _S236 : f32 = min(r_16 * id_4 * 0.5f, 1.0f);
-                var c2_0 : f32 = sqrt((1.0f - _S236) * (1.0f + _S236));
-                var c_6 : f32 = 1.0f - 2.0f * _S236 * _S236;
+                var _S268 : f32 = min(r_17 * id_4 * 0.5f, 1.0f);
+                var c2_0 : f32 = sqrt((1.0f - _S268) * (1.0f + _S268));
+                var c_6 : f32 = 1.0f - 2.0f * _S268 * _S268;
                 var vy_2 : f32 = x_15 * id_4 * c2_0;
-                o_6 = vec2<f32>(d_2 * angle_0(vy_2, c_6), d_2 * trig_atan_0(y_4 * id_4 * c2_0 / sqrt(c_6 * c_6 + vy_2 * vy_2)));
+                o_6 = vec2<f32>(d_5 * angle_0(vy_2, c_6), d_5 * trig_atan_0(y_4 * id_4 * c2_0 / sqrt(c_6 * c_6 + vy_2 * vy_2)));
             }
             else
             {
-                o_6 = to_erect_0(1.0f, 6.12323426292583927e-17f, _S223.p_1, r_16, d_2);
+                o_6 = to_erect_0(1.0f, 6.12323426292583927e-17f, _S255.p_4, r_17, d_5);
             }
         }
     case i32(18):
         {
-            var lambda_0 : f32 = x_15 / d_2;
-            var phi_3 : f32 = y_4 / d_2;
-            var _S237 : f32 = 0.5f * phi_3;
-            var _S238 : f32 = 0.5f * lambda_0;
-            var cc_0 : f32 = trig_cos_0(_S237) * trig_cos_0(_S238);
-            var ss_0 : f32 = trig_sin_0(_S237) * trig_sin_0(_S238);
+            var lambda_0 : f32 = x_15 / d_5;
+            var phi_3 : f32 = y_4 / d_5;
+            var _S269 : f32 = 0.5f * phi_3;
+            var _S270 : f32 = 0.5f * lambda_0;
+            var cc_0 : f32 = trig_cos_0(_S269) * trig_cos_0(_S270);
+            var ss_0 : f32 = trig_sin_0(_S269) * trig_sin_0(_S270);
             var sum_0 : f32 = 2.0f * (cc_0 * cc_0 + ss_0 * ss_0);
             if((sum_0 < 1.00000001335143196e-10f))
             {
-                var _S239 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f);
-                _S223.far_0 = true;
-                o_6 = _S239;
+                var _S271 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f);
+                _S255.far_0 = true;
+                o_6 = _S271;
             }
             else
             {
-                var _S240 : f32 = d_2 * sqrt(2.0f / sum_0);
-                o_6 = vec2<f32>(_S240 * trig_cos_0(phi_3) * trig_sin_0(lambda_0), _S240 * trig_sin_0(phi_3));
+                var _S272 : f32 = d_5 * sqrt(2.0f / sum_0);
+                o_6 = vec2<f32>(_S272 * trig_cos_0(phi_3) * trig_sin_0(lambda_0), _S272 * trig_sin_0(phi_3));
             }
         }
     case i32(19):
         {
-            var r_17 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
-            var rho_0 : f32 = r_17 * id_4;
+            var r_18 : f32 = sqrt(x_15 * x_15 + y_4 * y_4);
+            var rho_0 : f32 = r_18 * id_4;
             if((rho_0 < -1.4700000286102295f))
             {
-                _S225 = true;
+                _S257 = true;
             }
             else
             {
-                _S225 = (rho_0 > 1.4700000286102295f);
+                _S257 = (rho_0 > 1.4700000286102295f);
             }
-            if(_S225)
+            if(_S257)
             {
-                var _S241 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f);
-                _S223.far_0 = true;
-                o_6 = _S241;
+                var _S273 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f);
+                _S255.far_0 = true;
+                o_6 = _S273;
                 break;
             }
             var theta_2 : f32 = angle_0(rho_0, sqrt((1.4700000286102295f - rho_0) * (1.4700000286102295f + rho_0))) / 0.71299999952316284f;
-            o_6 = to_erect_0(trig_sin_0(theta_2), trig_cos_0(theta_2), _S223.p_1, r_17, d_2);
+            o_6 = to_erect_0(trig_sin_0(theta_2), trig_cos_0(theta_2), _S255.p_4, r_18, d_5);
         }
     case i32(20):
         {
-            var v_12 : vec3<f32> = erect_direction_0(_S223.p_1, id_4);
-            var _S242 : f32 = v_12.x;
-            var _S243 : f32 = v_12.y;
-            var h_2 : f32 = sqrt(_S242 * _S242 + _S243 * _S243);
-            var rho_1 : f32 = 1.4700000286102295f * d_2 * trig_sin_0(angle_0(h_2, v_12.z) * 0.71299999952316284f);
+            var v_12 : vec3<f32> = erect_direction_0(_S255.p_4, id_4);
+            var _S274 : f32 = v_12.x;
+            var _S275 : f32 = v_12.y;
+            var h_2 : f32 = sqrt(_S274 * _S274 + _S275 * _S275);
+            var rho_1 : f32 = 1.4700000286102295f * d_5 * trig_sin_0(angle_0(h_2, v_12.z) * 0.71299999952316284f);
             if(h_2 == 0.0f)
             {
                 o_6 = vec2<f32>(rho_1, 0.0f);
@@ -1924,51 +2173,31 @@ fn project_0( kind_0 : i32,  q_4 : Point_0,  d_2 : f32,  id_4 : f32) -> Point_0
         }
     default :
         {
-            o_6 = _S224;
+            o_6 = _S256;
         }
     }
-    if(_S223.finite_0)
+    if(_S255.finite_0)
     {
     }
     else
     {
         o_6 = vec2<f32>(0.0f);
     }
-    _S223.p_1 = o_6;
-    return _S223;
+    _S255.p_4 = o_6;
+    return _S255;
 }
 
-fn fits_0( a_8 : f32,  b_3 : f32) -> bool
+fn projections_0( q_6 : Point_0,  m_8 : Modifier_0) -> Point_0
 {
-    var _S244 : f32 = abs(b_3);
-    var _S245 : bool;
-    if((_S244 <= 1.0f))
-    {
-        _S245 = true;
-    }
-    else
-    {
-        _S245 = ((abs(a_8)) <= (3.4028234663852886e+38f / _S244));
-    }
-    return _S245;
-}
-
-fn sums_0( a_9 : f32,  b_4 : f32) -> bool
-{
-    return ((abs(a_9)) <= (3.4028234663852886e+38f - abs(b_4)));
-}
-
-fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
-{
-    var q_5 : Point_0 = point_of_0(point_1 * vec2<f32>(m_5.maps_0.x));
-    var first_3 : i32 = i32(m_5.projection_0.x);
-    var second_0 : i32 = i32(m_5.projection_0.y);
+    var _S276 : Point_0 = q_6;
+    var first_3 : i32 = i32(m_8.projection_0.x);
+    var second_0 : i32 = i32(m_8.projection_0.y);
     if(first_3 != i32(0))
     {
-        q_5 = project_0(first_3, q_5, m_5.projection_0.z, m_5.projection_0.w);
+        _S276 = project_0(first_3, _S276, m_8.projection_0.z, m_8.projection_0.w);
     }
     var constant_0 : bool;
-    if(q_5.far_0)
+    if(_S276.far_0)
     {
         if(first_3 == i32(19))
         {
@@ -1978,7 +2207,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
         {
             if(first_3 == i32(15))
             {
-                constant_0 = (q_5.p_1.x) == 0.0f;
+                constant_0 = (_S276.p_4.x) == 0.0f;
             }
             else
             {
@@ -1990,8 +2219,8 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
     {
         constant_0 = false;
     }
-    var _S246 : bool = second_0 != i32(0);
-    if(_S246)
+    var _S277 : bool = second_0 != i32(0);
+    if(_S277)
     {
     }
     else
@@ -2000,15 +2229,15 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
     }
     if(constant_0)
     {
-        q_5.finite_0 = (m_5.stand_in_0.z) != 0.0f;
-        q_5.far_0 = false;
-        q_5.p_1 = m_5.stand_in_0.xy;
+        _S276.finite_0 = (m_8.stand_in_0.z) != 0.0f;
+        _S276.far_0 = false;
+        _S276.p_4 = m_8.stand_in_0.xy;
     }
     else
     {
-        if(_S246)
+        if(_S277)
         {
-            constant_0 = q_5.finite_0;
+            constant_0 = _S276.finite_0;
         }
         else
         {
@@ -2016,7 +2245,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
         }
         if(constant_0)
         {
-            constant_0 = !q_5.far_0;
+            constant_0 = !_S276.far_0;
         }
         else
         {
@@ -2024,35 +2253,74 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
         }
         if(constant_0)
         {
-            q_5 = project_0(second_0, q_5, m_5.projection_0.z, m_5.projection_0.w);
+            _S276 = project_0(second_0, _S276, m_8.projection_0.z, m_8.projection_0.w);
         }
     }
-    var p_6 : vec2<f32> = q_5.p_1;
-    var model_0 : f32 = m_5.maps_0.y;
-    if(q_5.finite_0)
-    {
-        var _S247 : f32 = p_6.x;
-        constant_0 = fits_0(_S247, _S247);
-    }
-    else
-    {
-        constant_0 = false;
-    }
-    if(constant_0)
-    {
-        var _S248 : f32 = p_6.y;
-        constant_0 = fits_0(_S248, _S248);
-    }
-    else
-    {
-        constant_0 = false;
-    }
+    return _S276;
+}
+
+fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
+{
     var ok_0 : bool;
-    if(constant_0)
+    var p_9 : vec2<f32>;
+    if(reverse_0(m_9))
     {
-        var _S249 : f32 = p_6.x;
-        var _S250 : f32 = p_6.y;
-        ok_0 = sums_0(_S249 * _S249, _S250 * _S250);
+        var q_7 : Point_0 = projections_0(point_of_0(undistort_0(point_1, m_9)), m_9);
+        var s_14 : f32 = m_9.maps_0.x;
+        if(q_7.finite_0)
+        {
+            ok_0 = fits_0(q_7.p_4.x, s_14);
+        }
+        else
+        {
+            ok_0 = false;
+        }
+        if(ok_0)
+        {
+            ok_0 = fits_0(q_7.p_4.y, s_14);
+        }
+        else
+        {
+            ok_0 = false;
+        }
+        q_7.finite_0 = ok_0;
+        if(ok_0)
+        {
+            p_9 = q_7.p_4 * vec2<f32>(s_14);
+        }
+        else
+        {
+            p_9 = vec2<f32>(0.0f);
+        }
+        q_7.p_4 = p_9;
+        return q_7;
+    }
+    var q_8 : Point_0 = projections_0(point_of_0(point_1 * vec2<f32>(m_9.maps_0.x)), m_9);
+    var p_10 : vec2<f32> = q_8.p_4;
+    var model_3 : f32 = m_9.maps_0.y;
+    if(q_8.finite_0)
+    {
+        var _S278 : f32 = p_10.x;
+        ok_0 = fits_0(_S278, _S278);
+    }
+    else
+    {
+        ok_0 = false;
+    }
+    if(ok_0)
+    {
+        var _S279 : f32 = p_10.y;
+        ok_0 = fits_0(_S279, _S279);
+    }
+    else
+    {
+        ok_0 = false;
+    }
+    if(ok_0)
+    {
+        var _S280 : f32 = p_10.x;
+        var _S281 : f32 = p_10.y;
+        ok_0 = sums_0(_S280 * _S280, _S281 * _S281);
     }
     else
     {
@@ -2061,172 +2329,175 @@ fn coordinates_0( point_1 : vec2<f32>,  m_5 : Modifier_0) -> Point_0
     var ru2_0 : f32;
     if(ok_0)
     {
-        var _S251 : f32 = p_6.x;
-        var _S252 : f32 = p_6.y;
-        ru2_0 = _S251 * _S251 + _S252 * _S252;
+        var _S282 : f32 = p_10.x;
+        var _S283 : f32 = p_10.y;
+        ru2_0 = _S282 * _S282 + _S283 * _S283;
     }
     else
     {
         ru2_0 = 0.0f;
     }
-    var p_7 : vec2<f32>;
-    if(model_0 == 1.0f)
+    if(model_3 == 1.0f)
     {
         if(ok_0)
         {
-            ok_0 = fits_0(m_5.distortion_0.x, ru2_0);
+            ok_0 = fits_0(m_9.distortion_0.x, ru2_0);
         }
         else
         {
             ok_0 = false;
         }
-        var poly2_0 : f32 = m_5.distortion_0.y + m_5.distortion_0.x * ru2_0;
+        var poly2_0 : f32 = m_9.distortion_0.y + m_9.distortion_0.x * ru2_0;
         if(ok_0)
         {
-            constant_0 = fits_0(p_6.x, poly2_0);
+            ok_0 = fits_0(p_10.x, poly2_0);
         }
         else
         {
-            constant_0 = false;
+            ok_0 = false;
         }
-        if(constant_0)
+        if(ok_0)
         {
-            constant_0 = fits_0(p_6.y, poly2_0);
+            ok_0 = fits_0(p_10.y, poly2_0);
         }
         else
         {
-            constant_0 = false;
+            ok_0 = false;
         }
-        var _S253 : vec2<f32> = p_6 * vec2<f32>(poly2_0);
-        ok_0 = constant_0;
-        p_7 = _S253;
+        p_9 = p_10 * vec2<f32>(poly2_0);
     }
     else
     {
-        if(model_0 == 2.0f)
+        if(model_3 == 2.0f)
         {
             if(ok_0)
             {
-                constant_0 = fits_0(m_5.distortion_0.x, ru2_0);
-            }
-            else
-            {
-                constant_0 = false;
-            }
-            if(constant_0)
-            {
-                constant_0 = fits_0(m_5.distortion_0.y * ru2_0, ru2_0);
-            }
-            else
-            {
-                constant_0 = false;
-            }
-            if(constant_0)
-            {
-                ok_0 = fits_0(m_5.distortion_0.y, ru2_0);
+                ok_0 = fits_0(m_9.distortion_0.x, ru2_0);
             }
             else
             {
                 ok_0 = false;
             }
-            var poly4_0 : f32 = 1.0f + (m_5.distortion_0.x * ru2_0 + m_5.distortion_0.y * ru2_0 * ru2_0);
             if(ok_0)
             {
-                constant_0 = fits_0(p_6.x, poly4_0);
+                ok_0 = fits_0(m_9.distortion_0.y * ru2_0, ru2_0);
             }
             else
             {
-                constant_0 = false;
+                ok_0 = false;
             }
-            if(constant_0)
+            if(ok_0)
             {
-                constant_0 = fits_0(p_6.y, poly4_0);
+                ok_0 = fits_0(m_9.distortion_0.y, ru2_0);
             }
             else
             {
-                constant_0 = false;
+                ok_0 = false;
             }
-            var _S254 : vec2<f32> = p_6 * vec2<f32>(poly4_0);
-            ok_0 = constant_0;
-            p_7 = _S254;
+            var poly4_0 : f32 = 1.0f + (m_9.distortion_0.x * ru2_0 + m_9.distortion_0.y * ru2_0 * ru2_0);
+            if(ok_0)
+            {
+                ok_0 = fits_0(p_10.x, poly4_0);
+            }
+            else
+            {
+                ok_0 = false;
+            }
+            if(ok_0)
+            {
+                ok_0 = fits_0(p_10.y, poly4_0);
+            }
+            else
+            {
+                ok_0 = false;
+            }
+            p_9 = p_10 * vec2<f32>(poly4_0);
         }
         else
         {
-            if(model_0 == 3.0f)
+            if(model_3 == 3.0f)
             {
-                var r_18 : f32 = sqrt(ru2_0);
+                var r_19 : f32 = sqrt(ru2_0);
                 if(ok_0)
                 {
-                    constant_0 = fits_0(m_5.distortion_0.x, ru2_0);
-                }
-                else
-                {
-                    constant_0 = false;
-                }
-                if(constant_0)
-                {
-                    constant_0 = fits_0(m_5.distortion_0.x * ru2_0, r_18);
-                }
-                else
-                {
-                    constant_0 = false;
-                }
-                if(constant_0)
-                {
-                    ok_0 = fits_0(m_5.distortion_0.y, ru2_0);
+                    ok_0 = fits_0(m_9.distortion_0.x, ru2_0);
                 }
                 else
                 {
                     ok_0 = false;
                 }
-                var poly3_0 : f32 = m_5.distortion_0.x * ru2_0 * r_18 + m_5.distortion_0.y * ru2_0 + m_5.distortion_0.z * r_18 + m_5.distortion_0.w;
                 if(ok_0)
                 {
-                    constant_0 = fits_0(p_6.x, poly3_0);
+                    ok_0 = fits_0(m_9.distortion_0.x * ru2_0, r_19);
                 }
                 else
                 {
-                    constant_0 = false;
+                    ok_0 = false;
                 }
-                if(constant_0)
+                if(ok_0)
                 {
-                    constant_0 = fits_0(p_6.y, poly3_0);
+                    ok_0 = fits_0(m_9.distortion_0.y, ru2_0);
                 }
                 else
                 {
-                    constant_0 = false;
+                    ok_0 = false;
                 }
-                var _S255 : vec2<f32> = p_6 * vec2<f32>(poly3_0);
-                ok_0 = constant_0;
-                p_7 = _S255;
+                var poly3_0 : f32 = m_9.distortion_0.x * ru2_0 * r_19 + m_9.distortion_0.y * ru2_0 + m_9.distortion_0.z * r_19 + m_9.distortion_0.w;
+                if(ok_0)
+                {
+                    ok_0 = fits_0(p_10.x, poly3_0);
+                }
+                else
+                {
+                    ok_0 = false;
+                }
+                if(ok_0)
+                {
+                    ok_0 = fits_0(p_10.y, poly3_0);
+                }
+                else
+                {
+                    ok_0 = false;
+                }
+                p_9 = p_10 * vec2<f32>(poly3_0);
             }
             else
             {
-                p_7 = p_6;
+                p_9 = p_10;
             }
         }
     }
-    q_5.finite_0 = ok_0;
+    q_8.finite_0 = ok_0;
     if(ok_0)
     {
     }
     else
     {
-        p_7 = vec2<f32>(0.0f);
+        p_9 = vec2<f32>(0.0f);
     }
-    q_5.p_1 = p_7;
-    return q_5;
+    q_8.p_4 = p_9;
+    return q_8;
 }
 
-fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : bool) -> Point_0
+fn untca_poly3_0( q_9 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32) -> Point_0
 {
-    var _S256 : Point_0 = q_6;
-    var p_8 : vec2<f32> = _S256.p_1;
+    var _S284 : Point_0 = q_9;
+    if(_S284.finite_0)
+    {
+        _S284.p_4 = invert_0(_S284.p_4, i32(4), vec4<f32>(v_13, c_7, b_5, 0.0f), true);
+    }
+    return _S284;
+}
+
+fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : bool) -> Point_0
+{
+    var _S285 : Point_0 = q_10;
+    var p_11 : vec2<f32> = _S285.p_4;
     var ok_1 : bool;
-    if(_S256.finite_0)
+    if(_S285.finite_0)
     {
-        var _S257 : f32 = p_8.x;
-        ok_1 = fits_0(_S257, _S257);
+        var _S286 : f32 = p_11.x;
+        ok_1 = fits_0(_S286, _S286);
     }
     else
     {
@@ -2234,8 +2505,8 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     }
     if(ok_1)
     {
-        var _S258 : f32 = p_8.y;
-        ok_1 = fits_0(_S258, _S258);
+        var _S287 : f32 = p_11.y;
+        ok_1 = fits_0(_S287, _S287);
     }
     else
     {
@@ -2243,9 +2514,9 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     }
     if(ok_1)
     {
-        var _S259 : f32 = p_8.x;
-        var _S260 : f32 = p_8.y;
-        ok_1 = sums_0(_S259 * _S259, _S260 * _S260);
+        var _S288 : f32 = p_11.x;
+        var _S289 : f32 = p_11.y;
+        ok_1 = sums_0(_S288 * _S288, _S289 * _S289);
     }
     else
     {
@@ -2254,9 +2525,9 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     var ru2_1 : f32;
     if(ok_1)
     {
-        var _S261 : f32 = p_8.x;
-        var _S262 : f32 = p_8.y;
-        ru2_1 = _S261 * _S261 + _S262 * _S262;
+        var _S290 : f32 = p_11.x;
+        var _S291 : f32 = p_11.y;
+        ru2_1 = _S290 * _S290 + _S291 * _S291;
     }
     else
     {
@@ -2264,7 +2535,7 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     }
     if(ok_1)
     {
-        ok_1 = fits_0(b_5, ru2_1);
+        ok_1 = fits_0(b_6, ru2_1);
     }
     else
     {
@@ -2273,15 +2544,15 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     var poly2_1 : f32;
     if(roots_0)
     {
-        poly2_1 = b_5 * ru2_1 + c_7 * sqrt(ru2_1) + v_13;
+        poly2_1 = b_6 * ru2_1 + c_8 * sqrt(ru2_1) + v_14;
     }
     else
     {
-        poly2_1 = b_5 * ru2_1 + v_13;
+        poly2_1 = b_6 * ru2_1 + v_14;
     }
     if(ok_1)
     {
-        ok_1 = fits_0(p_8.x, poly2_1);
+        ok_1 = fits_0(p_11.x, poly2_1);
     }
     else
     {
@@ -2289,378 +2560,418 @@ fn tca_poly3_0( q_6 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32,  roots_0 : b
     }
     if(ok_1)
     {
-        ok_1 = fits_0(p_8.y, poly2_1);
+        ok_1 = fits_0(p_11.y, poly2_1);
     }
     else
     {
         ok_1 = false;
     }
-    _S256.finite_0 = ok_1;
-    var _S263 : vec2<f32>;
+    _S285.finite_0 = ok_1;
+    var _S292 : vec2<f32>;
     if(ok_1)
     {
-        _S263 = p_8 * vec2<f32>(poly2_1);
+        _S292 = p_11 * vec2<f32>(poly2_1);
     }
     else
     {
-        _S263 = vec2<f32>(0.0f);
+        _S292 = vec2<f32>(0.0f);
     }
-    _S256.p_1 = _S263;
-    return _S256;
+    _S285.p_4 = _S292;
+    return _S285;
 }
 
-fn tca_1( q_7 : Point_0,  blue_0 : bool,  m_6 : Modifier_0) -> Point_0
+fn tca_1( q_11 : Point_0,  blue_0 : bool,  m_10 : Modifier_0) -> Point_0
 {
-    var _S264 : Point_0 = q_7;
-    var model_1 : f32 = m_6.maps_0.z;
-    var _S265 : bool;
-    if(model_1 == 1.0f)
+    var _S293 : Point_0 = q_11;
+    var model_4 : f32 = m_10.maps_0.z;
+    var _S294 : bool;
+    if(model_4 == 1.0f)
     {
-        var k_3 : f32;
+        var k_6 : f32;
         if(blue_0)
         {
-            k_3 = m_6.tca_0.y;
+            k_6 = m_10.tca_0.y;
         }
         else
         {
-            k_3 = m_6.tca_0.x;
+            k_6 = m_10.tca_0.x;
         }
-        if(_S264.finite_0)
+        if(_S293.finite_0)
         {
-            _S265 = fits_0(_S264.p_1.x, k_3);
+            _S294 = fits_0(_S293.p_4.x, k_6);
         }
         else
         {
-            _S265 = false;
+            _S294 = false;
         }
-        if(_S265)
+        if(_S294)
         {
-            _S265 = fits_0(_S264.p_1.y, k_3);
+            _S294 = fits_0(_S293.p_4.y, k_6);
         }
         else
         {
-            _S265 = false;
+            _S294 = false;
         }
-        _S264.finite_0 = _S265;
-        var _S266 : vec2<f32>;
-        if(_S265)
+        _S293.finite_0 = _S294;
+        var _S295 : vec2<f32>;
+        if(_S294)
         {
-            _S266 = _S264.p_1 * vec2<f32>(k_3);
+            _S295 = _S293.p_4 * vec2<f32>(k_6);
         }
         else
         {
-            _S266 = vec2<f32>(0.0f);
+            _S295 = vec2<f32>(0.0f);
         }
-        _S264.p_1 = _S266;
-        return _S264;
+        _S293.p_4 = _S295;
+        return _S293;
     }
-    if(model_1 == 2.0f)
+    var _S296 : bool = model_4 == 2.0f;
+    if(_S296)
     {
-        var _S267 : f32 = m_6.tca_0.z;
-        if(_S267 == 0.0f)
-        {
-            _S265 = (m_6.tca_0.w) == 0.0f;
-        }
-        else
-        {
-            _S265 = false;
-        }
-        var roots_1 : bool = !_S265;
-        var _S268 : Point_0;
+        _S294 = reverse_0(m_10);
+    }
+    else
+    {
+        _S294 = false;
+    }
+    var _S297 : Point_0;
+    if(_S294)
+    {
         if(blue_0)
         {
-            _S268 = tca_poly3_0(_S264, m_6.tca_0.y, m_6.tca_0.w, m_6.tca_b_0.y, roots_1);
+            _S297 = untca_poly3_0(_S293, m_10.tca_0.y, m_10.tca_0.w, m_10.tca_b_0.y);
         }
         else
         {
-            _S268 = tca_poly3_0(_S264, m_6.tca_0.x, _S267, m_6.tca_b_0.x, roots_1);
+            _S297 = untca_poly3_0(_S293, m_10.tca_0.x, m_10.tca_0.z, m_10.tca_b_0.x);
         }
-        return _S268;
+        return _S297;
     }
-    return _S264;
-}
-
-fn nan_checks_0( m_7 : Modifier_0) -> bool
-{
-    return (m_7.checks_0.x) != 0.0f;
-}
-
-fn pixel_1( point_2 : Point_0,  m_8 : Modifier_0) -> Point_0
-{
-    var _S269 : Point_0 = point_2;
-    var u_1 : vec2<f32> = _S269.p_1 + m_8.frame_0.yz;
-    var _S270 : bool;
-    if(_S269.finite_0)
+    if(_S296)
     {
-        _S270 = fits_0(u_1.x, m_8.frame_0.w);
+        var _S298 : f32 = m_10.tca_0.z;
+        if(_S298 == 0.0f)
+        {
+            _S294 = (m_10.tca_0.w) == 0.0f;
+        }
+        else
+        {
+            _S294 = false;
+        }
+        var roots_1 : bool = !_S294;
+        if(blue_0)
+        {
+            _S297 = tca_poly3_0(_S293, m_10.tca_0.y, m_10.tca_0.w, m_10.tca_b_0.y, roots_1);
+        }
+        else
+        {
+            _S297 = tca_poly3_0(_S293, m_10.tca_0.x, _S298, m_10.tca_b_0.x, roots_1);
+        }
+        return _S297;
+    }
+    return _S293;
+}
+
+fn nan_checks_0( m_11 : Modifier_0) -> bool
+{
+    return (m_11.checks_0.x) != 0.0f;
+}
+
+fn pixel_1( point_2 : Point_0,  m_12 : Modifier_0) -> Point_0
+{
+    var _S299 : Point_0 = point_2;
+    var u_1 : vec2<f32> = _S299.p_4 + m_12.frame_0.yz;
+    var _S300 : bool;
+    if(_S299.finite_0)
+    {
+        _S300 = fits_0(u_1.x, m_12.frame_0.w);
     }
     else
     {
-        _S270 = false;
+        _S300 = false;
     }
-    if(_S270)
+    if(_S300)
     {
-        _S270 = fits_0(u_1.y, m_8.frame_0.w);
+        _S300 = fits_0(u_1.y, m_12.frame_0.w);
     }
     else
     {
-        _S270 = false;
+        _S300 = false;
     }
-    _S269.finite_0 = _S270;
-    var _S271 : vec2<f32>;
-    if(_S270)
+    _S299.finite_0 = _S300;
+    var _S301 : vec2<f32>;
+    if(_S300)
     {
-        _S271 = u_1 * vec2<f32>(m_8.frame_0.w);
+        _S301 = u_1 * vec2<f32>(m_12.frame_0.w);
     }
     else
     {
-        _S271 = vec2<f32>(0.0f);
+        _S301 = vec2<f32>(0.0f);
     }
-    _S269.p_1 = _S271;
-    return _S269;
+    _S299.p_4 = _S301;
+    return _S299;
 }
 
-fn blacked_0( point_3 : Point_0,  m_9 : Modifier_0) -> bool
+fn blacked_0( point_3 : Point_0,  m_13 : Modifier_0) -> bool
 {
-    var _S272 : bool;
-    if(nan_checks_0(m_9))
+    var _S302 : bool;
+    if(nan_checks_0(m_13))
     {
-        _S272 = !pixel_1(point_3, m_9).finite_0;
+        _S302 = !pixel_1(point_3, m_13).finite_0;
     }
     else
     {
-        _S272 = false;
+        _S302 = false;
     }
-    return _S272;
+    return _S302;
 }
 
-fn lensfun_position_0( _S273 : Point_0,  _S274 : Modifier_0) -> vec2<f32>
+fn lensfun_position_0( _S303 : Point_0,  _S304 : Modifier_0) -> vec2<f32>
 {
-    var at_5 : Point_0 = pixel_1(_S273, _S274);
-    var _S275 : vec4<u32> = params_0.lens_0.bounds_0;
+    var at_5 : Point_0 = pixel_1(_S303, _S304);
+    var _S305 : vec4<u32> = params_0.lens_0.bounds_0;
     var last_1 : vec2<f32> = vec2<f32>(params_0.lens_0.bounds_0.zw) - vec2<f32>(1.0f);
     if(!at_5.finite_0)
     {
         return last_1;
     }
-    return clamp(at_5.p_1 - vec2<f32>(_S275.xy), vec2<f32>(0.0f), last_1);
+    return clamp(at_5.p_4 - vec2<f32>(_S305.xy), vec2<f32>(0.0f), last_1);
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn lensfun_main(@builtin(global_invocation_id) id_5 : vec3<u32>)
 {
-    var _S276 : u32 = id_5.x;
-    var _S277 : bool;
-    if((_S276 >= (params_0.pass_0.width_0)))
+    var _S306 : u32 = id_5.x;
+    var _S307 : bool;
+    if((_S306 >= (params_0.pass_0.width_0)))
     {
-        _S277 = true;
+        _S307 = true;
     }
     else
     {
-        _S277 = ((id_5.y) >= (params_0.pass_0.height_0));
+        _S307 = ((id_5.y) >= (params_0.pass_0.height_0));
     }
-    if(_S277)
+    if(_S307)
     {
         return;
     }
-    var m_10 : Modifier_0 = modifier_0();
-    var point_4 : Point_0 = coordinates_0(normalized_0(vec2<f32>(params_0.lens_0.output_origin_0 + id_5.xy), m_10), m_10);
-    var at_red_0 : Point_0 = tca_1(point_4, false, m_10);
-    var at_blue_0 : Point_0 = tca_1(point_4, true, m_10);
+    var m_14 : Modifier_0 = modifier_0();
+    var at_6 : vec2<f32> = normalized_0(vec2<f32>(params_0.lens_0.output_origin_0 + id_5.xy), m_14);
+    var point_4 : Point_0 = coordinates_0(at_6, m_14);
+    var at_red_0 : Point_0 = tca_1(point_4, false, m_14);
+    var at_blue_0 : Point_0 = tca_1(point_4, true, m_14);
     var slots_3 : vec4<f32> = vec4<f32>(0.0f);
     var red_0 : f32;
-    if(blacked_0(at_red_0, m_10))
+    if(blacked_0(at_red_0, m_14))
     {
         red_0 = 0.0f;
     }
     else
     {
-        red_0 = sample_0(lensfun_position_0(at_red_0, m_10), slots_3, false).x;
+        red_0 = sample_0(lensfun_position_0(at_red_0, m_14), slots_3, false).x;
     }
     var green_0 : vec4<f32>;
-    if(blacked_0(point_4, m_10))
+    if(blacked_0(point_4, m_14))
     {
         green_0 = slots_3;
     }
     else
     {
-        green_0 = sample_0(lensfun_position_0(point_4, m_10), slots_3, false);
+        green_0 = sample_0(lensfun_position_0(point_4, m_14), slots_3, false);
     }
     var blue_1 : f32;
-    if(blacked_0(at_blue_0, m_10))
+    if(blacked_0(at_blue_0, m_14))
     {
         blue_1 = 0.0f;
     }
     else
     {
-        blue_1 = sample_0(lensfun_position_0(at_blue_0, m_10), slots_3, false).z;
+        blue_1 = sample_0(lensfun_position_0(at_blue_0, m_14), slots_3, false).z;
     }
-    output_0[id_5.y * params_0.pass_0.width_0 + _S276] = vec4<f32>(red_0, green_0.y, blue_1, green_0.w);
-    return;
-}
-
-fn s_fwd_position_0( _S278 : vec2<f32>,  _S279 : f32,  _S280 : u32,  _S281 : DiffPair_vectorx3Cfloatx2C4x3E_0) -> DiffPair_vectorx3Cfloatx2C2x3E_0
-{
-    var _S282 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S281.primal_0, _S281.differential_0 );
-    var _S283 : DiffPair_float_0 = s_fwd_spline_0(u32(0), u32(1) + _S280, params_0.lens_0.nc_0, _S279, _S282);
-    var _S284 : DiffPair_float_0 = DiffPair_float_0( _S283.primal_0, _S283.differential_0 );
-    var _S285 : DiffPair_float_0 = DiffPair_float_0( _S278.x, 0.0f );
-    var _S286 : DiffPair_float_0 = DiffPair_float_0( params_0.lens_0.w2_0, 0.0f );
-    var _S287 : DiffPair_float_0 = fused_forward_0(_S284, _S285, _S286);
-    var _S288 : DiffPair_float_0 = DiffPair_float_0( _S278.y, 0.0f );
-    var _S289 : DiffPair_float_0 = DiffPair_float_0( params_0.lens_0.h2_0, 0.0f );
-    var _S290 : DiffPair_float_0 = fused_forward_0(_S284, _S288, _S289);
-    var _S291 : vec2<f32> = vec2<f32>(0.0f);
-    var _S292 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S287.primal_0 - f32(params_0.lens_0.bounds_0.x), _S290.primal_0 - f32(params_0.lens_0.bounds_0.y)), vec2<f32>(_S287.differential_0, _S290.differential_0) );
-    var _S293 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(0.0f), _S291 );
-    var _S294 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(params_0.lens_0.bounds_0.zw) - vec2<f32>(1.0f), _S291 );
-    var _S295 : DiffPair_vectorx3Cfloatx2C2x3E_0 = _d_clamp_vector_0(_S292, _S293, _S294);
-    var _S296 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S295.primal_0, _S295.differential_0 );
-    return _S296;
-}
-
-fn s_fwd_brightness_0( _S297 : i32,  _S298 : i32,  _S299 : DiffPair_vectorx3Cfloatx2C4x3E_0) -> DiffPair_float_0
-{
-    var _S300 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S299.primal_0, _S299.differential_0 );
-    var _S301 : DiffPair_float_0 = s_fwd_spline_0(u32(4), u32(5), params_0.lens_0.nc_0, params_0.lens_0.r_0 * hypot_refined_0(f32(_S297) - params_0.lens_0.w2_0, f32(_S298) - params_0.lens_0.h2_0), _S300);
-    var _S302 : DiffPair_float_0 = DiffPair_float_0( 9.9999997473787516e-05f, 0.0f );
-    var _S303 : DiffPair_float_0 = DiffPair_float_0( _S301.primal_0, _S301.differential_0 );
-    var _S304 : DiffPair_float_0 = _d_max_0(_S302, _S303);
-    var _S305 : DiffPair_float_0 = DiffPair_float_0( _S304.primal_0, _S304.differential_0 );
-    return _S305;
-}
-
-fn s_fwd_tap_1( _S306 : i32,  _S307 : i32,  _S308 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S309 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
-{
-    var _S310 : vec4<u32> = params_0.lens_0.bounds_0;
-    var offset_1 : vec2<i32> = vec2<i32>(params_0.lens_0.bounds_0.xy) - vec2<i32>(params_0.lens_0.input_origin_0);
-    var s_11 : vec4<f32> = input_0[(_S307 + offset_1.y) * i32(params_0.lens_0.input_size_0.x) + _S306 + offset_1.x];
-    var _S311 : bool;
-    if(!_S309)
+    var rgb_0 : vec3<f32> = vec3<f32>(red_0, green_0.y, blue_1);
+    if(reverse_0(m_14))
     {
-        _S311 = true;
+        _S307 = vignetting_1(m_14);
     }
     else
     {
-        _S311 = (((params_0.lens_0.flags_0) & (u32(2)))) == u32(0);
+        _S307 = false;
     }
-    if(_S311)
+    var rgb_1 : vec3<f32>;
+    if(_S307)
     {
-        var _S312 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( s_11, vec4<f32>(0.0f) );
-        return _S312;
+        rgb_1 = rgb_0 * vec3<f32>(vignetting_factor_0(at_6, m_14));
     }
-    var _S313 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S308.primal_0, _S308.differential_0 );
-    var _S314 : DiffPair_float_0 = s_fwd_brightness_0(i32(_S310.x) + _S306, i32(_S310.y) + _S307, _S313);
-    var _S315 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( s_11, vec4<f32>(0.0f) - vec4<f32>((_S314.differential_0 / _S314.primal_0)) * s_11 );
-    return _S315;
+    else
+    {
+        rgb_1 = rgb_0;
+    }
+    output_0[id_5.y * params_0.pass_0.width_0 + _S306] = vec4<f32>(rgb_1, green_0.w);
+    return;
 }
 
-fn s_fwd_sample_0( _S316 : DiffPair_vectorx3Cfloatx2C2x3E_0,  _S317 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S318 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
+fn s_fwd_position_0( _S308 : vec2<f32>,  _S309 : f32,  _S310 : u32,  _S311 : DiffPair_vectorx3Cfloatx2C4x3E_0) -> DiffPair_vectorx3Cfloatx2C2x3E_0
 {
-    var _S319 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S316.primal_0, _S316.differential_0 );
-    var _S320 : DiffPair_Pixel4c_0 = s_fwd_pixel4c_0(i32(1), _S319, params_0.lens_0.bounds_0.zw);
-    var _S321 : i32 = Pixel4c_row_0(_S320.primal_0, i32(0));
-    var _S322 : i32 = Pixel4c_column_0(_S320.primal_0, i32(0));
-    var _S323 : i32 = Pixel4c_column_0(_S320.primal_0, i32(1));
-    var _S324 : i32 = Pixel4c_column_0(_S320.primal_0, i32(2));
-    var _S325 : i32 = Pixel4c_column_0(_S320.primal_0, i32(3));
-    var _S326 : i32 = Pixel4c_row_0(_S320.primal_0, i32(1));
-    var _S327 : i32 = Pixel4c_row_0(_S320.primal_0, i32(2));
-    var _S328 : i32 = Pixel4c_row_0(_S320.primal_0, i32(3));
-    var _S329 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S317.primal_0, _S317.differential_0 );
-    var _S330 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S322, _S321, _S329, _S318);
-    var _S331 : vec4<f32> = vec4<f32>(_S320.primal_0.kx_0[i32(0)]);
-    var _S332 : vec4<f32> = vec4<f32>(_S320.differential_0.kx_1[i32(0)]);
-    var _S333 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S323, _S321, _S329, _S318);
-    var _S334 : vec4<f32> = vec4<f32>(_S320.primal_0.kx_0[i32(1)]);
-    var _S335 : vec4<f32> = vec4<f32>(_S320.differential_0.kx_1[i32(1)]);
-    var _S336 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S324, _S321, _S329, _S318);
-    var _S337 : vec4<f32> = vec4<f32>(_S320.primal_0.kx_0[i32(2)]);
-    var _S338 : vec4<f32> = vec4<f32>(_S320.differential_0.kx_1[i32(2)]);
-    var _S339 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S325, _S321, _S329, _S318);
-    var _S340 : vec4<f32> = vec4<f32>(_S320.primal_0.kx_0[i32(3)]);
-    var _S341 : vec4<f32> = vec4<f32>(_S320.differential_0.kx_1[i32(3)]);
-    var h_3 : vec4<f32> = _S331 * _S330.primal_0 + _S334 * _S333.primal_0 + _S337 * _S336.primal_0 + _S340 * _S339.primal_0;
-    var _S342 : vec4<f32> = vec4<f32>(_S320.primal_0.ky_0[i32(0)]);
-    var _S343 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S322, _S326, _S329, _S318);
-    var _S344 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S323, _S326, _S329, _S318);
-    var _S345 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S324, _S326, _S329, _S318);
-    var _S346 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S325, _S326, _S329, _S318);
-    var h_4 : vec4<f32> = _S331 * _S343.primal_0 + _S334 * _S344.primal_0 + _S337 * _S345.primal_0 + _S340 * _S346.primal_0;
-    var _S347 : vec4<f32> = vec4<f32>(_S320.primal_0.ky_0[i32(1)]);
-    var _S348 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S322, _S327, _S329, _S318);
-    var _S349 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S323, _S327, _S329, _S318);
-    var _S350 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S324, _S327, _S329, _S318);
-    var _S351 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S325, _S327, _S329, _S318);
-    var h_5 : vec4<f32> = _S331 * _S348.primal_0 + _S334 * _S349.primal_0 + _S337 * _S350.primal_0 + _S340 * _S351.primal_0;
-    var _S352 : vec4<f32> = vec4<f32>(_S320.primal_0.ky_0[i32(2)]);
-    var _S353 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S322, _S328, _S329, _S318);
-    var _S354 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S323, _S328, _S329, _S318);
-    var _S355 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S324, _S328, _S329, _S318);
-    var _S356 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S325, _S328, _S329, _S318);
-    var h_6 : vec4<f32> = _S331 * _S353.primal_0 + _S334 * _S354.primal_0 + _S337 * _S355.primal_0 + _S340 * _S356.primal_0;
-    var _S357 : vec4<f32> = vec4<f32>(_S320.primal_0.ky_0[i32(3)]);
-    var sum_1 : vec4<f32> = _S342 * h_3 + _S347 * h_4 + _S352 * h_5 + _S357 * h_6;
-    var _S358 : vec4<f32> = vec4<f32>(_S320.primal_0.scale_1);
-    var _S359 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( sum_1 * _S358, (vec4<f32>(_S320.differential_0.ky_1[i32(0)]) * h_3 + (_S332 * _S330.primal_0 + _S330.differential_0 * _S331 + (_S335 * _S333.primal_0 + _S333.differential_0 * _S334) + (_S338 * _S336.primal_0 + _S336.differential_0 * _S337) + (_S341 * _S339.primal_0 + _S339.differential_0 * _S340)) * _S342 + (vec4<f32>(_S320.differential_0.ky_1[i32(1)]) * h_4 + (_S332 * _S343.primal_0 + _S343.differential_0 * _S331 + (_S335 * _S344.primal_0 + _S344.differential_0 * _S334) + (_S338 * _S345.primal_0 + _S345.differential_0 * _S337) + (_S341 * _S346.primal_0 + _S346.differential_0 * _S340)) * _S347) + (vec4<f32>(_S320.differential_0.ky_1[i32(2)]) * h_5 + (_S332 * _S348.primal_0 + _S348.differential_0 * _S331 + (_S335 * _S349.primal_0 + _S349.differential_0 * _S334) + (_S338 * _S350.primal_0 + _S350.differential_0 * _S337) + (_S341 * _S351.primal_0 + _S351.differential_0 * _S340)) * _S352) + (vec4<f32>(_S320.differential_0.ky_1[i32(3)]) * h_6 + (_S332 * _S353.primal_0 + _S353.differential_0 * _S331 + (_S335 * _S354.primal_0 + _S354.differential_0 * _S334) + (_S338 * _S355.primal_0 + _S355.differential_0 * _S337) + (_S341 * _S356.primal_0 + _S356.differential_0 * _S340)) * _S357)) * _S358 + vec4<f32>(_S320.differential_0.scale_2) * sum_1 );
-    return _S359;
+    var _S312 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S311.primal_0, _S311.differential_0 );
+    var _S313 : DiffPair_float_0 = s_fwd_spline_0(u32(0), u32(1) + _S310, params_0.lens_0.nc_0, _S309, _S312);
+    var _S314 : DiffPair_float_0 = DiffPair_float_0( _S313.primal_0, _S313.differential_0 );
+    var _S315 : DiffPair_float_0 = DiffPair_float_0( _S308.x, 0.0f );
+    var _S316 : DiffPair_float_0 = DiffPair_float_0( params_0.lens_0.w2_0, 0.0f );
+    var _S317 : DiffPair_float_0 = fused_forward_0(_S314, _S315, _S316);
+    var _S318 : DiffPair_float_0 = DiffPair_float_0( _S308.y, 0.0f );
+    var _S319 : DiffPair_float_0 = DiffPair_float_0( params_0.lens_0.h2_0, 0.0f );
+    var _S320 : DiffPair_float_0 = fused_forward_0(_S314, _S318, _S319);
+    var _S321 : vec2<f32> = vec2<f32>(0.0f);
+    var _S322 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S317.primal_0 - f32(params_0.lens_0.bounds_0.x), _S320.primal_0 - f32(params_0.lens_0.bounds_0.y)), vec2<f32>(_S317.differential_0, _S320.differential_0) );
+    var _S323 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(0.0f), _S321 );
+    var _S324 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(params_0.lens_0.bounds_0.zw) - vec2<f32>(1.0f), _S321 );
+    var _S325 : DiffPair_vectorx3Cfloatx2C2x3E_0 = _d_clamp_vector_0(_S322, _S323, _S324);
+    var _S326 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S325.primal_0, _S325.differential_0 );
+    return _S326;
 }
 
-fn s_fwd_lens_0( _S360 : vec2<u32>,  _S361 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S362 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
+fn s_fwd_brightness_0( _S327 : i32,  _S328 : i32,  _S329 : DiffPair_vectorx3Cfloatx2C4x3E_0) -> DiffPair_float_0
 {
-    var at_6 : vec2<u32> = params_0.lens_0.output_origin_0 + _S360;
-    var _S363 : f32 = (f32(at_6.x) - params_0.lens_0.w2_0) * params_0.lens_0.inv_scale_md_0;
-    var _S364 : f32 = (f32(at_6.y) - params_0.lens_0.h2_0) * params_0.lens_0.inv_scale_md_0;
-    var centred_1 : vec2<f32> = vec2<f32>(_S363, _S364);
-    var radius_2 : f32 = params_0.lens_0.r_0 * hypot_refined_0(_S363, _S364);
-    var _S365 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S361.primal_0, _S361.differential_0 );
-    var _S366 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(0), _S365);
-    var _S367 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S366.primal_0, _S366.differential_0 );
-    var _S368 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S367, _S365, _S362);
-    var _S369 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(1), _S365);
-    var _S370 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S369.primal_0, _S369.differential_0 );
-    var _S371 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S370, _S365, _S362);
-    var _S372 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(2), _S365);
-    var _S373 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S372.primal_0, _S372.differential_0 );
-    var _S374 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S373, _S365, _S362);
-    var _S375 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(_S368.primal_0.x, _S371.primal_0.y, _S374.primal_0.z, _S371.primal_0.w), vec4<f32>(_S368.differential_0.x, _S371.differential_0.y, _S374.differential_0.z, _S371.differential_0.w) );
-    return _S375;
+    var _S330 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S329.primal_0, _S329.differential_0 );
+    var _S331 : DiffPair_float_0 = s_fwd_spline_0(u32(4), u32(5), params_0.lens_0.nc_0, params_0.lens_0.r_0 * hypot_refined_0(f32(_S327) - params_0.lens_0.w2_0, f32(_S328) - params_0.lens_0.h2_0), _S330);
+    var _S332 : DiffPair_float_0 = DiffPair_float_0( 9.9999997473787516e-05f, 0.0f );
+    var _S333 : DiffPair_float_0 = DiffPair_float_0( _S331.primal_0, _S331.differential_0 );
+    var _S334 : DiffPair_float_0 = _d_max_0(_S332, _S333);
+    var _S335 : DiffPair_float_0 = DiffPair_float_0( _S334.primal_0, _S334.differential_0 );
+    return _S335;
 }
 
-fn along_1( _S376 : vec4<f32>,  _S377 : vec2<u32>) -> vec4<f32>
+fn s_fwd_tap_1( _S336 : i32,  _S337 : i32,  _S338 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S339 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
 {
-    var _S378 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(0.0f), _S376 );
-    return s_fwd_lens_0(_S377, _S378, true).differential_0;
+    var _S340 : vec4<u32> = params_0.lens_0.bounds_0;
+    var offset_1 : vec2<i32> = vec2<i32>(params_0.lens_0.bounds_0.xy) - vec2<i32>(params_0.lens_0.input_origin_0);
+    var s_15 : vec4<f32> = input_0[(_S337 + offset_1.y) * i32(params_0.lens_0.input_size_0.x) + _S336 + offset_1.x];
+    var _S341 : bool;
+    if(!_S339)
+    {
+        _S341 = true;
+    }
+    else
+    {
+        _S341 = (((params_0.lens_0.flags_0) & (u32(2)))) == u32(0);
+    }
+    if(_S341)
+    {
+        var _S342 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( s_15, vec4<f32>(0.0f) );
+        return _S342;
+    }
+    var _S343 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S338.primal_0, _S338.differential_0 );
+    var _S344 : DiffPair_float_0 = s_fwd_brightness_0(i32(_S340.x) + _S336, i32(_S340.y) + _S337, _S343);
+    var _S345 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( s_15, vec4<f32>(0.0f) - vec4<f32>((_S344.differential_0 / _S344.primal_0)) * s_15 );
+    return _S345;
+}
+
+fn s_fwd_sample_0( _S346 : DiffPair_vectorx3Cfloatx2C2x3E_0,  _S347 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S348 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
+{
+    var _S349 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S346.primal_0, _S346.differential_0 );
+    var _S350 : DiffPair_Pixel4c_0 = s_fwd_pixel4c_0(i32(1), _S349, params_0.lens_0.bounds_0.zw);
+    var _S351 : i32 = Pixel4c_row_0(_S350.primal_0, i32(0));
+    var _S352 : i32 = Pixel4c_column_0(_S350.primal_0, i32(0));
+    var _S353 : i32 = Pixel4c_column_0(_S350.primal_0, i32(1));
+    var _S354 : i32 = Pixel4c_column_0(_S350.primal_0, i32(2));
+    var _S355 : i32 = Pixel4c_column_0(_S350.primal_0, i32(3));
+    var _S356 : i32 = Pixel4c_row_0(_S350.primal_0, i32(1));
+    var _S357 : i32 = Pixel4c_row_0(_S350.primal_0, i32(2));
+    var _S358 : i32 = Pixel4c_row_0(_S350.primal_0, i32(3));
+    var _S359 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S347.primal_0, _S347.differential_0 );
+    var _S360 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S352, _S351, _S359, _S348);
+    var _S361 : vec4<f32> = vec4<f32>(_S350.primal_0.kx_0[i32(0)]);
+    var _S362 : vec4<f32> = vec4<f32>(_S350.differential_0.kx_1[i32(0)]);
+    var _S363 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S353, _S351, _S359, _S348);
+    var _S364 : vec4<f32> = vec4<f32>(_S350.primal_0.kx_0[i32(1)]);
+    var _S365 : vec4<f32> = vec4<f32>(_S350.differential_0.kx_1[i32(1)]);
+    var _S366 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S354, _S351, _S359, _S348);
+    var _S367 : vec4<f32> = vec4<f32>(_S350.primal_0.kx_0[i32(2)]);
+    var _S368 : vec4<f32> = vec4<f32>(_S350.differential_0.kx_1[i32(2)]);
+    var _S369 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S355, _S351, _S359, _S348);
+    var _S370 : vec4<f32> = vec4<f32>(_S350.primal_0.kx_0[i32(3)]);
+    var _S371 : vec4<f32> = vec4<f32>(_S350.differential_0.kx_1[i32(3)]);
+    var h_3 : vec4<f32> = _S361 * _S360.primal_0 + _S364 * _S363.primal_0 + _S367 * _S366.primal_0 + _S370 * _S369.primal_0;
+    var _S372 : vec4<f32> = vec4<f32>(_S350.primal_0.ky_0[i32(0)]);
+    var _S373 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S352, _S356, _S359, _S348);
+    var _S374 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S353, _S356, _S359, _S348);
+    var _S375 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S354, _S356, _S359, _S348);
+    var _S376 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S355, _S356, _S359, _S348);
+    var h_4 : vec4<f32> = _S361 * _S373.primal_0 + _S364 * _S374.primal_0 + _S367 * _S375.primal_0 + _S370 * _S376.primal_0;
+    var _S377 : vec4<f32> = vec4<f32>(_S350.primal_0.ky_0[i32(1)]);
+    var _S378 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S352, _S357, _S359, _S348);
+    var _S379 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S353, _S357, _S359, _S348);
+    var _S380 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S354, _S357, _S359, _S348);
+    var _S381 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S355, _S357, _S359, _S348);
+    var h_5 : vec4<f32> = _S361 * _S378.primal_0 + _S364 * _S379.primal_0 + _S367 * _S380.primal_0 + _S370 * _S381.primal_0;
+    var _S382 : vec4<f32> = vec4<f32>(_S350.primal_0.ky_0[i32(2)]);
+    var _S383 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S352, _S358, _S359, _S348);
+    var _S384 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S353, _S358, _S359, _S348);
+    var _S385 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S354, _S358, _S359, _S348);
+    var _S386 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_tap_1(_S355, _S358, _S359, _S348);
+    var h_6 : vec4<f32> = _S361 * _S383.primal_0 + _S364 * _S384.primal_0 + _S367 * _S385.primal_0 + _S370 * _S386.primal_0;
+    var _S387 : vec4<f32> = vec4<f32>(_S350.primal_0.ky_0[i32(3)]);
+    var sum_1 : vec4<f32> = _S372 * h_3 + _S377 * h_4 + _S382 * h_5 + _S387 * h_6;
+    var _S388 : vec4<f32> = vec4<f32>(_S350.primal_0.scale_1);
+    var _S389 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( sum_1 * _S388, (vec4<f32>(_S350.differential_0.ky_1[i32(0)]) * h_3 + (_S362 * _S360.primal_0 + _S360.differential_0 * _S361 + (_S365 * _S363.primal_0 + _S363.differential_0 * _S364) + (_S368 * _S366.primal_0 + _S366.differential_0 * _S367) + (_S371 * _S369.primal_0 + _S369.differential_0 * _S370)) * _S372 + (vec4<f32>(_S350.differential_0.ky_1[i32(1)]) * h_4 + (_S362 * _S373.primal_0 + _S373.differential_0 * _S361 + (_S365 * _S374.primal_0 + _S374.differential_0 * _S364) + (_S368 * _S375.primal_0 + _S375.differential_0 * _S367) + (_S371 * _S376.primal_0 + _S376.differential_0 * _S370)) * _S377) + (vec4<f32>(_S350.differential_0.ky_1[i32(2)]) * h_5 + (_S362 * _S378.primal_0 + _S378.differential_0 * _S361 + (_S365 * _S379.primal_0 + _S379.differential_0 * _S364) + (_S368 * _S380.primal_0 + _S380.differential_0 * _S367) + (_S371 * _S381.primal_0 + _S381.differential_0 * _S370)) * _S382) + (vec4<f32>(_S350.differential_0.ky_1[i32(3)]) * h_6 + (_S362 * _S383.primal_0 + _S383.differential_0 * _S361 + (_S365 * _S384.primal_0 + _S384.differential_0 * _S364) + (_S368 * _S385.primal_0 + _S385.differential_0 * _S367) + (_S371 * _S386.primal_0 + _S386.differential_0 * _S370)) * _S387)) * _S388 + vec4<f32>(_S350.differential_0.scale_2) * sum_1 );
+    return _S389;
+}
+
+fn s_fwd_lens_0( _S390 : vec2<u32>,  _S391 : DiffPair_vectorx3Cfloatx2C4x3E_0,  _S392 : bool) -> DiffPair_vectorx3Cfloatx2C4x3E_0
+{
+    var at_7 : vec2<u32> = params_0.lens_0.output_origin_0 + _S390;
+    var _S393 : f32 = (f32(at_7.x) - params_0.lens_0.w2_0) * params_0.lens_0.inv_scale_md_0;
+    var _S394 : f32 = (f32(at_7.y) - params_0.lens_0.h2_0) * params_0.lens_0.inv_scale_md_0;
+    var centred_1 : vec2<f32> = vec2<f32>(_S393, _S394);
+    var radius_2 : f32 = params_0.lens_0.r_0 * hypot_refined_0(_S393, _S394);
+    var _S395 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( _S391.primal_0, _S391.differential_0 );
+    var _S396 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(0), _S395);
+    var _S397 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S396.primal_0, _S396.differential_0 );
+    var _S398 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S397, _S395, _S392);
+    var _S399 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(1), _S395);
+    var _S400 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S399.primal_0, _S399.differential_0 );
+    var _S401 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S400, _S395, _S392);
+    var _S402 : DiffPair_vectorx3Cfloatx2C2x3E_0 = s_fwd_position_0(centred_1, radius_2, u32(2), _S395);
+    var _S403 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( _S402.primal_0, _S402.differential_0 );
+    var _S404 : DiffPair_vectorx3Cfloatx2C4x3E_0 = s_fwd_sample_0(_S403, _S395, _S392);
+    var _S405 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(_S398.primal_0.x, _S401.primal_0.y, _S404.primal_0.z, _S401.primal_0.w), vec4<f32>(_S398.differential_0.x, _S401.differential_0.y, _S404.differential_0.z, _S401.differential_0.w) );
+    return _S405;
+}
+
+fn along_1( _S406 : vec4<f32>,  _S407 : vec2<u32>) -> vec4<f32>
+{
+    var _S408 : DiffPair_vectorx3Cfloatx2C4x3E_0 = DiffPair_vectorx3Cfloatx2C4x3E_0( vec4<f32>(0.0f), _S406 );
+    return s_fwd_lens_0(_S407, _S408, true).differential_0;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn lens_backward(@builtin(global_invocation_id) id_6 : vec3<u32>)
 {
-    var _S379 : u32 = id_6.x;
-    var _S380 : bool;
-    if((_S379 >= (params_0.pass_0.width_0)))
+    var _S409 : u32 = id_6.x;
+    var _S410 : bool;
+    if((_S409 >= (params_0.pass_0.width_0)))
     {
-        _S380 = true;
+        _S410 = true;
     }
     else
     {
-        _S380 = ((id_6.y) >= (params_0.pass_0.height_0));
+        _S410 = ((id_6.y) >= (params_0.pass_0.height_0));
     }
-    if(_S380)
+    if(_S410)
     {
         return;
     }
-    var i_6 : u32 = id_6.y * params_0.pass_0.width_0 + _S379;
+    var i_6 : u32 = id_6.y * params_0.pass_0.width_0 + _S409;
     if((params_0.lens_0.nc_0) == u32(0))
     {
         derivative_out_0[i_6] = vec4<f32>(0.0f);
         return;
     }
     var d_out_0 : vec3<f32> = derivative_in_0[i_6].xyz;
-    var _S381 : vec2<u32> = id_6.xy;
-    derivative_out_0[i_6] = vec4<f32>(dot(along_1(vec4<f32>(1.0f, 0.0f, 0.0f, 0.0f), _S381).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 1.0f, 0.0f, 0.0f), _S381).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 0.0f, 1.0f, 0.0f), _S381).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 0.0f, 0.0f, 1.0f), _S381).xyz, d_out_0));
+    var _S411 : vec2<u32> = id_6.xy;
+    derivative_out_0[i_6] = vec4<f32>(dot(along_1(vec4<f32>(1.0f, 0.0f, 0.0f, 0.0f), _S411).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 1.0f, 0.0f, 0.0f), _S411).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 0.0f, 1.0f, 0.0f), _S411).xyz, d_out_0), dot(along_1(vec4<f32>(0.0f, 0.0f, 0.0f, 1.0f), _S411).xyz, d_out_0));
     return;
 }
 
@@ -2668,21 +2979,21 @@ fn lens_backward(@builtin(global_invocation_id) id_6 : vec3<u32>)
 @workgroup_size(16, 16, 1)
 fn lens_forward_diff(@builtin(global_invocation_id) id_7 : vec3<u32>)
 {
-    var _S382 : u32 = id_7.x;
-    var _S383 : bool;
-    if((_S382 >= (params_0.pass_0.width_0)))
+    var _S412 : u32 = id_7.x;
+    var _S413 : bool;
+    if((_S412 >= (params_0.pass_0.width_0)))
     {
-        _S383 = true;
+        _S413 = true;
     }
     else
     {
-        _S383 = ((id_7.y) >= (params_0.pass_0.height_0));
+        _S413 = ((id_7.y) >= (params_0.pass_0.height_0));
     }
-    if(_S383)
+    if(_S413)
     {
         return;
     }
-    var i_7 : u32 = id_7.y * params_0.pass_0.width_0 + _S382;
+    var i_7 : u32 = id_7.y * params_0.pass_0.width_0 + _S412;
     if((params_0.lens_0.nc_0) == u32(0))
     {
         derivative_out_0[i_7] = vec4<f32>(0.0f);

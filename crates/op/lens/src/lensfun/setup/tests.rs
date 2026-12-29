@@ -20,7 +20,8 @@ use apertrust_plugin::{Value, WarpInterpolator};
 
 use super::*;
 use crate::testing::{LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, lensfun_params, vignetted};
-use crate::{ALL, Interpolator, SCHEMA};
+use crate::{ALL, CORRECT, Interpolator, SCHEMA};
+use apertrust_lensfun::DistortionModel;
 
 fn database() -> &'static Database {
     crate::lensfun::database().expect("lensfun's database")
@@ -158,6 +159,88 @@ fn the_table_holds_each_map_s_terms_in_its_place() {
     assert!((scaled.maps[0] - 1.0 / 1.1).abs() < 1e-6);
 }
 
+/// Distort mode's maps in the table, the inverses lensfun adds with `reverse`: the
+/// distortion's first (250), at its model's place with poly3's `1 / k1` and `(1 − k1) /
+/// k1` as lensfun's floats, the scale last (900) with its factor, TCA's inverse with
+/// linear's `1 / kr` and `1 / kb`, and vignetting's polynomial; the mode row 1 and the
+/// warp's flag on, and vignetting's factor left to the warp's output.
+#[test]
+fn the_table_holds_distort_mode_s_inverses() {
+    let distort = Value::Choice(DISTORT);
+    for (name, model, tca) in [
+        ("Macro USM between distances", 3.0, 2.0),
+        ("70-200mm", 1.0, 0.0),
+        ("G12", 2.0, 2.0),
+        ("Distagon", 3.0, 1.0),
+        ("Lumix", 3.0, 2.0),
+    ] {
+        let params = lensfun_params(
+            lens(name),
+            &[("inverse", distort.clone()), ("scale", Value::Float(1.1))],
+        );
+        let committed = commit(database(), &params, &ImageContext::full(600, 400));
+        let (modifier, _) = committed.modifier([600.0, 400.0], false).unwrap();
+        let table = Table::of(&modifier).unwrap();
+        assert_eq!(table.mode, [1.0, 1.0, 0.0, 0.0], "{name}");
+        assert_eq!(table.maps[1..3], [model, tca], "{name}");
+        let maps = modifier.coord_maps();
+        assert_eq!(maps.first().unwrap().priority, 250, "{name}");
+        let last = maps.last().unwrap();
+        assert_eq!(last.priority, 900, "{name}");
+        let CoordMap::Scale { factor } = last.map else {
+            panic!("{name}: {:?}", last.map);
+        };
+        assert_eq!(table.maps[0], factor, "{name}");
+        assert!((factor - 1.1).abs() < 1e-6, "{name}: {factor}");
+        match maps[0].map {
+            CoordMap::UnDistPoly3 { inv_k1 } => {
+                let inv_k1_64 = f64::from(inv_k1);
+                let a = ((1.0 - 1.0 / inv_k1_64) * inv_k1_64) as f32;
+                assert_eq!(table.distortion, [inv_k1, a, 0.0, 0.0], "{name}");
+            }
+            CoordMap::UnDistPoly5 { k1, k2 } => {
+                assert_eq!(table.distortion, [k1, k2, 0.0, 0.0], "{name}");
+            }
+            CoordMap::UnDistPtLens { a, b, c } => {
+                assert_eq!(table.distortion[..3], [a, b, c], "{name}");
+                assert!((table.distortion[3] - (1.0 - a - b - c)).abs() < 1e-6);
+            }
+            map => panic!("{name}: {map:?}"),
+        }
+        for callback in modifier.subpixel_maps() {
+            match callback.map {
+                SubpixelMap::UnTcaLinear { kr, kb } => assert_eq!(table.tca[..2], [kr, kb]),
+                SubpixelMap::UnTcaPoly3 { terms } => assert_eq!(table.tca[..6], terms),
+                map => panic!("{name}: {map:?}"),
+            }
+        }
+        for callback in modifier.colour_maps() {
+            assert!(callback.map.reverse, "{name}");
+            let [k1, k2, k3] = callback.map.terms;
+            assert_eq!(
+                table.vignetting,
+                [k1, k2, k3, callback.map.to_diagonal],
+                "{name}"
+            );
+        }
+        assert!(!table.vignettes_input(), "{name}");
+    }
+    // Correct mode's row is 0 but for the warp; vignetting alone in distort mode moves no
+    // pixel, so `lensfun_vignette` multiplies the input by it.
+    let correct = table(&lensfun_params(lens("Lumix"), &[]));
+    assert_eq!(correct.mode, [0.0, 1.0, 0.0, 0.0]);
+    assert!(correct.vignettes_input());
+    let alone = table(&lensfun_params(
+        lens("Lumix"),
+        &[
+            ("inverse", distort),
+            ("modify_flags", Value::Choice(modify_flags_of(VIGNETTING))),
+        ],
+    ));
+    assert_eq!(alone.mode, [1.0, 0.0, 0.0, 0.0]);
+    assert!(!alone.warps() && alone.vignettes_input());
+}
+
 /// A projection's one or two maps in the table, each by its place in `Projection::ALL`
 /// from 1, with the dist and inv_dist lensfun gives them, after the scale and before the
 /// distortion; and darktable's NaN checks, on only where the target geometry is neither
@@ -281,7 +364,8 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     assert_eq!(plain[28..32], table.checks);
     assert_eq!(plain[32..36], table.rounding);
     assert_eq!(plain[36..40], table.stand_in);
-    assert!(plain[40..].iter().all(|&value| value == 0.0));
+    assert_eq!(plain[40..44], table.mode);
+    assert!(plain[44..].iter().all(|&value| value == 0.0));
     let params = vignetted(&lensfun_params(lens("Lumix"), &[]), MANUAL_VIGNETTE);
     let vignette = manual_vignette(&params).unwrap();
     let with = floats(&table.bytes(Some(&vignette)));
@@ -312,6 +396,7 @@ fn the_passes_are_darktables_two_loops() {
     let warp = ("lensfun_main", Resource::Input, Resource::Output, None);
     let warp_of_scratch = ("lensfun_main", Resource::Scratch(0), Resource::Output, None);
     let flags = |bits| Value::Choice(modify_flags_of(bits));
+    let distort = Value::Choice(DISTORT);
     let no_camera = |extra: &[(&str, Value)]| {
         let mut params = lensfun_params(lens("Lumix"), extra);
         params.set("camera", Value::Text(String::new()));
@@ -360,6 +445,32 @@ fn the_passes_are_darktables_two_loops() {
         (
             "the warp and the manual vignette",
             vignetted(&lensfun_params(lens("G12"), &[]), MANUAL_VIGNETTE),
+            vec![vignette, warp_of_scratch],
+        ),
+        // In distort mode darktable multiplies the warp's output by vignetting's factor,
+        // so `lensfun_vignette` runs before the warp only for the manual vignette.
+        (
+            "every correction in distort mode",
+            lensfun_params(lens("Lumix"), &[("inverse", distort.clone())]),
+            vec![warp],
+        ),
+        (
+            "vignetting alone in distort mode",
+            lensfun_params(
+                lens("Lumix"),
+                &[
+                    ("inverse", distort.clone()),
+                    ("modify_flags", flags(VIGNETTING)),
+                ],
+            ),
+            vec![vignette_alone],
+        ),
+        (
+            "every correction and the manual vignette in distort mode",
+            vignetted(
+                &lensfun_params(lens("Lumix"), &[("inverse", distort.clone())]),
+                MANUAL_VIGNETTE,
+            ),
             vec![vignette, warp_of_scratch],
         ),
     ] {
@@ -456,43 +567,23 @@ fn what_is_not_ported_says_so() {
         warp_interpolator: WarpInterpolator::Lanczos2,
         ..image.clone()
     };
-    let distort = Value::Choice(DISTORT);
-    for (name, params, image, what) in [
+    for (name, params) in [
+        ("a warp with Lanczos", lensfun_params(lens("Lumix"), &[])),
         (
-            "distort mode",
-            lensfun_params(lens("Lumix"), &[("inverse", distort.clone())]),
-            &image,
-            "the Lensfun method's distort mode",
-        ),
-        (
-            "distort mode, vignetting alone",
-            lensfun_params(
-                lens("Lumix"),
-                &[
-                    ("inverse", distort),
-                    ("modify_flags", Value::Choice(modify_flags_of(VIGNETTING))),
-                ],
-            ),
-            &image,
-            "the Lensfun method's distort mode",
-        ),
-        (
-            "a warp with Lanczos",
-            lensfun_params(lens("Lumix"), &[]),
-            &lanczos,
-            "warp interpolators other than bicubic",
+            "a warp with Lanczos in distort mode",
+            lensfun_params(lens("Lumix"), &[("inverse", Value::Choice(DISTORT))]),
         ),
     ] {
         let Err(PrepareError::NotPorted(error)) =
-            prepare_with(Ok(database()), &params, image, &input)
+            prepare_with(Ok(database()), &params, &lanczos, &input)
         else {
             panic!("{name} is not refused as not ported");
         };
         assert_eq!(error.operation, "lens", "{name}");
-        assert_eq!(error.what, what, "{name}");
-        if what != "warp interpolators other than bicubic" {
-            assert!(geometry(&params, image).is_none(), "{name}");
-        }
+        assert_eq!(
+            error.what, "warp interpolators other than bicubic",
+            "{name}"
+        );
     }
     // An unknown target is no projection: lensfun adds no map for it.
     let params = lensfun_params(lens("Lumix"), &[("target_geom", Value::Choice(0))]);
@@ -609,22 +700,78 @@ fn darktable_copies_without_a_lens_or_a_crop_factor() {
     assert_eq!(no_camera.corrections_done(&image), ALL);
 }
 
+/// In both modes: darktable's readout passes `d->inverse` to `_get_modifier`, so distort
+/// mode's are what `Initialize(reverse)` adds.
 #[test]
 fn the_corrections_done_are_what_initialize_adds() {
     let image = ImageContext::full(600, 400);
-    for (name, done) in [
-        ("Lumix", ALL),
-        ("G12", modify_flags_of(DISTORTION | TCA)),
-        ("70-200mm", modify_flags_of(DISTORTION | VIGNETTING)),
-        ("50mm", modify_flags_of(DISTORTION)),
+    for mode in [CORRECT, DISTORT] {
+        for (name, done) in [
+            ("Lumix", ALL),
+            ("G12", modify_flags_of(DISTORTION | TCA)),
+            ("70-200mm", modify_flags_of(DISTORTION | VIGNETTING)),
+            ("50mm", modify_flags_of(DISTORTION)),
+        ] {
+            let params = lensfun_params(lens(name), &[("inverse", Value::Choice(mode))]);
+            assert_eq!(
+                commit(database(), &params, &image).corrections_done(&image),
+                done,
+                "{name} in mode {mode}"
+            );
+            assert_eq!(
+                crate::corrections_done(&params, &image),
+                Ok(done),
+                "{name} in mode {mode}"
+            );
+        }
+    }
+}
+
+/// lensfun's reverse refuses what correct mode takes: poly3's inverse with `k1` = 0 and a
+/// linear TCA's with a term of 0 (`AddCoordCallbackDistortion`, `AddSubpixelCallbackTCA`),
+/// so distort mode's readout leaves that correction out.
+#[test]
+fn distort_mode_s_corrections_done_leave_out_what_reverse_refuses() {
+    let image = ImageContext::full(600, 400);
+    let committed = |name: &str, mode: u32, zero: fn(&mut LfLens)| {
+        let params = lensfun_params(lens(name), &[("inverse", Value::Choice(mode))]);
+        let mut committed = commit(database(), &params, &image);
+        zero(committed.lens.as_mut().unwrap());
+        committed.corrections_done(&image)
+    };
+    let poly3 = |lens: &mut LfLens| {
+        assert!(!lens.calib_distortion.is_empty());
+        for calibration in &mut lens.calib_distortion {
+            assert_eq!(calibration.model, DistortionModel::Poly3);
+            calibration.terms[0] = 0.0;
+        }
+    };
+    let linear_tca = |lens: &mut LfLens| {
+        assert!(!lens.calib_tca.is_empty());
+        for calibration in &mut lens.calib_tca {
+            assert_eq!(calibration.model, TcaModel::Linear);
+            calibration.terms[0] = 0.0;
+        }
+    };
+    for (name, zero, correct, distort) in [
+        (
+            "70-200mm",
+            poly3 as fn(&mut LfLens),
+            DISTORTION | VIGNETTING,
+            VIGNETTING,
+        ),
+        ("Distagon", linear_tca, DISTORTION | TCA, DISTORTION),
     ] {
-        let params = lensfun_params(lens(name), &[]);
         assert_eq!(
-            commit(database(), &params, &image).corrections_done(&image),
-            done,
+            committed(name, CORRECT, zero),
+            modify_flags_of(correct),
             "{name}"
         );
-        assert_eq!(crate::corrections_done(&params, &image).unwrap(), done);
+        assert_eq!(
+            committed(name, DISTORT, zero),
+            modify_flags_of(distort),
+            "{name}"
+        );
     }
 }
 

@@ -18,8 +18,8 @@ use apertrust_plugin::{Geometry, LensCorrection, Resource, SonyCorrection};
 
 use super::*;
 use crate::testing::{
-    LENSFUN_LENSES, MANUAL_VIGNETTE, X_T3_SIZE, dc_gh6, fine_tuned, fujifilm_photo, lensfun_params,
-    om_1_mark_ii, only_vignette, params, photo, vignetted, x_t3,
+    MANUAL_VIGNETTE, X_T3_SIZE, dc_gh6, fine_tuned, fujifilm_photo, om_1_mark_ii, only_vignette,
+    params, photo, vignetted, x_t3,
 };
 
 #[test]
@@ -108,18 +108,12 @@ fn defaults_follow_the_photo() {
 
 #[test]
 fn what_is_not_ported_says_so() {
-    let fujifilm = fujifilm_photo(X_T3_SIZE, &x_t3());
     let lanczos = ImageContext {
         warp_interpolator: WarpInterpolator::Lanczos2,
-        ..fujifilm.clone()
+        ..fujifilm_photo(X_T3_SIZE, &x_t3())
     };
     let input = ImageDesc::rgba(X_T3_SIZE[0], X_T3_SIZE[1]);
     for (params, image, what) in [
-        (
-            lensfun_params(&LENSFUN_LENSES[0], &[("inverse", Value::Choice(DISTORT))]),
-            &fujifilm,
-            "the Lensfun method's distort mode",
-        ),
         (
             params(&[]),
             &photo(X_T3_SIZE, None, false),
@@ -144,11 +138,6 @@ fn what_is_not_ported_says_so() {
         if what.starts_with("embedded metadata") {
             assert_eq!(corrections_done(&params, image), Err(error.into()));
             assert!(geometry(&params, image).is_none(), "{what}");
-        }
-        // darktable computes the corrections done for the tool in every mode.
-        if what.starts_with("the Lensfun method") {
-            assert!(corrections_done(&params, image).is_ok(), "{what}");
-            assert!(Lens.geometry(&params, image).is_none(), "{what}");
         }
     }
 }

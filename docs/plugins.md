@@ -121,7 +121,7 @@ pub trait Operation: Send + Sync {
 
 **How `prepare` refuses** (decision 170): it returns `PrepareError`, with two variants, each `#[from]` its type so `?` on a helper returning `NotPorted` still works:
 
-- `NotPorted(NotPorted { operation, what })`, "{operation}: {what} is not ported yet", for what the port does not cover yet: distort mode, a demosaic method, dithering;
+- `NotPorted(NotPorted { operation, what })`, "{operation}: {what} is not ported yet", for what the port does not cover yet: a warp interpolator other than bicubic, a demosaic method, dithering;
 - `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation missing what the install should give it: a file it ships missing or not the build's, or a platform that gives none. Lens correction's Lensfun method refuses so when lensfun's database is unavailable, `why` the database's own reason naming the file ([lens-lensfun.md](ports/lens-lensfun.md#the-database)).
 
 The engine turns each into its own `PlanError` variant, so a client says which, never "not ported" for a broken install (rule 20).

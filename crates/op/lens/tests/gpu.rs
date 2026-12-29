@@ -209,6 +209,80 @@ fn render(params: &ParamValues, image: &ImageContext, place: Place, pixels: &[[f
     )
 }
 
+/// The largest image the adapter makes and binds whole, in bytes: the limits the engine's
+/// `check_size` and `check_binding` hold an image's buffer to.
+fn binding_limit() -> u64 {
+    let limits = gpu().context.device.limits();
+    limits
+        .max_buffer_size
+        .min(limits.max_storage_buffer_binding_size)
+}
+
+/// The bytes of an image of `region`'s size, 16 a pixel.
+fn bytes_of([_, _, width, height]: [u32; 4]) -> u64 {
+    u64::from(width) * u64::from(height) * 16
+}
+
+/// The input a Lensfun method's test uploads for `output`, whose geometry's region is
+/// `bounds`: the bounds where the adapter binds an image that size ([`binding_limit`]),
+/// else the box of every tap the window's channels take, so a small adapter still renders
+/// every window whose taps it can bind: on lavapipe, which binds 128 MiB, a window of the
+/// 6000 × 4000 frame at pipe scale 1 whose region is the whole frame. The box holds
+/// lensfun's positions (`modifier`'s) clamped into the bounds as the kernel clamps them,
+/// one not finite at the last column and row, where the kernel's lies if its NaN checks
+/// are off or its f32 position is finite, widened by bicubic's taps, a pixel before and
+/// two after, and by a pixel more for the tolerance.
+/// `None` where even the box is more than the adapter binds, the window's taps reaching
+/// both ends of the bounds, which the engine, binding the bounds, refuses too: counted in
+/// `refused`, the windows and their channels.
+fn lensfun_input(
+    modifier: &apertrust_lensfun::Modifier,
+    output: [u32; 4],
+    bounds: [u32; 4],
+    refused: &mut (usize, usize),
+) -> Option<[u32; 4]> {
+    let limit = binding_limit();
+    if bytes_of(bounds) <= limit {
+        return Some(bounds);
+    }
+    let last = [bounds[2] - 1, bounds[3] - 1];
+    let (mut lo, mut hi) = (last, [0, 0]);
+    for y in output[1]..output[1] + output[3] {
+        for x in output[0]..output[0] + output[2] {
+            let positions = modifier
+                .apply_subpixel_geometry_distortion(x as f32, y as f32)
+                .unwrap();
+            for position in positions {
+                let finite = position.iter().all(|v| v.is_finite());
+                for axis in 0..2 {
+                    let at = if finite {
+                        let v = position[axis] - bounds[axis] as f32;
+                        v.clamp(0.0, last[axis] as f32) as u32
+                    } else {
+                        last[axis]
+                    };
+                    lo[axis] = lo[axis].min(at);
+                    hi[axis] = hi[axis].max(at);
+                }
+            }
+        }
+    }
+    let lo = lo.map(|v| v.saturating_sub(2));
+    let hi = [0, 1].map(|axis| (hi[axis] + 3).min(last[axis]));
+    let tight = [
+        bounds[0] + lo[0],
+        bounds[1] + lo[1],
+        hi[0] - lo[0] + 1,
+        hi[1] - lo[1] + 1,
+    ];
+    if bytes_of(tight) > limit {
+        refused.0 += 1;
+        refused.1 += 3 * (output[2] * output[3]) as usize;
+        return None;
+    }
+    Some(tight)
+}
+
 /// The render of what `prepare` gives for `image` at `place`, from the input buffer
 /// `pixels`.
 fn render_with(

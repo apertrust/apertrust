@@ -23,7 +23,7 @@ use crate::ports::{
     plan_values, sweep_blind, synthetic_context,
 };
 use crate::xmp::set_params_and_version;
-use apertrust_operations::lens::{ALL, LENSFUN, ONLY_VIGNETTE};
+use apertrust_operations::lens::{ALL, DISTORT, LENSFUN, ONLY_VIGNETTE};
 
 fn case(name: &str) -> &'static Case {
     cases::find(name).unwrap()
@@ -129,7 +129,7 @@ fn versions_6_and_7_migrate_as_darktable_migrates_them() {
 fn every_case_runs_as_a_plan_on_the_next_release() {
     let is_lens = |case: &Case| case.operation == "lens";
     let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
-    assert_eq!(lens.len(), 19);
+    assert_eq!(lens.len(), 20);
     for case in cases::CASES {
         assert_eq!(
             case.reference == Reference::Next,
@@ -193,6 +193,7 @@ fn the_lensfun_cases_are_told_from_the_embedded_ones() {
         "lensfun-fisheye",
         "lensfun-to-fisheye",
         "lensfun-scale",
+        "lensfun-distort",
     ] {
         assert!(set(name), "{name}");
     }
@@ -218,7 +219,13 @@ fn the_lensfun_cases_are_told_from_the_embedded_ones() {
         "Canon EF 100mm f/2.8L Macro IS USM"
     );
     assert_eq!(to_fisheye.choice("target_geom"), 2);
-    for values in [&poly3, &tca, &fisheye, &to_fisheye, &scale] {
+    // Distort mode, the TCA override off, at distort mode's automatic scale.
+    let distort = values("lensfun-distort");
+    assert_eq!(distort.choice("inverse"), DISTORT);
+    assert!(!distort.flag("tca_override"));
+    assert_eq!(distort.float("scale"), 0.998_002_95);
+    assert_eq!(distort.text("lens"), "Canon EF 100mm f/2.8L Macro IS USM");
+    for values in [&poly3, &tca, &fisheye, &to_fisheye, &scale, &distort] {
         assert_eq!(values.text("camera"), "Canon EOS 40D");
         assert_eq!(values.choice("method"), LENSFUN);
     }

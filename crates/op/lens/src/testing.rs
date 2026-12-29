@@ -537,7 +537,7 @@ pub struct LensfunLens {
 }
 
 /// The cameras and lenses the Lensfun method's tests render, each map of correct mode
-/// among them: ptlens, poly3 and poly5 distortion, linear TCA and poly3 TCA without and
+/// among them, and so each of distort mode's inverses: ptlens, poly3 and poly5 distortion, linear TCA and poly3 TCA without and
 /// with its square roots, devignetting interpolated over the distance, crop factors equal
 /// to the calibration's, above it and far above it, and a fisheye at its own projection.
 /// `lensfun::setup`'s tests hold which maps each gives.
@@ -625,6 +625,32 @@ pub const LENSFUN_LENSES: [LensfunLens; 9] = [
         aperture: 8.0,
         distance: 1000.0,
         target_geom: 7,
+    },
+];
+
+/// Lenses whose distortion lensfun's Newton iteration cannot invert at the frame's
+/// corners in distort mode, at a camera of the calibration's crop factor, so that it
+/// leaves those points where they are: an equisolid circular fisheye's ptlens and a zoom's
+/// poly3 at its widest, each barrel distortion turning back inside the frame, at their own
+/// projections.
+pub const NEWTON_LENSES: [LensfunLens; 2] = [
+    LensfunLens {
+        name: "the Sigma 8mm circular fisheye",
+        camera: "Canon EOS 5D Mark II",
+        lens: "Sigma 8mm f/3.5 EX DG Circular",
+        focal: 8.0,
+        aperture: 8.0,
+        distance: 1000.0,
+        target_geom: 7,
+    },
+    LensfunLens {
+        name: "the M.Zuiko 14-42mm at 14 mm",
+        camera: "DMC-G1",
+        lens: "Olympus M.Zuiko Digital ED 14-42mm f/3.5-5.6",
+        focal: 14.0,
+        aperture: 8.0,
+        distance: 1000.0,
+        target_geom: 1,
     },
 ];
 

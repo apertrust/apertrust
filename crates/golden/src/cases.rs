@@ -1782,6 +1782,17 @@ pub const CASES: &[Case] = &[
         LENSFUN_ALONE,
         LENSFUN,
     ),
+    lensfun(
+        // Test 0097, edited: params version 10, set, every correction, the EF 100mm at
+        // 100 mm f/8 and 3.32 m in distort mode, with no TCA override: lensfun's inverses,
+        // ptlens distortion's and poly3 TCA's by Newton's method, then the scale, at
+        // distort mode's automatic scale, 0.99800295.
+        "lensfun-distort",
+        "mire1.cr2",
+        include_str!("../cases/lensfun-distort.xmp"),
+        LENSFUN_ALONE,
+        LENSFUN_DISTORT,
+    ),
 ];
 
 /// The operations off in a Lensfun case on test 0097's history, lens alone: its profiled
@@ -1943,6 +1954,22 @@ pub const LENSFUN_FISHEYE: Tolerance = Tolerance {
 pub const LENSFUN_TO_FISHEYE: Tolerance = Tolerance {
     mean: 0.002,
     max: 0.15,
+    over_max: 0,
+};
+
+/// The Lensfun method's tolerance in distort mode (`lensfun-distort`): as [`LENSFUN`], but
+/// lensfun's own positions jump by up to 0.014 px where its Newton iterations, which stop
+/// at a residual of 1e-5, take one step fewer than at the radii beside them, and where
+/// TCA's inverse starts within that test and moves nothing: on the 40D's EF 100mm three
+/// rings, 62 px, 102 px and 1,313 to 1,319 px from the centre. darktable's grid, refined
+/// to step 4 and kept there as noise (`_lens_grid_build`), spreads each jump over its
+/// cells, where the port computes lensfun's positions for every pixel. Within 8 px of the
+/// rings the case reaches a max of 0.405 on the chart's sharp edges; outside them a mean of
+/// 0.0005 and a max of 0.048, as [`LENSFUN`]'s cases. The max allows about 1.5 times that,
+/// the mean about twice (docs/ports/lens-lensfun.md, Golden results).
+pub const LENSFUN_DISTORT: Tolerance = Tolerance {
+    mean: 0.002,
+    max: 0.6,
     over_max: 0,
 };
 

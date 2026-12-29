@@ -16,11 +16,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-// lensfun 0.3.4's maps for one pixel in correct mode, the part of the Lensfun method's
+// lensfun 0.3.4's maps for one pixel in both modes, the part of the Lensfun method's
 // kernel that is a pure function (docs/ports/lens-lensfun.md, Per pixel): a pixel into
 // lensfun's first coordinate system and back, the coordinate maps darktable's
-// `_get_modifier` asks for, the scale, the projection and the distortion, TCA on red and
-// blue, and devignetting's factor. Each is apertrust-lensfun's restatement
+// `_get_modifier` asks for, the scale, the projection and the distortion or in distort
+// mode its inverse, TCA on red and blue or its inverse, and vignetting's factor, 1 / c
+// in correct mode and c in distort mode. Each is apertrust-lensfun's restatement
 // (crates/lensfun/src/maps.rs, modifier.rs), whose arithmetic lensfun writes in f32 but
 // for a few sums and the projections' trigonometry in double, here in f32: the
 // projections in forms that keep f32's precision where lensfun's would lose it in
@@ -29,9 +30,11 @@
 // magnify a platform's looser builtins into pixels (docs/ports/lens-lensfun.md,
 // Precision and special values). Where lensfun's
 // arithmetic gives a value that is not finite, a flag says so, told by comparisons
-// alone, never by testing for NaN or an infinity (AGENTS.md rule 25).
-// Reading the table and sampling stay in the kernel, lens.slang. Distort mode is not
-// ported yet: `prepare` never gives this module one.
+// alone, never by testing for NaN or an infinity (AGENTS.md rule 25). Distort mode's
+// inverses run lensfun's Newton iterations in f32 where lensfun's run in double, each
+// radius held as the start and a step from it so that f32 keeps the precision the
+// residual's test needs (docs/ports/lens-lensfun.md, Deliberate differences 3).
+// Reading the table and sampling stay in the kernel, lens.slang.
 module lensfun;
 
 import trig;
@@ -87,15 +90,18 @@ public struct Modifier
 {
     // NormScale, CenterX, CenterY and NormUnScale, each rounded to f32.
     public float4 frame;
-    // Devignetting's k1, k2 and k3, and 1 / AspectRatioCorrection.
+    // Vignetting's k1, k2 and k3, and 1 / AspectRatioCorrection.
     public float4 vignetting;
-    // The scale map's factor, 1 / scale, or 1 without one; the distortion's model; TCA's
-    // model; and 1 where devignetting is on, else 0.
+    // The scale map's factor, 1 / scale in correct mode and scale in distort mode, or 1
+    // without one; the distortion's model, its inverse in distort mode; TCA's model, poly3's
+    // inverse in distort mode; and 1 where vignetting is on, else 0.
     public float4 maps;
-    // poly3: k1 and 1 − k1; poly5: k1 and k2; ptlens: a, b, c and d = 1 − a − b − c, the
-    // last two rounded from double as lensfun rounds them.
+    // poly3: k1 and 1 − k1, or in distort mode 1 / k1 and (1 − k1) / k1; poly5: k1 and k2;
+    // ptlens: a, b, c and d = 1 − a − b − c, the last rounded from double as lensfun rounds
+    // it.
     public float4 distortion;
-    // linear: kr and kb; poly3: vr, vb, cr and cb, then br and bb.
+    // linear: kr and kb, in distort mode 1 / kr and 1 / kb; poly3: vr, vb, cr and cb, then
+    // br and bb.
     public float4 tca;
     public float4 tca_b;
     // The first and second projection maps, 0 for none, and their dist and inv_dist,
@@ -110,6 +116,9 @@ public struct Modifier
     // where that is finite: computed by the setup, as lensfun reduces the sine and the
     // tangent of 10¹⁶ radians in double.
     public float4 stand_in;
+    // 1 in distort mode, else 0; then 1 where a coordinate or TCA map moves a pixel, so
+    // `lensfun_main` runs, else 0.
+    public float4 mode;
 };
 
 // A point of lensfun's first coordinate system, as lensfun's arithmetic gives it, with
@@ -422,15 +431,24 @@ Point project(int kind, Point q, float d, float id)
     return q;
 }
 
-// The coordinate maps in lensfun's order of priority, the same for the three channels:
-// the scale (100), the projection's one or two maps (500), then the distortion (750),
-// ModifyCoord_Scale, ModifyCoord_Geom_* and ModifyCoord_Dist_*. Where the first map of a
+// Whether the table holds distort mode's callbacks, lensfun's `reverse`.
+public bool reverse(Modifier m)
+{
+    return m.mode.x != 0.0;
+}
+
+// Whether a coordinate or TCA map moves a pixel, so that `lensfun_main` runs.
+public bool warps(Modifier m)
+{
+    return m.mode.y != 0.0;
+}
+
+// The projection's one or two maps (500), ModifyCoord_Geom_*. Where the first map of a
 // conversion through equirectangular gives its constant stand-in for infinity, the
 // second's image of it is the setup's; where StereographicERect gives its stand-in for
 // the longitude alone, on a circle's two points, the stand-in is kept.
-public Point coordinates(float2 point, Modifier m)
+Point projections(Point q, Modifier m)
 {
-    Point q = point_of(point * m.maps.x);
     int first = int(m.projection.x);
     int second = int(m.projection.y);
     if (first != 0)
@@ -444,6 +462,185 @@ public Point coordinates(float2 point, Modifier m)
     }
     else if (second != 0 && q.finite && !q.far)
         q = project(second, q, m.projection.z, m.projection.w);
+    return q;
+}
+
+// Distort mode's Newton iterations (ModifyCoord_UnDist_* and ModifyCoord_UnTCA_Poly3):
+// lensfun solves the polynomial for the radius ru whose image is the point's radius rd,
+// from ru = rd, until the residual is within NEWTON_EPS, and gives up after six steps,
+// leaving the point as it is. lensfun runs them in double; here ru is held as rd and a
+// step d from it, the residual a polynomial in d whose coefficients are computed once
+// from rd, so that f32 keeps what the test of the residual needs: poly3's residual,
+// divided by k1, has terms of rd / k1, a thousand times the residual's tolerance on a
+// weak lens, which f32's rounding of ru alone would pass.
+static const int UNDIST_POLY3 = 1;
+static const int UNDIST_POLY5 = 2;
+static const int UNDIST_PTLENS = 3;
+static const int UNTCA_POLY3 = 4;
+
+// NEWTON_EPS (lensfunprv.h), 1e-5 in double: a float residual f passes lensfun's
+// `fru >= -NEWTON_EPS && fru < NEWTON_EPS` where |f| is at most the largest float
+// below 1e-5, this one.
+static const float NEWTON_EPS = 9.99999974737875e-6;
+// lensfun gives up once its step count passes 5: at most six steps and seven residuals.
+static const int NEWTON_STEPS = 6;
+// A radius past this, in the first coordinate system, about 10⁹ pixels, ends the
+// iteration as not converging, the point left as it is, so that no residual overflows
+// f32: lensfun's cubic or quintic polynomial there needs far more than six steps to come
+// back to the frame, and a point that far out is clamped to the same edge either way.
+static const float NEWTON_FAR = 1.0e6;
+
+// One inverse at one point: the radius rd and the residual as a polynomial in the step
+// d from it, f(rd + d) = e0 + e1·d + … + e5·d⁵, its Taylor coefficients at rd.
+struct Inverse
+{
+    float rd;
+    // e0 to e3.
+    float4 low;
+    // e4 and e5.
+    float2 high;
+};
+
+// rd³ + A·rd − B, poly3's residual at ru = rd (k: 1 / k1 and A = (1 − k1) / k1; B = rd /
+// k1 as lensfun's float), from terms near rd / k1 that nearly cancel: A − 1 / k1 is
+// exact where both lie within a factor of 2, as they do for |k1| below a half, and B's
+// rounding error is fma's; rd³ carries its rounding errors.
+float poly3_c0(float rd, float4 k)
+{
+    float b = rd * k.x;
+    float p = rd * rd;
+    float q = p * rd;
+    float cube_lo = fma(fma(rd, rd, -p), rd, fma(p, rd, -q));
+    return (q + (k.y - k.x) * rd) + (fma(k.x, rd, -b) + cube_lo);
+}
+
+// The residual's Taylor coefficients at ru = rd, each model's as lensfun writes the
+// residual:
+// - poly3, divided by k1: ru³ + A·ru − B (k: 1 / k1, A);
+// - poly5: ru · (1 + k1 ru² + k2 ru⁴) − rd (k: k1, k2);
+// - ptlens: ru · (a ru³ + b ru² + c ru + d) − rd (k: a, b, c, d);
+// - TCA poly3: b ru³ + c ru² + v ru − rd (k: v, c, b).
+// Near the rim of what Newton solves the residual's slope falls to a few hundredths, so
+// its rounding is magnified into the radius: as a polynomial in the step, which f32
+// holds far finer than ru, the terms that cancel are each rounded once, where the
+// residual's in ru would carry ru's rounding times the slope of all but its linear term.
+Inverse inverse_of(int model, float rd, float4 k)
+{
+    Inverse s;
+    s.rd = rd;
+    s.high = float2(0.0);
+    float r2 = rd * rd;
+    if (model == UNDIST_POLY3)
+        s.low = float4(poly3_c0(rd, k), fma(3.0 * rd, rd, k.y), 3.0 * rd, 1.0);
+    else if (model == UNDIST_POLY5)
+    {
+        // rd³ · (k1 + k2 rd²), 1 + 3k1 rd² + 5k2 rd⁴, 3k1 rd + 10k2 rd³, k1 + 10k2 rd²,
+        // 5k2 rd and k2.
+        float k2r2 = k.y * r2;
+        s.low = float4(r2 * rd * (k.x + k2r2), 1.0 + r2 * (3.0 * k.x + 5.0 * k2r2),
+            rd * (3.0 * k.x + 10.0 * k2r2), k.x + 10.0 * k2r2);
+        s.high = float2(5.0 * k.y * rd, k.y);
+    }
+    else if (model == UNDIST_PTLENS)
+    {
+        // rd · (d − 1) + rd² · (a rd² + b rd + c), d − 1 exact; 4a rd³ + 3b rd² + 2c rd +
+        // d, 6a rd² + 3b rd + c, 4a rd + b and a.
+        s.low = float4(rd * (k.w - 1.0) + r2 * (k.x * r2 + k.y * rd + k.z),
+            (4.0 * k.x) * r2 * rd + (3.0 * k.y) * r2 + (2.0 * k.z) * rd + k.w,
+            (6.0 * k.x) * r2 + (3.0 * k.y) * rd + k.z, (4.0 * k.x) * rd + k.y);
+        s.high = float2(k.x, 0.0);
+    }
+    else
+        // TCA poly3, k: v, c and b. rd · (v − 1) + rd² · (b rd + c), v − 1 exact; 3b rd² +
+        // 2c rd + v, 3b rd + c and b.
+        s.low = float4(rd * (k.x - 1.0) + r2 * (k.z * rd + k.y),
+            (3.0 * k.z) * r2 + (2.0 * k.y) * rd + k.x, (3.0 * k.z) * rd + k.y, k.z);
+    return s;
+}
+
+// The residual and its derivative at ru = rd + d, by Horner's rule in d.
+float2 residual(Inverse s, float d)
+{
+    float4 e = s.low;
+    float2 h = s.high;
+    float f = e.x + d * (e.y + d * (e.z + d * (e.w + d * (h.x + d * h.y))));
+    float df = e.y + d * (2.0 * e.z + d * (3.0 * e.w + d * (4.0 * h.x + d * (5.0 * h.y))));
+    return float2(f, df);
+}
+
+// Newton's method on `s` as lensfun runs it: from ru = rd, seven residuals at most, the
+// iteration ending where one is within NEWTON_EPS, and failing where the seventh is
+// not, where ru passes NEWTON_FAR, or where a step would carry it past NEWTON_FAR, as at
+// a derivative of 0, where lensfun's step is infinite and it never converges. The step
+// from rd in `d`.
+bool newton(Inverse s, out float d)
+{
+    d = 0.0;
+    for (int step = 0; step <= NEWTON_STEPS; step++)
+    {
+        if (abs(s.rd + d) > NEWTON_FAR)
+            return false;
+        float2 r = residual(s, d);
+        if (abs(r.x) <= NEWTON_EPS)
+            return true;
+        if (step == NEWTON_STEPS || abs(r.x) > NEWTON_FAR * abs(r.y))
+            return false;
+        d -= r.x / r.y;
+    }
+    return false;
+}
+
+// The point p moved to the radius Newton finds for the model, as lensfun's inverses move
+// it: × ru / rd, here p + p · (d / rd). Left as it is where rd is 0, where Newton fails,
+// where the radius found is negative (`positive` false: the distortion's inverses) or not
+// positive (`positive`: TCA's), or where p's squared radius passes f32's largest value,
+// where lensfun's radius is infinite and its Newton never converges.
+float2 invert(float2 p, int model, float4 k, bool positive)
+{
+    if (!(fits(p.x, p.x) && fits(p.y, p.y) && sums(p.x * p.x, p.y * p.y)))
+        return p;
+    float rd = sqrt(p.x * p.x + p.y * p.y);
+    if (rd == 0.0 || rd > NEWTON_FAR)
+        return p;
+    float d;
+    if (!newton(inverse_of(model, rd, k), d))
+        return p;
+    if (positive ? d <= -rd : d < -rd)
+        return p;
+    float t = d / rd;
+    return float2(fma(p.x, t, p.x), fma(p.y, t, p.y));
+}
+
+// The distortion's inverse (250), ModifyCoord_UnDist_*, by Newton's method.
+float2 undistort(float2 p, Modifier m)
+{
+    float model = m.maps.y;
+    if (model == POLY3)
+        return invert(p, UNDIST_POLY3, m.distortion, false);
+    if (model == POLY5)
+        return invert(p, UNDIST_POLY5, m.distortion, false);
+    if (model == PTLENS)
+        return invert(p, UNDIST_PTLENS, m.distortion, false);
+    return p;
+}
+
+// The coordinate maps in lensfun's order of priority, the same for the three channels.
+// In correct mode the scale (100), the projection's one or two maps (500), then the
+// distortion (750), ModifyCoord_Scale, ModifyCoord_Geom_* and ModifyCoord_Dist_*; in
+// distort mode the distortion's inverse (250), the projection's maps (500), then the
+// scale (900).
+public Point coordinates(float2 point, Modifier m)
+{
+    if (reverse(m))
+    {
+        Point q = projections(point_of(undistort(point, m)), m);
+        float s = m.maps.x;
+        bool ok = q.finite && fits(q.p.x, s) && fits(q.p.y, s);
+        q.finite = ok;
+        q.p = ok ? q.p * s : float2(0.0);
+        return q;
+    }
+    Point q = projections(point_of(point * m.maps.x), m);
     float2 p = q.p;
     float model = m.maps.y;
     float4 k = m.distortion;
@@ -496,8 +693,19 @@ Point tca_poly3(Point q, float v, float c, float b, bool roots)
     return q;
 }
 
+// TCA poly3's inverse on one channel, ModifyCoord_UnTCA_Poly3: b · Ru³ + c · Ru² + v ·
+// Ru = Rd solved by Newton's method, the point moved only to a positive radius.
+Point untca_poly3(Point q, float v, float c, float b)
+{
+    if (q.finite)
+        q.p = invert(q.p, UNTCA_POLY3, float4(v, c, b, 0.0), true);
+    return q;
+}
+
 // TCA on red's position (`blue` false) or blue's, after every coordinate map,
-// ModifyCoord_TCA_Linear and ModifyCoord_TCA_Poly3; green is never moved.
+// ModifyCoord_TCA_Linear and ModifyCoord_TCA_Poly3, or in distort mode
+// ModifyCoord_UnTCA_Linear, whose terms are the inverses, and ModifyCoord_UnTCA_Poly3;
+// green is never moved.
 public Point tca(Point q, bool blue, Modifier m)
 {
     float model = m.maps.z;
@@ -507,6 +715,12 @@ public Point tca(Point q, bool blue, Modifier m)
         q.finite = q.finite && fits(q.p.x, k) && fits(q.p.y, k);
         q.p = q.finite ? q.p * k : float2(0.0);
         return q;
+    }
+    if (model == TCA_POLY3 && reverse(m))
+    {
+        return blue
+            ? untca_poly3(q, m.tca.y, m.tca.w, m.tca_b.y)
+            : untca_poly3(q, m.tca.x, m.tca.z, m.tca_b.x);
     }
     if (model == TCA_POLY3)
     {
@@ -525,20 +739,21 @@ public bool nan_checks(Modifier m)
     return m.checks.x != 0.0;
 }
 
-// Whether devignetting is on.
-public bool devignetting(Modifier m)
+// Whether vignetting is on.
+public bool vignetting(Modifier m)
 {
     return m.maps.w != 0.0;
 }
 
-// Devignetting's factor at a point of the first coordinate system,
-// ModifyColor_DeVignetting_PA's 1 / c with c = 1 + k1 · r² + k2 · r⁴ + k3 · r⁶ and r in
-// the second system, where 1 is the half-diagonal. darktable asks lensfun to correct
-// pixels of 0.5 and doubles the result, which is this factor rounded to f32. The sum is
-// in double in lensfun, here the smaller terms first. lensfun clamps each corrected pixel
-// below at 0, so where c is negative, as some calibrations give at the corners, the
-// factor is 0; at a c of exactly 0, where lensfun's is infinite, it is 0 too.
-public float devignetting_factor(float2 point, Modifier m)
+// Vignetting's factor at a point of the first coordinate system: in correct mode
+// ModifyColor_DeVignetting_PA's 1 / c, in distort mode ModifyColor_Vignetting_PA's c,
+// with c = 1 + k1 · r² + k2 · r⁴ + k3 · r⁶ and r in the second system, where 1 is the
+// half-diagonal. darktable asks lensfun to correct pixels of 0.5 and doubles the result,
+// which is this factor rounded to f32. The sum is in double in lensfun, here the smaller
+// terms first. lensfun clamps each corrected pixel below at 0, so where c is negative, as
+// some calibrations give at the corners, the factor is 0; at a c of exactly 0, where
+// lensfun's 1 / c is infinite, it is 0 too.
+public float vignetting_factor(float2 point, Modifier m)
 {
     float x = point.x * m.vignetting.w;
     float y = point.y * m.vignetting.w;
@@ -546,5 +761,7 @@ public float devignetting_factor(float2 point, Modifier m)
     float r4 = r2 * r2;
     float r6 = r4 * r2;
     float c = 1.0 + (m.vignetting.x * r2 + (m.vignetting.y * r4 + m.vignetting.z * r6));
-    return c > 0.0 ? 1.0 / c : 0.0;
+    if (c <= 0.0)
+        return 0.0;
+    return reverse(m) ? c : 1.0 / c;
 }

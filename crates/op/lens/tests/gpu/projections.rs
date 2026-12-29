@@ -29,15 +29,20 @@
 
 use apertrust_color::interpolation::Interpolator;
 use apertrust_lensfun::{CoordMap, Database, Modifier, STAND_IN};
-use apertrust_op_lens::LensfunGeometry;
 use apertrust_op_lens::lensfun::{self as lf, pipe_size};
 use apertrust_op_lens::testing::{LensfunLens, PROJECTED, Projected, lensfun_params};
+use apertrust_op_lens::{CORRECT, DISTORT, LensfunGeometry};
 
 use super::*;
 
 /// The parameters of `lens` to `target` at image scale `scale`, distortion and TCA on,
 /// devignetting off so `lensfun_main` reads the input.
 fn params(lens: &LensfunLens, target: u32, scale: f32) -> ParamValues {
+    params_in(lens, target, scale, CORRECT)
+}
+
+/// [`params`] in `mode`, correct or distort.
+fn params_in(lens: &LensfunLens, target: u32, scale: f32, mode: u32) -> ParamValues {
     lensfun_params(
         lens,
         &[
@@ -47,6 +52,7 @@ fn params(lens: &LensfunLens, target: u32, scale: f32) -> ParamValues {
                 "modify_flags",
                 Value::Choice(modify_flags_of(DISTORTION | TCA)),
             ),
+            ("inverse", Value::Choice(mode)),
         ],
     )
 }
@@ -163,66 +169,14 @@ struct Counts {
     far_black: usize,
     jumps: usize,
     /// Windows read from the box of their taps, not the geometry's region, and the
-    /// largest box's bytes.
+    /// largest box's bytes ([`lensfun_input`]).
     tight: usize,
     tight_bytes: u64,
+    /// Windows whose taps the adapter cannot bind, which the engine refuses too, and their
+    /// channels, none of them compared.
+    refused: (usize, usize),
     /// Each render's worst miss, with where.
     misses: Vec<(f32, String)>,
-}
-
-/// The input [`positions_match`] uploads for `output`: the geometry's region `bounds`
-/// where the adapter makes and binds a buffer that size, else the box of every tap the
-/// window's channels take: on lavapipe, which binds 128 MiB, for a window of the 6000 ×
-/// 4000 frame at pipe scale 1 whose border's positions leave the frame, so its region is
-/// the whole frame. The box holds lensfun's positions clamped into the bounds as the
-/// kernel clamps them, one not finite at the last column and row, widened by bicubic's
-/// taps, a pixel before and two after, and by a pixel more for the tolerance.
-fn input_of(modifier: &Modifier, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
-    let limits = gpu().context.device.limits();
-    let limit = limits
-        .max_buffer_size
-        .min(limits.max_storage_buffer_binding_size);
-    let bytes = |[_, _, w, h]: [u32; 4]| u64::from(w) * u64::from(h) * 16;
-    if bytes(bounds) <= limit {
-        return bounds;
-    }
-    let last = [bounds[2] - 1, bounds[3] - 1];
-    let (mut lo, mut hi) = (last, [0, 0]);
-    for y in output[1]..output[1] + output[3] {
-        for x in output[0]..output[0] + output[2] {
-            let positions = modifier
-                .apply_subpixel_geometry_distortion(x as f32, y as f32)
-                .unwrap();
-            for position in positions {
-                let finite = position.iter().all(|v| v.is_finite());
-                for axis in 0..2 {
-                    let at = if finite {
-                        let v = position[axis] - bounds[axis] as f32;
-                        v.clamp(0.0, last[axis] as f32) as u32
-                    } else {
-                        last[axis]
-                    };
-                    lo[axis] = lo[axis].min(at);
-                    hi[axis] = hi[axis].max(at);
-                }
-            }
-        }
-    }
-    let lo = lo.map(|v| v.saturating_sub(2));
-    let hi = [0, 1].map(|axis| (hi[axis] + 3).min(last[axis]));
-    let tight = [
-        bounds[0] + lo[0],
-        bounds[1] + lo[1],
-        hi[0] - lo[0] + 1,
-        hi[1] - lo[1] + 1,
-    ];
-    assert!(
-        bytes(tight) <= limit,
-        "the taps of {output:?} span {tight:?} of the bounds {bounds:?}, {} bytes, more than \
-         the adapter's {limit}",
-        bytes(tight)
-    );
-    tight
 }
 
 /// Through bicubic taps, which reproduce a linear function, a coordinate image gives the
@@ -233,10 +187,15 @@ fn input_of(modifier: &Modifier, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4]
 /// but an edge's pixel, counted, where it passes f32's largest value on one axis alone, and
 /// the bounds' last column and row with them off, which none of the table's settings gives.
 /// The coordinates are relative to the bounds' corner and start at [`OFFSET`].
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the table's coordinates, one each"
+)]
 fn positions_match(
     case: &Projected,
     target: u32,
     scale: f32,
+    mode: u32,
     size: [u32; 2],
     pipe: f32,
     tolerance: f32,
@@ -244,7 +203,7 @@ fn positions_match(
 ) {
     let database = case.source.database();
     let image = ImageContext::full(size[0], size[1]);
-    let params = params(&case.lens, target, scale);
+    let params = params_in(&case.lens, target, scale, mode);
     let committed = lf::commit(database, &params, &image);
     assert!(!committed.copies(), "{}: found", case.lens.name);
     let checks = committed.nan_checks();
@@ -262,13 +221,15 @@ fn positions_match(
         ]
     };
     let name = format!(
-        "{} to {target}, scale {scale}, {size:?} at {pipe}",
+        "{} to {target}, scale {scale}, mode {mode}, {size:?} at {pipe}",
         case.lens.name
     );
     let mut local = (0.0f32, String::new());
     for output in outputs {
         let bounds = geometry.input_region(&extent, output);
-        let input = input_of(&modifier, output, bounds);
+        let Some(input) = lensfun_input(&modifier, output, bounds, &mut counts.refused) else {
+            continue;
+        };
         if input != bounds {
             counts.tight += 1;
             counts.tight_bytes = counts
@@ -420,7 +381,7 @@ fn the_kernels_projected_positions_are_lensfuns() {
                     ([6000, 4000], 1.0),
                     ([6000, 4000], 0.25),
                 ] {
-                    positions_match(case, target, scale, size, pipe, 0.02, &mut counts);
+                    positions_match(case, target, scale, CORRECT, size, pipe, 0.02, &mut counts);
                 }
             }
         }
@@ -429,7 +390,8 @@ fn the_kernels_projected_positions_are_lensfuns() {
         "projected positions: {} compared, {} clamped, {} where lensfun's jumps, {} past \
          {FAR:e}, {} of them black where lensfun's is finite; {} not finite under the NaN \
          checks, {} of them not black, and {} with the checks off; {} black channels, {} \
-         pixels skipped; {} windows from the box of their taps, the largest {} bytes",
+         pixels skipped; {} windows from the box of their taps, the largest {} bytes; {} \
+         windows of {} channels refused",
         counts.compared,
         counts.clamped,
         counts.jumps,
@@ -442,12 +404,16 @@ fn the_kernels_projected_positions_are_lensfuns() {
         counts.skipped,
         counts.tight,
         counts.tight_bytes,
+        counts.refused.0,
+        counts.refused.1,
     );
     counts.misses.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (miss, at) in counts.misses.iter().take(5) {
         eprintln!("{miss}: {at}");
     }
     assert!(counts.compared > 100_000, "{}", counts.compared);
+    // Every window's taps bind on an adapter of 128 MiB, as lavapipe's.
+    assert_eq!(counts.refused, (0, 0), "windows refused");
     assert!(counts.not_finite > 0, "no position past a map's domain");
     // On the M4, of the 193,788 channels not finite, 193,554 are infinite on both axes and
     // black; 234, infinite on one axis and past 10³⁶ on the other, are not black, all the
@@ -466,6 +432,64 @@ fn the_kernels_projected_positions_are_lensfuns() {
         counts.far
     );
     assert!(counts.black > 0, "no channel black");
+}
+
+/// In distort mode the kernel's positions through every projection are lensfun's too,
+/// over the same table, its Newton iterations in f32 where lensfun's run in double.
+#[test]
+fn the_kernels_projected_positions_are_lensfuns_in_distort_mode() {
+    let mut counts = Counts::default();
+    for case in &PROJECTED {
+        for target in case.targets() {
+            for scale in case.scales {
+                for (size, pipe) in [
+                    ([301, 199], 1.0),
+                    ([301, 199], 0.5),
+                    ([6000, 4000], 1.0),
+                    ([6000, 4000], 0.25),
+                ] {
+                    positions_match(case, target, scale, DISTORT, size, pipe, 0.02, &mut counts);
+                }
+            }
+        }
+    }
+    eprintln!(
+        "projected positions in distort mode: {} compared, {} clamped, {} where lensfun's \
+         jumps, {} past {FAR:e}, {} of them black where lensfun's is finite; {} not finite \
+         under the NaN checks, {} of them not black, and {} with the checks off; {} black \
+         channels, {} pixels skipped; {} windows from the box of their taps, the largest {} \
+         bytes; {} windows of {} channels refused",
+        counts.compared,
+        counts.clamped,
+        counts.jumps,
+        counts.far,
+        counts.far_black,
+        counts.not_finite,
+        counts.kept,
+        counts.unchecked,
+        counts.black,
+        counts.skipped,
+        counts.tight,
+        counts.tight_bytes,
+        counts.refused.0,
+        counts.refused.1,
+    );
+    counts.misses.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (miss, at) in counts.misses.iter().take(5) {
+        eprintln!("{miss}: {at}");
+    }
+    assert!(counts.compared > 100_000, "{}", counts.compared);
+    // Where the adapter binds less than the 6000 × 4000 frame, 128 MiB on lavapipe, the
+    // EF 8-15mm's equisolid to rectilinear at pipe scale 1, image scales 1 and 0.5, is
+    // refused at the frame's corner: rectilinear's tangent changes sign past 90° from the
+    // axis, so the corner window's taps lie at both ends of the frame, clamped, and the
+    // box of them is the frame. Its channels are all clamped, none compared, so such an
+    // adapter compares the same positions.
+    assert!(
+        counts.refused.0 <= 2,
+        "{} windows refused",
+        counts.refused.0
+    );
 }
 
 /// The lenses and targets the tile tests take: every lens type to one other target, and

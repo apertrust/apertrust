@@ -263,8 +263,8 @@ impl Geometry for LensGeometry {
     }
 }
 
-/// The Lensfun method's maps of one commit with one warp interpolator, in correct mode,
-/// the projections among them: its operation returns none where they move no pixel
+/// The Lensfun method's maps of one commit with one warp interpolator, in either mode,
+/// the projections and distort mode's inverses among them: its operation returns none where they move no pixel
 /// ([`lensfun::geometry`]), so every map here moves them. Each builds lensfun's modifier
 /// for the size it is asked at, as darktable builds one for each call.
 #[derive(Debug, Clone, PartialEq)]

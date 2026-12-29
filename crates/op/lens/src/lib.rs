@@ -37,11 +37,11 @@
 //! resources, each file checked against the SHA-256 its build script wrote, or says why it
 //! is unavailable (decision 165); [`lensfun::defaults`] gives the method's defaults for
 //! the photo from it, darktable's `reload_defaults`, with the automatic scale the tool
-//! asks for ([`LENSFUN_AUTOSCALE`]); and [`lensfun::prepare`] renders it in correct mode,
-//! darktable's `_commit_params_lf` and `_process_lf` with lensfun's maps, its projections
-//! among them, computed at every pixel, in the same kernel's `lensfun_vignette` and
-//! `lensfun_main`, its region and point maps the [`LensfunGeometry`]. Distort mode is not
-//! ported yet ([`NotPorted`]).
+//! asks for ([`LENSFUN_AUTOSCALE`]); and [`lensfun::prepare`] renders it in correct mode
+//! and in distort mode, darktable's `_commit_params_lf` and `_process_lf` with lensfun's
+//! maps, its projections and distort mode's Newton inverses among them, computed at every
+//! pixel, in the same kernel's `lensfun_vignette` and `lensfun_main`, its region and point
+//! maps the [`LensfunGeometry`].
 
 mod geometry;
 pub mod lensfun;
