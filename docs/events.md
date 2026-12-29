@@ -202,6 +202,7 @@ What each tool's state says:
 - Whether the tool is on: `ToolState::enabled` (decision 32).
 - Whether it is always on for the photo: `ToolState::always_on`.
 - Whether the edit holds it off: `ToolState::off`, a switched tool not on or one on by default turned off. It is apart from the history, so a tool the history leaves not applied is not `enabled` but not `off`.
+- Planned: whether its photo sets it off by default, and why: `ToolState::off_by_default`, the reason's message id, Highlight Reconstruction's `nothing_clipped` on a raw with no clipped photosite. While the person has not turned it on, such a tool is not `enabled` and not `off` (decision 174).
 - `ToolState::edited`: a control off its default for the photo, the tool on or off. One turned off holding the person's changes is not always on, not enabled and edited. One on at its defaults is not edited (decision 115).
 - `Values::edited` counts a control off its default, the tool on or off, a switched tool on and a tool on by default turned off.
 - Whether `Hide`, for H's planned peek, hides each tool from the view: `ToolState::hidden` (decision 78). Its controls, `enabled` and `edited` stay the edit's. A `Hide` that changes it is answered by `Values`.

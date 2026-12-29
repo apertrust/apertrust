@@ -290,7 +290,7 @@ Port specs, tool pages and code cite these by number.
    - A control may be the tool's alone, stored with its values and binding no parameter, as Rotate and Perspective's Automatic cropping and its structure cursors' lines (decision 126).
 4. **A tool that is off is untouched** (decision 32): it adds nothing of its own, whatever values it holds. Each tool is one of darktable's three kinds ([below](#switched-tools); decision 115):
    - **Always on:** Raw Black/White Point, Demosaic, Input Colour Profile and Output Colour Profile, which darktable gives no on/off button (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). It starts at the photo as first shown, the operation's defaults for it, is untouched there, and is never off.
-   - **On by default:** White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does. White Balance off is a plain skip too, coefficients 1 and no late correction, as darktable's master's disabled `temperature` is (decision 27).
+   - **On by default:** White Balance, Highlight Reconstruction, Orientation, Exposure, Colour Calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does. White Balance off is a plain skip too, coefficients 1 and no late correction, as darktable's master's disabled `temperature` is (decision 27). Planned: a tool on by default may be off by default on a photo, as its `ProcessingTool::off_by_default(image)` says, with no history step; it then behaves as one turned off, only the person turning it on, and its reset leaves it off. Highlight Reconstruction is off by default on a raw with no clipped photosite while Raw Black/White Point is untouched (decision 174).
    - **Off by default:** a tool darktable leaves off on a new photo, Curves among them, and a tool over an operation of Apertrust's own, as Tones (decision 131), is **switched**.
      - It is off until a command writes one of its controls.
      - Then it is on, with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them.
@@ -461,7 +461,9 @@ stateDiagram-v2
     Off --> On: turned on, a control written, or the tool's reset
 ```
 
-Off, it renders as the default pipeline without its operations, with any values it keeps, written `apertrust:enabled="false"`. **An always-on tool** has no off state: it is on at its defaults, or edited, and its reset takes it back to its defaults.
+Planned (decision 174): a photo whose `ProcessingTool::off_by_default` answers starts the tool Off, as its default, and the tool's reset takes it back there; a control written or turning it on still takes it On.
+
+Off, it renders as the default pipeline without its operations, with any values it keeps, written `apertrust:enabled="false"`. Planned: off by its photo's default writes no `enabled`, and on there writes `"true"` (decision 174). **An always-on tool** has no off state: it is on at its defaults, or edited, and its reset takes it back to its defaults.
 
 #### Fixed parameters
 

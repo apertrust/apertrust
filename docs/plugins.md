@@ -256,6 +256,7 @@ Decision 21. The image context carries:
 - whether the camera applied its own shading compensation, `shading_compensation`, which Lensfun's warning reads (decision 166);
 - a DNG's default user crop, `user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right as fractions of the image, `None` where it has none, from which crop's defaults start (decision 24);
 - for an operation that reads it, the raw's histogram (`raw_histogram`, decision 87), counted by the engine, not the decoder;
+- planned, whether the raw has a clipped photosite at the photo's defaults, `clipped`, `None` until the engine has counted it, which Highlight Reconstruction's default on state reads (decision 174; [engine.md](engine.md#clipped-photosites));
 - planned (decision 111):
   - what the image is, `kind` (`Raw`, `Ldr` or `Hdr`, darktable's flags, the camera's metadata present exactly for a raw);
   - for an image that is not a raw, its file's own colour description, `profile` (its ICC profile, cICP, EXIF colour space or own matrix), from which colorin's `defaults` chooses its input profile as darktable's `reload_defaults` does;

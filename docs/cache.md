@@ -34,6 +34,7 @@ Each kind is a folder of its own, listed in `apertrust_base::cache::KINDS`.
 | --- | --- | --- | --- |
 | Thumbnails | `thumbnails/` | limited | built: the camera's embedded pictures, and renders of the open photo |
 | Pipelines | `pipelines/` | limited | listed, nothing writes it yet: wgpu's pipeline cache, if measured worthwhile |
+| Raw facts | `raw-facts/` | limited | planned: whether a raw has a clipped photosite, by its fingerprint (decision 174) |
 | Indexes | `indexes/<tree id>/` | kept while a folder it covers has a record, limited otherwise | planned with the library's step 23 |
 | Offline thumbnails | `offline/` | kept | planned with step 27 |
 
@@ -64,7 +65,7 @@ Limited kinds count together against one limit and lose their oldest entries fir
 ### Built and planned
 
 - **Built:** the cache module, the folder's choice, the three settings, the session's jobs, both kinds of thumbnails above, Sizes and Clear, the Storage page and the CLI's commands.
-- **Planned:** rendered thumbnails of photos other than the open one (the library's step 6), the indexes and their Remove (step 23), the offline thumbnails (step 27), clearing old conflict copies (step 13), and eviction pausing for an export ([roadmap.md](roadmap.md#the-librarys-steps)).
+- **Planned:** the Raw facts kind, each raw's clipped-photosite flag (decision 174), rendered thumbnails of photos other than the open one (the library's step 6), the indexes and their Remove (step 23), the offline thumbnails (step 27), clearing old conflict copies (step 13), and eviction pausing for an export ([roadmap.md](roadmap.md#the-librarys-steps)).
 - **Open:** a cold walk on a hard disk is still to time, and whether the cache should stop writing when its disk is nearly full ([Open questions](#open-questions)).
 
 ### Checking a change
@@ -143,6 +144,7 @@ flowchart TD
     cache --> kept["Kept: never removed by size or age"]
     limited --> thumbs["thumbnails/<br/>the library"]
     limited --> pipes["pipelines/<br/>the engine, if measured worthwhile"]
+    limited --> facts["raw-facts/<br/>the engine, planned"]
     limited --> later["later: previews, AI results"]
     cache --> both["Kept or limited by its folder"]
     both --> idx["indexes/&lt;tree id&gt;/<br/>the library"]
@@ -153,6 +155,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | Thumbnails | `thumbnails/` | limited | the library | a photo, virtual copy and size |
 | Pipelines | `pipelines/` | limited | the engine | wgpu's pipeline cache for one adapter, Vulkan only, if measured worthwhile |
+| Raw facts | `raw-facts/` | limited | the engine | planned: one raw by its fingerprint, what the engine counts of it once: whether it has a clipped photosite ([engine.md](engine.md#clipped-photosites), decision 174) |
 | Indexes | `indexes/<tree id>/` | kept while a folder it covers has a record, limited otherwise | the library | one folder tree ([The saved index](library.md#the-saved-index)) |
 | Offline thumbnails | `offline/` | kept | the library | one 256 px thumbnail per photo and virtual copy of a folder kept offline or in a Library ([Keep Available Offline](library.md#keep-available-offline)) |
 | Later: previews, AI results such as depth maps | their own | limited | their owners | |
@@ -167,6 +170,7 @@ flowchart TD
   - it is removed whole: first renamed to a hidden temporary beside it, so no reader finds half of one. The start's tidy removes what a crash leaves.
 - **Its lock:** a process with an index open, the app or the CLI, holds a shared lock on its `lock` file (`File::lock_shared`). Clear, Remove and eviction take an exclusive one with `try_lock`, and pass over an index they cannot lock. The index's files are replaced whole through the safe write, the last rename winning, since every process builds them from the same files. A search engine with a writer lock of its own, as `tantivy` has, keeps that lock (spike L2).
 - **Offline thumbnails** are one size, 256 px, at 25.3 kB each ([below](#timing-the-walk)), so 100,000 photos take about 2.5 GB. The grid reads one as it reads the thumbnails kind's 256 px slot. They go once their folder is neither marked Keep Available Offline nor in any Library, or when the person clears them.
+- **Raw facts** (planned) hold one small entry per raw, its slot the raw's fingerprint, its version the decoder's mark and the count's own. Losing one costs a pass of a few milliseconds the next time the raw opens.
 - **Thumbnails** are stored as JPEG at quality 90, through the JPEG encoder export uses ([Thumbnails](#thumbnails)).
 - **Elsewhere:** embeddings for search live inside a folder tree's index (decision 55). AI models are the AI page's downloads, not cache. Drivers' own shader caches (macOS's, Mesa's, the GPU vendors') are outside Apertrust's folder and not counted.
 

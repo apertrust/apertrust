@@ -373,6 +373,7 @@ darktable's history items merge further: a module's consecutive changes are one 
   - Each group is in the pipe's order (`history::default_tools`).
   - Dynamic Range's step holds the method the Default tone mapper names, `engine.tone_mapper`, nothing for AgX, whose step is empty as darktable's. So the edit records its method, and a later change of the setting leaves it alone (decision 142; `history::Defaults`).
   - Any other tool, which no preset applies, Curves among them, has no default step.
+  - A tool its photo sets off by default keeps its default step, the tool at that default: Highlight Reconstruction's is off on a raw with no clipped photosite (decision 174, planned). So the steps and their numbers never depend on the engine's count.
   - No batch: each is its own step. A client cannot send `StepSource::Default`.
 - **An image that is not a raw** (decision 111, planned) is given darktable's default modules for a new non-raw instead: Input Colour Profile, Orientation and Output Colour Profile, with no raw stage, Exposure, Colour Calibration or tone mapper among them, which darktable leaves off there.
 - **Nothing is written as the photo opens.** A log holding the default steps alone is not written, wherever its end, so moving among them before the first change writes nothing. The first change writes them with it, and a photo left untouched keeps no file. Once the log is in the file, a move among them is saved as any move of the end.
