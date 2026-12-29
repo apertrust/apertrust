@@ -610,6 +610,7 @@ fn fields(fields: &[crate::Field]) -> UtilityDefinition {
         id: "size",
         words: "sample-size",
         labelled: false,
+        controls: &[],
         fields: Box::leak(fields.into()),
     })])))
 }

@@ -22,11 +22,10 @@
 //!
 //! The camera's and the lens's names are each a lens list row ([`Row::LensList`]), choosing
 //! one writing the follow writes the operation gives (decision 171). The focal length, the
-//! aperture and the distance have no row yet: the line of three fields comes with the app
-//! that draws it, so the tool keeps them with no row
-//! ([`kept`](crate::ProcessingDefinition::kept)), as it does the camera's crop factor, which
-//! never has one: only a camera chosen writes it. They are set by a script, an edit or a
-//! choice's follow writes, never from the page.
+//! aperture and the distance are one line of three typed fields ([`Row::Fields`]); the
+//! camera's crop factor has no row, and the tool keeps it
+//! ([`kept`](crate::ProcessingDefinition::kept)): only a camera chosen writes it, as a
+//! script or an edit may.
 //!
 //! The tool's defaults for a photo are the operation's, as `reload_defaults` gives them
 //! (`lens.cc:3816-3934`), read from the operation's defaults for the photo (decision 173):
@@ -38,7 +37,8 @@
 use apertrust_plugin::{ImageContext, ParamValues, text};
 
 use crate::definition::{
-    ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Row, Slider,
+    ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Field, FieldOf, Fields, Row,
+    Separator, Slider, Unit,
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::{Base, ControlValue, Controls, Owned, Setting, ToolValues};
@@ -92,9 +92,8 @@ const FROM_THE_OPERATION: [&str; 5] = [
     "scale",
 ];
 
-/// The controls with no row yet (`ProcessingDefinition::kept`): the three fields' values and
-/// the camera's crop factor.
-pub static KEPT: [&str; 4] = ["crop_factor", "focal_length", "aperture", "distance"];
+/// The controls with no row (`ProcessingDefinition::kept`): the camera's crop factor.
+pub static KEPT: [&str; 1] = ["crop_factor"];
 
 /// Every control that acts only while the method is Lensfun database.
 pub static LENSFUN_ONLY: [&str; 12] = [
@@ -162,9 +161,9 @@ const fn same(control: &'static str, param: &'static str) -> Mapping {
 }
 
 /// The rows of Lensfun database, shown while it is the method: the rows that choose the
-/// camera and the lens, then, where the line of the three fields is not built, the rest, in
+/// camera and the lens, the line of focal length, aperture and distance, then the rest, in
 /// darktable's order (`gui_init`, `lens.cc:4869-5110`).
-pub static ROWS: [Row; 7] = [
+pub static ROWS: [Row; 8] = [
     Row::LensList {
         control: "camera_model",
         not_found: CAMERA_NOT_FOUND,
@@ -175,6 +174,44 @@ pub static ROWS: [Row; 7] = [
         not_found: LENS_NOT_FOUND,
         not_detected: LENS_NOT_DETECTED,
     },
+    // `[50] mm  f/ [5.6]  [1000] m`, darktable's `dt_gui_hbox` of three comboboxes
+    // (`lens.cc:4406-4432`), each typed. A focal length or an aperture the photo records
+    // none of is 0, which the field says.
+    Row::Fields(Fields {
+        id: "focal_length_aperture_and_distance",
+        words: "tool-lens_correction-focal_length_aperture_and_distance",
+        labelled: false,
+        controls: &["focal_length", "aperture", "distance"],
+        fields: &[
+            Field {
+                of: FieldOf::Control {
+                    control: "focal_length",
+                    decimals: 1,
+                    unknown: true,
+                },
+                before: None,
+                unit: Some(Unit::Millimetres),
+            },
+            Field {
+                of: FieldOf::Control {
+                    control: "aperture",
+                    decimals: 2,
+                    unknown: true,
+                },
+                before: Some(Separator::FNumber),
+                unit: None,
+            },
+            Field {
+                of: FieldOf::Control {
+                    control: "distance",
+                    decimals: 2,
+                    unknown: false,
+                },
+                before: None,
+                unit: Some(Unit::Metres),
+            },
+        ],
+    }),
     Row::Choice {
         control: "target_geometry",
         style: ChoiceStyle::List,

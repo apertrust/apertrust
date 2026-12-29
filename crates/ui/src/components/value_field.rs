@@ -62,6 +62,12 @@ pub struct ValueField<'a> {
     look: Option<FieldLook>,
     /// Whether it is drawn in its error state, its number in `error`.
     refused: bool,
+    /// Whether it is drawn in its warning state, its number in `warning`.
+    warned: bool,
+    /// The value it takes only above: what is typed at or below it is refused.
+    above: Option<f64>,
+    /// Whether its decimals are the most it shows, trailing zeros dropped.
+    trimmed: bool,
 }
 
 impl<'a> ValueField<'a> {
@@ -79,6 +85,9 @@ impl<'a> ValueField<'a> {
             step: 0.0,
             look: None,
             refused: false,
+            warned: false,
+            above: None,
+            trimmed: false,
         }
     }
 
@@ -113,6 +122,29 @@ impl<'a> ValueField<'a> {
     /// value last typed in it; what is typed is taken as ever.
     pub fn refused(mut self) -> Self {
         self.refused = true;
+        self
+    }
+
+    /// Drawn in its warning state, its number in `warning`, as where the value it holds is
+    /// one the caller says to replace; typing is taken as ever.
+    pub fn warned(mut self) -> Self {
+        self.warned = true;
+        self
+    }
+
+    /// Takes only a value above `bound`: a number typed at or below it, or rounding to it at
+    /// the decimals shown, commits nothing, and is drawn in the error state
+    /// ([`ValueField::refused`]) while it is typed ([`ValueField::refusing`]), the value put
+    /// back when the focus leaves.
+    pub fn above(mut self, bound: f64) -> Self {
+        self.above = Some(bound);
+        self
+    }
+
+    /// Its decimals are the most it shows: trailing zeros are dropped, so 5.60 is written
+    /// "5.6" and 8.00 "8", and the width it asks is that of the number as it is written.
+    pub fn trimmed(mut self) -> Self {
+        self.trimmed = true;
         self
     }
 
@@ -252,6 +284,7 @@ impl<'a> ValueField<'a> {
             egui::Sense::hover(),
         );
         let font = look.font.clone();
+        let refusing = self.refuses(&tr, draft.as_deref());
         let mut text = draft.unwrap_or_else(|| whole.clone());
         let radius = if self.look.is_some() {
             t.shape.radius
@@ -305,8 +338,10 @@ impl<'a> ValueField<'a> {
             .frame(Frame::NONE.inner_margin(padding))
             .align(egui::Align2::RIGHT_CENTER)
             .font(font)
-            .text_color(if self.refused {
+            .text_color(if self.refused || refusing {
                 t.colors.error
+            } else if self.warned {
+                t.colors.warning
             } else {
                 look.colour
             })
@@ -353,6 +388,7 @@ impl<'a> ValueField<'a> {
             let unchanged = text.trim() == whole;
             if !cancelled
                 && !unchanged
+                && !self.refuses(&tr, Some(&text))
                 && let Some(typed) = tr.parse_number(&text)
             {
                 let value = self.settle(typed);
@@ -397,10 +433,42 @@ impl<'a> ValueField<'a> {
         });
     }
 
+    /// Whether what is typed in it now is a number it refuses ([`ValueField::above`]), as of
+    /// the frame before: text that differs from the number it shows and is at or below its
+    /// bound.
+    pub fn refusing(&self, ctx: &egui::Context) -> bool {
+        let tr = translator(ctx);
+        let draft = ctx.data(|d| d.get_temp::<String>(self.id.with("draft")));
+        self.refuses(&tr, draft.as_deref())
+    }
+
+    /// Whether `draft`, the text typed, is a number [`ValueField::above`] refuses.
+    fn refuses(&self, tr: &Translator, draft: Option<&str>) -> bool {
+        let (Some(bound), Some(draft)) = (self.above, draft) else {
+            return false;
+        };
+        // What rounds to the bound at the decimals it shows is refused too.
+        let scale = 10f64.powi(i32::try_from(self.decimals).unwrap_or(i32::MAX));
+        draft.trim() != self.written(tr)
+            && tr
+                .parse_number(draft)
+                .is_some_and(|n| (n * scale).round() / scale <= bound)
+    }
+
     /// The value as the field holds it before anything is typed: the number alone, with no
-    /// `+`, which a field that takes a number only does not take.
+    /// `+`, which a field that takes a number only does not take; with the zeros it
+    /// [`ValueField::trimmed`] of dropped.
     fn written(&self, tr: &Translator) -> String {
-        tr.format_number(self.value, self.decimals, false)
+        let number = tr.format_number(self.value, self.decimals, false);
+        let separator = tr.decimal_separator();
+        if self.trimmed && number.contains(separator) {
+            number
+                .trim_end_matches('0')
+                .trim_end_matches(separator)
+                .to_owned()
+        } else {
+            number
+        }
     }
 
     /// Snapped, within the range, and never −0, which "-0" and a small negative snapped to

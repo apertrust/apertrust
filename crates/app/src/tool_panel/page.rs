@@ -22,8 +22,8 @@
 use apertrust_base::settings::Kind;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{
-    ControlKind, End, Fact, FieldOf, Fields, Group, GroupKind, LineStart, OpensIn, Row, SettingRow,
-    ToolDefinition, Word, messages,
+    ControlKind, End, Fact, Field, FieldOf, Fields, Group, GroupKind, LineStart, OpensIn, Row,
+    SettingRow, ToolDefinition, Word, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -199,6 +199,13 @@ pub trait Rows {
         None
     }
 
+    /// The control `control` as its field shows it ([`FieldOf::Control`]), as the session
+    /// reports it; none where the page has no such control to show, drawn disabled. A
+    /// utility has none.
+    fn control_field(&self, _control: &str) -> Option<ControlField> {
+        None
+    }
+
     /// The options of its choice setting `row` that cannot be chosen now, by index, and
     /// why: a utility's, as Export's Overwrite where the platform cannot ask first
     /// (decision 93).
@@ -220,6 +227,17 @@ pub trait Rows {
 
     /// The fix of the note under `row` was pressed.
     fn fixed(&self, _row: &Row) {}
+}
+
+/// A number control as its field in a line of fields shows it ([`Rows::control_field`]).
+pub struct ControlField {
+    pub value: f32,
+    /// What the control may hold, as the session reports it.
+    pub range: (f32, f32),
+    /// Whether it takes typing: the control can change the photo, which takes edits.
+    pub live: bool,
+    /// Why it takes none, in the tool's words, where the tool says.
+    pub why: Option<String>,
 }
 
 /// `tool`'s setting row `row` as `settings` keep it, and whether it can be changed: one
@@ -452,8 +470,103 @@ const WORKED: f32 = 16_777_216.0;
 /// than [`WORKED`]'s eight.
 const WORKED_FITS: f64 = 99_999.0;
 
-/// A line of fields (decision 107): a utility's settings, Export's `[w] × [h] px`, or values
-/// a processing tool works out ([`FieldOf::Worked`]). A setting's field shows its value as
+/// What a field shows, owned for the row to borrow.
+struct Shown {
+    name: String,
+    unit: Option<String>,
+    tip: Option<String>,
+    refused: Option<String>,
+    /// What a control's field says of a value of 0 or below typed, and of 0 held.
+    refusal: Option<String>,
+    warning: Option<String>,
+    live: bool,
+    value: f64,
+    range: (f32, f32),
+    decimals: u8,
+}
+
+/// What `field` shows, from the page's words and values.
+fn shown_field(page: &dyn Rows, field: &Field) -> Shown {
+    let (words, tool) = (page.words(), page.definition().id);
+    let unit = field.unit.map(|unit| words.text(&messages::unit(unit)));
+    match &field.of {
+        FieldOf::Setting(setting) => {
+            let [_, full, _] = messages::setting_row(tool, setting);
+            let (value, live) = page
+                .setting(setting)
+                .unwrap_or_else(|| (setting.default(), false));
+            Shown {
+                name: full.map(|id| words.text(&id)).unwrap_or_default(),
+                unit,
+                tip: setting_tips(page, setting).0,
+                refused: None,
+                refusal: None,
+                warning: None,
+                live,
+                value: match value {
+                    ControlValue::Number(value) => widen(value),
+                    _ => 0.0,
+                },
+                range: match setting.kind {
+                    ControlKind::Number { min, max, .. } => (min, max),
+                    _ => (0.0, 0.0),
+                },
+                decimals: setting.decimals,
+            }
+        }
+        &FieldOf::Worked { id, .. } => {
+            let [name, promise] = messages::worked(tool, id).map(|id| words.text(&id));
+            let (value, live) = page.worked(id).unwrap_or((0.0, false));
+            Shown {
+                name,
+                unit,
+                tip: Some(promise),
+                refused: page.worked_refused(id),
+                refusal: None,
+                warning: None,
+                live,
+                value: widen(value),
+                range: (0.0, WORKED),
+                decimals: 0,
+            }
+        }
+        &FieldOf::Control {
+            control,
+            decimals,
+            unknown,
+        } => {
+            let name = words.text(&messages::full(tool, control));
+            let promise = words.text(&messages::promise(tool, control));
+            let shown = page.control_field(control);
+            let value = shown.as_ref().map_or(0.0, |shown| shown.value);
+            let live = shown.as_ref().is_some_and(|shown| shown.live);
+            // Why it takes no typing, else its full name, then its promise.
+            let why = shown.as_ref().and_then(|shown| shown.why.clone());
+            Shown {
+                tip: Some(why.unwrap_or_else(|| format!("{name}\n{promise}"))),
+                name,
+                unit,
+                refused: None,
+                refusal: Some(words.text(&messages::field_refusal(tool, control))),
+                warning: (unknown && value == 0.0)
+                    .then(|| words.text(&messages::field_unknown(tool, control))),
+                live,
+                value: widen(value),
+                range: shown.map_or((0.0, 0.0), |shown| shown.range),
+                decimals,
+            }
+        }
+    }
+}
+
+/// A line of fields (decision 107): a utility's settings, Export's `[w] × [h] px`, or a
+/// processing tool's number controls ([`FieldOf::Control`]) or values it works out
+/// ([`FieldOf::Worked`]). A control's field shows the value the page reports for it
+/// ([`Rows::control_field`]) with the decimals it needs, named and tipped by the control's
+/// words, its full name first; a value typed is reported as [`Change::Set`], one change and
+/// one history step, but for one of 0 or below, which is refused with the control's reason
+/// while it is typed, and a value of 0 where it stands for none the photo records, which is
+/// drawn in the warning state. A setting's field shows its value as
 /// the page shows it, named by its words with its unit, its tooltip a setting row's
 /// ([`setting_tips`]), and is drawn disabled, that tooltip its reason, where the page says
 /// it is not live, as where `--conf` gives it; a value typed is reported as
@@ -463,60 +576,9 @@ const WORKED_FITS: f64 = 99_999.0;
 /// edit, and in its error state where the tool refused the value last typed
 /// ([`Rows::worked_refused`]); a value typed is reported as [`Change::Field`] as typed.
 fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut Vec<Change>) {
-    /// What a field shows, owned for the row to borrow.
-    struct Shown {
-        name: String,
-        unit: Option<String>,
-        tip: Option<String>,
-        refused: Option<String>,
-        live: bool,
-        value: f64,
-        range: (f32, f32),
-        decimals: u8,
-    }
     let (words, tool) = (page.words(), page.definition().id);
     let shown: Vec<Shown> = (fields.fields.iter())
-        .map(|field| {
-            let unit = field.unit.map(|unit| words.text(&messages::unit(unit)));
-            match &field.of {
-                FieldOf::Setting(setting) => {
-                    let [_, full, _] = messages::setting_row(tool, setting);
-                    let (value, live) = page
-                        .setting(setting)
-                        .unwrap_or_else(|| (setting.default(), false));
-                    Shown {
-                        name: full.map(|id| words.text(&id)).unwrap_or_default(),
-                        unit,
-                        tip: setting_tips(page, setting).0,
-                        refused: None,
-                        live,
-                        value: match value {
-                            ControlValue::Number(value) => widen(value),
-                            _ => 0.0,
-                        },
-                        range: match setting.kind {
-                            ControlKind::Number { min, max, .. } => (min, max),
-                            _ => (0.0, 0.0),
-                        },
-                        decimals: setting.decimals,
-                    }
-                }
-                &FieldOf::Worked { id, .. } => {
-                    let [name, promise] = messages::worked(tool, id).map(|id| words.text(&id));
-                    let (value, live) = page.worked(id).unwrap_or((0.0, false));
-                    Shown {
-                        name,
-                        unit,
-                        tip: Some(promise),
-                        refused: page.worked_refused(id),
-                        live,
-                        value: widen(value),
-                        range: (0.0, WORKED),
-                        decimals: 0,
-                    }
-                }
-            }
-        })
+        .map(|field| shown_field(page, field))
         .collect();
     let row: Vec<parts::RowField<'_>> = (fields.fields.iter().zip(&shown))
         .map(|(field, shown)| {
@@ -534,6 +596,17 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
             }
             if field.of.worked().is_some() {
                 row = row.fits(WORKED_FITS);
+            }
+            // A control's field refuses a value of 0 or below, which it may hold as unknown,
+            // and shows the zeros after its last digit only where they are needed.
+            if field.of.control().is_some() {
+                row = row.trimmed();
+                if let Some(why) = &shown.refusal {
+                    row = row.above(0.0, why);
+                }
+                if let Some(why) = &shown.warning {
+                    row = row.warning(why);
+                }
             }
             match (&shown.tip, shown.live) {
                 (tip, false) => row = row.disabled(tip.as_deref().unwrap_or_default()),
@@ -553,7 +626,7 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
         return;
     };
     let (min, max) = shown[at].range;
-    changes.push(match fields.fields[at].of {
+    let change = match fields.fields[at].of {
         FieldOf::Setting(setting) => Change::Setting {
             tool,
             setting: setting.key.unwrap_or(setting.id),
@@ -565,7 +638,23 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
             field: id,
             value: typed as f32,
         },
-    });
+        FieldOf::Control {
+            control, decimals, ..
+        } => {
+            // What rounds to 0 at the decimals it shows is none either.
+            let value = shown_as(typed, decimals, min, max);
+            if value <= 0.0 {
+                return;
+            }
+            Change::Set {
+                tool,
+                control,
+                value: ControlValue::Number(value),
+                done: true,
+            }
+        }
+    };
+    changes.push(change);
 }
 
 /// What a setting's row says over it, in the page's words: its tooltip, the page's for it

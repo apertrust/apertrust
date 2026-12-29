@@ -103,10 +103,12 @@ pub enum Unit {
     Iso,
     /// A lens's focal length, as darktable's rotate and perspective shows it.
     Millimetres,
+    /// A distance to the subject, as darktable's lens correction shows it.
+    Metres,
 }
 
 impl Unit {
-    pub const ALL: [Unit; 7] = [
+    pub const ALL: [Unit; 8] = [
         Unit::Ev,
         Unit::Percent,
         Unit::Degrees,
@@ -114,6 +116,7 @@ impl Unit {
         Unit::Pixels,
         Unit::Iso,
         Unit::Millimetres,
+        Unit::Metres,
     ];
 
     pub fn id(self) -> &'static str {
@@ -125,6 +128,7 @@ impl Unit {
             Unit::Pixels => "pixels",
             Unit::Iso => "iso",
             Unit::Millimetres => "millimetres",
+            Unit::Metres => "metres",
         }
     }
 }

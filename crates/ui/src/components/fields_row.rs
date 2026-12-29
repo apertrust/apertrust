@@ -31,12 +31,19 @@
 //!   sign, for each field, and its words where it is labelled: one labelled row per
 //!   field, the line's own words not drawn, its name at the start, cut at its end where
 //!   it is longer than the room, and its field at the end, `value_column` wide, its unit
-//!   after it, and no separator. The fold follows the row's width alone, never the values,
-//!   so typing never folds it.
+//!   after it, and no separator; the fields end together, whatever their units' widths, a
+//!   field with no unit leaving the room the widest takes. The fold follows the row's
+//!   width alone, never the values, so typing never folds it.
 //! - **A field's tooltip** is its own (`RowField::tip`). A disabled field, one whose
 //!   setting `--conf` gives, takes no typing, and its reason is its tooltip and its
 //!   description to screen readers. A field whose value last typed the caller refused
 //!   (`RowField::refused`) draws its number in `error`, the refusal first in its tooltip.
+//! - **A field that takes a value above a bound only** (`RowField::above`) refuses what is
+//!   typed at or below it: its number is in `error` while it is typed, the reason first in
+//!   its tooltip and its description, and leaving the field puts the value it held back.
+//!   One holding a value the caller says to replace (`RowField::warning`) draws its number
+//!   in `warning`, its words first in its tooltip, after a refusal's. A field that is
+//!   `trimmed` writes its decimals as the most it shows: 5.6 and 8, not 5.60 and 8.00.
 //! - **To screen readers** the row is a group named by its words, folded or not, each
 //!   field named by its own name with its unit, "Width, in px". Tab goes left to right,
 //!   then top to bottom when folded.
@@ -62,6 +69,9 @@ pub struct RowField<'a> {
     tip: Option<&'a str>,
     refused: Option<&'a str>,
     fits: Option<f64>,
+    above: Option<(f64, &'a str)>,
+    warning: Option<&'a str>,
+    trimmed: bool,
 }
 
 impl<'a> RowField<'a> {
@@ -79,6 +89,9 @@ impl<'a> RowField<'a> {
             tip: None,
             refused: None,
             fits: None,
+            above: None,
+            warning: None,
+            trimmed: false,
         }
     }
 
@@ -126,26 +139,51 @@ impl<'a> RowField<'a> {
         self
     }
 
+    /// Takes only a value above `bound`: a number typed at or below it is refused, not
+    /// set, the field drawn in its error state while it is typed, `why` first in its
+    /// tooltip and its description, and the value it held put back when the focus leaves
+    /// ([`ValueField::above`]). A value it holds is not refused: it may be 0, drawn in its
+    /// warning state ([`RowField::warning`]).
+    pub fn above(mut self, bound: f64, why: &'a str) -> Self {
+        self.above = Some((bound, why));
+        self
+    }
+
+    /// Drawn in its warning state, its number in `warning`, `why` first in its tooltip, after
+    /// a refusal's, and its description to screen readers: it holds a value the person is
+    /// to replace, as a focal length the photo records none of, 0.
+    pub fn warning(mut self, why: &'a str) -> Self {
+        self.warning = Some(why);
+        self
+    }
+
+    /// Its decimals are the most it shows, the zeros after the last digit dropped
+    /// ([`ValueField::trimmed`]).
+    pub fn trimmed(mut self) -> Self {
+        self.trimmed = true;
+        self
+    }
+
     /// The width it needs: for the value it [`RowField::fits`], else the widest of its
     /// range's ends, with its decimals and sign.
     fn least_width(&self, ui: &Ui, id: Id) -> f32 {
         let ends = [*self.range.start(), *self.range.end()];
         (self.fits.map_or(ends, |value| [value; 2]).into_iter())
-            .map(|value| {
-                ValueField::new(id, self.name, value, self.range.clone())
-                    .decimals(self.decimals)
-                    .width(ui)
-            })
+            .map(|value| self.field_of(id, value).width(ui))
             .fold(0.0, f32::max)
     }
 
     /// Its value field, the id `id`'s.
     fn field(&self, id: Id) -> ValueField<'a> {
-        let mut field = ValueField::new(id, self.name, self.value, self.range.clone())
-            .decimals(self.decimals)
-            .number_only();
+        let mut field = self.field_of(id, self.value).number_only();
         if self.refused.is_some() {
             field = field.refused();
+        }
+        if self.warning.is_some() {
+            field = field.warned();
+        }
+        if let Some((bound, _)) = self.above {
+            field = field.above(bound);
         }
         match self.unit {
             Some(unit) => field.unit(unit),
@@ -153,11 +191,32 @@ impl<'a> RowField<'a> {
         }
     }
 
+    /// A field of the value `value` as it is written, the id `id`'s.
+    fn field_of(&self, id: Id, value: f64) -> ValueField<'a> {
+        let field =
+            ValueField::new(id, self.name, value, self.range.clone()).decimals(self.decimals);
+        if self.trimmed { field.trimmed() } else { field }
+    }
+
     /// Draws its field filling `ui`'s width, the id `id`'s; returns the value typed.
     fn show(&self, ui: &mut Ui, id: Id) -> Option<f64> {
         let Some(why) = self.disabled else {
-            let (response, typed) = self.field(id).show(ui);
-            let tip: Vec<&str> = [self.refused, self.tip].into_iter().flatten().collect();
+            let field = self.field(id);
+            let refusing = field.refusing(ui.ctx());
+            let (response, typed) = field.show(ui);
+            // The refusal of what is typed, then the caller's, then the warning.
+            let reason = self.above.filter(|_| refusing).map(|(_, why)| why);
+            let said: Vec<&str> = [reason, self.refused, self.warning]
+                .into_iter()
+                .flatten()
+                .collect();
+            if let Some(first) = said.first() {
+                let first = (*first).to_owned();
+                (response.ctx).accesskit_node_builder(response.id, |node| {
+                    node.set_description(first);
+                });
+            }
+            let tip: Vec<&str> = said.into_iter().chain(self.tip).collect();
             if !tip.is_empty() {
                 drop(response.tip(tip.join("\n")));
             }
@@ -291,15 +350,21 @@ impl<'a> FieldsRow<'a> {
 
     /// One labelled row per field, its unit after it and no separator.
     fn folded(&self, ui: &mut Ui, t: &Theme, typed: &mut Option<(usize, f64)>) {
+        // The fields end together, a field with no unit leaving the room the widest unit
+        // takes, as one with a shorter unit does.
+        let units = (self.fields.iter())
+            .filter_map(|field| field.unit)
+            .map(|unit| wide(ui, t, unit))
+            .fold(None, |most: Option<f32>, unit| {
+                Some(most.map_or(unit, |m| m.max(unit)))
+            });
         for (at, field) in self.fields.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.set_min_height(t.sizes.panel_line);
                 let colour = ink(t, field.disabled.is_some());
                 // The field's box ends with the row, or its unit's ink 5 points short of it;
                 // the label takes the rest, cut at its end where it is longer.
-                let unit = field
-                    .unit
-                    .map_or(0.0, |unit| wide(ui, t, unit) + t.spacing.s + field_inset(t));
+                let unit = units.map_or(0.0, |unit| unit + t.spacing.s + field_inset(t));
                 let width = t.sizes.value_column;
                 let room = (ui.available_width() - width - unit - t.spacing.s).max(0.0);
                 let layout = Layout::left_to_right(Align::Center);

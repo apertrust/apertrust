@@ -241,6 +241,62 @@ pub(super) fn fields_rows(ui: &mut Ui, t: &Theme, demo: &mut [f64; 2]) {
     }
 }
 
+/// The lens line's looks: Lens Correction's focal length, aperture and distance, typed
+/// numbers whose labels are their units, `[50] mm  f/ [5.6]  [1000] m`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Lens {
+    /// One line, each field holding a value.
+    Line,
+    /// One line, a photo recording no focal length or aperture: both 0, in the warning state.
+    Unknown,
+    /// Folded, 200 points wide, under its least width, into three labelled rows.
+    Folded,
+}
+
+/// One of the lens line's looks, `look`, over the focal length, aperture and distance `demo`
+/// holds, which a value typed in the line changes.
+pub(super) fn lens_row(ui: &mut Ui, demo: &mut [f64; 3], look: Lens) {
+    const REFUSED: &str = "A value above 0, please";
+    const UNKNOWN: [&str; 2] = ["Focal length unknown: type it", "Aperture unknown: type it"];
+    let width = if look == Lens::Folded { 200.0 } else { 296.0 };
+    let shown = if look == Lens::Unknown {
+        [0.0, 0.0, demo[2]]
+    } else {
+        *demo
+    };
+    let focal = RowField::new("Focal length", shown[0], 0.0..=10_000.0)
+        .decimals(1)
+        .trimmed()
+        .unit("mm")
+        .above(0.0, REFUSED);
+    let aperture = RowField::new("Aperture", shown[1], 0.0..=1000.0)
+        .decimals(2)
+        .trimmed()
+        .before("f/")
+        .above(0.0, REFUSED);
+    let distance = RowField::new("Distance", shown[2], 0.0..=1000.0)
+        .decimals(2)
+        .trimmed()
+        .unit("m")
+        .above(0.0, REFUSED);
+    let [focal, aperture] = if look == Lens::Unknown {
+        [focal.warning(UNKNOWN[0]), aperture.warning(UNKNOWN[1])]
+    } else {
+        [focal, aperture]
+    };
+    let fields = [focal, aperture, distance];
+    ui.push_id(("lens row", look as u8), |ui| {
+        ui.allocate_ui(vec2(width, 0.0), |ui| {
+            ui.set_width(width);
+            let id = ui.make_persistent_id("lens");
+            let line = FieldsRow::new(id, "Focal length, aperture and distance", &fields);
+            if let Some((at, value)) = line.show(ui) {
+                demo[at] = value;
+            }
+        });
+    });
+}
+
 /// One of the fields row's looks, `fold`, over the width and height `demo` holds.
 pub(super) fn fields_row(ui: &mut Ui, demo: &mut [f64; 2], fold: Fold) {
     let width = if fold == Fold::Folded { 140.0 } else { 296.0 };
@@ -955,6 +1011,8 @@ pub(super) struct RowsDemo {
     pub(super) reverse_all: bool,
     /// The fields row's width and height in pixels.
     pub(super) fields: [f64; 2],
+    /// The lens line's focal length in millimetres, aperture and distance in metres.
+    pub(super) lens: [f64; 3],
     /// The Settings controls' values.
     pub(super) settings: SettingsDemo,
 }
@@ -964,6 +1022,7 @@ impl Default for RowsDemo {
         RowsDemo {
             reverse_all: false,
             fields: [2048.0, 1365.0],
+            lens: [50.0, 5.6, 1000.0],
             settings: SettingsDemo::default(),
         }
     }

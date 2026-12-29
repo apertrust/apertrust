@@ -448,6 +448,7 @@ unit-kelvin = K
 unit-pixels = px
 unit-iso = ISO
 unit-millimetres = mm
+unit-metres = m
 unit-mib = MiB
 unit-gb = GB
 
@@ -461,6 +462,7 @@ unit-kelvin-value = { $value } K
 unit-pixels-value = { $value } px
 unit-iso-value = { $value } ISO
 unit-millimetres-value = { $value } mm
+unit-metres-value = { $value } m
 
 ## Pasek narzędzi
 

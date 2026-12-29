@@ -133,6 +133,8 @@ mod history_tab;
 mod import_window;
 mod keys;
 mod learn_panel;
+mod lens_bench;
+mod lens_fields;
 mod lens_list_rows;
 mod levels_histogram;
 mod levels_page;

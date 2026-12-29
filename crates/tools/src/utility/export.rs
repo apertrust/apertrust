@@ -183,6 +183,7 @@ const SIZE_IN_PIXELS: Fields = Fields {
     id: "size",
     words: "export-size-pixels",
     labelled: false,
+    controls: &[],
     fields: &[
         Field {
             of: FieldOf::Setting(side("width", "export.size.width", &WIDTH)),

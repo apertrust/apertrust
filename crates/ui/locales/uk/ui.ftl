@@ -448,6 +448,7 @@ unit-kelvin = K
 unit-pixels = px
 unit-iso = ISO
 unit-millimetres = мм
+unit-metres = м
 unit-mib = МіБ
 unit-gb = ГБ
 
@@ -461,6 +462,7 @@ unit-kelvin-value = { $value } K
 unit-pixels-value = { $value } px
 unit-iso-value = { $value } ISO
 unit-millimetres-value = { $value } мм
+unit-metres-value = { $value } м
 
 ## Смуга інструментів
 

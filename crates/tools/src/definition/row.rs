@@ -170,10 +170,11 @@ pub enum Row {
     /// Two or three compact fields on one line, sharing its width, with no label of its
     /// own (decision 107), as Export's `[w] × [h] px`: below the width its fields need, it
     /// folds into one labelled row each. A utility's fields are its settings, by their
-    /// keys; a processing tool's are values it works out ([`FieldOf::Worked`]), as Crop's
-    /// Size, [`ProcessingDefinition::check`] refusing its settings' until Lens
-    /// correction's port brings fields of controls ([`DefinitionError::Fields`]). It is no
-    /// control.
+    /// keys; a processing tool's are number controls ([`FieldOf::Control`]), as Lens
+    /// correction's `[50] mm f/ [5.6] [1000] m`, or values it works out
+    /// ([`FieldOf::Worked`]), as Crop's Size, [`ProcessingDefinition::check`] refusing its
+    /// settings' ([`DefinitionError::Fields`]). Its controls are the ones its fields show
+    /// ([`Fields::controls`]), each in no other row.
     Fields(Fields),
     /// One line, darktable's widgets packed in a box (decision 107): a start, a readout in
     /// the label's place, and end items, of any shape:
@@ -745,7 +746,7 @@ impl Row {
 
     /// The controls the row shows itself, or the coordinate a view's row shows, ids being
     /// unique together; a group's and a mode's are their rows', a line's the control at
-    /// its start, and a preset row shows none.
+    /// its start, a line of fields' the controls of its fields, and a preset row shows none.
     pub fn controls(&self) -> &[&'static str] {
         match self {
             Row::Slider(slider) => std::slice::from_ref(&slider.control),
@@ -763,7 +764,6 @@ impl Row {
             | Row::WhenView { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
-            | Row::Fields(_)
             | Row::Preset { .. }
             | Row::Line { .. }
             | Row::Computed(_)
@@ -771,6 +771,7 @@ impl Row {
             | Row::PickWarnings { .. }
             | Row::Fact(_)
             | Row::Field(_) => &[],
+            Row::Fields(fields) => fields.controls,
             Row::Custom { controls, .. } => controls,
         }
     }
