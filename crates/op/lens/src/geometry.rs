@@ -118,7 +118,7 @@ impl LensGeometry {
 /// The pixels on one axis of a bounds of `size` pixels that `interpolator`'s taps of the
 /// positions from `low` to `high`, in the bounds' coordinates, read: the kernel clamps
 /// each position to the bounds, as darktable to its `roi_in`, then reads `2w` pixels from
-/// its truncation less `w − 1`, mirrored at the bounds' edges
+/// its floor, there its truncation, less `w − 1`, mirrored at the bounds' edges
 /// (`dt_interpolation_compute_sample`, `_mirror`).
 fn taps(interpolator: Interpolator, low: f32, high: f32, size: i64) -> [i64; 2] {
     let w = i64::from(interpolator.width());

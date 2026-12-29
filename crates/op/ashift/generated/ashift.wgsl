@@ -1252,32 +1252,33 @@ fn pixel4c_0( itor_5 : i32,  at_0 : vec2<f32>,  size_0 : vec2<u32>) -> Pixel4c_0
     var _S223 : f32 = at_0.x;
     var p_1 : Pixel4c_0;
     var _S224 : array<f32, i32(6)> = p_1.kx_0;
-    var first_2 : i32;
-    var normh_0 : f32 = taps_0(itor_5, _S223, &(_S224), &(first_2));
+    var first_x_0 : i32;
+    var normh_0 : f32 = taps_0(itor_5, _S223, &(_S224), &(first_x_0));
     p_1.kx_0 = _S224;
     var _S225 : f32 = at_0.y;
     var _S226 : array<f32, i32(6)> = p_1.ky_0;
-    var normv_0 : f32 = taps_0(itor_5, _S225, &(_S226), &(first_2));
+    var first_y_0 : i32;
+    var normv_0 : f32 = taps_0(itor_5, _S225, &(_S226), &(first_y_0));
     p_1.ky_0 = _S226;
     p_1.scale_1 = 1.0f / (normh_0 * normv_0);
     var w_4 : i32 = width_2(itor_5);
-    var ix_0 : i32 = i32(_S223);
-    var iy_0 : i32 = i32(_S225);
-    p_1.x0_0 = ix_0 - w_4 + i32(1);
-    p_1.y0_0 = iy_0 - w_4 + i32(1);
+    p_1.x0_0 = first_x_0;
+    p_1.y0_0 = first_y_0;
+    var ix_0 : i32 = first_x_0 + w_4 - i32(1);
+    var iy_0 : i32 = first_y_0 + w_4 - i32(1);
     var _S227 : i32 = i32(size_0.x);
     p_1.last_x_0 = _S227 - i32(1);
     var _S228 : i32 = i32(size_0.y);
     p_1.last_y_0 = _S228 - i32(1);
     p_1.count_0 = i32(2) * w_4;
     var _S229 : bool;
-    if((ix_0 < i32(0)))
+    if((ix_0 < i32(-1)))
     {
         _S229 = true;
     }
     else
     {
-        _S229 = (iy_0 < i32(0));
+        _S229 = (iy_0 < i32(-1));
     }
     if(_S229)
     {
@@ -1309,35 +1310,35 @@ fn s_fwd_pixel4c_0( itor_6 : i32,  dpat_0 : DiffPair_vectorx3Cfloatx2C2x3E_0,  s
     var _S235 : DiffPair_float_0 = s_fwd_taps_0(itor_6, _S233, &(_S234), &(_S232));
     var _S236 : array<f32, i32(6)> = _S234.primal_0;
     var _S237 : array<f32, i32(6)> = _S234.differential_0;
-    var _S238 : f32 = dpat_0.primal_0.y;
-    var _S239 : f32 = dpat_0.differential_0.y;
-    var _S240 : i32 = _S232;
-    var _S241 : DiffPair_float_0 = DiffPair_float_0( _S238, _S239 );
-    var _S242 : DiffPair_arrayx3Cfloatx2C6x3E_0;
-    var _S243 : DiffPair_float_0 = s_fwd_taps_0(itor_6, _S241, &(_S242), &(_S240));
-    var _S244 : array<f32, i32(6)> = _S242.primal_0;
-    var _S245 : array<f32, i32(6)> = _S242.differential_0;
-    var _S246 : f32 = _S235.primal_0 * _S243.primal_0;
-    var _S247 : f32 = 1.0f / _S246;
-    var _S248 : f32 = (0.0f - (_S235.differential_0 * _S243.primal_0 + _S243.differential_0 * _S235.primal_0)) / (_S246 * _S246);
+    var _S238 : i32 = _S232;
+    var _S239 : f32 = dpat_0.primal_0.y;
+    var _S240 : f32 = dpat_0.differential_0.y;
+    var _S241 : i32 = i32(0);
+    var _S242 : DiffPair_float_0 = DiffPair_float_0( _S239, _S240 );
+    var _S243 : DiffPair_arrayx3Cfloatx2C6x3E_0;
+    var _S244 : DiffPair_float_0 = s_fwd_taps_0(itor_6, _S242, &(_S243), &(_S241));
+    var _S245 : array<f32, i32(6)> = _S243.primal_0;
+    var _S246 : array<f32, i32(6)> = _S243.differential_0;
+    var _S247 : i32 = _S241;
+    var _S248 : f32 = _S235.primal_0 * _S244.primal_0;
+    var _S249 : f32 = 1.0f / _S248;
+    var _S250 : f32 = (0.0f - (_S235.differential_0 * _S244.primal_0 + _S244.differential_0 * _S235.primal_0)) / (_S248 * _S248);
     var w_5 : i32 = width_2(itor_6);
-    var ix_1 : i32 = i32(_S230);
-    var iy_1 : i32 = i32(_S238);
-    var _S249 : i32 = ix_1 - w_5 + i32(1);
-    var _S250 : i32 = iy_1 - w_5 + i32(1);
+    var ix_1 : i32 = _S232 + w_5 - i32(1);
+    var iy_1 : i32 = _S241 + w_5 - i32(1);
     var _S251 : i32 = i32(size_1.x);
     var _S252 : i32 = _S251 - i32(1);
     var _S253 : i32 = i32(size_1.y);
     var _S254 : i32 = _S253 - i32(1);
     var _S255 : i32 = i32(2) * w_5;
     var _S256 : bool;
-    if((ix_1 < i32(0)))
+    if((ix_1 < i32(-1)))
     {
         _S256 = true;
     }
     else
     {
-        _S256 = (iy_1 < i32(0));
+        _S256 = (iy_1 < i32(-1));
     }
     if(_S256)
     {
@@ -1355,8 +1356,8 @@ fn s_fwd_pixel4c_0( itor_6 : i32,  dpat_0 : DiffPair_vectorx3Cfloatx2C2x3E_0,  s
     {
         _S256 = (iy_1 >= _S253);
     }
-    var _S257 : Pixel4c_0 = Pixel4c_0( _S236, _S244, _S247, _S249, _S250, _S252, _S254, _S255, _S256 );
-    var _S258 : Pixel4c_Differential_0 = Pixel4c_Differential_0( _S237, _S245, _S248 );
+    var _S257 : Pixel4c_0 = Pixel4c_0( _S236, _S245, _S249, _S238, _S247, _S252, _S254, _S255, _S256 );
+    var _S258 : Pixel4c_Differential_0 = Pixel4c_Differential_0( _S237, _S246, _S250 );
     var _S259 : DiffPair_Pixel4c_0 = DiffPair_Pixel4c_0( _S257, _S258 );
     return _S259;
 }

@@ -121,13 +121,13 @@ impl AshiftGeometry {
 
     /// The pixels on one axis of a bounds of `size` pixels that the taps of the positions
     /// from `low` to `high`, in the bounds' coordinates, read once mirrored at its edges:
-    /// `dt_interpolation_compute_pixel4c` reads `2w` pixels from its position truncated
-    /// toward zero less `w − 1`, mirrored at the edges, and none for a truncation outside
-    /// the bounds. `None` where every position lies outside.
+    /// `dt_interpolation_compute_pixel4c` reads `2w` pixels from its position's floor less
+    /// `w − 1`, mirrored at the edges, and none for a floor outside −1 to the last pixel
+    /// (darktable 5.8.0). `None` where every position lies outside.
     fn taps(&self, low: f32, high: f32, size: i64) -> Option<[i64; 2]> {
         let w = i64::from(self.interpolator.width());
-        let first = (low as i64).max(0);
-        let last = (high as i64).min(size - 1);
+        let first = (low.floor() as i64).max(-1);
+        let last = (high.floor() as i64).min(size - 1);
         if first > last {
             return None;
         }

@@ -23,19 +23,19 @@ The questions are: how the harness renders lens cases, how a raw-stage change th
 
 - `NEXT_VERSION = "5.8.0"` beside `REFERENCE_VERSION`, and a third `Reference` variant, `Next`, beside `Release` and `Master`;
 - its darktable-cli is darktable's official 5.8.0 package ([0103](0103-golden-references-from-darktables-official-build.md)), named by `DARKTABLE_NEXT_CLI` alone, as `DARKTABLE_MASTER_CLI` names the nightly. A fresh render checks its version against `NEXT_VERSION`, and `NEXT_VERSION` is hashed into each case's cache key, so a cached render is reused without the check;
-- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`. Every other case keeps its reference, `Release` or, as `channelmixerrgb`'s on darktable's master build does, `Master`, and the whole-pipeline test keeps the release;
+- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`, as rotate and perspective's `ashift-*` cases do (below). Every other case keeps its reference, `Release` or, as `channelmixerrgb`'s on darktable's master build does, `Master`, and the whole-pipeline test keeps the release;
 - `raw-run --reference next` compares the raw stage with 5.8.0, for a raw-stage change that follows 5.8.0 ahead of the project's move (decision 3's bridge). `temperature` is written at version 5, as for `master`, and highlight reconstruction is off on both sides, its version 5 and inpaint opposed fixes not ported ([0027](0027-both-of-darktables-white-balances.md)). `raw-run` compares with the release unless asked;
 - a machine with 5.8.0 at the package's default location names 5.6.2's darktable-cli with `DARKTABLE_CLI`.
 
-This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens cases become `Release`, and `Next`, with `raw-run`'s `next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
+This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens and ashift cases become `Release`, and `Next`, with `raw-run`'s `next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
 
 **Provenance:** `apertrust-op-lens`'s manifest says `release: "5.8.0"`, `commit: "f3d053079a"`, and its specs' headers name the tag and the commit. Ported files keep darktable's copyright line.
 
-**The shared warp interpolator stays on 5.6.2** (`apertrust_color::interpolation`, [0123](0123-the-warp-interpolator-a-setting.md)), one module for every warp:
+**The shared warp interpolator follows 5.8.0** (`apertrust_color::interpolation`, [0123](0123-the-warp-interpolator-a-setting.md)), one module for every warp:
 
 - 5.8.0's change only affects a position between −1 and 0. There 5.6.2 truncates and reads one pixel to the right of its taps, and 5.8.0 takes `floorf`, lets its mirrored path start at −1, and reads the taps' own pixels.
 - Lens correction clamps every position to `[0, width − 1]` and `[0, height − 1]` of its bounds before sampling, in both methods. So truncation and `floorf` agree, and the −1 path is never reached. Its samples are 5.8.0's with 5.6.2's code.
-- Rotate and perspective samples outside the image and keeps 5.6.2's reads until the move. At the move the module takes `floorf` and the −1 bound, and rotate and perspective's cases are rendered again.
+- Rotate and perspective samples outside the image, so it takes `floorf` and the −1 bound with the interpolator. The maintainer names 5.8.0 for it too (decision 3's bridge): its cases render with 5.8.0's darktable-cli (`Reference::Next`), and its manifest names 5.8.0. 5.8.0's homography order (`499769e72f`) is not followed; `docs/ports/ashift.md` gives the numbers.
 - `dt_interpolation_compute_sample`, one channel at a stride, is `Pixel4c`'s taps and indices summed for one channel in darktable's order. The lens kernel does that in its own Slang (`crates/op/lens/slang/lens.slang`), shared by both methods' entry points. It moves to `apertrust-color` when a second crate needs it (rule 14).
 
 **5.8.0's arithmetic in the port:**
@@ -63,7 +63,7 @@ This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION
 - **Lens correction on 5.6.2:** the port would be written to code 5.8.0 has replaced (the grid, the spline's `fmaf`, the corrections done, Panasonic, the page's states), then rewritten at the move.
 - **`raw-run` on the release and master alone:** a raw-stage change that follows 5.8.0 would be compared with code 5.8.0 has replaced, or with a master build older than the tag.
 - **A separate darktable-cli found by version on `PATH` or at the install location:** two installs share those, and a wrong one would render silently. A variable of its own fails loudly, as the nightly's does.
-- **The interpolator moved to 5.8.0 now:** rotate and perspective's edge pixels, from −1 to 0, would leave their 5.6.2 references until the move.
+- **The interpolator kept on 5.6.2 until the move:** rotate and perspective's edge pixels, from −1 to 0, would stay one pixel off, and its cases could not be checked against 5.8.0 before the move.
 - **A variant of the interpolator per caller:** two behaviours to keep where lens correction needs neither.
 - **darktable's grid copied, on the CPU in `prepare`:** a million points of lensfun's maps per plan at 60 MP, on the CPU, for each viewport region and tile, the per-pixel work rule 23 keeps on the GPU.
 - **darktable's grid copied, on the GPU:** choosing the step needs the error read back to the CPU, a host round trip in every plan (rule 22).

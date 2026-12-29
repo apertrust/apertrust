@@ -109,8 +109,8 @@ pub static MANIFEST: Manifest = Manifest {
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "ashift",
-        release: "5.6.2",
-        commit: "20891f6c6f",
+        release: "5.8.0",
+        commit: "f3d053079a",
         sources: &[
             "src/iop/ashift.c",
             "src/iop/ashift_nmsimplex.c",
