@@ -214,9 +214,10 @@ struct Run<'a> {
 /// others go on, and the status is that of any having failed, as darktable-cli's; a
 /// failure of the destination, a folder that cannot be made or written, stops the run,
 /// since every later photo would fail the same way, as darktable's export job stops
-/// (`Error::destination`). The direct render asks the destination's folder through `ask`
-/// before any photo, as the job does ([`export_job::ask_destination`]): one that does not
-/// answer stops the run, nothing rendered or written.
+/// (`Error::destination`). `-o`'s path is asked through `ask` before it is read
+/// ([`destination`]), and the direct render asks the destination's folder before any photo,
+/// as the job does ([`export_job::ask_destination`]): one that does not answer stops the
+/// run, nothing rendered or written.
 #[allow(
     clippy::too_many_arguments,
     reason = "the export command's flags, one by one"
@@ -236,7 +237,7 @@ fn export_all(
     ask: &Ask,
 ) -> Result<()> {
     // The destination and the pattern are checked before any raw is decoded (D8).
-    let (pattern, format) = destination(output, store)?;
+    let (pattern, format) = destination(output, store, ask)?;
     log_setting(store, &EXPORT_DISK_ON_CONFLICT, "");
     let on_conflict = store.get(&EXPORT_DISK_ON_CONFLICT);
     let largest = |side: u32| {
@@ -781,7 +782,13 @@ pub(crate) fn format_with_options(store: &Store, chosen: FileFormat) -> Format {
 ///   darktable-cli's is JPEG;
 /// - a name with an extension: the name without it, and the format the extension chooses
 ///   ([`format_of`]), whatever export.format says.
-fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)> {
+///
+/// A path given with `-o` is asked through `ask` ([`export_job::ask_folder`]) before anything
+/// reads it, so one on a share that does not answer ends the run, not holds it. The ask is
+/// of the path itself, as written, whether it is a folder or a file: a
+/// folder needs it, a file's metadata waits on its folder just the same, and the text alone
+/// cannot tell the two apart, since a folder may be named with an extension.
+fn destination(output: Option<&Path>, store: &Store, ask: &Ask) -> Result<(String, Format)> {
     let from_settings = || {
         log_setting(store, &EXPORT_FORMAT, "");
         format_with_options(store, store.get(&EXPORT_FORMAT))
@@ -800,6 +807,7 @@ fn destination(output: Option<&Path>, store: &Store) -> Result<(String, Format)>
         log_setting(store, &EXPORT_DISK_PATH, "");
         return Ok((store.get(&EXPORT_DISK_PATH), from_settings()));
     };
+    export_job::ask_folder(output, ask)?;
     if output.is_dir() {
         let folder = text(output);
         let pattern = format!("{}/$(FILE.NAME)", folder.trim_end_matches('/'));

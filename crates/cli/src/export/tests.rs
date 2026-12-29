@@ -71,7 +71,8 @@ fn output_is_the_pattern_over_export_disk_path() {
     let store = Store::nowhere(&registries()).with_overrides(&overrides);
     let jpeg = Format::Jpeg(jpeg::Options::default());
     let png = Format::Png(png::Options::default());
-    let destination = |output: Option<&Path>| destination(output, &store).expect("a pattern");
+    let ask = export_preview::ask();
+    let destination = |output: Option<&Path>| destination(output, &store, &ask).expect("a pattern");
 
     assert_eq!(
         destination(Some(Path::new("$(FILE.NAME)_x.jpg"))),
@@ -91,7 +92,7 @@ fn output_is_the_pattern_over_export_disk_path() {
     std::fs::remove_dir_all(&folder).expect("removed");
     // A name with no extension that is no folder is an error, as darktable-cli's.
     assert!(
-        crate::export::destination(Some(&folder), &store)
+        crate::export::destination(Some(&folder), &store, &ask)
             .unwrap_err()
             .to_string()
             .starts_with("no output file extension")
@@ -424,35 +425,37 @@ fn export_unknown_camera(gpu: GpuContext, folder: &Path) -> String {
     String::from_utf8(warnings).unwrap()
 }
 
-/// The direct render, which `--tile`, `--skip`, `--runs`, `--set` and `--param` choose in
-/// place of the job, asks the folder the photos go under before any photo, as the job does:
-/// one that does not answer, as on a share that hangs, ends the run within the bound with
-/// the job's reason and no file or folder made. The photos are none that exist, so a run
-/// that went on to the first would fail on it in another way.
-#[test]
-fn the_direct_render_stops_on_a_folder_that_does_not_answer_before_any_photo() {
-    use apertrust_engine::gpu::GpuOptions;
-    use std::sync::Arc;
+/// How long a hung folder's ask waits, and how long the folder hangs: an ask with no bound
+/// takes all of it.
+const ASK_WAIT: Duration = Duration::from_millis(50);
+const FOLDER_HANGS: Duration = Duration::from_secs(10);
 
+/// An ask for which every folder hangs, as on a share that does not answer: it gives up
+/// after [`ASK_WAIT`], as the real one does after 2 s.
+fn hanging_ask() -> Ask {
+    std::sync::Arc::new(|folder, _| {
+        let asked = folder.to_owned();
+        apertrust_library::testing::ask_folder_waiting(folder, None, ASK_WAIT, move || {
+            std::thread::sleep(FOLDER_HANGS);
+            apertrust_export::disk::preflight(&asked)
+        })
+    })
+}
+
+/// Runs `export_all` on two photos that do not exist, to `output`, `-o`, or with none to the
+/// pattern `conf` sets, through the job's path or, with `--tile`, the direct render, asking
+/// through `ask`: what it returned and how long it took.
+fn export_to(
+    output: Option<&Path>,
+    conf: &[String],
+    tile: Option<u32>,
+    ask: &Ask,
+) -> (Result<()>, Duration) {
+    use apertrust_engine::gpu::GpuOptions;
     use apertrust_engine::settings::Options;
     use apertrust_plugin::WarpInterpolator;
     use apertrust_tools::processing::dynamic_range::Method;
 
-    // The ask's wait, and how long the folder hangs: an ask with no bound takes all of it.
-    const WAIT: Duration = Duration::from_millis(50);
-    const HANG: Duration = Duration::from_secs(10);
-    let folder = std::env::temp_dir().join(format!("apertrust-cli-hang-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    let _removed = Removed(folder.clone());
-    std::fs::create_dir_all(&folder).unwrap();
-    let out = folder.join("out");
-    let ask: Ask = Arc::new(|folder, _| {
-        let asked = folder.to_owned();
-        apertrust_library::testing::ask_folder_waiting(folder, None, WAIT, move || {
-            std::thread::sleep(HANG);
-            apertrust_export::disk::preflight(&asked)
-        })
-    });
     let engine = Options {
         gpu: GpuOptions::default(),
         budget: None,
@@ -462,29 +465,80 @@ fn the_direct_render_stops_on_a_folder_that_does_not_answer_before_any_photo() {
         tone_mapper: Method::default(),
         sources: [Source::Default; 3],
     };
-    let store = Store::nowhere(&registries());
-    let photos = [folder.join("a.ARW"), folder.join("b.ARW")];
+    let overrides = Overrides::read(conf, &registries()).expect("read");
+    let store = Store::nowhere(&registries()).with_overrides(&overrides);
+    let photos = [Path::new("a.ARW").to_owned(), Path::new("b.ARW").to_owned()];
     let started = Instant::now();
     let result = export_all(
         &photos,
-        Some(&out.join("$(FILE.NAME).png")),
+        output,
         &Request::default(),
         &store,
         &SetFlags::default(),
         &[],
         engine,
         None,
-        Some(256),
-        &ask,
+        tile,
+        ask,
     );
-    let took = started.elapsed();
-    assert!(took < HANG / 2, "ended in {took:?}");
+    (result, started.elapsed())
+}
+
+/// The direct render, which `--tile`, `--skip`, `--runs`, `--set` and `--param` choose in
+/// place of the job, asks the folder the photos go under before any photo, as the job does:
+/// one that does not answer, as on a share that hangs, ends the run within the bound with
+/// the job's reason and no file or folder made. The pattern is the setting's, no `-o`, so
+/// only the direct render's own ask meets the folder. The photos are none that exist, so a
+/// run that went on to the first would fail on it in another way.
+#[test]
+fn the_direct_render_stops_on_a_folder_that_does_not_answer_before_any_photo() {
+    let folder = std::env::temp_dir().join(format!("apertrust-cli-hang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let _removed = Removed(folder.clone());
+    std::fs::create_dir_all(&folder).unwrap();
+    let out = folder.join("out");
+    // A pattern reads `/` only, a `\` escaping, so Windows' separators are given as `/`.
+    let typed = out.to_string_lossy().replace('\\', "/");
+    let conf = [
+        format!("export.disk.path={typed}/$(FILE.NAME)"),
+        "export.format=png".to_owned(),
+    ];
+    let (result, took) = export_to(None, &conf, Some(256), &hanging_ask());
+    assert!(took < FOLDER_HANGS / 2, "ended in {took:?}");
     let error = result.unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        format!("{} is not answering", out.display())
-    );
+    assert_eq!(error.to_string(), format!("{typed} is not answering"));
     // Nothing made: not the folder, no file, no temporary one.
     assert!(!out.exists());
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+}
+
+/// A path given with `-o` is asked before it is read, to tell a folder from a file, on both
+/// paths, the job's and the direct render's: one that does not answer ends the run within
+/// the bound with its reason, the folder named, nothing made. The folder is one that is
+/// missing, so a run that read the path first finds no extension in it and fails on that.
+/// `-o` is a path as written, never a pattern: one with a `$` in its name, as a hidden
+/// Windows share's, is asked whole, not cut before the `$`.
+#[test]
+fn output_naming_a_folder_that_does_not_answer_stops_before_it_is_read() {
+    let folder = std::env::temp_dir().join(format!("apertrust-cli-o-hang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let _removed = Removed(folder.clone());
+    std::fs::create_dir_all(&folder).unwrap();
+    let ask = hanging_ask();
+    for name in ["out", "out$"] {
+        let out = folder.join(name);
+        for tile in [None, Some(256)] {
+            let (result, took) = export_to(Some(&out), &[], tile, &ask);
+            assert!(
+                took < FOLDER_HANGS / 2,
+                "ended in {took:?}, {name}, tile {tile:?}"
+            );
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                format!("{} is not answering", out.display()),
+                "{name}, tile {tile:?}"
+            );
+            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+        }
+    }
 }
