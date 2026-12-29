@@ -10,7 +10,7 @@ In the first pass a darktable tool keeps darktable's controls under darktable's 
 - **Size** (`size`, the parameter `scale`) is how far from the centre the vignette begins.
 - **Feather** (`feather`, the parameter `falloff_scale`) is how wide the fade from the photo to the vignette is.
 
-Both are in percent of half the photo, as darktable's are. Their tooltips say what the row does and end with darktable's name ("(darktable: fall-off start)").
+Both are in percent of half the photo, as darktable's are. Their tooltips say what the row does to the photo: Size's is "How far from the centre the vignette starts. Raise it to keep more of the photo clear."
 
 **The rest of the page stays darktable's:** its other controls, their labels in British spelling, their order and the plain group Position / form.
 

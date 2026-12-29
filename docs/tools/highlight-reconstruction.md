@@ -149,7 +149,7 @@ Their methods are not ported, so these controls are not either (`Control::unport
 
 **Presets:** darktable's `highlights.c` has none.
 
-The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English ("colour", "favour"), a tooltip's lines joined into sentences, with a full stop. Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
+The words are darktable's labels from its `en@truecase` catalogue, in British English ("colour", "favour"); the tooltips are Apertrust's own, in a photographer's words and close to darktable's meaning (decision 172). Ukrainian and Polish labels are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 
 #### Sliders against darktable
 
@@ -274,10 +274,6 @@ What darktable's page has or does that the panel does not yet:
 - **A photo that is not a colour raw:** every control unavailable, drawn disabled, where darktable shows "not applicable" for a monochrome raw and a list of clip highlights alone for an image that is not a raw.
 - **The showmask buttons:** left out until the renderer draws such a quad.
 - **Order in `TOOLS`:** after Raw Black/White Point.
-- **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, a tooltip's lines joined, with British spelling ("colour", "favour", "power lines"); Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised. The Polish draft corrects darktable's `pl.po` where it is wrong:
-  - "wiąż się" to "wiąże się";
-  - Combine's tooltip without its second sentence, about a mask button, which translates an older msgid;
-  - the speed qualifiers `pl.po` drops on 256, 1024 and 2048 px restored, as on the other diameters;
-  - "1024 pikseli" to "1024 piksele".
+- **Words:** darktable's labels from its `en@truecase` catalogue, with British spelling ("colour", "favour"); Ukrainian and Polish labels from its `uk.po` and `pl.po` at the tag, capitalised. The tooltips are Apertrust's own, translated from its English.
 - **Row ids:** K, for the clipping it reconstructs.
 - **The rows:** K0 to K3. No first step, as the tool adds no operation, and no layer row, as it works on the background only; K1 and K3 for the threshold, the one control that can move.

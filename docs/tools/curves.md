@@ -169,7 +169,7 @@ An options group (decision 100), closed and last under the pickers on every tab,
 
 - **Works on** (decision 151), first in the group, a drop-down: Captured light, the default, before Dynamic Range at darktable's place, working 42, or Final tones, right after Dynamic Range, at `rgbcurve`'s second slot, working 46.2. All three instances move together, and a change rebuilds the plan; wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, so on Final tones the histogram resembles Scopes'. The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses. Its tooltips:
   - the row: "What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it."
-  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb curve."
+  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve."
   - Final tones: "After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'."
 - **Curve shape per tab** keeps every `curve_type` darktable's setups read: a linked instance's first, an independent one's three. darktable's interpolation list writes an instance's three at once; Curves writes the shown tab's.
 - **Middle grey in the centre per instance,** as darktable stores `compensate_middle_grey` once an instance. On Red, Green and Blue it is the same row, and the same value, on each tab.

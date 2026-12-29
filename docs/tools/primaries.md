@@ -64,7 +64,7 @@ Each control is one `primaries` parameter, shown as darktable's slider shows it,
 
 Tool `primaries`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-primaries-description`, [gui.md](../gui.md#the-headers-tooltip)): "Moves the red, green and blue primaries, shifting every colour made of them. Reach for it for broad, smooth colour grading."
+Its header's tooltip says what it is for (`tool-primaries-description`, [gui.md](../gui.md#the-headers-tooltip)): "Shifts the red, green and blue the photo's colours are built from, which moves every colour made of them. Reach for it for broad, smooth colour grading."
 
 It is darktable's rgb primaries in the first pass (decision 2). darktable's page has no tabs, sections or presets, only eight sliders, here in `gui_init`'s order under darktable's labels in British spelling (decision 29).
 
@@ -105,7 +105,7 @@ Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft 
 
 A hue turns its primary about the white, and a purity moves it towards the white or past the gamut's edge. The tint moves the white towards its hue by its purity, a fraction of the way to the gamut's edge, so greys take that hue.
 
-The promises, the tooltips, are darktable's in British English: a primary's hue "Shifts red towards yellow or magenta" and the like, its purity "Red primary purity", and the tint's its labels, as darktable's tooltips are. A script sends `SetControl { tool: "primaries", control: "red_hue", value: 10, done: true }`, and `apertrust-cli edit --set primaries.red_hue=10` does the same.
+The promises, the tooltips, say in British English what each row does: a primary's hue "Shifts red towards yellow or magenta" and the like, its purity "Makes colours built from red more saturated (+) or paler (−).", and the tint's "The colour that greys and whites are tinted towards. It changes nothing while Tint purity is 0." and "How strongly greys and whites take the tint's colour." A script sends `SetControl { tool: "primaries", control: "red_hue", value: 10, done: true }`, and `apertrust-cli edit --set primaries.red_hue=10` does the same.
 
 **The tint's hue changes nothing while its purity is 0** (row P6), and stays enabled there, as darktable's does: darktable draws it as any other slider.
 

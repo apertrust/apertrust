@@ -99,8 +99,8 @@ One untitled tab, no groups, the four sliders in this order. Each control binds 
 | --- | --- | --- | --- | --- | --- | --- |
 | Highlights | `highlights` | −2 to +2 EV | 0.01 EV | 2 | 0 | Brightens or darkens the bright areas, keeping their texture |
 | Shadows | `shadows` | −3 to +3 EV | 0.01 EV | 2 | 0 | Opens or deepens the dark areas, keeping their texture |
-| Whites | `whites` | −2 to +2 EV | 0.01 EV | 2 | 0 | Moves the photo's brightest tones, to or from clipping |
-| Blacks | `blacks` | −2 to +2 EV | 0.01 EV | 2 | 0 | Moves the photo's deepest tones, deeper or open |
+| Whites | `whites` | −2 to +2 EV | 0.01 EV | 2 | 0 | Pushes the photo's brightest tones towards clipping (+) or pulls them back (−) |
+| Blacks | `blacks` | −2 to +2 EV | 0.01 EV | 2 | 0 | Opens the photo's deepest tones (+) or deepens them (−) |
 
 - **The unit** is Apertrust's own: the shift in stops at the tones the slider is named for, so "+1 EV" means the same on every photo, as Exposure's and the Tone Equalizer's EV do. The track spans the range; there is no soft range.
 - **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound ([Version 1's response](#version-1s-response)). That range is to review.

@@ -29,11 +29,11 @@ As darktable has it, the page reads differently from AgX's for the same things: 
 
 **What shows when** is darktable's `gui_changed`: Keep hues, the per-colour rows, Restore and Base primaries act only on the per-channel curves, so they show only with Fade to white, their values kept while hidden; with Keep colour, Colours shows Bright colours alone.
 
-**The tabs' tooltips** say what each holds, then darktable's word, naming the sections of darktable's page, which has no tabs.
+**The tabs' tooltips** say what each holds, in plain words.
 
 **The per-colour tracks** are AgX's painted tracks. This departs from darktable's sigmoid, which paints each with one stop of its colour (`SETUP_COLOR_COMBO`). Each fade is a ramp of its colour's purity, from full to none as the fade grows. Each hue shift is a ramp of its colour's hue turned from −60° to +60°, as AgX's same sliders are (`Track::AgxPurity` with `attenuate`, `Track::AgxHue` without `reverse`). Sigmoid's fades and hue shifts move the primaries as AgX's do, through darktable's `dt_rotate_and_scale_primary` with the same inset and rotation. So the ramps run the way the values move the colour.
 
-**The rows' tooltips** give the effect first, then darktable's word: "Moves the contrast towards the highlights (+) or the shadows (−); the other end gets softer (darktable: skew)". Every explanation is a tooltip.
+**The rows' tooltips** give the effect in a photographer's words: "Moves the contrast towards the highlights (+) or the shadows (−); the other end gets softer". Every explanation is a tooltip.
 
 **The names,** AgX's wherever the two mean the same:
 

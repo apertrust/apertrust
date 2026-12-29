@@ -13,7 +13,7 @@ Output Colour Profile is the tool `output_colour_profile`, version 1. It is dark
 - **The list** is darktable's export profiles in the order `dt_colorspaces_init` numbers them, under darktable's names. Each option's id is its label's words in snake_case (decision 136): `srgb`, `adobe_rgb`, `linear_rec709_rgb` and so on, listed under [Controls](#controls).
 - **The tool owns both parameters** of the operation `colorout`: `type` through the control, and `intent` at the operation's own perceptual, never set by any edit, script or `--param`.
 - **Not shown:** darktable's Output intent, which it shows only while its preference to always use LittleCMS 2 for export is on. Linear XYZ and Lab, which darktable lists only while its `allow_lab_output` preference is on, are left out.
-- **The promise** (the tooltip) is Apertrust's own: "The colour profile the image is exported in." darktable's tooltip names folders of ICC profiles that Apertrust does not read.
+- **The promise** (the tooltip) is Apertrust's own: "The colour space of the exported file. sRGB suits screens and the web." (decision 172). darktable's tooltip names folders of ICC profiles that Apertrust does not read.
 - **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
 - **The tab** is the Complete workspace's Raw, last, after Input Colour Profile (decision 38).
 
@@ -110,7 +110,7 @@ A disabled box does not open, so its list is not seen until the control is avail
 
 **Not shown** (rule 12): Output intent (`intent`), which darktable shows only while its preference to always use LittleCMS 2 for export is on, off by default (`gui_init`, `_preference_changed`). The tool owns it at perceptual, the operation's, which a matrix profile ignores, and never sets it, so no edit, script or `--param` moves it. **Presets:** darktable's output color profile has none.
 
-The words are darktable's label and option names from its catalogue, in British English, the names capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. darktable's tooltip names the folders it loads export ICC profiles from, which Apertrust does not read. So the promise is Apertrust's own, saying what the control does: "The colour profile the image is exported in." ([Gaps](#gaps), 2). Its Ukrainian and Polish are Apertrust's drafts, not darktable's strings.
+The words are darktable's label and option names from its catalogue, in British English, the names capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. darktable's tooltip names the folders it loads export ICC profiles from, which Apertrust does not read. So the promise is Apertrust's own, saying what the control does: "The colour space of the exported file. sRGB suits screens and the web." ([Gaps](#gaps), 2). Its Ukrainian and Polish are Apertrust's drafts, not darktable's strings.
 
 ### Main controls
 
@@ -157,7 +157,7 @@ O1 in detail: sRGB set renders as no edit, and so does each reset. Linear Rec709
 What darktable's page has or does that the panel does not yet:
 
 1. **The linear profiles.** linear Rec709 and linear Rec2020 wait for the display path to convert colorout's output from the edit's profile (decision 26; `docs/gui.md`, Display colour), and the CLI's PNG for a tag of the profile it holds, not sRGB's. Then they leave the definition's `unported` list, the control becomes available, and O1 checks each through the edit, as it checks sRGB now.
-2. **ICC files.** darktable lists the ICC profiles in its `color/out` folders after the built-in ones, chosen by `type` file and their `filename`, and its tooltip names those folders. The operation reads no ICC file and has no `filename` parameter (`docs/ports/colorout.md`, Parameters), and a definition's options are static. So the list holds the built-in profiles alone, and the promise says what the control does in place of darktable's tooltip. The files come with an ICC port, their options with a choice whose list follows what is installed.
+2. **ICC files.** darktable lists the ICC profiles in its `color/out` folders after the built-in ones, chosen by `type` file and their `filename`, and its tooltip names those folders. The operation reads no ICC file and has no `filename` parameter (`docs/ports/colorout.md`, Parameters), and a definition's options are static. So the list holds the built-in profiles alone, and the promise says what the control does. The files come with an ICC port, their options with a choice whose list follows what is installed.
 3. **The profiles colorout does not port:** Adobe RGB (compatible), Rec709 RGB, the PQ and HLG profiles, Display P3 RGB, linear ProPhoto RGB and BRG (for testing), refused, and drawn disabled in the list once it opens.
 4. **Softproofing and the gamut check,** darktable's darkroom toggles, which colorout reads from the pipe, not from its parameters: out of this tool, with the display colour work.
 
@@ -173,7 +173,7 @@ What darktable's page has or does that the panel does not yet:
 - **Tool and control ids:** the labels' words in snake_case (decision 136), `output_colour_profile` and `export_profile`; the operation is `colorout`, its parameter `type`. The options are `srgb`, `adobe_rgb`, `linear_rec709_rgb`, `rec709_rgb`, `linear_rec2020_rgb`, `pq_rec2020_rgb`, `hlg_rec2020_rgb`, `pq_p3_rgb`, `hlg_p3_rgb`, `display_p3_rgb`, `linear_prophoto_rgb` and `brg`, bound to the operation's choices by the table the colour profile tools share.
 - **Option ids:** the labels' words, bound to the operation's choices (`apertrust_color::PROFILE_TYPES`) by the table the two colour profile tools share (`processing/colour_profiles.rs`).
 - **The list:** darktable's twelve built-in export profiles in its order. Lab and linear XYZ are left out, as darktable's preference leaves them out (rule 12); ICC files are a gap.
-- **The promise:** "The colour profile the image is exported in.", since darktable's tooltip names folders Apertrust does not read and would promise files.
+- **The promise:** "The colour space of the exported file. sRGB suits screens and the web.", since darktable's tooltip names folders Apertrust does not read and would promise files.
 - **Rows:** O0 to O5. No first step, since every photo runs colorout, and no order row, since there is one control. O1 binds the held-back profiles directly, so their binding is tested before they are choosable.
 - **The panel's test:** in `crates/app/src/tool_panel/processing/tests.rs`, beside every other tool's.
 - **Row ids:** O, for Output Colour Profile.

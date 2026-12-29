@@ -26,7 +26,7 @@ The numbered rules are in [The rules](#the-rules), and `standards/tools.md` hold
 - **The page is darktable's,** with sections as plain groups, collapsible groups and options groups (rule 5). A tool of Apertrust's own says on its page what it has instead.
 - **Every value darktable can store survives its tool:** `bind(unbind(p)) == p`, held by `check::round_trip` (rule 15, decision 51, planned).
 - **Main controls come first** where the workspace says so, the rest behind More (n) (rule 16, decision 152).
-- **Words:** say "tool", never "module", for what a person works with; "mask" only for a layer's mask; an MCP tool is always "MCP tool" (rule 27 of `AGENTS.md`).
+- **Words:** say "tool", never "module", for what a person works with; "mask" only for a layer's mask; an MCP tool is always "MCP tool" (rule 27 of `AGENTS.md`). A tooltip says what the control does to the photo in a photographer's words, close to darktable's meaning, and never names darktable, nor gives darktable's word beside a label Apertrust renamed (decision 172).
 
 ### The tools
 
@@ -477,8 +477,8 @@ The tone mappers are one tool, Dynamic Range (`dynamic_range`), each a method of
 
 - **The Method row,** a segmented choice with no label, is its first row, above the tabs.
   - It has one segment per method ported, from the simplest to the most advanced: Sigmoid then AgX, Filmic and Spektrafilm taking their places by the same rule as they are ported. AgX is the default wherever it stands.
-  - Each segment's tooltip says what the method is for, then darktable's module.
-  - Under it is the chosen method's page and nothing else, each the same two tabs, Tones and Colours. The tab selected stays across a switch, and each tab's tooltip gives darktable's word.
+  - Each segment's tooltip says what the method is for and what it gives.
+  - Under it is the chosen method's page and nothing else, each the same two tabs, Tones and Colours. The tab selected stays across a switch, and each tab's tooltip says what it holds, in plain words.
   - AgX's page is [agx.md](agx.md), Sigmoid's [sigmoid.md](sigmoid.md) (decisions 141 and 146).
 - **`method`** is a control of the tool alone (decision 126), stored with the tool's values and binding no parameter; an edit holding none is AgX's. A reset of the tool keeps the edit's `method`, as darktable's reset of sigmoid stays on sigmoid, every other control back at its default. The binding binds only the chosen method's controls, so only its operation runs, at its own place; the others keep their values in the edit, and a switch back restores them.
 - **A method's ids** carry its prefix, as `agx_white_point` (decision 136, rule 7): methods share labels such as Contrast.

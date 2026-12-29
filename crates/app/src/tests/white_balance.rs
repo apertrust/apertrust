@@ -203,7 +203,7 @@ fn light_s_options_say_what_they_do_under_the_pointer() {
         ("Custom", "brings back your last values for this photo."),
         (
             "Calibration reference",
-            "set the light in Colour Calibration.",
+            "leaves the scene's light to Colour Calibration.",
         ),
     ] {
         harness.get_by_label(option).hover();
@@ -288,7 +288,7 @@ fn prepare_for_colour_calibration_is_disabled_in_calibration_reference_and_says_
     harness.run();
     assert!(
         harness
-            .query_by_label_contains("turn off only for coefficients measured on a D65 screen")
+            .query_by_label_contains("turn off only for values measured on a D65 screen")
             .is_some()
     );
 }
@@ -556,7 +556,7 @@ fn applied_twice_warns_under_tint_and_fix_prepares_in_one_change() {
     warning.hover();
     harness.run();
     harness.run();
-    let tip = "Colour Calibration adapts from its own light while these coefficients already";
+    let tip = "here and again by Colour Calibration's own light";
     assert!(harness.query_by_label_contains(tip).is_some());
     let fix = harness.get_by_role_and_label(Role::Button, FIX);
     assert!(fix.rect().min.y < line.max.y, "on the warning's line");
@@ -565,7 +565,7 @@ fn applied_twice_warns_under_tint_and_fix_prepares_in_one_change() {
     harness.run();
     assert!(
         harness
-            .query_by_label_contains("Applies the light once.")
+            .query_by_label_contains("so the light is corrected once.")
             .is_some()
     );
     harness.get_by_role_and_label(Role::Button, FIX).click();
@@ -608,7 +608,7 @@ fn not_prepared_warns_while_colour_calibration_follows() {
     warning.hover();
     harness.run();
     harness.run();
-    let tip = "Colour Calibration follows these multipliers, so the colours come out off.";
+    let tip = "Colour Calibration follows these multipliers, but the raw is not prepared for it";
     assert!(harness.query_by_label_contains(tip).is_some());
     let fix = harness.get_by_role_and_label(Role::Button, FIX);
     assert!(!fix.accesskit_node().is_disabled());
@@ -654,13 +654,13 @@ fn colour_calibration_warns_under_light_and_show_tool_shows_white_balance() {
     warning.hover();
     harness.run();
     harness.run();
-    let tip = "White Balance's coefficients already balance the photo, and this light";
+    let tip = "in White Balance and again here, so colours can come out off.";
     assert!(harness.query_by_label_contains(tip).is_some());
     let show = harness.get_by_role_and_label(Role::Button, "Show White Balance");
     show.hover();
     harness.run();
     harness.run();
-    let tip = "Shows White Balance, where it is fixed.";
+    let tip = "Opens White Balance, where the double correction is fixed.";
     assert!(harness.query_by_label_contains(tip).is_some());
     harness
         .get_by_role_and_label(Role::Button, "Show White Balance")

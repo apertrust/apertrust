@@ -1306,29 +1306,26 @@ fn e36_a_pasted_automatic_mode_can_be_set_back_to_manual_and_not_again() {
 }
 
 /// Automatic mode's page in the board's words (decision 88), the tooltips of Meter at and
-/// Place at starting with darktable's name for their rows; Mode's Automatic saying why an image that is not a raw
-/// cannot have it; Black level correction warning what it is not for.
+/// Place at saying what each does to the photo (decision 172); Mode's Automatic saying why an
+/// image that is not a raw cannot have it; Black level correction warning what it is not for.
 #[test]
 fn automatic_mode_s_page_has_the_board_s_words() {
     use apertrust_tools::messages;
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let text = |id: String| words.text(&id);
-    for (control, label, darktable) in [
-        ("meter_at", "Meter at", "Percentile"),
-        ("place_at", "Place at", "Target level"),
-    ] {
+    for (control, label) in [("meter_at", "Meter at"), ("place_at", "Place at")] {
         assert_eq!(text(messages::label("exposure", control)), label);
         assert_eq!(text(messages::full("exposure", control)), label);
-        let promise = text(messages::promise("exposure", control));
-        assert!(promise.starts_with(darktable), "{promise}");
     }
     assert_eq!(
         text(messages::promise("exposure", "meter_at")),
-        "Percentile: the point of the raw histogram measured; 50 % is the median"
+        "Where in the raw histogram to measure: 50 % is the median, lower values meter the darker \
+         tones, higher values the brighter ones."
     );
     assert_eq!(
         text(messages::promise("exposure", "place_at")),
-        "Target level: where that point lands, in EV below white"
+        "How bright the measured tone ends up, in EV below white: −4 EV puts it four stops under \
+         clipping."
     );
     let [label, promise] = messages::computed("exposure", "computed_exposure").map(text);
     assert_eq!(label, "Exposure applied");
@@ -1346,7 +1343,8 @@ fn automatic_mode_s_page_has_the_board_s_words() {
     );
     assert_eq!(
         text(messages::promise("exposure", "black_level_correction")),
-        "For lifting clipped blacks, not for deeper blacks: use AgX's Black point"
+        "Recovers clipped near-black colours when lowered slightly. Do not use it to deepen blacks: \
+         use Black point in Dynamic Range with AgX."
     );
 }
 

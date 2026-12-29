@@ -87,7 +87,7 @@ Every control id is the English label in snake_case under the prefix `agx_` (dec
 
 The AgX method of Dynamic Range, the tool `dynamic_range`, version 1. Its method `agx` is on the tool's Method row, after Sigmoid, the simpler. It is the method of an edit holding none: a new photo starts on the Default tone mapper's, Sigmoid unless set (decision 142; [README.md](README.md#tone-mappers)). Built: the tool `dynamic_range`, its Method row above the tabs, and the ids below under the prefix `agx_`. It works on the background only until layers come. With them a layer may choose it as its own method, replacing the background's within the layer's mask (decision 33). Its auto adjust is Fit to photo's picker read once over its default area ([Auto adjust](#auto-adjust)).
 
-Dynamic Range's header tooltip says what it is for (`tool-dynamic_range-description`, [gui.md](../gui.md#the-headers-tooltip)): "The photo’s base rendering: fits the scene’s light into what a screen or a print can show, with natural highlights and colours. Its methods are tone mappers: Sigmoid, the simplest, and AgX, inspired by Blender’s." Find Tool… finds it by its title and by AgX, sigmoid, filmic, tone mapping, tone mapper, view transform, display transform, profile, look, film and highlight recovery. AgX's segment of the Method row says what AgX is for, then darktable's module (decision 142).
+Dynamic Range's header tooltip says what it is for (`tool-dynamic_range-description`, [gui.md](../gui.md#the-headers-tooltip)): "Fits the scene’s wide range of light into what a screen or print can show, so highlights roll off smoothly and colours look natural. Two methods: Sigmoid, the simpler, and AgX, inspired by Blender’s." Find Tool… finds it by its title and by AgX, sigmoid, filmic, tone mapping, tone mapper, view transform, display transform, profile, look, film and highlight recovery. AgX's segment of the Method row says what AgX is for (decision 142).
 
 It is darktable's AgX in the first pass (decision 2). It is a method of Dynamic Range in the Complete workspace's Adjust tab, a darktable tool with a page of Apertrust's own (decisions 131 and 141). The page has two tabs, Tones and Colours, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
 
@@ -120,7 +120,7 @@ AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making
 | Too much or too little colour | Saturation, in Look |
 | Bright colours turning odd | Keep hues, in Look, then Colour style |
 
-The first three jobs are on Tones' first view, with no group to open; Saturation and Keep hues sit in Look, beside the rest of the grade after the curve, and Colours opens on Colour style and the per-colour rows, drawn with no group to open. Sigmoid's page has the same two tabs (decision 146), so a switch of method reads the same, and the tab selected stays across it. Each tab's tooltip gives darktable's word: settings for Tones, primaries for Colours.
+The first three jobs are on Tones' first view, with no group to open; Saturation and Keep hues sit in Look, beside the rest of the grade after the curve, and Colours opens on Colour style and the per-colour rows, drawn with no group to open. Sigmoid's page has the same two tabs (decision 146), so a switch of method reads the same, and the tab selected stays across it. Each tab's tooltip says what it holds, in plain words.
 
 **Tones,** top to bottom:
 
@@ -161,7 +161,7 @@ Both are painted by `apertrust_tools::painted::agx_stops` at darktable's 20 stop
 
 **The tool's ⋯** gains Match Exposure, darktable's read exposure, the action `agx_match_exposure` ([The actions](#the-actions)). It leaves Fit to photo's line.
 
-**Words,** British English the source, American English, Ukrainian and Polish (`tool-dynamic_range-…` in the four `tools.ftl`). A tab's tooltip, and a row's, gives the effect first, then darktable's word, as "Where the curve starts to bend into the highlights (darktable: shoulder start)". Gain's, Shadow lift's and Brightness's say Exposure is the first place to brighten. Exposure's Black level correction tooltip names Black point (`docs/tools/exposure.md`). Every explanation is a tooltip; only the roll-offs' warnings sit inline.
+**Words,** British English the source, American English, Ukrainian and Polish (`tool-dynamic_range-…` in the four `tools.ftl`). A tab's tooltip, and a row's, gives the effect in a photographer's words, close to darktable's meaning and never naming darktable (decision 172), as "How far above the subject the curve stays straight before bending into the highlights. May clip highlights." Gain's, Shadow lift's and Brightness's say Exposure is the first place to brighten. Exposure's Black level correction tooltip names Black point (`docs/tools/exposure.md`). Every explanation is a tooltip; only the roll-offs' warnings sit inline.
 
 **The names,** darktable's word beside each:
 
@@ -373,7 +373,7 @@ Shadow roll-off and Highlight roll-off show darktable's warning sign before thei
 
 - **The base primaries' Export profile** is listed, drawn disabled and refused, as the operation returns `NotPorted` for it until AgX reads the image context's output profile (decision 26).
 
-The promises, the tooltips, start from darktable's. They give the effect first, then darktable's word: "How far above mid-grey the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure)", "How the highlights ease into white. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white (darktable: shoulder power)", and the like. Where a short label is ambiguous, its full name says which group it is in. A script sends `SetControl { tool: "dynamic_range", control: "agx_subject_exposure", value: 1.0, done: true }`: the subject at +1 EV over mid-grey.
+The promises, the tooltips, give the effect in a photographer's words: "How far above mid-grey the white point is, in EV: lighter than this is clipped to white.", "How the highlights ease into white. Higher values keep their contrast for longer, at the cost of a more sudden drop near white.", and the like. Where a short label is ambiguous, its full name says which group it is in. A script sends `SetControl { tool: "dynamic_range", control: "agx_subject_exposure", value: 1.0, done: true }`: the subject at +1 EV over mid-grey.
 
 The Ukrainian and Polish words are the page's own, drafts awaiting native review like every locale's.
 
@@ -556,10 +556,10 @@ As built, the page of [The page](#the-page):
   - the roll-offs with their warnings (`shadow_roll_off_s_warning_follows_a_pending_change`, `agx-tones-line-dark`, `-light`);
   - then Look, with Saturation and Keep hues last, and Curve, closed at first, Curve gamma hidden while Keep S-shape is on.
 
-   Each tab's tooltip gives darktable's word (`tool-dynamic_range-tab-agx_tones-promise`, `-agx_colours-promise`).
+   Each tab's tooltip says what it holds, in plain words (`tool-dynamic_range-tab-agx_tones-promise`, `-agx_colours-promise`).
 - **Fit margin** is live, at +10.00 % by default.
 - **The wand** is in the header, left of ↺, its tooltip what it sets, and disabled with its reason for a method other than AgX. A click sends `Command::AutoAdjust` with Dynamic Range alone (`dynamic_range_s_wand_sets_the_ends_and_is_disabled_for_a_method_other_than_agx`, through the app's frame). The Toolbar's list holds it checked and last (`the_toolbar_s_list_checks_one_of_white_balance_and_colour_calibration`).
-- **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo". Its tooltip says what it sets from the selected area, Fit to photo's with darktable's word. A press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
+- **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo". Its tooltip says what it sets from the area you pick. A press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
 - **On Colours:**
   - Colour style first, a list of the three options with Custom, choosing one sending one `ApplyPreset` (`colour_style_lists_the_three_options_and_choosing_one_sends_it`, and through the frame `colour_style_sends_one_change_and_shows_the_option_the_values_hold`, where Contrast or Keep hues moving leaves the option shown);
   - then, with no group to open, Colour adjustments, drawn on while darktable's disable adjustments is off, its press storing the other value (`agx_draws_tones_and_colours_its_actions_disabled`, `colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off`);

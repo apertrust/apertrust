@@ -8,7 +8,7 @@ The Colour Equalizer is the tool `colour_equalizer`, version 1. It is darktable'
 
 - **Three tabs:** Hue, Saturation and Lightness (darktable's Brightness). Each has eight nodes, Red to Magenta, as a graph ([The graph](#the-graph)) or as eight sliders, by the **Show as** switch at the tab strip's end (Graph by default, Sliders as the other view). Both views edit the same values (decision 31). The choice is a per-tool setting, never in the edit (`[edit.show_as_sliders]`), and ⋯ gains the checked item Show as Sliders ([The sliders' tracks](#the-sliders-tracks)).
 - **Under every tab:** Range shift, then an options group (decision 100). It holds White point, Curve smoothing (on the Hue tab only) and Follow colour areas. While the guided filter is on, it also holds Hue radius, Saturation threshold, Threshold sharpness and Effect radius.
-- **Labels follow photographers' words** (decision 134). darktable's word stays in each tooltip, after the effect. Ids are the labels in snake_case (decision 136). The operation and its parameters keep darktable's names. The main differences:
+- **Labels follow photographers' words** (decision 134). each tooltip says the effect in a photographer's words (decision 172). Ids are the labels in snake_case (decision 136). The operation and its parameters keep darktable's names. The main differences:
 
 | darktable | Apertrust | Id |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Its header's tooltip says what it is for (`tool-colour_equalizer-description`, [
 
 It is darktable's color equalizer in the first pass (decision 2): darktable's page in its default layout, each curve's nodes on its graph, its controls in `gui_init`'s order, under labels in photographers' words.
 
-**Its words** (decision 134, rule 5; built): its labels speak photographers' words, darktable's word kept in each tooltip after the effect, as "Slides all eight colour ranges round the hue circle together (darktable: node placement)". The ids follow the labels (decision 136); the operation and its parameters keep darktable's names.
+**Its words** (decision 134, rule 5; built): its labels speak photographers' words, each tooltip saying the effect, as "Slides all eight colour ranges round the colour wheel together, so each catches slightly different hues." The ids follow the labels (decision 136); the operation and its parameters keep darktable's names.
 
 | darktable | Apertrust | Id |
 | --- | --- | --- |
@@ -165,7 +165,7 @@ Each control is one `colorequal` parameter, shown as darktable's slider shows it
 
 The nodes sit at hues `k · 45° + Range shift + 20°` in darktable UCS, red first. A hue node turns that range of hues, a saturation node scales its saturation and a lightness node its lightness, each spread between the nodes along a periodic curve whose sharpness Curve smoothing sets. White point, in EV, caps the lightness corrections. The guided filter limits the corrections to areas of one colour, weighted by saturation so greys are left alone.
 
-The promises, the tooltips, give the effect first, then darktable's word in brackets: Range shift "Slides all eight colour ranges round the hue circle together (darktable: node placement)", White point "… (darktable: white level)", and the guided filter's rows each with theirs. A node says what it changes ("Turns the hue of red tones."), a lightness node and Purple adding darktable's word (brightness, lavender). A full name says the node's tab, as darktable's shortcuts do: "Red hue", "Purple lightness" (the Ukrainian and Polish: "Відтінок: червоний", "Odcień: czerwony"). A script sends `SetControl { tool: "colour_equalizer", control: "blue_saturation", value: 25, done: true }`, and `apertrust-cli edit --set colour_equalizer.blue_saturation=25` does the same.
+The promises, the tooltips, give the effect in a photographer's words: Range shift "Slides all eight colour ranges round the colour wheel together, so each catches slightly different hues.", White point "The upper limit, in EV, for Lightness changes: they stay below this tone.", and the guided filter's rows each their own. A node says which way it moves the colour ("Shifts red tones towards orange (+) or magenta (−).", "Brightens (+) or darkens (−) blue tones."). A full name says the node's tab, as darktable's shortcuts do: "Red hue", "Purple lightness" (the Ukrainian and Polish: "Відтінок: червоний", "Odcień: czerwony"). A script sends `SetControl { tool: "colour_equalizer", control: "blue_saturation", value: 25, done: true }`, and `apertrust-cli edit --set colour_equalizer.blue_saturation=25` does the same.
 
 **White point's picker** (`white_point`) is darktable's, an area: the area's brightest luminance in EV, darktable's `log2f` of its maximum's Y (`color_picker_apply`). It is in the definition, as darktable's page has it; the renderer draws its quad once what it runs is built (decision 79, [pickers.md](../pickers.md)).
 

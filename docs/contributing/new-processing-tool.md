@@ -519,10 +519,10 @@ tool-vignetting-title = Vignetting
     .search = vignetting
 tool-vignetting-control-size-label = Size
 tool-vignetting-control-size-full = Size
-tool-vignetting-control-size-promise = How far from the centre the vignette begins, as a percentage of half the photo (darktable: fall-off start).
+tool-vignetting-control-size-promise = How far from the centre the vignette starts. Raise it to keep more of the photo clear.
 ```
 
-Write them in `en-GB`, the source, in British spelling, under darktable's labels or names of the tool's own that say what a row does to the photo, a tooltip ending with darktable's name in that case; translate them into `uk` and `pl` in the same change; add to `en-US` only the messages American English spells differently. `every_message_a_definition_implies_is_translated` fails on one missing, and `tools/check-ui-strings.sh` on an English literal in interface code ([gui.md](../gui.md#translation)).
+Write them in `en-GB`, the source, in British spelling, under darktable's labels or names of the tool's own that say what a row does to the photo. A tooltip says what the control does to the photo in a photographer's words, the effect first, then when to use it or which way to move it, in one or two short sentences; it stays close to darktable's meaning and never names darktable, nor gives darktable's word beside a label Apertrust renamed (decision 172). Translate them into `uk` and `pl` in the same change; add to `en-US` only the messages American English spells differently. `every_message_a_definition_implies_is_translated` fails on one missing, and `tools/check-ui-strings.sh` on an English literal in interface code ([gui.md](../gui.md#translation)).
 
 ### 6.7 When a custom widget is needed
 

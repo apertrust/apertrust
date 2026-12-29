@@ -16,7 +16,7 @@ Each control is one `hazeremoval` parameter as darktable shows it, with no facto
 - **Strength** says how much haze to remove. The transmission is one less the strength times the haze the dark channel finds.
 - **Distance** says how far into the scene. The transmission never falls below t_min = exp(−distance × depth), so a smaller distance leaves the far scene alone.
 - **Main controls:** Strength is the main control, and More (1) holds Distance ([Main controls](#main-controls)).
-- **Tooltips** are darktable's, in British English.
+- **Tooltips** are Apertrust's, in a photographer's words and close to darktable's meaning, in British English (decision 172).
 - **A script** sends `SetControl { tool: "haze_removal", control: "strength", value: 0.4, done: true }`, and `apertrust-cli edit --set haze_removal.strength=0.4` does the same.
 
 ### Rules a change keeps
@@ -95,7 +95,7 @@ The strength says how much haze to remove, a negative strength adding haze: the 
 
 The distance says how far into the scene: the transmission never falls below t_min = exp(−distance × depth), so a smaller distance leaves the far scene alone.
 
-The promises, the tooltips, are darktable's in British English: "Amount of haze reduction." and "Limit haze removal up to a specific spatial depth."
+The promises, the tooltips, say what each row does to the photo: "How much haze to take out. Raise it for clearer, more contrasty distance. Negative values add haze." and "How far into the scene the removal reaches. Raise it to clear haze in the distance; lower it to leave the far background alone."
 
 A script sends `SetControl { tool: "haze_removal", control: "strength", value: 0.4, done: true }`, and `apertrust-cli edit --set haze_removal.strength=0.4` does the same.
 

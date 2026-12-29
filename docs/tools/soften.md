@@ -18,7 +18,7 @@ Each control is one `soften` parameter as darktable's slider shows it, with two 
 - **Size** sets the blur's radius, in percent of the largest radius, 1 % of the image's diagonal, in whole pixels.
 - **Saturation and Brightness** scale the copy's HSL saturation and lightness before the blur.
 - **Mix** is the copy's weight. A mix of 0, once the tool is on, returns the operation's input.
-- **Tooltips** are darktable's, in British English.
+- **Tooltips** are Apertrust's, in a photographer's words and close to darktable's meaning, in British English (decision 172).
 - **Main controls:** none. The tool is always shown whole ([Main controls](#main-controls)).
 - **The tab** is the Complete workspace's Effects, last, after Grain (decision 38).
 - **A script** sends `SetControl { tool: "soften", control: "mix", value: 50, done: true }`, and `apertrust-cli edit --set soften.mix=50` does the same.
@@ -97,7 +97,7 @@ Soften mixes a blurred copy of the photo into it, the Orton effect:
 - the saturation and the brightness scale the copy's HSL saturation and lightness before the blur;
 - the mix is the copy's weight.
 
-The promises, the tooltips, are darktable's in British English: "The size of blur.", "The saturation of blur.", "The brightness of blur." and "The mix of effect.". A script sends `SetControl { tool: "soften", control: "mix", value: 50, done: true }`, and `apertrust-cli edit --set soften.mix=50` does the same.
+The promises, the tooltips, say what each row does to the glow: "How far the glow spreads. Raise it for a wider, dreamier haze.", "How colourful the glow is. Lower it for a more muted glow.", "How bright the glow is, in EV. Raise it for a stronger glow." and "How strongly the glow shows over the photo. At 0 the photo is unchanged.". A script sends `SetControl { tool: "soften", control: "mix", value: 50, done: true }`, and `apertrust-cli edit --set soften.mix=50` does the same.
 
 **Off until a control is written** (rule 4 of [README.md](README.md)). Every control starts at darktable's default, the operation's own, so the binding sets each only while it is off it. A mix of 0, once on, returns the operation's input (`docs/ports/soften.md`, Tool binding notes).
 
@@ -184,6 +184,6 @@ None.
 - **Switched** (decision 32): off until a control is written, every default darktable's.
 - **What binds while the tool is on:** each control only while off its default, which is the operation's own, bit for bit.
 - **Ranges, tracks, steps and decimals:** darktable's: its hard ranges, the tracks over them, as darktable sets no soft range, its computed steps, 1 % and 0.01 EV, and two decimals.
-- **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, with a full stop. Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised as the other tools' are, Ukrainian's "Пом'якшення" with darktable's apostrophe.
+- **Words:** darktable's labels from its `en@truecase` catalogue; the tooltips are Apertrust's own. Ukrainian and Polish labels from its `uk.po` and `pl.po` at the tag, capitalised as the other tools' are, Ukrainian's "Пом'якшення" with darktable's apostrophe.
 - **Row ids:** S, for Soften.
 - **S2's size:** moved to 100 %, not by one step: the radius moves in whole pixels, so a step changes nothing on the small test images.

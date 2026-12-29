@@ -353,7 +353,7 @@ One export can take haze removal's first round of tiles at full resolution and t
 
 The first pass's Haze removal tool (`crates/tools/src/processing/haze_removal.rs`, `docs/tools/haze-removal.md`) mirrors darktable's:
 
-- Strength and distance, on darktable's page, under darktable's labels and ranges, with darktable's tooltips ("amount of haze reduction", "limit haze removal up to a specific spatial depth"). Distance shows three decimals, as darktable's slider.
+- Strength and distance, on darktable's page, under darktable's labels and ranges, with tooltips in a photographer's words, close to darktable's ("amount of haze reduction", "limit haze removal up to a specific spatial depth") and never naming it ([0172](../decisions/0172-tooltips-in-photographers-words-never-naming-darktable.md)). Distance shows three decimals, as darktable's slider.
 - `compatibility_mode` and `adaptive` have no widget in darktable and are fixed, off and on.
 - darktable defines no presets for the module.
 - Both parameters are the kernel's own units; no transfer function.

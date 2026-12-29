@@ -105,7 +105,7 @@ Planned: the import of darktable's edits (decision 51), with `rgblevels`' decode
 
 #### The levels
 
-- **Black, grey and white** are darktable's `levels[c][0..2]`, as darktable stores them, from 0 to 1: the input that becomes black, the one that becomes middle grey, and the one that becomes white.
+- **Black, grey and white** are darktable's `levels[c][0..2]`, as darktable stores them, from 0 to 1: the input that becomes black, the one that sets the mid-tones, and the one that becomes white.
 - **Grey stays between black and white,** as darktable's handles keep it (`_rgblevels_move_handle`, `rgblevels.c`). The tool's follow writes (`ProcessingTool::follow`) hold the level written within 0 to 1, black at most white less 0.1 and white at least black plus 0.1, and grey at least 0.05 from each. Grey, which a black or white written past it pushes, moves with them. A level written past its bound is held at it (`levels::held`).
 - **A drag keeps grey's place** between black and white as either moves, from where the drag starts, as darktable's does (`_rgblevels_move_handle`): `levels::moved` applies darktable's rule to the handle's target and the share the drag captured, with darktable's gaps. The follow writes stay as they are for `SetControl` and `--set`, which have no drag to keep a share from; a level written alone is held between its neighbours.
 - **Values imported** from darktable keep what darktable stored, grey closer than 0.05 to black or white included. A level below 0 or above 1, which darktable's pickers can store, is refused by `unbind` (`Unbound`, decision 51), since the levels hold 0 to 1.
@@ -162,9 +162,9 @@ An options group (decision 100), closed and last under Fit to photo on every tab
   - Both instances move together, and a change rebuilds the plan.
   - Wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, where it runs or would run. So on Final tones the histogram resembles Scopes'.
   - The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses.
-  - Its ids and options are Curves' (`levels::WORKS_ON`, `levels::PLACES`, Curves' own), its words Curves' but naming rgb levels, each option with its own tooltip in the list:
+  - Its ids and options are Curves' (`levels::WORKS_ON`, `levels::PLACES`, Curves' own), its words Curves', each option with its own tooltip in the list:
   - the row: "What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it."
-  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve. As darktable places rgb levels."
+  - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve."
   - Final tones: "After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'."
 - **Choosing a place** is a control's change: it turns Levels on, as any does (decision 115), and on at every level's default it still plans no instance, so the photo stays as it was. A place switched while the tool stays off, by a paste or a preset's values, changes nothing.
 

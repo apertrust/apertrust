@@ -161,20 +161,20 @@ In the well's order. Each group is one button of the well, even a group of one c
 | Group | Cursor | Its tooltip, after its name and key | Gestures | Where | When |
 | --- | --- | --- | --- | --- | --- |
 | Select | Select | "Click a mark to select it, drag to move it; drag elsewhere to pan a zoomed photo" | Click, drag | Viewer | Phase 2; marks to select come with stored samples (79.14) and masks |
-| Pick | White Balance | "Click a neutral area, or drag one" | Its picker's ([pickers.md](pickers.md#on-the-photo)) | Viewer | Phase 2 |
+| Pick | White Balance | "Click something that should be white or grey, or drag over an area of it." | Its picker's ([pickers.md](pickers.md#on-the-photo)) | Viewer | Phase 2 |
 | Pick | Exposure | Its picker's own words, which follow Picker target ([Actions and words](#actions-and-words)) | Its picker's | Viewer | Phase 2 |
 | Pick | Exposure · Reference | "Click an area to keep as the reference, or drag one" | Its picker's | Viewer | Phase 2 |
 | Pick | Colour Calibration · Light from an area | "Click an area, or drag one" | Its picker's | Viewer | Phase 2, with its pick (79.9) |
-| Pick | Colour Balance · Global hue, Shadows hue, Mid-tones hue and Highlights hue, an icon for each | "Click an area, or drag one" | Its picker's | Viewer | Phase 2, with its pick (79.10) |
+| Pick | Colour Balance · Global hue, Shadows hue, Mid-tones hue and Highlights hue, an icon for each | "Click, or drag over an area, to set the tint from it." | Its picker's | Viewer | Phase 2, with its pick (79.10) |
 | Pick | Each other tool's main pickers, AgX's and the rest | Its picker's own words | Its picker's | Viewer | With its tool's pick in the app |
 | Pick | Tone Equalizer (its Adjust on the photo) | "Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone, then ↑ ↓ raise or lower it. Esc ends it." | Its fixed place: a click a point, a drag nothing; the scroll | Viewer | Built (decision 139) |
 | Colour picker | Colour picker | "Shows the colour of the point or area it holds; click for a point, drag for an area" | Its picker's | Viewer | With the Colour picker (79.16) |
-| Crop | Crop | "Drag a corner or an edge to resize, Shift keeps the aspect and the centre; drag inside to move, Shift only vertically, Cmd only horizontally; right-click resets the frame", Ctrl in place of Cmd off the Mac | A drag: on a corner or an edge resizing the frame, inside it moving it; a right-click resetting it | Viewer | Built ([Photo modes](#photo-modes)) |
-| Geometry | Freehand rotation | "Drag to rotate, inside the crop area in Original format to move it, or right-drag along a line that should be level or upright" | A drag: inside the crop area in Original format moving it, elsewhere rotating; a right-drag a Shape, the line Rotation levels | Viewer | Built ([Photo modes](#photo-modes)) |
+| Crop | Crop | "Drag a corner or edge to resize; Shift resizes about the centre, keeping the proportions. Drag inside to move; Shift moves only vertically, Cmd only horizontally. Right-click resets the frame to the largest the aspect allows.", Ctrl in place of Cmd off the Mac | A drag: on a corner or an edge resizing the frame, inside it moving it; a right-click resetting it | Viewer | Built ([Photo modes](#photo-modes)) |
+| Geometry | Freehand rotation | "Drag to turn the photo. Right-drag along a line that should be level or upright to set the angle. In Original format, dragging inside the crop area moves the crop." | A drag: inside the crop area in Original format moving it, elsewhere rotating; a right-drag a Shape, the line Rotation levels | Viewer | Built ([Photo modes](#photo-modes)) |
 | Geometry | Straighten | "Straightens the photo automatically." | Nothing yet: it comes in a later version, so its cursor is drawn disabled | Viewer | Planned, after 0.1; drawn disabled |
-| Geometry | Vertical | "Drag each end onto an edge that should be upright; Apply or Enter fits" | Its two lines' ends and middles dragged; Apply; a right-click resets its lines | Viewer | Rotate and Perspective's 0.2 follow-up |
-| Geometry | Horizontal | "Drag each end onto an edge that should be level; Apply or Enter fits" | As Vertical's | Viewer | Rotate and Perspective's 0.2 follow-up |
-| Geometry | Rectangle | "Drag each corner onto the facade's corner; Apply or Enter fits both directions" | Its four corners and edges dragged; Apply; a right-click resets them | Viewer | Rotate and Perspective's 0.2 follow-up |
+| Geometry | Vertical | "Drag the ends of both lines onto edges that should be upright." | Its two lines' ends and middles dragged; Apply; a right-click resets its lines | Viewer | Rotate and Perspective's 0.2 follow-up |
+| Geometry | Horizontal | "Drag the ends of both lines onto edges that should be level." | As Vertical's | Viewer | Rotate and Perspective's 0.2 follow-up |
+| Geometry | Rectangle | "Drag each corner onto a corner of a rectangle in the photo, such as a facade's." | Its four corners and edges dragged; Apply; a right-click resets them | Viewer | Rotate and Perspective's 0.2 follow-up |
 | Mask | Brush | "Paint the layer's mask; Alt subtracts" | Stroke | Viewer | Phase 4 |
 | Mask | Linear gradient | "Drag from full strength to none" | Shape | Viewer | Phase 4 |
 | Mask | Radial gradient | "Drag from the centre" | Shape | Viewer | Phase 4 |

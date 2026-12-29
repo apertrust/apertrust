@@ -73,7 +73,7 @@ It drives one operation, `sigmoid` ([../ports/sigmoid.md](../ports/sigmoid.md)),
 
 ### The page
 
-The board's (decision 146), under the Method row, AgX's two tabs (`sigmoid_tones`, `sigmoid_colours`), the tab selected staying across a switch of method. Each tab's tooltip gives darktable's words: contrast, skew and display luminance for Tones; color processing, preserve hue and primaries for Colours.
+The board's (decision 146), under the Method row, AgX's two tabs (`sigmoid_tones`, `sigmoid_colours`), the tab selected staying across a switch of method. Each tab's tooltip says what it holds, in plain words, never naming darktable (decision 172).
 
 **Tones,** top to bottom:
 

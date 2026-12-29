@@ -118,7 +118,7 @@ A script sends `SetControl { tool: "raw_black_white_point", control: "white_poin
 
 **Not copied:** darktable flags the module `IOP_FLAGS_UNSAFE_COPY` (`rawprepare.c`, `flags`), so copying a history to other images leaves it out, a raw's levels being its own. Copy Edit and Apply Edit skip it the same way.
 
-The words are darktable's labels and tooltips from its `en@truecase` catalogue, in British English, with a full stop. darktable's tooltip for each level is its label, "Black level 0." and "White point.". Flat field correction's is "Raw flat field correction to compensate for lens shading.". Ukrainian and Polish are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
+The words are darktable's labels from its `en@truecase` catalogue, in British English. darktable's tooltip for each level is its label, where Apertrust's says what the level does: Black level 0 "The raw value counted as black for the sensor pixels at the top left of each 2 by 2 block. Raising it darkens the shadows.", White point "The raw value treated as white, where highlights clip. Lowering it brightens the photo and clips highlights sooner.", Flat field correction "Evens out brightness that falls off towards the corners, using a correction map stored in the raw. Only some raws carry one." (decision 172). Ukrainian and Polish labels are from darktable's `uk.po` and `pl.po` at the tag, capitalised as the other tools' are.
 
 #### Sliders against darktable
 
@@ -221,6 +221,6 @@ What darktable's page has or does that the panel does not yet:
 - **The crop margins:** owned with no control, at the raw's values, so nothing sets them; `--param` is refused as for a parameter the tool fixes (`ProcessingTool::fixed`). Every operation parameter has at most one owning tool ([standards/tools.md](../../standards/tools.md#owners-and-depth); `tool-bindings`).
 - **An image that is not a raw:** every control unavailable, drawn disabled, where darktable shows a page with a sentence in place of the sliders.
 - **Order in `TOOLS`:** first, so the session reports it and an edit saves it first.
-- **Words:** darktable's labels and tooltips from its `en@truecase` catalogue, the tooltips its labels where `gui_init` sets them so; Ukrainian and Polish from its `uk.po` and `pl.po` at the tag, capitalised. Polish keeps darktable's "Korekta płaskich obszarów" for the label and "korekcja płaskiego pola" in the tooltip.
+- **Words:** darktable's labels from its `en@truecase` catalogue; Ukrainian and Polish labels from its `uk.po` and `pl.po` at the tag, capitalised. The tooltips are Apertrust's own (decision 172). Polish keeps darktable's "Korekta płaskich obszarów" for the label.
 - **Row ids:** R, for Raw Black/White Point.
 - **The rows:** R0 to R4. No first step, as the tool adds no operation, and no layer row, as it works on the background only; R4 for the operation's guard on a white point at or below a black level.

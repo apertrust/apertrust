@@ -33,7 +33,7 @@ None of these is a selection: each is computed by the tool, and none is drawn or
    - the colour equalizer, whose page stays darktable's with its labels renamed;
    - AgX, whose page of Apertrust's own design takes them ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)).
 
-   A label that names darktable's maths, a filter, an estimator, a filter's parameter, a fulcrum or a curve's geometry names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
+   A label that names darktable's maths, a filter, an estimator, a filter's parameter, a fulcrum or a curve's geometry names its effect, its tooltip says the effect in a photographer's words ([0172](0172-tooltips-in-photographers-words-never-naming-darktable.md)). Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
 
 The names:
 
@@ -94,7 +94,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule. Th
 - darktable's label paths in its shortcut files, mapped to the ids through each port's table;
 - the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** the tone equalizer's words, with its page. Colour Balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's words are built, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)): its tabs, nodes and options in Hue, Saturation and Lightness, Purple, Range shift and the rest of the table. They are in en-GB, en-US, Ukrainian and Polish, each tooltip giving the effect, then darktable's word. Its presets' names wait for the presets. AgX's words are built, with its page ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and their ids, in en-GB, en-US, Ukrainian and Polish. The `View` end items are named so as they are built.
+**Built:** the tone equalizer's words, with its page. Colour Balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's words are built, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)): its tabs, nodes and options in Hue, Saturation and Lightness, Purple, Range shift and the rest of the table. They are in en-GB, en-US, Ukrainian and Polish, each tooltip giving the effect in a photographer's words. Its presets' names wait for the presets. AgX's words are built, with its page ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)) and their ids, in en-GB, en-US, Ukrainian and Polish. The `View` end items are named so as they are built.
 
 ## Options considered
 
@@ -108,8 +108,8 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule. Th
 - **Guide.** The guided filter's word, which means nothing to a photographer.
 - **Fulcrum** for colour balance rgb's white point, contrast pivot and mid-tones centre: darktable's maths word, which a photographer does not use.
 - **Brilliance kept,** or **Colour brightness:** brilliance is an everyday word but not a photographer's, and a tone control elsewhere carries the same name with another meaning; colour brightness says greys stay put, which they do not.
-- **darktable's labels kept on the colour equalizer.** Brightness, node placement, hue curve and the guided filter's words name its maths, where Hue, Saturation and Lightness are the words photographers know for a range of colours. Each tooltip keeps darktable's word.
-- **darktable's labels kept on AgX.** Relative exposure, pivot, toe, shoulder, attenuation, purity boost and rotation name the curve's and the primaries' geometry, where White point, Subject, roll-off, fade and restore name what a photographer sees. Each tooltip keeps darktable's word.
+- **darktable's labels kept on the colour equalizer.** Brightness, node placement, hue curve and the guided filter's words name its maths, where Hue, Saturation and Lightness are the words photographers know for a range of colours. Each tooltip says the effect in a photographer's words.
+- **darktable's labels kept on AgX.** Relative exposure, pivot, toe, shoulder, attenuation, purity boost and rotation name the curve's and the primaries' geometry, where White point, Subject, roll-off, fade and restore name what a photographer sees. Each tooltip says the effect in a photographer's words.
 - **One shared noun for every show button,** such as "Show affected areas". It hides what each one shows; naming the thing shown says it in two words.
 
 ## Consequences

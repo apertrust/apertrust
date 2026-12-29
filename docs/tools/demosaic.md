@@ -139,7 +139,7 @@ The method is live, its unported methods drawn disabled, as Exposure's Mode list
 
 So a Bayer raw shows Method, Colour smoothing, Match greens and Capture sharpen, and an X-Trans raw Method, Colour smoothing and Capture sharpen, as darktable's panel does ([D5](#invariants)). Capture sharpen takes only off, so its group never shows. On an image that is not a raw, where darktable's page says demosaic does not apply, every control is unavailable.
 
-The promises, the tooltips, are darktable's in British English: "How many colour smoothing median steps after demosaicing", "Green channels matching method. Only applies for some old sensors", "Capture sharpen recovers details lost due to in-camera blurring…", and the like. The method's are its two, for Bayer and X-Trans sensors, in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
+The promises, the tooltips, say in British English what each row does to the photo: "How many passes smooth colour speckle and false colour after demosaicing. More passes smooth more.", "Evens out a small brightness difference between the sensor's two green channels. Only some older sensors need it.", "Recovers detail lost to blur inside the camera, from diffraction, the anti-aliasing filter or similar.", and the like. The method's covers Bayer and X-Trans sensors in one ([Gaps](#gaps), 3). A script sends `SetControl { tool: "demosaic", control: "method", value: …, done: true }`, which takes the sensor's ported method and refuses every unported one and every other sensor's.
 
 **Presets:** darktable's demosaic has none.
 
@@ -213,7 +213,7 @@ What darktable's page has or does that the panel does not yet:
 
 1. **A Bayer4 sensor's rows.** The method lists a Bayer4 sensor's three methods (decision 30), but rows follow the method alone. VNG4 is a Bayer sensor's method too, so a Bayer4 raw shows colour smoothing, match greens and capture sharpen, which darktable hides there. The engine renders no Bayer4 raw.
 2. **Another sensor's stored method's rows.** An edit from another sensor's photo may hold its method, which the method shows last, chosen and disabled, and refuses as a command (decision 30). Its rows follow it as stored: Match greens is hidden on a Bayer raw holding Markesteijn 1-pass. darktable's `gui_changed` (`demosaic.c`, lines 1556 to 1579) maps it to the sensor's method, shows that one's rows and writes it back. Decision 30 leaves this open.
-3. **The method's tooltip,** darktable's per sensor, for Bayer and X-Trans: one promise holds both.
+3. **The method's tooltip,** one promise for Bayer and X-Trans, where darktable words one per sensor.
 4. **Sharp centre's condition.** darktable shows it only while corner boost is off 0; rows follow a choice or a toggle, so it stays in the group, which shows only while capture sharpen is on, not ported.
 5. **The quads** come with what they run. Their rows never show while their methods and capture sharpening are not ported.
    - Dual threshold's, contrast sensitivity's and corner boost's mask views (showmask) are each a `View` end item, named Show demosaic split, Show sharpened areas and Show radius (decision 134).

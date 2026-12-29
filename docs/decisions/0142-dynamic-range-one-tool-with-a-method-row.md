@@ -20,7 +20,7 @@ AgX is the only tone mapper ported as a tool. Sigmoid's and filmic rgb's operati
 
 **The Method row:** a segmented choice (`ChoiceStyle::Segmented`), the first row under the header, above the tabs, with no label. Its options are the methods ported, listed from the simplest to the most advanced, so the simplest is met first: Sigmoid, two main sliders, then AgX. AgX stays the default wherever it stands on the row. Filmic and Spektrafilm, as they are ported, take their places by the same rule.
 
-- **Each segment's tooltip** says what the method is for, then darktable's module.
+- **Each segment's tooltip** says what the method is for and what it gives.
 - **The segments are sized to their names,** the spare room shared. At the Tools panel's narrowest, 240 points, their padding tightens to 5 points. Where a translation makes the names too long for the room, the row falls back to a list (planned).
 - **Spektrafilm's segment** is dimmed until its film data is downloaded, its tooltip saying so (planned with its port).
 

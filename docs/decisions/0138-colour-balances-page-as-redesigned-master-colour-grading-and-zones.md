@@ -57,7 +57,7 @@ Fit white point writes White point alone, a row of the group, so a wand on the g
 
 **The tonal ranges' graph** is a read-only custom row that edits no control, `Widget::TonalRanges`. It draws darktable's three weights (`opacity_masks`) from the tool's values, pending ones included, so it follows a drag of the three rows. The weights' formula is computed on the CPU by `apertrust-color`, beside the kernel's own, so the graph draws what the kernel applies ([0065](0065-names-and-crates.md), [0125](0125-rotate-and-perspectives-geometry-on-the-cpu-in-apertrust-color.md)).
 
-**Tooltips** give the effect, then darktable's word: Brightness's is "Brighter or darker, each colour keeping its saturation (darktable: global brilliance)". Every explanation is a tooltip; nothing sits inline.
+**Tooltips** give the effect in a photographer's words: Brightness's is "Brightens or darkens the colours of the whole photo; each keeps its saturation". Every explanation is a tooltip; nothing sits inline.
 
 **The names:**
 
