@@ -541,11 +541,10 @@ pub fn owner<'m>(
 /// range other than its default changes the value the binding sets for the parameter, or
 /// the operation's own where it sets none, from the tool's defaults on, or from them with
 /// one option of a choice chosen, one drawn disabled included, which still binds where a
-/// photo holds it (Lens Correction's Lensfun database, bound by the tests' tool), so that
-/// a control of a method the defaults do not choose, as Dynamic Range's Sigmoid controls,
-/// is found. For a client that holds a
-/// parameter and needs the control that drives it, as `preview --zoom --change` does: one
-/// is the control, none means no number control drives it, several that none is the one.
+/// photo holds it, so that a control of a method the defaults do not choose, as Dynamic
+/// Range's Sigmoid controls, is found. For a client that holds a parameter and needs the
+/// control that drives it, as `preview --zoom --change` does: one is the control, none
+/// means no number control drives it, several that none is the one.
 /// Controls in the definition's order.
 pub fn drivers(
     tool: &dyn ProcessingTool,
