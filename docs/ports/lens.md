@@ -360,7 +360,7 @@ On test 0145's X-T3 data, emulated in f32 at 6240 × 4160 (the case's real size 
 
 The readout shows the description of the `modify_flags` value with those bits ("all", "distortion & TCA", …).
 
-The operation crate offers `corrections_done(params, image)`, a pure port of 5.8.0's `_check_corrections_md` (decision 25). The engine's session, which holds the operations, computes it when the tool's values or the photo change and reports it with the tool's state. The renderer draws the `modify_flags` option those bits name. `apertrust-tools` stays free of operation crates (decision 28).
+The operation crate offers `corrections_done(params, image)`, a pure port of 5.8.0's `_check_corrections_md` (decision 25), and beside it the Lensfun method's shading warning, `shading_overcorrected(params, image)` ([lens-lensfun.md](lens-lensfun.md#the-shading-warning)), both built. The engine's session, which holds the operations, is to compute them when the tool's values or the photo change and report them with the tool's state (planned: no hook of `Operation` asks an operation for them yet). The renderer draws the `modify_flags` option those bits name. `apertrust-tools` stays free of operation crates (decision 28).
 
 ## Per pixel (`process`, `_process_md`)
 
