@@ -30,6 +30,7 @@ pub mod history;
 pub mod import;
 pub mod instance;
 pub mod jobs;
+pub mod lost;
 pub mod menus;
 pub mod metadata;
 pub mod mirror;

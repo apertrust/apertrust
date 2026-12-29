@@ -108,6 +108,14 @@ pub(crate) use start::command_line_given as command_line;
 /// (decision 122).
 pub(crate) const ONE_PROCESS: bool = true;
 
+/// Nothing: Android's alerts are drawn in the window, which a lost graphics device cannot
+/// draw, and it has no system alert the app can show from the frame, so the words reach
+/// the log alone (`lost`).
+pub(crate) fn native_alert(title: &str, text: &str, button: &str) {
+    let _ = button;
+    tracing::error!(target: "gpu", "{title}. {text}");
+}
+
 /// The APK's kind is an asset of the APK, which nothing reads yet, so an Android app with
 /// no kind offers no update check meanwhile (`package`).
 pub(crate) const KIND_UNREAD: bool = true;

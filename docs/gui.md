@@ -398,6 +398,7 @@ flowchart LR
 
 Decision 120. eframe calls `App::logic` before each frame, and alone while the window is minimised, then `App::ui`. `logic` calls one method per step, in this order:
 
+0. a lost graphics device ends the app, and the frame goes no further (`end_if_lost`, [A lost graphics device](#a-lost-graphics-device));
 1. the start marker;
 2. a touchpad's pinch on Wayland read from the window's first frame (`follow_pinch`), each frame's raw input taking what it zoomed by before `logic`;
 3. the system's opens and the second starts' hand-offs (`take_opened`);
@@ -2772,8 +2773,18 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
   - on Windows, they give no main instruction and make the first button the default;
   - on Linux, they run zenity, a GTK program of its own, with no parent. It is missing from many KDE and minimal installs and from a Flatpak's sandbox. A zenity that cannot run answers Cancel, so a confirmation could never be confirmed.
 
-  rfd stays for the file dialogs.
+  rfd stays for the file dialogs, and for the one message the window cannot draw ([A lost graphics device](#a-lost-graphics-device)), which on Windows is a `MessageBoxW` with the system's own OK, the one exception to the rule about the words below.
 - **Not Windows' task dialog:** it stays light in the dark themes, even with Windows itself in dark mode, which no supported call changes. The app's other dialogs there are its own and themed ([0069](decisions/0069-dialogs-on-windows-and-linux-framed-by-the-host.md)). So Windows draws its alerts as Linux does.
+
+##### A lost graphics device
+
+The window draws on the engine's device (decision 17), so once the driver has lost it, as a GPU reset does, nothing the window draws can show, and egui-wgpu's renderer panics on it. The window cannot draw its own alert either. The app says so in the system's own alert, built on rfd's message dialog (`platform::native_alert`), and ends (decision 145; `crates/app/src/lost.rs`).
+
+- **The check** is the top of `App::logic`, before any step of the frame ([The frame's steps](#the-frames-steps)): `GpuContext::lost`, which the device-lost callback sets, says the device is lost. A frame after the end has begun draws nothing, `App::ui` returning at once.
+- **The end** writes what Quit writes, without anything that needs the GPU: the window's place and the settings. Where the window found the loss first, it wakes the session with `FreeMemory`, which changes nothing: an idle session blocks until a command comes, and only a turn, which with the device lost saves an unsaved edit, closes the photo and tells `DeviceLost`. It waits up to two seconds for that word and for the edit's write, then writes the exit's own (`on_exit`), says so in the alert and ends the process with status 3: no panic, no signal and no crash report. The next start says nothing. The device is never opened again and the app never starts itself again.
+- **The alert** comes after that wait. It is "The graphics card stopped", with the body "Your edits are saved. Apertrust can't go on without the graphics card, so it will close. Open Apertrust again to go on.", or, where the save could not be confirmed in the two seconds (the session did not answer, its write failed, a change it refused for the loss was never applied, or a Metadata field's draft was never sent), "Your last change may not be saved. …" in its place (`alert-lost-message-unsaved`); the driver's reason under it in English ("The driver said: …"), and one button, Close. It is in the app's language, `alert-lost-*`. It is asked once, and its title and text are logged first, so they reach the log wherever the alert shows nothing. It is rfd's message dialog: on the Mac, with no parent window, `CFUserNotificationDisplayAlert`, with the button's own label. On Windows rfd is built without `common-controls-v6`, so it is `MessageBoxW`, whose one button is the system's own OK, in the system's language: the one place the alerts' rule that a button never takes the system's own OK does not hold, as the task dialog that keeps the label needs a manifest and a feature this one dialog does not justify. On Linux it is zenity's, which rfd runs with `--no-markup`, so the words show as they are, and which shows nothing where zenity is missing. Android has no such alert, and the words reach the log alone.
+- **Three places lead to it,** each calling `lost::Ending::end`: the frame's check; the panic hook, for a loss that lands between the check and the window's paint, which panics inside egui-wgpu, where a panic of the main thread while the device is lost is the same end, without the exit's writes and with the "may not be saved" wording, since nothing waits to know, a panic while the end is under way going on as before; and the session's own `SessionError::DeviceLost` (`Reaction::DeviceLost`), should it arrive before the frame's check. A panic of another thread, or with the device whole, goes on as before.
+- **By hand,** a debug build with `APERTRUST_LOSE_DEVICE=SECONDS` set destroys the window's device that long after it opens, which wgpu reports lost as a driver's reset is ([standards/commands.md](../standards/commands.md)). The alert itself is a hand check, as the tests record it (`testing::lost::Recording`).
 
 ##### Built on the Mac, Windows and Linux
 

@@ -82,3 +82,30 @@ fn a_lost_device_saves_the_edit_closes_the_photo_and_is_told_once() {
     assert_eq!(driven.engine.applied, taken + 2);
     remove(&path);
 }
+
+/// The edit's write as the loss is told answers the commands applied before it, never the
+/// turn's own, which it refuses: a change the session never applied is not reported saved.
+#[test]
+fn the_save_at_the_loss_is_through_the_commands_before_the_refused_ones() {
+    let path = scratch("lost-device-through");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&path);
+    driven.run([set("grain", ControlValue::Number(20.0), false)]);
+    let applied = driven.engine.applied;
+    destroyed(&driven.gpu);
+    let reason = driven
+        .gpu
+        .lost()
+        .expect("the destroyed device is lost")
+        .to_owned();
+
+    // One more change, which the turn that tells the loss refuses.
+    let refused = applied + 1;
+    driven.engine.device_lost(&reason, 1, refused);
+    let writes = driven.writes();
+    assert!(
+        matches!(&writes[..], [Event::Saved { through, .. }] if *through == applied),
+        "{writes:?} for the change {refused} refused"
+    );
+    remove(&path);
+}

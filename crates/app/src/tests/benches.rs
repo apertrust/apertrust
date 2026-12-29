@@ -758,6 +758,9 @@ pub(super) fn parts(
         hardware: hardware::Running::default(),
         notice: None,
         present_mode: None,
+        // No device in a test's app: a test that needs the loss gives it one (`watching`, in
+        // `tests/lost_device.rs`).
+        lost: Arc::new(lost::Ending::new(None, Arc::new(stand.ends()))),
     }
 }
 

@@ -1927,6 +1927,16 @@ alert-samples-failed-damaged = The download isn’t the file expected, and was d
 alert-samples-failed-release = Release { $release } of the sample photos can’t be found.
 alert-samples-failed-file = { $path } can’t be written: { $reason }
 alert-samples-failed-button = OK
+# Said by the system's own alert, since the window cannot draw one, when the graphics
+# card's device is lost (decision 145): the driver reset the card, or the card or its
+# driver went away. The app closes, its edit saved, or, where the save could not be
+# confirmed in time, maybe not (alert-lost-message-unsaved). $reason is the driver's own
+# word for it, in English.
+alert-lost-title = The graphics card stopped
+alert-lost-message = Your edits are saved. { app-name } can’t go on without the graphics card, so it will close. Open { app-name } again to go on.
+alert-lost-message-unsaved = Your last change may not be saved. { app-name } can’t go on without the graphics card, so it will close. Open { app-name } again to go on.
+alert-lost-detail = The driver said: { $reason }
+alert-lost-button = Close
 # What Check for Updates… tells (decision 149). $app is the app's name, Apertrust Nightly
 # for a development build; $version the newer version and $current the running one; $page
 # the download page's address; $reason why the check failed, in English.

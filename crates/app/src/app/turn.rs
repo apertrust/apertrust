@@ -86,6 +86,8 @@ impl App {
     )]
     pub(crate) fn drain(&mut self, ctx: &egui::Context) {
         let mut show = jobs::Show::Nothing;
+        // The loss of the device the session told, which ends the app once its events are in.
+        let mut lost = None;
         for event in self.session.events() {
             // An edit not saved over another program's file, in the person's words.
             let event = match event {
@@ -226,8 +228,15 @@ impl App {
                         let said = jobs::notice_words(&message, &words);
                         self.status = Some((said, ctx.input(|i| i.time)));
                     }
+                    Reaction::DeviceLost(reason) => lost = Some(reason),
                 }
             }
+        }
+        if let Some(reason) = lost {
+            // The session saved the edit as it told the loss: an end that waits for it
+            // need not wake the session.
+            self.lost.session_told();
+            self.end_for_lost(&reason, ctx);
         }
         let session = &self.session;
         reopened(&mut self.reopening, &mut self.mirror, &mut |command| {

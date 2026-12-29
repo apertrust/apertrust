@@ -92,6 +92,32 @@ pub(crate) fn say_refused(alerts: &mut Alerts, dialogs: &mut AppDialogs, ctx: &e
     let _ = (alerts, dialogs, ctx);
 }
 
+/// Tells the person `text` under `title` in the system's own alert, with one button, and
+/// returns once it is closed: for the one thing the window cannot say, that its graphics
+/// device is lost, so nothing it draws can show (`lost`). rfd's message dialog, which asks
+/// no GPU:
+///
+/// - on the Mac, with no parent window, `CFUserNotificationDisplayAlert`, its button
+///   labelled `button`;
+/// - on Windows, `MessageBoxW`, since rfd is built without `common-controls-v6`: its button
+///   is the system's own OK, in the system's language, not `button`, the one place the
+///   alerts' rule that a button never takes the system's own OK does not hold, as the
+///   task dialog that would keep `button` needs a manifest and a feature this one dialog
+///   does not justify;
+/// - on Linux, zenity, which rfd runs with `--no-markup`, so the words show as they are,
+///   and which, where it is missing, shows nothing.
+///
+/// The caller logs the words first (`lost::System`), so they reach the log wherever the
+/// alert shows nothing. Not [`Alerts`], whose confirmations the window draws.
+pub(crate) fn native_alert(title: &str, text: &str, button: &str) {
+    let _ = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(title)
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::OkCustom(button.to_owned()))
+        .show();
+}
+
 /// The part of the root `ui` the interface is laid out in, where it is not the whole
 /// window: none on a desktop, whose window no system bar covers.
 pub(crate) fn within_bars(ui: &mut egui::Ui) -> Option<egui::Ui> {

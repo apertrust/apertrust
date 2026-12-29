@@ -140,6 +140,7 @@ mod lens_warning_lines;
 mod levels_histogram;
 mod levels_page;
 mod levels_pickers;
+mod lost_device;
 mod menu_bar;
 mod more_line;
 mod one_shot_pickers;

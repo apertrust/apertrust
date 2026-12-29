@@ -37,8 +37,8 @@ pub(crate) mod channel;
 
 pub(crate) use super::desktop::{
     KIND_UNREAD, Lifecycle, ONE_PROCESS, REPORTS_VOLUMES, SIZES_WINDOW, ask_files, asked,
-    command_line, files_allowed, find_folders, give_machine_id, listed_volumes, save_asked,
-    say_refused, within_bars,
+    command_line, files_allowed, find_folders, give_machine_id, listed_volumes, native_alert,
+    save_asked, say_refused, within_bars,
 };
 pub(crate) use super::drawn_menus::NativeMenus;
 

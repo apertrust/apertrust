@@ -39,6 +39,8 @@ cargo run --release -p apertrust -- --safe-mode           # graphics card and AP
 cargo run -p apertrust -- --help                          # the app's command line
 cargo run --release -p apertrust -- --list-adapters [auto|dx12|vulkan]   # Settings' helper: an API's adapters as lines, no window
 cargo run -p apertrust -- --list-help-topics              # every Help topic the app opens, one a line, no window (decision 97)
+APERTRUST_LOSE_DEVICE=5 cargo run -p apertrust              # debug build only: the window's device destroyed after 5 s, to see the message a lost
+                                                          # graphics device gives and the app end with status 3 (decision 145)
 cargo run -p apertrust-ui --example gallery    # tokens, themes, icons, components
 UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test gallery   # accept changed snapshots; review them like golden images
 ```

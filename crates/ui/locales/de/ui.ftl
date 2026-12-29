@@ -1413,6 +1413,11 @@ alert-samples-failed-damaged = Der Download ist nicht die erwartete Datei und wu
 alert-samples-failed-release = Die Version { $release } der Beispielfotos wurde nicht gefunden.
 alert-samples-failed-file = { $path } kann nicht geschrieben werden: { $reason }
 alert-samples-failed-button = OK
+alert-lost-title = Die Grafikkarte ist ausgefallen
+alert-lost-message = Deine Änderungen sind gespeichert. { app-name } kann ohne die Grafikkarte nicht weiterarbeiten und wird beendet. { app-name } erneut öffnen, um fortzufahren.
+alert-lost-message-unsaved = Deine letzte Änderung ist möglicherweise nicht gespeichert. { app-name } kann ohne die Grafikkarte nicht weiterarbeiten und wird beendet. { app-name } erneut öffnen, um fortzufahren.
+alert-lost-detail = Der Treiber meldet: { $reason }
+alert-lost-button = Schließen
 samples-no-alert = Beispielfotos holen fragt nach, bevor es sie herunterlädt, und diese Frage kann hier noch nicht angezeigt werden.
 samples-no-pictures = Auf diesem Computer gibt es keinen Ordner „Bilder“, in den die Beispielfotos gelegt werden könnten.
 
