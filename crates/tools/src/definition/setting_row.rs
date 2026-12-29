@@ -138,7 +138,9 @@ pub struct FieldList {
     /// The values operations compute that the list is worked out from, each of an operation
     /// the tool owns a parameter of ([`apertrust_plugin::Operation::computed`], asked with
     /// the same id), by id: an id of another list's, or of a computed value's row, is the
-    /// same value when the operation is the same.
+    /// same value when the operation is the same. While the tool is off the session keeps
+    /// them by the tool's own values, so each must read only the tool's parameters, never
+    /// its input or another tool's values.
     pub reads: &'static [ComputedRead],
 }
 

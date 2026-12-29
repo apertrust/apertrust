@@ -1027,6 +1027,7 @@ impl Engine {
             photo: photo.clone(),
             failed: values::Failed::default(),
             noted: notes::Logged::default(),
+            off_lists: values::OffLists::default(),
             options,
             rows,
             held: Held::default(),
@@ -1123,6 +1124,7 @@ impl Engine {
             photo.base = Base::new(self.operations, &metadata.image);
             photo.options = listed_options(&self.tools, &metadata.image, &photo.base);
             photo.rows = photo_rows(&self.tools, &metadata.image);
+            photo.off_lists = values::OffLists::default();
             photo.image = metadata.image;
             photo.photo.width = photo.image.width;
             photo.photo.height = photo.image.height;

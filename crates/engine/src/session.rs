@@ -627,6 +627,9 @@ struct Open {
     failed: values::Failed,
     /// The notes the log has warned of for the photo, each once (decision 171).
     noted: notes::Logged,
+    /// What its off tools' field lists are cut to, read as if each were on, kept by the
+    /// tool's own values.
+    off_lists: values::OffLists,
     /// The options each choice lists on the photo, by tool and control, computed once as
     /// it opened (decision 30).
     options: BTreeMap<(&'static str, &'static str), Vec<&'static str>>,

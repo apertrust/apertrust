@@ -137,6 +137,56 @@ impl<'a, 'o> UpTo<'a, 'o> {
     }
 }
 
+/// What the off tools' field lists are cut to, read as if each tool were on
+/// ([`lists_read`]), kept on the open photo from one values report to the next while the
+/// tool's own values stay as they were. The edit built with the tool on and planned up to
+/// the read's operation costs up to about a millisecond on the M4, which every drag step
+/// of another tool would pay again for the same answer. Made afresh with the photo, and
+/// where its decode's context replaces the metadata's, as the tool's defaults and its
+/// operation's read both.
+///
+/// The key assumes a list reads only its tool's parameters, which its own values set over
+/// the photo's defaults: Lens correction's range reads only the camera and the lens it
+/// names. Another tool's values reach the read only through the plan up to its operation,
+/// which leaves those parameters as they are: at most they make that plan fail or succeed
+/// again, where a read afresh and the kept one differ, none against the lens's range
+/// either way, until the tool's own values change. A later change of the
+/// context, a raw's histogram counted or another warp interpolator, feeds none of them.
+#[derive(Default)]
+pub(super) struct OffLists {
+    /// The last report's reads, a tool each.
+    kept: Vec<OffList>,
+    /// How many times the edit was built with a tool on for its lists.
+    #[cfg(test)]
+    pub(super) built: usize,
+}
+
+/// One off tool's list reads as a values report made them.
+struct OffList {
+    tool: &'static str,
+    /// The tool's own values in the edit then.
+    own: Option<ToolValues>,
+    /// Each list's computed value by the row of the tool's computed values.
+    reads: Vec<(usize, Option<f32>)>,
+}
+
+impl OffLists {
+    /// The reads kept for `tool` while its own values are still `own` and its lists read
+    /// the same `rows`, taken out of the last report's.
+    fn take(&mut self, tool: &str, own: Option<&ToolValues>, rows: &[usize]) -> Option<OffList> {
+        let at = self.kept.iter().position(|kept| {
+            kept.tool == tool
+                && kept.own.as_ref() == own
+                && kept
+                    .reads
+                    .iter()
+                    .map(|&(row, _)| row)
+                    .eq(rows.iter().copied())
+        })?;
+        Some(self.kept.swap_remove(at))
+    }
+}
+
 /// What `operation` computes as `id` from the photo as `plans`' instances render it
 /// (`Operation::computed`, decision 87): its parameters over its defaults on its input as
 /// an export plans the operations up to it, so on the levels rawprepare leaves, or on the
@@ -582,17 +632,45 @@ impl Open {
         for (at, row, shown, _) in as_rendered {
             tools_state[at].computed[row].value = computed(&mut plans, shown.id, shown.operation);
         }
-        // Each off tool's lists from its own plans, its instances made once a report.
+        // Each off tool's lists from its own plans, its instances made once a report, or
+        // as the last report read them while the tool's own values are the same.
         let mut off_tools: Vec<usize> = as_on.iter().map(|&(at, ..)| at).collect();
         off_tools.dedup();
+        let mut kept = Vec::with_capacity(off_tools.len());
         for at in off_tools {
-            let on = self.as_on(tools[at], operations, tools, &live);
-            let mut plans = UpTo::new(&on, &live, self.raw.sensor);
-            for &(_, row, shown, _) in as_on.iter().filter(|&&(of, ..)| of == at) {
-                tools_state[at].computed[row].value =
-                    computed(&mut plans, shown.id, shown.operation);
+            let tool = tools[at].definition().tool.id;
+            let own = self.edit.tools.get(tool);
+            let shown: Vec<_> = (as_on.iter())
+                .filter(|&&(of, ..)| of == at)
+                .map(|&(_, row, shown, _)| (row, shown))
+                .collect();
+            let rows: Vec<usize> = shown.iter().map(|&(row, _)| row).collect();
+            let list = match self.off_lists.take(tool, own, &rows) {
+                Some(list) => list,
+                None => {
+                    #[cfg(test)]
+                    {
+                        self.off_lists.built += 1;
+                    }
+                    let on = self.as_on(tools[at], operations, tools, &live);
+                    let mut plans = UpTo::new(&on, &live, self.raw.sensor);
+                    let reads = (shown.iter())
+                        .map(|&(row, shown)| (row, computed(&mut plans, shown.id, shown.operation)))
+                        .collect();
+                    OffList {
+                        tool,
+                        own: own.cloned(),
+                        reads,
+                    }
+                }
+            };
+            for &(row, value) in &list.reads {
+                tools_state[at].computed[row].value = value;
             }
+            kept.push(list);
         }
+        // An off tool no longer read so, turned on or its lists hidden, keeps nothing.
+        self.off_lists.kept = kept;
         Values {
             tools: tools_state,
             settings,
