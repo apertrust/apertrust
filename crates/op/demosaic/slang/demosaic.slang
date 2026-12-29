@@ -882,8 +882,10 @@ void xt_two_by_two(uint3 id: SV_DispatchThreadID)
     if (any(a + b != int2(0)))
     {
         float g = 3.0 * centre.y - 2.0 * pa.y - pb.y;
-        centre.x = (g + 2.0 * pa.x + pb.x) / 3.0;
-        centre.z = (g + 2.0 * pa.z + pb.z) / 3.0;
+        // darktable 5.8.0 multiplies by a third: a division is rounded differently,
+        // as WGSL's is only accurate to 2.5 ULP, and tips direction choices downstream.
+        centre.x = (g + 2.0 * pa.x + pb.x) * (1.0 / 3.0);
+        centre.z = (g + 2.0 * pa.z + pb.z) * (1.0 / 3.0);
     }
     else
     {
@@ -939,7 +941,7 @@ float homogeneity(int d, int col, int row, int plane, float threshold)
 }
 
 // Homogeneity: per direction, how many of the 3×3 derivatives are within 8 times the
-// smallest derivative at the centre.
+// smallest derivative at the centre, or 1e-10 if that is less.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void xt_homogeneity(uint3 id: SV_DispatchThreadID)
@@ -952,7 +954,9 @@ void xt_homogeneity(uint3 id: SV_DispatchThreadID)
     float threshold = 3.402823466e+38;
     for (int d = 0; d < 4; d++)
         threshold = min(threshold, work[d * plane + idx]);
-    threshold *= 8.0;
+    // At least 1e-10, as in darktable 5.8.0, so a flat region of zero
+    // derivatives, black or clipped, is not decided by exact equality.
+    threshold = max(8.0 * threshold, 1e-10);
     aux[idx] = float4(homogeneity(0, col, row, plane, threshold), homogeneity(1, col, row, plane, threshold),
                       homogeneity(2, col, row, plane, threshold), homogeneity(3, col, row, plane, threshold));
 }
