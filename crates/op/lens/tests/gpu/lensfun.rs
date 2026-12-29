@@ -559,7 +559,7 @@ fn the_kernels_positions_are_lensfuns_in_distort_mode() {
     );
     assert!(all.checked > 100_000, "{}", all.checked);
     // A window whose region the adapter cannot bind, the whole frame where its border's
-    // positions cannot bound it (#2282), reads the box of its taps, and every window's
+    // positions cannot bound it, reads the box of its taps, and every window's
     // bind on an adapter of 128 MiB, as lavapipe's.
     assert_eq!(all.refused, (0, 0), "windows refused");
     assert!(all.left > 1000, "{} positions left unsolved", all.left);

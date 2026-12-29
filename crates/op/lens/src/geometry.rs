@@ -31,6 +31,9 @@ use apertrust_plugin::{Extent, Geometry};
 use crate::Uniforms;
 use crate::lensfun::{self, pipe_size};
 use crate::setup::Committed;
+use sweep::Cell;
+
+mod sweep;
 
 /// The maps of one commit with one warp interpolator. Its operation returns none where
 /// the warp moves no pixel (`crate::geometry`), so every map here moves them.
@@ -462,17 +465,30 @@ impl Geometry for LensfunGeometry {
     /// them (`tile_taps`), from the box of the border's positions at the pipe's scale.
     /// Where the border does not bound the interior's positions
     /// (`LensfunGeometry::border_bounds`), as where a map turns back within the tile's
-    /// reach or a projection is not radial, the region is the whole of `bounds`.
+    /// reach, Newton's iteration leaves a point unsolved or a projection is not radial,
+    /// from the box of every pixel's positions, swept once a cell and kept
+    /// (`sweep::reads`); the whole of `bounds` where the kernel may sample anywhere in
+    /// them, as near a pole.
     fn tile_region(&self, input: &Extent, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
         let modifier = self.modifier(pipe_size(input.scale, input.full), false);
-        if !self.border_bounds(&modifier, output) {
-            return bounds;
+        if self.border_bounds(&modifier, output) {
+            return tile_taps(
+                self.interpolator,
+                Self::source_box(&modifier, output),
+                bounds,
+            );
         }
-        tile_taps(
-            self.interpolator,
-            Self::source_box(&modifier, output),
-            bounds,
-        )
+        let checks = self.committed.nan_checks();
+        let source = match sweep::reads(&modifier, checks, input, output, bounds) {
+            Cell::Box(source) => source,
+            // Every channel black: no tap, so any pixel of the bounds will do.
+            Cell::Nothing => {
+                let [x, y, ..] = bounds.map(|side| side as f32);
+                [x, x, y, y]
+            }
+            Cell::Anywhere | Cell::Unswept => return bounds,
+        };
+        tile_taps(self.interpolator, source, bounds)
     }
 
     /// darktable's `_distort_transform_lf`: lensfun's maps in the other mode, at full

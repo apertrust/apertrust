@@ -54,6 +54,10 @@ mod lensfun;
 #[path = "gpu/projections.rs"]
 mod projections;
 
+/// The Lensfun method's exports on an adapter that binds less than the frame.
+#[path = "gpu/small_bindings.rs"]
+mod small_bindings;
+
 /// The profiles the slower tests take: the X-T3's and the X-T5's, the strongest barrel
 /// distortion, the ILCE-6400's, the strongest pincushion, in 11 knots, the Leica Q2's
 /// three planes, a DNG's FixVignetteRadial, the OM-1 Mark II's polynomials and the GH6's.
