@@ -22,7 +22,7 @@ use apertrust_export::settings::OnConflict;
 use apertrust_operations::OPERATIONS;
 use apertrust_tools::ControlValue;
 use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
-use apertrust_tools::testing::{self as tools, Sample};
+use apertrust_tools::testing::{self as tools, Sample, UNKNOWN_CAMERA_NOTE, UnknownCamera};
 
 use super::*;
 use crate::export::export_at;
@@ -416,16 +416,75 @@ fn three_photos_the_live_one_among_them_export_beside_a_viewport() {
             height,
             tiles,
             newer,
+            notes,
         } = result
         else {
             panic!("{name}: {result:?}");
         };
         assert_eq!(path, &out.join(name));
         assert_eq!((*width, *height, *tiles, *newer), (84, 62, 1, false));
+        // No operation of Sample's notes anything.
+        assert_eq!(notes, &[]);
         let bytes = std::fs::read(path).unwrap();
         assert!(bytes == expected(&gpu, value), "{name} differs");
     }
     assert_eq!(listed(&out), ["a.png", "b.png", "live.png"]);
+    drop(client);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Each photo's result names its export plan's notes by the tool that owns their
+/// instance (decision 171): a photo whose camera lensfun's database lacks is written
+/// uncorrected, Lens correction's Lensfun method noting so, in tiles as in one, the open
+/// photo's from the session's edit and another's from its sidecar.
+#[test]
+fn a_written_photo_carries_its_notes_by_tool() {
+    let gpu = gpu();
+    let folder = scratch("notes");
+    let photos = ["a.ARW", "wide.ARW"].map(|name| folder.join(name));
+    let out = folder.join("out");
+    let mut client = Client::with(&gpu, &[&UnknownCamera], ViewOptions::default());
+    // The tool on in each photo's edit: the wide photo's saved beside it, then the open
+    // photo's in the session's memory.
+    for photo in [&photos[1], &photos[0]] {
+        let open = client.send(Command::Open(photo.clone()));
+        client
+            .until(|e| matches!(e, Event::Values(values) if values.live && values.through >= open));
+        let on = client.send(Command::Enable {
+            tool: "unknown_camera".to_owned(),
+            on: true,
+        });
+        client.until(|e| matches!(e, Event::Values(values) if values.through >= on));
+    }
+    let command = client.send(export(&[&photos[0], &photos[1]], &out));
+    let job = client.job(command);
+    client.ended(job);
+    let statuses = client.exported(job);
+    let expected = ToolNote {
+        tool: "unknown_camera",
+        note: apertrust_plugin::Note {
+            id: "camera_not_found",
+            kind: apertrust_plugin::NoteKind::NotApplied,
+            text: UNKNOWN_CAMERA_NOTE.to_owned(),
+        },
+    };
+    let results = results(&statuses);
+    assert_eq!(results.len(), 2, "{statuses:?}");
+    for (result, (name, tiled)) in results
+        .into_iter()
+        .zip([("a.png", false), ("wide.png", true)])
+    {
+        let PhotoResult::Written {
+            path, tiles, notes, ..
+        } = result
+        else {
+            panic!("{name}: {result:?}");
+        };
+        assert_eq!(path, &out.join(name));
+        assert_eq!(*tiles > 1, tiled, "{name}: {tiles} tiles");
+        assert!(path.is_file(), "{name}");
+        assert_eq!(notes, std::slice::from_ref(&expected), "{name}");
+    }
     drop(client);
     let _ = std::fs::remove_dir_all(&folder);
 }

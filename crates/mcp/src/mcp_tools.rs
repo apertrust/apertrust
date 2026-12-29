@@ -109,12 +109,15 @@ impl McpTool {
             McpTool::GetState => {
                 "The open photo: its path, each tool on or off with the values that differ \
                  from the defaults list_tools gives, the photo's own defaults among them, \
-                 the last 20 steps of its history, newest first, with their source and note, \
+                 `notes`, each tool's warnings about its render, such as a lens correction \
+                 not applied because lensfun's database has no profile for the camera, the \
+                 last 20 steps of its history, newest first, with their source and note, \
                  and `through`, which `edit` takes as `seen`."
             }
             McpTool::Render => {
                 "The open photo as its edit renders it, as a PNG whose long edge is \
-                 `long_edge` pixels, 256 to 2048, 1024 by default, never larger than the photo."
+                 `long_edge` pixels, 256 to 2048, 1024 by default, never larger than the photo, \
+                 with get_state's `notes` on the render."
             }
             McpTool::Edit => {
                 "Changes the open photo's edit as one step of its history, which the person \

@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::testing::adapter;
+use crate::testing::{adapter, adapter_among};
 
 /// A photo's file in a folder of the test's own, which the synthetic session opens as a
 /// raw whatever it holds.
@@ -262,4 +262,34 @@ fn a_render_after_an_edit_that_changes_no_pixel_answers() {
     let rendered = render(&mut adapter).unwrap();
     assert!(started.elapsed() < std::time::Duration::from_secs(30));
     assert!(rendered["through"].as_u64() >= edited["through"].as_u64());
+}
+
+/// A render's result and get_state's carry the open photo's notes as a result, never an
+/// error: Lens correction's Lensfun method finding no camera in lensfun's database, which
+/// renders the photo uncorrected, by the tool that binds it (decision 171).
+#[test]
+fn a_render_and_the_state_name_the_photo_s_notes() {
+    use apertrust_tools::testing::{UNKNOWN_CAMERA_NOTE, UnknownCamera};
+
+    let Some(mut adapter) = adapter_among(Level::View, &[&UnknownCamera]) else {
+        return;
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let path = photo(folder.path());
+    open(&mut adapter, &path);
+    let render = |adapter: &mut Adapter| call(adapter, "render", json!({ "long_edge": 256 }));
+    // Off, its operation renders nothing, so nothing is noted.
+    assert_eq!(render(&mut adapter).unwrap()["notes"], json!([]));
+    // On, as a person turns it on.
+    let on = Command::Enable {
+        tool: "unknown_camera".to_owned(),
+        on: true,
+    };
+    adapter.headless.change(on).expect("turned on");
+    let noted =
+        json!([{ "tool": "unknown_camera", "kind": "warning", "text": UNKNOWN_CAMERA_NOTE }]);
+    let rendered = render(&mut adapter).expect("a render, not an error");
+    assert_eq!(rendered["notes"], noted, "{rendered}");
+    let state = call(&mut adapter, "get_state", json!({})).unwrap();
+    assert_eq!(state["notes"], noted, "{state}");
 }

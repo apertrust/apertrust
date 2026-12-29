@@ -38,7 +38,7 @@ use apertrust_plugin::{Operation, ParamValues};
 use apertrust_tools::ControlValue;
 
 use crate::sidecar_edit::{clamp_read, instances, saved_edit};
-use crate::{OPERATIONS, TOOLS, backend_named, drag};
+use crate::{OPERATIONS, TOOLS, backend_named, drag, notes};
 
 /// `preview FILE` and its flags, those of its other modes among them.
 #[derive(Debug, clap::Args)]
@@ -336,8 +336,11 @@ pub(crate) async fn preview(
         let n = options.changes;
         let lowers = engine.lower_slow_drags;
         let planner = drag::Planner::new(&image, sensor, options.pipe, limits, lowers);
-        return drag::time(&gpu, pipeline, &at_base, &planner, &options.drag, n).await;
+        return drag::time(&gpu, pipeline, &at_base, &planner, &options.drag, n, path).await;
     }
+    // What its operations note of the photo as its saved edit renders it (decision 171); a
+    // drag says its start's.
+    notes::warn_of_plan(&mut std::io::stderr(), path, pipeline.plan().notes(), TOOLS);
 
     // Exposure changes, as a slider drag sends them: each re-plans, writes the changed
     // uniforms and restarts at exposure, which reads the downscale's cache point.

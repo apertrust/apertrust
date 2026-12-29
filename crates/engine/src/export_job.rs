@@ -82,7 +82,7 @@ use crate::gpu::GpuContext;
 use crate::jobs::{self, Context, Destination, Interrupted, Job, Message, Offer, TaskError, Tasks};
 use crate::names::{self, CopyFields, Shot, Sizes};
 use crate::pipeline::{self, Instance, Limits, Pipe, PlanError, Resample};
-use crate::session::{Command, Decoded, Event, Load, Outbox, Retries};
+use crate::session::{Command, Decoded, Event, Load, Outbox, Retries, ToolNote, tool_notes};
 use crate::sidecar::{self, FileStamp, Stamp};
 
 /// What the session reports of an export job's photos, as `Event::Export`, in order: each
@@ -103,14 +103,18 @@ pub enum ExportStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PhotoResult {
-    /// Its file, renamed into place: its size, in how many tiles it rendered, and whether
-    /// a newer Apertrust wrote its edit, exported as this build shows it (decision 43).
+    /// Its file, renamed into place: its size, in how many tiles it rendered, whether
+    /// a newer Apertrust wrote its edit, exported as this build shows it (decision 43), and
+    /// what its export plan's operations note of the render, each named by its tool
+    /// (decision 171), as Lens correction's Lensfun method finding no camera.
     Written {
         path: PathBuf,
         width: u32,
         height: u32,
         tiles: usize,
         newer: bool,
+        #[serde(default)]
+        notes: Vec<ToolNote>,
     },
     /// Left out as On conflict says, before it rendered or as its file was renamed.
     Skipped {
@@ -961,6 +965,10 @@ impl Run {
                 height,
                 tiles: exported.tiles,
                 newer,
+                notes: tool_notes(
+                    &self.tools,
+                    exported.notes.iter().map(|(o, i, n)| (*o, *i, n)),
+                ),
             },
             Ok(Stored::Skipped(Skipped { path, why })) => PhotoResult::Skipped { path, why },
             Err(error) => PhotoResult::Failed(Failure::disk(&error, Some(file.clone()))),

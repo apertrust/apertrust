@@ -89,19 +89,19 @@ pub enum NoteKind {
 - **Not cached.** Decision 87 measured such a plan at 0.035 ms a report on the M4. Lens correction's manifest lists its notes for every method, so its plan runs whichever method is on; with the Lensfun method on a 24 MP raw it takes 2.7 ms a report on the M4 (`docs/ports/lens-lensfun.md`, slice 22).
 - **A tool that is off or hidden** has no instance that renders, so it reports no notes (decision 32).
 - **The log:** the session warns once a photo under `pipe` with each note's text.
-- **An export** carries them for every photo, whoever started it. `PhotoResult::Written` gains `notes: Vec<ToolNote>`, with `ToolNote { tool: Id, note: Note }`, from the photo's export plan. `tool` is the tool whose binding made the instance, since clients speak tools (decision 4).
+- **An export** (built) carries them for every photo, whoever started it. `PhotoResult::Written` gains `notes: Vec<ToolNote>`, with `ToolNote { tool: Id, note: Note }`, from the photo's export plan. `tool` is the tool whose binding made the instance, since clients speak tools (decision 4).
 
 ### What each client does
 
 - **The app** shows the note on the tool's rows, in its warning line, as `docs/tools/lens-correction.md` lays out its states. An export job with a photo whose notes say a tool was not applied posts one problem notice for the job. Both come with the tool's Lensfun rows (planned).
-- **The CLI** renders and exits 0. It prints each note to stderr, one line a photo and note: `apertrust-cli: FILE: warning: lens_correction: TEXT`. Where each command takes them:
+- **The CLI** (built) renders and exits 0. It prints each note to stderr, one line a photo and note: `apertrust-cli: FILE: warning: lens_correction: TEXT`. Where each command takes them:
   - `export` through the session's job reads them from `PhotoResult::Written`;
   - `export` with `--runs`, `--tile`, `--skip` or a set or param flag renders each photo itself through `export_at`, whose `Exported` gains the plan's notes (`Plan::notes()`);
   - `preview` and `drag`, which build their `Pipeline` with no session, read `Plan::notes()` of their plan;
-  - `zoom`, which runs a session, reads `ToolState::notes`.
+  - `zoom` and `preview --beside-export`, which run a session, read `ToolState::notes`.
 
   Where the CLI reads a plan's notes, it names each by the tool that owns the operation's parameters (decision 29), as the session does.
-- **The MCP server's** `render` and `get_state` results carry every note of the open photo's tools in their text, as a result, never as an error.
+- **The MCP server's** `render` and `get_state` results (built) carry every note of the open photo's tools in their text, as a result, never as an error.
 
 **The three kinds read alike in the CLI and MCP,** as warnings. darktable-cli renders an uncorrected photo in both cases, the lens missing from the database and the database missing.
 

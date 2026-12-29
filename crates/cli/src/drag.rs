@@ -25,6 +25,7 @@
 //! median, 95th percentile and worst, and the release's apart. Before the steps, the cost of
 //! the first by the start's times and the scale it gives.
 
+use std::path::Path;
 use std::time::Instant;
 
 use anyhow::Result;
@@ -36,9 +37,9 @@ use apertrust_engine::pipeline::{
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 
-use crate::OPERATIONS;
 use crate::beside::stats;
 use crate::preview::{gpu_times, rebuild};
+use crate::{OPERATIONS, TOOLS, notes};
 
 /// One `--change`: what it moves, from FROM to TO.
 #[derive(Debug, Clone)]
@@ -252,10 +253,11 @@ impl<'a> Planner<'a> {
 }
 
 /// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
-/// holds, rendered by `pipeline` as `plan` plans it. Its start, each change at FROM, is
-/// rendered first, untimed but for its line, which compiles what joins; each step then
-/// re-plans, held and lowered as the session's are at Fit, the release at the fitted scale,
-/// takes the plan and renders, every one timed and printed.
+/// holds, the raw at `file`, rendered by `pipeline` as `plan` plans it. Its start, each
+/// change at FROM, is rendered first, untimed but for its line, which compiles what joins,
+/// and its operations' notes said on stderr (decision 171); each step then re-plans, held
+/// and lowered as the session's are at Fit, the release at the fitted scale, takes the plan
+/// and renders, every one timed and printed.
 pub(crate) async fn time(
     gpu: &GpuContext,
     mut pipeline: Pipeline,
@@ -263,6 +265,7 @@ pub(crate) async fn time(
     plan: &Planner<'_>,
     changes: &[Change],
     n: u32,
+    file: &Path,
 ) -> Result<()> {
     let ms = |since: Instant| since.elapsed().as_secs_f64() * 1e3;
     let named = |fraction: f32| {
@@ -285,6 +288,7 @@ pub(crate) async fn time(
         named(0.0),
         rebuild(rebuilt_ms, compiled, &timings)
     );
+    notes::warn_of_plan(&mut std::io::stderr(), file, pipeline.plan().notes(), TOOLS);
 
     let steps = steps(n);
     // The scale the drag's first step takes by the start's times (decision 132).

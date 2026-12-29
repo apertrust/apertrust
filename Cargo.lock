@@ -492,6 +492,7 @@ dependencies = [
  "apertrust-engine",
  "apertrust-export",
  "apertrust-operations",
+ "apertrust-plugin",
  "apertrust-tools",
  "base64",
  "clap",

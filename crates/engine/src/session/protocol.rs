@@ -1341,6 +1341,19 @@ impl Values {
     pub fn viewport_size(&self, bounds: (u32, u32)) -> (u32, u32) {
         crate::pipeline::fit((self.extent[0], self.extent[1]), bounds)
     }
+
+    /// Every tool's notes ([`ToolState::notes`]), each named by its tool, in the tools'
+    /// order: what the CLI and MCP say of the open photo (decision 171).
+    pub fn notes(&self) -> Vec<ToolNote> {
+        let notes = (self.tools.iter()).flat_map(|state| {
+            let tool = state.tool;
+            (state.notes.iter()).map(move |note| ToolNote {
+                tool,
+                note: note.clone(),
+            })
+        });
+        notes.collect()
+    }
 }
 
 /// One tool's controls.
@@ -1435,6 +1448,19 @@ pub struct ToolState {
     /// operation's, for the log, the CLI and MCP. None for a tool off or hidden.
     #[serde(default)]
     pub notes: Vec<apertrust_plugin::Note>,
+}
+
+/// An operation's note on its render (decision 171), named by the tool that owns the
+/// parameters of the note's instance (decision 29), since clients speak tools (decision
+/// 4): an export's result carries these for each photo ([`PhotoResult::Written`]), and
+/// the CLI says each on stderr.
+///
+/// [`PhotoResult::Written`]: crate::export_job::PhotoResult::Written
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolNote {
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub tool: Id,
+    pub note: apertrust_plugin::Note,
 }
 
 /// Why a control, a coordinate or a picker can change nothing ([`ToolState::unavailable`]):

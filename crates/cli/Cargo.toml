@@ -32,7 +32,10 @@ apertrust-base = { workspace = true, features = ["build"] }
 # Its `testing`: permission bits set the same way on every platform, and a home of the
 # test's own.
 apertrust-base = { workspace = true, features = ["testing"] }
-# Its `testing::Sample` tool, for the flags' tests.
+# A session whose raws are the tools crate's synthetic photo, for the export job's test.
+apertrust-engine = { workspace = true, features = ["testing"] }
+# Its `testing::Sample` tool, for the flags' tests, and `testing::UnknownCamera`, for the
+# notes' tests.
 apertrust-tools = { workspace = true, features = ["testing"] }
 # Its `testing::mount`, a folder taken for a volume's mount point, for a camera card's tests.
 apertrust-library = { workspace = true, features = ["testing"] }

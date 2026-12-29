@@ -19,16 +19,19 @@
 //! [`Following`], Sample with follow writes, [`Lifting`], [`Leveling`] and [`Metering`], tools with an
 //! auto adjust, a small synthetic photo's image context, and
 //! darktable's sliders, which each tool's slider table is held to
-//! ([`slider_differences`]); and, in this crate alone, the fixtures the tests of a tool's
-//! definition share (`definition`).
+//! ([`slider_differences`]); [`UnknownCamera`], whose every render notes that Lens
+//! correction's Lensfun method finds no camera; and, in this crate alone, the fixtures the
+//! tests of a tool's definition share (`definition`).
 
 mod auto_adjusting;
 #[cfg(test)]
 pub(crate) mod definition;
+mod unknown_camera;
 
 pub use auto_adjusting::{
     LIFTING_BRIGHT, Leveling, Lifting, METER, METERED, METERED_ENOUGH, Metering,
 };
+pub use unknown_camera::{UNKNOWN_CAMERA, UNKNOWN_CAMERA_NOTE, UnknownCamera};
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 

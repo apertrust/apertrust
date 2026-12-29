@@ -49,7 +49,7 @@
 use std::sync::mpsc;
 use std::time::Instant;
 
-use apertrust_plugin::{ImageContext, ImageDesc, PassKind, Resource};
+use apertrust_plugin::{ImageContext, ImageDesc, Note, PassKind, Resource};
 use thiserror::Error;
 
 use crate::compute::{ComputeError, GpuImage, Timings, read_back};
@@ -98,6 +98,10 @@ pub struct Exported {
     /// How many rounds of tiles: one, and one more per operation whose whole-image
     /// passes after demosaic took a first round (decision 15); 1 when it ran whole.
     pub rounds: usize,
+    /// Its plan's notes (decision 171), each with its operation and its instance's number,
+    /// in pipeline order, as [`Plan::notes`] gives them: the same whether it ran whole or
+    /// in tiles. A client names each by its tool ([`crate::session::tool_notes`]).
+    pub notes: Vec<(&'static str, u32, Note)>,
 }
 
 #[derive(Debug, Error)]
@@ -274,6 +278,9 @@ async fn render_export(
         Tiling::Whole | Tiling::Tiles(_) => Limits::of(gpu),
     };
     let whole = pipeline::plan(instances, image, input.desc(), pipe, &limits)?;
+    let notes = (whole.notes().into_iter())
+        .map(|(operation, instance, note)| (operation, instance, note.clone()))
+        .collect();
     // The parts before the tiles and the first rounds' tiles leave colorout out, so every
     // part is planned with the whole export's output profile (decision 26), and those
     // after temperature with what it applied (decision 27).
@@ -313,6 +320,7 @@ async fn render_export(
             pixels,
             tiles: 1,
             rounds: 1,
+            notes,
         });
     };
     let runs = runs(&whole.operations, split);
@@ -427,6 +435,7 @@ async fn render_export(
         pixels,
         tiles: regions.len(),
         rounds: 1 + runs.len(),
+        notes,
     })
 }
 

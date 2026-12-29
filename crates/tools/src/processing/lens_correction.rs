@@ -64,7 +64,7 @@ pub const METHODS: [&str; 3] = [
     "only_manual_vignette",
 ];
 const EMBEDDED_METADATA: u32 = 0;
-const LENSFUN_DATABASE: u32 = 1;
+pub(crate) const LENSFUN_DATABASE: u32 = 1;
 const ONLY_MANUAL_VIGNETTE: u32 = 2;
 
 /// Corrections' options, darktable's eight in its enum's order, which the operation's
