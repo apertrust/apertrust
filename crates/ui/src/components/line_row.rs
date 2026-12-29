@@ -59,10 +59,12 @@ pub enum LineStart<'a> {
     /// end items.
     Readouts(Vec<LineReadout<'a>>),
     /// A warning, translated, with its tooltip, drawn as a [`WarningRow`] in what the end
-    /// items leave, as White Balance's doubled state's with its Fix (decision 27).
+    /// items leave, as White Balance's doubled state's with its Fix (decision 27); a live
+    /// region, said as it appears, where `live` ([`WarningRow::live`]), as Lens Correction's.
     Warning {
         text: &'a str,
         tip: &'a str,
+        live: bool,
     },
     /// Nothing at the start, the end items spread across the whole line: the first at its
     /// left edge, the last at its right and any others evenly between, each after its
@@ -234,8 +236,9 @@ impl<'a> LineRow<'a> {
                     show_readout(&mut inside, readout);
                 }
             }
-            LineStart::Warning { text, tip } => {
-                WarningRow::new(text).tip(tip).show(&mut inside);
+            LineStart::Warning { text, tip, live } => {
+                let row = WarningRow::new(text).tip(tip);
+                (if live { row.live() } else { row }).show(&mut inside);
             }
         }
         let mut items = ui.new_child(

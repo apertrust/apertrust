@@ -19,9 +19,10 @@
 //! clipped pixels" after a pick. The warning sign at the start, then the words, both
 //! in the theme's `warning` colour, cut with … where too long; the words whole and the
 //! explanation in the tooltip. It takes no focus; screen readers hear the words as a label,
-//! the explanation as its description.
+//! the explanation as its description, and, for a warning that [`WarningRow::live`] says
+//! comes and goes, as a live region, once, assertively, as it appears.
 
-use egui::accesskit::Role;
+use egui::accesskit::{Live, Role};
 use egui::{FontId, Rect, Response, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::truncated;
@@ -31,17 +32,29 @@ use crate::{Icon, theme};
 pub struct WarningRow<'a> {
     text: &'a str,
     tip: Option<&'a str>,
+    live: bool,
 }
 
 impl<'a> WarningRow<'a> {
     /// `text` is the warning, translated.
     pub fn new(text: &'a str) -> Self {
-        WarningRow { text, tip: None }
+        WarningRow {
+            text,
+            tip: None,
+            live: false,
+        }
     }
 
     /// What it means, translated: its tooltip, after the words where they are cut.
     pub fn tip(mut self, tip: &'a str) -> Self {
         self.tip = Some(tip);
+        self
+    }
+
+    /// The warning is a live region: screen readers say it at once as it appears, once while
+    /// it stands, as a warning that comes with a change does, drawn only while it holds.
+    pub fn live(mut self) -> Self {
+        self.live = true;
         self
     }
 
@@ -75,6 +88,9 @@ impl<'a> WarningRow<'a> {
         if let Some(tip) = self.tip {
             ui.ctx()
                 .accesskit_node_builder(response.id, |node| node.set_description(tip));
+        }
+        if self.live {
+            (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_live(Live::Assertive));
         }
         let lines: Vec<&str> = [cut.then_some(self.text), self.tip]
             .into_iter()
