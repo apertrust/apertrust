@@ -12,6 +12,8 @@ How Apertrust names things and writes its documents, commit messages and pull re
 ## Documents
 
 - **Documents state what is decided and built now:** no dates of decisions, no who decided, no board cards, no earlier designs. A part not built yet says "planned".
+- **The point comes first:** a document, a section and a paragraph open with what the reader needs most, such as the rule, the answer or the result, and the reasons follow.
+- **A heading says what its section holds,** in words a reader would search for: "How a tool is bound to an operation", never "Background" or "Notes".
 - **Write short paragraphs,** and use lists, tables and headings; add a Mermaid diagram where a flow or structure is easier seen than read.
 - **Where each kind of document goes:**
   - `docs/` holds the architecture and the technical decisions: the design docs, written by hand, each area's open questions, the decision records in `docs/decisions/` (decision 66) and the port specs in `docs/ports/`;
@@ -36,11 +38,20 @@ Each area document in `docs/` and each tool page in `docs/tools/` has two parts,
 
 ## Plain sentences
 
-Every document, in every folder, is written for a person to read.
+Every document, in every folder, is written for a person to read, in plain language (decision 160). The reference is ISO 24495-1:2023, Plain language, Part 1: Governing principles and guidelines. It defines plain language as wording, structure and design so clear that readers can easily find what they need, understand it and use it. Its four principles are the reference for the rules on this page:
+
+- **Relevant:** a document gives its readers what they need for their task, and leaves out the rest.
+- **Findable:** headings, lists and the two parts let them find it.
+- **Understandable:** the sentences below let them understand it on the first reading.
+- **Usable:** they can act on what it says.
+
+The sentences:
 
 - **One idea a sentence,** with its subject and its verb. A sentence of more than about 35 words, or of more than two clauses, is split.
 - **A run of facts goes in a list or a table,** never in a chain of commas and possessives ("its X, its Y, the Z its…").
 - **Name the thing** where a pronoun would be several clauses from what it stands for.
+- **One word for one thing:** a thing keeps the name it was first given, all through the document, and two things never share one.
+- **Active verbs, with the actor named:** "the engine uploads the raw once", not "the raw is uploaded once". A passive verb is kept where the actor is unknown or does not matter.
 - **Common words first;** a term of the code is written as code and explained where it first appears.
 - **No AI tells:** no contrast that only adds weight ("not X but Y"), no one-line closer repeating the paragraph, no forced triads, no run-up before the point ("Here's the thing"), no inflated words. No em dash: a comma, a colon, parentheses or a new sentence instead; an en dash only in a range of numbers, as in "59–62 ms".
 - **A bold lead-in** names the item its bullet or paragraph defines, so the list can be scanned; it is never decoration.
