@@ -363,7 +363,7 @@ The readout shows the description of the `modify_flags` value with those bits ("
 The operation crate offers `corrections_done(params, image)`, a pure port of 5.8.0's `_check_corrections_md` (decision 25), and beside it the Lensfun method's shading warning, `shading_overcorrected(params, image)` ([lens-lensfun.md](lens-lensfun.md#the-shading-warning)), both built. Each reaches the tool through the session, which holds the operations, by its own path (decision 171, planned):
 
 - **The corrections done** is `Operation::computed("corrections_done")`, what `corrections_done` gives: the option of `modify_flags` whose bits they are, a whole number from 0 to 7. The session reports it in `ToolState::computed` on each values report while its row shows, as it reports exposure's computed value.
-- **The shading warning** is a note the Lensfun method's `prepare` returns, `shading_overcorrected`, which the session reports in `ToolState::notes` and which turns on the tool's warning line ([lens-lensfun.md](lens-lensfun.md#tool-binding-notes)).
+- **The shading warning** is a note the Lensfun method's `prepare` returns, `shading_overcorrected` (built), which the session is to report in `ToolState::notes` and which is to turn on the tool's warning line ([lens-lensfun.md](lens-lensfun.md#tool-binding-notes)).
 
 The renderer draws the `modify_flags` option those bits name. `apertrust-tools` stays free of operation crates (decision 28).
 

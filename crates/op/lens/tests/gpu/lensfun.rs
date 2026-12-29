@@ -22,10 +22,11 @@
 //! correct mode and on the output in distort mode, a tiled render equals the untiled one
 //! bit for bit and a tile's pixels read nothing outside its region, where darktable copies
 //! only the manual vignette's gain is left, the output is finite for zero, negative and
-//! very bright input, and the engine runs both passes with derivatives of 0. Over the
-//! tests' lenses (`LENSFUN_LENSES`) and, in distort mode, lenses whose Newton iterations
-//! leave the frame's corners unsolved (`NEWTON_LENSES`), odd sizes and a 6000 × 4000
-//! frame, two image scales, two pipe scales and tile grids off the workgroup's.
+//! very bright input, the engine runs both passes with derivatives of 0, and the planner
+//! gives the method's notes alike in every pipe. Over the tests' lenses
+//! (`LENSFUN_LENSES`) and, in distort mode, lenses whose Newton iterations leave the
+//! frame's corners unsolved (`NEWTON_LENSES`), odd sizes and a 6000 × 4000 frame, two
+//! image scales, two pipe scales and tile grids off the workgroup's.
 
 use apertrust_op_lens::lensfun::{self as lf, pipe_size};
 use apertrust_op_lens::testing::{LENSFUN_LENSES, LensfunLens, NEWTON_LENSES, lensfun_params};
@@ -1121,4 +1122,149 @@ fn the_engine_runs_both_passes_with_derivatives_of_zero() {
             );
         }
     }
+}
+
+/// The Lensfun method's notes through the planner are the same in every pipe (decision
+/// 171): an export and its tiles, at full resolution and resampled to half, and the
+/// viewport fitted at scale 1 and at half, over odd sizes and every state of the Lumix's
+/// that gives a note, on a photo whose camera applied its shading compensation and one
+/// whose did not. Where the render copies and runs no pass, the plan leaves the instance
+/// out and keeps its notes; where it renders, they are its planned operation's, once
+/// however many tiles.
+#[test]
+fn the_notes_are_the_same_in_every_pipe() {
+    use apertrust_engine::pipeline::{Plan, Resample};
+    use apertrust_op_lens::testing::photo;
+
+    let lumix = &LENSFUN_LENSES[7];
+    let named = |camera: &str, lens: &str| {
+        let mut params = lensfun_params(lumix, &[]);
+        for (param, value) in [("camera", camera), ("lens", lens)] {
+            if value != "-" {
+                params.set(param, Value::Text(value.to_owned()));
+            }
+        }
+        lens::SCHEMA.resolve(&params).unwrap()
+    };
+    let shading = "shading_overcorrected";
+    // The parameters, whether the camera compensated shading, and the notes.
+    let cases = [
+        ("found", named("-", "-"), false, &[][..]),
+        ("found, compensated", named("-", "-"), true, &[shading]),
+        (
+            "no camera named",
+            named("", "-"),
+            false,
+            &["camera_not_detected"],
+        ),
+        (
+            "no camera named, the manual vignette",
+            vignetted(&named("", "-"), MANUAL_VIGNETTE),
+            false,
+            &["camera_not_detected"],
+        ),
+        (
+            "no camera found, compensated",
+            named("No such camera", "-"),
+            true,
+            &["camera_not_found", shading],
+        ),
+        (
+            "no lens named",
+            named("-", ""),
+            true,
+            &["lens_not_detected"],
+        ),
+        (
+            "no lens found, the manual vignette",
+            vignetted(&named("-", "no such lens at all"), MANUAL_VIGNETTE),
+            false,
+            &["lens_not_found"],
+        ),
+    ];
+    let noted = |plan: &Plan| -> Vec<(&'static str, u32, &'static str)> {
+        (plan.notes().into_iter())
+            .map(|(operation, instance, note)| (operation, instance, note.id))
+            .collect()
+    };
+    let mut planned = 0;
+    for (size, grid) in [([600, 400], [128, 96]), (SIZES[0], [37, 29])] {
+        let half = Resample {
+            output: size.map(|side| side / 2),
+            scale: 0.5,
+            finalscale: false,
+        };
+        let mut pipes = vec![
+            (Pipe::Export, 1.0),
+            (Pipe::Resampled(half), 0.5),
+            (
+                Pipe::Viewport {
+                    width: size[0],
+                    height: size[1],
+                },
+                1.0,
+            ),
+            (
+                Pipe::Viewport {
+                    width: half.output[0],
+                    height: half.output[1],
+                },
+                0.5,
+            ),
+        ];
+        for region in tiles(size, grid) {
+            pipes.push((
+                Pipe::Tile {
+                    region,
+                    resample: None,
+                },
+                1.0,
+            ));
+        }
+        for region in tiles(half.output, grid) {
+            pipes.push((
+                Pipe::Tile {
+                    region,
+                    resample: Some(half),
+                },
+                0.5,
+            ));
+        }
+        let input = ImageDesc::rgba(size[0], size[1]);
+        for (state, params, compensated, ids) in &cases {
+            let mut image = photo(size, None, false);
+            image.camera.as_mut().unwrap().shading_compensation = *compensated;
+            let instances = [Instance {
+                operation: &Lens,
+                params: params.clone(),
+                number: 0,
+                second_slot: false,
+            }];
+            let expected: Vec<_> = ids.iter().map(|id| ("lens", 0, *id)).collect();
+            for (pipe, scale) in &pipes {
+                let what = format!("{size:?}, {state}, {pipe:?}");
+                let plan = pipeline::plan(&instances, &image, input, *pipe, &Limits::NONE)
+                    .unwrap_or_else(|error| panic!("{what}: {error}"));
+                assert_eq!(noted(&plan), expected, "{what}");
+                let lenses: Vec<_> = (plan.operations.iter())
+                    .filter(|op| op.id == "lens")
+                    .collect();
+                // Left out where it runs no pass, its notes then the plan's own.
+                assert_eq!(lenses.is_empty(), !plan.left_out_notes.is_empty(), "{what}");
+                for op in lenses {
+                    assert_eq!(
+                        op.notes.iter().map(|note| note.id).collect::<Vec<_>>(),
+                        *ids
+                    );
+                    assert!(
+                        (op.scale - scale).abs() < 0.02,
+                        "{what}: scale {}",
+                        op.scale
+                    );
+                }
+                planned += 1;
+            }
+        }
+    }
+    assert!(planned > 100, "{planned}");
 }
