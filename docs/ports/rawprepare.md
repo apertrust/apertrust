@@ -7,6 +7,7 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
 - `src/iop/rawprepare.c`: `reload_defaults()`, `commit_params()`, `process()` and the region functions.
 - The decoder's levels: `src/imageio/imageio_rawspeed.cc` (`dt_imageio_open_rawspeed`), and rawspeed at darktable's submodule commit c835b05 (`RawImageDataU16::calculateBlackAreas`, the decoders' black levels).
 - OpenCL: `data/kernels/basic.cl` (`rawprepare_1f`).
+- **A white point not above the black levels** follows darktable 5.8.0 (decision 3), `commit_params` at `release-5.8.0`, from commit `56b0ca0081` (Setup). The module's other 5.8.0 changes wait for the project's move to 5.8.0: the division through a reciprocal and two `fma`s (`f33906d8bd`), the mean black rounded in integers (the same value), one DNG gain map for every photosite, the OpcodeList3 gain map of a linear DNG, and the gain-map kernels' own bilinear sampling.
 
 ## Status
 
@@ -16,7 +17,7 @@ Ported. The kernel is `slang/rawprepare.slang` in `crates/op/rawprepare`, with i
 - **Not ported:** flat-field correction from embedded gain maps, and the floating-point and non-mosaic paths, which return `NotPorted`.
 - **Against darktable:** with the same parameters, the kernel matches darktable within 7.2e-7 on 30 raws (Results).
 - **Defaults:** rawler's crop and levels, which differ from darktable's own on most cameras (Defaults, decision 23).
-- **GPUs:** checked on one, the Apple M4.
+- **GPUs:** checked on the Apple M4, and on the Radeon 780M (Vulkan) with darktable 5.8.0's rule for the white point (Results).
 - **Tool:** Raw black/white point is built ([../tools/raw-black-white-point.md](../tools/raw-black-white-point.md); Tool binding notes).
 
 ## Purpose
@@ -62,6 +63,8 @@ Apertrust's schema is version 1 and holds version 2's fields. Golden sidecars ca
 
 For a mosaic (`piece->pipe->dsc.filters` set): `sub[i] = black[i]` and `div[i] = white - black[i]`, as floats, for the four parity positions. Non-mosaic raws divide both by 65535 first (by 1 for floating-point HDR images); that path is not ported.
 
+**A white point not above the black levels** (darktable 5.8.0): where `raw_white_point` is at or below the largest of the four blacks, every position takes the full range, `div[i] = 65535 - black[i]`, and 65535 is the white point published to later operations. darktable then sets the module's trouble message, "invalid white point". `prepare` gives the note `invalid_white_point` (decision 171), which Raw Black/White Point's warning line shows and the CLI prints as a warning. `can_note` answers true only then, so a values report plans nothing for it otherwise.
+
 darktable also caches the mean black and the white point for later modules (`dt_iop_buffer_dsc_t::rawprepare`, used by highlight reconstruction and others). Apertrust passes them on every run, in its output's description, `ImageDesc::raw_black` (the four levels averaged and rounded) and `raw_white`, which exposure reads (decision 87).
 
 `flat_field` embedded applies the gain maps only if `_check_gain_maps` accepts them: four maps, one per Bayer position, each covering the whole image with at least 2×2 points and the same grid. `prepare` returns `NotPorted` for `embedded`.
@@ -93,7 +96,7 @@ The floating-point mosaic path is the same formula on `f32` input, and the third
 ## Precision and special values
 
 - darktable's maths is `f32` already. The division is darktable's; WGSL's is within 2.5 ULP, about 3e-7 at 1, the size of the differences the raw-stage run measures.
-- `div` would be 0 where the white point equals a black level and negative where it lies below one. darktable's ranges allow this and its defaults never produce it. darktable then divides by zero, writing infinities and NaN, or inverts the mosaic. `prepare` keeps each `div` at least 1, one level, which is all a white point above the black can give, the levels being whole numbers. So the output stays finite and is darktable's bit for bit wherever the white point lies above the blacks (Deliberate differences).
+- A white point not above the blacks takes the full range (Setup), so every `div` is at least 1, except for a black at 65535, which leaves no level above it. darktable 5.8.0 divides by zero there. `prepare` keeps that `div` at 1 (Deliberate differences).
 - The input is integers, so there is nothing else to sanitise.
 
 ## CPU and OpenCL differences in darktable
@@ -134,10 +137,7 @@ The darktable-compatible measurement reproduces darktable's exactly on rawspeed'
 - **Floating-point and non-mosaic raws are not ported:** the engine uploads only 16-bit mosaics.
 - **Raw stage at full resolution only:** the margins never scale (decision 12).
 - **A crop that leaves nothing is refused** at planning, where darktable warns and continues.
-- **A white point at or below a black level** divides by one level, not by 0 or less.
-  - `prepare` keeps each divisor, white less black, at least 1, so the photosites of that position scale to finite values, their raw value less the black. darktable writes infinities or NaN into highlight reconstruction, demosaic and everything after, or inverts them.
-  - It sanitises the parameters at the operation's boundary, as [the kernel rules](../../standards/gpu.md#kernels) ask.
-  - Wherever the white point lies above the blacks nothing changes, so `raw-run` and `raw-defaults` give the same results. The unit test `a_white_point_at_or_below_a_black_level_gives_finite_output` and Raw black/white point's row R4 hold it.
+- **A black level at 65535** divides by one level, not by 0. With darktable 5.8.0's full range it is the one divisor below 1. `prepare` keeps it at 1, so the photosites of that position scale to finite values, as [the kernel rules](../../standards/gpu.md#kernels) ask. darktable writes infinities or NaN there. The unit test `a_black_level_at_the_maximum_keeps_its_divisor_at_one_level` holds it.
 
 ## Tool binding notes
 
@@ -172,7 +172,8 @@ None: the raw stage exports no derivatives (decision 21). The formula is linear 
 - **`apertrust-golden raw-run`:** rawprepare on the GPU with its defaults for each raw, against darktable's render with the same parameters written into its history, temperature at 1, 1, 1, demosaic's photosite-colour passthrough and an identity colorin (`raw_stage.rs`). Every photosite within 1e-5, at the same crop.
 - **`apertrust-golden raw-defaults`:** darktable's own defaults, with rawprepare removed from the history, recovered from its render by fitting a line per parity position through the raw values; the crop is where the lines fit best. Compared with Apertrust's defaults.
 - **Engine test** (`crates/engine/tests/pipeline.rs`): an odd-sized sensor with a crop at odd coordinates, against the formula on the CPU.
-- **Unit tests:** the defaults from the camera's crop and levels, parity positions, the passthrough preset, the masked-area measurement and its bug.
+- **Unit tests:** the defaults from the camera's crop and levels, parity positions, the passthrough preset, the masked-area measurement and its bug, and darktable 5.8.0's full range for a white point below one black, below all and at the largest, with its note.
+- **Raw Black/White Point's row R4:** such a white point renders the raw stage exactly as the same blacks with the white point at 65535, and its plan notes the white point invalid.
 
 ## Results
 
@@ -181,6 +182,8 @@ Apple M4, darktable's five test raws and the 40 raw.pixls.us samples (`tools/fet
 ### `raw-run`
 
 30 of 33 match darktable within 7.2e-7 (mean differences about 5e-9), at the same crop, Bayer and X-Trans. The three that differ, by up to 1.1e-3 on about half their photosites, are Sony's lossy ARWs (`hlrecovery.arw`, the A1, the A6400), whose decoders seed their dither differently (decision 23).
+
+With darktable 5.8.0's rule for the white point, on the Radeon 780M (Vulkan), the whole raw stage and colorin against darktable-cli 5.6.2 give what `docs/ports/temperature.md` records: 27 of the 29 corpus mosaics pass, the two lossy ARWs failing, and of darktable's test raws the X-T4 and X-T3 pass, the 40D at its mean of 4.0e-5 and the RX100 III lossy. Every default white point lies above its blacks, so none takes the new path.
 
 ### `raw-defaults`
 

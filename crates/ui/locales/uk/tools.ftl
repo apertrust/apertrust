@@ -28,6 +28,8 @@ tool-raw_black_white_point-control-flat_field_correction-full = Корекція
 tool-raw_black_white_point-control-flat_field_correction-promise = Вирівнює яскравість, що спадає до кутів, за картою корекції, збереженою в raw-файлі. Її мають лише деякі raw-файли.
 tool-raw_black_white_point-control-flat_field_correction-option-disabled = Вимкнено
 tool-raw_black_white_point-control-flat_field_correction-option-embedded_gainmap = Вбудована GainMap
+tool-raw_black_white_point-warning-invalid_white_point = Недійсна точка білого
+tool-raw_black_white_point-warning-invalid_white_point-promise = Точка білого не знаходиться вище рівня чорного. Натомість використовується максимальне значення; встановіть правильну точку білого.
 
 ## Відновлення переекспонованого (docs/tools/highlight-reconstruction.md): терміни з
 ## українського перекладу darktable.

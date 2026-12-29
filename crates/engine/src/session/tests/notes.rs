@@ -17,7 +17,8 @@
 //! An operation's notes as the values report them (decision 171): in the state of the tool
 //! that owns the instance, turning on its warning of the note's id, none for a tool off
 //! or hidden; Lens correction's Lensfun method's among them with its corrections done, on
-//! the synthetic photo and on the corpus's two Panasonic DC-S5M2 raws.
+//! the synthetic photo and on the corpus's two Panasonic DC-S5M2 raws; and rawprepare's
+//! invalid white point on Raw Black/White Point's line.
 
 use apertrust_operations::lens::{self, CORRECTIONS_DONE, LENSFUN, MODIFY_FLAGS};
 use apertrust_plugin::{
@@ -259,6 +260,41 @@ fn a_note_turns_on_its_tool_s_warning_line_of_its_id() {
     let state = tool_state(&events, "noted");
     assert!(!state.enabled);
     assert_eq!(noted_and_on(state), (vec![], vec![]));
+    driven.writes();
+    remove(&path);
+}
+
+/// Raw Black/White Point shows "Invalid white point" while the white point is not above
+/// every black level, from rawprepare's note, darktable 5.8's warning: at a black, below
+/// one and then valid again; never on the photo's own levels.
+#[test]
+fn raw_black_white_point_warns_of_a_white_point_not_above_the_black_levels() {
+    use apertrust_tools::processing::raw_black_white_point::{
+        BLACK, INVALID_WHITE_POINT, RawBlackWhitePoint, WHITE,
+    };
+    const TOOL: &str = "raw_black_white_point";
+    let level = |control: &str, value| Command::SetControl {
+        tool: TOOL.to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    let path = scratch("invalid-white");
+    let mut driven = Driven::new(&[&RawBlackWhitePoint]);
+    let opened = driven.open(&path);
+    assert_eq!(noted_and_on(tool_state(&opened, TOOL)), (vec![], vec![]));
+    let invalid = (vec![INVALID_WHITE_POINT], vec![INVALID_WHITE_POINT]);
+    // At the photo's blacks, 0.
+    let events = driven.run([level(WHITE, 0.0)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let state = tool_state(&events, TOOL);
+    assert_eq!(noted_and_on(state), invalid);
+    assert_eq!(state.notes[0].kind, NoteKind::Warning);
+    // Below one black, above the others; then one above it, valid.
+    let events = driven.run([level(BLACK[0], 100.0), level(WHITE, 50.0)]);
+    assert_eq!(noted_and_on(tool_state(&events, TOOL)), invalid);
+    let events = driven.run([level(WHITE, 101.0)]);
+    assert_eq!(noted_and_on(tool_state(&events, TOOL)), (vec![], vec![]));
     driven.writes();
     remove(&path);
 }

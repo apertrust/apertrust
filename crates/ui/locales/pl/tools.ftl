@@ -28,6 +28,8 @@ tool-raw_black_white_point-control-flat_field_correction-full = Korekta płaskic
 tool-raw_black_white_point-control-flat_field_correction-promise = Wyrównuje jasność spadającą ku narożnikom, na podstawie mapy korekcji zapisanej w pliku raw. Mają ją tylko niektóre pliki raw.
 tool-raw_black_white_point-control-flat_field_correction-option-disabled = Wyłączone
 tool-raw_black_white_point-control-flat_field_correction-option-embedded_gainmap = Osadzone mapowanie wzmocnienia
+tool-raw_black_white_point-warning-invalid_white_point = Nieprawidłowy punkt bieli
+tool-raw_black_white_point-warning-invalid_white_point-promise = Punkt bieli nie znajduje się powyżej poziomu czerni. Zamiast niego używana jest wartość maksymalna; ustaw prawidłowy punkt bieli.
 
 ## Ratowanie prześwietleń (docs/tools/highlight-reconstruction.md): terminy z polskiego
 ## tłumaczenia darktable.

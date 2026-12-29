@@ -17,7 +17,7 @@
 //! Raw Black/White Point's invariants (`docs/tools/raw-black-white-point.md`,
 //! Invariants), one test per row, each named after its row: R0 to R3, the rows a
 //! first-pass table has (decision 22) for a tool over an operation every raw runs, so
-//! with no first step, and R4, a white point at or below a black level. The small raw runs
+//! with no first step, and R4, a white point not above every black level. The small raw runs
 //! on CI's software GPUs, R3 on the CPU. The raw.pixls.us corpus runs locally, with
 //! `APERTRUST_RAW_CORPUS` naming it, and R3's corpus row also reads darktable's test raws,
 //! with `APERTRUST_TEST_IMAGES` naming them:
@@ -41,12 +41,15 @@ use std::path::PathBuf;
 
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
+use apertrust_engine::session::tool_notes;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::rawprepare::Rawprepare;
 use apertrust_plugin::{
     Camera, Format, ImageContext, ImageDesc, Operation, ParamValues, Pattern, Stage,
 };
-use apertrust_tools::processing::raw_black_white_point::{BLACK, RawBlackWhitePoint, WHITE};
+use apertrust_tools::processing::raw_black_white_point::{
+    BLACK, INVALID_WHITE_POINT, RawBlackWhitePoint, WHITE,
+};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, TOOLS};
 
 use common::{Bench, exact, id, small_raw};
@@ -507,10 +510,11 @@ fn r3_the_table_is_the_decoder_s() {
     }
 }
 
-// R4: a white point at or below a black level.
+// R4: a white point not above every black level.
 
-/// What R4 reads: the raw stage's output, demosaic's, in the camera's RGB, where an
-/// infinity or NaN from rawprepare would still show; the frame's clamps would hide it.
+/// What R4 reads: the raw stage's output, demosaic's, in the camera's RGB, where a
+/// difference in rawprepare's scale, or an infinity or NaN, would still show; the frame's
+/// clamps would hide them.
 #[derive(Debug, Clone, Copy)]
 struct RawStage;
 
@@ -521,12 +525,29 @@ impl common::Measure for RawStage {
     }
 }
 
-/// R4: the white point moved to a black level, and below one, gives the raw stage finite
-/// values through the export and the viewport, as the operation keeps each divisor at one
-/// level (`docs/ports/rawprepare.md`, Deliberate differences), where darktable's would be
-/// 0 or negative.
+/// The notes the plan of `edit` gives, each by the tool that owns its instance, as the
+/// session and the CLI name them.
+fn notes(bench: &Bench, edit: &Edit) -> Vec<(&'static str, &'static str)> {
+    let instances = bench.instances(edit, RawStage);
+    let camera = bench.image.camera.as_ref().unwrap();
+    // The mosaic as the bench uploads it.
+    let input = ImageDesc::new(camera.width, camera.height, Format::Mosaic16);
+    let plan = pipeline::plan(&instances, &bench.image, input, bench.pipe, &Limits::NONE).unwrap();
+    let tools: [&dyn ProcessingTool; 1] = [&RawBlackWhitePoint];
+    (tool_notes(&tools, plan.notes()).into_iter())
+        .map(|noted| (noted.tool, noted.note.id))
+        .collect()
+}
+
+/// R4: the white point at or below the largest black level, below one black, below all of
+/// them or at the largest, gives the raw stage exactly the render of the same blacks with
+/// the white point at 65535, every value finite, darktable 5.8's full range
+/// (`docs/ports/rawprepare.md`), through the export and the viewport. Each gives the
+/// operation's note that the white point is invalid, which Raw Black/White Point's warning
+/// line shows; a white point one above the largest black gives none.
 #[test]
-fn r4_a_white_point_at_or_below_a_black_level_gives_finite_values() {
+fn r4_a_white_point_not_above_every_black_level_takes_the_full_range() {
+    let invalid = vec![(TOOL, INVALID_WHITE_POINT)];
     for pipe in [
         Pipe::Export,
         Pipe::Viewport {
@@ -536,17 +557,44 @@ fn r4_a_white_point_at_or_below_a_black_level_gives_finite_values() {
     ] {
         let (mosaic, image) = small_raw(-0.67);
         let mut bench = Bench::mosaic(&mosaic, image, pipe);
-        for set in [
-            &[(WHITE, 0.0)][..],
-            &[(BLACK[0], 100.0), (WHITE, 100.0)],
-            &[(BLACK[0], 100.0), (BLACK[3], 200.0), (WHITE, 50.0)],
+        // The small raw's blacks are 0 and its white 4000.
+        for (blacks, white) in [
+            // At the largest black, every black 0.
+            (&[][..], 0.0),
+            // Below one black.
+            (&[(BLACK[0], 100.0)], 50.0),
+            // Below two, above two.
+            (&[(BLACK[0], 100.0), (BLACK[3], 200.0)], 150.0),
+            // Below all.
+            (&BLACK.map(|black| (black, 100.0))[..], 50.0),
+            // At the largest, above the others.
+            (&[(BLACK[0], 100.0), (BLACK[3], 200.0)], 200.0),
         ] {
-            let edit = edit_of(set, &bench.image);
+            let at = |white: f32| [blacks, &[(WHITE, white)]].concat();
+            let edit = edit_of(&at(white), &bench.image);
             let rendered = bench.edit(&edit, RawStage);
+            let full = bench.edit(&edit_of(&at(65535.0), &bench.image), RawStage);
+            assert!(
+                common::same_pixels(&rendered, &full),
+                "R4 with {:?} on {pipe:?}",
+                at(white)
+            );
             assert!(
                 rendered.pixels.iter().flatten().all(|v| v.is_finite()),
-                "R4 with {set:?} on {pipe:?}"
+                "R4 with {:?} on {pipe:?}",
+                at(white)
             );
+            assert_eq!(notes(&bench, &edit), invalid, "{:?}", at(white));
+            assert!(notes(&bench, &edit_of(&at(65535.0), &bench.image)).is_empty());
         }
+        // One above the largest black is valid: its own scale, and no note.
+        let valid = edit_of(&[(BLACK[0], 100.0), (WHITE, 101.0)], &bench.image);
+        let full = edit_of(&[(BLACK[0], 100.0), (WHITE, 65535.0)], &bench.image);
+        let rendered = bench.edit(&valid, RawStage);
+        assert!(!common::same_pixels(
+            &rendered,
+            &bench.edit(&full, RawStage)
+        ));
+        assert!(notes(&bench, &valid).is_empty());
     }
 }

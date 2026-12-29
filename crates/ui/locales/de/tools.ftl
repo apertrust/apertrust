@@ -27,6 +27,8 @@ tool-raw_black_white_point-control-flat_field_correction-full = Flat Field Korre
 tool-raw_black_white_point-control-flat_field_correction-promise = RAW-Flat-Field-Korrektur zum Ausgleich von Objektivabschattung.
 tool-raw_black_white_point-control-flat_field_correction-option-disabled = Deaktiviert
 tool-raw_black_white_point-control-flat_field_correction-option-embedded_gainmap = Eingebettete GainMap
+tool-raw_black_white_point-warning-invalid_white_point = Ungültiger Weißpunkt
+tool-raw_black_white_point-warning-invalid_white_point-promise = Der Weißpunkt liegt nicht über dem Schwarzwert. Stattdessen wird der Maximalwert verwendet; stelle einen richtigen Weißpunkt ein.
 
 ## Spitzlicht-Rekonstruktion (docs/tools/highlight-reconstruction.md): darktables Spitzlicht-Rekonstruktion, ihre Beschriftungen und Kurzinfos auf Deutsch.
 
