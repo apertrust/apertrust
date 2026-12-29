@@ -23,8 +23,8 @@ use anyhow::{Context, Result, bail, ensure};
 
 pub mod lensfun;
 use lensfun::{
-    LENSFUN_FOLDERS, SANDBOX_EXEC, lensfun_folder, lensfun_sandbox, same_lensfun_database,
-    unsandboxed_lensfun,
+    LENSFUN_FOLDERS, LENSFUN_VARIABLE, SANDBOX_EXEC, lensfun_folder, lensfun_sandbox,
+    same_lensfun_database, unsandboxed_lensfun,
 };
 
 /// The darktable release every reference is rendered with: the reference release, which is
@@ -242,8 +242,9 @@ impl DarktableCli {
 
     /// This darktable-cli, its renders reading its package's Lensfun database alone, once it
     /// is checked to be the one Apertrust's build reads (`docs/ports/lens-lensfun.md`, Test
-    /// plan): every XML file of [`lensfun_folder`] equal byte for byte to the resources
-    /// folder's file of the same name, the files the build holds the hashes of
+    /// plan): every XML file of the database folder, which [`lensfun_folder`] finds from
+    /// [`LENSFUN_VARIABLE`], beside the program or under `APPDIR`, equal byte for byte to
+    /// the resources folder's file of the same name, the files the build holds the hashes of
     /// (`apertrust_op_lens::lensfun::FILES`), none more and none fewer, and their
     /// `timestamp.txt` the same.
     ///
@@ -260,7 +261,9 @@ impl DarktableCli {
     /// No package database, one that differs from the build's, or a folder of
     /// [`LENSFUN_FOLDERS`] that no sandbox keeps out.
     pub fn pinning_lensfun(&self) -> Result<Self> {
-        let package = lensfun_folder(&self.path)?;
+        let variable = std::env::var_os(LENSFUN_VARIABLE).map(PathBuf::from);
+        let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
+        let package = lensfun_folder(&self.path, variable.as_deref(), appdir.as_deref())?;
         let resources = apertrust_base::folders::resources()?;
         let ours = resources.join(apertrust_operations::lens::lensfun::FOLDER);
         let names = apertrust_operations::lens::lensfun::FILES

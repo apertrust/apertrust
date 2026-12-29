@@ -82,7 +82,8 @@ fn darktable_s_lensfun_database_must_be_the_build_s_file_for_file() {
 }
 
 /// The package's database is found beside darktable-cli in a macOS app and in an
-/// AppImage's or an installer's tree, and its absence names where it was looked for.
+/// AppImage's or an installer's tree, and its absence names where it was looked for and
+/// the variable that names it.
 #[test]
 fn the_lensfun_database_is_found_in_darktable_s_package() {
     let root = folder("lensfun-packages");
@@ -97,11 +98,92 @@ fn the_lensfun_database_is_found_in_darktable_s_package() {
     ] {
         std::fs::create_dir_all(&database).unwrap();
         let cli = program.join("darktable-cli");
-        assert_eq!(lensfun_folder(&cli).unwrap(), database);
+        assert_eq!(lensfun_folder(&cli, None, None).unwrap(), database);
     }
     let none = root.join("bare/bin/darktable-cli");
-    let error = lensfun_folder(&none).unwrap_err().to_string();
+    let error = lensfun_folder(&none, None, None).unwrap_err().to_string();
     assert!(error.contains("bare"), "{error}");
+    assert!(error.contains(LENSFUN_VARIABLE), "{error}");
+    assert!(error.contains("APPDIR is not set"), "{error}");
+}
+
+/// The database is looked for in a fixed order: the variable's folder, then beside the
+/// program, then `APPDIR`'s AppImage tree, then nowhere. A folder that the variable names
+/// and is not there is refused, naming the variable, and not passed over for the next.
+#[test]
+fn the_lensfun_database_lookup_goes_variable_beside_appdir_none() {
+    /// What `DARKTABLE_NEXT_LENSFUN` is in a row.
+    #[derive(Clone, Copy)]
+    enum Variable {
+        Unset,
+        /// Names the folder of the table's "variable" place.
+        Named,
+        /// Names a folder that is not there.
+        Missing,
+    }
+    use Variable::{Missing, Named, Unset};
+    // Per row: the places that hold a database ("variable", "beside" the program and
+    // "appdir"), the variable, whether APPDIR is set, and the place the lookup finds, or
+    // None for a refusal.
+    let table: [(&[&str], Variable, bool, Option<&str>); 9] = [
+        (
+            &["variable", "beside", "appdir"],
+            Named,
+            true,
+            Some("variable"),
+        ),
+        (&["beside", "appdir"], Unset, true, Some("beside")),
+        (&["appdir"], Unset, true, Some("appdir")),
+        (&["appdir"], Unset, false, None),
+        (&["beside"], Unset, false, Some("beside")),
+        (&[], Unset, true, None),
+        (&[], Unset, false, None),
+        (&["beside", "appdir"], Missing, true, None),
+        (&["variable"], Named, false, Some("variable")),
+    ];
+    for (row, (present, variable, appdir, found)) in table.into_iter().enumerate() {
+        let root = folder(&format!("lensfun-order-{row}"));
+        let database = |place: &str| match place {
+            "variable" => root.join("named/version_1"),
+            "beside" => root.join("package/usr/share/lensfun/version_1"),
+            "appdir" => root.join("mounted/usr/share/lensfun/version_1"),
+            other => unreachable!("{other}"),
+        };
+        for place in present {
+            std::fs::create_dir_all(database(place)).unwrap();
+        }
+        let named = match variable {
+            Unset => None,
+            Named => Some(database("variable")),
+            Missing => Some(root.join("missing")),
+        };
+        let cli = root.join("package/usr/bin/darktable-cli");
+        let result = lensfun_folder(
+            &cli,
+            named.as_deref(),
+            appdir.then(|| root.join("mounted")).as_deref(),
+        );
+        match found {
+            Some(place) => assert_eq!(result.unwrap(), database(place), "row {row}"),
+            None => {
+                let error = result.unwrap_err().to_string();
+                assert!(error.contains(LENSFUN_VARIABLE), "row {row}: {error}");
+            }
+        }
+    }
+}
+
+/// The folders compiled into the bundled lensfun cover each platform's package: macOS's
+/// Homebrew, a Linux distribution's and the Windows package's MSYS2 prefix.
+#[test]
+fn the_lensfun_folders_cover_each_platform() {
+    for folder in [
+        "/opt/homebrew/Cellar/lensfun",
+        "/usr/share/lensfun",
+        "C:/msys64/ucrt64/share/lensfun",
+    ] {
+        assert!(LENSFUN_FOLDERS.contains(&folder), "{folder}");
+    }
 }
 
 /// `unsandboxed_lensfun` passes a folder that does not exist and, for one that does,

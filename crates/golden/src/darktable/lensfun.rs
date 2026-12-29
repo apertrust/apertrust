@@ -26,18 +26,28 @@ use anyhow::{Context, Result, ensure};
 /// ([`DarktableCli::pinning_lensfun`](super::DarktableCli::pinning_lensfun)).
 pub(super) const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
 
+/// The variable that names the Lensfun database folder of the darktable-cli of
+/// `DARKTABLE_NEXT_CLI`, its `version_1` folder, for a package that has none beside the
+/// program, as an AppImage run through a wrapper script (`docs/testing.md`).
+pub const LENSFUN_VARIABLE: &str = "DARKTABLE_NEXT_LENSFUN";
+
 /// The folders lensfun 0.3.4's `Load()` reads beside the one darktable names, besides the
 /// person's, which `XDG_DATA_HOME` moves: a library's compiled-in database folder,
 /// Homebrew's on Apple silicon and on Intel (darktable's macOS package bundles Homebrew's
-/// library, `/opt/homebrew/Cellar/lensfun/0.3.4/share/lensfun` compiled in) and a Linux
-/// distribution's, and lensfun's system update folder, `SYSTEM_DB_UPDATE_PATH`.
-pub const LENSFUN_FOLDERS: [&str; 6] = [
+/// library, `/opt/homebrew/Cellar/lensfun/0.3.4/share/lensfun` compiled in), a Linux
+/// distribution's, and lensfun's system update folder, `SYSTEM_DB_UPDATE_PATH`; and, for
+/// the Windows package, built in MSYS2's UCRT64 shell, that shell's lensfun data folder
+/// under its prefix `C:/msys64/ucrt64`, inferred from the MSYS2 package, not read from
+/// darktable's installer. The folders of another platform do not exist where the render
+/// runs, and the sandbox profile names them harmlessly.
+pub const LENSFUN_FOLDERS: [&str; 7] = [
     "/opt/homebrew/Cellar/lensfun",
     "/opt/homebrew/share/lensfun",
     "/usr/local/Cellar/lensfun",
     "/usr/local/share/lensfun",
     "/usr/share/lensfun",
     "/var/lib/lensfun-updates",
+    "C:/msys64/ucrt64/share/lensfun",
 ];
 
 /// The sandbox profile a render with Lensfun pinned runs under: everything allowed but
@@ -50,25 +60,56 @@ pub fn lensfun_sandbox() -> String {
     format!("(version 1) (allow default) (deny file-read*{denied})")
 }
 
-/// The Lensfun database folder of the darktable-cli at `cli`: its package's
-/// `share/lensfun/version_1`, in a macOS app's `Contents/Resources` beside its
-/// `Contents/MacOS`, else beside the program's own folder, as an AppImage's `usr/bin` and
-/// the Windows installer's `bin` have it.
-pub fn lensfun_folder(cli: &Path) -> Result<PathBuf> {
+/// The Lensfun database folder of the darktable-cli at `cli`, the first that is a
+/// folder of:
+///
+/// 1. `variable`, [`LENSFUN_VARIABLE`]'s value: it wins, and a value that is not a folder
+///    is refused, naming the variable, never passed over;
+/// 2. its package's `share/lensfun/version_1`, in a macOS app's `Contents/Resources`
+///    beside its `Contents/MacOS`, else beside the program's own folder, as an AppImage's
+///    `usr/bin` and the Windows installer's `bin` have it;
+/// 3. `appdir`'s `usr/share/lensfun/version_1`, `APPDIR` being the mounted or unpacked
+///    AppImage's root, which a wrapper script exposes only if it is exported to the
+///    harness.
+///
+/// # Errors
+///
+/// None of them is a folder.
+pub fn lensfun_folder(
+    cli: &Path,
+    variable: Option<&Path>,
+    appdir: Option<&Path>,
+) -> Result<PathBuf> {
+    if let Some(folder) = variable {
+        ensure!(
+            folder.is_dir(),
+            "{LENSFUN_VARIABLE} names {}, which is not a folder",
+            folder.display()
+        );
+        return Ok(folder.to_owned());
+    }
     let program = cli.parent().unwrap_or(Path::new(""));
     let above = program.parent().unwrap_or(Path::new(""));
-    let candidates = [above.join("Resources"), above.to_owned()]
-        .map(|base| base.join("share").join("lensfun").join("version_1"));
-    candidates
+    let database = |base: &Path| base.join("share").join("lensfun").join("version_1");
+    let beside = [above.join("Resources"), above.to_owned()].map(|base| database(&base));
+    let in_appdir = appdir.map(|root| database(&root.join("usr")));
+    beside
         .iter()
+        .chain(&in_appdir)
         .find(|folder| folder.is_dir())
         .cloned()
         .with_context(|| {
+            let appdir = in_appdir.as_ref().map_or_else(
+                || "APPDIR is not set".to_owned(),
+                |folder| format!("in APPDIR's {}", folder.display()),
+            );
             format!(
-                "no Lensfun database beside {}: looked in {} and {}",
+                "no Lensfun database beside {}: looked in {} and {}, and {appdir}; set \
+                 {LENSFUN_VARIABLE} to the package's share/lensfun/version_1 folder, for an \
+                 AppImage its unpacked squashfs-root/usr/share/lensfun/version_1",
                 cli.display(),
-                candidates[0].display(),
-                candidates[1].display()
+                beside[0].display(),
+                beside[1].display()
             )
         })
 }
