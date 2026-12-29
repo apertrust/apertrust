@@ -409,6 +409,7 @@ slider-keep = Kliknij, aby zablokować tę wartość.
 marker-keep = Zablokuj: { $control }
 field-value = { $control }: dokładna wartość
 field-value-in = { $control }, w { $unit }
+field-list = { $control }: lista wartości
 slider-before-match = Przed Dopasowaniem: { $value }
 slider-value-tip = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Enter na suwaku, aby dostroić.
 slider-value-tip-mac = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Return na suwaku, aby dostroić.

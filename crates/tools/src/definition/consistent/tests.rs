@@ -15,13 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead,
-    Control, ControlKind, Coordinate, Curve, Cut, DefinitionError, End, Excluded, Face, Fact,
-    Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Lives,
-    MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Picker, Place, PresetLayout,
-    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section,
-    Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab, TemperatureScale, ToolDefinition,
-    Track, Unit, View, ViewEnd, Widget, is_id,
+    ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, Computed,
+    ComputedRead, Control, ControlKind, Coordinate, Curve, Cut, DefinitionError, End, Excluded,
+    Face, Fact, Field, FieldList, FieldOf, Fields, Followed, Gesture, Group, GroupKind, HandBack,
+    LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Picker, Place,
+    PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
+    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab,
+    TemperatureScale, ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -1673,6 +1673,7 @@ fn a_processing_tool_s_fields_may_be_number_controls_of_its_own() {
             control,
             decimals: 1,
             unknown,
+            list: None,
         },
         before,
         unit: None,
@@ -1784,6 +1785,157 @@ fn a_processing_tool_s_fields_may_be_number_controls_of_its_own() {
         let checked = checked(&[Row::Slider(Slider::new("contrast")), held], &[extra]);
         assert_eq!(checked.is_ok(), ok, "{id} unknown {unknown}: {checked:?}");
     }
+}
+
+/// A field's list is cut to what operations compute, named by snake_case ids, at least one:
+/// the definition refuses one that reads nothing or reads an id that is none. Two lists may
+/// read the same value of an operation, as Lens correction's focal length and distance do,
+/// and no value of two operations, or of a computed value's row, which would be reported
+/// twice.
+#[test]
+fn a_field_s_list_names_what_it_is_cut_to() {
+    static EMPTY: FieldList = FieldList { reads: &[] };
+    static BAD: FieldList = FieldList {
+        reads: &[ComputedRead {
+            id: "Min Focal",
+            operation: "lens",
+        }],
+    };
+    static FOCAL: FieldList = FieldList {
+        reads: &[ComputedRead {
+            id: "min_focal",
+            operation: "lens",
+        }],
+    };
+    static OTHER: FieldList = FieldList {
+        reads: &[ComputedRead {
+            id: "min_focal",
+            operation: "grain",
+        }],
+    };
+    let amounts = |lists: [Option<&'static FieldList>; 2]| {
+        let field = |control, list: Option<&'static FieldList>| Field {
+            of: FieldOf::Control {
+                control,
+                decimals: 1,
+                unknown: false,
+                list: list.copied(),
+            },
+            before: None,
+            unit: None,
+        };
+        Row::Fields(Fields {
+            id: "amounts",
+            words: "sample-amounts",
+            labelled: false,
+            controls: &["detail", "contrast"],
+            fields: Box::leak(Box::new([
+                field("detail", lists[0]),
+                field("contrast", lists[1]),
+            ])),
+        })
+    };
+    let reported = |computed: Option<Row>, lists: [Option<&'static FieldList>; 2]| {
+        let mut rows = vec![MODE, amounts(lists)];
+        rows.extend(computed);
+        page(Box::leak(rows.into_boxed_slice()))
+    };
+    let own = Row::Computed(Computed {
+        id: "min_focal",
+        operation: "lens",
+        unit: None,
+        decimals: 0,
+    });
+    let refused = |id| Err(DefinitionError::Fields(id));
+    assert_eq!(reported(None, [Some(&FOCAL), None]).check(), Ok(()));
+    assert_eq!(reported(None, [None, None]).check(), Ok(()));
+    assert_eq!(
+        reported(None, [Some(&EMPTY), None]).check(),
+        refused("amounts")
+    );
+    assert_eq!(
+        reported(None, [None, Some(&BAD)]).check(),
+        Err(DefinitionError::Id("Min Focal"))
+    );
+    // The same value read by two lists is one; of two operations, or of a row of its own,
+    // in either order, is two.
+    assert_eq!(reported(None, [Some(&FOCAL), Some(&FOCAL)]).check(), Ok(()));
+    let twice = Err(DefinitionError::DuplicateComputed("min_focal"));
+    assert_eq!(reported(None, [Some(&FOCAL), Some(&OTHER)]).check(), twice);
+    assert_eq!(
+        reported(Some(own.clone()), [Some(&FOCAL), None]).check(),
+        twice
+    );
+    let first = page(Box::leak(Box::new([
+        MODE,
+        own,
+        amounts([Some(&FOCAL), None]),
+    ])));
+    assert_eq!(first.check(), twice);
+}
+
+/// A tool reports each value its lists are cut to once, by id, with its computed rows', in
+/// the page's order, a list's after the rows before its line.
+#[test]
+fn the_lists_values_are_reported_once_in_the_page_s_order() {
+    static LISTS: [FieldList; 2] = [
+        FieldList {
+            reads: &[
+                ComputedRead {
+                    id: "min_focal",
+                    operation: "lens",
+                },
+                ComputedRead {
+                    id: "max_focal",
+                    operation: "lens",
+                },
+            ],
+        },
+        FieldList {
+            reads: &[ComputedRead {
+                id: "min_focal",
+                operation: "lens",
+            }],
+        },
+    ];
+    let field = |control, list: &'static FieldList| Field {
+        of: FieldOf::Control {
+            control,
+            decimals: 1,
+            unknown: false,
+            list: Some(*list),
+        },
+        before: None,
+        unit: None,
+    };
+    let line = Row::Fields(Fields {
+        id: "amounts",
+        words: "sample-amounts",
+        labelled: false,
+        controls: &["detail", "contrast"],
+        fields: Box::leak(Box::new([
+            field("detail", &LISTS[0]),
+            field("contrast", &LISTS[1]),
+        ])),
+    });
+    let applied = Row::Computed(Computed {
+        id: "applied",
+        operation: "grain",
+        unit: None,
+        decimals: 2,
+    });
+    let definition = page(Box::leak(Box::new([applied, MODE, line])));
+    let reported: Vec<_> = (definition.computed(&definition.defaults()).into_iter())
+        .map(|(computed, shown)| (computed.id, computed.operation, shown))
+        .collect();
+    assert_eq!(
+        reported,
+        [
+            ("applied", "grain", true),
+            ("min_focal", "lens", true),
+            ("max_focal", "lens", true),
+        ]
+    );
 }
 
 /// A fact is a utility's read-only row (decision 110), never a processing tool's.

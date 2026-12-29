@@ -409,6 +409,7 @@ slider-keep = Клацніть, щоб зафіксувати це значен�
 marker-keep = Зафіксувати: { $control }
 field-value = { $control }: точне значення
 field-value-in = { $control }, в { $unit }
+field-list = { $control }: список значень
 slider-before-match = До Зіставлення: { $value }
 slider-value-tip = Клацніть значення, щоб ввести його. Клацніть правою кнопкою або натисніть Enter на повзунку, щоб точно налаштувати.
 slider-value-tip-mac = Клацніть значення, щоб ввести його. Клацніть правою кнопкою або натисніть Return на повзунку, щоб точно налаштувати.

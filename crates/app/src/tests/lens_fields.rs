@@ -19,7 +19,9 @@
 //! line after Lens model, the values with their units, a value set by Enter, Tab or a click
 //! elsewhere as one change and one history step, Esc putting it back, a value of 0 or below
 //! refused with its reason, a value of 0 in the warning state with its words, and the fold
-//! into labelled rows below the width. The session is recorded.
+//! into labelled rows below the width; and their lists of values, darktable's for the lens
+//! the session reports, from a chevron or Alt+↓, a value chosen one change and one history
+//! step as the same typed is. The session is recorded.
 
 use super::lens_bench::{lens_bench_of, values as lens_values};
 use super::*;
@@ -44,6 +46,47 @@ fn fields_bench(focal: f32, aperture: f32, distance: f32) -> Harness<'static, Be
         }
         values
     })
+}
+
+/// The values the bench reports: the three fields holding `held`, and, where a lens is found,
+/// the range the operation computes for it, `[shortest, longest, widest]`: the lists' cut.
+fn fields_values(through: u64, held: [f32; 3], range: Option<[f32; 3]>) -> Values {
+    let mut values = lens_values(through, "X-T3", "XF16-55mmF2.8 R LM WR", &[]);
+    let state = &mut values.tools[0];
+    for (id, held) in ["focal_length", "aperture", "distance"]
+        .into_iter()
+        .zip(held)
+    {
+        let found = state.controls.iter_mut().find(|c| c.control == id);
+        found.unwrap().value = ControlValue::Number(held);
+    }
+    state.computed = [
+        "lensfun_min_focal",
+        "lensfun_max_focal",
+        "lensfun_min_aperture",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(at, id)| apertrust_engine::session::ComputedState {
+        id,
+        value: range.map(|range| range[at]),
+    })
+    .collect();
+    values
+}
+
+/// The bench with the fields holding 50 mm, f/5.6 and 1000 m and `range` computed for the
+/// lens, none where no lens is found.
+fn listed(range: Option<[f32; 3]>) -> Harness<'static, Bench> {
+    lens_bench_of(move |through| fields_values(through, [50.0, 5.6, 1000.0], range))
+}
+
+/// The session reports the lens's `range` anew, the fields holding what they held.
+fn report_range(harness: &mut Harness<'static, Bench>, range: Option<[f32; 3]>) {
+    let through = harness.state().record.count();
+    let values = fields_values(through, [50.0, 5.6, 1000.0], range);
+    harness.state().queue(Event::Values(values));
+    harness.run();
 }
 
 fn at_rest() -> Harness<'static, Bench> {
@@ -218,4 +261,194 @@ fn a_field_holding_0_says_the_photo_records_none_and_takes_the_value() {
     harness.run();
     harness.run();
     assert_eq!(harness.state().commands(), [set("focal_length", 35.0)]);
+}
+
+const FOCAL_LIST: &str = "Focal length: list of values";
+const APERTURE_LIST: &str = "Aperture: list of values";
+const DISTANCE_LIST: &str = "Distance: list of values";
+
+/// A zoom of 18 to 55 mm, f/2.8 at the widest.
+const ZOOM: [f32; 3] = [18.0, 55.0, 2.8];
+
+/// The words of the open list's lines, in the order they are drawn.
+fn open_list(harness: &Harness<'static, Bench>) -> Vec<String> {
+    let mut found: Vec<_> = harness
+        .query_all_by_role(Role::MenuItemRadio)
+        .filter_map(|node| Some((node.rect().min.y, node.accesskit_node().label()?)))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, label)| label).collect()
+}
+
+fn list_is_open(harness: &Harness<'static, Bench>) -> bool {
+    harness.query_by_role(Role::Menu).is_some()
+}
+
+/// Each field's list is darktable's for the lens the session reports: the focal lengths
+/// from the lens's shortest to its longest in the table, the apertures from its widest
+/// to f/90, and the distances from 0.25 m by root 2 to 1000 m, each written at the field's
+/// digits with its unit, and the held value is the one checked.
+#[test]
+fn each_field_lists_darktable_s_values_for_the_lens_found() {
+    let mut harness = listed(Some(ZOOM));
+    harness.get_by_label(FOCAL_LIST).click();
+    harness.run();
+    assert_eq!(
+        open_list(&harness),
+        [
+            "18 mm", "20 mm", "24 mm", "28 mm", "30 mm", "31 mm", "35 mm", "38 mm", "40 mm",
+            "43 mm", "45 mm", "50 mm", "55 mm"
+        ]
+    );
+    let checked: Vec<_> = harness
+        .query_all_by_role(Role::MenuItemRadio)
+        .filter(|node| node.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True))
+        .filter_map(|node| node.accesskit_node().label())
+        .collect();
+    assert_eq!(checked, ["50 mm"]);
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    harness.get_by_label(APERTURE_LIST).click();
+    harness.run();
+    let apertures = open_list(&harness);
+    assert_eq!(&apertures[..4], ["f/2.8", "f/3.2", "f/3.4", "f/4"]);
+    assert_eq!(apertures.len(), 28);
+    assert_eq!(apertures.last().map(String::as_str), Some("f/90"));
+    assert!(apertures.contains(&"f/5.6".to_owned()));
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    harness.get_by_label(DISTANCE_LIST).click();
+    harness.run();
+    let distances = open_list(&harness);
+    assert_eq!(
+        &distances[..5],
+        ["0.25 m", "0.35 m", "0.5 m", "0.71 m", "1 m"]
+    );
+    assert_eq!(distances.len(), 25);
+    assert_eq!(distances.last().map(String::as_str), Some("1000 m"));
+    // Nothing was chosen: nothing was sent.
+    assert!(harness.state().commands().is_empty());
+}
+
+/// The lists follow the lens: a prime lists its one focal length, another zoom its own
+/// range, and where no lens is found the fields offer no list, the chevrons gone and Alt+↓
+/// opening nothing.
+#[test]
+fn the_lists_follow_the_range_the_values_report_and_none_where_no_lens_is_found() {
+    let mut harness = listed(Some([85.0, 85.0, 1.4]));
+    harness.get_by_label(FOCAL_LIST).click();
+    harness.run();
+    assert_eq!(open_list(&harness), ["85 mm"]);
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.get_by_label(APERTURE_LIST).click();
+    harness.run();
+    assert_eq!(&open_list(&harness)[..3], ["f/1.4", "f/1.8", "f/2"]);
+    harness.key_press(Key::Escape);
+    harness.run();
+    // A new lens: the same field, another list.
+    report_range(&mut harness, Some([70.0, 200.0, 4.0]));
+    harness.get_by_label(FOCAL_LIST).click();
+    harness.run();
+    let focal = open_list(&harness);
+    assert_eq!(&focal[..3], ["70 mm", "75 mm", "77 mm"]);
+    assert_eq!(focal.last().map(String::as_str), Some("200 mm"));
+    harness.key_press(Key::Escape);
+    harness.run();
+    // None found: no list for any field, and Alt+↓ in a field opens nothing.
+    report_range(&mut harness, None);
+    for list in [FOCAL_LIST, APERTURE_LIST, DISTANCE_LIST] {
+        assert!(harness.query_by_label(list).is_none(), "{list}");
+    }
+    field(&harness, FOCAL).focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::ALT, Key::ArrowDown);
+    harness.run();
+    assert!(!list_is_open(&harness));
+    // The fields still take typing.
+    assert_eq!(value(&harness, FOCAL).as_deref(), Some("50"));
+}
+
+/// A value chosen from a list is one `SetControl`, done, as the same value typed is, one
+/// change and one history step, and it is the number the list writes at the field's digits:
+/// the distance's 0.35 m is 0.35, not the 0.3535… the series reaches.
+#[test]
+fn a_value_chosen_is_one_change_as_the_same_typed_is() {
+    for (list, entry, control, wanted) in [
+        (FOCAL_LIST, "35 mm", "focal_length", 35.0),
+        (APERTURE_LIST, "f/8", "aperture", 8.0),
+        (DISTANCE_LIST, "0.35 m", "distance", 0.35),
+        (DISTANCE_LIST, "1 m", "distance", 1.0),
+    ] {
+        let mut harness = listed(Some(ZOOM));
+        harness.get_by_label(list).click();
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::MenuItemRadio, entry)
+            .click();
+        harness.run();
+        harness.run();
+        let sent = harness.state().commands();
+        assert_eq!(sent, [set(control, wanted)], "{entry}");
+        assert!(completes(&sent[0]), "a step of its own: {entry}");
+        assert!(!list_is_open(&harness), "{entry}");
+    }
+    // The same value typed sends the same command.
+    let mut typed = listed(Some(ZOOM));
+    type_in(&mut typed, FOCAL, "35");
+    typed.key_press(Key::Enter);
+    typed.run();
+    typed.run();
+    assert_eq!(typed.state().commands(), [set("focal_length", 35.0)]);
+}
+
+/// Alt+↓ with the focus in a field opens its list, the arrows and Enter choose from it, and
+/// Esc closes it with nothing sent.
+#[test]
+fn alt_down_opens_the_list_the_keys_choose_from_it_and_escape_sends_nothing() {
+    let mut harness = listed(Some(ZOOM));
+    field(&harness, APERTURE).focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::ALT, Key::ArrowDown);
+    harness.run();
+    assert!(list_is_open(&harness));
+    assert_eq!(
+        open_list(&harness).first().map(String::as_str),
+        Some("f/2.8")
+    );
+    harness.key_press(Key::Escape);
+    harness.run();
+    harness.run();
+    assert!(!list_is_open(&harness));
+    assert!(harness.state().commands().is_empty());
+
+    // Alt+↓ again, then ↓ twice from the held value, f/5.6, to f/6.3 and f/7.1, and Enter.
+    field(&harness, APERTURE).focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::ALT, Key::ArrowDown);
+    harness.run();
+    for _ in 0..2 {
+        harness.key_press(Key::ArrowDown);
+        harness.run();
+    }
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().commands(), [set("aperture", 7.1)]);
+}
+
+/// The fields' room for the chevron does not depend on whether the lens is found: the line
+/// is where it was when the range arrives.
+#[test]
+fn the_line_does_not_move_when_the_lens_is_found() {
+    let mut harness = listed(None);
+    let rects = |harness: &Harness<'static, Bench>| {
+        [FOCAL, APERTURE, DISTANCE].map(|name| field(harness, name).rect())
+    };
+    let before = rects(&harness);
+    report_range(&mut harness, Some(ZOOM));
+    assert_eq!(rects(&harness), before);
+    harness.get_by_label(FOCAL_LIST);
 }

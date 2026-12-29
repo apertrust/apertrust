@@ -44,16 +44,25 @@
 //!   One holding a value the caller says to replace (`RowField::warning`) draws its number
 //!   in `warning`, its words first in its tooltip, after a refusal's. A field that is
 //!   `trimmed` writes its decimals as the most it shows: 5.6 and 8, not 5.60 and 8.00.
+//! - **A field with a list of values** (`RowField::list`) draws ⌄ at its end and offers the
+//!   values from it or from Alt+↓ with the focus in the field, as the popup service's
+//!   dropdown ([`crate::popup::Request::dropdown`]) hung from the field, the value it holds
+//!   checked: typing filters it, the arrows move, Enter or a press chooses and Esc closes
+//!   with nothing chosen. A value chosen is reported as the number typed is, by its field's
+//!   place. The room for ⌄ is kept whether or not the list has entries, so the fold never
+//!   follows them; with none, no ⌄ is drawn and Alt+↓ does nothing. A disabled field offers
+//!   none.
 //! - **To screen readers** the row is a group named by its words, folded or not, each
 //!   field named by its own name with its unit, "Width, in px". Tab goes left to right,
 //!   then top to bottom when folded.
 
 use std::ops::RangeInclusive;
 
-use egui::{Align, FontId, Id, Label, Layout, Response, RichText, Ui, vec2};
+use egui::{Align, FontId, Id, Key, Label, Layout, Modifiers, Response, RichText, Ui, vec2};
 
-use super::{ValueField, field_inset};
+use super::{Chevron, ValueField, field_inset};
 use crate::Tip as _;
+use crate::popup::{self, Answer, Item, Request};
 use crate::{Theme, theme};
 
 /// One field of a fields row: what it shows, the words round it, and whether it takes
@@ -72,6 +81,9 @@ pub struct RowField<'a> {
     above: Option<(f64, &'a str)>,
     warning: Option<&'a str>,
     trimmed: bool,
+    /// The values it offers, each with the words that list it; `None` for a field that
+    /// offers no list, which keeps no room for ⌄.
+    list: Option<&'a [(f64, String)]>,
 }
 
 impl<'a> RowField<'a> {
@@ -92,6 +104,7 @@ impl<'a> RowField<'a> {
             above: None,
             warning: None,
             trimmed: false,
+            list: None,
         }
     }
 
@@ -164,6 +177,14 @@ impl<'a> RowField<'a> {
         self
     }
 
+    /// Offers `entries`, each a value and the translated words that list it, from ⌄ and
+    /// Alt+↓: the value it holds is checked where an entry is, to its decimals. Empty, it
+    /// has no values to offer for now, and only keeps the room for ⌄.
+    pub fn list(mut self, entries: &'a [(f64, String)]) -> Self {
+        self.list = Some(entries);
+        self
+    }
+
     /// The width it needs: for the value it [`RowField::fits`], else the widest of its
     /// range's ends, with its decimals and sign.
     fn least_width(&self, ui: &Ui, id: Id) -> f32 {
@@ -173,9 +194,12 @@ impl<'a> RowField<'a> {
             .fold(0.0, f32::max)
     }
 
-    /// Its value field, the id `id`'s.
-    fn field(&self, id: Id) -> ValueField<'a> {
+    /// Its value field, the id `id`'s, its ⌄ as `chevron` says where it offers a list.
+    fn field(&self, id: Id, chevron: Chevron) -> ValueField<'a> {
         let mut field = self.field_of(id, self.value).number_only();
+        if self.list.is_some() {
+            field = field.chevron(chevron);
+        }
         if self.refused.is_some() {
             field = field.refused();
         }
@@ -193,17 +217,57 @@ impl<'a> RowField<'a> {
 
     /// A field of the value `value` as it is written, the id `id`'s.
     fn field_of(&self, id: Id, value: f64) -> ValueField<'a> {
-        let field =
+        let mut field =
             ValueField::new(id, self.name, value, self.range.clone()).decimals(self.decimals);
-        if self.trimmed { field.trimmed() } else { field }
+        if self.trimmed {
+            field = field.trimmed();
+        }
+        // The room for ⌄, so what it is drawn as never changes the width.
+        if self.list.is_some() {
+            field = field.chevron(Chevron::Reserved);
+        }
+        field
     }
 
-    /// Draws its field filling `ui`'s width, the id `id`'s; returns the value typed.
+    /// Draws its field filling `ui`'s width, the id `id`'s; returns the value typed or
+    /// chosen from its list.
     fn show(&self, ui: &mut Ui, id: Id) -> Option<f64> {
         let Some(why) = self.disabled else {
-            let field = self.field(id);
+            let list_id = id.with("list");
+            let entries = self.list.unwrap_or_default();
+            // Alt+↓ in the field opens its list: taken before the field sees it.
+            let alt_down = !entries.is_empty()
+                && ui.memory(|m| m.has_focus(id))
+                && ui.input_mut(|i| i.consume_key(Modifiers::ALT, Key::ArrowDown));
+            let chevron = if entries.is_empty() {
+                Chevron::Reserved
+            } else if popup::is_open(ui.ctx(), list_id) {
+                Chevron::Open
+            } else {
+                Chevron::Closed
+            };
+            let field = self.field(id, chevron);
             let refusing = field.refusing(ui.ctx());
-            let (response, typed) = field.show(ui);
+            let (response, mut typed, pressed) = field.show_listing(ui);
+            if (pressed || alt_down) && !entries.is_empty() {
+                if popup::is_open(ui.ctx(), list_id) {
+                    popup::close(ui.ctx(), list_id);
+                } else {
+                    let request = self.dropdown(response.rect, entries);
+                    popup::open(ui.ctx(), list_id, request.opened_by(id));
+                }
+            }
+            // Drawn and answered in the frame it opens in, where the app does not draw it
+            // before the row.
+            if popup::is_open(ui.ctx(), list_id) {
+                popup::show(ui.ctx());
+            }
+            if let Some(Answer::Chosen(chosen)) = popup::answer(ui.ctx(), list_id)
+                && let Some((value, _)) =
+                    chosen.parse::<usize>().ok().and_then(|at| entries.get(at))
+            {
+                typed = Some(*value);
+            }
             // The refusal of what is typed, then the caller's, then the warning.
             let reason = self.above.filter(|_| refusing).map(|(_, why)| why);
             let said: Vec<&str> = [reason, self.refused, self.warning]
@@ -223,10 +287,24 @@ impl<'a> RowField<'a> {
             return typed;
         };
         ui.add_enabled_ui(false, |ui| {
-            let (response, _) = self.field(id).show(ui);
+            let (response, _) = self.field(id, Chevron::Reserved).show(ui);
             described(response, why);
         });
         None
+    }
+
+    /// Its list as a dropdown hung from `rect`, each entry an item by its place, the one
+    /// that is the value it holds checked, to its decimals.
+    fn dropdown(&self, rect: egui::Rect, entries: &[(f64, String)]) -> Request {
+        let scale = 10f64.powi(i32::from(u8::try_from(self.decimals).unwrap_or(u8::MAX)));
+        let held = (self.value * scale).round();
+        let items = (entries.iter().enumerate())
+            .map(|(at, (value, words))| {
+                let same = (value * scale).round() == held;
+                Item::new(at.to_string(), words.as_str()).radio(same)
+            })
+            .collect();
+        Request::dropdown(rect, self.name, items)
     }
 }
 

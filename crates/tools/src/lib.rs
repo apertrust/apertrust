@@ -69,14 +69,14 @@ pub use definition::{
     AUTO_ADJUST, ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd,
     Computed, ComputedRead, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorDoes,
     CursorGroup, CursorGroupDef, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, FactEnd,
-    Field, FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart,
-    Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
-    MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn, OperationReadout, PhotoModeDef, Picker,
-    PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef,
-    Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords,
-    ShortcutDef, ShowAsTab, Slider, Space, Surface, Tab, TemperatureScale, ToolCursor,
-    ToolDefinition, ToolbarItem, Track, Typed, Unit, View, ViewEnd, WellEntry, WellItem, Widget,
-    Word, check_menus, check_section, check_toolbar, slider_step,
+    Field, FieldList, FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack,
+    LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU,
+    MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn, OperationReadout,
+    PhotoModeDef, Picker, PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition,
+    Published, Range, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator,
+    SettingRow, SettingWords, ShortcutDef, ShowAsTab, Slider, Space, Surface, Tab,
+    TemperatureScale, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, ViewEnd,
+    WellEntry, WellItem, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -422,6 +422,16 @@ pub trait ProcessingTool: Send + Sync {
         _image: &ImageContext,
     ) -> Result<Controls, Typed> {
         Err(Typed(""))
+    }
+
+    /// The values the field of the control `control` offers from its chevron
+    /// ([`FieldOf::Control::list`]), in the order they are listed, cut to what operations
+    /// computed for the photo, `read` by id as its list names them ([`FieldList::reads`]):
+    /// `None` for a value no lens, or no photo, gave. Lens correction's lists of focal
+    /// length, aperture and distance, from the lens found. Pure, as [`Self::bind`] is;
+    /// nothing, as provided, for a control that offers none.
+    fn field_list(&self, _control: &str, _read: &[(&str, Option<f32>)]) -> Vec<f32> {
+        Vec::new()
     }
 
     /// Which of its two states the values are in, for an action drawn with an icon of each

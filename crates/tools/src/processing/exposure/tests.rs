@@ -694,7 +694,7 @@ fn the_computed_exposure_shows_in_automatic_mode_only() {
         panic!("one computed value: {computed:?}");
     };
     assert_eq!(
-        **computed,
+        *computed,
         Computed {
             id: COMPUTED_EXPOSURE,
             operation: EXPOSURE,

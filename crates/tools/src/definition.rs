@@ -71,7 +71,9 @@ pub use row::{
     ActionEnd, ButtonIcon, ComputeEnd, Computed, ComputedRead, Cut, End, Face, Fact, FactEnd,
     FieldRow, Group, GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab, ViewEnd,
 };
-pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWords, Word};
+pub use setting_row::{
+    Field, FieldList, FieldOf, Fields, Separator, SettingRow, SettingWords, Word,
+};
 pub use shortcut::ShortcutDef;
 pub use temperature_scale::TemperatureScale;
 pub use tool::{

@@ -767,26 +767,44 @@ impl ProcessingDefinition {
         defaults
     }
 
-    /// Every computed value's row, in the panel's order, with whether it shows while the
-    /// controls hold `values`: each mode it is in holding one of the values it shows for,
-    /// as [`Control::text`] writes them.
-    pub fn computed(&self, values: &Controls) -> Vec<(&Computed, bool)> {
-        self.placed()
-            .into_iter()
-            .filter_map(|placed| match placed.row {
-                Row::Computed(computed) => {
-                    let shown = placed.at.modes.iter().all(|(control, is)| {
-                        let text = self
-                            .control(control)
-                            .zip(values.get(control))
-                            .map(|(control, value)| control.text(value));
-                        text.is_some_and(|text| is.contains(&text.as_str()))
-                    });
-                    Some((computed, shown))
+    /// Every computed value, in the panel's order, with whether it shows while the controls
+    /// hold `values`: each mode it is in holding one of the values it shows for, as
+    /// [`Control::text`] writes them. A computed value's row ([`Row::Computed`]) is its own;
+    /// a line of fields' lists are cut to what operations compute
+    /// ([`super::FieldList::reads`]), each reported once, where its first reader is, shown
+    /// wherever any of its readers is, with no unit and no decimals.
+    pub fn computed(&self, values: &Controls) -> Vec<(Computed, bool)> {
+        let mut found: Vec<(Computed, bool)> = Vec::new();
+        for placed in self.placed() {
+            let shown = placed.at.modes.iter().all(|(control, is)| {
+                let text = self
+                    .control(control)
+                    .zip(values.get(control))
+                    .map(|(control, value)| control.text(value));
+                text.is_some_and(|text| is.contains(&text.as_str()))
+            });
+            let reads: Vec<Computed> = match placed.row {
+                Row::Computed(computed) => vec![*computed],
+                Row::Fields(fields) => (fields.fields.iter())
+                    .filter_map(|field| field.of.list())
+                    .flat_map(|list| list.reads)
+                    .map(|read| Computed {
+                        id: read.id,
+                        operation: read.operation,
+                        unit: None,
+                        decimals: 0,
+                    })
+                    .collect(),
+                _ => continue,
+            };
+            for read in reads {
+                match found.iter_mut().find(|(known, _)| known.id == read.id) {
+                    Some((_, was)) => *was |= shown,
+                    None => found.push((read, shown)),
                 }
-                _ => None,
-            })
-            .collect()
+            }
+        }
+        found
     }
 
     /// Every row in the order the panel lists them, each before the rows inside it: those

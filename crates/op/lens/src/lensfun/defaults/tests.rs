@@ -19,7 +19,10 @@ use apertrust_plugin::{ExifLens, ImageContext, LensCorrection, Operation, Value}
 
 use super::*;
 use crate::testing::{X_T3_SIZE, photo, x_t3};
-use crate::{EMBEDDED_METADATA, LENSFUN, LENSFUN_AUTOSCALE, Lens, SCHEMA};
+use crate::{
+    EMBEDDED_METADATA, LENSFUN, LENSFUN_AUTOSCALE, LENSFUN_MAX_FOCAL, LENSFUN_MIN_APERTURE,
+    LENSFUN_MIN_FOCAL, Lens, SCHEMA,
+};
 
 /// lensfun 0.3.4's answers to `defaults.tsv`, written by `tools/lensfun-dump/`.
 const FIXTURE: &str = include_str!("../../../tests/fixtures/defaults.txt");
@@ -489,6 +492,50 @@ fn the_computed_automatic_scale_searches_by_the_stored_names() {
     assert_eq!(scale(&[("camera", "X-T3")]), 1.0);
     assert_eq!(scale(&[("lens", "No such lens 1234mm")]), 1.0);
     assert_eq!(scale(&[("lens", "")]), 1.0);
+}
+
+/// The tool's lists of focal length, aperture and distance are cut to the lens the stored
+/// names find: a zoom's range and its widest aperture, a prime's one focal length, none for
+/// a name nothing matches, no name, or a camera on another mount than the lens.
+#[test]
+fn the_computed_lens_range_is_the_found_lens_s() {
+    let query = queries()
+        .into_iter()
+        .find(|query| {
+            query.fields[2] == "Canon EF 100mm f/2.8 Macro USM" && query.fields[5] == "3.32"
+        })
+        .unwrap();
+    let image = image_of(&query.fields);
+    let input = apertrust_plugin::ImageDesc::rgba(image.width, image.height);
+    let defaults = SCHEMA.resolve(&crate::defaults(&image)).unwrap();
+    let range = |names: &[(&str, &str)]| {
+        let mut values = defaults.clone();
+        for &(name, text) in names {
+            values.set(name, Value::Text(text.to_owned()));
+        }
+        [LENSFUN_MIN_FOCAL, LENSFUN_MAX_FOCAL, LENSFUN_MIN_APERTURE]
+            .map(|id| Lens.computed(id, &values, &image, &input))
+    };
+    // The photo's own lens, a prime: one focal length.
+    assert_eq!(range(&[]), [Some(100.0), Some(100.0), Some(2.8)]);
+    // A zoom, on its own mount's camera and, with no camera named, on every mount.
+    for camera in ["X-T3", ""] {
+        assert_eq!(
+            range(&[("camera", camera), ("lens", "XF16-55mmF2.8 R LM WR")]),
+            // Its file gives no aperture, which lensfun cannot guess either.
+            [Some(16.0), Some(55.0), Some(0.0)],
+            "{camera:?}"
+        );
+    }
+    assert_eq!(
+        range(&[("lens", "Canon EF 24-70mm f/2.8L USM")]),
+        [Some(24.0), Some(70.0), Some(2.8)]
+    );
+    // The camera's name alone finds its camera, whose mount holds back the lenses of
+    // another: the photo's prime, on a Fujifilm X body, is none.
+    assert_eq!(range(&[("camera", "X-T3")]), [None; 3]);
+    assert_eq!(range(&[("lens", "No such lens 1234mm")]), [None; 3]);
+    assert_eq!(range(&[("lens", "")]), [None; 3]);
 }
 
 /// An edit saved before the Lensfun fields, the embedded method's or Only manual vignette's, takes every

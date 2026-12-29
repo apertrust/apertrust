@@ -26,9 +26,9 @@ use apertrust_engine::session::{
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
-    ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
-    OpensIn, PresetRow, ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit,
-    Widget, check, messages,
+    ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, FieldList,
+    LineStart, OpensIn, PresetRow, ProcessingDefinition, ProcessingTool, Row, Slider,
+    ToolDefinition, Unit, Widget, check, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -683,6 +683,19 @@ impl Rows for Page<'_> {
             live: shown.available && self.editable,
             why: self.why_unavailable(control, shown.available),
         })
+    }
+
+    /// What the tool lists for the control `control` from the values the mirror reports for
+    /// the photo: those its list is cut to, `None` while the session has not computed one.
+    fn field_list(&self, control: &str, list: &FieldList) -> Vec<f32> {
+        let read = list.reads.iter().map(|read| {
+            let value = (self.state.computed.iter())
+                .find(|computed| computed.id == read.id)
+                .and_then(|computed| computed.value);
+            (read.id, value)
+        });
+        let read: Vec<_> = read.collect();
+        self.tool.field_list(control, &read)
     }
 
     fn own(&self, ui: &mut egui::Ui, row: &Row, changes: &mut Vec<Change>) {

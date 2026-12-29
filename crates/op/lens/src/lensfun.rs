@@ -45,7 +45,7 @@ pub use setup::{
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use apertrust_lensfun::{Camera, Database};
+use apertrust_lensfun::{Camera, Database, Lens};
 use sha2::{Digest, Sha256};
 
 include!(concat!(env!("OUT_DIR"), "/lensfun_files.rs"));
@@ -143,6 +143,23 @@ pub fn stored_camera(database: &'static Database, camera: &str) -> Option<&'stat
         return None;
     }
     kept::camera(database, None, Some(camera))
+}
+
+/// The lens darktable takes for the stored names: the first `FindLenses(camera, NULL, lens,
+/// 0)` finds on the camera [`stored_camera`] finds, or on every mount without one, as
+/// `_get_autoscale_lf` searches it, the search kept (`kept`); none for an empty name or
+/// where nothing matches.
+pub fn stored_lens(
+    database: &'static Database,
+    camera: Option<&'static Camera>,
+    lens: &str,
+) -> Option<&'static Lens> {
+    if lens.is_empty() {
+        return None;
+    }
+    kept::lenses(database, camera, Some(lens))
+        .first()
+        .map(|found| found.entry)
 }
 
 /// The SHA-256 of `bytes` in lower-case hex, as the build writes it.

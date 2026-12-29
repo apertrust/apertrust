@@ -35,18 +35,37 @@
 //! 42). Nothing in it turns the accent: the text stays in the text colour, the selection is
 //! `field_selection` and the cursor the text colour. Under the pointer it shows the hover
 //! border every text input does ([`super::InputHover`]).
+//!
+//! A field that offers a list of values ([`ValueField::chevron`]) draws ⌄ at its end, as a
+//! dropdown's box does, and keeps room for it whether or not the list has values yet, so
+//! the field's width never follows the list. A press on ⌄ is reported by
+//! [`ValueField::show_listing`]; the list is the caller's, opened through the popup
+//! service, as is Alt+↓ in the field, which the field leaves to it.
 
 use std::ops::{Range, RangeInclusive};
 
 use egui::text::{CCursor, CCursorRange, CharIndex};
 use egui::widgets::text_edit::TextEditState;
 use egui::{
-    Event, FontId, Frame, Id, ImeEvent, Key, Margin, Response, Stroke, StrokeKind, TextBuffer,
-    TextEdit, Ui, UiBuilder, vec2,
+    Event, FontId, Frame, Id, ImeEvent, Key, Margin, Rect, Response, Sense, Stroke, StrokeKind,
+    TextBuffer, TextEdit, Ui, UiBuilder, pos2, vec2,
 };
 
+use super::choice::CHEVRON_END;
 use super::{FieldLook, InputHover, field_inset, focus_tab, keep_keys};
-use crate::{Theme, Translator, theme, translator};
+use crate::{Icon, Theme, Translator, theme, translator};
+
+/// The ⌄ a field that offers a list of values draws at its end ([`ValueField::chevron`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chevron {
+    /// The room for ⌄ and no ⌄: the field has no values to offer for now, as a lens list
+    /// with no lens found.
+    Reserved,
+    /// ⌄, which opens the list.
+    Closed,
+    /// ⌄, in the text colour, while the list is open.
+    Open,
+}
 
 pub struct ValueField<'a> {
     id: Id,
@@ -68,6 +87,8 @@ pub struct ValueField<'a> {
     above: Option<f64>,
     /// Whether its decimals are the most it shows, trailing zeros dropped.
     trimmed: bool,
+    /// The ⌄ at its end, where it offers a list of values.
+    chevron: Option<Chevron>,
 }
 
 impl<'a> ValueField<'a> {
@@ -88,6 +109,7 @@ impl<'a> ValueField<'a> {
             warned: false,
             above: None,
             trimmed: false,
+            chevron: None,
         }
     }
 
@@ -148,6 +170,13 @@ impl<'a> ValueField<'a> {
         self
     }
 
+    /// Offers a list of values: ⌄ at its end as `chevron` says, with its room kept in every
+    /// state, and the number ending before it. Typing is taken as ever.
+    pub fn chevron(mut self, chevron: Chevron) -> Self {
+        self.chevron = Some(chevron);
+        self
+    }
+
     /// A typed value snaps to multiples of `step`.
     pub fn step(mut self, step: f64) -> Self {
         self.step = step;
@@ -182,9 +211,19 @@ impl<'a> ValueField<'a> {
         let galley = ui
             .painter()
             .layout_no_wrap(number, self.looks(&t).font, t.colors.text);
-        (galley.size().x + 2.0 * field_inset(&t) + self.suffix_room(ui))
+        (galley.size().x + field_inset(&t) + self.end_room(ui, &t))
             .ceil()
             .max(t.sizes.value_column)
+    }
+
+    /// What its end keeps free of the number: the inset, or with ⌄ its room, and the suffix's.
+    fn end_room(&self, ui: &Ui, t: &Theme) -> f32 {
+        let end = if self.chevron.is_some() {
+            chevron_room(t)
+        } else {
+            field_inset(t)
+        };
+        end + self.suffix_room(ui)
     }
 
     /// The suffix's room at the field's end, with the gap before it; none without one.
@@ -201,11 +240,18 @@ impl<'a> ValueField<'a> {
 
     /// Draws the field filling `ui`'s width; returns its response and, when the user
     /// commits a new number, the value, snapped and within the range.
+    pub fn show(self, ui: &mut Ui) -> (Response, Option<f64>) {
+        let (response, committed, _) = self.show_listing(ui);
+        (response, committed)
+    }
+
+    /// [`ValueField::show`], and whether ⌄ was pressed ([`ValueField::chevron`]): the
+    /// caller opens its list.
     #[expect(
         clippy::too_many_lines,
         reason = "one widget's drawing and its input, in the order egui needs them"
     )]
-    pub fn show(self, ui: &mut Ui) -> (Response, Option<f64>) {
+    pub fn show_listing(self, ui: &mut Ui) -> (Response, Option<f64>, bool) {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());
         let draft_id = self.id.with("draft");
@@ -304,9 +350,14 @@ impl<'a> ValueField<'a> {
         // The padding is the frame's: egui drops `TextEdit::margin` once the caller gives a
         // frame, and its own frame would draw a stroke while focused.
         let suffix = self.suffix_room(ui);
+        let end = if self.chevron.is_some() {
+            chevron_room(&t)
+        } else {
+            field_inset(&t)
+        };
         let padding = Margin {
             left: t.spacing.xxs as i8,
-            right: (field_inset(&t) + suffix).round() as i8,
+            right: (end + suffix).round() as i8,
             top: 0,
             bottom: 0,
         };
@@ -356,6 +407,10 @@ impl<'a> ValueField<'a> {
         visuals.text_cursor.stroke.color = t.colors.text;
         let keeps = edit.get_event_filter();
         let response = field.put(rect, edit);
+        // ⌄ over the field's end, its press the caller's to answer; it takes the pointer
+        // before the field does, whose number ends before it.
+        let chevron = self.chevron.filter(|chevron| *chevron != Chevron::Reserved);
+        let pressed = chevron.is_some_and(|chevron| self.paint_chevron(ui, &t, rect, chevron));
         keep_keys(ui.ctx(), self.id, keeps);
         if replayed > 0 {
             ui.input_mut(|i| {
@@ -420,7 +475,36 @@ impl<'a> ValueField<'a> {
                 node.set_value(value);
             }
         });
-        (response, committed)
+        (response, committed, pressed)
+    }
+
+    /// Draws ⌄ at the field's end and reads its press: ⌄ in `text_secondary`, in the text
+    /// colour while the pointer is on it or the list is open, a button named by the field to
+    /// screen readers.
+    fn paint_chevron(&self, ui: &mut Ui, t: &Theme, rect: Rect, chevron: Chevron) -> bool {
+        let id = self.id.with("chevron");
+        let hit = Rect::from_min_max(pos2(rect.right() - chevron_room(t), rect.top()), rect.max);
+        let button = ui.interact(hit, id, Sense::click());
+        let lit = chevron == Chevron::Open || button.hovered();
+        let side = Icon::ChevronDown.size();
+        let at = Rect::from_center_size(
+            pos2(rect.right() - CHEVRON_END - side / 2.0, rect.center().y),
+            vec2(side, side),
+        );
+        let colour = if lit {
+            t.colors.text
+        } else {
+            t.colors.text_secondary
+        };
+        Icon::ChevronDown.paint(ui.painter(), at, colour);
+        let mut args = crate::i18n::Args::new();
+        args.set("control", self.name);
+        let name = translator(ui.ctx()).text_with("field-list", Some(&args));
+        ui.ctx().accesskit_node_builder(id, |node| {
+            node.set_role(egui::accesskit::Role::Button);
+            node.set_label(name);
+        });
+        button.clicked()
     }
 
     /// Forgets what was typed in the field `id`, and whether it was put back: a field
@@ -481,6 +565,12 @@ impl<'a> ValueField<'a> {
         };
         snapped.clamp(*self.range.start(), *self.range.end()) + 0.0
     }
+}
+
+/// How much of a field's end ⌄ takes: the room before it, ⌄ and its distance from the end,
+/// as a dropdown's box keeps it.
+fn chevron_room(t: &Theme) -> f32 {
+    t.spacing.xs + Icon::ChevronDown.size() + CHEVRON_END
 }
 
 /// Whether `c` can be part of a number a field that takes a number only holds: a digit, a

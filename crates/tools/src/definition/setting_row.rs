@@ -16,7 +16,7 @@
 
 //! A tool's own settings, which no edit stores, as rows of its page.
 
-use super::{Control, ControlKind, DefinitionError, End, Track, Unit, is_id};
+use super::{ComputedRead, Control, ControlKind, DefinitionError, End, Track, Unit, is_id};
 #[cfg(doc)]
 use super::{ProcessingDefinition, Row, Slider};
 use crate::values::ControlValue;
@@ -121,7 +121,25 @@ pub enum FieldOf {
         /// [`crate::messages::field_unknown`] saying the person is to type it. Its control's
         /// range then starts at 0.
         unknown: bool,
+        /// The values it offers from its chevron, Alt+↓ in the field, where it has any: a
+        /// dropdown of the values [`crate::ProcessingTool::field_list`] gives, each setting
+        /// the control as the same number typed does. Lens correction's three fields offer
+        /// darktable's values for the chosen lens.
+        list: Option<FieldList>,
     },
+}
+
+/// The values a field of a control offers ([`FieldOf::Control::list`]): what operations
+/// compute (decision 87) that [`crate::ProcessingTool::field_list`] cuts them to, as Lens
+/// correction's lists are cut to the range of the lens found. The session reports each
+/// with the tool's state ([`crate::ProcessingDefinition::computed`]) while the line shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldList {
+    /// The values operations compute that the list is worked out from, each of an operation
+    /// the tool owns a parameter of ([`apertrust_plugin::Operation::computed`], asked with
+    /// the same id), by id: an id of another list's, or of a computed value's row, is the
+    /// same value when the operation is the same.
+    pub reads: &'static [ComputedRead],
 }
 
 impl FieldOf {
@@ -138,6 +156,14 @@ impl FieldOf {
         match *self {
             FieldOf::Worked { id, .. } => Some(id),
             FieldOf::Setting(_) | FieldOf::Control { .. } => None,
+        }
+    }
+
+    /// What its list of values is cut to, for a control of the tool's that offers one.
+    pub fn list(&self) -> Option<&FieldList> {
+        match self {
+            FieldOf::Control { list, .. } => list.as_ref(),
+            FieldOf::Setting(_) | FieldOf::Worked { .. } => None,
         }
     }
 
@@ -215,7 +241,19 @@ impl Fields {
                 FieldOf::Control { control, .. } if !is_id(control) => {
                     return Err(DefinitionError::Id(control));
                 }
-                FieldOf::Control { .. } => {}
+                // A list is cut to what operations compute, by snake_case ids, at least one.
+                FieldOf::Control {
+                    list: Some(FieldList { reads: [] }),
+                    ..
+                } => return Err(fails),
+                FieldOf::Control {
+                    list: Some(list), ..
+                } => {
+                    if let Some(read) = list.reads.iter().find(|read| !is_id(read.id)) {
+                        return Err(DefinitionError::Id(read.id));
+                    }
+                }
+                FieldOf::Control { list: None, .. } => {}
             }
         }
         Ok(())
