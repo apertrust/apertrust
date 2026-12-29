@@ -27,7 +27,7 @@ use apertrust_export::{ExportSettings, Places};
 
 use super::Engine;
 use crate::export_job::{self, Live, Numbering};
-use crate::export_preview;
+use crate::export_preview::{self, Ask};
 use crate::jobs::{JobId, Queue};
 use crate::sidecar;
 
@@ -73,6 +73,7 @@ impl Engine {
             live_frame: Arc::clone(&self.live_frame),
             snapshot: self.writer.read(sidecars),
             outbox: self.jobs.outbox.clone(),
+            ask: self.export_ask(),
             retries: self.jobs.retries.clone(),
             #[cfg(test)]
             hold: self.seams.export.take(),
@@ -85,6 +86,23 @@ impl Engine {
                 None => job,
             }
         });
+    }
+
+    /// How an export job asks its destination folder: as the preview asks each folder, or,
+    /// in a test that hung it, a folder that answers after its own wait
+    /// (`TestCommand::HangExportFolder`).
+    fn export_ask(&mut self) -> Ask {
+        #[cfg(test)]
+        if let Some([wait, hang]) = self.seams.export_folder.take() {
+            return Arc::new(move |folder, _| {
+                let asked = folder.to_owned();
+                apertrust_library::testing::ask_folder_waiting(folder, None, wait, move || {
+                    std::thread::sleep(hang);
+                    apertrust_export::disk::preflight(&asked)
+                })
+            });
+        }
+        export_preview::ask()
     }
 
     /// The open photo as an export of `photos` takes it, if it is one of them and live: the

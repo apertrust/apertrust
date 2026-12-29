@@ -774,6 +774,7 @@ fn every_cause_the_engine_names_has_words_in_every_language() {
         Cause::ReadOnly,
         Cause::Gone,
         Cause::Folder,
+        Cause::NotAnswering,
         Cause::Write,
         Cause::Engine,
     ];
