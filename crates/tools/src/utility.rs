@@ -240,6 +240,7 @@ fn edits(row: &Row) -> Option<&'static str> {
     match row {
         Row::Slider(slider) => Some(slider.control),
         Row::Choice { control, .. }
+        | Row::LensList { control, .. }
         | Row::Toggle { control, .. }
         | Row::InvertedToggle { control, .. }
         | Row::When { control, .. }

@@ -125,6 +125,17 @@ pub fn promise(tool: &str, control: &str) -> String {
     format!("tool-{tool}-control-{control}-promise")
 }
 
+/// What a lens list row ([`crate::Row::LensList`]) says as its tooltip while its name is
+/// not in the database, then while the photo gives none:
+/// `tool-<tool>-control-<control>-not_found` and `-not_detected`.
+pub fn lens_list(tool: &str, control: &str) -> [String; 2] {
+    let words = format!("tool-{tool}-control-{control}");
+    [
+        format!("{words}-not_found"),
+        format!("{words}-not_detected"),
+    ]
+}
+
 /// A control's label's value of the photo's ([`crate::ProcessingTool::label_value`],
 /// decision 88), drawn after the label, `$value` the value with its unit:
 /// `tool-<tool>-control-<control>-label-value`. The definition does not imply it: the
@@ -643,7 +654,8 @@ fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
 /// the setting, each action's words, each control's label, full name and promise, the
 /// default note of each slider that ends its tooltip with one, each option, each declared
 /// fallback's notice ([`fallback`]), each view's coordinate's label, full name and promise, as a control's, each
-/// preset row's label, full name, promise and options, each line of fields' words and
+/// preset row's label, full name, promise and options, each lens list row's not-found and
+/// not-detected words, each line of fields' words and
 /// each of its worked fields' name, promise and refusals, each unit it uses, Custom if it
 /// has a preset row, a reference row's if it has one, each picker's words its button and the viewer bar use ([`picker_words`]), and
 /// each cursor's name and, unless its picker's words follow a setting, how to use it,
@@ -735,6 +747,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
                     }
                 }
             }
+            Row::LensList { control, .. } => ids.extend(lens_list(tool, control)),
             Row::Computed(computed) => ids.extend(self::computed(tool, computed.id)),
             Row::Fields(fields) => ids.extend(line_of_fields(tool, fields)),
             Row::Reference { .. } => ids.extend(REFERENCE.map(str::to_owned)),

@@ -126,6 +126,11 @@ section-about-row = { $label }: { $value }
 choice-option-later = З'явиться в одній із наступних версій
 end-item-later = { $promise } З'явиться в одній із наступних версій.
 choice-option-unavailable = Недоступно для цього знімка
+lens-list-not-detected = Не визначено
+lens-list-matches = Збіги для цього фото
+lens-list-filter = Введіть, щоб відфільтрувати
+lens-list-none = Нічого не збігається
+lens-list-reading = Читання профілів об'єктивів…
 
 ## Згортана група в інструменті, згортаний розділ darktable
 

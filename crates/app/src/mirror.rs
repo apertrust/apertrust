@@ -107,6 +107,12 @@ pub enum Reaction {
         through: u64,
         summary: std::sync::Arc<apertrust_engine::session::facts::Summary>,
     },
+    /// The names a lens list row asked for, answering the command numbered `command`
+    /// (decision 171): the row keeps the answer to its latest request.
+    TextChoices {
+        command: u64,
+        choices: Result<apertrust_plugin::TextChoices, apertrust_plugin::Unavailable>,
+    },
     /// The folder at this path opened: it joins the recent folders.
     FolderOpened(PathBuf),
     /// One of Import's events, or a thumbnail of no folder's open, for the Import sheet,
@@ -879,9 +885,11 @@ impl Mirror {
             Event::UpdateDownload { open, result } => {
                 reactions.push(Reaction::UpdateDownload { open, result });
             }
-            // A text control's names, which no row of the Tools panel asks for yet
+            // A text control's names, which a lens list row asked for as its list opened
             // (decision 171).
-            Event::TextChoices { .. } => {}
+            Event::TextChoices {
+                command, choices, ..
+            } => reactions.push(Reaction::TextChoices { command, choices }),
             // The sample photos' answers, Get Sample Photos…'s (decision 129).
             Event::Library(LibraryEvent::SamplesRelease { open, release }) => {
                 reactions.push(Reaction::SamplesRelease { open, release });

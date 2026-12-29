@@ -142,9 +142,8 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 /// The page: Correction method, Corrections, then the embedded method's Fine-tuning group,
 /// closed at first, holding the five sliders, the Lensfun method's rows in darktable's order,
 /// then the Manual vignette correction group, closed at first, holding Strength, Radius and
-/// Steepness. Corrections done, Show vignette correction and the Lensfun method's rows that
-/// choose the camera and the lens and the line of three fields are not built: their
-/// controls are kept with no row.
+/// Steepness. Corrections done, Show vignette correction and the line of three fields are
+/// not built: the fields' controls and the crop factor are kept with no row.
 #[test]
 fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     let shown: Vec<&str> = DEFINITION
@@ -161,6 +160,8 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
             "fine_tune_tca_red",
             "fine_tune_tca_blue",
             "image_scale",
+            "camera_model",
+            "lens_model",
             "target_geometry",
             "scale",
             "mode",
@@ -181,14 +182,7 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     assert_eq!(controls, shown);
     assert_eq!(
         DEFINITION.kept,
-        [
-            "camera_model",
-            "lens_model",
-            "crop_factor",
-            "focal_length",
-            "aperture",
-            "distance",
-        ]
+        ["crop_factor", "focal_length", "aperture", "distance"]
     );
     assert!(matches!(
         ROWS[2],
@@ -567,11 +561,18 @@ fn only_manual_vignette_hides_corrections_and_fine_tuning() {
     ];
     let expected = |own: &[&'static str]| [own, &vignette].concat();
     assert_eq!(page(EMBEDDED_METADATA), expected(&embedded));
-    // Lensfun's rows that are built: Target geometry, Scale, Mode and TCA override; its two
-    // sliders show only while the override is on.
+    // Lensfun's rows that are built: Camera model, Lens model, Target geometry, Scale, Mode
+    // and TCA override; its two sliders show only while the override is on.
     let lensfun = [
         &embedded[..2],
-        &["target_geometry", "scale", "mode", "tca_override"],
+        &[
+            "camera_model",
+            "lens_model",
+            "target_geometry",
+            "scale",
+            "mode",
+            "tca_override",
+        ],
     ]
     .concat();
     assert_eq!(page(LENSFUN_DATABASE), expected(&lensfun));

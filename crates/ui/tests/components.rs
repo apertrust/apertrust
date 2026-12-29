@@ -2560,7 +2560,10 @@ fn dropdown(width: f32, quad: bool) -> Harness<'static, Dropdown> {
                             _ => Some(Mark::Kept),
                         };
                     }
-                    Some(ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
+                    Some(
+                        ChoiceAction::Typed(_) | ChoiceAction::End(..) | ChoiceAction::Picked(_),
+                    )
+                    | None => {}
                 }
                 if action.is_some() {
                     state.last = action;

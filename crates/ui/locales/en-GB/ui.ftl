@@ -191,6 +191,15 @@ end-item-later = { $promise } Coming in a later version.
 # The tooltip and description of a choice's option an edit from another photo holds,
 # which this photo does not list (decision 30).
 choice-option-unavailable = Not available for this photo
+# The lens list row (Lens Correction's Camera model and Lens model): its value while the
+# tool holds no name, its list's heading over the entries that match the photo, the hint
+# of its filter line, what it says while nothing matches what is typed, and while the
+# session has not yet given its entries.
+lens-list-not-detected = Not detected
+lens-list-matches = Matches for this photo
+lens-list-filter = Type to filter
+lens-list-none = Nothing matches
+lens-list-reading = Reading lens profiles…
 
 ## A collapsible group inside a tool, darktable's collapsible section
 

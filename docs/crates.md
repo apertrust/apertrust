@@ -1091,7 +1091,7 @@ In `src/menus/`, by what each menu belongs to: `bar.rs` the menu bar's model and
 
 `src/popups.rs` (decision 40):
 
-- A `popup::Service` is installed on the main window's context and on each dialog window's. It takes every plain list, `Choice`'s included, with AppKit's type-to-jump in place of darktable's filter.
+- A `popup::Service` is installed on the main window's context and on each dialog window's. It takes every plain list, `Choice`'s included, with AppKit's type-to-jump in place of darktable's filter, but a searchable dropdown (`Request::searchable`), which only the drawn service shows.
 - After the frame it hands the list to `apertrust_display::pop_up_menu` with the window, the keymap's spelling turned back into key equivalents and an item's icon rendered in white at the screen's pixels as its image (`Icon::rgba`). The answer comes back through `popup::answered`.
 - Windows and Linux keep every popup drawn.
 
@@ -1369,6 +1369,8 @@ In `crates/ui/src/components`. Each reports its role, full name and value to Acc
 - to screen readers one group named by its words, folded or not, each field by its name with its unit ("Width, in px"); Tab left to right, then top to bottom.
 
 **`ChoiceBox`**, a Boxed choice's box alone, its list the caller's, hung from it with `components::pull_down`: Collections' top line, whose list holds submenus.
+
+**`LensList`** is a Blended `Choice` over a searchable dropdown, for a text control whose names the session lists (`LensListAction::Open`, `Pick`, `ToggleKeep`; `Candidate`, `Lists`): its value or "Not detected", a hollow ○ while the name is not in the database, and the matches for the photo over the makers, found by typing. `popup::replace` swaps its entries when the names arrive ([Lens list rows](gui.md#lens-list-rows)).
 
 **`Choice`** has a text of its own while no option is chosen, and a tooltip of each option's own in the list (`option_tips`, decision 88). An option the photo does not list is shown last, disabled and described (`unlisted`). A separator can come before an option (`separator_before`, Settings' CPU after the graphics cards), and a heading before one (`heading_before`, darktable's combobox section: White Balance's camera's maker and model over its presets). A description screen readers hear on the box can be given (`description`, a Settings row's note). Typed text is taken where its list takes it, answered on Enter where it is no enabled option's words, a refusal drawing the value in `error` (`Choice::typed`, `ChoiceAction::Typed`). End items follow its option, at the row's end (`Choice::end`, `ChoiceAction::End`). Two styles (decision 42, `Choice::style`):
 
@@ -2002,6 +2004,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 #### Definitions
 
 - Controls are apart from rows.
+- **Lens list rows** (`Row::LensList`; [gui.md](gui.md#lens-list-rows)): a text control whose names the session lists on request, Lens Correction's Camera model and Lens model. `check` refuses one that names a control that is no text control, one the mapping does not bind as it is (`Map::Same`), and notes that are no snake_case ids or are the same. The row names the operation's notes that say the name is not found and that the photo names none, and its words are `tool-<tool>-control-<control>-not_found` and `-not_detected` (`messages::lens_list`).
 - **Preset rows** (`PresetRow`, `Row::Preset`): a list, never segmented. Its options take the follow writes where it declares them (`PresetRow::follows`). It takes typed text where it declares its parser's refusals (`PresetRow::typed`). It shows Custom in the tool's words where it says its own (`PresetRow::custom`). It adds the options the photo lists after its own, each with its label, a text or one of the tool's messages, where it declares them (`PresetRow::listed`, `ProcessingTool::listed`, `Listed`, decision 27; no tool uses it yet). An option may write only some of the row's controls.
 - **Lossless views** (`View`, `Coordinate`): a `Row::Slider` naming a coordinate.
 - **Show as** (decisions 137 and 138; [gui.md](gui.md#show-as)): `ProcessingDefinition::show_as`, the tabs that show as sliders or as their band graph row or colour wheels, each a `ShowAsTab` with the view it opens in (`OpensIn`; `ProcessingDefinition::shows_as` and `opens_in_sliders`), which `check` proves has a slider on the tab for each control the row names (`DefinitionError::ShowAs`), and for the wheels each wheel's three a plain group of their own (`Group::wheel`); `Widget::ColourWheels` naming four wheels' Luminance, Hue and Chroma, in percent, degrees over 0 to 360 and percent from 0 (`DefinitionError::Widget`); and `SHOW_AS_SLIDERS`, the reserved action `show_as_sliders` a tool's `menus` may name once a tab is listed.

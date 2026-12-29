@@ -210,6 +210,17 @@ impl App {
                 action,
                 values,
             } => self.run_action(tool, action, &values, ctx),
+            // A lens list row's list opened: its names asked for, the answer kept for the
+            // row. Nothing is changed, so nothing is shown before it comes.
+            Change::AskNames { tool, control } => {
+                let command = Command::TextChoices {
+                    tool: tool.to_owned(),
+                    control: control.to_owned(),
+                    typed: None,
+                };
+                let number = self.session.send(command);
+                self.panels.names.asked(tool, control, number);
+            }
             // Worked out by the session from the reading it holds, one change.
             Change::Compute { tool, compute } => {
                 let command = Command::Compute {

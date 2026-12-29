@@ -4211,3 +4211,68 @@ fn the_rows_before_and_after_the_tabs_are_part_of_each_tab_s_page() {
         Err(DefinitionError::OptionsNotLast("amount"))
     );
 }
+
+/// A lens list row names a text control the mapping binds as it is, since its names are the
+/// operation's for that parameter, and two ids of the operation's notes, one for each state.
+#[test]
+fn a_lens_list_row_shows_a_text_control_bound_as_it_is_with_two_notes() {
+    use crate::Owned;
+    use crate::mapping::{Map, Mapping};
+
+    static CONTROLS: [Control; 2] = [
+        Control::text_of("camera", "", 8),
+        Control::number("crop", (0.0, 10.0), 0.1, 1.0, None),
+    ];
+    static BOUND: [Mapping; 2] = [
+        Mapping {
+            control: "camera",
+            param: Owned::new("lens", "camera"),
+            map: Map::Same,
+        },
+        Mapping {
+            control: "crop",
+            param: Owned::new("lens", "crop"),
+            map: Map::Same,
+        },
+    ];
+    let page = |rows: &'static [Row], mapping: &'static [Mapping]| ProcessingDefinition {
+        tool: ToolDefinition {
+            before: &[],
+            after: &[],
+            tabs: Box::leak(Box::new([Tab { id: None, rows }])),
+            ..PAGE.tool
+        },
+        controls: &CONTROLS,
+        kept: &["crop"],
+        mapping,
+        ..PAGE
+    };
+    const fn list(control: &'static str, found: &'static str, none: &'static str) -> Row {
+        Row::LensList {
+            control,
+            not_found: found,
+            not_detected: none,
+        }
+    }
+    static GOOD: [Row; 1] = [list("camera", "camera_not_found", "camera_not_detected")];
+    static NUMBER: [Row; 1] = [list("crop", "a_note", "another_note")];
+    static BAD_NOTE: [Row; 1] = [list("camera", "Not Found", "camera_not_detected")];
+    static ONE_NOTE: [Row; 1] = [list("camera", "camera_not_found", "camera_not_found")];
+    assert_eq!(page(&GOOD, &BOUND).check(), Ok(()));
+    assert_eq!(
+        page(&GOOD, &[]).check(),
+        Err(DefinitionError::Row("camera"))
+    );
+    assert_eq!(
+        page(&NUMBER, &BOUND).check(),
+        Err(DefinitionError::Row("crop"))
+    );
+    assert_eq!(
+        page(&BAD_NOTE, &BOUND).check(),
+        Err(DefinitionError::Id("Not Found"))
+    );
+    assert_eq!(
+        page(&ONE_NOTE, &BOUND).check(),
+        Err(DefinitionError::Row("camera"))
+    );
+}

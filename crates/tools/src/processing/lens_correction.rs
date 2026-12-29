@@ -20,13 +20,13 @@
 //! Corrections, then the method's own rows, then the Manual vignette correction group,
 //! closed at first, under every method. Embedded metadata shows the Fine-tuning group,
 //! closed at first, holding Distortion, Vignetting, TCA red, TCA blue and Image scale;
-//! Lensfun database shows Target geometry, Scale, Mode, TCA override and, while it is on,
-//! TCA red and TCA blue (`lensfun`); Only manual vignette hides Corrections and the
-//! method's rows. Lensfun database is listed and drawn disabled, and gated: while the rows
-//! that choose the camera and the lens and the line of focal length, aperture and distance
-//! wait for the app to draw them, the tool binds nothing for it, so a correction no one can
-//! see or change never renders (`Tool`). Those controls are kept with no row, and the
-//! Corrections done readout and Show vignette correction come with their own pull requests.
+//! Lensfun database shows the Camera model and Lens model rows, Target geometry, Scale,
+//! Mode, TCA override and, while it is on, TCA red and TCA blue (`lensfun`); Only manual
+//! vignette hides Corrections and the method's rows. Lensfun database is listed and drawn
+//! disabled, and gated: while the line of focal length, aperture and distance and the
+//! warning lines wait for the app to draw them, the tool binds nothing for it, so a
+//! correction no one can fully see or change never renders (`Tool`). The fields' controls
+//! are kept with no row, and the Corrections done readout and Show vignette correction come with their own pull requests.
 //!
 //! It drives `lens`, which an unedited photo does not run, and is switched (decision 32):
 //! off until a command writes a control, then on with darktable's `reload_defaults` for
@@ -63,10 +63,10 @@ pub mod lensfun;
 ///
 /// While Lensfun database is gated, a method that holds it applies to no photo: the tool
 /// binds nothing, the method row shows it chosen and disabled, and Only manual vignette
-/// stays the choice that applies. The camera and the lens cannot be chosen yet, so a
-/// correction the person cannot see, choose or change must not render (rule 20). The one
-/// check is `applies`; the change that draws the lens list rows removes it, and with it
-/// `Ungated` and this parameter.
+/// stays the choice that applies. The focal length, the aperture and the distance cannot be
+/// changed yet, nor the warnings seen, so a correction the person cannot fully see or change
+/// must not render (rule 20). The one check is `applies`; the change that draws the fields
+/// line and the warning lines removes it, and with it `Ungated` and this parameter.
 pub struct Tool<const GATED: bool>;
 
 /// Lens Correction as the app shows it, Lensfun database gated.

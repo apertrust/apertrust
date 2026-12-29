@@ -61,12 +61,16 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::accesskit::{HasPopup, Orientation, Role};
+use egui::containers::scroll_area::{DragScroll, ScrollSource};
 use egui::os::OperatingSystem;
+use egui::style::ScrollAnimation;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{
     Area, Color32, Context, Event, FontFamily, FontId, Frame, Id, Key, Order, Painter, Pos2,
-    RawInput, Rect, Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
+    RawInput, Rect, Response, ScrollArea, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
+
+mod search;
 
 use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, grid, slider, words};
 use crate::Tip as _;
@@ -161,6 +165,8 @@ impl Popups {
         let path = match (request.kind, expanded) {
             // The checked option, else the first that can be chosen.
             (Kind::Slider, _) => vec![None],
+            // A searchable dropdown's top holds submenus, which the menu's step reaches.
+            (Kind::Dropdown, _) if request.search.is_some() => vec![search::start(top)],
             (Kind::Dropdown | Kind::Grid, _) => vec![
                 top.iter()
                     .position(
@@ -183,10 +189,26 @@ impl Popups {
                 drawn: pass,
                 shown: None,
                 filter: String::new(),
+                flat: None,
+                scroll: true,
                 finger: false,
                 slider,
             },
         ));
+    }
+
+    /// Replaces the entries of `id`, if it is open, drawn and searchable, as it opened with
+    /// them.
+    pub(super) fn replace(&mut self, id: Id, entries: Vec<Entry>) {
+        let found = self.open.iter_mut().find(|(open, _)| *open == id);
+        let Some((_, open)) = found.filter(|(_, open)| open.request.search.is_some()) else {
+            return;
+        };
+        open.request.entries = entries;
+        open.filter.clear();
+        open.flat = None;
+        open.path = vec![search::start(&open.request.entries)];
+        open.scroll = true;
     }
 
     /// Closes `id`, drawn or the service's, with `answer`; where the focus goes back, if it
@@ -286,6 +308,13 @@ struct Open {
     shown: Option<u64>,
     /// What is typed to filter a dropdown.
     filter: String,
+    /// A searchable dropdown's top level while text is typed: the flat list of the items
+    /// that match it, in place of the request's entries ([`search::flat`]). None
+    /// otherwise.
+    flat: Option<Vec<Entry>>,
+    /// Whether the chosen line of each level is to be scrolled into view as the level is
+    /// drawn: after a key moved it, and as the popup opens.
+    scroll: bool,
     /// Whether a finger went down on one of its levels in Touch mode and is not yet lifted
     /// nor held into a long press: lifted, it takes the line under it.
     finger: bool,
@@ -454,6 +483,7 @@ fn take_keys(ctx: &Context, input: &mut RawInput) {
 /// What `events`, the popup's keys, do to it, in order.
 fn keys(ctx: &Context, open: &mut Open, events: Vec<Event>) -> Option<Closing> {
     open.hover = None;
+    open.scroll = true;
     if open.request.kind == Kind::Slider {
         return open
             .slider
@@ -461,54 +491,71 @@ fn keys(ctx: &Context, open: &mut Open, events: Vec<Event>) -> Option<Closing> {
             .keys(events, ctx.os(), &translator(ctx));
     }
     if open.request.kind == Kind::Dropdown {
-        return dropdown_keys(open, events);
+        return if open.request.search.is_some() {
+            search::keys(open, events)
+        } else {
+            dropdown_keys(open, events)
+        };
     }
     if open.request.kind == Kind::Grid {
         return grid_keys(open, events);
     }
     for event in events {
-        let level = open.path.len() - 1;
-        let entries = entries_of(&open.request.entries, &open.path[..level]);
-        let chosen = open.path[level];
-        let line = chosen.and_then(|index| entries.get(index));
-        match event {
-            Event::Key { key, modifiers, .. } => match key {
-                Key::ArrowDown => open.path[level] = step(entries, chosen, 1),
-                Key::ArrowUp => open.path[level] = step(entries, chosen, -1),
-                Key::ArrowRight | Key::Enter | Key::Space => match line {
-                    Some(Entry::Submenu(submenu)) => {
-                        open.path.push(step(&submenu.entries, None, 1));
-                    }
-                    Some(Entry::Item(item))
-                        if key != Key::ArrowRight && item.held(modifiers.alt).enabled =>
-                    {
-                        let item = item.held(modifiers.alt);
-                        return Some((Answer::Chosen(item.id.clone()), true));
-                    }
-                    _ => {}
-                },
-                Key::ArrowLeft => {
-                    if level > 0 {
-                        open.path.pop();
-                    }
+        if let Some(closing) = menu_event(open, event) {
+            return Some(closing);
+        }
+    }
+    None
+}
+
+/// What one of a menu's events does to it: ↑ and ↓ move through the lines of the deepest
+/// level, → and Enter open a submenu, Enter and Space choose an item, ← and Escape close a
+/// level, Escape at the top and Tab the menu, and a letter moves to the next line starting
+/// with it.
+fn menu_event(open: &mut Open, event: Event) -> Option<Closing> {
+    let level = open.path.len() - 1;
+    let entries = entries_of(
+        top_of(&open.request.entries, &open.flat),
+        &open.path[..level],
+    );
+    let chosen = open.path[level];
+    let line = chosen.and_then(|index| entries.get(index));
+    match event {
+        Event::Key { key, modifiers, .. } => match key {
+            Key::ArrowDown => open.path[level] = step(entries, chosen, 1),
+            Key::ArrowUp => open.path[level] = step(entries, chosen, -1),
+            Key::ArrowRight | Key::Enter | Key::Space => match line {
+                Some(Entry::Submenu(submenu)) => {
+                    open.path.push(step(&submenu.entries, None, 1));
                 }
-                Key::Escape => {
-                    if level == 0 {
-                        return Some((Answer::Dismissed, true));
-                    }
-                    open.path.pop();
+                Some(Entry::Item(item))
+                    if key != Key::ArrowRight && item.held(modifiers.alt).enabled =>
+                {
+                    let item = item.held(modifiers.alt);
+                    return Some((Answer::Chosen(item.id.clone()), true));
                 }
-                Key::Tab => return Some((Answer::Dismissed, true)),
                 _ => {}
             },
-            Event::Text(text) => {
-                if let Some(letter) = text.chars().next().filter(|c| !c.is_whitespace()) {
-                    open.path[level] =
-                        starting_with(entries, chosen, letter, level == 0).or(chosen);
+            Key::ArrowLeft => {
+                if level > 0 {
+                    open.path.pop();
                 }
             }
+            Key::Escape => {
+                if level == 0 {
+                    return Some((Answer::Dismissed, true));
+                }
+                open.path.pop();
+            }
+            Key::Tab => return Some((Answer::Dismissed, true)),
             _ => {}
+        },
+        Event::Text(text) => {
+            if let Some(letter) = text.chars().next().filter(|c| !c.is_whitespace()) {
+                open.path[level] = starting_with(entries, chosen, letter, level == 0).or(chosen);
+            }
         }
+        _ => {}
     }
     None
 }
@@ -717,6 +764,10 @@ struct Pointer {
 }
 
 /// Draws each open level, the next to the side of the line it opens from.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one pass over the open levels: a level's size, place, filter line and lines"
+)]
 fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
     let t = theme(ctx);
     let mut pointer = Pointer::default();
@@ -731,10 +782,18 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
     // The line the level being drawn opens from, its id and its level's rectangle.
     let mut parent: Option<(Rect, Id, Rect)> = None;
     for level in 0..open.path.len() {
-        let entries = entries_of(&open.request.entries, &open.path[..level]);
+        let entries = entries_of(
+            top_of(&open.request.entries, &open.flat),
+            &open.path[..level],
+        );
         let submenu = level.checked_sub(1).and_then(|above| {
             let index = open.path[above]?;
-            match entries_of(&open.request.entries, &open.path[..above]).get(index) {
+            match entries_of(
+                top_of(&open.request.entries, &open.flat),
+                &open.path[..above],
+            )
+            .get(index)
+            {
                 Some(Entry::Submenu(submenu)) => Some(submenu),
                 _ => None,
             }
@@ -750,8 +809,13 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
             None => open.request.name.clone(),
         };
         let dropdown = open.request.kind == Kind::Dropdown;
-        // A list that takes typed text shows what is typed on a line over its options.
-        let typed_line = if dropdown && open.request.typed && !open.filter.is_empty() {
+        // A list that takes typed text shows what is typed on a line over its options, a
+        // searchable one its line always, with its hint while nothing is typed.
+        let searchable = open.request.search.as_ref();
+        let typed_line = if dropdown
+            && level == 0
+            && (searchable.is_some() || (open.request.typed && !open.filter.is_empty()))
+        {
             t.sizes.menu_line
         } else {
             0.0
@@ -764,25 +828,33 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
             // At least as wide as what it hangs from.
             layout.width = layout.width.max(anchor.width() - 2.0 * edge);
         }
+        // The line's text: what is typed, or the hint of a searchable one while nothing is.
+        let line_text = match searchable {
+            Some(search) if open.filter.is_empty() => search.hint.as_str(),
+            _ => open.filter.as_str(),
+        };
         if typed_line > 0.0 {
             // And as wide as the text typed, on its line where the options' words start.
             let typed = ctx.fonts_mut(|f| {
                 let font = FontId::proportional(t.text.body);
-                f.layout_no_wrap(open.filter.clone(), font, t.colors.text)
+                f.layout_no_wrap(line_text.to_owned(), font, t.colors.text)
                     .size()
                     .x
             });
             layout.width = layout.width.max(typed + 2.0 * t.spacing.m + layout.words());
         }
+        // A searchable level taller than the window's room scrolls, under the filter line;
+        // the other popups' levels are as tall as their lines.
+        let room = screen.height() - 2.0 * (edge + t.spacing.m) - typed_line;
+        let content: f32 = entries.iter().map(|e| line_height(ctx, &t, e)).sum();
+        let scrolls = searchable.is_some() && content > room;
         let position = match parent {
             None if dropdown => {
                 // Its end edge on the anchor's, under it, or over it where the window's
                 // bottom would cut it.
                 let size = vec2(
                     layout.width + 2.0 * edge,
-                    entries.iter().map(|e| line_height(ctx, &t, e)).sum::<f32>()
-                        + typed_line
-                        + 2.0 * edge,
+                    if scrolls { room } else { content } + typed_line + 2.0 * edge,
                 );
                 let under = anchor.bottom() + t.spacing.xxs;
                 let over = anchor.top() - t.spacing.xxs - size.y;
@@ -829,27 +901,47 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
                     if typed_line > 0.0 {
-                        typed_text(ui, &t, &layout, &open.filter);
+                        let hint = open.filter.is_empty() && searchable.is_some();
+                        typed_text(ui, &t, &layout, line_text, hint);
                     }
                     let groups = groups_of(entries);
-                    for (index, entry) in entries.iter().enumerate() {
-                        let open_below = level < deepest && open.path[level] == Some(index);
-                        // The line keeps the item's id, so the focus stays on it as Option
-                        // shows its alternate and hides it again.
-                        let held = held(entry, alt);
-                        let line = Line {
-                            entry: &held,
-                            id: line_id(id, entry, index),
-                            chosen: shown == Some(index),
-                            open: open_below,
-                            top: level == 0,
-                            underline: alt && level == 0,
-                            filter: if dropdown { &open.filter } else { "" },
-                            group: groups[index],
-                        };
-                        if let Some(response) = line.show(ui, &t, &layout) {
-                            lines.push((index, response));
+                    let mut draw_lines = |ui: &mut Ui| {
+                        for (index, entry) in entries.iter().enumerate() {
+                            let open_below = level < deepest && open.path[level] == Some(index);
+                            // The line keeps the item's id, so the focus stays on it as
+                            // Option shows its alternate and hides it again.
+                            let held = held(entry, alt);
+                            let line = Line {
+                                entry: &held,
+                                id: line_id(id, entry, index),
+                                chosen: shown == Some(index),
+                                open: open_below,
+                                top: level == 0,
+                                underline: alt && level == 0,
+                                filter: if dropdown { &open.filter } else { "" },
+                                group: groups[index],
+                            };
+                            if let Some(response) = line.show(ui, &t, &layout) {
+                                // Keys move the line shown chosen into view.
+                                if open.scroll && shown == Some(index) {
+                                    let at = ScrollAnimation::none();
+                                    response.scroll_to_me_animation(None, at);
+                                }
+                                lines.push((index, response));
+                            }
                         }
+                    };
+                    if scrolls {
+                        let source = ScrollSource {
+                            drag: DragScroll::Never,
+                            ..ScrollSource::default()
+                        };
+                        ScrollArea::vertical()
+                            .max_height(room)
+                            .scroll_source(source)
+                            .show(ui, |ui| draw_lines(ui));
+                    } else {
+                        draw_lines(ui);
                     }
                 });
         });
@@ -857,8 +949,10 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
         rects.push(rect);
         parent = None;
         for (index, response) in lines {
+            // A finger counts only on a line's visible part (`interact_rect`), never on
+            // the part a scrolled list has moved out of view.
             let clicked = match lifted {
-                Some(at) => response.rect.contains(at),
+                Some(at) => response.interact_rect.contains(at),
                 None => response.clicked(),
             };
             if clicked {
@@ -867,7 +961,7 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
             // egui hovers nothing else while a press is down, so a finger's line is the one
             // under it.
             let under = if open.finger {
-                at.is_some_and(|at| response.rect.contains(at))
+                at.is_some_and(|at| response.interact_rect.contains(at))
             } else {
                 response.hovered()
             };
@@ -880,6 +974,7 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
         }
     }
     open.rects = rects;
+    open.scroll = false;
     pointer.lifted_outside = lifted.is_some_and(|at| !open.covers(at));
     pointer
 }
@@ -922,7 +1017,12 @@ fn point(ctx: &Context, open: &mut Open, pointer: Pointer) -> Option<Closing> {
         return Some((Answer::Dismissed, true));
     }
     if let Some((level, index)) = pointer.clicked {
-        match entries_of(&open.request.entries, &open.path[..level]).get(index) {
+        match entries_of(
+            top_of(&open.request.entries, &open.flat),
+            &open.path[..level],
+        )
+        .get(index)
+        {
             Some(Entry::Item(item)) if item.held(alt).enabled => {
                 return Some((Answer::Chosen(item.held(alt).id.clone()), true));
             }
@@ -937,7 +1037,10 @@ fn point(ctx: &Context, open: &mut Open, pointer: Pointer) -> Option<Closing> {
         return None;
     }
     if let Some((level, index)) = pointer.hovered {
-        let entries = entries_of(&open.request.entries, &open.path[..level]);
+        let entries = entries_of(
+            top_of(&open.request.entries, &open.flat),
+            &open.path[..level],
+        );
         // A dropdown's highlight is where an option can be chosen: the pointer passes over
         // one that cannot be, which is shown as it is.
         if open.request.kind == Kind::Dropdown
@@ -975,7 +1078,10 @@ fn point(ctx: &Context, open: &mut Open, pointer: Pointer) -> Option<Closing> {
         if waited >= PAUSE {
             open.path.truncate(hover.level + 1);
             open.path[hover.level] = Some(hover.index);
-            let entries = entries_of(&open.request.entries, &open.path[..hover.level]);
+            let entries = entries_of(
+                top_of(&open.request.entries, &open.flat),
+                &open.path[..hover.level],
+            );
             if matches!(entries.get(hover.index), Some(Entry::Submenu(_))) {
                 open.path.push(None);
             }
@@ -1001,7 +1107,7 @@ fn focus(id: Id, ctx: &Context, open: &Open) {
         return;
     }
     let mut target = None;
-    let mut entries = open.request.entries.as_slice();
+    let mut entries = top_of(&open.request.entries, &open.flat);
     for chosen in &open.path {
         let Some((index, entry)) = chosen.and_then(|index| Some((index, entries.get(index)?)))
         else {
@@ -1020,6 +1126,13 @@ fn focus(id: Id, ctx: &Context, open: &Open) {
             m.request_focus(target);
         }
     });
+}
+
+/// The entries of the first level of a popup: its request's, or the flat list of the
+/// matches while text is typed in a searchable dropdown. Fields are taken apart so the
+/// caller may change the rest of the popup while it reads them.
+fn top_of<'a>(entries: &'a [Entry], flat: &'a Option<Vec<Entry>>) -> &'a [Entry] {
+    flat.as_deref().unwrap_or(entries)
 }
 
 /// The entries of the level below the chosen submenus of `path`.
@@ -1232,23 +1345,26 @@ impl Layout {
 }
 
 /// What is typed in a list that takes typed text, on its line over the options, where
-/// their words start: read as a label, which the keys never focus and the pointer never
-/// chooses.
-fn typed_text(ui: &mut Ui, t: &Theme, layout: &Layout, typed: &str) {
+/// their words start, or `typed` the hint of a searchable one's line, `hint`: read as a
+/// label, which the keys never focus and the pointer never chooses.
+fn typed_text(ui: &mut Ui, t: &Theme, layout: &Layout, typed: &str, hint: bool) {
     let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
     let painter = ui.painter();
-    let galley = painter.layout_no_wrap(
-        typed.to_owned(),
-        FontId::proportional(t.text.body),
-        t.colors.text,
-    );
+    // A hint, the words of a searchable list's line while nothing is typed, is quieter.
+    let colour = if hint {
+        t.colors.text_secondary
+    } else {
+        t.colors.text
+    };
+    let galley =
+        painter.layout_no_wrap(typed.to_owned(), FontId::proportional(t.text.body), colour);
     painter.galley(
         pos2(
             rect.left() + t.spacing.m + layout.words(),
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
-        t.colors.text,
+        colour,
     );
     ui.interact(rect, id, Sense::hover())
         .widget_info(|| WidgetInfo::labeled(Role::Label, true, typed));

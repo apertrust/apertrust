@@ -126,6 +126,11 @@ section-about-row = { $label }: { $value }
 choice-option-later = Pojawi się w jednej z kolejnych wersji
 end-item-later = { $promise } Pojawi się w jednej z kolejnych wersji.
 choice-option-unavailable = Niedostępne dla tego zdjęcia
+lens-list-not-detected = Nie wykryto
+lens-list-matches = Pasujące do tego zdjęcia
+lens-list-filter = Wpisz, aby filtrować
+lens-list-none = Nic nie pasuje
+lens-list-reading = Wczytywanie profili obiektywów…
 
 ## Zwijana grupa w narzędziu, zwijana sekcja darktable
 

@@ -64,6 +64,25 @@ pub enum Row {
         /// drawn ([`DefinitionError::EndNotDrawn`]).
         end: &'static [End],
     },
+    /// A text control whose names the session lists on request, as Lens correction's Camera
+    /// model and Lens model (decision 171): a Blended row showing the name the control holds
+    /// and a searchable list of the names the operation gives for it
+    /// ([`apertrust_plugin::Operation::text_choices`]), the matches for the photo first and
+    /// then every maker. The control is a text control the mapping binds as it is
+    /// ([`crate::mapping::Map::Same`]). Choosing a name writes it, with the follow writes the operation gives
+    /// ([`apertrust_plugin::Operation::text_chosen`]), in one change. The row holds no names:
+    /// a client asks the session for them as the list opens.
+    ///
+    /// `not_found` and `not_detected` are ids of the operation's notes
+    /// (`ToolState::notes` of the session): the name is not in the database, and the photo
+    /// gives none. While the first is on the row's marker is hollow and its tooltip says so;
+    /// while the second is on the row reads "Not detected" over its own words. Both are the
+    /// tool's words ([`crate::messages::lens_list`]).
+    LensList {
+        control: &'static str,
+        not_found: &'static str,
+        not_detected: &'static str,
+    },
     /// A boolean control.
     Toggle {
         control: &'static str,
@@ -731,6 +750,7 @@ impl Row {
         match self {
             Row::Slider(slider) => std::slice::from_ref(&slider.control),
             Row::Choice { control, .. }
+            | Row::LensList { control, .. }
             | Row::Toggle { control, .. }
             | Row::InvertedToggle { control, .. }
             | Row::Line {

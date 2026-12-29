@@ -112,6 +112,7 @@ impl App {
             // photo's page starts without it.
             if matches!(event, Event::Opened(_)) {
                 self.panels.forget_refusal();
+                self.panels.names.forget();
             }
             for reaction in self.mirror.apply(event) {
                 match reaction {
@@ -122,6 +123,10 @@ impl App {
                     }
                     Reaction::Summary { through, summary } => {
                         self.metadata.receive(through, summary);
+                    }
+                    // The names a lens list row asked for, the latest request's.
+                    Reaction::TextChoices { command, choices } => {
+                        self.panels.names.receive(command, &choices);
                     }
                     Reaction::FolderOpened(path) => self.shell.remember_folder(path),
                     // Import's, for the task open, in its window or inside the main window,
