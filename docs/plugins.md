@@ -126,7 +126,7 @@ pub trait Operation: Send + Sync {
 - `NotPorted(NotPorted { operation, what })`, "{operation}: {what} is not ported yet", for what the port does not cover yet: a warp interpolator other than bicubic, a demosaic method, dithering;
 - `Unavailable(Unavailable { operation, what, why })`, "{operation}: {what} cannot run: {why}", for a ported operation that cannot render without what the install should give it: a file it ships missing or not the build's, or a platform that gives none.
 
-An operation that can still render without it, leaving its correction out, renders and says so in a note instead ([Notes](#notes)). Lens correction's Lensfun method refuses as `Unavailable` where lensfun's database is unavailable until it renders uncorrected with a note (decision 171, planned; [lens-lensfun.md](ports/lens-lensfun.md#the-database)).
+An operation that can still render without it, leaving its correction out, renders and says so in a note instead ([Notes](#notes)). Lens correction's Lensfun method does so where lensfun's database is unavailable (decision 171; [lens-lensfun.md](ports/lens-lensfun.md#the-database)), so no shipped operation refuses as `Unavailable` now. The variant stays for an operation that cannot render at all without what it lacks, as one reading a downloaded model would.
 
 The engine turns each into its own `PlanError` variant, so a client says which, never "not ported" for a broken install (rule 20).
 
@@ -210,7 +210,7 @@ Decision 171. A note says something about a render that is made; a refusal (`Pre
 - **The plan keeps them** in each operation's `PlannedOperation::notes` (or, for an instance the plan leaves out as having nothing to do, as the Lensfun method that copies its input, in `Plan::left_out_notes`), and `Plan::notes()` gives each instance's once, with its operation and instance, however many tiles prepare it.
 - **The session reports them** with the tool's state (`ToolState::notes`), turning on the tool's warning of the same id, and with an export's result for each photo. The CLI prints each as a warning and MCP results carry it ([engine.md](engine.md#limits-and-errors)).
 - **`text`** is the operation's own words, in English, for the log, the CLI and MCP. The app words a note from its locales, by its id.
-- Lens correction's Lensfun method is the first: `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` (`crates/op/lens/src/lensfun/notes.rs`). Its manifest lists `database_unavailable` too, which it is to give once it renders without lensfun's database ([lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
+- Lens correction's Lensfun method is the first: `database_unavailable` (kind `Unavailable`), `camera_not_detected`, `camera_not_found`, `lens_not_detected` and `lens_not_found`, each rendering without the Lensfun corrections, and `shading_overcorrected` (`crates/op/lens/src/lensfun/notes.rs`, [lens-lensfun.md](ports/lens-lensfun.md#tool-binding-notes)).
 
 ### Statistics of the raw
 

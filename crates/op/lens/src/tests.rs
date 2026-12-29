@@ -136,7 +136,7 @@ fn what_is_not_ported_says_so() {
         assert_eq!(error.operation, "lens");
         assert_eq!(error.what, what);
         if what.starts_with("embedded metadata") {
-            assert_eq!(corrections_done(&params, image), Err(error.into()));
+            assert_eq!(corrections_done(&params, image), None, "{what}");
             assert!(geometry(&params, image).is_none(), "{what}");
         }
     }
@@ -331,7 +331,7 @@ fn the_corrections_done_name_their_option() {
     // Embedded metadata on a photo that records no corrections refuses, so none.
     let params = fine_tuned([1.0; 4], 1.0, ALL);
     let bare = photo(X_T3_SIZE, None, false);
-    assert!(corrections_done(&params, &bare).is_err());
+    assert_eq!(corrections_done(&params, &bare), None);
     assert_eq!(
         Lens.computed(CORRECTIONS_DONE, &params, &bare, &input),
         None

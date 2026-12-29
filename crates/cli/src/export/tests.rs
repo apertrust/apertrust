@@ -279,12 +279,8 @@ fn a_preset_is_named_by_a_built_in_s_id_then_the_person_s_then_a_built_in_s_name
 /// stderr naming the photo, the tool and the Lensfun method's note (decision 171).
 #[test]
 fn the_job_writes_a_photo_whose_camera_lensfun_lacks_and_warns_of_it() {
-    use std::sync::mpsc;
-
     use apertrust_engine::gpu::GpuOptions;
-    use apertrust_engine::session::Event;
-    use apertrust_export::settings::OnConflict;
-    use apertrust_tools::testing::{UNKNOWN_CAMERA_NOTE, UnknownCamera};
+    use apertrust_tools::testing::UNKNOWN_CAMERA_NOTE;
 
     let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
         eprintln!("no GPU adapter: a session needs one");
@@ -292,7 +288,105 @@ fn the_job_writes_a_photo_whose_camera_lensfun_lacks_and_warns_of_it() {
     };
     let folder = std::env::temp_dir().join(format!("apertrust-cli-notes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let warnings = export_unknown_camera(gpu, &folder);
+    assert_eq!(
+        warnings,
+        format!(
+            "apertrust-cli: {}: warning: unknown_camera: {UNKNOWN_CAMERA_NOTE}\n",
+            folder.join("a.ARW").display()
+        )
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The variable that makes [`the_job_writes_a_photo_without_lensfun_s_database_and_warns_of_it`]
+/// the child that exports, naming the folder it exports in.
+const NO_DATABASE: &str = "APERTRUST_CLI_TEST_NO_LENSFUN_DATABASE";
+
+/// Without lensfun's database, as in a package whose `lensfun/` folder is missing, the job
+/// writes the photo uncorrected and the command succeeds, so its status is 0, with one
+/// warning line naming the photo, the tool and the database's first file, which it cannot
+/// read (decision 171). A run reads the database once, so the export runs in a child: a
+/// copy of this test program in a package that holds its kind and no `lensfun/`.
+#[test]
+fn the_job_writes_a_photo_without_lensfun_s_database_and_warns_of_it() {
+    use apertrust_base::folders::{PACKAGE_KIND, package_resources};
+    use apertrust_engine::gpu::GpuOptions;
+    use apertrust_operations::lens::lensfun;
+
+    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
+        eprintln!("no GPU adapter: a session needs one");
+        return;
+    };
+    if let Some(folder) = std::env::var_os(NO_DATABASE) {
+        let folder = PathBuf::from(folder);
+        let warnings = export_unknown_camera(gpu, &folder);
+        std::fs::write(folder.join("warnings.txt"), warnings).unwrap();
+        return;
+    }
+    drop(gpu);
+    let folder =
+        std::env::temp_dir().join(format!("apertrust-cli-no-lensfun-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    // The copy of this program is large: removed however the test ends.
+    let _removed = Removed(folder.clone());
+    let exe = std::env::current_exe().unwrap();
+    let program = folder.join("package/bin").join(exe.file_name().unwrap());
+    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::fs::copy(&exe, &program).unwrap();
+    let Ok(resources) = package_resources(&program) else {
+        eprintln!("this platform keeps a package's resources in no folder");
+        return;
+    };
+    std::fs::create_dir_all(&resources).unwrap();
+    std::fs::write(resources.join(PACKAGE_KIND), "tarball\n").unwrap();
+    let test = "export::tests::the_job_writes_a_photo_without_lensfun_s_database_and_warns_of_it";
+    let child = std::process::Command::new(&program)
+        .args([test, "--exact", "--test-threads=1", "--nocapture"])
+        .env(NO_DATABASE, &folder)
+        .output()
+        .unwrap();
+    assert!(
+        child.status.success(),
+        "the child's export: {}\n{}{}",
+        child.status,
+        String::from_utf8_lossy(&child.stdout),
+        String::from_utf8_lossy(&child.stderr)
+    );
+    let warnings = std::fs::read_to_string(folder.join("warnings.txt")).unwrap();
+    let line = format!(
+        "apertrust-cli: {}: warning: unknown_camera: the Lensfun method: lensfun's database is \
+         unavailable: cannot read its file {} in {}: ",
+        folder.join("a.ARW").display(),
+        lensfun::FILES[0].0,
+        resources.join(lensfun::FOLDER).display()
+    );
+    assert!(warnings.starts_with(&line), "{warnings}");
+    assert_eq!(warnings.lines().count(), 1, "{warnings}");
+    assert!(warnings.ends_with('\n'), "{warnings}");
+}
+
+/// A folder removed when this is dropped, a test's end or its panic.
+struct Removed(PathBuf);
+
+impl Drop for Removed {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A synthetic photo in `folder`, `a.ARW`, exported through the session's job into
+/// `out/a.png` with [`UnknownCamera`](apertrust_tools::testing::UnknownCamera) turned on,
+/// as a person turns it on: the warnings the job printed. The job must succeed and write
+/// the file.
+fn export_unknown_camera(gpu: GpuContext, folder: &Path) -> String {
+    use std::sync::mpsc;
+
+    use apertrust_engine::session::Event;
+    use apertrust_export::settings::OnConflict;
+    use apertrust_tools::testing::UnknownCamera;
+
+    std::fs::create_dir_all(folder).unwrap();
     // The session's raws are synthetic, whatever the file holds.
     let photo = folder.join("a.ARW");
     std::fs::write(&photo, b"synthetic").unwrap();
@@ -323,17 +417,9 @@ fn the_job_writes_a_photo_whose_camera_lensfun_lacks_and_warns_of_it() {
         size: Request::default(),
     };
     let mut warnings = Vec::new();
-    let files = [photo.clone()];
+    let files = [photo];
     let places = Places::default();
     run_job(&session, &wakes, &files, settings, places, &mut warnings).expect("exported");
     assert!(out.join("a.png").is_file());
-    assert_eq!(
-        String::from_utf8(warnings).unwrap(),
-        format!(
-            "apertrust-cli: {}: warning: unknown_camera: {UNKNOWN_CAMERA_NOTE}\n",
-            photo.display()
-        )
-    );
-    drop(session);
-    let _ = std::fs::remove_dir_all(&folder);
+    String::from_utf8(warnings).unwrap()
 }

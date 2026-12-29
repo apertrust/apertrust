@@ -21,7 +21,7 @@ What Apertrust has:
 
 - `Operation::computed(id, params, image, input) -> Option<f32>` ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)), reported in `ToolState::computed`. The session plans the edit up to the operation for it, 0.035 ms a values report on the M4 for exposure on the 7R V's 61 MP raw.
 - `ToolState::warnings`, each `WarningState { id, on }` on by the tool's pure check, `ProcessingTool::warning`, which cannot read lensfun's database.
-- Decision 170's `PrepareError::Unavailable`, with which the Lensfun method refuses where the database is unavailable. The render then fails in every client, the app's included.
+- Decision 170's `PrepareError::Unavailable`, an operation's refusal where the install lacks what it ships. A render it refuses fails in every client, the app's included.
 
 ## Decision
 
@@ -66,7 +66,7 @@ pub enum NoteKind {
 - **A note changes no pixel.** The passes are the ones `prepare` would return without it.
 - **The engine** copies each `prepare`'s notes into its `PlannedOperation::notes`, or into `Plan::left_out_notes` for an instance the plan leaves out as having nothing to do, as the Lensfun method that copies its input. `Plan::notes()` gives each instance's notes once, with its operation and instance, however many tiles the plan has.
 
-**Lens correction's notes** (built, `crates/op/lens/src/lensfun/notes.rs`; `database_unavailable` comes with task 27). The Lensfun method's `prepare` gives at most one note that it did not apply, the first of these that holds, and then the shading warning:
+**Lens correction's notes** (built, `crates/op/lens/src/lensfun/notes.rs`). The Lensfun method's `prepare` gives at most one note that it did not apply, the first of these that holds, and then the shading warning:
 
 | Id | Kind | When |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ pub enum NoteKind {
 | `shading_overcorrected` | `Warning` | `shading_overcorrected` holds |
 
 - **Where a note says it is not applied,** the render is `Committed::copies`' bypass, the manual vignette still applied, as darktable's is.
-- **Where the database is unavailable,** `prepare` no longer refuses. It renders as darktable's empty database does, finding no camera. `corrections_done` is then 0 and `shading_overcorrected` false, both plain values with no `Result`.
+- **Where the database is unavailable,** `prepare` no longer refuses (built). It renders as darktable's empty database does, finding no camera. `corrections_done` is then 0 and `shading_overcorrected` false, both plain values with no `Result`. `corrections_done` is still `None` where the embedded method's commit refuses, as its `prepare` does.
 - **The text** is the operation's: "the Lensfun method: lensfun's database has no camera Fujifilm X-T3", or for the database "the Lensfun method: lensfun's database is unavailable: cannot read its file slr-nikon.xml in /Applications/Apertrust.app/Contents/Resources/lensfun: No such file or directory (os error 2)".
 - **The embedded method and Only manual vignette** give no note.
 

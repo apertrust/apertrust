@@ -113,7 +113,7 @@ impl Operation for Lens {
 
     /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`];
     /// [`CORRECTIONS_DONE`]: the option of [`MODIFY_FLAGS`] the corrections done name,
-    /// [`corrections_done`], none where it refuses.
+    /// [`corrections_done`], none where the embedded method refuses the settings.
     fn computed(
         &self,
         id: &str,
@@ -124,7 +124,7 @@ impl Operation for Lens {
         match id {
             LENSFUN_AUTOSCALE => lensfun_autoscale(params, image),
             // A whole number from 0 to 7, exact in an `f32`.
-            CORRECTIONS_DONE => corrections_done(params, image).ok().map(|done| done as f32),
+            CORRECTIONS_DONE => corrections_done(params, image).map(|done| done as f32),
             _ => None,
         }
     }
@@ -413,29 +413,28 @@ pub fn geometry(params: &ParamValues, image: &ImageContext) -> Option<LensGeomet
 /// The corrections done for the tool's readout (decision 25), as the option of
 /// [`MODIFY_FLAGS`] whose bits they are, which the readout shows: darktable's
 /// `_check_corrections_md` on what `params` commit on `image`, or for the Lensfun method
-/// what lensfun's `Initialize` adds ([`lensfun::Committed::corrections_done`]).
-pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Result<u32, PrepareError> {
+/// what lensfun's `Initialize` adds ([`lensfun::corrections_done_with`]), none (0) where
+/// lensfun's database is unavailable, which finds no lens (decision 171).
+/// `None` where [`commit`] refuses the embedded method's settings, as `prepare` does.
+pub fn corrections_done(params: &ParamValues, image: &ImageContext) -> Option<u32> {
     if params.choice("method") == LENSFUN {
-        let database = lensfun::database().map_err(lensfun::Unavailable::refusal)?;
-        return Ok(lensfun::commit(database, params, image).corrections_done(image));
+        return Some(lensfun::corrections_done_with(
+            lensfun::database(),
+            params,
+            image,
+        ));
     }
-    Ok(modify_flags_of(commit(params, image)?.corrections_done()))
+    let committed = commit(params, image).ok()?;
+    Some(modify_flags_of(committed.corrections_done()))
 }
 
 /// The shading warning for the tool, darktable 5.8.0's "vignetting may be overcorrected"
 /// (`_shading_overcorrected`, `_display_errors`), for an instance that is on: whether the
 /// Lensfun method corrects in correct mode the vignetting the camera's shading
 /// compensation already corrected ([`lensfun::shading_overcorrected_with`] over lensfun's
-/// database, read only where the rest holds). False for every other method.
-///
-/// # Errors
-///
-/// `Unavailable` where the warning's other conditions hold and lensfun's database is
-/// unavailable, as [`corrections_done`] refuses (decision 170).
-pub fn shading_overcorrected(
-    params: &ParamValues,
-    image: &ImageContext,
-) -> Result<bool, PrepareError> {
+/// database, read only where the rest holds). False for every other method, and where
+/// lensfun's database is unavailable (decision 171).
+pub fn shading_overcorrected(params: &ParamValues, image: &ImageContext) -> bool {
     lensfun::shading_overcorrected_with(lensfun::database, params, image)
 }
 
