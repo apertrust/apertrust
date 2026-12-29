@@ -5,7 +5,7 @@ How the engine uses the GPU and how a kernel is written. The design is in [docs/
 ## A GPU-resident pipeline
 
 - **Upload the raw once** and keep intermediates on the GPU, with no host round trip between operations.
-- **Storage buffers by default;** textures only where hardware sampling helps (lens correction, rotation, resampling). Geometry interpolates in its kernel with darktable's interpolators, never by hardware filtering, whose precision differs between GPUs (decision 16).
+- **Storage buffers by default;** the engine makes no textures. Geometry interpolates in its kernel with darktable's interpolators, never by hardware filtering, whose precision differs between GPUs (decision 16).
 - **Every operation has a GPU path;** a CPU version is only a test reference. Without a hardware GPU the same kernels run on lavapipe (Linux) or WARP (Windows); there is no CPU code path (decision 7).
 - **The engine submits only through `GpuContext::submit`,** never `queue.submit`, taking turns with a window reconfiguring its surface on the same device (decision 18).
 

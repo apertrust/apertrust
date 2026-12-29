@@ -654,6 +654,18 @@ pub const NEWTON_LENSES: [LensfunLens; 2] = [
     },
 ];
 
+/// The EF 100-400mm II with its 1.4× extender at 140 mm, whose distortion polynomial,
+/// read far beyond its calibration at a small image scale, folds within the frame.
+pub const EXTENDER: LensfunLens = LensfunLens {
+    name: "the EF 100-400mm II with the 1.4x extender at 140 mm",
+    camera: "Canon EOS 5D Mark II",
+    lens: "Canon EF 100-400mm f/4.5-5.6L IS II USM + 1.4x extender",
+    focal: 140.0,
+    aperture: 8.0,
+    distance: 1000.0,
+    target_geom: 1,
+};
+
 /// The Lensfun method for `lens` over the schema's defaults, every correction in correct
 /// mode at scale 1, then `extra`.
 pub fn lensfun_params(lens: &LensfunLens, extra: &[(&str, Value)]) -> ParamValues {

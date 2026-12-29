@@ -181,7 +181,7 @@ The pipeline runs on wgpu with kernels written in Slang, compiled ahead of time 
 **Pipeline rules,** from RFC #22732's lesson that redundant copies cost more than the API:
 
 - **GPU-resident:** upload the raw once, keep every intermediate buffer on the GPU, no host round trip between operations. Every operation has a GPU path; a CPU version is only a test reference.
-- **Storage buffers by default;** textures only where hardware sampling helps (lens correction, rotation, resampling). Geometry interpolates in its kernel with darktable's interpolators, since hardware filtering's precision differs between GPUs (decision 16).
+- **Storage buffers throughout,** no textures. Geometry, lens correction and rotation among it, interpolates in its kernel with darktable's interpolators, and the resample in its own, since hardware filtering's precision differs between GPUs (decision 16).
 - **fp32 only.** Any fp64 in a darktable kernel is redesigned, not translated.
 - **No NaN checks.** WGSL may assume NaN and infinity never occur; inputs are sanitised at operation boundaries.
 - **No write at a run-time index** to a local vector component or array element (decision 10). FXC, the Direct3D 12 shader compiler the engine pins, fails on the vector component, as Windows CI showed; a local array's element, and a vector component in workgroup memory, are refused until tested on Windows. Private variables count as local; workgroup array elements and storage buffers are allowed. `add_at` and `set_at` (`crates/plugin/slang/components.slang`) write a component without indexing. The engine's naga test checks every kernel on every machine, and the engine will check third-party kernels at load.
@@ -425,7 +425,7 @@ flowchart LR
 | Display | local contrast, bloom, grain, soften, vignette, colorout | RGBA `f32`, linear Rec2020 and display-referred, from the tone mapper | about 1 GB |
 | Output | packing | RGBA `f32` from colorout, packed to the export's 8 or 16 bits, on the CPU after readback unless spike X1's numbers call for the GPU (decision 56), or copied into a display buffer the viewport draws from (decision 17) |  |
 
-- Storage buffers are used throughout, the viewport's display buffers included (decision 17). Textures only where hardware sampling helps (lens correction, rotation, resampling).
+- Storage buffers are used throughout, the viewport's display buffers included (decision 17); the engine makes no textures.
 - Geometry interpolates in its kernel as darktable does, never with hardware filtering, whose precision differs between GPUs ([Geometry](#geometry), decision 16).
 - Packed RGB at 12 bytes per pixel would cut every memory-bound pass by a quarter, and is still to be measured (decision 8). Phase 1 uses RGBA `f32`, and measures it against packed RGB before fusion fixes the layout (decision 12).
 
@@ -1461,6 +1461,7 @@ Decision 14.
 - The operations before the tiles run in row strips where their images are larger than one binding, and each tile's `region` copy binds only the rows of their output it needs.
 - An export checks every tile's plan in every round against the budget and the GPU's limits, halving the tiles from 8192 down to 64 until all fit, and fails with a message if none do. Each first round's tiles are checked on their own plans, in their own stage at their own scale, as the export renders them (`export::auto_tile`). Before a geometry that magnifies, or at full resolution before an export's resample, they can take more than the last round's.
 - A last row or column of tiles narrower than 32 pixels shares its width with the one before, so demosaic always gets the 20 photosites RCD needs.
+- A geometry's tile reads the region its `tile_region` gives. Lens correction's Lensfun method sweeps its positions where its tile's border does not bound them, so a tile reads only what its pixels sample ([lens-lensfun.md](ports/lens-lensfun.md#geometry-modify_roi_in-distort_transform-distort_backtransform)). An operation whose tiles of 64 pixels still bind more of their input than the GPU allows is refused naming its pass (`ExportError::SpreadInput`); an export that fits no size for another reason is refused with `ExportError::NoTiles`.
 - Measured on the M4 opened at 128 MiB (`apertrust-cli --max-binding 128`), lavapipe's limit. A 61 MP export runs the raw stage in two strips per pass and the rest in 20 tiles of up to 2048. The PNGs of the 7R V, the 40D and the X-T5 are byte-identical to the default's.
 - A tile's copy runs in strips itself only for sources wider than about 16,000 photosites at 128 MiB. Tiles can then need different numbers of strips, at the image's edges and in its last row of tiles, and the pipeline rebuilds for the tile whose count differs, keeping its kernels (decision 28).
 
@@ -3004,6 +3005,7 @@ Decision 7. wgpu runs the same WGSL on a software GPU, a driver that implements 
 | Bloom and soften above about 33.5 MP | Their column passes walk each whole column's running sum in darktable's order, so no window of rows serves them | 7 |
 | Filmic rgb's highlight reconstruction above about 8.4 MP, rising to about 37 MP for a 3:2 image with decision 15's windows | Its float4 scratch; its vertical B-spline reads 2^scales rows each way | 7 |
 | The colour equalizer with its guided filter, the tool's default, above about 16.8 MP (2²⁴ pixels), reaching 29 of the 31 colour mosaics rawler decodes in the corpus | Its float2 scratch images bind whole because its column passes walk whole columns, so `auto_tile` finds no tile plan (`ExportError::NoTiles`), and the 100% view is refused, naming the pass (`ExportError::HeldScratch`); the fitted viewport binds | 15 |
+| Lens correction's Lensfun method where a tile's pixels sample across the frame: at 24 MP on lavapipe, three lens and target pairs at image scale 1, a scale that carries the frame past a projection's domain, and a distortion that folds at scale 0.1 ([lens-lensfun.md](ports/lens-lensfun.md#geometry-modify_roi_in-distort_transform-distort_backtransform)) | A tile of 64 pixels binds more of its input than the GPU allows, which no tile size makes smaller (`ExportError::SpreadInput`) | 16 |
 | Denoise's wavelets above 8.4 MP, and an export iterating the tone equalizer's EIGF above about 33 MP | Until image-shaped scratch takes row strips, it is bound whole ([Tiling](#tiling)) | 15 |
 
 Transposed line passes, each column made a row by a block transpose on decision 15's windows and walked whole in row strips, would lift the column-walking refusals (bloom, soften, filmic rgb's and the colour equalizer's) with darktable's sums unchanged. They are the recorded remedy and come with the ports that need them, as non-local means' offsets in groups do.
