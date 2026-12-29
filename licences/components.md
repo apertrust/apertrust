@@ -2141,7 +2141,7 @@ Apache License
 ````
 
 - accesskit_winit 0.34.2
-- rmcp 3.16.0
+- rmcp 3.17.1
 - spirv 0.4.0+sdk-1.4.341.0
 
 ````text
@@ -6600,7 +6600,7 @@ DEALINGS IN THE SOFTWARE.
 - toml_datetime 0.6.11
 - toml_datetime 1.1.3+spec-1.1.0
 - toml_edit 0.22.27
-- toml_edit 0.25.21+spec-1.1.0
+- toml_edit 0.25.22+spec-1.1.0
 - toml_parser 1.1.7+spec-1.1.0
 - toml_write 0.1.2
 - toml_writer 1.2.0+spec-1.1.0
@@ -6628,7 +6628,7 @@ SOFTWARE.
 
 ````
 
-- libc 0.2.191
+- libc 0.2.192
 
 ````text
 Copyright (c) The Rust Project Developers
@@ -7512,33 +7512,6 @@ SOFTWARE.
 
 ````
 
-- android-properties 0.2.2
-
-````text
-MIT License
-
-Copyright (c) 2020 Mikhail Lappo
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-````
-
 - xcursor 0.3.12
 
 ````text
@@ -7621,7 +7594,7 @@ SOFTWARE.
 
 ````
 
-- muda 0.22.2
+- muda 0.22.3
 
 ````text
 MIT License
@@ -8250,7 +8223,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ````
 
 - tokio-util 0.7.20
-- tokio 1.54.2
+- tokio 1.55.1
 
 ````text
 MIT License
@@ -8451,7 +8424,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-- android-activity 0.6.1
+- android-activity 0.6.2
 - color 0.3.3
 - half 2.7.1
 - linebender_resource_handle 0.1.1
@@ -8512,7 +8485,7 @@ DEALINGS IN THE SOFTWARE.
 - anyhow 1.0.105
 - async-channel 2.5.0
 - async-executor 1.14.1
-- async-io 2.6.0
+- async-io 2.7.0
 - async-lock 3.4.2
 - async-process 2.5.0
 - async-signal 0.2.14
@@ -8569,7 +8542,7 @@ DEALINGS IN THE SOFTWARE.
 - ref-cast 1.0.27
 - rustc-hash 1.1.0
 - rustix 0.38.44
-- rustix 1.1.6
+- rustix 1.1.7
 - rustversion 1.0.23
 - send_wrapper 0.6.0
 - serde 1.0.230
@@ -8583,9 +8556,9 @@ DEALINGS IN THE SOFTWARE.
 - syn 2.0.119
 - syn 3.0.10
 - thiserror-impl 1.0.69
-- thiserror-impl 2.0.21
+- thiserror-impl 2.0.27
 - thiserror 1.0.69
-- thiserror 2.0.21
+- thiserror 2.0.27
 - typed-path 0.13.0
 - unic-langid-impl 0.9.6
 - unic-langid 0.9.6
@@ -9042,7 +9015,7 @@ at your option.
 ````
 
 - rustix 0.38.44
-- rustix 1.1.6
+- rustix 1.1.7
 
 ````text
 Short version for non-lawyers:
@@ -9159,7 +9132,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
 - tracing-core 0.1.36
-- zip 9.9.0
+- zip 9.10.1
 
 ````text
 The MIT License (MIT)

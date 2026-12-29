@@ -69,7 +69,7 @@ android {
 }
 
 dependencies {
-    // GameActivity's Java side, of the 4.4 line whose C glue android-activity 0.6.1
+    // GameActivity's Java side, of the 4.4 line whose C glue android-activity 0.6.2
     // compiles: its README names 4.4.0; 4.4.2, the line's latest, runs on the reference
     // tablet.
     implementation("androidx.games:games-activity:4.4.2")
