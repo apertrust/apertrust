@@ -99,6 +99,7 @@ pub fn raw_context(width: u32, height: u32, bias: f32) -> ImageContext {
             user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            baseline_exposure: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
             exif_lens: Default::default(),

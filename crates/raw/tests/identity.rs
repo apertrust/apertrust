@@ -23,7 +23,9 @@
 //! - the camera and lens lensfun's database gives for the names Apertrust reads, to those
 //!   it gives for darktable's names, searched as darktable's `reload_defaults` searches;
 //! - the camera's shading compensation, to Exiv2's dump of its tags,
-//!   `corpus/shading-exiv2.txt`.
+//!   `corpus/shading-exiv2.txt`;
+//! - a DNG's baseline exposure, to Exiv2's dump of its tags,
+//!   `corpus/baseline-exposure-exiv2.txt`.
 //!
 //! Each raw where Apertrust differs is listed with why. Needs the raw corpus
 //! (`tools/fetch-raw-corpus.sh`) and darktable's integration images
@@ -39,6 +41,7 @@ use apertrust_raw::{RawFile, RawImage};
 const LIST: &str = include_str!("corpus/files.sha256");
 const DARKTABLE: &str = include_str!("corpus/identity-darktable.txt");
 const SHADING: &str = include_str!("corpus/shading-exiv2.txt");
+const BASELINE: &str = include_str!("corpus/baseline-exposure-exiv2.txt");
 
 /// Every raw by its name in the fixtures, with its path: the corpus's and darktable's
 /// test images, each checked to be there.
@@ -291,6 +294,59 @@ fn the_shading_compensation_is_exiv2_s_by_darktable_s_rule() {
         [
             "Panasonic/DC-S5M2/P1126458_mechanical.RW2",
             "Panasonic/DC-S5M2/P1126473_96MP.RW2"
+        ]
+    );
+}
+
+#[test]
+#[ignore = "needs the raw corpus and APERTRUST_TEST_IMAGES"]
+fn the_baseline_exposure_is_exiv2_s_by_darktable_s_rule() {
+    // darktable 5.8.0's rule: each tag of one value, as `toFloat` reads a rational, summed
+    // in f32 and clamped to ±10 EV.
+    let mut dumped: BTreeMap<&str, f32> = BTreeMap::new();
+    for line in BASELINE.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split(" | ").collect();
+        let (n, d) = fields[3].split_once('/').unwrap();
+        let (n, d) = (n.parse::<i32>().unwrap(), d.parse::<i32>().unwrap());
+        let value = if fields[2].ends_with(" 1") && d != 0 {
+            n as f32 / d as f32
+        } else {
+            0.0
+        };
+        *dumped.entry(fields[0]).or_default() += value;
+    }
+    let mut read = Vec::new();
+    for (name, path) in raws() {
+        let expected = dumped
+            .get(name.as_str())
+            .map_or(0.0, |ev| ev.clamp(-10.0, 10.0));
+        // rawler reads neither the GPR nor the 3FR.
+        let Some(raw) = metadata(&path) else {
+            continue;
+        };
+        assert_eq!(raw.baseline_exposure, expected, "{name}");
+        if expected != 0.0 {
+            read.push((name, expected));
+        }
+    }
+    let read: Vec<(&str, f32)> = read.iter().map(|(name, ev)| (name.as_str(), *ev)).collect();
+    assert_eq!(
+        read,
+        [
+            (
+                "Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG",
+                0.25
+            ),
+            (
+                "Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG",
+                0.25
+            ),
+            (
+                "Apple/iPhone 12 Pro/IMG_1361.DNG",
+                -324_502_784.0 / 1_073_741_824.0
+            ),
+            ("Google/Pixel 4a/PXL_20201121_100251397.dng", 0.9),
+            ("Pentax/K-1 Mark II/_IMG2387.DNG", -33153.0 / 65536.0),
         ]
     );
 }

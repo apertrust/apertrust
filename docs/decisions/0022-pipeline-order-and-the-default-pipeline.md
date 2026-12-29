@@ -31,7 +31,7 @@ In what order do operations run, and which run on a photo nobody has edited? dar
 | temperature | raw 3 | as shot, with the late correction where the camera has a matrix |
 | highlights | raw 4 | inpaint opposed |
 | demosaic | raw 8 | RCD on Bayer, Markesteijn 1-pass on X-Trans |
-| exposure | camera RGB 21 | +0.7 EV, the camera's bias compensated |
+| exposure | camera RGB 21 | +0.7 EV plus a DNG's baseline exposure, the camera's bias compensated |
 | colorin | camera RGB 28 | the standard input matrix |
 | channelmixerrgb (colour calibration) | working space 28.5 | As shot, CAT16 ([0027](0027-both-of-darktables-white-balances.md)) |
 | agx | working space 45.5 | darktable's scene-referred default |

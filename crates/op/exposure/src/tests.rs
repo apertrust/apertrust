@@ -61,6 +61,7 @@ fn raw(cfa: bool, exposure_bias: f32) -> ImageContext {
             user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            baseline_exposure: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
             exif_lens: Default::default(),
@@ -89,6 +90,44 @@ fn defaults_follow_darktable_by_image() {
     assert_eq!(kernel_params(&raw(true, 0.0), &none), [-1.0 / 4096.0, 0.7]);
     assert_eq!(kernel_params(&raw(false, 0.0), &none), [0.0, 0.0]);
     assert_eq!(kernel_params(&ImageContext::full(8, 8), &none), [0.0, 0.0]);
+}
+
+/// darktable 5.8.0's `reload_defaults`: a DNG's baseline exposure, clamped to ±10 EV
+/// as it is read, added to the scene-referred default of a raw, colour or monochrome, and
+/// to nothing else: an image that is not a raw keeps darktable's other default, 0, with
+/// no camera to carry one. The black and the bias compensation do not move.
+#[test]
+fn a_dngs_baseline_exposure_adds_to_a_raw_s_default() {
+    let baseline = |cfa: bool, ev: f32| {
+        let mut image = raw(cfa, 0.0);
+        image.camera.as_mut().unwrap().baseline_exposure = ev;
+        image
+    };
+    for (image, black, exposure) in [
+        (baseline(true, 0.0), -1.0 / 4096.0, 0.7),
+        // The Pixel 4a's, the Pentax K-1 Mark II's and the iPhone 12 Pro's.
+        (baseline(true, 0.9), -1.0 / 4096.0, 0.7 + 0.9),
+        (
+            baseline(true, -33153.0 / 65536.0),
+            -1.0 / 4096.0,
+            0.7 - 33153.0 / 65536.0,
+        ),
+        (baseline(false, -0.302_215_6), 0.0, -0.302_215_6),
+        // The clamp's ends.
+        (baseline(true, 10.0), -1.0 / 4096.0, 0.7 + 10.0),
+        (baseline(true, -10.0), -1.0 / 4096.0, 0.7 - 10.0),
+        (baseline(false, 10.0), 0.0, 10.0),
+        (ImageContext::full(8, 8), 0.0, 0.0),
+    ] {
+        let defaults = Exposure.defaults(&image);
+        assert_eq!(defaults.float("exposure"), exposure);
+        assert_eq!(default_exposure(&image), exposure);
+        assert_eq!(defaults.float("black"), black);
+        assert_eq!(
+            defaults.flag("compensate_exposure_bias"),
+            image.camera.is_some()
+        );
+    }
 }
 
 #[test]

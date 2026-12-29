@@ -27,6 +27,7 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
   - `src/iop/rawprepare.c`'s `output_format()` (`:288-299`) and `commit_params()` (`:716-724`);
   - `src/imageio/imageio_rawspeed.cc`'s crop (`:294-312`) and buffer format (`:338-346`).
 - OpenCL: `data/kernels/basic.cl`.
+- **A DNG's baseline exposure in the default follows darktable 5.8.0 instead** (tag `release-5.8.0`, the change of commit f28f70eda6), ahead of the reference release (decision 3): `src/iop/exposure.c`'s `reload_defaults()` (`:346-385`) and `src/common/exif.cc`'s `_check_baseline_exposure()` (`:1073-1102`), which `dt_exif_img_check_additional_tags()` (`:2110-2143`) calls on every raw rawspeed (`src/imageio/imageio_rawspeed.cc:307`) or LibRaw (`src/imageio/imageio_libraw.c:792`) decodes, into the image's `dng_baseline_exposure` (`src/common/image.h:367`). The rest of the port stays at the reference release.
 
 This spec covers the operation as ported. The Exposure tool's page (`docs/tools/exposure.md`) holds the controls, the picker and the invariant rows.
 
@@ -34,7 +35,7 @@ This spec covers the operation as ported. The Exposure tool's page (`docs/tools/
 
 Ported. The kernel is `slang/exposure.slang` in `crates/op/exposure`, with its operation and setup in `src/lib.rs`.
 
-- **Ported:** manual mode; the camera's exposure bias compensated; the exposure a highlight-preserving mode held back given back; automatic mode, darktable's deflicker, over the raw's histogram the engine counts on the GPU (decision 87), with its computed EC readout.
+- **Ported:** manual mode; the camera's exposure bias compensated; a DNG's baseline exposure in the default, as darktable 5.8.0 adds it; the exposure a highlight-preserving mode held back given back; automatic mode, darktable's deflicker, over the raw's histogram the engine counts on the GPU (decision 87), with its computed EC readout.
 - **Not ported:** nothing. `prepare` returns `NotPorted` for no parameter value.
 - **GPUs:** checked on one, the Apple M4.
 
@@ -68,7 +69,7 @@ darktable params version 7, 28 bytes: `mode` (enum, i32), `black`, `exposure`, `
 | --- | --- | --- | --- | --- | --- | --- |
 | Mode | `mode` | choice: manual, automatic | | manual | Exposure (Mode) | Manual, or automatic, darktable's deflicker |
 | Black | `black` | f32 | −1 to +1 | −2⁻¹² on a colour raw, else 0 | Exposure (Black level correction, an offset over this) | The level set to 0 |
-| Exposure | `exposure` | f32, EV | −18 to +18 | +0.7 on a colour raw, else 0 | Exposure (Exposure) | The exposure change before the compensations below |
+| Exposure | `exposure` | f32, EV | −18 to +18 | +0.7 on a colour raw, else 0; on a raw, plus a DNG's baseline exposure (5.8.0) | Exposure (Exposure) | The exposure change before the compensations below |
 | Percentile | `deflicker_percentile` | f32, % | 0 to 100 | 50 | Exposure (Percentile) | Automatic mode's meter, in % of the photosites |
 | Target level | `deflicker_target_level` | f32, EV | −18 to +18 | −4 | Exposure (Target level) | Automatic mode's target, in EV below the white point |
 | Compensate camera exposure | `compensate_exposure_bias` | bool | | on for a raw, else off | Exposure (Compensate camera exposure) | Takes the camera's exposure compensation off |
@@ -89,12 +90,35 @@ Apertrust's schema is version 2 and holds version 7's fields. The operation's de
 
 In the scene-referred workflow, for a raw darktable's rawprepare supports, and the module's first instance:
 
-- **A colour raw:** exposure +0.7 EV, black −2⁻¹² (darktable's −0.000244140625), the camera's bias compensated.
-- **A monochrome raw:** exposure 0, black 0, the bias compensated.
+- **A colour raw:** exposure +0.7 EV plus the DNG's baseline exposure (below), black −2⁻¹² (darktable's −0.000244140625), the camera's bias compensated.
+- **A monochrome raw:** exposure 0 plus the DNG's baseline exposure, black 0, the bias compensated.
 - **Any other image:** exposure 0, black 0, no bias compensation.
 - **`compensate_hilite_pres`** is on for the module's first instance and off for any other (`dt_iop_is_first_instance`), on every image, "to avoid multiple application". Only a raw records a held-back exposure, so on any other image it changes nothing.
 
 What is an identity: exposure at the bias it compensates with black 0, `scale` 1, which no default is on a colour raw.
+
+## A DNG's baseline exposure (`_check_baseline_exposure`)
+
+darktable 5.8.0 adds it to the scene-referred default, `(mono ? 0.0f : 0.7f) + dng_baseline_exposure` in `float`, for the module's first instance on a raw (`reload_defaults`, `exposure.c:357-361`). A computational DNG, a phone's merge of several frames, stores a darker image and says there how far to brighten it. An image that is not a raw takes the other default, 0.
+
+darktable reads it from Exiv2's keys, IFD0's tags of the file:
+
+1. `Exif.Image.BaselineExposure` (0xc62a) and then `Exif.Image.BaselineExposureOffset` (0xc7a5), each counted only where it holds one value (`count() == 1`), read with `toFloat()`, a rational's numerator by its denominator in `float`, 0 where the denominator is 0;
+2. their sum, from 0, in `float`;
+3. 0 where neither is counted or the sum is not finite, else the sum clamped to ±10 EV (`CLAMPS`).
+
+**Apertrust** reads both tags from the DNG's first IFD in `apertrust-raw` (`dng_tags` and `baseline_exposure` in `crates/raw/src/lib.rs`), over rawler's DNG decoder, which shows a DNG's IFDs, with no change to rawler. A tag's values are read as `floats` reads them, a zero denominator as 0, as Exiv2's `toFloat` does. `RawImage::baseline_exposure` carries the clamped value, and the engine copies it into `Camera::baseline_exposure` in the image context (decision 24). The operation's `defaults` and the tool's (`default_exposure` in each) add it; a test holds the two to agree.
+
+The corpus's DNGs that carry the tag, as Exiv2 0.28.9 shows them (`crates/raw/tests/corpus/baseline-exposure-exiv2.txt`), none with BaselineExposureOffset:
+
+| Raw | BaselineExposure | EV |
+| --- | --- | --- |
+| Google Pixel 4a | 90/100 | +0.9 |
+| Canon 5D Mark III, Adobe DNG Converter, lossless and lossy | 25/100 | +0.25 |
+| Pentax K-1 Mark II | −33153/65536 | −0.506 |
+| Apple iPhone 12 Pro | −324502784/1073741824 | −0.302 |
+| Leica Q2, Leica M Monochrom (Typ 246) | 0/100, 0/1 | 0 |
+| GoPro HERO5 Black (GPR) | −30/100 | −0.3, not read: rawler does not decode the GPR |
 
 ## The held-back exposure (`_check_highlight_preservation`)
 
@@ -231,7 +255,8 @@ None.
 - **Two of darktable 5.8.0's changes to the held-back exposure, ahead of the reference release:** Canon's Highlight Tone Priority adds 1 EV, and Nikon's Active D-Lighting is read under any colour space but HLG. Size, against darktable-cli 5.6.2: +1 EV on a Canon raw with Highlight Tone Priority on; on a Nikon raw with Active D-Lighting normal or stronger, the level's estimate, +0.33 EV on the Z 9. The corpus's other raws are unchanged.
 - **Pentax's dynamic range expansion** reads as darktable-cli 5.6.2 reads it through Exiv2 0.28, as none (above), so the K-3 Mark III renders as darktable renders it. Apertrust reads no Pentax tag. Size: none against darktable-cli; +1 EV on a Pentax raw with expansion on against what darktable means.
 - **Only the newer Olympus maker note** is read: "OLYMPUS\0" and "OM SYSTEM". The older "OLYMP\0" note, of cameras from before gradation, is not. No raw of the corpus has one.
-- **One instance:** darktable turns the compensation on for a module's first instance only. Apertrust's operation has one instance per edit until layers (Phase 4), when an instance after the first must default to off.
+- **One instance:** darktable turns the compensation on, and adds a DNG's baseline exposure, for a module's first instance only. Apertrust's operation has one instance per edit until layers (Phase 4), when an instance after the first must default to off and to darktable's exposure without the baseline.
+- **A baseline exposure in a raw that is not a DNG** is not read: rawler shows the IFDs of a DNG alone. darktable reads the tags from IFD0 of any raw Exiv2 parses. None of the corpus's other raws carries either tag (Exiv2's dump above). Size: none on the corpus.
 
 Automatic mode (decision 87):
 
@@ -308,6 +333,9 @@ Parameters (black, exposure), the kernel's order. The compensations, and automat
 - **The held-back exposure against darktable:** darktable-cli renders a corpus raw twice from the whole-pipeline comparison's history (decision 62), once with `compensate_hilite_pres` on, darktable reading the maker notes itself, once off with Apertrust's value added to the exposure. Equal renders mean equal values. For 5.8.0's two changes the pair renders with 5.8.0's darktable-cli (`DARKTABLE_NEXT_CLI`). The whole-pipeline test writes Apertrust's value into darktable's exposure, so it does not check the reading.
 - **`apertrust-golden pipeline`** on the raws with a held-back exposure: Apertrust's default render, the value included, against darktable's.
 - **Reader:** `crates/raw/src/highlight.rs`'s tests: darktable's table per mode, and every corpus raw read as Exiv2 0.28.9 reads it (`--ignored`, with the corpus).
+- **The baseline exposure** (`apertrust-raw`): darktable 5.8.0's rule on the values alone, either tag, both, two values, none, the clamp at both ends and a sum that is not finite (`baseline_exposure_is_darktables_check`); the tags read from DNGs rawler's writer makes, a zero denominator among them (`a_dngs_baseline_exposure_is_read`); every corpus raw against Exiv2 0.28.9's dump (`the_baseline_exposure_is_exiv2_s_by_darktable_s_rule`, `--ignored`, with the corpus).
+- **The default with it** (the operation's `a_dngs_baseline_exposure_adds_to_a_raw_s_default`, the tool's `exposure_is_the_parameter_its_default_the_photo_s`): a colour raw and a monochrome one with a baseline and without, at the clamp's ends, and an image that is not a raw, the tool's default held to the operation's.
+- **The default against darktable 5.8.0:** darktable-cli 5.8.0 renders each corpus DNG with the tag twice, once at its own defaults with no history, once with an exposure entry at Apertrust's default exposure, +0.7 EV plus the value Apertrust reads, over the same auto-applied defaults. Equal renders mean equal defaults. A third render at +0.7 EV alone, 5.6.2's default, shows the change.
 - **Operation and tool:** the bias added after the camera's, its bounds, the toggle's default, availability and migration; the invariant rows E0, E32 and E33 (`docs/tools/exposure.md`).
 - **Automatic mode:**
   - `apertrust-golden pipeline --automatic PERCENTILE,TARGET` on the corpus raws, Exposure in automatic mode on both sides, Apertrust metering darktable's crop, in the exit test's terms:
@@ -347,6 +375,8 @@ Apple M4.
   - the 5D Mark IV 1.29, the 90D 0.54, the M50 2.72, the R5 3.36 (in 4 tiles) and the R6 Mark II 0.79, each with 0.0000% of pixels over 2.3;
   - the 7D Mark II and the K-3 Mark III, none held back, 0.73 and 0.95;
   - the Z 9 with 5.8.0's 0.33 EV, 1.51 (in 6 tiles), and the D5100 1.22, each with 0.0000% of pixels over 2.3.
+- **The baseline exposure:** the corpus's raws all read as Exiv2 0.28.9 shows them (above).
+- **The default against darktable 5.8.0** (darktable's official 5.8.0 package, darktable-cli, 800 px, linear Rec. 2020 PFMs, Apple M4): darktable's own default and the render at Apertrust's default are equal, every value, on the Pixel 4a (+1.6 EV), the K-1 Mark II (+0.194 EV), the 5D Mark III's lossless DNG (+0.95 EV) and the Q2 (+0.7 EV). On the 5D Mark III's lossy DNG, a linear one, darktable's default equals +0.7 EV plus the +0.25 Apertrust reads, so the value read is darktable's (Open questions). At +0.7 EV alone they differ by up to 0.26 in a channel (the Pixel 4a), so the check sees the change; the Q2's baseline of 0 changes nothing. darktable 5.8.0 does not decode the iPhone 12 Pro's DNG (rawspeed's "Unsupported predictor mode: 7"). The whole-pipeline test writes the exposure Apertrust applies into darktable's history (decision 62), so it does not check the default; it runs against the reference release alone.
 - **Golden case `exposure`** (3908×2602): ΔE2000 mean 0.0000, p95 0.0000, max 0.0002.
 - **Gradient check:** on the case, black 5.2e-7 and exposure 6.9e-6 relative to finite differences, forward against reverse 2.7e-8 and 3.6e-8 per pixel; on the synthetic sweep, 1.2e-5 and 7.5e-6, forward against reverse 2.7e-8 and 2.9e-8. The kernel is unchanged, and automatic mode leaves these as they were.
 
@@ -374,6 +404,8 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
 | `exposure` | 0.0000 | 0.0000 | 0.0002 | 0 | 4.6 ms, 1 pass | passes, 2 parameters, relative error ≤ 6.9e-6, forward mode within 3.6e-8 a pixel |
 
 ## Open questions
+
+- **A linear DNG's +0.7 EV:** the image context gives `cfa: None` to a linear raw and to a monochrome sensor's alike (`docs/ports/demosaic.md`, Open questions), so the default takes a monochrome raw's 0 on a linear DNG, the 5D Mark III's lossy DNG and the iPhone 12 Pro's, where darktable takes a colour raw's +0.7 EV. The baseline exposure is added on both, so it is not affected. Nothing renders it yet: the pipeline refuses a raw with no colour filters. Settle it with demosaic's, when the pipeline first takes a linear raw.
 
 - **Metering rawspeed's crop** would give darktable's computed exposure on every raw, from rawspeed's camera data as a data file (decision 87, Options considered); kept for later, should the up to 0.012 EV matter.
 - [x] **Hiding the toggle and its label with the value:** settled by decision 88, the tool's redesign. This toggle and Undo exposure compensation are hidden where the photo gives them nothing to do, by `ProcessingTool::visible`. Labels carry the photo's value, by `ProcessingTool::label_value`. Built ([tools/exposure.md](../tools/exposure.md#the-page-as-redesigned)).

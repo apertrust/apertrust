@@ -140,6 +140,11 @@ pub struct RawImage {
     /// Olympus's gradation, Canon's and Nikon's as darktable 5.8.0 reads them; 0 where they
     /// record none darktable reads.
     pub highlight_preservation: f32,
+    /// How far a DNG says its raw data is to be brightened, in EV, as darktable 5.8.0 reads
+    /// it (its `dng_baseline_exposure`, `_check_baseline_exposure`): BaselineExposure plus
+    /// BaselineExposureOffset from the first IFD, each where it holds one value, clamped
+    /// to ±10; 0 where neither is recorded, and for a raw that is not a DNG.
+    pub baseline_exposure: f32,
     /// The focal length the photo was taken at, in mm, as darktable reads it (its
     /// `exif_focal_length`, [`Exif::focal_length`]); 0 where the file records none.
     pub focal_length: f32,
@@ -697,16 +702,20 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         .as_ref()
         .and_then(|exif| exif.orientation)
         .map_or(raw.orientation, RawlerOrientation::from_u16);
-    // So are a DNG's colour calibration, linear response limit, ISO and user crop tags.
-    let (dng_color, linear_response_limit, second_iso_rating, user_crop) =
+    // So are a DNG's colour calibration, linear response limit, ISO, user crop and
+    // baseline exposure tags.
+    let (dng_color, linear_response_limit, second_iso_rating, user_crop, baseline_exposure) =
         catch_unwind(AssertUnwindSafe(|| dng_tags(source)))
             .unwrap_or_else(|_| {
                 tracing::warn!(target: "raw", "DNG tags: rawler panicked reading them, ignored");
                 None
             })
-            .map_or((None, None, None, None), |(color, limit, rating, crop)| {
-                (Some(color), limit, rating, crop)
-            });
+            .map_or(
+                (None, None, None, None, 0.0),
+                |(color, limit, rating, crop, baseline)| {
+                    (Some(color), limit, rating, crop, baseline)
+                },
+            );
     // So are the lens's corrections.
     let lens_correction = catch_unwind(AssertUnwindSafe(|| lens::read(source))).unwrap_or_else(|_| {
         tracing::warn!(target: "raw", "lens corrections: rawler panicked reading them, ignored");
@@ -806,6 +815,7 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         iso,
         lens_correction,
         highlight_preservation,
+        baseline_exposure,
         focal_length: (shooting.as_ref()).map_or(0.0, |exif| exif.focal_length.unwrap_or(0.0)),
         crop_factor: (shooting.as_ref()).map_or(0.0, |exif| exif.crop_factor.unwrap_or(0.0)),
         exif_lens: (shooting.as_ref()).map_or_else(ExifLens::default, |exif| {
@@ -825,14 +835,14 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
 }
 
 /// What [`dng_tags`] reads: the colour calibration, the LinearResponseLimit, the second
-/// ISO rating and the user crop.
-type DngTags = (DngColor, Option<f32>, Option<u16>, Option<[f32; 4]>);
+/// ISO rating, the user crop and the baseline exposure.
+type DngTags = (DngColor, Option<f32>, Option<u16>, Option<[f32; 4]>, f32);
 
-/// A DNG's colour calibration tags and its LinearResponseLimit, from its first IFD,
-/// where darktable reads them (as exiv2's `Exif.Image` keys), ISOSpeedRatings' second
-/// value where its EXIF IFD holds two, which rawler's EXIF leaves out, and its
-/// DefaultUserCrop after darktable's checks; `None` for a raw that is not a DNG, the only
-/// one whose IFDs rawler shows.
+/// A DNG's colour calibration tags, its LinearResponseLimit and its baseline exposure,
+/// from its first IFD, where darktable reads them (as exiv2's `Exif.Image` keys),
+/// ISOSpeedRatings' second value where its EXIF IFD holds two, which rawler's EXIF leaves
+/// out, and its DefaultUserCrop after darktable's checks; `None` for a raw that is not a
+/// DNG, the only one whose IFDs rawler shows.
 fn dng_tags(source: &RawSource) -> Option<DngTags> {
     // Only rawler's DNG decoder exposes its IFDs; it takes every TIFF with a DNGVersion.
     let decoder = rawler::get_decoder(source).ok()?;
@@ -885,7 +895,35 @@ fn dng_tags(source: &RawSource) -> Option<DngTags> {
         .flatten()
         .find_map(|ifd| ifd.get_entry(DngTag::DefaultUserCrop))
         .and_then(|entry| user_crop(&floats(entry)));
-    Some((color, linear_response_limit, second_iso_rating, user_crop))
+    let baseline_exposure = baseline_exposure(
+        values(DngTag::BaselineExposure).as_deref(),
+        values(DngTag::BaselineExposureOffset).as_deref(),
+    );
+    Some((
+        color,
+        linear_response_limit,
+        second_iso_rating,
+        user_crop,
+        baseline_exposure,
+    ))
+}
+
+/// darktable 5.8.0's `_check_baseline_exposure` (`src/common/exif.cc`): BaselineExposure
+/// plus BaselineExposureOffset, each counted only where it holds one value, the sum clamped
+/// to ±10 EV; 0 where neither is counted or the sum is not finite.
+fn baseline_exposure(exposure: Option<&[f32]>, offset: Option<&[f32]>) -> f32 {
+    let mut ev = 0.0_f32;
+    let mut found = false;
+    for tag in [exposure, offset].into_iter().flatten() {
+        if let &[value] = tag {
+            ev += value;
+            found = true;
+        }
+    }
+    if !found || !ev.is_finite() {
+        return 0.0;
+    }
+    ev.clamp(-10.0, 10.0)
 }
 
 /// A tag's values as f32, as exiv2 reads them: one that is not finite, as a rational
@@ -1131,6 +1169,79 @@ mod tests {
         // darktable's checks, as read: the default.
         let default = read(false, Some([0, 0, 1000, 1000]), None);
         assert_eq!(default.user_crop, None);
+    }
+
+    /// darktable 5.8.0's `_check_baseline_exposure`, on the values alone: each tag counted
+    /// where it holds one value, their sum clamped to ±10 EV, 0 where neither is counted.
+    #[test]
+    fn baseline_exposure_is_darktables_check() {
+        // BaselineExposure's values, BaselineExposureOffset's and the EV read.
+        type Case<'a> = (Option<&'a [f32]>, Option<&'a [f32]>, f32);
+        let cases: [Case; 10] = [
+            (None, None, 0.0),
+            (Some(&[0.9]), None, 0.9),
+            (None, Some(&[-0.5]), -0.5),
+            (Some(&[0.25]), Some(&[0.5]), 0.75),
+            (Some(&[12.0]), None, 10.0),
+            (Some(&[-8.0]), Some(&[-3.5]), -10.0),
+            // Two values, or none, are not counted.
+            (Some(&[1.0, 2.0]), None, 0.0),
+            (Some(&[1.0, 2.0]), Some(&[0.5]), 0.5),
+            (Some(&[]), None, 0.0),
+            // Finite values whose sum is not.
+            (Some(&[f32::MAX]), Some(&[f32::MAX]), 0.0),
+        ];
+        for (exposure, offset, expected) in cases {
+            assert_eq!(
+                baseline_exposure(exposure, offset),
+                expected,
+                "{exposure:?} {offset:?}"
+            );
+        }
+    }
+
+    /// BaselineExposure and BaselineExposureOffset read from a DNG's first IFD, as
+    /// darktable 5.8.0 reads `Exif.Image`'s, and added, clamped; 0 where the DNG records
+    /// neither.
+    #[test]
+    fn a_dngs_baseline_exposure_is_read() {
+        use rawler::formats::tiff::SRational;
+        let written = |exposure: Option<SRational>, offset: Option<SRational>| {
+            let mut file = Cursor::new(Vec::new());
+            let mut dng = DngWriter::new(&mut file, DNG_VERSION_V1_4).unwrap();
+            let mut raw = dng.subframe(0);
+            raw.rgb_image_u16(&[1000; 8 * 6 * 3], 8, 6, DngCompression::Uncompressed, 1)
+                .unwrap();
+            raw.finalize().unwrap();
+            if let Some(exposure) = exposure {
+                dng.root_ifd_mut()
+                    .add_tag(DngTag::BaselineExposure, exposure);
+            }
+            if let Some(offset) = offset {
+                dng.root_ifd_mut()
+                    .add_tag(DngTag::BaselineExposureOffset, offset);
+            }
+            dng.close().unwrap();
+            decode(&file.into_inner()).unwrap().baseline_exposure
+        };
+        let ev = |n, d| Some(SRational::new(n, d));
+        for (exposure, offset, expected) in [
+            (None, None, 0.0),
+            // The Pixel 4a's.
+            (ev(90, 100), None, 0.9),
+            (None, ev(-1, 2), -0.5),
+            (ev(25, 100), ev(1, 2), 0.75),
+            (ev(12, 1), None, 10.0),
+            (ev(-8, 1), ev(-7, 2), -10.0),
+            // A zero denominator reads as 0, as exiv2's `toFloat` gives it.
+            (ev(1, 0), ev(1, 4), 0.25),
+        ] {
+            assert_eq!(
+                written(exposure, offset),
+                expected,
+                "{exposure:?} {offset:?}"
+            );
+        }
     }
 
     #[test]

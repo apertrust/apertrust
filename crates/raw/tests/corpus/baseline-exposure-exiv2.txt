@@ -1,0 +1,15 @@
+# The tags darktable 5.8.0 reads a DNG's baseline exposure from (src/common/exif.cc,
+# _check_baseline_exposure), as Exiv2 0.28.9 shows them, for every raw in files.sha256 and
+# darktable's test images (darktable/, from APERTRUST_TEST_IMAGES): file | group.tag |
+# type and count | values. Made, for each file, with
+#   exiv2 -q -pv -K Exif.Image.BaselineExposure -K Exif.Image.BaselineExposureOffset FILE
+# which finds BaselineExposure in the seven DNGs and the GPR, and BaselineExposureOffset in
+# none.
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG | Image.BaselineExposure | SRational 1 | 25/100
+Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossy.DNG | Image.BaselineExposure | SRational 1 | 25/100
+Apple/iPhone 12 Pro/IMG_1361.DNG | Image.BaselineExposure | SRational 1 | -324502784/1073741824
+GoPro/HERO5 Black/GOPR0020.GPR | Image.BaselineExposure | SRational 1 | -30/100
+Google/Pixel 4a/PXL_20201121_100251397.dng | Image.BaselineExposure | SRational 1 | 90/100
+Leica/M Monochrom (Typ 246)/M2462362.DNG | Image.BaselineExposure | SRational 1 | 0/1
+Leica/Q2/L1000750.DNG | Image.BaselineExposure | SRational 1 | 0/100
+Pentax/K-1 Mark II/_IMG2387.DNG | Image.BaselineExposure | SRational 1 | -33153/65536

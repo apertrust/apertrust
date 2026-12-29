@@ -74,7 +74,7 @@ darktable's alpha is dropped, as its loaders drop it.
   - a profile moxcms cannot read, or of a colour space other than RGB, falls back as darktable's does, to linear Rec709.
 - **darktable's defaults for a non-raw,** each operation's `defaults(image)`:
   - no raw stage;
-  - exposure at 0 EV, its scene-referred +0.7 EV and black level only on a raw (`dt_image_is_rawprepare_supported`);
+  - exposure at 0 EV, its scene-referred +0.7 EV, a DNG's baseline exposure and black level only on a raw (`dt_image_is_rawprepare_supported`);
   - no tone mapper or colour calibration, whose auto-applied presets are for raws (`FOR_RAW | FOR_MATRIX`);
   - no white balance or highlight reconstruction, which darktable enables on raws alone;
   - orientation from EXIF;

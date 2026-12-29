@@ -130,6 +130,17 @@ pub fn automatic_exposure(
     ))
 }
 
+/// The default exposure, darktable 5.8.0's `reload_defaults` in the scene-referred
+/// workflow for a module's first instance: +0.7 EV on a colour raw and 0 on a monochrome
+/// one, each plus the DNG's baseline exposure (`Camera::baseline_exposure`, 0 where it
+/// records none), in f32 as darktable adds them; 0 on an image that is not a raw.
+pub fn default_exposure(image: &ImageContext) -> f32 {
+    image.camera.as_ref().map_or(0.0, |camera| {
+        let generic = if camera.cfa.is_some() { 0.7 } else { 0.0 };
+        generic + camera.baseline_exposure
+    })
+}
+
 /// darktable `_get_exposure_bias`: the camera's exposure compensation, trusted only
 /// within ±5 EV.
 fn exposure_bias(image: &ImageContext) -> f32 {
@@ -181,19 +192,20 @@ impl Operation for Exposure {
 
     /// darktable's `reload_defaults`: +0.7 EV, a slightly lowered black and the
     /// camera's exposure bias compensated for a colour raw; no exposure change for a
-    /// monochrome raw, and none at all for an image that is not a raw. Highlight
-    /// preservation is compensated on every image, as darktable does for a module's
-    /// first instance; the image context records no held-back exposure but a raw's.
+    /// monochrome raw, and none at all for an image that is not a raw. On a raw the
+    /// exposure adds a DNG's baseline exposure, as darktable 5.8.0's does
+    /// ([`default_exposure`]). Highlight preservation is compensated on every image, as
+    /// darktable does for a module's first instance; the image context records no
+    /// held-back exposure but a raw's.
     fn defaults(&self, image: &ImageContext) -> ParamValues {
         let mut values = SCHEMA.defaults();
+        values.set("exposure", Value::Float(default_exposure(image)));
         match &image.camera {
             Some(camera) if camera.cfa.is_some() => {}
             Some(_) => {
-                values.set("exposure", Value::Float(0.0));
                 values.set("black", Value::Float(0.0));
             }
             None => {
-                values.set("exposure", Value::Float(0.0));
                 values.set("black", Value::Float(0.0));
                 values.set("compensate_exposure_bias", Value::Bool(false));
             }
