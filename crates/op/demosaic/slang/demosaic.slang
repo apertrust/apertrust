@@ -372,6 +372,18 @@ float discrimination(float central, float neighbourhood)
     return (abs(0.5 - central) < abs(0.5 - neighbourhood)) ? neighbourhood : central;
 }
 
+// darktable 5.8.0's `_cardinal_eps`: the term the cardinal estimates add to their
+// numerator, EPS in flat areas, where without it green comes out a little low, easing
+// to 0 at edges, where it would overshoot, by a smoothstep of the strongest gradient.
+float cardinal_eps(float grad)
+{
+    float flat_end = EPS + 1e-4;
+    float edge_start = EPS + 1e-3;
+    float t = (grad - flat_end) / (edge_start - flat_end);
+    float u = t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
+    return EPS * (1.0 - u * u * (3.0 - 2.0 * u));
+}
+
 // RCD step 3: green at red and blue photosites.
 [shader("compute")]
 [numthreads(16, 16, 1)]
@@ -390,11 +402,12 @@ void rcd_step_3(uint3 id: SV_DispatchThreadID)
     float w_grad = EPS + abs(cfa[idx - 1] - cfa[idx + 1]) + abs(cfai - cfa[idx - 2]) + abs(cfa[idx - 1] - cfa[idx - 3]) + abs(cfa[idx - 2] - cfa[idx - 4]);
     float e_grad = EPS + abs(cfa[idx + 1] - cfa[idx - 1]) + abs(cfai - cfa[idx + 2]) + abs(cfa[idx + 1] - cfa[idx + 3]) + abs(cfa[idx + 2] - cfa[idx + 4]);
 
+    float ce = cardinal_eps(max(max(max(n_grad, s_grad), w_grad), e_grad));
     float lpfi = pq_dir[lp];
-    float n_est = cfa[idx - s] * (lpfi + lpfi) / (EPS + lpfi + pq_dir[lp - s]);
-    float s_est = cfa[idx + s] * (lpfi + lpfi) / (EPS + lpfi + pq_dir[lp + s]);
-    float w_est = cfa[idx - 1] * (lpfi + lpfi) / (EPS + lpfi + pq_dir[lp - 1]);
-    float e_est = cfa[idx + 1] * (lpfi + lpfi) / (EPS + lpfi + pq_dir[lp + 1]);
+    float n_est = (cfa[idx - s] * (lpfi + lpfi + ce)) / (EPS + lpfi + pq_dir[lp - s]);
+    float s_est = (cfa[idx + s] * (lpfi + lpfi + ce)) / (EPS + lpfi + pq_dir[lp + s]);
+    float w_est = (cfa[idx - 1] * (lpfi + lpfi + ce)) / (EPS + lpfi + pq_dir[lp - 1]);
+    float e_est = (cfa[idx + 1] * (lpfi + lpfi + ce)) / (EPS + lpfi + pq_dir[lp + 1]);
 
     float v_est = (s_grad * n_est + n_grad * s_est) / (n_grad + s_grad);
     float h_est = (w_grad * e_est + e_grad * w_est) / (e_grad + w_grad);

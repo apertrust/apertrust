@@ -708,6 +708,28 @@ fn inner_red_or_blue_0( col_11 : i32,  row_11 : i32) -> bool
     return _S36;
 }
 
+fn cardinal_eps_0( grad_0 : f32) -> f32
+{
+    var t_0 : f32 = (grad_0 - 0.00010999999358318746f) / 0.00089999998454004526f;
+    var u_0 : f32;
+    if((t_0 < 0.0f))
+    {
+        u_0 = 0.0f;
+    }
+    else
+    {
+        if((t_0 > 1.0f))
+        {
+            u_0 = 1.0f;
+        }
+        else
+        {
+            u_0 = t_0;
+        }
+    }
+    return 9.9999997473787516e-06f * (1.0f - u_0 * u_0 * (3.0f - 2.0f * u_0));
+}
+
 fn discrimination_0( central_0 : f32,  neighbourhood_0 : f32) -> f32
 {
     var _S37 : f32;
@@ -765,7 +787,7 @@ fn rcd_step_3(@builtin(global_invocation_id) id_6 : vec3<u32>)
     var w_grad_0 : f32 = 9.9999997473787516e-06f + abs(cfa_0[_S47] - cfa_0[_S48]) + abs(cfa_0[idx_7] - cfa_0[_S49]) + abs(cfa_0[_S47] - cfa_0[idx_7 - i32(3)]) + abs(cfa_0[_S49] - cfa_0[idx_7 - i32(4)]);
     var _S50 : i32 = idx_7 + i32(2);
     var e_grad_0 : f32 = 9.9999997473787516e-06f + abs(cfa_0[_S48] - cfa_0[_S47]) + abs(cfa_0[idx_7] - cfa_0[_S50]) + abs(cfa_0[_S48] - cfa_0[idx_7 + i32(3)]) + abs(cfa_0[_S50] - cfa_0[idx_7 + i32(4)]);
-    var _S51 : f32 = pq_dir_0[lp_0] + pq_dir_0[lp_0];
+    var _S51 : f32 = pq_dir_0[lp_0] + pq_dir_0[lp_0] + cardinal_eps_0(max(max(max(n_grad_0, s_grad_0), w_grad_0), e_grad_0));
     var _S52 : f32 = 9.9999997473787516e-06f + pq_dir_0[lp_0];
     rgb1_0[idx_7] = interpolate_0(clamp(discrimination_0(vh_dir_0[idx_7], 0.25f * (vh_dir_0[_S40 - i32(1)] + vh_dir_0[_S40 + i32(1)] + vh_dir_0[_S41 - i32(1)] + vh_dir_0[_S41 + i32(1)])), 0.0f, 1.0f), (w_grad_0 * (cfa_0[_S48] * _S51 / (_S52 + pq_dir_0[lp_0 + i32(1)])) + e_grad_0 * (cfa_0[_S47] * _S51 / (_S52 + pq_dir_0[lp_0 - i32(1)]))) / (e_grad_0 + w_grad_0), (s_grad_0 * (cfa_0[_S40] * _S51 / (_S52 + pq_dir_0[lp_0 - s_3])) + n_grad_0 * (cfa_0[_S41] * _S51 / (_S52 + pq_dir_0[lp_0 + s_3]))) / (n_grad_0 + s_grad_0));
     return;
