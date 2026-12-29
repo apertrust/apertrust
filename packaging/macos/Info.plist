@@ -37,6 +37,7 @@
 		<string>en-GB</string>
 		<string>uk</string>
 		<string>pl</string>
+		<string>de</string>
 	</array>
 	<key>CFBundleShortVersionString</key>
 	<string>@SHORT_VERSION@</string>
