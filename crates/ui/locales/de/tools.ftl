@@ -823,7 +823,6 @@ tool-lens_correction-control-steepness-full = Steigung
 tool-lens_correction-control-steepness-promise = Steigung der Korrekturwirkung außerhalb des Radius.
 tool-lens_correction-unavailable-not_recorded = Die Korrekturdaten dieses Fotos enthalten hierfür nichts.
 tool-lens_correction-unavailable-method_not_applied = Die Korrekturmethode lässt sich auf dieses Foto nicht anwenden.
-tool-lens_correction-unavailable-lensfun_not_ported = Die Lensfun-Datenbank ist noch nicht verfügbar. „Nur manuelle Vignettierung“ wählen, um dies anzuwenden.
 tool-lens_correction-unavailable-monochrome = Ein Monochrom-Foto hat keine Farbsäume, die sich korrigieren ließen.
 tool-lens_correction-warning-database_unavailable = Objektivprofile sind in dieser Installation nicht verfügbar.
 tool-lens_correction-warning-database_unavailable-promise = Die Lensfun-Datenbank lässt sich in dieser Installation nicht lesen, daher korrigiert die Lensfun-Datenbank nichts. Die manuelle Vignettierungskorrektur wirkt weiterhin.
