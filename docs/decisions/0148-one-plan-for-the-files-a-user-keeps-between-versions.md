@@ -74,7 +74,7 @@ A release whose notes would be silent about a file is wrong when a version rose.
   - the `.bak` before a migrating write (settings and workspaces)
   - `state.toml` read for what it knows, not as empty, and `settings.toml` and `state.toml` each saying once that a newer file is never written (today a newer `state.toml` is read as empty)
   - the test's retired-tool and migrated-file checks, with the first of each
-  - the "Files" line in the release notes and the rename of `unreleased` in the release workflow (#151)
+  - the "Files" line in the release notes and the rename of `unreleased` at each release (#2348)
   - the cache's and the index's version rule, with their kinds (0076, 0055)
   - presets and styles (0106): their files' version rule, `.bak` and fixtures, and keywords following the rules when they are built
 - **Unchanged:** every per-file rule decided before, and decision 0048's meaning of "newer".
