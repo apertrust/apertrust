@@ -69,6 +69,7 @@ Every platform's file types are held to the extensions rawler decodes by a test,
 - **cargo-deb** for the `.deb`: a fuller Debian package (`Recommends`, maintainer scripts), but a second description of the app beside cargo-packager's, which makes one already.
 - **rpmbuild with a spec file** for the `.rpm`: rpm's own tool, but a C program needing rpm's build tools on the machine that packages, and a third description of the app.
 - **The Linux packages built on the runner's system** (Ubuntu 24.04, glibc 2.39): no container, but packages that need glibc 2.39, leaving out Ubuntu 22.04, Debian 12 and openSUSE Leap 15.6.
+- **The Linux packages built on a hosted `ubuntu-22.04` runner:** the same glibc and no container, but GitHub changes the runner's image weekly and is retiring it; the container's image, pinned by digest, does not change.
 
 ## Consequences
 

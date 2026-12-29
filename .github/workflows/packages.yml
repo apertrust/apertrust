@@ -1,0 +1,306 @@
+name: Packages
+
+# The packages of Apertrust, or of Apertrust Nightly, each built on its own platform and
+# uploaded as an artifact of the run, called by nightly-builds.yml and release.yml, which
+# publish them (docs/packaging.md, Nightly builds). A caller checks out the commit it
+# builds, and a job here does so too, in full so that the version is computed.
+on:
+  workflow_call:
+    inputs:
+      nightly:
+        description: Build Apertrust Nightly's packages, not Apertrust's
+        type: boolean
+        required: true
+    outputs:
+      version:
+        description: The nightly's version, read from its own CLI (empty for a release)
+        value: ${{ jobs.linux.outputs.version }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PACKAGER: 0.11.8
+  CARGO_GENERATE_RPM: 0.21.1
+  # Downloaded, each checked against the SHA-256 its job gives: rustup where the Windows
+  # Arm runner has none and in the Linux jobs' container, and appimagetool with its
+  # runtime, which give the AppImages their update information.
+  RUSTUP: 1.29.3
+  APPIMAGETOOL: 1.9.1
+  APPIMAGE_RUNTIME: "20251108"
+  # The release the AppImages' update information names, and their files' name.
+  UPDATE_RELEASE: ${{ inputs.nightly && 'latest-pre' || 'latest' }}
+  UPDATE_NAME: ${{ inputs.nightly && 'apertrust-nightly' || 'apertrust' }}
+
+jobs:
+  # Both chips' disk images and app tarballs, Apple silicon native and Intel cross-built.
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version counts every commit since the last release tag (decision 44).
+          fetch-depth: 0
+          persist-credentials: false
+      # rustup installs the toolchain pinned in rust-toolchain.toml on first use.
+      - run: cargo --version
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
+      - run: tools/package.sh ${{ inputs.nightly && '--nightly' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-macos
+          path: |
+            target/package/*/out/*.dmg
+            target/package/*/out/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The scripts as committed, with LF line ends, which Git Bash needs: the runner's git
+      # would check them out with CRLF.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: cargo --version
+      - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
+      - run: tools/package.sh ${{ inputs.nightly && '--nightly' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows
+          path: |
+            target/package/*/out/*-setup.exe
+            target/package/*/out/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # Windows on Arm's installer and zip, built on Arm.
+  windows-arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The image comes with rustup; should it not, rustup itself, pinned and checked, which
+      # then installs the toolchain rust-toolchain.toml pins on first use.
+      - name: Install rustup if missing
+        env:
+          RUSTUP_INIT_SHA256: 407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9
+        run: |
+          if command -v rustup >/dev/null; then
+            rustup --version
+            exit 0
+          fi
+          init=$(cygpath -u "$RUNNER_TEMP")/rustup-init.exe
+          curl -fsSL -o "$init" \
+            "https://static.rust-lang.org/rustup/archive/$RUSTUP/aarch64-pc-windows-msvc/rustup-init.exe"
+          echo "$RUSTUP_INIT_SHA256  $init" | sha256sum -c -
+          "$init" -y --no-modify-path --profile minimal --default-toolchain none
+          printf '%s\\bin\n' "${CARGO_HOME:-$USERPROFILE\\.cargo}" >>"$GITHUB_PATH"
+      - run: cargo --version
+      # The target named, so the packages are Arm's whichever host rustup runs as.
+      - run: rustup target add aarch64-pc-windows-msvc
+      - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
+      - run: tools/package.sh ${{ inputs.nightly && '--nightly' || '' }} --target aarch64-pc-windows-msvc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows-arm
+          path: |
+            target/package/*/out/*-setup.exe
+            target/package/*/out/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # The x86_64 AppImage, .deb, .rpm and tarball, built in Ubuntu 22.04's container, not on
+  # the runner's 24.04: the binaries then need glibc 2.35 at most, so one package of each
+  # installs on most distributions (docs/packaging.md, Nightly builds).
+  linux:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+    timeout-minutes: 120
+    # Named: the steps use bash's arrays, and an explicit bash also sets pipefail.
+    defaults:
+      run:
+        shell: bash
+    env:
+      # linuxdeploy, its AppImage plugin and appimagetool are AppImages, and the container
+      # has no FUSE: each extracts itself and runs.
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # The tools before the checkout, which needs git for a full clone: the compiler and
+      # linker (build-essential, with objdump, which reads the glibc the .deb needs), file
+      # and zsync for the AppImage, and rustup, pinned and checked, which installs the
+      # toolchain rust-toolchain.toml pins on first use. The same step in linux-arm, with
+      # Arm's rustup.
+      - name: Install the build's tools
+        env:
+          RUSTUP_TARGET: x86_64-unknown-linux-gnu
+          RUSTUP_INIT_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+        run: &container |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends \
+            ca-certificates curl git build-essential file zsync
+          init=$RUNNER_TEMP/rustup-init
+          curl -fsSL -o "$init" \
+            "https://static.rust-lang.org/rustup/archive/$RUSTUP/$RUSTUP_TARGET/rustup-init"
+          echo "$RUSTUP_INIT_SHA256  $init" | sha256sum -c -
+          chmod +x "$init"
+          "$init" -y --no-modify-path --profile minimal --default-toolchain none
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >>"$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The checkout belongs to the runner's user, not the container's root, so git would
+      # refuse to read it, and the version with it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: cargo --version
+      - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
+      - run: cargo install --locked cargo-generate-rpm --version "$CARGO_GENERATE_RPM"
+      - run: tools/package.sh ${{ inputs.nightly && '--nightly' || '' }}
+      # The AppImage under its published name, its `+`, and an alpha's or a beta's `~`, a
+      # `.` as publish names the other files, extracted and packed again by appimagetool
+      # with the update information, which also writes the .zsync beside it, naming that
+      # file: AppImageUpdate then fetches only what changed (docs/packaging.md, Nightly
+      # builds). A nightly names the latest pre-release, `latest-pre` in the
+      # update-information spec, not the tag `nightly`: Gear Lever ignores a fixed tag, and
+      # AppImageUpdate honours `latest-pre` from 2.0.0-alpha-1-20251018 (earlier ones read
+      # it as `latest`). A release names the latest release, `latest`, which skips a
+      # pre-release. The same step in linux-arm, with Arm's files.
+      - name: Give the AppImage its update information
+        env:
+          ARCH: x86_64
+          APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+        run: &zsync |
+          tools=$RUNNER_TEMP/appimage
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL/appimagetool-$ARCH.AppImage"
+          curl -fsSL -o "$tools/runtime" \
+            "https://github.com/AppImage/type2-runtime/releases/download/$APPIMAGE_RUNTIME/runtime-$ARCH"
+          sha256sum -c - <<EOF
+          $APPIMAGETOOL_SHA256  $tools/appimagetool
+          $RUNTIME_SHA256  $tools/runtime
+          EOF
+          chmod +x "$tools/appimagetool"
+          cd target/package/*/out
+          built=(*.AppImage)
+          if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}" ]; then
+            echo "error: one AppImage expected, found: ${built[*]}" >&2
+            exit 1
+          fi
+          name=$(printf '%s' "${built[0]}" | tr -c 'A-Za-z0-9._-' '.')
+          "./${built[0]}" --appimage-extract >/dev/null
+          # The extraction makes every folder 0700 and appimagetool keeps the modes, so
+          # only the builder could read the image: folders 0755, files readable by all,
+          # executables still executable, nothing writable by others.
+          chmod -R u+rwX,go+rX,go-w squashfs-root
+          rm -- "${built[0]}"
+          "$tools/appimagetool" --appimage-extract-and-run --no-appstream \
+            --runtime-file "$tools/runtime" \
+            -u "gh-releases-zsync|apertrust|apertrust|$UPDATE_RELEASE|$UPDATE_NAME-*-linux-$ARCH.AppImage.zsync" \
+            squashfs-root "$name"
+          rm -rf squashfs-root
+          ls -l "$name" "$name.zsync"
+      # The version the nightly's version list names is what the build's own binaries print,
+      # the tarball's CLI run as it was built, so that it can never differ from what an
+      # install reports: the first line of `--version`, "Apertrust Nightly CLI
+      # 0.0.0+2899~g7aea981 [linux x86_64 release]", which needs no GPU and no display. It
+      # runs here, never in publish, which holds the signing key. A release has no list.
+      - name: Read the version
+        id: version
+        if: inputs.nightly
+        run: |
+          mapfile -t tarballs < <(find target/package -path '*/out/*' -name 'apertrust-nightly-*-linux-x86_64.tar.gz')
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "error: one Linux x86_64 tarball expected, found: ${tarballs[*]}" >&2
+            exit 1
+          fi
+          cli=$RUNNER_TEMP/cli
+          mkdir "$cli"
+          tar -xzf "${tarballs[0]}" -C "$cli" --strip-components=2 \
+            --wildcards '*/bin/apertrust-nightly-cli'
+          about=$("$cli/apertrust-nightly-cli" --version)
+          banner=$(printf '%s\n' "$about" | head -n 1)
+          version=$(printf '%s\n' "$banner" | sed -n 's/^.* \([^ ]*\) \[[^]]*\]$/\1/p')
+          if [ -z "$version" ]; then
+            echo "error: no version in: $banner" >&2
+            exit 1
+          fi
+          echo "version: $version, from: $banner"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          rm -rf "$cli"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-linux
+          path: |
+            target/package/*/out/*.AppImage
+            target/package/*/out/*.AppImage.zsync
+            target/package/*/out/*.deb
+            target/package/*/out/*.rpm
+            target/package/*/out/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Linux on Arm's AppImage, .deb, .rpm and tarball, built on Arm in the same container.
+  linux-arm:
+    runs-on: ubuntu-24.04-arm
+    container: ubuntu:22.04@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    steps:
+      - name: Install the build's tools
+        env:
+          RUSTUP_TARGET: aarch64-unknown-linux-gnu
+          RUSTUP_INIT_SHA256: 9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282
+        run: *container
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: cargo --version
+      - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
+      - run: cargo install --locked cargo-generate-rpm --version "$CARGO_GENERATE_RPM"
+      - run: tools/package.sh ${{ inputs.nightly && '--nightly' || '' }}
+      - name: Give the AppImage its update information
+        env:
+          ARCH: aarch64
+          APPIMAGETOOL_SHA256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+          RUNTIME_SHA256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+        run: *zsync
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-linux-arm
+          path: |
+            target/package/*/out/*.AppImage
+            target/package/*/out/*.AppImage.zsync
+            target/package/*/out/*.deb
+            target/package/*/out/*.rpm
+            target/package/*/out/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
