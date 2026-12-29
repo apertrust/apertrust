@@ -175,13 +175,13 @@ Decision 61. For each ported operation, the same input buffer and parameters go 
   - `--white-balance` sets White Balance's state on both sides: as shot with or without the late correction, camera reference, or user coefficients with it, which the reference release cannot take.
   - Every other check, the exit test included, stays on the reference release, darktable's side given the moved operations' parameters as the reference release's equivalents (decision 62).
   - darktable keeps only the latest nightly, so each machine keeps its copy of the build, and one without it takes the current nightly by moving the commit (decision 27).
-- **A third darktable-cli for Lens correction** (decision 166): its cases, the `lens-*` ones and the Lensfun method's `lensfun-*` ones, render with darktable's official 5.8.0 package, ahead of the reference release.
+- **A third darktable-cli for the next release** (decision 166): Lens correction's cases, the `lens-*` ones and the Lensfun method's `lensfun-*` ones, render with darktable's official 5.8.0 package, ahead of the reference release.
   - A `lensfun-*` case renders only once darktable's package database equals `data/lensfun/` file for file, and darktable-cli reads no other lensfun database: `XDG_DATA_HOME` is an empty folder of its own, and on macOS the render runs under `sandbox-exec`, denying Homebrew's and the system's lensfun folders (`docs/ports/lens-lensfun.md`, Test plan).
   - It is installed apart (its own unpacked AppImage and wrapper, its own app folder, its own install folder) and named by `DARKTABLE_NEXT_CLI` alone, never looked for on `PATH` or at an install location.
   - Its version is `NEXT_VERSION` (`5.8.0`) beside `REFERENCE_VERSION`. Each lens case declares `Reference::Next`; the harness refuses any other darktable-cli for it, and refuses 5.8.0's for the release's and master's cases, and hashes the version into the case's cache key.
   - Where 5.8.0 holds the package's default location, as on the M4 (`/Applications/darktable.app`), `DARKTABLE_CLI` names 5.6.2's, installed elsewhere.
-  - The raw stage's checks and the exit test stay on the reference release; `raw-run --reference` takes `release` or `master` only.
-  - `NEXT_VERSION`, `Reference::Next` and `DARKTABLE_NEXT_CLI` go when the whole project moves to 5.8.0, and the lens cases become the release's.
+  - `raw-run --reference next` renders darktable's side of the raw stage with it, for a raw-stage change that follows 5.8.0: `temperature` written at version 5 and highlight reconstruction off on both sides, as with `master`. Without it `raw-run` stays on the reference release, as the exit test always does.
+  - `NEXT_VERSION`, `Reference::Next`, `raw-run`'s `next` and `DARKTABLE_NEXT_CLI` go when the whole project moves to 5.8.0, and the lens cases become the release's.
 - **Where it runs:** locally, with renders cached in `target/`, because hosted CI cannot install the pinned darktable.
   - Hosted CI runs pre-commit's checks on one Linux runner for every pull request, and the tests on software GPUs, in three layers (decision 70):
     - lavapipe on Linux on every pull request that changes code or is labelled `full-ci`, and every night;

@@ -76,7 +76,7 @@ Light is a preset row with the picker ◎ at its end. Temperature and Tint sit u
 
 - `cargo test -p apertrust-tools --test white_balance` runs the rows. On the raw.pixls.us corpus, set `APERTRUST_RAW_CORPUS` and run `cargo test -p apertrust-tools --test white_balance on_the_corpus -- --ignored` (31 colour raws). A bare `--ignored` also runs W3, which is known to fail.
 - `cargo test -p apertrust-engine w17` runs the auto adjust's session rows.
-- `cargo run --release -p apertrust-golden -- raw-run` compares the raw stage with darktable-cli, `--reference master` against darktable's master.
+- `cargo run --release -p apertrust-golden -- raw-run` compares the raw stage with darktable-cli, `--reference master` against darktable's master and `--reference next` against 5.8.0.
 - `cargo run --release -p apertrust-golden -- pipeline --off white_balance` checks the tool turned off, on the Canon EOS 90D.
 - `cargo run --release -p apertrust-golden -- white-balance-measure` measures the estimator on the Cube++ raws fetched by `tools/fetch-cube-plus-plus.py`.
 

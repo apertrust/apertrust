@@ -47,13 +47,14 @@ pub const MASTER_VERSION: &str = "5.7.0+2603~g19b8bd7bcd";
 
 /// The release after the reference release that Lens correction is ported from
 /// (decision 166), ahead of the rest of the project: its cases render with darktable's
-/// official package of it, until the whole project moves to it and its references become
-/// the reference release's.
+/// official package of it, and the raw stage's `raw-run` where asked, until the whole
+/// project moves to it and its references become the reference release's.
 pub const NEXT_VERSION: &str = "5.8.0";
 
 /// Which darktable a reference is rendered with (decisions 27 and 166): the reference
 /// release, the nightly build of [`MASTER_COMMIT`] for the operations ported from it, or
-/// the next release, [`NEXT_VERSION`], for Lens correction.
+/// the next release, [`NEXT_VERSION`], for Lens correction and, where `raw-run` names it,
+/// the raw stage.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Reference {
     /// The reference release, [`REFERENCE_VERSION`], found as [`DarktableCli::locate`]
@@ -94,8 +95,9 @@ impl Reference {
     }
 }
 
-/// The references the raw stage's checks name on their command line: the release and
-/// master. The next release renders only Lens correction's cases (decision 166).
+/// The references `raw-run` names on its command line: the release, master, and the next
+/// release for a raw-stage change that follows it ahead of the project's move (decision
+/// 166).
 impl std::str::FromStr for Reference {
     type Err = anyhow::Error;
 
@@ -103,7 +105,8 @@ impl std::str::FromStr for Reference {
         match name {
             "release" => Ok(Reference::Release),
             "master" => Ok(Reference::Master),
-            _ => bail!("no reference {name:?}: release or master"),
+            "next" => Ok(Reference::Next),
+            _ => bail!("no reference {name:?}: release, master or next"),
         }
     }
 }
@@ -454,8 +457,7 @@ mod tests {
         assert_eq!("master".parse::<Reference>().unwrap(), Reference::Master);
         assert_eq!("release".parse::<Reference>().unwrap(), Reference::Release);
         assert!("5.6.2".parse::<Reference>().is_err());
-        // The raw stage's checks never render with the next release.
-        assert!("next".parse::<Reference>().is_err());
+        assert_eq!("next".parse::<Reference>().unwrap(), Reference::Next);
     }
 
     /// The darktable-cli builds this machine has, each refused as another: needs all three,

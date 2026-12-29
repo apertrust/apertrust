@@ -13,18 +13,21 @@ Lens correction is the first port taken from darktable 5.8.0 (tag `release-5.8.0
 - in the shared warp interpolator, `floorf` in place of truncation and its border path from −1, with `interpolation.c` built without fast-math;
 - DNG opcode sizes validated, and a GainMap read from OpcodeList3.
 
-The questions are: how the harness renders lens cases, how the port's provenance names its release, what happens to the interpolator rotate and perspective shares on 5.6.2, how the kernel meets 5.8.0's arithmetic, and whether the Lensfun method copies the coarse grid.
+The raw stage follows some of these changes ahead of the move too, and its check, `raw-run`, needs darktable's code to compare them with.
+
+The questions are: how the harness renders lens cases, how a raw-stage change that follows 5.8.0 is checked, how the port's provenance names its release, what happens to the interpolator rotate and perspective shares on 5.6.2, how the kernel meets 5.8.0's arithmetic, and whether the Lensfun method copies the coarse grid.
 
 ## Decision
 
-**The golden harness renders lens cases with 5.8.0's darktable-cli** (`crates/golden/src/darktable.rs`):
+**The golden harness renders lens cases with 5.8.0's darktable-cli,** and the raw stage where asked (`crates/golden/src/darktable.rs`):
 
 - `NEXT_VERSION = "5.8.0"` beside `REFERENCE_VERSION`, and a third `Reference` variant, `Next`, beside `Release` and `Master`;
 - its darktable-cli is darktable's official 5.8.0 package ([0103](0103-golden-references-from-darktables-official-build.md)), named by `DARKTABLE_NEXT_CLI` alone, as `DARKTABLE_MASTER_CLI` names the nightly. A fresh render checks its version against `NEXT_VERSION`, and `NEXT_VERSION` is hashed into each case's cache key, so a cached render is reused without the check;
-- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`. Every other case keeps its reference, `Release` or, as `channelmixerrgb`'s on darktable's master build does, `Master`, and the raw stage's checks and the whole-pipeline test keep theirs;
+- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`. Every other case keeps its reference, `Release` or, as `channelmixerrgb`'s on darktable's master build does, `Master`, and the whole-pipeline test keeps the release;
+- `raw-run --reference next` compares the raw stage with 5.8.0, for a raw-stage change that follows 5.8.0 ahead of the project's move (decision 3's bridge). `temperature` is written at version 5, as for `master`, and highlight reconstruction is off on both sides, its version 5 and inpaint opposed fixes not ported ([0027](0027-both-of-darktables-white-balances.md)). `raw-run` compares with the release unless asked;
 - a machine with 5.8.0 at the package's default location names 5.6.2's darktable-cli with `DARKTABLE_CLI`.
 
-This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens cases become `Release`, and `Next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
+This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens cases become `Release`, and `Next`, with `raw-run`'s `next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
 
 **Provenance:** `apertrust-op-lens`'s manifest says `release: "5.8.0"`, `commit: "f3d053079a"`, and its specs' headers name the tag and the commit. Ported files keep darktable's copyright line.
 
@@ -58,6 +61,7 @@ This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION
 
 - **The whole project on 5.8.0 now:** every case rendered again, and every port's upstream diff reviewed, which is the move's own work.
 - **Lens correction on 5.6.2:** the port would be written to code 5.8.0 has replaced (the grid, the spline's `fmaf`, the corrections done, Panasonic, the page's states), then rewritten at the move.
+- **`raw-run` on the release and master alone:** a raw-stage change that follows 5.8.0 would be compared with code 5.8.0 has replaced, or with a master build older than the tag.
 - **A separate darktable-cli found by version on `PATH` or at the install location:** two installs share those, and a wrong one would render silently. A variable of its own fails loudly, as the nightly's does.
 - **The interpolator moved to 5.8.0 now:** rotate and perspective's edge pixels, from −1 to 0, would leave their 5.6.2 references until the move.
 - **A variant of the interpolator per caller:** two behaviours to keep where lens correction needs neither.
