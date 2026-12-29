@@ -26,7 +26,7 @@ use super::{SCALES, stage};
 use crate::geometry::LensfunGeometry;
 use crate::lensfun::{commit, geometry};
 use crate::testing::{
-    LENSFUN_LENSES, LensfunLens, NEWTON_LENSES, PROJECTED, Projected, lensfun_params,
+    EXTENDER, LENSFUN_LENSES, LensfunLens, NEWTON_LENSES, PROJECTED, Projected, lensfun_params,
 };
 use crate::{CORRECT, DISTORT, VIGNETTING, modify_flags_of};
 use apertrust_plugin::Geometry;
@@ -287,18 +287,6 @@ fn a_tiles_region_holds_every_tap_inside_the_bounds() {
         );
     }
 }
-
-/// The extender on the EF 100-400mm II, whose distortion folds within the frame at a
-/// small scale.
-const EXTENDER: LensfunLens = LensfunLens {
-    name: "the EF 100-400mm II with the 1.4x extender at 140 mm",
-    camera: "Canon EOS 5D Mark II",
-    lens: "Canon EF 100-400mm f/4.5-5.6L IS II USM + 1.4x extender",
-    focal: 140.0,
-    aperture: 8.0,
-    distance: 1000.0,
-    target_geom: 1,
-};
 
 /// At the scale's ends a distortion polynomial can fold inside the frame, so a tile's
 /// interior samples beyond its border's positions: the region holds those taps too.
