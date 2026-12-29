@@ -254,6 +254,22 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         option: Id,
     },
+    /// A note an operation the tool owns lists in its manifest, with no warning line of
+    /// its id in the tool, or one the tool doesn't say a note turns on
+    /// ([`ProcessingTool::noted`]) (decision 171): the note would be given and never
+    /// shown, or shown and never said as it begins.
+    #[error("{operation}'s note {note} has no warning line in the tool")]
+    NoteWithoutLine {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        note: Id,
+    },
+    /// A warning line the tool says a note turns on ([`ProcessingTool::noted`]) that is
+    /// no warning line of the tool, or that no operation it owns lists as a note in its
+    /// manifest (decision 171): the line would never be turned on.
+    #[error("its warning line {0} is turned on by a note no operation it owns lists")]
+    LineWithoutNote(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A view of an operation the tool owns no parameter of, or that the operation's
     /// manifest does not list (decision 107).
     #[error("its view {view} is no view {operation} shows")]
@@ -353,6 +369,7 @@ fn admit(
         }
     }
     text_bindings(definition, operations)?;
+    notes_have_lines(tool, operations)?;
     for row in definition.rows() {
         if let Row::Computed(Computed { id, operation, .. }) = row
             && !owns.iter().any(|owned| owned.operation == *operation)
@@ -439,6 +456,45 @@ fn admit(
                     operation,
                 });
             }
+        }
+    }
+    Ok(())
+}
+
+/// Whether each note the manifests of the operations `tool` owns list has a warning line of
+/// its id in the tool, which the tool says a note turns on, and each warning line the tool says a note turns on
+/// ([`ProcessingTool::noted`]) is one of its lines that such a manifest lists (decision
+/// 171). The session turns on the warning of a note's id, so a note with no line is never
+/// shown, and a line no note names is never on.
+fn notes_have_lines(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+) -> Result<(), ToolError> {
+    let lines = tool.definition().warning_lines();
+    let owns = tool.owns();
+    let listed = || {
+        (operations.iter())
+            .filter(|found| {
+                owns.iter()
+                    .any(|owned| owned.operation == found.manifest().id)
+            })
+            .flat_map(|found| {
+                let operation = found.manifest().id;
+                found
+                    .manifest()
+                    .notes
+                    .iter()
+                    .map(move |note| (operation, *note))
+            })
+    };
+    for (operation, note) in listed() {
+        if !lines.contains(&note) || !tool.noted().contains(&note) {
+            return Err(ToolError::NoteWithoutLine { operation, note });
+        }
+    }
+    for &line in tool.noted() {
+        if !lines.contains(&line) || !listed().any(|(_, note)| note == line) {
+            return Err(ToolError::LineWithoutNote(line));
         }
     }
     Ok(())

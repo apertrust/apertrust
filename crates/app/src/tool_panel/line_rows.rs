@@ -799,7 +799,9 @@ pub(crate) fn shown_warning(state: &ToolState, ids: &[&'static str]) -> Option<&
 
 /// The words of each warning line on in `states` (decision 27), each said once though
 /// several tools show it, as White Balance and Colour Calibration both say White Balance
-/// is applied twice: what screen readers hear as the photo opens.
+/// is applied twice: what screen readers hear as the photo opens. A line an operation's note
+/// turns on ([`ProcessingTool::noted`]) is left out: it is a live region of its own, said as
+/// it begins, whenever that is.
 pub(crate) fn warnings_said(
     tools: &[&dyn ProcessingTool],
     states: &[ToolState],
@@ -820,7 +822,8 @@ pub(crate) fn warnings_said(
             else {
                 continue;
             };
-            if let Some(on) = shown_warning(state, ids) {
+            // A warning a note turns on is a live region of its own, said as it appears.
+            if let Some(on) = shown_warning(state, ids).filter(|on| !tool.noted().contains(on)) {
                 let [text, _] = messages::line_warning(id, on);
                 let text = words.text(&text);
                 if !said.contains(&text) {
@@ -882,9 +885,15 @@ pub(super) fn line_row(
         LineStart::Label(id) => Some(page.words.text(&messages::group(tool, id))),
         _ => None,
     };
+    // A warning a note turns on is said as it appears (`ProcessingTool::noted`).
     let warning = match start {
-        LineStart::Warning(ids) => shown_warning(page.state, ids)
-            .map(|id| messages::line_warning(tool, id).map(|id| page.words.text(&id))),
+        LineStart::Warning(ids) => shown_warning(page.state, ids).map(|id| {
+            let live = page.tool.noted().contains(&id);
+            (
+                messages::line_warning(tool, id).map(|id| page.words.text(&id)),
+                live,
+            )
+        }),
         _ => None,
     };
     let mut shown: Vec<ReadoutWords> = (readouts.iter())
@@ -908,7 +917,11 @@ pub(super) fn line_row(
         _ if spread.is_some() => {
             parts::LineStart::Spread((spread.iter().flatten()).map(String::as_str).collect())
         }
-        (Some([text, tip]), ..) => parts::LineStart::Warning { text, tip },
+        (Some(([text, tip], live)), ..) => parts::LineStart::Warning {
+            text,
+            tip,
+            live: *live,
+        },
         (None, Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
             label,
             name: full,

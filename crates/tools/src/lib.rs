@@ -181,6 +181,15 @@ pub trait ProcessingTool: Send + Sync {
     /// one of them, and nothing else sets them.
     fn owns(&self) -> &'static [Owned];
 
+    /// The ids of the warning lines ([`LineStart::Warning`]) that the notes of the
+    /// operations the tool owns turn on (decision 171), as Lens Correction's six: each is
+    /// a note an operation of [`Self::owns`] lists in its manifest, and every such note is
+    /// listed here with a warning line of its id, which [`check::accept`] holds. None, as
+    /// provided.
+    fn noted(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// The parameters of [`Self::owns`] no control sets, which the tool holds at the
     /// operation's value for the photo, as Raw Black/White Point holds the raw's crop
     /// margins and Colour Calibration darktable's version 3 (rule 12 of

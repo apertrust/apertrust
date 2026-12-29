@@ -33,7 +33,7 @@ use apertrust_ui::popup::{Entry, Item};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Theme};
 use egui::Key;
-use egui::accesskit::Role;
+use egui::accesskit::{Live, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
@@ -430,6 +430,35 @@ fn the_button_is_named_by_its_state() {
     }
 }
 
+/// A warning start that is live is a live region said assertively as it appears, with no end
+/// item to take room; one that is not has no live property, as White Balance's.
+#[test]
+fn a_live_warning_start_is_an_assertive_live_region_and_another_is_not() {
+    for (live, said) in [(true, Some(Live::Assertive)), (false, None)] {
+        let mut harness = harness()
+            .with_size(egui::vec2(296.0, 40.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+            .build_ui(move |ui| {
+                LineRow::new(
+                    LineStart::Warning {
+                        text: "Lens not detected: choose it from the list",
+                        tip: "The photo's metadata doesn't name its lens.",
+                        live,
+                    },
+                    Vec::new(),
+                )
+                .show(ui);
+            });
+        harness.run();
+        let warning = harness.get_by_label("Lens not detected: choose it from the list");
+        assert_eq!(warning.accesskit_node().data().live(), said, "live {live}");
+        assert_eq!(
+            warning.accesskit_node().description().as_deref(),
+            Some("The photo's metadata doesn't name its lens.")
+        );
+    }
+}
+
 /// A warning at a line's start is the warning row's words, its explanation the description
 /// screen readers hear, before its end item, whose press the line reports.
 #[test]
@@ -443,6 +472,7 @@ fn a_warning_start_says_its_words_before_its_end_item() {
                     LineStart::Warning {
                         text: "White balance applied twice",
                         tip: "These coefficients already balance the photo.",
+                        live: false,
                     },
                     vec![EndItem::Text {
                         label: "Fix",

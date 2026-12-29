@@ -93,7 +93,7 @@ pub enum NoteKind {
 
 ### What each client does
 
-- **The app** shows the note on the tool's rows, in its warning line, as `docs/tools/lens-correction.md` lays out its states. An export job with a photo whose notes say a tool was not applied posts one problem notice for the job. Both come with the tool's Lensfun rows (planned).
+- **The app** shows the note on the tool's rows, in its warning line, as `docs/tools/lens-correction.md` lays out its states. An export job with a photo whose notes say a tool was not applied posts one problem notice for the job. The warning lines are built with the tool's Lensfun rows, and the tools' check holds each note a manifest lists to a line of its id; the notice is planned.
 - **The CLI** (built) renders and exits 0. It prints each note to stderr, one line a photo and note: `apertrust-cli: FILE: warning: lens_correction: TEXT`. Where each command takes them:
   - `export` through the session's job reads them from `PhotoResult::Written`;
   - `export` with `--runs`, `--tile`, `--skip` or a set or param flag renders each photo itself through `export_at`, whose `Exported` gains the plan's notes (`Plan::notes()`);

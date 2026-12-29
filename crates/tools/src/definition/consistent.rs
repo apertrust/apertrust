@@ -480,7 +480,8 @@ impl ProcessingDefinition {
             }
             match row {
                 Row::Line { start, end, .. } => {
-                    if end.is_empty() {
+                    // A warning line is the words alone, with no end item needed.
+                    if end.is_empty() && !matches!(start, LineStart::Warning(_)) {
                         return Err(DefinitionError::EmptyLine);
                     }
                     // A warning line's warnings are the tool's, as a slider's warning is.
