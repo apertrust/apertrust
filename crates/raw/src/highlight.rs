@@ -20,11 +20,13 @@
 //! `src/common/exif.cc`, its `exif_highlight_preservation`), reading them through Exiv2
 //! 0.28, over rawler's public parsers (`docs/ports/exposure.md`).
 //!
-//! darktable reads the first of these it finds: Canon's Auto Lighting Optimizer,
-//! Fujifilm's dynamic range, Nikon's colour space (HLG) or else its Active D-Lighting,
-//! Olympus's gradation, Pentax's dynamic range expansion. Pentax's never counts with
-//! Exiv2 0.28, which darktable reads it through as an empty data area, and Sony's is
-//! left to do in darktable, so neither is read here.
+//! darktable reads the first of these it finds: Canon's Auto Lighting Optimizer with its
+//! Highlight Tone Priority, Fujifilm's dynamic range, Nikon's HLG tone mode or else its
+//! Active D-Lighting, Olympus's gradation, Pentax's dynamic range expansion. Pentax's
+//! never counts with Exiv2 0.28, which darktable reads it through as an empty data area,
+//! and Sony's is left to do in darktable, so neither is read here. Canon's Highlight Tone
+//! Priority and Nikon's order follow darktable 5.8.0 (`release-5.8.0`, commits
+//! a8908e2622 and 4a67b36f52), ahead of the reference release.
 
 use std::io::{Read, Seek};
 
@@ -43,17 +45,22 @@ use crate::lens::raf_maker_note;
 /// first of its list the raw holds, with the values Exiv2's `toLong` reads.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Mode {
-    /// Canon's Auto Lighting Optimizer, the third value of LightingOpt (0x4018), Exiv2's
-    /// `CanonLiOp.AutoLightingOptimizer`: 0 standard, 1 low, 2 strong, 3 off.
-    Canon(i64),
+    /// Canon's LightingOpt (0x4018), which Exiv2 decodes into its `CanonLiOp` array.
+    Canon {
+        /// The Auto Lighting Optimizer, the tag's third value,
+        /// `CanonLiOp.AutoLightingOptimizer`: 0 standard, 1 low, 2 strong, 3 off.
+        optimizer: i64,
+        /// Highlight Tone Priority, its fourth, `CanonLiOp.HighlightTonePriority`: 0 off,
+        /// 1 on (D+), 2 enhanced (D+2); `None` where the tag holds no fourth value.
+        tone_priority: Option<i64>,
+    },
     /// Fujifilm's DevelopmentDynamicRange (0x1403), or AutoDynamicRange (0x140b) where it
     /// is missing: 100, 200 or 400 %.
     Fujifilm(i64),
-    /// Nikon's ColorSpace (0x001e), 4 for HLG. Where it is recorded, as on every Nikon of
-    /// the corpus, darktable reads no Active D-Lighting.
-    NikonColorSpace(i64),
-    /// Nikon's ActiveDLighting (0x0022): 0 off, 1 low, 3 normal, 5 high, 7 extra high, 8
-    /// to 11 extra high 1 to 4, 65535 auto.
+    /// Nikon's ColorSpace (0x001e) at 4, the HLG tone mode.
+    NikonHlg,
+    /// Nikon's ActiveDLighting (0x0022), where ColorSpace is not HLG: 0 off, 1 low, 3
+    /// normal, 5 high, 7 extra high, 8 to 11 extra high 1 to 4, 65535 auto.
     NikonActiveDLighting(i64),
     /// Olympus's Gradation, CameraSettings' (0x2020, tag 0x050f), or RawDevelopment2's
     /// (0x2031, tag 0x0112) where it is missing: normal, auto, low key or high key in the
@@ -66,24 +73,29 @@ pub(crate) enum Mode {
 /// estimates none.
 pub(crate) fn bias(mode: &Mode) -> f32 {
     match mode {
-        Mode::Canon(state) => match state {
-            0 => 0.50,
-            1 => 0.33,
-            2 => 0.66,
-            _ => 0.0,
-        },
+        Mode::Canon {
+            optimizer,
+            tone_priority,
+        } => {
+            let optimizer = match optimizer {
+                0 => 0.50,
+                1 => 0.33,
+                2 => 0.66,
+                _ => 0.0,
+            };
+            // D+ and D+2 both hold about 1 EV back, on top of the optimizer's.
+            if tone_priority.is_some_and(|state| state > 0) {
+                optimizer + 1.0
+            } else {
+                optimizer
+            }
+        }
         Mode::Fujifilm(range) => match range {
             200 => 1.0,
             400 => 2.0,
             _ => 0.0,
         },
-        Mode::NikonColorSpace(space) => {
-            if *space == 4 {
-                2.0
-            } else {
-                0.0
-            }
-        }
+        Mode::NikonHlg => 2.0,
         // darktable: low changes no exposure; auto's strength is unknown.
         Mode::NikonActiveDLighting(level) => match level {
             3 => 0.33,
@@ -206,10 +218,15 @@ fn integers(value: &Value) -> Option<Vec<i64>> {
     (!values.is_empty()).then_some(values)
 }
 
-/// Canon's: LightingOpt's third value, where Exiv2 0.28 decodes LightingOpt into the
-/// CanonLiOp array and darktable reads its AutoLightingOptimizer.
+/// Canon's: LightingOpt's third and fourth values, where Exiv2 0.28 decodes LightingOpt
+/// into the CanonLiOp array and darktable reads its AutoLightingOptimizer and, as 5.8.0
+/// does, its HighlightTonePriority.
 fn canon(note: &IFD) -> Option<Mode> {
-    longs(note, 0x4018)?.get(2).copied().map(Mode::Canon)
+    let values = longs(note, 0x4018)?;
+    Some(Mode::Canon {
+        optimizer: *values.get(2)?,
+        tone_priority: values.get(3).copied(),
+    })
 }
 
 /// Fujifilm's: DevelopmentDynamicRange, else AutoDynamicRange.
@@ -219,10 +236,12 @@ fn fujifilm(note: &IFD) -> Option<Mode> {
         .map(|values| Mode::Fujifilm(values[0]))
 }
 
-/// Nikon's: ColorSpace, else ActiveDLighting.
+/// Nikon's: ColorSpace where it is HLG, else ActiveDLighting, as darktable 5.8.0 reads
+/// them. The reference release stopped at any ColorSpace, so read no Active D-Lighting
+/// on a raw that records one.
 fn nikon(note: &IFD) -> Option<Mode> {
-    if let Some(values) = longs(note, 0x001e) {
-        return Some(Mode::NikonColorSpace(values[0]));
+    if longs(note, 0x001e).is_some_and(|values| values[0] == 4) {
+        return Some(Mode::NikonHlg);
     }
     longs(note, 0x0022).map(|values| Mode::NikonActiveDLighting(values[0]))
 }
@@ -290,17 +309,31 @@ mod tests {
 
     #[test]
     fn darktable_s_estimates_by_mode() {
-        let canon = [(0, 0.5), (1, 0.33), (2, 0.66), (3, 0.0)];
-        for (state, ev) in canon {
-            assert_eq!(bias(&Mode::Canon(state)), ev, "Canon {state}");
+        // The optimizer's estimate, and 1 EV more with Highlight Tone Priority on.
+        let canon = [
+            (0, None, 0.5),
+            (1, None, 0.33),
+            (2, None, 0.66),
+            (3, None, 0.0),
+            (0, Some(0), 0.5),
+            (3, Some(0), 0.0),
+            (0, Some(1), 1.5),
+            (1, Some(2), 0.33 + 1.0),
+            (2, Some(1), 0.66 + 1.0),
+            (3, Some(1), 1.0),
+            (3, Some(2), 1.0),
+        ];
+        for (optimizer, tone_priority, ev) in canon {
+            let mode = Mode::Canon {
+                optimizer,
+                tone_priority,
+            };
+            assert_eq!(bias(&mode), ev, "{mode:?}");
         }
         for (range, ev) in [(100, 0.0), (200, 1.0), (400, 2.0)] {
             assert_eq!(bias(&Mode::Fujifilm(range)), ev, "Fujifilm DR{range}");
         }
-        // HLG; sRGB and Adobe RGB, which leave Active D-Lighting unread.
-        for (space, ev) in [(4, 2.0), (1, 0.0), (2, 0.0)] {
-            assert_eq!(bias(&Mode::NikonColorSpace(space)), ev, "Nikon {space}");
-        }
+        assert_eq!(bias(&Mode::NikonHlg), 2.0);
         let nikon = [
             (0, 0.0),
             (1, 0.0),
@@ -395,21 +428,93 @@ mod tests {
     fn a_short_canon_note_still_reads() {
         // The shortest Canon note darktable reads, 30 bytes: a directory of one
         // LightingOpt entry, then its three LONGs, the size and the optimizer standard,
-        // +0.5 EV in darktable. The note starts at byte 26 of the TIFF, so its values at 44.
-        let mut note = 1u16.to_le_bytes().to_vec();
-        note.extend_from_slice(&0x4018u16.to_le_bytes());
-        note.extend_from_slice(&9u16.to_le_bytes());
-        note.extend_from_slice(&3u32.to_le_bytes());
-        note.extend_from_slice(&44u32.to_le_bytes());
-        note.extend_from_slice(&0u32.to_le_bytes());
-        for value in [12i32, 0, 0] {
-            note.extend_from_slice(&value.to_le_bytes());
-        }
+        // +0.5 EV in darktable, with no Highlight Tone Priority.
+        let note = canon_note(&[12, 0, 0]);
         assert_eq!(note.len(), 30);
         let tiff = tiff_with_maker_note(&note);
         let source = RawSource::new_from_slice(&tiff);
-        assert_eq!(mode(&source, "Canon"), Some(Mode::Canon(0)));
+        assert_eq!(
+            mode(&source, "Canon"),
+            Some(Mode::Canon {
+                optimizer: 0,
+                tone_priority: None
+            })
+        );
         assert_eq!(read(&source, "Canon"), 0.5);
+    }
+
+    /// A Canon maker note of one LightingOpt entry, its `values` as SLONGs after the
+    /// directory, at byte 44 of the TIFF [`tiff_with_maker_note`] puts the note in.
+    fn canon_note(values: &[i32]) -> Vec<u8> {
+        let mut note = 1u16.to_le_bytes().to_vec();
+        note.extend_from_slice(&0x4018u16.to_le_bytes());
+        note.extend_from_slice(&9u16.to_le_bytes());
+        note.extend_from_slice(&(values.len() as u32).to_le_bytes());
+        note.extend_from_slice(&44u32.to_le_bytes());
+        note.extend_from_slice(&0u32.to_le_bytes());
+        for value in values {
+            note.extend_from_slice(&value.to_le_bytes());
+        }
+        note
+    }
+
+    /// A Nikon type 3 maker note: "Nikon\0", its version, then a little-endian TIFF whose
+    /// directory holds each of `tags` as one SHORT.
+    fn nikon_note(tags: &[(u16, u16)]) -> Vec<u8> {
+        let mut note = b"Nikon\0\x02\x10\0\0II*\0".to_vec();
+        note.extend_from_slice(&8u32.to_le_bytes());
+        note.extend_from_slice(&(tags.len() as u16).to_le_bytes());
+        for (tag, value) in tags {
+            note.extend_from_slice(&tag.to_le_bytes());
+            note.extend_from_slice(&3u16.to_le_bytes());
+            note.extend_from_slice(&1u32.to_le_bytes());
+            note.extend_from_slice(&value.to_le_bytes());
+            note.extend_from_slice(&[0, 0]);
+        }
+        note.extend_from_slice(&0u32.to_le_bytes());
+        note
+    }
+
+    /// What darktable 5.8.0 reads from each maker note, and the exposure it estimates.
+    #[test]
+    fn canon_s_tone_priority_and_nikon_s_active_d_lighting_read_as_5_8_0_reads_them() {
+        let read_note = |note: &[u8], make: &str| {
+            let source = RawSource::new_from_slice(&tiff_with_maker_note(note));
+            (mode(&source, make), read(&source, make))
+        };
+        // LightingOpt's size, peripheral illumination, optimizer and Highlight Tone
+        // Priority: D+ and D+2 with the optimizer standard and off, then each alone and
+        // neither.
+        let canon = [
+            ([16, 0, 0, 1], 1.5),
+            ([16, 0, 3, 2], 1.0),
+            ([16, 0, 0, 0], 0.5),
+            ([16, 0, 3, 0], 0.0),
+        ];
+        for (values, ev) in canon {
+            let expected = Mode::Canon {
+                optimizer: i64::from(values[2]),
+                tone_priority: Some(i64::from(values[3])),
+            };
+            let read = read_note(&canon_note(&values), "Canon");
+            assert_eq!(read, (Some(expected), ev), "{values:?}");
+        }
+        // ColorSpace (0x001e) and ActiveDLighting (0x0022): Active D-Lighting under sRGB
+        // and Adobe RGB, which 5.6.2 left unread, and with no colour space; HLG over
+        // Active D-Lighting; neither.
+        let adl = |level| Some(Mode::NikonActiveDLighting(level));
+        let nikon: [(&[(u16, u16)], _, _); 6] = [
+            (&[(0x1e, 1), (0x22, 3)], adl(3), 0.33),
+            (&[(0x1e, 2), (0x22, 7)], adl(7), 1.0),
+            (&[(0x22, 5)], adl(5), 0.66),
+            (&[(0x1e, 4), (0x22, 5)], Some(Mode::NikonHlg), 2.0),
+            (&[(0x1e, 1), (0x22, 0)], adl(0), 0.0),
+            (&[(0x1e, 1)], None, 0.0),
+        ];
+        for (tags, expected, ev) in nikon {
+            let read = read_note(&nikon_note(tags), "NIKON");
+            assert_eq!(read, (expected, ev), "{tags:?}");
+        }
     }
 
     fn corpus_dir() -> PathBuf {
@@ -419,20 +524,26 @@ mod tests {
         )
     }
 
-    /// Exiv2 0.28.9's reading of the tags darktable reads, `exiv2 -pa` on each raw of the
-    /// corpus, as `toLong` gives them: every Canon CR2 and CR3 but the 5D Mark II's sRAW,
-    /// whose Auto Lighting Optimizer sits in its custom functions, every Fujifilm RAF but
-    /// the X-H2S's, every Nikon NEF and both Olympus ORFs. The others hold none darktable
-    /// reads: a DNG's maker note Exiv2 does not read, Pentax's and Sony's, which darktable
-    /// does not count, or none at all.
+    /// Exiv2 0.28.9's reading of the tags darktable 5.8.0 reads, `exiv2 -pa` on each raw
+    /// of the corpus, as `toLong` gives them: every Canon CR2 and CR3 but the 5D Mark II's
+    /// sRAW, whose Auto Lighting Optimizer sits in its custom functions, every Fujifilm
+    /// RAF but the X-H2S's, every Nikon NEF, each with ColorSpace sRGB, and both Olympus
+    /// ORFs. The others hold none darktable reads: a DNG's maker note Exiv2 does not read,
+    /// Pentax's and Sony's, which darktable does not count, or none at all.
     fn exiv2(name: &str) -> Option<Mode> {
+        let canon = |optimizer| Mode::Canon {
+            optimizer,
+            tone_priority: Some(0),
+        };
         Some(match name {
             "Canon/EOS 5D Mark II/09.canon.sraw1.cr2" => return None,
-            "Canon/EOS 7D Mark II/capture000106.cr2" => Mode::Canon(3),
-            _ if name.starts_with("Canon/") => Mode::Canon(0),
+            "Canon/EOS 7D Mark II/capture000106.cr2" => canon(3),
+            _ if name.starts_with("Canon/") => canon(0),
             "Fujifilm/X-H2S/IMG-20221005-0665.raf" => return None,
             _ if name.starts_with("Fujifilm/") => Mode::Fujifilm(100),
-            _ if name.starts_with("Nikon/") => Mode::NikonColorSpace(1),
+            "Nikon/D5100/00.nikon.12b-lossy-raw.nef" => Mode::NikonActiveDLighting(65535),
+            _ if name.starts_with("Nikon/Z 9/") => Mode::NikonActiveDLighting(3),
+            _ if name.starts_with("Nikon/") => Mode::NikonActiveDLighting(0),
             _ if name.starts_with("Olympus/") || name.starts_with("OM System/") => {
                 Mode::OlympusGradation(vec![0, -1, 1, 0])
             }

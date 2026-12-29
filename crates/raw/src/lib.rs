@@ -135,9 +135,10 @@ pub struct RawImage {
     pub lens_correction: Option<LensCorrection>,
     /// The exposure the camera held back from the raw in a highlight-preserving mode, in
     /// EV, as darktable estimates it from the maker notes (its
-    /// `exif_highlight_preservation`): Canon's Auto Lighting Optimizer, Fujifilm's
-    /// dynamic range, Nikon's HLG tone mode or Active D-Lighting, Olympus's gradation; 0
-    /// where they record none darktable reads.
+    /// `exif_highlight_preservation`): Canon's Auto Lighting Optimizer and Highlight Tone
+    /// Priority, Fujifilm's dynamic range, Nikon's HLG tone mode or Active D-Lighting,
+    /// Olympus's gradation, Canon's and Nikon's as darktable 5.8.0 reads them; 0 where they
+    /// record none darktable reads.
     pub highlight_preservation: f32,
     /// The focal length the photo was taken at, in mm, as darktable reads it (its
     /// `exif_focal_length`, [`Exif::focal_length`]); 0 where the file records none.
