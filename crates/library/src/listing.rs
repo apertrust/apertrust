@@ -34,7 +34,9 @@
 //! [`Summary::not_text`] and warned of once per listing.
 //!
 //! A sidecar belongs to the raw whose name it carries plus [`SUFFIX`]
-//! (`DSCF0001.RAF.apxmp`), matched byte for byte for now; one with no raw is an orphan.
+//! (`DSCF0001.RAF.apxmp`), the names matched as the system's volumes compare them: with
+//! their case folded on macOS and Windows and their Unicode form on macOS ([`NameFolding`]),
+//! so `IMG_1.CR3` has `img_1.cr3.apxmp`; one with no raw is an orphan.
 //! A sidecar's contents are not read here. darktable's own sidecar beside a raw with no
 //! `.apxmp` (`DSCF0001.RAF.xmp`) is noted too, counted among the other files.
 
@@ -52,6 +54,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use apertrust_base::fs::{PACKAGE_EXTENSIONS, file_attributes, file_flags, hidden_by_flag};
 
+use crate::names::{Companions, NameFolding};
 use crate::sidecar::SUFFIX;
 
 /// How many events the channel holds before the worker waits for the caller.
@@ -71,9 +74,11 @@ pub struct ListedPhoto {
     /// The raw's file name, as the system lists it.
     pub name: String,
     pub raw: FileStat,
-    /// The sidecar, named `name` plus [`SUFFIX`].
+    /// The sidecar, named `name` plus [`SUFFIX`], or as the disk takes that for the same
+    /// name ([`NameFolding`]); the disk opens it under `name` plus [`SUFFIX`] either way.
     pub sidecar: Option<FileStat>,
-    /// darktable's sidecar, named `name` plus `.xmp` ([`crate::darktable::SUFFIX`]),
+    /// darktable's sidecar, named `name` plus `.xmp` ([`crate::darktable::SUFFIX`]), as the
+    /// sidecar is,
     /// whose fields the photo shows while it has no `.apxmp` (decision 110); not measured,
     /// and so not looked for, where it has one.
     pub darktable: Option<FileStat>,
@@ -162,6 +167,9 @@ pub struct Options {
     /// Lists the subfolders alone: no raw or sidecar is listed or measured, and nothing is
     /// removed, as Collections' tree looks inside a folder ([`subfolders`]).
     pub folders_only: bool,
+    /// What the names' comparison ignores when a sidecar is matched to its raw: the
+    /// platform's default, as the disk compares them; a test sets another.
+    pub folding: NameFolding,
 }
 
 impl Default for Options {
@@ -170,6 +178,7 @@ impl Default for Options {
             chunk: 256,
             deadline: None,
             folders_only: false,
+            folding: NameFolding::default(),
         }
     }
 }
@@ -235,6 +244,7 @@ impl Listing {
             folder: folder.into(),
             chunk: options.chunk.max(1),
             folders_only: options.folders_only,
+            folding: options.folding,
             cancel: cancel.clone(),
             tx,
             started: Instant::now(),
@@ -324,6 +334,7 @@ struct Job {
     folder: PathBuf,
     chunk: usize,
     folders_only: bool,
+    folding: NameFolding,
     cancel: Arc<AtomicBool>,
     tx: SyncSender<Event>,
     started: Instant,
@@ -406,7 +417,10 @@ impl Job {
             raws.clear();
         }
         raws.sort_unstable();
-        let raw_names: HashSet<&str> = raws.iter().map(String::as_str).collect();
+        let sidecar_of = Companions::new(self.folding, SUFFIX, &sidecars);
+        let darktable_of = Companions::new(self.folding, crate::darktable::SUFFIX, &darktables);
+        // The sidecars a raw has taken; the others are orphans.
+        let mut taken: HashSet<&str> = HashSet::new();
 
         let mut chunk = Vec::with_capacity(self.chunk.min(raws.len()));
         for name in &raws {
@@ -416,22 +430,25 @@ impl Job {
             if !self.check_deadline() {
                 return Ok(None);
             }
+            // A raw takes its sidecar before it is measured, so that one it cannot read
+            // leaves no orphan.
+            let sidecar_name = sidecar_of.of(name);
+            if let Some(sidecar_name) = sidecar_name {
+                taken.insert(sidecar_name);
+            }
             let Some(raw) = stat(&self.folder.join(name)) else {
                 summary.unreadable += 1;
                 continue;
             };
-            let sidecar_name = format!("{name}{SUFFIX}");
-            let sidecar = if sidecars.contains(&sidecar_name) {
-                let sidecar = stat(&self.folder.join(&sidecar_name));
+            let sidecar = sidecar_name.and_then(|sidecar_name| {
+                let sidecar = stat(&self.folder.join(sidecar_name));
                 summary.unreadable += usize::from(sidecar.is_none());
                 sidecar
-            } else {
-                None
-            };
-            let darktable_name = format!("{name}{}", crate::darktable::SUFFIX);
-            let darktable = (sidecar.is_none() && darktables.contains(&darktable_name))
-                .then(|| stat(&self.folder.join(&darktable_name)))
-                .flatten();
+            });
+            let darktable = darktable_of
+                .of(name)
+                .filter(|_| sidecar.is_none())
+                .and_then(|darktable_name| stat(&self.folder.join(darktable_name)));
             summary.raws += 1;
             summary.with_sidecar += usize::from(sidecar.is_some());
             chunk.push(ListedPhoto {
@@ -455,8 +472,7 @@ impl Job {
             if self.stopped(&mut summary) {
                 break;
             }
-            let photo = name.strip_suffix(SUFFIX).unwrap_or(name);
-            if raw_names.contains(photo) {
+            if taken.contains(name.as_str()) {
                 continue;
             }
             match stat(&self.folder.join(name)) {
@@ -869,6 +885,89 @@ mod tests {
         let listed = Listing::start(&ordinary, Options::default()).collect();
         assert_eq!(listed.unwrap().summary.stale_removed, 1);
         assert!(!ordinary.join(name).exists());
+    }
+
+    /// A sidecar is matched to its raw as the disk compares names, whatever the host's
+    /// disk does: the foldings are passed in. A name that differs in more than what the
+    /// folding ignores stays an orphan, and a raw with no sidecar of its name has none.
+    #[test]
+    fn a_sidecar_is_matched_to_its_raw_by_the_names_the_disk_folds() {
+        const EXACT: NameFolding = NameFolding::EXACT;
+        const CASE: NameFolding = NameFolding {
+            case: true,
+            form: false,
+        };
+        const FORM: NameFolding = NameFolding {
+            case: false,
+            form: true,
+        };
+        // The raw, its sidecar's name, then whether each folding (exact, case, form, both)
+        // pairs them.
+        let cases = [
+            ("IMG_1.CR3", "IMG_1.CR3.apxmp", [true, true, true, true]),
+            ("IMG_1.CR3", "img_1.cr3.apxmp", [false, true, false, true]),
+            (
+                "Caf\u{e9}.RAF",
+                "Cafe\u{301}.RAF.apxmp",
+                [false, false, true, true],
+            ),
+            (
+                "Cafe\u{301}.RAF",
+                "Caf\u{e9}.RAF.apxmp",
+                [false, false, true, true],
+            ),
+            (
+                "Caf\u{e9}.RAF",
+                "CAFE\u{301}.raf.apxmp",
+                [false, false, false, true],
+            ),
+            ("IMG_1.CR3", "IMG_2.CR3.apxmp", [false; 4]),
+            ("Caf\u{e9}.RAF", "Cafe.RAF.apxmp", [false; 4]),
+        ];
+        let both = NameFolding {
+            case: true,
+            form: true,
+        };
+        for (raw, sidecar, paired) in cases {
+            for (folding, paired) in [EXACT, CASE, FORM, both].into_iter().zip(paired) {
+                let dir = tempfile::TempDir::new().unwrap();
+                fs::write(dir.path().join(raw), b"a raw").unwrap();
+                fs::write(dir.path().join(sidecar), b"an edit").unwrap();
+                // A disk that folds the names holds one file for both of two that differ
+                // in what it folds; these never share a name, so each holds both.
+                let options = Options {
+                    folding,
+                    ..Options::default()
+                };
+                let folder = Listing::start(dir.path(), options).collect().unwrap();
+                let case = format!("{raw:?} and {sidecar:?} under {folding:?}");
+                assert_eq!(folder.photos.len(), 1, "{case}");
+                assert_eq!(folder.photos[0].sidecar.is_some(), paired, "{case}");
+                assert_eq!(folder.summary.with_sidecar, usize::from(paired), "{case}");
+                assert_eq!(folder.orphans.len(), usize::from(!paired), "{case}");
+                assert_eq!(folder.summary.orphans, usize::from(!paired), "{case}");
+            }
+        }
+    }
+
+    /// A raw the listing cannot read, a link to nothing here, still takes its sidecar: the
+    /// sidecar is no orphan, and the raw is counted unreadable.
+    #[test]
+    fn a_raw_that_cannot_be_read_leaves_its_sidecar_no_orphan() {
+        if !apertrust_base::testing::links_allowed() {
+            return;
+        }
+        let dir = tempfile::TempDir::new().unwrap();
+        apertrust_base::testing::symlink(dir.path().join("nowhere"), dir.path().join("IMG_1.CR3"))
+            .unwrap();
+        fs::write(dir.path().join("IMG_1.CR3.apxmp"), b"an edit").unwrap();
+        let folder = Listing::start(dir.path(), Options::default())
+            .collect()
+            .unwrap();
+        assert!(folder.photos.is_empty());
+        assert!(folder.orphans.is_empty());
+        assert_eq!(folder.summary.orphans, 0);
+        assert_eq!(folder.summary.unreadable, 1);
     }
 
     #[test]

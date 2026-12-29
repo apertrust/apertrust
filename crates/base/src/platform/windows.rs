@@ -87,6 +87,9 @@ pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
 /// NTFS and FAT volumes fold a name's case.
 pub(crate) const CASE_INSENSITIVE: bool = true;
 
+/// NTFS and FAT volumes keep a name's Unicode form as it was written.
+pub(crate) const FORM_INSENSITIVE: bool = false;
+
 /// `GetFinalPathNameByHandleW`, which `canonicalize` asks, gives a `\\?\` path.
 pub(crate) const CANONICAL_IS_VERBATIM: bool = true;
 
