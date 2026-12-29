@@ -102,6 +102,17 @@ pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError>
     Ok(open::testing::photo(image, [96, 72], testing::mosaic()))
 }
 
+/// The synthetic photo, its EXIF naming a Fujifilm X-T5 and its XF18mmF2 R.
+pub(super) fn synthetic_on_an_x_t5(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
+    let (mut metadata, mosaic) = synthetic(path)?;
+    if let Some(camera) = metadata.image.camera.as_mut() {
+        camera.exif_lens.maker = "FUJIFILM".to_owned();
+        camera.exif_lens.model = "X-T5".to_owned();
+        camera.exif_lens.lens = "XF18mmF2 R".to_owned();
+    }
+    Ok((metadata, mosaic))
+}
+
 /// A session opening the synthetic photos `develop` gives.
 pub(super) fn start_with(
     gpu: &GpuContext,
