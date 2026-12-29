@@ -18,6 +18,7 @@
 //! works the value out for the edit as it stands and passes it to the tool's `apply`, as
 //! [`LensNames`]' Scale reads lens's automatic scale for the camera and lens chosen.
 
+use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::lens_correction::Ungated;
 use apertrust_tools::testing::{AUTO_SCALE, LensNames};
 
@@ -39,6 +40,19 @@ fn scale(events: &[Event]) -> f32 {
         ControlValue::Number(scale) => scale,
         ref value => panic!("{value:?}"),
     }
+}
+
+/// `tool`'s state in `events`' values.
+fn tool_state<'e>(events: &'e [Event], tool: &str) -> &'e ToolState {
+    (values(events).tools.iter())
+        .find(|state| state.tool == tool)
+        .unwrap_or_else(|| panic!("{tool} in the values"))
+}
+
+/// `tool`'s computed values in `events`' values, by id.
+fn computed_values(events: &[Event], tool: &str) -> Vec<(&'static str, Option<f32>)> {
+    let state = tool_state(events, tool);
+    state.computed.iter().map(|c| (c.id, c.value)).collect()
 }
 
 /// Scale's automatic scale writes lens's `lensfun_autoscale` for the camera and the lens
@@ -151,17 +165,6 @@ fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
 /// automatic scale is refused.
 #[test]
 fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
-    use apertrust_tools::processing::exposure::Exposure;
-
-    fn state<'e>(events: &'e [Event], tool: &str) -> &'e ToolState {
-        (values(events).tools.iter())
-            .find(|state| state.tool == tool)
-            .unwrap_or_else(|| panic!("{tool} in the values"))
-    }
-    fn computed(events: &[Event], tool: &str) -> Vec<(&'static str, Option<f32>)> {
-        let state = state(events, tool);
-        state.computed.iter().map(|c| (c.id, c.value)).collect()
-    }
     let enable = |tool: &str, on: bool| Command::Enable {
         tool: tool.to_owned(),
         on,
@@ -176,16 +179,16 @@ fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
         ("lensfun_min_aperture", Some(2.0)),
     ];
     // Untouched, so off: the XF18mmF2 R's range.
-    assert!(!state(&opened, "lens_correction").enabled);
-    assert_eq!(computed(&opened, "lens_correction"), range);
+    assert!(!tool_state(&opened, "lens_correction").enabled);
+    assert_eq!(computed_values(&opened, "lens_correction"), range);
     // On, the same; off again, the same.
     let events = driven.run([enable("lens_correction", true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(state(&events, "lens_correction").enabled);
-    assert_eq!(computed(&events, "lens_correction"), range);
+    assert!(tool_state(&events, "lens_correction").enabled);
+    assert_eq!(computed_values(&events, "lens_correction"), range);
     let events = driven.run([enable("lens_correction", false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(computed(&events, "lens_correction"), range);
+    assert_eq!(computed_values(&events, "lens_correction"), range);
     // A compute of the tool off still works nothing out.
     let events = driven.run([Command::Compute {
         tool: "lens_correction".to_owned(),
@@ -203,13 +206,83 @@ fn an_off_tool_s_lists_follow_the_photo_as_if_it_were_on() {
         done: true,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    let [(_, on)] = computed(&events, "exposure")[..] else {
+    let [(_, on)] = computed_values(&events, "exposure")[..] else {
         panic!("one computed value");
     };
     assert!(on.is_some());
     let events = driven.run([enable("exposure", false)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(computed(&events, "exposure"), [("computed_exposure", None)]);
+    assert_eq!(
+        computed_values(&events, "exposure"),
+        [("computed_exposure", None)]
+    );
+    driven.writes();
+    remove(&path);
+}
+
+/// An off tool's lists are read as if it were on once while its own values stay as they
+/// were: a drag of Exposure, a values report a step, builds the edit with Lens Correction
+/// on not once and reports the same range. Its lens changed, which turns it on, then off,
+/// its lists read the new lens's range, and the history back at Original, its lens and
+/// its on state changed in one step, the photo's lens's again.
+#[test]
+fn an_off_tool_s_lists_are_kept_while_its_own_values_stay() {
+    let path = scratch("computes-lens-range-kept");
+    let mut driven = Driven::new(&[&Ungated, &Exposure]);
+    driven.engine.load = loading(synthetic_on_an_x_t5);
+    let opened = driven.open(&path);
+    let built = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        open.off_lists.built
+    };
+    let exposure = |ev: f32, done: bool| Command::SetControl {
+        tool: "exposure".to_owned(),
+        control: "exposure".to_owned(),
+        value: ControlValue::Number(ev),
+        done,
+    };
+    let range = |events: &[Event]| computed_values(events, "lens_correction");
+    // The XF18mmF2 R's range, the tool off.
+    let photo_s = range(&opened);
+    assert!(!tool_state(&opened, "lens_correction").enabled);
+    assert_eq!(photo_s[0], ("lensfun_min_focal", Some(18.0)));
+    let before = built(&driven);
+    for (step, ev) in [0.5, 1.0, 1.5, 2.0].into_iter().enumerate() {
+        let events = driven.run([exposure(ev, step == 3)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_eq!(range(&events), photo_s);
+    }
+    assert_eq!(built(&driven), before);
+    // Another lens, which turns the tool on, its range read as the edit renders it.
+    let events = driven.run([Command::SetControl {
+        tool: "lens_correction".to_owned(),
+        control: "lens_model".to_owned(),
+        value: ControlValue::Text("XF35mmF1.4 R".to_owned()),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(tool_state(&events, "lens_correction").enabled);
+    let other_s = range(&events);
+    assert_eq!(other_s[1], ("lensfun_max_focal", Some(35.0)));
+    assert_eq!(built(&driven), before);
+    // Off, the XF35mmF1.4 R's range read once, then kept through another drag step.
+    let events = driven.run([Command::Enable {
+        tool: "lens_correction".to_owned(),
+        on: false,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(range(&events), other_s);
+    assert_eq!(built(&driven), before + 1);
+    let events = driven.run([exposure(0.0, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(range(&events), other_s);
+    assert_eq!(built(&driven), before + 1);
+    // Back at Original, the tool off and the photo's lens again in one step.
+    let events = driven.run([Command::GoTo { step: None }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!tool_state(&events, "lens_correction").enabled);
+    assert_eq!(range(&events), photo_s);
+    assert_eq!(built(&driven), before + 2);
     driven.writes();
     remove(&path);
 }
