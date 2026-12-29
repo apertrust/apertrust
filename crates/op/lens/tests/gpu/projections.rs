@@ -170,61 +170,6 @@ struct Counts {
     misses: Vec<(f32, String)>,
 }
 
-/// The input [`positions_match`] uploads for `output`: the geometry's region `bounds`
-/// where the adapter makes and binds a buffer that size, else the box of every tap the
-/// window's channels take: on lavapipe, which binds 128 MiB, for a window of the 6000 ×
-/// 4000 frame at pipe scale 1 whose border's positions leave the frame, so its region is
-/// the whole frame. The box holds lensfun's positions clamped into the bounds as the
-/// kernel clamps them, one not finite at the last column and row, widened by bicubic's
-/// taps, a pixel before and two after, and by a pixel more for the tolerance.
-fn input_of(modifier: &Modifier, output: [u32; 4], bounds: [u32; 4]) -> [u32; 4] {
-    let limits = gpu().context.device.limits();
-    let limit = limits
-        .max_buffer_size
-        .min(limits.max_storage_buffer_binding_size);
-    let bytes = |[_, _, w, h]: [u32; 4]| u64::from(w) * u64::from(h) * 16;
-    if bytes(bounds) <= limit {
-        return bounds;
-    }
-    let last = [bounds[2] - 1, bounds[3] - 1];
-    let (mut lo, mut hi) = (last, [0, 0]);
-    for y in output[1]..output[1] + output[3] {
-        for x in output[0]..output[0] + output[2] {
-            let positions = modifier
-                .apply_subpixel_geometry_distortion(x as f32, y as f32)
-                .unwrap();
-            for position in positions {
-                let finite = position.iter().all(|v| v.is_finite());
-                for axis in 0..2 {
-                    let at = if finite {
-                        let v = position[axis] - bounds[axis] as f32;
-                        v.clamp(0.0, last[axis] as f32) as u32
-                    } else {
-                        last[axis]
-                    };
-                    lo[axis] = lo[axis].min(at);
-                    hi[axis] = hi[axis].max(at);
-                }
-            }
-        }
-    }
-    let lo = lo.map(|v| v.saturating_sub(2));
-    let hi = [0, 1].map(|axis| (hi[axis] + 3).min(last[axis]));
-    let tight = [
-        bounds[0] + lo[0],
-        bounds[1] + lo[1],
-        hi[0] - lo[0] + 1,
-        hi[1] - lo[1] + 1,
-    ];
-    assert!(
-        bytes(tight) <= limit,
-        "the taps of {output:?} span {tight:?} of the bounds {bounds:?}, {} bytes, more than \
-         the adapter's {limit}",
-        bytes(tight)
-    );
-    tight
-}
-
 /// Through bicubic taps, which reproduce a linear function, a coordinate image gives the
 /// position each channel samples wherever its taps lie inside the bounds: each channel's
 /// is lensfun's `ApplySubpixelGeometryDistortion` at the pipe's size, distortion and TCA on,
