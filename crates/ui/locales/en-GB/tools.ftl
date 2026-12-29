@@ -882,6 +882,18 @@ tool-lens_correction-unavailable-not_recorded = This photo’s corrections hold 
 tool-lens_correction-unavailable-method_not_applied = The correction method can’t apply to this photo.
 tool-lens_correction-unavailable-lensfun_not_ported = Lensfun database isn’t available yet. Choose Only manual vignette to apply this.
 tool-lens_correction-unavailable-monochrome = A monochrome photo has no colour fringes to correct.
+tool-lens_correction-warning-database_unavailable = Lens profiles aren’t available in this installation.
+tool-lens_correction-warning-database_unavailable-promise = Lensfun’s database can’t be read in this installation, so Lensfun database corrects nothing. The manual vignette correction still applies.
+tool-lens_correction-warning-camera_not_detected = Camera not detected: choose it from the list
+tool-lens_correction-warning-camera_not_detected-promise = The photo’s metadata doesn’t name its camera. Choose it from Camera model’s list; nothing is corrected until then.
+tool-lens_correction-warning-camera_not_found = Camera not in the Lensfun database
+tool-lens_correction-warning-camera_not_found-promise = The photo’s camera isn’t in the Lensfun database. Choose your camera from Camera model’s list.
+tool-lens_correction-warning-lens_not_detected = Lens not detected: choose it from the list
+tool-lens_correction-warning-lens_not_detected-promise = The photo’s metadata doesn’t name its lens. Choose it from Lens model’s list, then type its focal length and aperture.
+tool-lens_correction-warning-lens_not_found = Lens not in the Lensfun database
+tool-lens_correction-warning-lens_not_found-promise = The photo’s lens isn’t in the Lensfun database for this camera. Choose your lens from Lens model’s list.
+tool-lens_correction-warning-shading_overcorrected = Vignetting may be overcorrected
+tool-lens_correction-warning-shading_overcorrected-promise = The camera’s shading compensation already corrected vignetting in the raw data, and Lensfun corrects it again on top of that, possibly brightening the corners. Leave vignetting out of the corrections, or turn shading compensation off in the camera for future shots.
 
 ## Rotate and perspective (docs/tools/rotate-and-perspective.md): darktable's rotate and
 ## perspective, its labels and tooltips in British English. The margins, which no row

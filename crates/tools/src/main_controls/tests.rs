@@ -197,13 +197,14 @@ static CASES: &[Case] = &[
     // is not ported Correction method still offers Embedded metadata and Only manual
     // vignette (rule 6). The embedded method's Fine-tuning group and the Manual vignette
     // correction group are one entry each of More's; Only manual vignette hides Corrections
-    // and Fine-tuning, leaving its group alone.
+    // and Fine-tuning, leaving its group alone. The shading warning's line always shows (rule
+    // 5).
     Case {
         tool: "lens_correction",
         set: &[],
         image: corrected,
         tabs: &[],
-        shows: &["method", "corrections"],
+        shows: &["method", "corrections", "warning"],
         more: 2,
     },
     Case {
@@ -211,7 +212,7 @@ static CASES: &[Case] = &[
         set: &[("method", "only_manual_vignette")],
         image: corrected,
         tabs: &[],
-        shows: &["method"],
+        shows: &["method", "warning"],
         more: 1,
     },
     whole("rotate_and_perspective", &[]),

@@ -29,6 +29,7 @@ use crate::definition::{
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::processing::lens_correction::LENSFUN_DATABASE;
+use crate::processing::lens_correction::lensfun::{NOT_APPLIED_LINE, NOTED, SHADING_LINE};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 /// A switched tool whose `camera` and `lens` are text controls with lists, and whose
@@ -79,6 +80,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         operation: "lens",
                     }],
                 }))),
+                // The operation's notes have their warning lines, as the tool's check
+                // holds every tool that owns `lens` to.
+                NOT_APPLIED_LINE,
+                SHADING_LINE,
             ],
         }],
     ),
@@ -128,6 +133,10 @@ impl ProcessingTool for LensNames {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    fn noted(&self) -> &'static [&'static str] {
+        &NOTED
     }
 
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {

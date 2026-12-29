@@ -23,7 +23,8 @@
 //! controls and the methods that bind them, N17, Target geometry and Mode, and N18, TCA
 //! override on and off and on a monochrome raw. N2, the first
 //! step on `xtransIV.raf`, N7, Corrections done, N10, N12 and N15, the lens list and the
-//! warning lines, and N13, Show vignette correction, come with the parts that build them;
+//! warning lines (the check that each note has its line is in `check/tests.rs`, the lines'
+//! place in `lensfun/tests.rs` and their drawing in the app's frame tests), and N13, Show vignette correction, come with the parts that build them;
 //! N11, the fields line, is held in the app's frame tests (`crates/app/src/tests/`). The small raw and
 //! the synthetic sweep run on CI's software GPUs, N1 and N5 to N9 on the CPU; N6 and N8's
 //! conditions and N14 are held by the tool's own tests too (`lens_correction/tests.rs`).

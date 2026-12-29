@@ -24,10 +24,12 @@
 //! Aperture and Distance, Target geometry, Scale, Mode, TCA override and, while it is on,
 //! TCA red and TCA blue (`lensfun`); Only manual
 //! vignette hides Corrections and the method's rows. Lensfun database is listed and drawn
-//! disabled, and gated: while the warning lines wait for the app to draw them, the tool
-//! binds nothing for it, so a correction no one can fully see never renders (`Tool`). The
-//! camera's crop factor has no row, and the Corrections done readout and Show vignette
-//! correction come with their own pull requests.
+//! disabled, and gated: while the gate stays, the tool binds nothing for it (`Tool`). The
+//! six warning lines that the operation's notes turn on are drawn: five under Lens model,
+//! of which one shows at a time, and the shading warning under Corrections
+//! ([`lensfun::NOT_APPLIED_LINE`], [`lensfun::SHADING_LINE`]). The camera's crop factor has no
+//! row, and the Corrections done readout and Show vignette correction come with their own
+//! pull requests.
 //!
 //! It drives `lens`, which an unedited photo does not run, and is switched (decision 32):
 //! off until a command writes a control, then on with darktable's `reload_defaults` for
@@ -65,9 +67,8 @@ mod lists;
 ///
 /// While Lensfun database is gated, a method that holds it applies to no photo: the tool
 /// binds nothing, the method row shows it chosen and disabled, and Only manual vignette
-/// stays the choice that applies. The warnings cannot be seen yet, so a correction the
-/// person cannot fully see must not render (rule 20). The one check is `applies`; the change
-/// that draws the warning lines removes it, and with it `Ungated` and this parameter.
+/// stays the choice that applies. The one check is `applies`; the change that lifts the
+/// gate removes it, and with it `Ungated` and this parameter.
 pub struct Tool<const GATED: bool>;
 
 /// Lens Correction as the app shows it, Lensfun database gated.
@@ -259,7 +260,7 @@ static MANUAL_VIGNETTE: [Row; 3] = [
     Row::Slider(Slider::new("steepness").decimals(1)),
 ];
 
-static ROWS: [Row; 5] = [
+static ROWS: [Row; 6] = [
     Row::Choice {
         control: "method",
         style: ChoiceStyle::List,
@@ -275,6 +276,9 @@ static ROWS: [Row; 5] = [
             end: &[],
         }],
     },
+    // Vignetting corrected over the camera's own shading compensation, under the rows that
+    // choose what is corrected, where Corrections done will come.
+    lensfun::SHADING_LINE,
     // The embedded method's own rows.
     Row::When {
         control: "method",
@@ -483,6 +487,10 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    fn noted(&self) -> &'static [&'static str] {
+        &lensfun::NOTED
     }
 
     /// The method lists Embedded metadata only on a raw that carries corrections, as

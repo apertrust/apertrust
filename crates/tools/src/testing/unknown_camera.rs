@@ -24,6 +24,7 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::definition::{ProcessingDefinition, Tab, ToolDefinition};
 use crate::processing::lens_correction::LENSFUN_DATABASE;
+use crate::processing::lens_correction::lensfun::{NOT_APPLIED_LINE, NOTED, SHADING_LINE};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues};
 
 /// The camera [`UnknownCamera`] names, which lensfun's database has none of.
@@ -44,7 +45,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         "unknown_camera",
         &[Tab {
             id: None,
-            rows: &[],
+            // The note it makes the operation give shows on its warning line, as the
+            // tool's check holds every tool that owns `lens` to.
+            rows: &[NOT_APPLIED_LINE, SHADING_LINE],
         }],
     ),
     version: 1,
@@ -80,6 +83,10 @@ impl ProcessingTool for UnknownCamera {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    fn noted(&self) -> &'static [&'static str] {
+        &NOTED
     }
 
     fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {

@@ -180,6 +180,10 @@ impl ProcessingTool for Noted {
         &NOTED_OWNS
     }
 
+    fn noted(&self) -> &'static [&'static str] {
+        &[NOTED]
+    }
+
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
         let amount = values.number("amount").unwrap_or(0.5);
         vec![Setting::new("noting", "amount", Value::Float(amount))]
@@ -298,11 +302,9 @@ static LUMIX_DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     decimals: 0,
                 }),
                 Row::Line {
-                    start: LineStart::Warning(&[
-                        "camera_not_detected",
-                        "lens_not_found",
-                        "shading_overcorrected",
-                    ]),
+                    // Every note the operation lists has a line, as the tools' check holds
+                    // a tool that owns `lens` to.
+                    start: LineStart::Warning(&LUMIX_NOTED),
                     readouts: &[],
                     end: &[End::Show("exposure")],
                 },
@@ -331,6 +333,16 @@ static LUMIX_OWNS: [Owned; 6] = [
     Owned::new("lens", "distance"),
 ];
 
+/// The notes the lens operation lists, each the id of [`Lumix`]'s warning line it turns on.
+static LUMIX_NOTED: [&str; 6] = [
+    "database_unavailable",
+    "camera_not_detected",
+    "camera_not_found",
+    "lens_not_detected",
+    "lens_not_found",
+    "shading_overcorrected",
+];
+
 impl ProcessingTool for Lumix {
     fn definition(&self) -> &'static ProcessingDefinition {
         &LUMIX_DEFINITION
@@ -338,6 +350,10 @@ impl ProcessingTool for Lumix {
 
     fn owns(&self) -> &'static [Owned] {
         &LUMIX_OWNS
+    }
+
+    fn noted(&self) -> &'static [&'static str] {
+        &LUMIX_NOTED
     }
 
     /// The Lensfun method, every correction as the operation's defaults ask, on the DMC-G1

@@ -849,6 +849,18 @@ tool-lens_correction-unavailable-not_recorded = Korekcje tego zdjęcia ich nie z
 tool-lens_correction-unavailable-method_not_applied = Metoda korekcji nie może działać na tym zdjęciu.
 tool-lens_correction-unavailable-lensfun_not_ported = Baza Lensfun nie jest jeszcze dostępna. Wybierz „Tylko manualne winietowanie”, aby to zastosować.
 tool-lens_correction-unavailable-monochrome = Zdjęcie monochromatyczne nie ma barwnych obwódek do skorygowania.
+tool-lens_correction-warning-database_unavailable = Profile obiektywów nie są dostępne w tej instalacji.
+tool-lens_correction-warning-database_unavailable-promise = Nie można odczytać bazy Lensfun w tej instalacji, więc tryb Baza Lensfun niczego nie koryguje. Manualna korekcja winietowania nadal działa.
+tool-lens_correction-warning-camera_not_detected = Nie wykryto aparatu: wybierz go z listy
+tool-lens_correction-warning-camera_not_detected-promise = Metadane zdjęcia nie podają jego aparatu. Wybierz go z listy Model aparatu; do tego czasu nic nie jest korygowane.
+tool-lens_correction-warning-camera_not_found = Brak aparatu w bazie Lensfun
+tool-lens_correction-warning-camera_not_found-promise = Aparatu tego zdjęcia nie ma w bazie danych Lensfun. Wybierz swój aparat z listy Model aparatu.
+tool-lens_correction-warning-lens_not_detected = Nie wykryto obiektywu: wybierz go z listy
+tool-lens_correction-warning-lens_not_detected-promise = Metadane zdjęcia nie podają jego obiektywu. Wybierz go z listy Model obiektywu, a potem wpisz jego ogniskową i przysłonę.
+tool-lens_correction-warning-lens_not_found = Brak obiektywu w bazie Lensfun
+tool-lens_correction-warning-lens_not_found-promise = Obiektywu tego zdjęcia nie ma w bazie danych Lensfun dla tego aparatu. Wybierz swój obiektyw z listy Model obiektywu.
+tool-lens_correction-warning-shading_overcorrected = Winietowanie może być nadmiernie skorygowane
+tool-lens_correction-warning-shading_overcorrected-promise = Kompensacja zacienienia w aparacie skorygowała już winietowanie w danych raw, a Lensfun koryguje je ponownie, co może rozjaśnić narożniki. Wyłącz korekcję winietowania albo wyłącz kompensację zacienienia w aparacie przy przyszłych zdjęciach.
 
 ## Obrót i perspektywa (docs/tools/rotate-and-perspective.md)
 

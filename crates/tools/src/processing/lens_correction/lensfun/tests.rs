@@ -19,7 +19,7 @@ use apertrust_operations::lens::{self, Lens};
 use apertrust_plugin::{ExifLens, Kind, Operation, Value};
 
 use super::*;
-use crate::definition::{ComputeEnd, ControlKind, End};
+use crate::definition::{ComputeEnd, ControlKind, End, LineStart};
 use crate::{Base, ProcessingTool, check};
 
 use super::super::{EMBEDDED_METADATA, LENSFUN_DATABASE, ONLY_MANUAL_VIGNETTE, Ungated};
@@ -594,7 +594,7 @@ fn a_number_is_brought_within_its_range() {
 /// Scale's end item is a compute that reads the operation's `lensfun_autoscale` on `lens`.
 #[test]
 fn scale_s_compute_reads_the_operation_s_automatic_scale() {
-    let Row::Slider(slider) = &ROWS[4] else {
+    let Row::Slider(slider) = &ROWS[5] else {
         panic!("Scale is a slider");
     };
     assert_eq!(slider.control, "scale");
@@ -698,4 +698,67 @@ fn the_lensfun_defaults_sweep_inside_the_schema_for_every_photo() {
     ] {
         assert!(check::sweep(&Ungated, OPERATIONS, &image).is_empty());
     }
+}
+
+/// The warning line of Lensfun's rows, under Lens model: the five notes the render copies
+/// the photo for, the database before the camera and the camera before the lens, so one
+/// shows at a time (decision 171), and a line with no end item.
+#[test]
+fn the_not_applied_warning_line_is_under_lens_model_with_the_five_notes_in_order() {
+    let Row::LensList { control, .. } = &ROWS[1] else {
+        panic!("Lens model is the second row");
+    };
+    assert_eq!(*control, "lens_model");
+    let Row::Line {
+        start: LineStart::Warning(ids),
+        readouts,
+        end,
+    } = &ROWS[2]
+    else {
+        panic!("the warning line is under Lens model: {:?}", ROWS[2]);
+    };
+    assert_eq!(
+        *ids,
+        [
+            "database_unavailable",
+            "camera_not_detected",
+            "camera_not_found",
+            "lens_not_detected",
+            "lens_not_found",
+        ]
+    );
+    assert!(readouts.is_empty() && end.is_empty());
+}
+
+/// The shading warning's line is under Corrections, above the method's own rows, and none
+/// of the six lines is a pure check's: only the operation's note turns it on.
+#[test]
+fn the_shading_warning_line_is_under_corrections_and_a_note_alone_turns_the_lines_on() {
+    let rows = &Ungated.definition().tool.tabs[0].rows;
+    let corrections = rows
+        .iter()
+        .position(|row| {
+            row.controls() == ["corrections"]
+                || row.rows().iter().any(|r| r.controls() == ["corrections"])
+        })
+        .expect("Corrections has a row");
+    assert!(matches!(
+        &rows[corrections + 1],
+        Row::Line {
+            start: LineStart::Warning(["shading_overcorrected"]),
+            end: [],
+            ..
+        }
+    ));
+    let image = crate::testing::image();
+    let defaults = Ungated.defaults(&image, &Base::new(OPERATIONS, &image));
+    for id in NOTED {
+        assert!(!Ungated.warning(id, &defaults, &image), "{id}");
+    }
+    // Every note is a line, and every warning of the page is a note.
+    let mut warnings = Ungated.definition().warnings();
+    warnings.sort_unstable();
+    let mut noted = NOTED.to_vec();
+    noted.sort_unstable();
+    assert_eq!(warnings, noted);
 }

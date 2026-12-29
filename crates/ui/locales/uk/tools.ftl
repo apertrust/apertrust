@@ -851,6 +851,18 @@ tool-lens_correction-unavailable-not_recorded = Корекції цього фо
 tool-lens_correction-unavailable-method_not_applied = Метод корекції не може діяти на цьому фото.
 tool-lens_correction-unavailable-lensfun_not_ported = База даних Lensfun ще недоступна. Виберіть «Лише ручна корекція віньєтування», щоб застосувати це.
 tool-lens_correction-unavailable-monochrome = Монохромне фото не має кольорової кайми, яку можна виправити.
+tool-lens_correction-warning-database_unavailable = Профілі об'єктивів недоступні в цьому встановленні.
+tool-lens_correction-warning-database_unavailable-promise = Базу даних Lensfun не вдається прочитати в цьому встановленні, тож метод «База даних Lensfun» нічого не коригує. Ручна корекція віньєтування діє й надалі.
+tool-lens_correction-warning-camera_not_detected = Камеру не визначено: виберіть її зі списку
+tool-lens_correction-warning-camera_not_detected-promise = Метадані фото не називають його камеру. Виберіть її зі списку «Модель камери»; до того нічого не коригується.
+tool-lens_correction-warning-camera_not_found = Камери немає в базі даних Lensfun
+tool-lens_correction-warning-camera_not_found-promise = Камери цього фото немає в базі даних Lensfun. Виберіть свою камеру зі списку «Модель камери».
+tool-lens_correction-warning-lens_not_detected = Об'єктив не визначено: виберіть його зі списку
+tool-lens_correction-warning-lens_not_detected-promise = Метадані фото не називають його об'єктив. Виберіть його зі списку «Модель об'єктива», потім введіть фокусну відстань і діафрагму.
+tool-lens_correction-warning-lens_not_found = Об'єктива немає в базі даних Lensfun
+tool-lens_correction-warning-lens_not_found-promise = Об'єктива цього фото немає в базі даних Lensfun для цієї камери. Виберіть свій об'єктив зі списку «Модель об'єктива».
+tool-lens_correction-warning-shading_overcorrected = Віньєтування може бути надмірно скориговане
+tool-lens_correction-warning-shading_overcorrected-promise = Функція компенсації віньєтування в камері вже усунула віньєтування в raw даних, а Lensfun коригує його повторно, що може призвести до надмірного освітлення кутів. Виключіть віньєтування зі списку корекцій або вимкніть функцію компенсації віньєтування в камері для майбутніх знімків.
 
 ## Обертання та перспектива (docs/tools/rotate-and-perspective.md)
 

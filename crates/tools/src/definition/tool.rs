@@ -888,6 +888,22 @@ impl ProcessingDefinition {
             .collect()
     }
 
+    /// Every warning on a warning line ([`LineStart::Warning`]), in the page's order, a
+    /// slider's end warning left out.
+    pub fn warning_lines(&self) -> Vec<&'static str> {
+        (self.rows())
+            .filter_map(|row| match row {
+                Row::Line {
+                    start: LineStart::Warning(ids),
+                    ..
+                } => Some(*ids),
+                _ => None,
+            })
+            .flatten()
+            .copied()
+            .collect()
+    }
+
     /// Every action of the tool with whether it is not ported, in the page's order: each
     /// action at its rows' ends, a menu button's own and then each of its menu's, which is
     /// as ported as its button, and each compute (decision 107).

@@ -38,7 +38,7 @@ use apertrust_plugin::{ImageContext, ParamValues, text};
 
 use crate::definition::{
     ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Field, FieldList, FieldOf,
-    Fields, Row, Separator, Slider, Unit,
+    Fields, LineStart, Row, Separator, Slider, Unit,
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::{Base, ControlValue, Controls, Owned, Setting, ToolValues};
@@ -75,6 +75,45 @@ const CAMERA_NOT_FOUND: &str = "camera_not_found";
 const CAMERA_NOT_DETECTED: &str = "camera_not_detected";
 const LENS_NOT_FOUND: &str = "lens_not_found";
 const LENS_NOT_DETECTED: &str = "lens_not_detected";
+/// The note that says lensfun's database cannot be read, and the one that says vignetting
+/// is corrected a second time over the camera's own shading compensation.
+const DATABASE_UNAVAILABLE: &str = "database_unavailable";
+const SHADING_OVERCORRECTED: &str = "shading_overcorrected";
+
+/// The operation's six notes, each the id of a warning line of the tool (decision 171),
+/// which [`crate::check::accept`] holds to the operation's manifest: the Lensfun method's
+/// five reasons it corrects nothing, then the shading warning.
+pub static NOTED: [&str; 6] = [
+    DATABASE_UNAVAILABLE,
+    CAMERA_NOT_DETECTED,
+    CAMERA_NOT_FOUND,
+    LENS_NOT_DETECTED,
+    LENS_NOT_FOUND,
+    SHADING_OVERCORRECTED,
+];
+
+/// The warning line under Lens model, showing the first of the operation's notes that its
+/// render copies the photo for that is on, which is the one of them the operation gives
+/// (`apertrust-op-lens`): the database before the camera, the camera before the lens.
+pub const NOT_APPLIED_LINE: Row = Row::Line {
+    start: LineStart::Warning(&[
+        DATABASE_UNAVAILABLE,
+        CAMERA_NOT_DETECTED,
+        CAMERA_NOT_FOUND,
+        LENS_NOT_DETECTED,
+        LENS_NOT_FOUND,
+    ]),
+    readouts: &[],
+    end: &[],
+};
+
+/// The warning line under Corrections, beside the row that fixes it: vignetting corrected
+/// over the camera's own shading compensation.
+pub const SHADING_LINE: Row = Row::Line {
+    start: LineStart::Warning(&[SHADING_OVERCORRECTED]),
+    readouts: &[],
+    end: &[],
+};
 
 /// The most bytes of a camera's or a lens's name, darktable's `char[128]` with its
 /// terminator.
@@ -164,7 +203,7 @@ const fn same(control: &'static str, param: &'static str) -> Mapping {
 /// The rows of Lensfun database, shown while it is the method: the rows that choose the
 /// camera and the lens, the line of focal length, aperture and distance, then the rest, in
 /// darktable's order (`gui_init`, `lens.cc:4869-5110`).
-pub static ROWS: [Row; 8] = [
+pub static ROWS: [Row; 9] = [
     Row::LensList {
         control: "camera_model",
         not_found: CAMERA_NOT_FOUND,
@@ -175,6 +214,9 @@ pub static ROWS: [Row; 8] = [
         not_found: LENS_NOT_FOUND,
         not_detected: LENS_NOT_DETECTED,
     },
+    // Why nothing is corrected, under the row that names the lens, as the one warning line
+    // the Lensfun method's notes give at a time.
+    NOT_APPLIED_LINE,
     // `[50] mm  f/ [5.6]  [1000] m`, darktable's `dt_gui_hbox` of three editable
     // comboboxes (`lens.cc:4906-4932`), each typed or chosen from the values for the lens
     // found (`lists`). A focal length or an aperture the photo records none of is 0, which

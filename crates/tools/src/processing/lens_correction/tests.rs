@@ -186,7 +186,7 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
     assert_eq!(controls, shown);
     assert_eq!(DEFINITION.kept, ["crop_factor"]);
     assert!(matches!(
-        ROWS[2],
+        ROWS[3],
         Row::When {
             control: "method",
             is: ["embedded_metadata"],
@@ -198,7 +198,7 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
         }
     ));
     assert!(matches!(
-        ROWS[3],
+        ROWS[4],
         Row::When {
             control: "method",
             is: ["lensfun_database"],
@@ -206,7 +206,7 @@ fn its_page_is_the_embedded_method_s_in_darktable_s_order() {
         }
     ));
     assert!(matches!(
-        ROWS[4],
+        ROWS[5],
         Row::Group(Group {
             id: "manual_vignette_correction",
             kind: GroupKind::Collapsible,

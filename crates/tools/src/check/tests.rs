@@ -15,7 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::Value;
+use apertrust_plugin::{
+    Domain, ImageDesc, Kernel, Manifest, Param, PrepareError, Prepared, Schema, Slot, Value,
+};
 
 use super::*;
 use crate::definition::{
@@ -1084,4 +1086,233 @@ fn a_field_s_list_reads_what_an_operation_its_tool_drives_computes() {
             },
         }]
     );
+}
+
+/// An operation that lists two notes, `alpha` and `beta` (decision 171), and does nothing
+/// else; [`Lined`] owns its one parameter.
+struct Noting;
+
+static NOTING_MANIFEST: Manifest = Manifest {
+    id: "noting",
+    version: 1,
+    slot: Slot {
+        stage: Stage::WorkingSpace,
+        order: 99.5,
+    },
+    second_slot: None,
+    domain: Domain::Scene,
+    layers: false,
+    differentiable: false,
+    radius: 0,
+    default_enabled: false,
+    photo_mode_views: &[],
+    views: &[],
+    readouts: &[],
+    provenance: None,
+    notes: &["alpha", "beta"],
+};
+
+static NOTING_SCHEMA: Schema = Schema {
+    version: 1,
+    params: &[Param {
+        name: "amount",
+        kind: Kind::Float {
+            default: 0.0,
+            min: 0.0,
+            max: 1.0,
+        },
+    }],
+};
+
+static NOTING_KERNEL: Kernel = Kernel {
+    name: "noting",
+    wgsl: "",
+    derivatives: false,
+};
+
+impl Operation for Noting {
+    fn manifest(&self) -> &'static Manifest {
+        &NOTING_MANIFEST
+    }
+
+    fn schema(&self) -> &'static Schema {
+        &NOTING_SCHEMA
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        &NOTING_KERNEL
+    }
+
+    fn defaults(&self, _: &ImageContext) -> ParamValues {
+        NOTING_SCHEMA.defaults()
+    }
+
+    fn prepare(
+        &self,
+        _: &ParamValues,
+        _: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, PrepareError> {
+        Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
+    }
+}
+
+/// A tool owning `noting`'s amount, whose page holds the warning lines `lines` (each its
+/// own line), a slider's end warning `end` where given, and which says `noted` are turned
+/// on by notes.
+struct Lined {
+    definition: &'static ProcessingDefinition,
+    noted: &'static [&'static str],
+}
+
+impl ProcessingTool for Lined {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        self.definition
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        static OWNS: [Owned; 1] = [Owned::new("noting", "amount")];
+        &OWNS
+    }
+
+    fn noted(&self) -> &'static [&'static str] {
+        self.noted
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+}
+
+fn lined(
+    lines: &[&'static str],
+    end: Option<&'static str>,
+    noted: &'static [&'static str],
+) -> Lined {
+    let mut rows = vec![Row::Slider(match end {
+        Some(id) => Slider::new("amount").end(End::Warning(id)),
+        None => Slider::new("amount"),
+    })];
+    for line in lines {
+        rows.push(Row::Line {
+            start: LineStart::Warning(Box::leak(vec![*line].into())),
+            readouts: &[],
+            end: &[],
+        });
+    }
+    let tabs: &'static [Tab] = Box::leak(Box::new([Tab {
+        id: None,
+        rows: Box::leak(rows.into()),
+    }]));
+    let base = fake("lined", &[], Vec::new()).definition;
+    Lined {
+        definition: Box::leak(Box::new(ProcessingDefinition {
+            tool: ToolDefinition { tabs, ..base.tool },
+            ..*base
+        })),
+        noted,
+    }
+}
+
+/// Every note an operation's manifest lists has a warning line of its id in the tool that
+/// owns the operation, which the tool says a note turns on, and a warning line the tool
+/// says a note turns on is one the manifest lists (decision 171); a line no note turns on,
+/// as a pure check's, is free.
+#[test]
+fn a_note_has_a_warning_line_and_a_line_a_note_turns_on_is_a_note() {
+    let operations: [&dyn Operation; 1] = [&Noting];
+    let refused = |tool: Lined| accept(&[&tool], &operations).1.into_iter().next();
+    let error = |error| {
+        Some(Rejected {
+            tool: "lined",
+            error,
+        })
+    };
+    let missing = |note| {
+        error(ToolError::NoteWithoutLine {
+            operation: "noting",
+            note,
+        })
+    };
+    // A line for each note, one at a time or more, and the tool saying so.
+    assert_eq!(
+        refused(lined(&["alpha", "beta"], None, &["alpha", "beta"])),
+        None
+    );
+    assert_eq!(
+        refused(lined(&["beta", "alpha"], None, &["beta", "alpha"])),
+        None
+    );
+    // A line of the check's own, which no note turns on, beside them.
+    assert_eq!(
+        refused(lined(&["alpha", "beta", "own"], None, &["alpha", "beta"])),
+        None
+    );
+    // A note with its line that the tool doesn't say a note turns on, so the line would
+    // not be said as the note begins.
+    assert_eq!(
+        refused(lined(&["alpha", "beta"], None, &[])),
+        missing("alpha")
+    );
+    assert_eq!(
+        refused(lined(&["alpha", "beta"], None, &["alpha"])),
+        missing("beta")
+    );
+    // A manifest note with no line: none at all, or only the other's.
+    assert_eq!(refused(lined(&[], None, &[])), missing("alpha"));
+    assert_eq!(
+        refused(lined(&["alpha"], None, &["alpha"])),
+        missing("beta")
+    );
+    assert_eq!(refused(lined(&["beta"], None, &[])), missing("alpha"));
+    // A warning at a slider's end is no line: the note is shown on a line.
+    assert_eq!(
+        refused(lined(&["alpha"], Some("beta"), &["alpha"])),
+        missing("beta")
+    );
+    // A line a note turns on that names no note: a typo of one, or one the manifest lacks.
+    let unnoted = |line| error(ToolError::LineWithoutNote(line));
+    assert_eq!(
+        refused(lined(
+            &["alpha", "beta", "alphas"],
+            None,
+            &["alpha", "beta", "alphas"]
+        )),
+        unnoted("alphas")
+    );
+    // A note the tool says it turns on that is no line of its page.
+    assert_eq!(
+        refused(lined(&["alpha", "beta"], None, &["alpha", "beta", "gamma"])),
+        unnoted("gamma")
+    );
+}
+
+/// The built-in tools hold, with the operations: Lens Correction has a warning line of each
+/// of the six notes the lens operation lists, which it says its notes turn on.
+#[test]
+fn lens_correction_has_a_warning_line_for_each_of_the_lens_operation_s_notes() {
+    use crate::processing::lens_correction::{LensCorrection, Ungated, lensfun};
+    let lens = OPERATIONS
+        .iter()
+        .find(|operation| operation.manifest().id == "lens")
+        .expect("the lens operation is built in");
+    assert_eq!(lens.manifest().notes, lensfun::NOTED);
+    for tool in [&LensCorrection as &dyn ProcessingTool, &Ungated] {
+        assert_eq!(tool.noted(), lensfun::NOTED);
+        let (accepted, rejected) = accept(&[tool], OPERATIONS);
+        assert_eq!((accepted.len(), rejected), (1, Vec::new()));
+        // The page's order: the shading line under Corrections, then the five under Lens
+        // model.
+        assert_eq!(
+            tool.definition().warning_lines(),
+            [
+                "shading_overcorrected",
+                "database_unavailable",
+                "camera_not_detected",
+                "camera_not_found",
+                "lens_not_detected",
+                "lens_not_found",
+            ]
+        );
+    }
 }
