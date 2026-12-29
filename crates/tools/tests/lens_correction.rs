@@ -982,6 +982,84 @@ fn n16_the_camera_and_the_lens_each_have_a_lens_list_row() {
     }
 }
 
+/// The three fields' lists are cut to the lens the operation finds: each field's list reads
+/// the operation's range of that lens, the session is told to compute them while the
+/// Lensfun method shows the line, and the tool lists darktable's values from what `lens`
+/// gives for a photo's lens, a zoom's range, and for a photo whose lens is not found, none.
+#[test]
+fn n16_the_fields_lists_are_cut_to_the_lens_the_operation_finds() {
+    let definition = UNGATED.definition();
+    let reads: Vec<_> = definition
+        .rows()
+        .filter_map(|row| match row {
+            Row::Fields(fields) => Some(fields),
+            _ => None,
+        })
+        .flat_map(|line| line.fields)
+        .map(|field| {
+            let list = field.of.list().expect("a list on each field");
+            let ids: Vec<_> = list.reads.iter().map(|read| read.id).collect();
+            assert!(list.reads.iter().all(|read| read.operation == LENS));
+            ids
+        })
+        .collect();
+    assert_eq!(
+        reads,
+        [
+            vec![lens::LENSFUN_MIN_FOCAL, lens::LENSFUN_MAX_FOCAL],
+            vec![lens::LENSFUN_MIN_APERTURE],
+            vec![lens::LENSFUN_MIN_FOCAL],
+        ]
+    );
+    // The values are asked for only while the Lensfun method's rows show.
+    let reported = |method: u32| {
+        let mut values = definition.defaults();
+        values.set("method", ControlValue::Choice(method));
+        (definition.computed(&values).into_iter())
+            .map(|(computed, shown)| (computed.id, computed.operation, shown))
+            .collect::<Vec<_>>()
+    };
+    for (method, shown) in [(0, false), (1, true), (2, false)] {
+        assert_eq!(
+            reported(method),
+            [
+                (lens::LENSFUN_MIN_FOCAL, LENS, shown),
+                (lens::LENSFUN_MAX_FOCAL, LENS, shown),
+                (lens::LENSFUN_MIN_APERTURE, LENS, shown),
+            ],
+            "method {method}"
+        );
+    }
+    // The lens the photo's names find, Canon's 8-15mm f/4 fisheye, gives its lists; the
+    // operation computes what the lists read from the photo's defaults.
+    let image = fisheye_40d();
+    let input = ImageDesc::rgba(84, 62);
+    let read_from = |params: &ParamValues| -> Vec<(&'static str, Option<f32>)> {
+        [
+            lens::LENSFUN_MIN_FOCAL,
+            lens::LENSFUN_MAX_FOCAL,
+            lens::LENSFUN_MIN_APERTURE,
+        ]
+        .map(|id| (id, Lens.computed(id, params, &image, &input)))
+        .to_vec()
+    };
+    let found = read_from(&lens::defaults(&image));
+    let list = |control| UNGATED.field_list(control, &found);
+    assert_eq!(list("focal_length"), [8.0, 10.0, 12.0, 14.0, 15.0]);
+    assert_eq!(&list("aperture")[..4], [4.0, 4.5, 5.0, 5.6]);
+    assert_eq!(list("aperture").last(), Some(&90.0));
+    assert_eq!(list("distance").len(), 25);
+    assert_eq!(list("target_geometry"), Vec::<f32>::new());
+    // A name nothing matches finds no lens, and so lists nothing.
+    let mut unknown = lens::defaults(&image);
+    unknown.set("lens", Value::Text("No such lens 1234mm".to_owned()));
+    let none = read_from(&unknown);
+    assert!(none.iter().all(|(_, value)| value.is_none()), "{none:?}");
+    for control in ["focal_length", "aperture", "distance"] {
+        assert!(UNGATED.field_list(control, &none).is_empty(), "{control}");
+    }
+}
+
 /// Scale's automatic scale is a compute whose read is `lensfun_autoscale` of `lens`: the
 /// operation gives a number for it, the tool writes it to Scale within its range, and a
 /// value the operation does not give writes nothing.

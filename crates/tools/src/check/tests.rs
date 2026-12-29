@@ -1048,3 +1048,40 @@ fn a_compute_reads_what_an_operation_its_tool_drives_computes() {
         }]
     );
 }
+
+/// Lens Correction's definition on a tool owning only grain's strength, so its fields' lists
+/// read what an operation computes that the tool owns no parameter of.
+struct UnowningLists;
+
+impl ProcessingTool for UnowningLists {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        crate::processing::lens_correction::Ungated.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        static OWNS: [Owned; 1] = [Owned::new("grain", "strength")];
+        &OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+}
+
+/// A list of a field of a control's is cut to only what an operation its tool owns a
+/// parameter of computes, as a computed row and a compute end item read (decision 87): the
+/// lists are checked before the compute that Scale's end item reads.
+#[test]
+fn a_field_s_list_reads_what_an_operation_its_tool_drives_computes() {
+    let (_, rejected) = accept(&[&UnowningLists], OPERATIONS);
+    assert_eq!(
+        rejected,
+        [Rejected {
+            tool: "lens_correction",
+            error: ToolError::ComputedOperation {
+                computed: "lensfun_min_focal",
+                operation: "lens",
+            },
+        }]
+    );
+}

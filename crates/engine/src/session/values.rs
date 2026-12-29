@@ -485,7 +485,7 @@ impl Open {
                 let computed = definition.computed(&values);
                 for (row, (value, shown)) in computed.iter().enumerate() {
                     if *shown {
-                        shown_computed.push((at, row, **value));
+                        shown_computed.push((at, row, *value));
                     }
                 }
                 ToolState {

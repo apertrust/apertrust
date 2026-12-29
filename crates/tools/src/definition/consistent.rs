@@ -240,6 +240,9 @@ impl ProcessingDefinition {
         // Its lines of fields' ids, and the values they work out.
         let (mut lines, mut worked, mut shown_in_fields) =
             (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        // What its lists are cut to, each by id with its operation: two lists may read the
+        // same value, and no row of a computed value's is one of them.
+        let mut list_reads: Vec<(&str, &str)> = Vec::new();
         for &Placed { row, ref at } in &placed {
             // A group with no rows has nothing behind it yet; rows following a control
             // must be rows.
@@ -635,6 +638,22 @@ impl ProcessingDefinition {
                     if !lines.insert(fields.id) {
                         return Err(DefinitionError::Fields(fields.id));
                     }
+                    for read in fields
+                        .fields
+                        .iter()
+                        .filter_map(|field| field.of.list())
+                        .flat_map(|list| list.reads)
+                    {
+                        let known = list_reads.iter().find(|(id, _)| *id == read.id);
+                        if computed.contains(read.id)
+                            || known.is_some_and(|(_, operation)| *operation != read.operation)
+                        {
+                            return Err(DefinitionError::DuplicateComputed(read.id));
+                        }
+                        if known.is_none() {
+                            list_reads.push((read.id, read.operation));
+                        }
+                    }
                     for field in fields.fields {
                         let holds = match field.of {
                             FieldOf::Worked { id, .. } => worked.insert(id),
@@ -703,7 +722,7 @@ impl ProcessingDefinition {
                     if !is_id(id) {
                         return Err(DefinitionError::Id(id));
                     }
-                    if !computed.insert(*id) {
+                    if !computed.insert(*id) || list_reads.iter().any(|(read, _)| read == id) {
                         return Err(DefinitionError::DuplicateComputed(id));
                     }
                 }

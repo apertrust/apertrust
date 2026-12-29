@@ -363,16 +363,7 @@ fn admit(
             });
         }
     }
-    // And each a compute end item reads.
-    let computes = (definition.rows().flat_map(Row::end)).filter_map(End::compute);
-    for read in computes.flat_map(|end| end.computed) {
-        if !owns.iter().any(|owned| owned.operation == read.operation) {
-            return Err(ToolError::ComputedOperation {
-                computed: read.id,
-                operation: read.operation,
-            });
-        }
-    }
+    reads_owned(definition, owns)?;
     for picker in definition.pickers {
         let operation = picker.operation;
         let picked = || ToolError::PickerOperation {
@@ -642,6 +633,29 @@ pub fn switched_defaults(
             )
         })
         .collect()
+}
+
+/// Whether each value a field's list is cut to, and a compute end item reads, is computed by
+/// an operation the tool drives ([`ToolError::ComputedOperation`]).
+fn reads_owned(definition: &ProcessingDefinition, owns: &[Owned]) -> Result<(), ToolError> {
+    let computes = (definition.rows().flat_map(Row::end)).filter_map(End::compute);
+    let lists = (definition.rows())
+        .filter_map(|row| match row {
+            Row::Fields(fields) => Some(fields),
+            _ => None,
+        })
+        .flat_map(|fields| fields.fields)
+        .filter_map(|field| field.of.list())
+        .flat_map(|list| list.reads);
+    for read in lists.chain(computes.flat_map(|end| end.computed)) {
+        if !owns.iter().any(|owned| owned.operation == read.operation) {
+            return Err(ToolError::ComputedOperation {
+                computed: read.id,
+                operation: read.operation,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Whether each of `definition`'s text controls maps, as it is, one text parameter of the

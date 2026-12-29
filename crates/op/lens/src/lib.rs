@@ -121,7 +121,10 @@ impl Operation for Lens {
 
     /// [`LENSFUN_AUTOSCALE`]: the Lensfun method's automatic scale, [`lensfun_autoscale`];
     /// [`CORRECTIONS_DONE`]: the option of [`MODIFY_FLAGS`] the corrections done name,
-    /// [`corrections_done`], none where the embedded method refuses the settings.
+    /// [`corrections_done`], none where the embedded method refuses the settings;
+    /// [`LENSFUN_MIN_FOCAL`], [`LENSFUN_MAX_FOCAL`] and [`LENSFUN_MIN_APERTURE`]: the range
+    /// of the lens the stored names find, [`lensfun_range`], for the lists of the tool's
+    /// focal length, aperture and distance (decision 171).
     fn computed(
         &self,
         id: &str,
@@ -133,6 +136,9 @@ impl Operation for Lens {
             LENSFUN_AUTOSCALE => lensfun_autoscale(params, image),
             // A whole number from 0 to 7, exact in an `f32`.
             CORRECTIONS_DONE => corrections_done(params, image).map(|done| done as f32),
+            LENSFUN_MIN_FOCAL | LENSFUN_MAX_FOCAL | LENSFUN_MIN_APERTURE => {
+                lensfun_range(id, params)
+            }
             _ => None,
         }
     }
@@ -163,6 +169,14 @@ impl Operation for Lens {
 /// The id of what [`Operation::computed`] gives: the Lensfun method's automatic scale,
 /// darktable's Scale's auto button (`_autoscale_pressed_lf`).
 pub const LENSFUN_AUTOSCALE: &str = "lensfun_autoscale";
+
+/// The ids of what [`Operation::computed`] gives for the lens the Lensfun method's stored
+/// names find (`lens.cc`'s `_lens_set`, which cuts the lists of focal length, aperture and
+/// distance to it): its `MinFocal`, its `MaxFocal` and its widest aperture, `MinAperture`,
+/// each none where no lens is found.
+pub const LENSFUN_MIN_FOCAL: &str = "lensfun_min_focal";
+pub const LENSFUN_MAX_FOCAL: &str = "lensfun_max_focal";
+pub const LENSFUN_MIN_APERTURE: &str = "lensfun_min_aperture";
 
 /// The id of what [`Operation::computed`] gives: the corrections done, for the tool's
 /// readout (decision 171), the option of [`MODIFY_FLAGS`] whose bits they are.
@@ -408,6 +422,23 @@ pub fn lensfun_autoscale(params: &ParamValues, image: &ImageContext) -> Option<f
         },
         [image.width, image.height],
     ))
+}
+
+/// What the lens of the Lensfun method's stored names says of itself, by the id of
+/// [`LENSFUN_MIN_FOCAL`], [`LENSFUN_MAX_FOCAL`] or [`LENSFUN_MIN_APERTURE`]: the first lens
+/// the lens's name finds on the camera the camera's name alone finds, or on every mount
+/// without one, as [`lensfun_autoscale`] searches it. `None` where no lens is found, where
+/// the name is empty, or where lensfun's database is unavailable.
+pub fn lensfun_range(id: &str, params: &ParamValues) -> Option<f32> {
+    let database = lensfun::database().ok()?;
+    let camera = lensfun::stored_camera(database, params.text("camera"));
+    let lens = lensfun::stored_lens(database, camera, params.text("lens"))?;
+    match id {
+        LENSFUN_MIN_FOCAL => Some(lens.min_focal),
+        LENSFUN_MAX_FOCAL => Some(lens.max_focal),
+        LENSFUN_MIN_APERTURE => Some(lens.min_aperture),
+        _ => None,
+    }
 }
 
 /// The warp interpolator the image context names, as `apertrust-color` computes it.

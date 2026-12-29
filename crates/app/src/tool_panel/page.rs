@@ -22,8 +22,8 @@
 use apertrust_base::settings::Kind;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{
-    ControlKind, End, Fact, Field, FieldOf, Fields, Group, GroupKind, LineStart, OpensIn, Row,
-    SettingRow, ToolDefinition, Word, messages,
+    ControlKind, End, Fact, Field, FieldList, FieldOf, Fields, Group, GroupKind, LineStart,
+    OpensIn, Row, SettingRow, ToolDefinition, Word, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -204,6 +204,14 @@ pub trait Rows {
     /// utility has none.
     fn control_field(&self, _control: &str) -> Option<ControlField> {
         None
+    }
+
+    /// The values the field of the control `control` offers from its chevron, cut to what
+    /// the session reported for the photo ([`FieldList::reads`]), in the order they are
+    /// listed; none where there is no lens to cut them to, or on a page that has no such
+    /// control. A utility has none.
+    fn field_list(&self, _control: &str, _list: &FieldList) -> Vec<f32> {
+        Vec::new()
     }
 
     /// The options of its choice setting `row` that cannot be chosen now, by index, and
@@ -483,6 +491,9 @@ struct Shown {
     value: f64,
     range: (f32, f32),
     decimals: u8,
+    /// The values it offers from its chevron with the words that list each, none where the
+    /// field offers no list; empty where it has no values to offer for now.
+    list: Option<Vec<(f64, String)>>,
 }
 
 /// What `field` shows, from the page's words and values.
@@ -512,6 +523,7 @@ fn shown_field(page: &dyn Rows, field: &Field) -> Shown {
                     _ => (0.0, 0.0),
                 },
                 decimals: setting.decimals,
+                list: None,
             }
         }
         &FieldOf::Worked { id, .. } => {
@@ -528,12 +540,14 @@ fn shown_field(page: &dyn Rows, field: &Field) -> Shown {
                 value: widen(value),
                 range: (0.0, WORKED),
                 decimals: 0,
+                list: None,
             }
         }
         &FieldOf::Control {
             control,
             decimals,
             unknown,
+            list,
         } => {
             let name = words.text(&messages::full(tool, control));
             let promise = words.text(&messages::promise(tool, control));
@@ -554,8 +568,39 @@ fn shown_field(page: &dyn Rows, field: &Field) -> Shown {
                 value: widen(value),
                 range: shown.map_or((0.0, 0.0), |shown| shown.range),
                 decimals,
+                list: list.map(|list| {
+                    (page.field_list(control, &list).into_iter())
+                        .map(|value| (widen(value), entry_words(words, field, value, decimals)))
+                        .collect()
+                }),
             }
         }
+    }
+}
+
+/// The words that list `value` in the list of `field`: the number at the decimals the field
+/// shows, without the zeros after its last digit, after the separator and with the unit the
+/// field writes, "f/5.6", "50 mm", as the language writes the unit.
+fn entry_words(words: &Translator, field: &Field, value: f32, decimals: u8) -> String {
+    let number = words.format_number(f64::from(value), usize::from(decimals), false);
+    let separator = words.decimal_separator();
+    let number = if number.contains(separator) {
+        (number.trim_end_matches('0'))
+            .trim_end_matches(separator)
+            .to_owned()
+    } else {
+        number
+    };
+    let number = field.before.map_or(number.clone(), |before| {
+        format!("{}{number}", before.text())
+    });
+    match field.unit {
+        Some(unit) => {
+            let mut args = Args::new();
+            args.set("value", number);
+            words.text_with(&messages::unit_value(unit), Some(&args))
+        }
+        None => number,
     }
 }
 
@@ -601,6 +646,9 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
             // and shows the zeros after its last digit only where they are needed.
             if field.of.control().is_some() {
                 row = row.trimmed();
+                if let Some(list) = &shown.list {
+                    row = row.list(list);
+                }
                 if let Some(why) = &shown.refusal {
                     row = row.above(0.0, why);
                 }

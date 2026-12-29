@@ -527,6 +527,9 @@ field-value = { $control }: exact value
 # A slider's value field's name, the field holding the number alone; $unit is the unit as
 # unit-ev writes it.
 field-value-in = { $control }, in { $unit }
+# The button at the end of a value field that offers a list of values, which opens it;
+# $control is the field's full name.
+field-list = { $control }: list of values
 # The Match tick's tooltip; $value is the slider's value before Match.
 slider-before-match = Before Match: { $value }
 # The tooltip of a slider's value, shown with its unit, which a click makes a field; on

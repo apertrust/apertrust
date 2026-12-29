@@ -37,12 +37,13 @@
 use apertrust_plugin::{ImageContext, ParamValues, text};
 
 use crate::definition::{
-    ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Field, FieldOf, Fields, Row,
-    Separator, Slider, Unit,
+    ButtonIcon, ChoiceStyle, ComputeEnd, ComputedRead, End, Face, Field, FieldList, FieldOf,
+    Fields, Row, Separator, Slider, Unit,
 };
 use crate::mapping::{self, Map, Mapping};
 use crate::{Base, ControlValue, Controls, Owned, Setting, ToolValues};
 
+use super::lists::{APERTURE_READS, DISTANCE_READS, FOCAL_READS};
 use super::{DEFINITION, LENS};
 
 /// Target geometry's options, darktable's eight with a label, in the order of its enum
@@ -174,9 +175,10 @@ pub static ROWS: [Row; 8] = [
         not_found: LENS_NOT_FOUND,
         not_detected: LENS_NOT_DETECTED,
     },
-    // `[50] mm  f/ [5.6]  [1000] m`, darktable's `dt_gui_hbox` of three comboboxes
-    // (`lens.cc:4406-4432`), each typed. A focal length or an aperture the photo records
-    // none of is 0, which the field says.
+    // `[50] mm  f/ [5.6]  [1000] m`, darktable's `dt_gui_hbox` of three editable
+    // comboboxes (`lens.cc:4906-4932`), each typed or chosen from the values for the lens
+    // found (`lists`). A focal length or an aperture the photo records none of is 0, which
+    // the field says.
     Row::Fields(Fields {
         id: "focal_length_aperture_and_distance",
         words: "tool-lens_correction-focal_length_aperture_and_distance",
@@ -188,6 +190,9 @@ pub static ROWS: [Row; 8] = [
                     control: "focal_length",
                     decimals: 1,
                     unknown: true,
+                    list: Some(FieldList {
+                        reads: &FOCAL_READS,
+                    }),
                 },
                 before: None,
                 unit: Some(Unit::Millimetres),
@@ -197,6 +202,9 @@ pub static ROWS: [Row; 8] = [
                     control: "aperture",
                     decimals: 2,
                     unknown: true,
+                    list: Some(FieldList {
+                        reads: &APERTURE_READS,
+                    }),
                 },
                 before: Some(Separator::FNumber),
                 unit: None,
@@ -206,6 +214,9 @@ pub static ROWS: [Row; 8] = [
                     control: "distance",
                     decimals: 2,
                     unknown: false,
+                    list: Some(FieldList {
+                        reads: &DISTANCE_READS,
+                    }),
                 },
                 before: None,
                 unit: Some(Unit::Metres),

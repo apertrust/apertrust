@@ -58,6 +58,7 @@ use crate::mapping;
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub mod lensfun;
+mod lists;
 
 /// Lens Correction, `GATED` while Lensfun database is gated: `LensCorrection`, which the
 /// app shows, or `Ungated`, which the tests of its binding and its rows drive.
@@ -618,6 +619,12 @@ impl<const GATED: bool> ProcessingTool for Tool<GATED> {
         _image: &ImageContext,
     ) -> Option<Controls> {
         lensfun::apply(compute, computed, values)
+    }
+
+    /// The values Focal length, Aperture and Distance offer, darktable's for the lens found
+    /// (`lists`).
+    fn field_list(&self, control: &str, read: &[(&str, Option<f32>)]) -> Vec<f32> {
+        lists::field_list(control, read)
     }
 
     /// Its operation runs only while its binding sets it, which it does unless the method

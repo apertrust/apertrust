@@ -18,6 +18,7 @@
 //! works the value out for the edit as it stands and passes it to the tool's `apply`, as
 //! [`LensNames`]' Scale reads lens's automatic scale for the camera and lens chosen.
 
+use apertrust_tools::processing::lens_correction::Ungated;
 use apertrust_tools::testing::{AUTO_SCALE, LensNames};
 
 use super::*;
@@ -84,6 +85,61 @@ fn a_compute_reads_what_its_operation_computes_for_the_edit_as_it_stands() {
         matches!(failures(&events)[..], [SessionError::NotComputed { .. }]),
         "{events:?}"
     );
+    driven.writes();
+    remove(&path);
+}
+
+/// Lens Correction's three fields' lists are cut to the lens the tool's names find, which
+/// the session reports with the tool's state: the
+/// lens's shortest and longest focal length and its widest aperture; none for a lens
+/// lensfun lacks, and none while the tool is off, when the edit plans no lens.
+#[test]
+fn the_values_carry_the_range_of_the_lens_the_fields_lists_are_cut_to() {
+    fn range(events: &[Event]) -> Vec<(&'static str, Option<f32>)> {
+        let state = (values(events).tools.iter())
+            .find(|state| state.tool == "lens_correction")
+            .expect("Lens correction in the values");
+        state.computed.iter().map(|c| (c.id, c.value)).collect()
+    }
+    let set = |control: &str, value: ControlValue| Command::SetControl {
+        tool: "lens_correction".to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let text = |name: &str| ControlValue::Text(name.to_owned());
+    let path = scratch("computes-lens-range");
+    let mut driven = Driven::new(&[&Ungated]);
+    let opened = driven.open(&path);
+    let ids = [
+        "lensfun_min_focal",
+        "lensfun_max_focal",
+        "lensfun_min_aperture",
+    ];
+    // Reported for every id, but off no lens is planned to compute them.
+    assert_eq!(range(&opened), ids.map(|id| (id, None)));
+    let events = driven.run([
+        set("camera_model", text("X-T5")),
+        set("lens_model", text("XF18mmF2 R")),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(
+        range(&events),
+        [
+            ("lensfun_min_focal", Some(18.0)),
+            ("lensfun_max_focal", Some(18.0)),
+            ("lensfun_min_aperture", Some(2.0)),
+        ]
+    );
+    // A lens lensfun lacks finds none.
+    let events = driven.run([set("lens_model", text("Nonesuch 1mm f/99"))]);
+    assert_eq!(range(&events), ids.map(|id| (id, None)));
+    // Off, the edit plans no lens.
+    let events = driven.run([Command::Enable {
+        tool: "lens_correction".to_owned(),
+        on: false,
+    }]);
+    assert_eq!(range(&events), ids.map(|id| (id, None)));
     driven.writes();
     remove(&path);
 }

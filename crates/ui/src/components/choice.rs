@@ -939,7 +939,7 @@ fn paint_box(
 
 /// How far ⌄ sits from the box's end: the wireframe's 3 points of padding inside its
 /// 1-point border, as the browser draws it.
-const CHEVRON_END: f32 = 4.0;
+pub(super) const CHEVRON_END: f32 = 4.0;
 
 /// The box's room besides its text: the text's start padding, the gap before ⌄, ⌄ and its
 /// end padding.
