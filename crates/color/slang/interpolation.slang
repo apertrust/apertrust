@@ -20,10 +20,10 @@
 // input with in its own kernel, in fp32 from its storage buffer, never by hardware
 // filtering (decision 16): bilinear, bicubic, lanczos2 and lanczos3, their taps as
 // _compute_upsampling_kernel makes them, and dt_interpolation_compute_pixel4c's reads
-// and sum. Rotate and perspective's kernel samples through it, and lens correction's is
-// to (decision 65). apertrust_color::interpolation restates it on the CPU, the
-// reference it is tested against (crates/color/tests/interpolation.rs, through
-// tests/slang/interpolation_test.slang).
+// and sum, as darktable 5.8.0 has them. Rotate and perspective's kernel samples through
+// it, and lens correction's sums from its taps (decision 65).
+// apertrust_color::interpolation restates it on the CPU, the reference it is tested
+// against (crates/color/tests/interpolation.rs, through tests/slang/interpolation_test.slang).
 //
 // It is differentiable in the position: the weights are differentiable functions of it,
 // while the indices, and the branches on them, are not, so no branch decides which
@@ -162,11 +162,10 @@ public int mirror(int i, int last)
 }
 
 // Where dt_interpolation_compute_pixel4c reads an image for one position, and with what
-// weights. The columns and rows it reads are from the position truncated toward zero,
-// while the taps are from floorf (taps above): for a position between −1 and 0 the two
-// are a pixel apart, as in darktable, so such a position reads one pixel to the right
-// of, or below, its taps. A position whose truncation falls outside the image reads
-// nothing and gives 0.
+// weights, as darktable 5.8.0 has it (79439b5d81): the columns and rows it reads are from
+// floorf, as its taps are, so a position between −1 and 0 reads the pixels mirrored at
+// the edge. A position whose floor falls outside −1 to the last pixel reads nothing and
+// gives 0.
 //
 // darktable reads the pixels directly where every tap lies inside the image and through
 // _mirror elsewhere; mirroring an index inside the image leaves it as it is, so the
@@ -179,7 +178,7 @@ public struct Pixel4c : IDifferentiable
     public float ky[MAX_TAPS];
     // 1 / (normh × normv), which the sum is multiplied by.
     public float scale;
-    // The first column and row read, before mirroring: (int)x − width + 1.
+    // The first column and row read, before mirroring: ⌊x⌋ − width + 1.
     public no_diff int x0;
     public no_diff int y0;
     // The last column and row, where indices mirror.
@@ -208,20 +207,21 @@ public struct Pixel4c : IDifferentiable
 public Pixel4c pixel4c(no_diff Interpolator itor, float2 at, no_diff uint2 size)
 {
     Pixel4c p;
-    int first;
-    float normh = taps(itor, at.x, p.kx, first);
-    float normv = taps(itor, at.y, p.ky, first);
+    int first_x;
+    int first_y;
+    float normh = taps(itor, at.x, p.kx, first_x);
+    float normv = taps(itor, at.y, p.ky, first_y);
     p.scale = 1.0 / (normh * normv);
     int w = width(itor);
-    // (int)x, truncated toward zero.
-    int ix = int(detach(at.x));
-    int iy = int(detach(at.y));
-    p.x0 = ix - w + 1;
-    p.y0 = iy - w + 1;
+    // (int)floorf(x), the taps' own.
+    p.x0 = first_x;
+    p.y0 = first_y;
+    int ix = first_x + w - 1;
+    int iy = first_y + w - 1;
     p.last_x = int(size.x) - 1;
     p.last_y = int(size.y) - 1;
     p.count = 2 * w;
-    p.outside = ix < 0 || iy < 0 || ix >= int(size.x) || iy >= int(size.y);
+    p.outside = ix < -1 || iy < -1 || ix >= int(size.x) || iy >= int(size.y);
     return p;
 }
 

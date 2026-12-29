@@ -317,13 +317,13 @@ fn reads(g: &AshiftGeometry, input: &Extent, bounds: [u32; 4], pixel: [i64; 2]) 
 }
 
 /// Every pixel the taps at `position`, in the input stage at the pipe's scale, read,
-/// mirrored at `bounds`: none where its truncation falls outside them, `Pixel4c`'s
-/// `outside`, tested before the taps are made, so that a position millions of pixels
-/// away, near the horizon, never reaches them, and a sweep of many stays fast.
+/// mirrored at `bounds`: none where its floor falls outside −1 to the last pixel,
+/// `Pixel4c`'s `outside`, tested before the taps are made, so that a position millions of
+/// pixels away, near the horizon, never reaches them, and a sweep of many stays fast.
 fn reads_at(interpolator: Interpolator, [px, py]: [f32; 2], bounds: [u32; 4]) -> Vec<[u32; 2]> {
     let at = [px - bounds[0] as f32, py - bounds[1] as f32];
     let [width, height] = [bounds[2] as f32, bounds[3] as f32];
-    if !(at[0] > -1.0 && at[0] < width && at[1] > -1.0 && at[1] < height) {
+    if !(at[0] >= -1.0 && at[0] < width && at[1] >= -1.0 && at[1] < height) {
         return Vec::new();
     }
     let sample = Pixel4c::new(interpolator, at, [bounds[2] as usize, bounds[3] as usize]);

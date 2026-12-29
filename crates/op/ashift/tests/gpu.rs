@@ -269,7 +269,7 @@ fn affine_position(u: &Uniforms, [i, j]: [u32; 2]) -> [f32; 2] {
 
 /// On a seeded noise input, each interpolator's samples are `pixel4c`'s on the CPU at the
 /// same positions, over the bounds, a region of an input buffer that starts elsewhere:
-/// mirrored at the bounds' edges, shifted by a pixel in (−1, 0), 0 outside. Within 2e-6,
+/// mirrored at the bounds' edges, the taps' own pixels in (−1, 0), 0 outside. Within 2e-6,
 /// the interpolation module's own bound (`crates/color/tests/interpolation.rs`): a GPU
 /// compiler may fuse a multiply and an add in the taps, whose terms cancel.
 #[test]

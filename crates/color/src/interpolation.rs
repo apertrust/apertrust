@@ -19,7 +19,7 @@
 //! darktable's warp interpolators (`src/common/interpolation.c`), restated on the CPU
 //! in f32 and darktable's order of arithmetic: bilinear, bicubic, lanczos2 and lanczos3,
 //! their taps as `_compute_upsampling_kernel` makes them, `_mirror`, and
-//! `dt_interpolation_compute_pixel4c`, darktable's CPU path. The reference the kernels'
+//! `dt_interpolation_compute_pixel4c`, darktable 5.8.0's CPU path. The reference the kernels'
 //! `slang/interpolation.slang` is tested against (`tests/interpolation.rs`), and where a
 //! warp's geometry is to learn which pixels a sample reads ([`Pixel4c`]).
 //!
@@ -28,11 +28,9 @@
 //! hardware filtering (decision 16). The engine's resample takes lanczos's taps from
 //! [`lanczos`].
 //!
-//! darktable's OpenCL kernels differ (`data/kernels/basic.cl`, `ashift_*`): bilinear is
-//! the hardware's; the others take their taps and indices both from the truncated
-//! position, always mirror, and divide by the sum of the 2D weights; and their fast sine
-//! is written `p (t |t| − t) + t`. Apertrust follows the CPU path, as darktable-cli's
-//! references are rendered.
+//! darktable 5.8.0's OpenCL kernels (`data/kernels/basic.cl`, `_interpolation_pixel4`)
+//! take the same taps, indices and bounds; Apertrust follows the CPU path, as
+//! darktable-cli's references are rendered.
 
 use std::f32::consts::PI;
 
@@ -174,13 +172,11 @@ pub fn mirror(i: i32, last: i32) -> i32 {
 }
 
 /// Where `dt_interpolation_compute_pixel4c` reads an image for one position, and with
-/// what weights.
+/// what weights, as darktable 5.8.0 has it (`79439b5d81`).
 ///
-/// The columns and rows it reads are from the position truncated toward zero, `(int)x`,
-/// while the taps are from `floorf` ([`taps`]): for a position between −1 and 0 the two
-/// are a pixel apart, as in darktable, so such a position reads one pixel to the right
-/// of, or below, its taps. A position whose truncation falls outside the image reads
-/// nothing and gives 0.
+/// The columns and rows it reads are from `floorf`, as its taps are ([`taps`]), so a
+/// position between −1 and 0 reads the pixels mirrored at the edge. A position whose
+/// floor falls outside −1 to the last pixel reads nothing and gives 0.
 ///
 /// darktable reads the pixels directly where every tap lies inside the image and through
 /// `_mirror` elsewhere; mirroring an index inside the image leaves it as it is, so the
@@ -192,14 +188,15 @@ pub struct Pixel4c {
     pub y: Taps,
     /// `1 / (normh × normv)`, which the sum is multiplied by.
     pub scale: f32,
-    /// The first column and row read, before mirroring: `(int)x − width + 1`.
+    /// The first column and row read, before mirroring: `⌊x⌋ − width + 1`.
     pub x0: i32,
     pub y0: i32,
     /// The image's size, width then height, where indices mirror.
     pub size: [usize; 2],
     /// Taps on each axis, 2 × width.
     pub count: usize,
-    /// Whether the position's truncation falls outside the image, so nothing is read.
+    /// Whether the position's floor falls outside −1 to the last pixel, so nothing is
+    /// read.
     pub outside: bool,
 }
 
@@ -208,17 +205,18 @@ impl Pixel4c {
     pub fn new(itor: Interpolator, at: [f32; 2], size: [usize; 2]) -> Self {
         let x = taps(itor, at[0]);
         let y = taps(itor, at[1]);
-        let (ix, iy) = (at[0] as i32, at[1] as i32);
+        // `(int)floorf(x)`, the taps' own.
+        let (ix, iy) = (x.first + itor.width() - 1, y.first + itor.width() - 1);
         let [width, height] = size.map(|side| side as i32);
         Self {
             x,
             y,
             scale: 1.0 / (x.norm * y.norm),
-            x0: ix - itor.width() + 1,
-            y0: iy - itor.width() + 1,
+            x0: x.first,
+            y0: y.first,
             size,
             count: itor.count(),
-            outside: ix < 0 || iy < 0 || ix >= width || iy >= height,
+            outside: ix < -1 || iy < -1 || ix >= width || iy >= height,
         }
     }
 
@@ -461,30 +459,36 @@ mod tests {
         );
     }
 
-    /// Between −1 and 0 the taps are from `floorf` and the columns from the truncation,
-    /// a pixel apart: bilinear at −0.25 has taps 1/4 and 3/4 for columns −1 and 0, but
-    /// reads columns 0 and 1, giving the ramp's value at 0.75 where −1 and 0, mirrored to
-    /// 1 and 0, would give 0.25. At −0.5 the shift cannot be seen: it gives the value at
-    /// 0.5, which the mirror gives there too.
+    /// Between −1 and 0 the columns are from `floorf`, as the taps are (darktable 5.8.0,
+    /// `79439b5d81`): bilinear at −0.25 has taps 1/4 and 3/4 for columns −1 and 0, which
+    /// read columns 1 and 0 once mirrored, giving the ramp's value at 0.25. darktable
+    /// 5.6.2 read columns 0 and 1 from the truncation, giving 0.75.
     #[test]
-    fn just_below_0_the_reads_are_a_pixel_from_the_taps() {
+    fn just_below_0_the_reads_are_the_taps_mirrored() {
         let p = Pixel4c::new(Interpolator::Bilinear, [-0.25, 2.0], SIZE);
         assert_eq!(p.x.first, -1);
-        assert_eq!(p.x0, 0);
+        assert_eq!(p.x0, -1);
+        assert_eq!([p.column(0), p.column(1)], [1, 0]);
         assert!(!p.outside);
-        assert_eq!(sample(Interpolator::Bilinear, [-0.25, 2.0])[0], 0.75);
-        assert_eq!(sample(Interpolator::Bilinear, [3.0, -0.25])[1], 0.75);
+        assert_eq!(sample(Interpolator::Bilinear, [-0.25, 2.0])[0], 0.25);
+        assert_eq!(sample(Interpolator::Bilinear, [3.0, -0.25])[1], 0.25);
+        // Bicubic just below 0 gives the edge pixel's value, as just above 0.
+        assert!(sample(Interpolator::Bicubic, [-1e-4, 2.0])[0].abs() < 1e-3);
     }
 
-    /// A position whose truncation falls outside the image gives 0 in every channel.
+    /// A position whose floor falls outside −1 to the last pixel gives 0 in every
+    /// channel; at −1 itself the floor is −1, inside, and the taps mirror.
     #[test]
     fn outside_the_image_is_0() {
         for itor in Interpolator::ALL {
-            for at in [[-1.2, 2.0], [3.0, -1.0], [7.0, 2.0], [3.0, 5.5]] {
+            for at in [[-1.2, 2.0], [3.0, -1.01], [7.0, 2.0], [3.0, 5.5]] {
                 assert_eq!(sample(itor, at), [0.0; 4], "{itor:?} at {at:?}");
             }
             assert_ne!(sample(itor, [6.99, 4.99]), [0.0; 4], "{itor:?}");
+            assert!(!Pixel4c::new(itor, [-1.0, -1.0], SIZE).outside, "{itor:?}");
         }
+        // Bilinear at −1 is column −1 alone, mirrored to 1.
+        assert_eq!(sample(Interpolator::Bilinear, [-1.0, 2.0])[0], 1.0);
     }
 
     /// Bilinear and bicubic give a pixel itself at its position, exactly, at the edges

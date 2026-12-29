@@ -57,7 +57,8 @@ pub struct Case {
     pub tolerance: Tolerance,
     /// The darktable-cli its references render with: the reference release's; for an
     /// operation ported from a commit of darktable's master, that commit's nightly build
-    /// (decision 27); for Lens correction, the next release's package (decision 166).
+    /// (decision 27); for Lens correction and Rotate and perspective, the next release's
+    /// package (decisions 3 and 166).
     /// Each is checked against its version, which is hashed into the case's cache key.
     pub reference: Reference,
 }
@@ -1859,7 +1860,8 @@ const fn colorin(name: &'static str, xmp: &'static str) -> Case {
 }
 
 /// A rotate and perspective case on `image`, with darktable's settings `conf`, base curve
-/// off, at [`ASHIFT`].
+/// off, rendered by darktable's next release, whose warp interpolator it follows
+/// (decision 3; #2268), at [`ASHIFT`].
 const fn ashift(
     name: &'static str,
     image: &'static str,
@@ -1875,7 +1877,7 @@ const fn ashift(
         unmask_like: None,
         conf,
         tolerance: ASHIFT,
-        reference: Reference::Release,
+        reference: Reference::Next,
     }
 }
 

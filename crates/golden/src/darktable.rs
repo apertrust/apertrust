@@ -46,15 +46,16 @@ pub const MASTER_COMMIT: &str = "19b8bd7bcdd8cb3547fb06415c540f1d32babf01";
 pub const MASTER_VERSION: &str = "5.7.0+2603~g19b8bd7bcd";
 
 /// The release after the reference release that Lens correction is ported from
-/// (decision 166), ahead of the rest of the project: its cases render with darktable's
-/// official package of it, and the raw stage's `raw-run` where asked, until the whole
-/// project moves to it and its references become the reference release's.
+/// (decision 166), and that Rotate and perspective follows (decision 3), ahead of the
+/// rest of the project: their cases render with darktable's official package of it, as
+/// does the raw stage's `raw-run` where asked, until the whole project moves to it and
+/// its references become the reference release's.
 pub const NEXT_VERSION: &str = "5.8.0";
 
 /// Which darktable a reference is rendered with (decisions 27 and 166): the reference
 /// release, the nightly build of [`MASTER_COMMIT`] for the operations ported from it, or
-/// the next release, [`NEXT_VERSION`], for Lens correction and, where `raw-run` names it,
-/// the raw stage.
+/// the next release, [`NEXT_VERSION`], for Lens correction, Rotate and perspective and,
+/// where `raw-run` names it, the raw stage.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Reference {
     /// The reference release, [`REFERENCE_VERSION`], found as [`DarktableCli::locate`]

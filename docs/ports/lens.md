@@ -408,7 +408,7 @@ The kernel's first, one-pass form, to 5.6.2's arithmetic, took 137 and 320 ms wi
 - **Taps per axis** from `_compute_upsampling_kernel`: `f = ⌊t⌋ − 1`, first tap `u = t − f` in [1, 2), the four weights `k(u)`, `k(u − 1)`, `k(u − 2)`, `k(u − 3)` by `_maketaps_bicubic`. That is Keys' cubic with a = −0.5: for `|v| ≤ 1`, `((3v² − 5|v|) · |v| + 2) · 0.5`; else `(|v| · (5|v| − 8 − v²) + 4) · 0.5`. The norm is 1 by construction.
 - **The sample** is `Σᵢ kv[i] · Σⱼ kh[j] · I(ix − 1 + j, iy − 1 + i)`, `ix = (int)floorf(xs)` in 5.8.0, summed in that order, times `1 / (normh · normv)`, which is 1.
 - **At the borders** of the buffer, the region `roi_in` (in Apertrust the bounds in every tile, Geometry), rows and columns reflect without repeating the edge (`_mirror`: `−i` below 0, `2 · max − i` above `max`). The inside and border paths do the same arithmetic. 5.8.0's border path starts at `ix ≥ −1` where 5.6.2's started at 0.
-- **The shared module** (`apertrust_color::interpolation`, decision 123) stays at 5.6.2's truncation and border path while rotate and perspective is on 5.6.2 (decision 166). Lens correction's positions are clamped to `[0, width − 1]` first, where `floorf` and truncation agree and the −1 path is never reached, so its samples are 5.8.0's. The kernel sums one channel from `Pixel4c`'s taps and indices, `dt_interpolation_compute_sample`'s arithmetic, in `lens.slang`, for both methods.
+- **The shared module** (`apertrust_color::interpolation`, decision 123) takes 5.8.0's `floorf` and its border path from −1, as rotate and perspective does. Lens correction's positions are clamped to `[0, width − 1]` first, where `floorf` and truncation agree and the −1 path is never reached, so its samples are the same under 5.6.2's code. The kernel sums one channel from `Pixel4c`'s taps and indices, `dt_interpolation_compute_sample`'s arithmetic, in `lens.slang`, for both methods.
 
 With fine-tunes 0 and `scale_md` 1 every table is 1 and every position an integer, where the bicubic weights are exactly 1, 0, 0, 0: the output equals the input bit for bit on finite values.
 
@@ -654,7 +654,7 @@ Dependencies on other work:
 
 - the engine's geometry (decision 16), built, comes before task 2's `Geometry`;
 - the engine's bounds (decision 25; `docs/engine.md`, Geometry), built, come before task 4's kernel;
-- task 3's interpolator is built, shared with rotate and perspective, and stays at 5.6.2's code, which lens correction's clamped positions sample as 5.8.0 does (decision 166).
+- task 3's interpolator is built, shared with rotate and perspective, at 5.8.0's code.
 
 ```mermaid
 flowchart TD
