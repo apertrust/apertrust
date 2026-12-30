@@ -501,17 +501,40 @@ struct Inverse
     float2 high;
 };
 
+// a rounded to its leading 12 significant bits by its bits, Veltkamp's split: a − this
+// half is exact and fits 12 bits too, so the halves' products are exact. A compiler
+// cannot fold the mask, as it may a float identity.
+float upper_half(float a)
+{
+    return asfloat((asuint(a) + 0x800u) & 0xfffff000u);
+}
+
+// a · b − p exactly, for p the f32 product (Dekker's product): the sum of the halves'
+// four exact products less p. Not fma(a, b, −p): RADV splits WGSL's fma into a product
+// and a sum where it may contract them, shares the product with p's and folds the
+// difference to 0, so fma's exact error is 0 there.
+float product_error(float a, float b, float p)
+{
+    float ah = upper_half(a);
+    float al = a - ah;
+    float bh = upper_half(b);
+    float bl = b - bh;
+    return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
+}
+
 // rd³ + A·rd − B, poly3's residual at ru = rd (k: 1 / k1 and A = (1 − k1) / k1; B = rd /
 // k1 as lensfun's float), from terms near rd / k1 that nearly cancel: A − 1 / k1 is
 // exact where both lie within a factor of 2, as they do for |k1| below a half, and B's
-// rounding error is fma's; rd³ carries its rounding errors.
+// rounding error is Dekker's; rd³ carries its rounding errors. On the rim of what six
+// steps solve the seventh residual can lie within 10⁻⁷ of the test, so without B's and
+// rd³'s errors the test decides a pixel there on the other side from lensfun's.
 float poly3_c0(float rd, float4 k)
 {
     float b = rd * k.x;
     float p = rd * rd;
     float q = p * rd;
-    float cube_lo = fma(fma(rd, rd, -p), rd, fma(p, rd, -q));
-    return (q + (k.y - k.x) * rd) + (fma(k.x, rd, -b) + cube_lo);
+    float cube_lo = product_error(rd, rd, p) * rd + product_error(p, rd, q);
+    return (q + (k.y - k.x) * rd) + (product_error(k.x, rd, b) + cube_lo);
 }
 
 // The residual's Taylor coefficients at ru = rd, each model's as lensfun writes the
