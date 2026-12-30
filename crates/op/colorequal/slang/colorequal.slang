@@ -120,6 +120,12 @@ struct Params
 // The guide's corrections on its grid: the image's own, or downsampled.
 [[vk::binding(25, 0)]] RWStructuredBuffer<float2> grid_corrections;
 [[vk::binding(26, 0)]] RWStructuredBuffer<float> grid_brightness;
+// An FIR pass's second and third buffers and the ones it writes, for three blurred at
+// one σ in one pass (experiment, #702).
+[[vk::binding(27, 0)]] RWStructuredBuffer<float2> line2_in_b;
+[[vk::binding(28, 0)]] RWStructuredBuffer<float2> line2_out_b;
+[[vk::binding(29, 0)]] RWStructuredBuffer<float2> line2_in_c;
+[[vk::binding(30, 0)]] RWStructuredBuffer<float2> line2_out_c;
 
 float3x3 rgb_to_xyz_of(ColorEqualParams p)
 {
@@ -760,6 +766,236 @@ void blur_columns1(uint3 id: SV_DispatchThreadID)
     walk1(column, p.size.z, p.size.w, deriche_of(p));
 }
 
+
+// dt_gaussian_blur() for σ up to 1 as an FIR (experiment, #702): the recursion's own
+// impulse response, cut where the weight left is below 1e-7 (apertrust_color::gaussian::
+// fir_weights), `table[0]` the centre and `table[k]` at ±k, radius mode.y. Each line is
+// clamped to its edge pixel, as the recursion starts each line as if its edge pixel
+// repeated for ever, and each value to ±MEAN_BLUR_RANGE as it is read. A columns pass
+// writes the temporary buffer from the grid's, a rows pass the grid's back from it, one
+// invocation a value of the grid, size.zw. Both run in workgroups 64 wide and 4 high, so
+// each read covers 64 neighbours in a row; setup.rs sizes their dispatch for that.
+float2 fir_read2(RWStructuredBuffer<float2> line, uint at)
+{
+    return clampf(line[at], float2(-MEAN_BLUR_RANGE), float2(MEAN_BLUR_RANGE));
+}
+
+// The FIR along one axis of the grid at (x, y): `step` the index's step along the line,
+// `n` the position on it and `len` its length.
+// The tails first, the smallest weights, then the centre, as fir_blur() sums.
+float2 fir2(RWStructuredBuffer<float2> line, uint base, uint step, uint n, uint len, uint radius)
+{
+    float2 sum = float2(0.0);
+    for (uint k = radius; k > 0; k--)
+    {
+        uint before = n >= k ? n - k : 0;
+        uint after = min(n + k, len - 1);
+        sum = sum + table[k] * (fir_read2(line, base + before * step) + fir_read2(line, base + after * step));
+    }
+    return sum + table[0] * fir_read2(line, base + n * step);
+}
+
+float fir1(uint base, uint step, uint n, uint len, uint radius)
+{
+    float sum = 0.0;
+    for (uint k = radius; k > 0; k--)
+    {
+        uint before = n >= k ? n - k : 0;
+        uint after = min(n + k, len - 1);
+        float a = clampf(line1_in[base + before * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        float b = clampf(line1_in[base + after * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        sum = sum + table[k] * (a + b);
+    }
+    return sum + table[0] * clampf(line1_in[base + n * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_columns2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line2_out[id.y * p.size.z + id.x] = fir2(line2_in, id.x, p.size.z, id.y, p.size.w, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_rows2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line2_out[id.y * p.size.z + id.x] = fir2(line2_in, id.y * p.size.z, 1, id.x, p.size.z, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_columns2x3(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    line2_out[at] = fir2(line2_in, id.x, p.size.z, id.y, p.size.w, p.mode.y);
+    line2_out_b[at] = fir2(line2_in_b, id.x, p.size.z, id.y, p.size.w, p.mode.y);
+    line2_out_c[at] = fir2(line2_in_c, id.x, p.size.z, id.y, p.size.w, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_rows2x3(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    uint base = id.y * p.size.z;
+    line2_out[at] = fir2(line2_in, base, 1, id.x, p.size.z, p.mode.y);
+    line2_out_b[at] = fir2(line2_in_b, base, 1, id.x, p.size.z, p.mode.y);
+    line2_out_c[at] = fir2(line2_in_c, base, 1, id.x, p.size.z, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_columns1(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line1_out[id.y * p.size.z + id.x] = fir1(id.x, p.size.z, id.y, p.size.w, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void fir_rows1(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line1_out[id.y * p.size.z + id.x] = fir1(id.y * p.size.z, 1, id.x, p.size.z, p.mode.y);
+}
+
+// The same FIR in one pass over a tile of 16 × 16 values, of line2_in (and _b, _c) into
+// line2_out (and _b, _c), separate buffers (experiment, #702): the columns' FIR for the
+// tile's 16 rows and its columns widened by the radius on both sides, read from the
+// buffer and kept in workgroup memory, then the rows' FIR of those. The columns at
+// either side are clamped to the edge, as the two passes' rows are. Faster than the two
+// passes at small radii only: its columns' FIR is computed again for each tile's halo,
+// so setup.rs takes it up to a radius of tile_max_radius().
+static const uint FIR_TILE_X = 16;
+static const uint FIR_TILE_Y = 16;
+static const uint FIR_GROUP = FIR_TILE_X * FIR_TILE_Y;
+static const uint FIR_MAX_RADIUS = 19;
+static const uint FIR_SPAN = FIR_TILE_X + 2 * FIR_MAX_RADIUS;
+groupshared float2 fir_columns_of2[FIR_TILE_Y * FIR_SPAN];
+groupshared float fir_columns_of1[FIR_TILE_Y * FIR_SPAN];
+
+// The columns' FIR of `line` for the tile at `origin`, into fir_columns_of2, its rows
+// `span` = 16 + 2 · radius apart: every element the rows' FIR reads written, the rest
+// never read (decision 80).
+void fir_tile_columns2(RWStructuredBuffer<float2> line, uint2 origin, uint t, ColorEqualParams p)
+{
+    uint radius = p.mode.y;
+    uint span = FIR_TILE_X + 2 * radius;
+    for (uint e = t; e < FIR_TILE_Y * span; e += FIR_GROUP)
+    {
+        uint row = e / span;
+        uint c = e - row * span;
+        uint y = min(origin.y + row, p.size.w - 1);
+        int xs = int(origin.x) + int(c) - int(radius);
+        uint x = uint(clamp(xs, 0, int(p.size.z) - 1));
+        fir_columns_of2[e] = fir2(line, x, p.size.z, y, p.size.w, radius);
+    }
+}
+
+// The rows' FIR of fir_columns_of2 at the tile's value `local`.
+float2 fir_tile_row2(uint2 local, uint radius)
+{
+    uint centre = local.y * (FIR_TILE_X + 2 * radius) + local.x + radius;
+    float2 low = float2(-MEAN_BLUR_RANGE);
+    float2 high = float2(MEAN_BLUR_RANGE);
+    float2 sum = float2(0.0);
+    for (uint k = radius; k > 0; k--)
+        sum = sum + table[k] * (clampf(fir_columns_of2[centre - k], low, high) + clampf(fir_columns_of2[centre + k], low, high));
+    return sum + table[0] * clampf(fir_columns_of2[centre], low, high);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void fir_tile2x3(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * uint2(FIR_TILE_X, FIR_TILE_Y);
+    uint t = local.y * FIR_TILE_X + local.x;
+    uint2 at = origin + local.xy;
+    bool inside = at.x < p.size.z && at.y < p.size.w;
+    uint k = at.y * p.size.z + at.x;
+
+    fir_tile_columns2(line2_in, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out[k] = fir_tile_row2(local.xy, p.mode.y);
+    GroupMemoryBarrierWithGroupSync();
+
+    fir_tile_columns2(line2_in_b, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out_b[k] = fir_tile_row2(local.xy, p.mode.y);
+    GroupMemoryBarrierWithGroupSync();
+
+    fir_tile_columns2(line2_in_c, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out_c[k] = fir_tile_row2(local.xy, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void fir_tile2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * uint2(FIR_TILE_X, FIR_TILE_Y);
+    uint t = local.y * FIR_TILE_X + local.x;
+    uint2 at = origin + local.xy;
+    fir_tile_columns2(line2_in, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (at.x < p.size.z && at.y < p.size.w)
+        line2_out[at.y * p.size.z + at.x] = fir_tile_row2(local.xy, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void fir_tile1(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint radius = p.mode.y;
+    uint span = FIR_TILE_X + 2 * radius;
+    uint2 origin = group.xy * uint2(FIR_TILE_X, FIR_TILE_Y);
+    uint t = local.y * FIR_TILE_X + local.x;
+    for (uint e = t; e < FIR_TILE_Y * span; e += FIR_GROUP)
+    {
+        uint row = e / span;
+        uint c = e - row * span;
+        uint y = min(origin.y + row, p.size.w - 1);
+        int xs = int(origin.x) + int(c) - int(radius);
+        uint x = uint(clamp(xs, 0, int(p.size.z) - 1));
+        fir_columns_of1[e] = fir1(x, p.size.z, y, p.size.w, radius);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    uint2 at = origin + local.xy;
+    if (at.x >= p.size.z || at.y >= p.size.w)
+        return;
+    uint centre = local.y * span + local.x + radius;
+    float sum = 0.0;
+    for (uint k = radius; k > 0; k--)
+    {
+        float a = clampf(fir_columns_of1[centre - k], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        float b = clampf(fir_columns_of1[centre + k], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        sum = sum + table[k] * (a + b);
+    }
+    line1_out[at.y * p.size.z + at.x] = sum + table[0] * clampf(fir_columns_of1[centre], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+}
 
 // The image's chromaticity at a cell of the grid: itself where the grid is the image,
 // otherwise sampled by interpolate_bilinear().

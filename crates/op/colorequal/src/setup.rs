@@ -29,7 +29,7 @@ use std::f32::consts::PI;
 
 pub use apertrust_color::colour_equalizer::NODES;
 use apertrust_color::colour_equalizer::periodic_rbf;
-use apertrust_color::gaussian::Deriche;
+use apertrust_color::gaussian::{Deriche, fir_weights};
 use apertrust_color::{self as color, Mat3, WorkingProfile, ucs};
 use apertrust_plugin::{
     Binding, ImageDesc, NotPorted, Pass, PassKind, Prepared, Resource, Scratch,
@@ -342,6 +342,10 @@ mod binding {
     pub const LINE1_OUT: u32 = 24;
     pub const GRID_CORRECTIONS: u32 = 25;
     pub const GRID_BRIGHTNESS: u32 = 26;
+    pub const LINE2_IN_B: u32 = 27;
+    pub const LINE2_OUT_B: u32 = 28;
+    pub const LINE2_IN_C: u32 = 29;
+    pub const LINE2_OUT_C: u32 = 30;
 }
 
 /// The scratch buffers, by index in [`Prepared::scratch`] with the filter on.
@@ -437,7 +441,14 @@ fn at(binding: u32, scratch: usize) -> (u32, Resource) {
 
 /// `dt_gaussian_mean_blur` of `buffer`, `grid` pixels, `channels` 1 or 2, at `sigma`, in
 /// place: down its columns into the temporary buffer, then along its rows back.
-fn blur(buffer: usize, grid: [u32; 2], channels: u32, sigma: f32, whole: [u32; 2]) -> [Pass; 2] {
+fn blur(
+    buffer: usize,
+    grid: [u32; 2],
+    channels: u32,
+    sigma: f32,
+    whole: [u32; 2],
+    temp: usize,
+) -> [Pass; 2] {
     let (columns, rows, line_in, line_out) = match channels {
         1 => (
             "blur_columns1",
@@ -467,7 +478,7 @@ fn blur(buffer: usize, grid: [u32; 2], channels: u32, sigma: f32, whole: [u32; 2
             uniforms(0),
             Vec::new(),
             lines(grid[0]),
-            &[UNIFORMS, at(line_in, buffer), at(line_out, scratch::TEMP)],
+            &[UNIFORMS, at(line_in, buffer), at(line_out, temp)],
         ),
         // Its rows staged through workgroup memory, a group of 32 rows a row of the
         // dispatch (the kernel's `blur_rows2`).
@@ -477,9 +488,171 @@ fn blur(buffer: usize, grid: [u32; 2], channels: u32, sigma: f32, whole: [u32; 2
             uniforms(1),
             Vec::new(),
             Some([16, 16 * grid[1].div_ceil(32)]),
-            &[UNIFORMS, at(line_in, scratch::TEMP), at(line_out, buffer)],
+            &[UNIFORMS, at(line_in, temp), at(line_out, buffer)],
         ),
     ]
+}
+
+/// The largest σ the experiment (#702) blurs by FIR rather than by the recursion.
+pub const FIR_MAX_SIGMA: f32 = 1.0;
+
+/// Experiment (#702), temporary: `APERTRUST_SPIKE_NO_FIR` keeps the recursion at every
+/// σ, `APERTRUST_SPIKE_NO_FUSE` blurs each buffer in passes of its own.
+fn spike(name: &str) -> bool {
+    std::env::var_os(name).is_some()
+}
+
+/// The largest radius the experiment blurs in one pass of a tile; the two passes beyond:
+/// the tile's pass computes the columns' FIR again for each tile's halo.
+/// `APERTRUST_SPIKE_TILE_MAX` sets it, 4 by default.
+fn tile_max_radius() -> usize {
+    std::env::var("APERTRUST_SPIKE_TILE_MAX")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4)
+}
+
+/// The FIR's weights at σ `sigma` where the experiment blurs by FIR: up to
+/// [`FIR_MAX_SIGMA`].
+/// `APERTRUST_SPIKE_FIR_MAX` raises the largest σ, up to what [`fir_weights`] covers.
+pub fn fir(sigma: f32) -> Option<Vec<f32>> {
+    let max = std::env::var("APERTRUST_SPIKE_FIR_MAX")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(FIR_MAX_SIGMA);
+    (sigma <= max && !spike("APERTRUST_SPIKE_NO_FIR"))
+        .then(|| fir_weights(sigma))
+        .flatten()
+}
+
+/// Where each scratch buffer's current contents are (experiment, #702): an FIR in one
+/// pass reads a buffer and writes another, so a blurred buffer moves to a free one and
+/// the passes after bind it there. `at[b]` is the buffer [`scratch`]'s index `b` names
+/// now, `free` those no buffer holds, `bytes` each one's size.
+#[derive(Debug, Clone)]
+struct Places {
+    at: Vec<usize>,
+    free: Vec<usize>,
+    bytes: Vec<u64>,
+}
+
+impl Places {
+    /// The smallest free buffer of at least `bytes`, its place among the free.
+    fn fitting(&self, bytes: u64) -> usize {
+        (0..self.free.len())
+            .filter(|&i| self.bytes[self.free[i]] >= bytes)
+            .min_by_key(|&i| self.bytes[self.free[i]])
+            .expect("a free buffer large enough")
+    }
+
+    /// The smallest free buffer of at least `bytes`, taken.
+    fn take(&mut self, bytes: u64) -> usize {
+        let i = self.fitting(bytes);
+        self.free.remove(i)
+    }
+
+    /// The smallest free buffer of at least `bytes`, left free: the recursion's
+    /// temporary.
+    fn spare(&self, bytes: u64) -> usize {
+        self.free[self.fitting(bytes)]
+    }
+}
+
+/// darktable `dt_gaussian_mean_blur` of each of `buffers`, `grid` pixels, `channels` 1
+/// or 2, at `sigma`, in place as far as the passes after see: by FIR where [`fir`] gives
+/// weights, up to a radius of [`tile_max_radius`] in one pass of a tile and its halo
+/// into a free buffer, three float2 buffers to a pass, each then found there; beyond it
+/// (or with `APERTRUST_SPIKE_TWO_PASS`) in two passes, the columns' into free buffers
+/// and the rows' back; otherwise by the recursion's passes
+/// ([`blur`]). An FIR of a radius of 0 and a weight of 1 changes nothing and runs no pass.
+fn blurs(
+    places: &mut Places,
+    buffers: &[usize],
+    grid: [u32; 2],
+    channels: u32,
+    sigma: f32,
+    whole: [u32; 2],
+) -> Vec<Pass> {
+    let bytes = u64::from(grid[0]) * u64::from(grid[1]) * 4 * u64::from(channels);
+    let Some(weights) = fir(sigma) else {
+        let temp = places.spare(bytes);
+        return buffers
+            .iter()
+            .flat_map(|&buffer| blur(places.at[buffer], grid, channels, sigma, whole, temp))
+            .collect();
+    };
+    if weights == [1.0] {
+        return Vec::new();
+    }
+    let uniforms = Uniforms {
+        size: [whole[0], whole[1], grid[0], grid[1]],
+        mode: [0, weights.len() as u32 - 1, 0, 0],
+        ..Uniforms::default()
+    };
+    let table = floats(&[&weights]);
+    // A columns or rows pass's workgroups are 64 × 4 (the kernel's fir_columns* and
+    // fir_rows*): the engine dispatches a group per 16 × 16 of the pass's size.
+    let columns_size = [16 * grid[0].div_ceil(64), 16 * grid[1].div_ceil(4)];
+    let fir_pass = |entry: &'static str, bindings: &[(u32, Resource)]| {
+        let mut all = vec![UNIFORMS, TABLE];
+        all.extend_from_slice(bindings);
+        let size = if entry.starts_with("fir_columns") || entry.starts_with("fir_rows") {
+            columns_size
+        } else {
+            grid
+        };
+        pass(
+            entry,
+            PassKind::Reduction,
+            uniforms,
+            vec![table.clone()],
+            Some(size),
+            &all,
+        )
+    };
+    let two_pass = spike("APERTRUST_SPIKE_TWO_PASS") || weights.len() - 1 > tile_max_radius();
+    let ins = [binding::LINE2_IN, binding::LINE2_IN_B, binding::LINE2_IN_C];
+    let outs = [
+        binding::LINE2_OUT,
+        binding::LINE2_OUT_B,
+        binding::LINE2_OUT_C,
+    ];
+    let mut passes = Vec::new();
+    let group = if channels == 2 && !spike("APERTRUST_SPIKE_NO_FUSE") {
+        3
+    } else {
+        1
+    };
+    for chunk in buffers.chunks(group) {
+        let (line_in, line_out): (&[u32], &[u32]) = match (channels, chunk.len()) {
+            (1, _) => (&[binding::LINE1_IN], &[binding::LINE1_OUT]),
+            (_, n) => (&ins[..n], &outs[..n]),
+        };
+        let (columns, rows, tile) = match (channels, chunk.len()) {
+            (1, _) => ("fir_columns1", "fir_rows1", "fir_tile1"),
+            (_, 3) => ("fir_columns2x3", "fir_rows2x3", "fir_tile2x3"),
+            _ => ("fir_columns2", "fir_rows2", "fir_tile2"),
+        };
+        let froms: Vec<usize> = chunk.iter().map(|&b| places.at[b]).collect();
+        let tos: Vec<usize> = chunk.iter().map(|_| places.take(bytes)).collect();
+        let bind = |from: &[usize], to: &[usize]| -> Vec<(u32, Resource)> {
+            (0..chunk.len())
+                .flat_map(|i| [at(line_in[i], from[i]), at(line_out[i], to[i])])
+                .collect()
+        };
+        if two_pass {
+            passes.push(fir_pass(columns, &bind(&froms, &tos)));
+            passes.push(fir_pass(rows, &bind(&tos, &froms)));
+            places.free.extend(tos);
+        } else {
+            passes.push(fir_pass(tile, &bind(&froms, &tos)));
+            for (&b, &to) in chunk.iter().zip(&tos) {
+                places.at[b] = to;
+            }
+            places.free.extend(froms);
+        }
+    }
+    passes
 }
 
 /// What `prepare` builds the passes from: the settings' tables and values at the pipe's
@@ -599,223 +772,6 @@ pub fn prepare(
         ..Uniforms::default()
     };
 
-    let mut passes = vec![pass(
-        "sample",
-        PassKind::Reduction,
-        Uniforms {
-            rgb_to_xyz: setup.rgb_to_xyz_d65,
-            ..image_uniforms
-        },
-        Vec::new(),
-        None,
-        &[
-            INPUT,
-            UNIFORMS,
-            at(binding::UV, scratch::UV),
-            at(binding::SATURATION, scratch::SATURATION),
-            at(binding::LIGHTNESS, scratch::LIGHTNESS),
-        ],
-    )];
-    passes.extend(blur(scratch::SATURATION, whole, 1, p.sat_sigma, whole));
-
-    // STEP 2: _prefilter_chromaticity.
-    let weights_table = floats(&[&setup.weights]);
-    passes.push(pass(
-        "prefilter_init",
-        PassKind::Reduction,
-        grid_uniforms(&prefilter),
-        Vec::new(),
-        Some(prefilter.size),
-        &[
-            UNIFORMS,
-            at(binding::UV, scratch::UV),
-            at(binding::GRID_UV, scratch::GRID_UV),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-        ],
-    ));
-    for buffer in [scratch::GRID_UV, scratch::P1, scratch::P2] {
-        passes.extend(blur(buffer, prefilter.size, 2, prefilter.sigma, whole));
-    }
-    passes.push(pass(
-        "prefilter_coefficients",
-        PassKind::Reduction,
-        Uniforms {
-            shifts: [0.0, 0.0, CHROMA_FEATHERING, 0.0],
-            ..grid_uniforms(&prefilter)
-        },
-        Vec::new(),
-        Some(prefilter.size),
-        &[
-            UNIFORMS,
-            at(binding::GRID_UV, scratch::GRID_UV),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-            at(binding::C1, scratch::C1),
-        ],
-    ));
-    for buffer in [scratch::P1, scratch::P2, scratch::C1] {
-        passes.extend(blur(buffer, prefilter.size, 2, prefilter.sigma, whole));
-    }
-    passes.push(pass(
-        "prefilter_apply",
-        PassKind::Reduction,
-        Uniforms {
-            shifts: [p.sat_shift, 0.0, 0.0, 0.0],
-            ..grid_uniforms(&prefilter)
-        },
-        vec![weights_table],
-        Some(whole),
-        &[
-            UNIFORMS,
-            TABLE,
-            at(binding::UV, scratch::UV),
-            at(binding::GRID_UV, scratch::GRID_UV),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-            at(binding::C1, scratch::C1),
-            at(binding::SATURATION, scratch::SATURATION),
-        ],
-    ));
-
-    // STEP 3: HSB, the saturation's gradient, the corrections and the weights.
-    passes.push(pass(
-        "corrections_pass",
-        PassKind::Reduction,
-        Uniforms {
-            shifts: [p.sat_shift, p.bright_shift, 0.0, p.gradient_amp],
-            white: [p.white, 0.0, 0.0, 0.0],
-            ..image_uniforms
-        },
-        vec![floats(&[
-            &setup.curves.hue,
-            &setup.curves.saturation,
-            &setup.curves.brightness,
-            &setup.weights,
-        ])],
-        Some(whole),
-        &[
-            UNIFORMS,
-            TABLE,
-            at(binding::UV, scratch::UV),
-            at(binding::SATURATION, scratch::SATURATION),
-            at(binding::LIGHTNESS, scratch::LIGHTNESS),
-            at(binding::CORRECTIONS, scratch::CORRECTIONS),
-            at(binding::BRIGHTNESS, scratch::BRIGHTNESS),
-            at(binding::WEIGHTS, scratch::WEIGHTS),
-        ],
-    ));
-    passes.extend(blur(scratch::LIGHTNESS, whole, 1, p.scharr_sigma, whole));
-
-    // STEP 4: _guide_with_chromaticity. Blurring in place, darktable blurs the
-    // corrections themselves, the hue's included, which `main` then reads; otherwise
-    // copies on the guide's grid.
-    let (grid_corrections, grid_brightness) = if !guide.in_place {
-        passes.push(pass(
-            "guide_downsample",
-            PassKind::Reduction,
-            grid_uniforms(&guide),
-            Vec::new(),
-            Some(guide.size),
-            &[
-                UNIFORMS,
-                at(binding::CORRECTIONS, scratch::CORRECTIONS),
-                at(binding::BRIGHTNESS, scratch::BRIGHTNESS),
-                at(binding::GRID_CORRECTIONS, scratch::GRID_CORRECTIONS),
-                at(binding::GRID_BRIGHTNESS, scratch::GRID_BRIGHTNESS),
-            ],
-        ));
-        (scratch::GRID_CORRECTIONS, scratch::GRID_BRIGHTNESS)
-    } else {
-        (scratch::CORRECTIONS, scratch::BRIGHTNESS)
-    };
-    passes.push(pass(
-        "guide_init",
-        PassKind::Reduction,
-        grid_uniforms(&guide),
-        Vec::new(),
-        Some(guide.size),
-        &[
-            UNIFORMS,
-            at(binding::UV, scratch::UV),
-            at(binding::GRID_CORRECTIONS, grid_corrections),
-            at(binding::GRID_BRIGHTNESS, grid_brightness),
-            at(binding::GRID_UV, scratch::GRID_UV),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-            at(binding::C1, scratch::C1),
-            at(binding::C2, scratch::C2),
-        ],
-    ));
-    for buffer in [
-        scratch::GRID_UV,
-        scratch::P1,
-        scratch::P2,
-        grid_corrections,
-        scratch::C1,
-        scratch::C2,
-    ] {
-        passes.extend(blur(buffer, guide.size, 2, guide.sigma, whole));
-    }
-    passes.extend(blur(
-        grid_brightness,
-        guide.size,
-        1,
-        0.1 * guide.sigma,
-        whole,
-    ));
-    passes.push(pass(
-        "guide_coefficients",
-        PassKind::Reduction,
-        Uniforms {
-            shifts: [0.0, 0.0, PARAM_FEATHERING, 0.0],
-            ..grid_uniforms(&guide)
-        },
-        Vec::new(),
-        Some(guide.size),
-        &[
-            UNIFORMS,
-            at(binding::GRID_UV, scratch::GRID_UV),
-            at(binding::GRID_CORRECTIONS, grid_corrections),
-            at(binding::GRID_BRIGHTNESS, grid_brightness),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-            at(binding::C1, scratch::C1),
-            at(binding::C2, scratch::C2),
-        ],
-    ));
-    for buffer in [scratch::P1, scratch::P2, scratch::C1] {
-        passes.extend(blur(buffer, guide.size, 2, guide.sigma, whole));
-    }
-    // The chromaticity the guide applies to: its blur, as darktable's in-place blur
-    // leaves it, or the image's own, prefiltered.
-    let base = if !guide.in_place {
-        scratch::UV
-    } else {
-        scratch::GRID_UV
-    };
-    passes.push(pass(
-        "guide_apply",
-        PassKind::Reduction,
-        grid_uniforms(&guide),
-        Vec::new(),
-        Some(whole),
-        &[
-            UNIFORMS,
-            at(binding::GRID_UV, base),
-            at(binding::P1, scratch::P1),
-            at(binding::P2, scratch::P2),
-            at(binding::C1, scratch::C1),
-            at(binding::WEIGHTS, scratch::WEIGHTS),
-            at(binding::LIGHTNESS, scratch::LIGHTNESS),
-            at(binding::CORRECTIONS, scratch::CORRECTIONS),
-            at(binding::BRIGHTNESS, scratch::BRIGHTNESS),
-        ],
-    ));
-
-    // STEP 5.
-    passes.push(main(scratch::UV, scratch::CORRECTIONS, scratch::BRIGHTNESS));
-
     let largest_grid = prefilter.pixels().max(guide.pixels());
     let mut buffers = vec![
         Scratch { bytes: 8 * pixels },
@@ -824,9 +780,8 @@ pub fn prepare(
         Scratch { bytes: 8 * pixels },
         Scratch { bytes: 4 * pixels },
         Scratch { bytes: 8 * pixels },
-        Scratch {
-            bytes: (4 * pixels).max(8 * largest_grid),
-        },
+        // The temporary buffer, which any buffer may move to.
+        Scratch { bytes: 8 * pixels },
         Scratch {
             bytes: 8 * largest_grid,
         },
@@ -851,6 +806,279 @@ pub fn prepare(
             bytes: 4 * guide.pixels(),
         });
     }
+    // The FIR's second and third temporary buffers, which any buffer may move to, and a
+    // fourth for a float buffer of the image, so three float2 ones stay free for the next.
+    let extra = buffers.len();
+    buffers.extend([Scratch { bytes: 8 * pixels }; 2]);
+    buffers.push(Scratch { bytes: 4 * pixels });
+    let mut places = Places {
+        at: (0..buffers.len()).collect(),
+        free: vec![scratch::TEMP, extra, extra + 1, extra + 2],
+        bytes: buffers.iter().map(|b| b.bytes).collect(),
+    };
+
+    let mut passes = vec![pass(
+        "sample",
+        PassKind::Reduction,
+        Uniforms {
+            rgb_to_xyz: setup.rgb_to_xyz_d65,
+            ..image_uniforms
+        },
+        Vec::new(),
+        None,
+        &[
+            INPUT,
+            UNIFORMS,
+            at(binding::UV, places.at[scratch::UV]),
+            at(binding::SATURATION, places.at[scratch::SATURATION]),
+            at(binding::LIGHTNESS, places.at[scratch::LIGHTNESS]),
+        ],
+    )];
+    passes.extend(blurs(
+        &mut places,
+        &[scratch::SATURATION],
+        whole,
+        1,
+        p.sat_sigma,
+        whole,
+    ));
+
+    // STEP 2: _prefilter_chromaticity.
+    let weights_table = floats(&[&setup.weights]);
+    passes.push(pass(
+        "prefilter_init",
+        PassKind::Reduction,
+        grid_uniforms(&prefilter),
+        Vec::new(),
+        Some(prefilter.size),
+        &[
+            UNIFORMS,
+            at(binding::UV, places.at[scratch::UV]),
+            at(binding::GRID_UV, places.at[scratch::GRID_UV]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+        ],
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[scratch::GRID_UV, scratch::P1, scratch::P2],
+        prefilter.size,
+        2,
+        prefilter.sigma,
+        whole,
+    ));
+    passes.push(pass(
+        "prefilter_coefficients",
+        PassKind::Reduction,
+        Uniforms {
+            shifts: [0.0, 0.0, CHROMA_FEATHERING, 0.0],
+            ..grid_uniforms(&prefilter)
+        },
+        Vec::new(),
+        Some(prefilter.size),
+        &[
+            UNIFORMS,
+            at(binding::GRID_UV, places.at[scratch::GRID_UV]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+            at(binding::C1, places.at[scratch::C1]),
+        ],
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[scratch::P1, scratch::P2, scratch::C1],
+        prefilter.size,
+        2,
+        prefilter.sigma,
+        whole,
+    ));
+    passes.push(pass(
+        "prefilter_apply",
+        PassKind::Reduction,
+        Uniforms {
+            shifts: [p.sat_shift, 0.0, 0.0, 0.0],
+            ..grid_uniforms(&prefilter)
+        },
+        vec![weights_table],
+        Some(whole),
+        &[
+            UNIFORMS,
+            TABLE,
+            at(binding::UV, places.at[scratch::UV]),
+            at(binding::GRID_UV, places.at[scratch::GRID_UV]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+            at(binding::C1, places.at[scratch::C1]),
+            at(binding::SATURATION, places.at[scratch::SATURATION]),
+        ],
+    ));
+
+    // STEP 3: HSB, the saturation's gradient, the corrections and the weights.
+    passes.push(pass(
+        "corrections_pass",
+        PassKind::Reduction,
+        Uniforms {
+            shifts: [p.sat_shift, p.bright_shift, 0.0, p.gradient_amp],
+            white: [p.white, 0.0, 0.0, 0.0],
+            ..image_uniforms
+        },
+        vec![floats(&[
+            &setup.curves.hue,
+            &setup.curves.saturation,
+            &setup.curves.brightness,
+            &setup.weights,
+        ])],
+        Some(whole),
+        &[
+            UNIFORMS,
+            TABLE,
+            at(binding::UV, places.at[scratch::UV]),
+            at(binding::SATURATION, places.at[scratch::SATURATION]),
+            at(binding::LIGHTNESS, places.at[scratch::LIGHTNESS]),
+            at(binding::CORRECTIONS, places.at[scratch::CORRECTIONS]),
+            at(binding::BRIGHTNESS, places.at[scratch::BRIGHTNESS]),
+            at(binding::WEIGHTS, places.at[scratch::WEIGHTS]),
+        ],
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[scratch::LIGHTNESS],
+        whole,
+        1,
+        p.scharr_sigma,
+        whole,
+    ));
+
+    // STEP 4: _guide_with_chromaticity. Blurring in place, darktable blurs the
+    // corrections themselves, the hue's included, which `main` then reads; otherwise
+    // copies on the guide's grid.
+    let (grid_corrections, grid_brightness) = if !guide.in_place {
+        passes.push(pass(
+            "guide_downsample",
+            PassKind::Reduction,
+            grid_uniforms(&guide),
+            Vec::new(),
+            Some(guide.size),
+            &[
+                UNIFORMS,
+                at(binding::CORRECTIONS, places.at[scratch::CORRECTIONS]),
+                at(binding::BRIGHTNESS, places.at[scratch::BRIGHTNESS]),
+                at(
+                    binding::GRID_CORRECTIONS,
+                    places.at[scratch::GRID_CORRECTIONS],
+                ),
+                at(
+                    binding::GRID_BRIGHTNESS,
+                    places.at[scratch::GRID_BRIGHTNESS],
+                ),
+            ],
+        ));
+        (scratch::GRID_CORRECTIONS, scratch::GRID_BRIGHTNESS)
+    } else {
+        (scratch::CORRECTIONS, scratch::BRIGHTNESS)
+    };
+    passes.push(pass(
+        "guide_init",
+        PassKind::Reduction,
+        grid_uniforms(&guide),
+        Vec::new(),
+        Some(guide.size),
+        &[
+            UNIFORMS,
+            at(binding::UV, places.at[scratch::UV]),
+            at(binding::GRID_CORRECTIONS, places.at[grid_corrections]),
+            at(binding::GRID_BRIGHTNESS, places.at[grid_brightness]),
+            at(binding::GRID_UV, places.at[scratch::GRID_UV]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+            at(binding::C1, places.at[scratch::C1]),
+            at(binding::C2, places.at[scratch::C2]),
+        ],
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[
+            scratch::GRID_UV,
+            scratch::P1,
+            scratch::P2,
+            grid_corrections,
+            scratch::C1,
+            scratch::C2,
+        ],
+        guide.size,
+        2,
+        guide.sigma,
+        whole,
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[grid_brightness],
+        guide.size,
+        1,
+        0.1 * guide.sigma,
+        whole,
+    ));
+    passes.push(pass(
+        "guide_coefficients",
+        PassKind::Reduction,
+        Uniforms {
+            shifts: [0.0, 0.0, PARAM_FEATHERING, 0.0],
+            ..grid_uniforms(&guide)
+        },
+        Vec::new(),
+        Some(guide.size),
+        &[
+            UNIFORMS,
+            at(binding::GRID_UV, places.at[scratch::GRID_UV]),
+            at(binding::GRID_CORRECTIONS, places.at[grid_corrections]),
+            at(binding::GRID_BRIGHTNESS, places.at[grid_brightness]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+            at(binding::C1, places.at[scratch::C1]),
+            at(binding::C2, places.at[scratch::C2]),
+        ],
+    ));
+    passes.extend(blurs(
+        &mut places,
+        &[scratch::P1, scratch::P2, scratch::C1],
+        guide.size,
+        2,
+        guide.sigma,
+        whole,
+    ));
+    // The chromaticity the guide applies to: its blur, as darktable's in-place blur
+    // leaves it, or the image's own, prefiltered.
+    let base = if !guide.in_place {
+        scratch::UV
+    } else {
+        scratch::GRID_UV
+    };
+    passes.push(pass(
+        "guide_apply",
+        PassKind::Reduction,
+        grid_uniforms(&guide),
+        Vec::new(),
+        Some(whole),
+        &[
+            UNIFORMS,
+            at(binding::GRID_UV, places.at[base]),
+            at(binding::P1, places.at[scratch::P1]),
+            at(binding::P2, places.at[scratch::P2]),
+            at(binding::C1, places.at[scratch::C1]),
+            at(binding::WEIGHTS, places.at[scratch::WEIGHTS]),
+            at(binding::LIGHTNESS, places.at[scratch::LIGHTNESS]),
+            at(binding::CORRECTIONS, places.at[scratch::CORRECTIONS]),
+            at(binding::BRIGHTNESS, places.at[scratch::BRIGHTNESS]),
+        ],
+    ));
+
+    // STEP 5.
+    passes.push(main(
+        places.at[scratch::UV],
+        places.at[scratch::CORRECTIONS],
+        places.at[scratch::BRIGHTNESS],
+    ));
+
     Ok(Prepared {
         output: *input,
         passes,
