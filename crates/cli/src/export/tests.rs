@@ -332,7 +332,8 @@ fn the_job_writes_a_photo_without_lensfun_s_database_and_warns_of_it() {
     // The copy of this program is large: removed however the test ends.
     let _removed = Removed(folder.clone());
     let exe = std::env::current_exe().unwrap();
-    let program = folder.join("package/bin").join(exe.file_name().unwrap());
+    let bin = folder.join("package").join("bin");
+    let program = bin.join(exe.file_name().unwrap());
     std::fs::create_dir_all(program.parent().unwrap()).unwrap();
     std::fs::copy(&exe, &program).unwrap();
     let Ok(resources) = package_resources(&program) else {
