@@ -519,7 +519,8 @@ impl Lines<'_, '_> {
         self.tip(over, &shown.tip);
     }
 
-    /// The camera, then at the line's end the white balance's tag and the flash.
+    /// The camera, "—" in `text_disabled` for none, then at the line's end the white
+    /// balance's tag and the flash.
     fn camera(&mut self, card: &Card, font: FontId) {
         let line = self.next(LINE);
         let gap = self.t.spacing.s;
@@ -542,13 +543,13 @@ impl Lines<'_, '_> {
             end = self.tag(tag, tip, line, end) - gap;
         }
         let ends = Rect::from_min_max(line.min, pos2(end, line.max.y));
-        let right = self.paint(
-            &card.camera,
-            font,
-            self.t.colors.text_strong,
-            ends,
-            line.left(),
-        );
+        // No make, model or decoder name recorded: "—", as Copy Information gives.
+        let (text, colour) = if card.camera.is_empty() {
+            ("—", self.t.colors.text_disabled)
+        } else {
+            (card.camera.as_str(), self.t.colors.text_strong)
+        };
+        let right = self.paint(text, font, colour, ends, line.left());
         self.tip(
             Rect::from_min_max(line.min, pos2(right, line.max.y)),
             &card.camera,
