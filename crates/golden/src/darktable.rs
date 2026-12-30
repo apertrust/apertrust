@@ -16,7 +16,8 @@
 
 //! Driving darktable-cli to render reference images.
 
-use std::path::{Path, PathBuf};
+use std::ffi::{OsStr, OsString};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -336,12 +337,58 @@ impl DarktableCli {
             high_quality: true,
             upscale: false,
         });
-        let flag = |on: bool| if on { "true" } else { "false" };
         let result = self
-            .command(config_dir)?
+            .render_command(image, xmp, output, config_dir, icc_type, conf, size)?
+            .output()
+            .with_context(|| format!("running {}", self.path.display()))?;
+
+        tracing::debug!(
+            target: "perf",
+            "darktable-cli rendered {} in {:.1} s",
+            name(image),
+            start.elapsed().as_secs_f64()
+        );
+        if !result.status.success() || !output.is_file() {
+            let log = format!(
+                "{}\n{}",
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr)
+            );
+            if let Some(line) = loader_rejection(&log, &name(image)) {
+                return Err(LoaderRejected(line.to_owned()).into());
+            }
+            bail!(
+                "darktable-cli failed to render {} with {}:\n{log}",
+                image.display(),
+                xmp.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// The darktable-cli command [`DarktableCli::render`] runs, its arguments in order:
+    /// the raw, the history, the output with `/` between its parts ([`slashed`]), then
+    /// the options.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "darktable-cli's command line, one part each"
+    )]
+    fn render_command(
+        &self,
+        image: &Path,
+        xmp: &Path,
+        output: &Path,
+        config_dir: &Path,
+        icc_type: &str,
+        conf: &[&str],
+        size: Size,
+    ) -> Result<Command> {
+        let flag = |on: bool| if on { "true" } else { "false" };
+        let mut command = self.command(config_dir)?;
+        command
             .arg(image)
             .arg(xmp)
-            .arg(output)
+            .arg(slashed(output))
             .args(["--apply-custom-presets", "false"])
             .args(["--width", &size.width.to_string()])
             .args(["--height", &size.height.to_string()])
@@ -369,32 +416,8 @@ impl DarktableCli {
                 .chain(conf)
                 .flat_map(|conf| ["--conf", conf]),
             )
-            .env("OMP_THREAD_LIMIT", "4")
-            .output()
-            .with_context(|| format!("running {}", self.path.display()))?;
-
-        tracing::debug!(
-            target: "perf",
-            "darktable-cli rendered {} in {:.1} s",
-            name(image),
-            start.elapsed().as_secs_f64()
-        );
-        if !result.status.success() || !output.is_file() {
-            let log = format!(
-                "{}\n{}",
-                String::from_utf8_lossy(&result.stdout),
-                String::from_utf8_lossy(&result.stderr)
-            );
-            if let Some(line) = loader_rejection(&log, &name(image)) {
-                return Err(LoaderRejected(line.to_owned()).into());
-            }
-            bail!(
-                "darktable-cli failed to render {} with {}:\n{log}",
-                image.display(),
-                xmp.display()
-            );
-        }
-        Ok(())
+            .env("OMP_THREAD_LIMIT", "4");
+        Ok(command)
     }
 }
 
@@ -430,9 +453,103 @@ impl std::fmt::Display for LoaderRejected {
 
 impl std::error::Error for LoaderRejected {}
 
+/// `path` with `/` between its parts, for darktable-cli's output name. darktable expands
+/// that name as a pattern, which drops every backslash, so a Windows path written with
+/// them names another file. Windows takes `/` as a separator too: a drive's prefix is
+/// written `C:`, a share's `//server/share`, a verbatim one's (`\\?\`) as its plain form.
+/// Elsewhere the path stays as it was, a backslash inside a file name included.
+fn slashed(path: &Path) -> OsString {
+    let mut slashed = OsString::new();
+    let mut after_part = false;
+    for component in path.components() {
+        let part = matches!(
+            component,
+            Component::CurDir | Component::ParentDir | Component::Normal(_)
+        );
+        if part && after_part {
+            slashed.push("/");
+        }
+        match component {
+            Component::Prefix(prefix) => slashed.push(slashed_prefix(prefix.kind())),
+            Component::RootDir => slashed.push("/"),
+            Component::CurDir | Component::ParentDir | Component::Normal(_) => {
+                slashed.push(component.as_os_str());
+            }
+        }
+        after_part = part;
+    }
+    slashed
+}
+
+/// A Windows path's prefix with `/` for its backslashes ([`slashed`]).
+fn slashed_prefix(prefix: Prefix<'_>) -> OsString {
+    let text = |name: &OsStr| name.to_string_lossy().into_owned();
+    OsString::from(match prefix {
+        Prefix::Disk(drive) | Prefix::VerbatimDisk(drive) => format!("{}:", char::from(drive)),
+        Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+            format!("//{}/{}", text(server), text(share))
+        }
+        Prefix::Verbatim(name) => format!("//?/{}", text(name)),
+        Prefix::DeviceNS(name) => format!("//./{}", text(name)),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The output path reaches darktable-cli, as the third argument of the command a
+    /// render runs, with no backslash where the system's separator is one, naming the same
+    /// file: a drive's, a share's and a verbatim path's prefix included. Elsewhere a
+    /// backslash is part of a name and stays.
+    #[test]
+    fn the_output_path_reaches_darktable_cli_with_forward_slashes() {
+        let cli = DarktableCli {
+            path: PathBuf::from("darktable-cli"),
+            reference: Reference::Release,
+            lensfun_pinned: false,
+            lensfun_sandbox: false,
+        };
+        let size = Size {
+            width: 0,
+            height: 0,
+            high_quality: true,
+            upscale: false,
+        };
+        let output = |path: &Path| {
+            let (image, xmp, config) = (Path::new("a.cr2"), Path::new("a.xmp"), Path::new("c"));
+            let command = (cli.render_command(image, xmp, path, config, "LIN_REC2020", &[], size))
+                .expect("a command");
+            command
+                .get_args()
+                .nth(2)
+                .expect("an output argument")
+                .to_owned()
+        };
+        let backslashed = std::path::MAIN_SEPARATOR == '\\';
+        let temporary = std::env::temp_dir().join("golden").join("off.pfm");
+        let at = output(&temporary);
+        assert!(
+            !(backslashed && at.to_string_lossy().contains('\\')),
+            "{at:?}"
+        );
+        assert_eq!(Path::new(&at), temporary);
+        // Each path, and what reaches darktable-cli where the separator is a backslash.
+        for (path, slashed) in [
+            ("/tmp/golden/off.pfm", "/tmp/golden/off.pfm"),
+            (r"cases\exposure\off.pfm", "cases/exposure/off.pfm"),
+            (r"C:\golden\off.pfm", "C:/golden/off.pfm"),
+            (
+                r"\\nas\photos\golden\off.pfm",
+                "//nas/photos/golden/off.pfm",
+            ),
+            (r"\\?\C:\golden\off.pfm", "C:/golden/off.pfm"),
+            (r"\\?\UNC\nas\photos\off.pfm", "//nas/photos/off.pfm"),
+        ] {
+            let expected = if backslashed { slashed } else { path };
+            assert_eq!(output(Path::new(path)), OsStr::new(expected), "{path}");
+        }
+    }
 
     /// Each darktable-cli is refused as another: the reference release's where the master
     /// commit's or the next release's is needed, and each of those where the release's is.
