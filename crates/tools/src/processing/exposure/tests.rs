@@ -1126,14 +1126,73 @@ fn its_pick_puts_a_black_at_or_above_the_new_white_darktable_s_margin_below_it()
     // Over a colour raw's own black, −2⁻¹², as Black level correction is.
     let image = raw(0.0);
     let picked = pick(&image, rgb, &values(&image, &set), &toward(50.0));
-    let white = 2f32.powf(-picked.writes.number("exposure"));
-    assert_eq!(
-        picked.writes.number("black_level_correction"),
-        white - 0.01 + 1.0 / 4096.0
+    let white = luminance(&image, rgb) / y_of(50.0);
+    let level = picked.writes.number("black_level_correction");
+    assert!(
+        (f64::from(level) - (white - 0.01 + 1.0 / 4096.0)).abs() < 1e-6,
+        "{level} for {white}"
     );
     // A black below the new white is left as it is.
     let picked = pick(&image, [0.5; 3], &values(&image, &set), &toward(50.0));
     assert_eq!(picked.writes.get("black_level_correction"), None);
+}
+
+/// The pick compares the black with the white the operation renders, the camera's
+/// compensation applied, as the binding does and darktable 5.8.0's `_exposure_set_white`
+/// does (commit 9195d35176), never with the white of Exposure's value alone: a black
+/// between the two moves where the rendered white is the lower and stays where it is the
+/// higher.
+#[test]
+fn its_pick_compares_the_black_with_the_white_the_operation_renders() {
+    // The photo, whether its bias is undone and its held-back exposure given back, the
+    // white the area maps to, and whether a black between the two whites moves.
+    let cases = [
+        // β = +1.3: the rendered white is 2^1.3 times Exposure's own.
+        (raw(1.3), true, false, 0.5, false),
+        // β = −0.67: the rendered white is below Exposure's own.
+        (raw(-0.67), true, false, 0.2, true),
+        // β = −1, the held-back exposure given back.
+        (preserving(0.0, 1.0), false, true, 0.2, true),
+        // β = −0.67 − 1: both.
+        (preserving(-0.67, 1.0), true, true, 0.05, true),
+    ];
+    for (image, compensated, given_back, white, moves) in cases {
+        let bias = taken_off(&image, compensated, given_back);
+        let default = default_black(&image);
+        // A grey whose Y is `white` × Y_target, toward L 50.
+        let row = input_profile(&image).unwrap()[1];
+        let grey = (white * y_of(50.0) as f32) / row.iter().sum::<f32>();
+        let rendered = (luminance(&image, [grey; 3]) / y_of(50.0)) as f32;
+        let slider = rendered * 2f32.powf(-bias);
+        let black = 0.5 * (rendered + slider);
+        let set = [
+            (
+                "undo_exposure_compensation",
+                ControlValue::Bool(compensated),
+            ),
+            ("undo_highlight_protection", ControlValue::Bool(given_back)),
+            ("black_level_correction", number(black - default)),
+        ];
+        let values = values(&image, &set);
+        // The black the operation holds before the pick is the one set.
+        let before = rendered_white(values.number("exposure"), bias);
+        assert!(black < before, "{black} under {before}");
+        let picked = pick(&image, [grey; 3], &values, &toward(50.0));
+        let level = picked.writes.get("black_level_correction");
+        assert_eq!(
+            level.is_some(),
+            moves,
+            "β {bias}: {black} between {rendered} and {slider}"
+        );
+        if let Some(&ControlValue::Number(level)) = level {
+            let expected = rendered - WHITE_MARGIN - default;
+            assert!((level - expected).abs() < 1e-5, "{level} for {expected}");
+            // Below the white the binding then holds it under, so it is the black rendered.
+            let exposure = picked.writes.number("exposure");
+            let bound = BlackLevel::new(default, rendered_white(exposure, bias));
+            assert_eq!(bound.value(level), default + level);
+        }
+    }
 }
 
 #[test]

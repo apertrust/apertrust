@@ -617,8 +617,10 @@ impl ProcessingTool for Exposure {
     ///   held-back exposure where Undo highlight protection is, which the operation takes
     ///   off and gives back again, so the area renders at the target.
     /// - Nothing is written where it equals Exposure's value, as `_exposure_set_white`
-    ///   returns; a black at or above the new white goes 0.01 below it (`:763-779`),
-    ///   written as Black level correction over the photo's own black.
+    ///   returns; a black at or above the new white, the white the operation renders at
+    ///   1.0 with the camera's compensation applied, goes 0.01 below it, written as Black
+    ///   level correction over the photo's own black: darktable 5.8.0's comparison (commit
+    ///   9195d35176), ahead of the reference release.
     /// - darktable bounds neither: the session holds them to their ranges, and leaves out
     ///   a target lightness of 0's, which is not finite.
     /// - **Reference:** toward `tools.exposure.reference_lightness`; with none set, nothing
@@ -685,15 +687,17 @@ impl ProcessingTool for Exposure {
         };
         let target_l = target;
         let target = lab_to_xyz_d50([target, 0.0, 0.0]);
-        let expo = -white_to_exposure(grey[1] / target[1]) - bias;
-        // `_exposure_set_white`.
-        let white = exposure_to_white(-expo);
-        let picked = white_to_exposure(white);
+        // `_exposure_set_white(Y / Y_target)`: the white the operation renders at 1.0, the
+        // camera's compensation applied, and the Exposure that renders it there, the
+        // compensation taken back (`_required_exposure_slider_ev`).
+        let white = grey[1] / target[1];
+        let picked = white_to_exposure(white) + bias;
         let default = default_black(image);
         let level = values.number("black_level_correction");
         if picked != exposure {
             writes.set("exposure", ControlValue::Number(picked));
-            // The black the operation holds now, darktable's `p->black`.
+            // The black the operation holds now, darktable's `p->black`, against that
+            // rendered white, as darktable 5.8.0 compares them (`exposure.c:808`).
             let held = BlackLevel::new(default, rendered_white(exposure, bias));
             if held.value(level) >= white {
                 let level = white - WHITE_MARGIN - default;
@@ -876,11 +880,12 @@ pub fn rendered_white(exposure: f32, bias: f32) -> f32 {
 /// Black level's black: the photo's own, `b₀` (−2⁻¹² for a colour raw), plus the
 /// control's value, inside the operation's range, darktable's ±1; one that reaches the
 /// white the photo renders, `w`, is put 0.01 below it, darktable's margin, as darktable's
-/// `gui_changed` puts it, so the kernel never divides by zero (decision 30). darktable
-/// compares with the white of its slider's exposure; this one includes the camera's bias
-/// and the held-back exposure, the white the kernel divides by. Rising with a slope of 1 below `w`, flat at ±1, and
-/// falling there by darktable's margin: on a colour raw the control's bottom 2⁻¹² holds
-/// the black at −1, darktable's lowest.
+/// `gui_changed` puts it, so the kernel never divides by zero (decision 30). The reference
+/// release compares with the white of its slider's exposure; this one, as darktable
+/// 5.8.0's (commit 9195d35176) and the picker's, includes the camera's bias and the
+/// held-back exposure, the white the kernel divides by. Rising with a slope of 1 below
+/// `w`, flat at ±1, and falling there by darktable's margin: on a colour raw the control's
+/// bottom 2⁻¹² holds the black at −1, darktable's lowest.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlackLevel {
     /// b₀, the photo's default black.
