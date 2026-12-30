@@ -45,6 +45,37 @@ fn a_link_refused_for_want_of_the_right_is_permission_denied() {
     assert_eq!(other.raw_os_error(), Some(2));
 }
 
+/// A volume mounted in a folder has that folder as its mount point, the nearest walking
+/// up; a junction, which links to another folder, does not, and a path with neither is on
+/// its drive's or share's root.
+#[test]
+fn a_volume_mounted_in_a_folder_has_the_folder_as_its_mount_point() {
+    let link = |folder: &Path| match folder.to_str()? {
+        r"C:\Cards\Camera" | r"C:\Cards\Camera\Inner" => {
+            Some(r"\\?\Volume{0d94ddf3-8d30-4b17-b890-5a0685d5e7eb}\".into())
+        }
+        r"C:\Elsewhere" => Some(r"\??\volume{381e1c86-90e6-4c9b-afe9-7aec1fad1ef4}\".into()),
+        r"C:\Junction" => Some(r"\\?\C:\Photos".into()),
+        _ => None,
+    };
+    let mount = |path: &str| super::mount_point_through(Path::new(path), link);
+    let at = |path: &str| Some(Path::new(path).to_path_buf());
+    assert_eq!(
+        mount(r"C:\Cards\Camera\DCIM\100CANON"),
+        at(r"C:\Cards\Camera")
+    );
+    assert_eq!(mount(r"C:\Cards\Camera"), at(r"C:\Cards\Camera"));
+    assert_eq!(
+        mount(r"C:\Cards\Camera\Inner\DCIM"),
+        at(r"C:\Cards\Camera\Inner")
+    );
+    assert_eq!(mount(r"C:\Elsewhere\DCIM"), at(r"C:\Elsewhere"));
+    assert_eq!(mount(r"C:\Junction\DCIM"), at(r"C:\"));
+    assert_eq!(mount(r"E:\DCIM\100CANON"), at(r"E:\"));
+    assert_eq!(mount(r"\\nas\photos\DCIM"), at(r"\\nas\photos\"));
+    assert_eq!(mount(r"DCIM\100CANON"), None);
+}
+
 #[test]
 fn the_package_s_resources_are_beside_the_executable() {
     let exe = std::path::Path::new(r"C:\x\bin\apertrust-nightly.exe");

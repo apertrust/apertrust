@@ -36,8 +36,8 @@ pub fn entry_device(entry: &fs::DirEntry) -> Option<u64> {
 
 /// The mount point of the volume `path` is on, as the system tells it: on Unix the last
 /// folder on its device walking up from it, none where its metadata cannot be read; on
-/// Windows its root, a drive's (`E:\`) or a share's (`\\server\share\`), none for a path
-/// with no root.
+/// Windows the nearest folder walking up that a volume is mounted in, else its root, a
+/// drive's (`E:\`) or a share's (`\\server\share\`), none for a path with no root.
 pub fn mount_point(path: &Path) -> Option<PathBuf> {
     platform::mount_point(path)
 }
