@@ -89,7 +89,7 @@ darktable (`vignette.c:process`), for the pixel at column `i` and row `j` of the
    3. **Saturation:** `mv = (r + g + b) / 3`, `col = col − (mv − col) · weight · saturation`, then clip unless `unbound`.
 5. Otherwise the pixel is copied.
 
-The kernel (`slang/vignette.slang`) does the same on RGB with the global position, `X = origin_x + id.x`, `Y = origin_y + id.y`: `pv = |X · xscale − vc.x s · xscale|`, and likewise in y.
+The kernel (`slang/vignette.slang`) does the same on RGB with the global position, `X = origin_x + id.x`, `Y = origin_y + id.y`: `pv = |(X − vc.x s) · xscale|`, and likewise in y, the centre subtracted before the scaling (Precision).
 
 - It computes the length as `m · (1 + (n/m)^exp1)^exp2`, with `m` the larger of `pv.x` and `pv.y` and `n` the smaller, equal to darktable's within rounding but free of its overflow and underflow (Precision).
 - Whether the weight is above 0 is found first, outside the differentiable function, which gets it as an argument.
@@ -138,11 +138,19 @@ No case could check the noise itself against darktable, and banding is the expor
   - **Underflow:** where both `pv.x^exp1` and `pv.y^exp1` fall below the smallest f32, the length is 0 and the pixel gets no vignette, whatever the radii. For pixels at 0.5 from the centre that starts at `exp1` = 126, a shape of 0.016; at shape 0 (taken as 0.001, `exp1` = 2000), every pixel whose `pv.x` and `pv.y` both lie below about 0.95 gets length 0.
   - **Overflow:** `pv^exp1` passes the largest f32 for `pv` above `e^(44.36 · shape)`: 1.045 at shape 0.001, 1.56 at 0.01, 2.43 at 0.02, 3.96 at 0.031. There the length is infinite and the weight 1, a full vignette, wherever the fall-off ends beyond that point (`dscale + fscale` reaches 4). At shape 0, scale 80 and fall-off 100, a pixel at `pv.x` = 1.2 gets weight 1 from darktable and 0.4 from the kernel.
   - The kernel's `m · (1 + (n/m)^exp1)^exp2` is the same length (`exp1 · exp2 = 1`). Its base lies between 1 and 2, so it neither underflows nor overflows. At shape 0 its length is the larger of `pv.x` and `pv.y`, a rectangle (`a_rectangle_keeps_its_inner_radius`). Below a shape of about 0.03 it therefore differs from darktable through both; for shapes from 0.2 to 5 the two agree within f32 rounding.
-  - That is on the M4 and lavapipe (6.6e-7). Elsewhere, measured with the linear fall-off before the cosine, the kernel and the CPU model of darktable's process differed by up to:
-    - 2.2e-5 on CI's paravirtual Metal device (shape 1.49);
-    - 4.5e-5 on an RTX 5060 and a Radeon 780M (Vulkan, shape 3.7, in the viewport test at scale 0.5, on the vignette's centre column).
+  - That is on the M4 and lavapipe (6.6e-7), measured with the linear fall-off before the cosine. On CI's paravirtual Metal device the two differed by up to 2.2e-5 (shape 1.49).
+- **The position's rounding:** darktable's `pv.x = |i · xscale − roi_center_scaled.x|` is a product and a sum, which a GPU's compiler may fuse into one multiply-add, as the RTX 5060's and the Radeon 780M's (Vulkan) did. The fused form keeps the product's rounding. On the vignette's centre column, where darktable's two rounded products cancel to exactly 0, as the float64 value does, it gave 5.6e-9 (pixel [71, 34] of the viewport test at scale 0.5, shape 3.7). At shapes above 2 the exponent `2/shape` is below 1, so `(n/m)^exp1` magnifies that: the length grew by 6.1e-5 and blue fell by 5.4e-5, over the tests' 5e-5.
+  - So the kernel computes `|(X − vc.x s) · xscale|`: the same value, with no sum after a product to fuse. Near the centre the subtraction is exact, so `pv` is 0 on the centre's column, as darktable's is. Elsewhere the two differ by a rounding, as each does from the float64 value.
+  - A compiler could still fuse `X − vc.x · s`. That keeps `vc.x s` unrounded, which matters only where it rounds onto a whole pixel without being one.
+  - The worst pixel against the CPU model of darktable's process, with the cosine, over every setting of each test in `crates/golden/tests/vignette.rs`:
 
-    There, `abs(position · scale − center)` is fused into one multiply-add. That keeps the product's rounding, about 4e-8, where darktable's f32 gives exactly 0. At shapes above 2 the exponent `2/shape` is below 1, so `pv.x^(2/shape)` grows that to about 1e-4 of the length and 4e-5 of the output. These GPUs are the nearer to the float64 value (8e-6 against darktable's 4.1e-5 at pixel [71, 25]), and moving that pixel by half a pixel or a row moves the float64 value by 9e-3 or more, so nothing is misplaced. Both tests in `crates/golden/tests/vignette.rs` allow 5e-5, and the kernel's test reports its worst pixel. The cosine scales an error in the ramp by up to π/2 in mid fall-off, so on these GPUs the cosine's figures are still to measure against that tolerance.
+    | GPU | Viewport test, scales 0.5 and 0.3 | Kernel test, full resolution |
+    | --- | --- | --- |
+    | RTX 5060 (Vulkan) | 9.5e-7 (6.6e-5 with the fused form) | 1.5e-5 |
+    | Radeon 780M (RADV) | 8.9e-7 (6.5e-5 with the fused form) | 1.8e-5 |
+    | lavapipe | 1.2e-6 | 3.3e-5 |
+
+    The kernel test's worst pixel lies at the minimum fall-off (`falloff_scale` 0, about one pixel on its 160 × 96 image), where an ulp of the length moves the ramp by about 1e-5. Both tests allow 5e-5 (`TOLERANCE`).
 - **Division by zero in the ratio:** at a `whratio` of exactly 0 or 2, without the automatic ratio, darktable divides by zero and `xscale` (or `yscale`) is +inf. What follows depends on the region:
   - where `vc · s − roi.x` is positive, as for the whole image or a tile before the centre, `roi_center_scaled` is +inf and every `pv` is NaN (`i · inf − inf`). Every comparison is false, and the pixels are left unchanged;
   - where it is negative, a darktable tile past the centre, it is −inf, `pv` is +inf but in the tile's first column (`0 · inf`, NaN), and the weight 1, a full vignette.
@@ -171,7 +179,7 @@ No case could check the noise itself against darktable, and banding is the expor
 - **The length from the centre** as `m · (1 + (n/m)^exp1)^exp2`: the same function, free of darktable's underflow (no vignette) and overflow (a full vignette), both of which change the image below a shape of about 0.03 (Precision).
 - **A ratio of exactly 0 or 2** when not automatic: darktable divides by zero and leaves the image unchanged or vignettes it fully, depending on the tile; `prepare` sets `bypass` and the kernel copies the image, every tile alike (Precision).
 - **The geometry computed in the kernel**, in f32, so the derivatives are with respect to darktable's own parameters; darktable computes the minimum fall-off in f64.
-- **The whole image's coordinates:** `X · xscale − vc.x s · xscale`, with `X` the pixel's column in the whole image at the pipe's scale. darktable computes `i · xscale − (vc.x s − roi.x) · xscale`, with `i` the column in its region. It is the same value, rounded differently, and the same in every tile.
+- **The whole image's coordinates:** `(X − vc.x s) · xscale`, with `X` the pixel's column in the whole image at the pipe's scale. darktable computes `i · xscale − (vc.x s − roi.x) · xscale`, with `i` the column in its region. It is the same value, rounded differently, and the same in every tile.
 - **Alpha passes through**; darktable's CPU path applies the brightness and saturation steps to it. Apertrust's layers blend in the engine, not by alpha.
 
 ## Tool binding notes

@@ -112,7 +112,7 @@ struct Geometry : IDifferentiable
 {
     // xscale and yscale: from pixels at the pipe's scale to the vignette's units.
     float2 scale;
-    // roi_center_scaled: the centre at the pipe's scale, in the vignette's units.
+    // roi_center: the centre in pixels at the pipe's scale, before xscale and yscale.
     float2 center;
     // dscale and fscale: the inner radius and the fall-off's width.
     float inner;
@@ -148,7 +148,7 @@ Geometry geometry(Vignette v, no_diff Frame f)
     float shape = max(v.shape, 0.001);
     Geometry g;
     g.scale = scale;
-    g.center = center * f.scale * scale;
+    g.center = center * f.scale;
     g.inner = v.scale / 100.0;
     g.falloff = max(v.falloff_scale, min_falloff) / 100.0;
     g.exponent = 2.0 / shape;
@@ -157,7 +157,12 @@ Geometry geometry(Vignette v, no_diff Frame f)
 }
 
 // The linear ramp across the fall-off (darktable process()): 0 at the inner radius, 1
-// where the fall-off ends, before darktable clamps it. darktable's length from the
+// where the fall-off ends, before darktable clamps it. darktable's pv, i · xscale −
+// roi_center_scaled, is computed as (i − roi_center) · xscale: the same value, with no
+// product and sum to fuse into a multiply-add. Fused, darktable's form keeps the
+// product's rounding: on the centre's column pv.x is about 5e-9 where darktable's is 0,
+// and exp1 below 1 magnifies that to 5e-5 of the output (docs/ports/vignette.md,
+// Precision). darktable's length from the
 // centre, (pv.x^exp1 + pv.y^exp1)^exp2, is written m · (1 + (n/m)^exp1)^exp2, with m the
 // larger of pv.x and pv.y and n the smaller: the same length, since exp1 · exp2 = 1,
 // whose base lies between 1 and 2, so it neither underflows for small shapes nor
@@ -165,7 +170,7 @@ Geometry geometry(Vignette v, no_diff Frame f)
 [Differentiable]
 float ramp(no_diff float2 position, Geometry g)
 {
-    float2 pv = abs(position * g.scale - g.center);
+    float2 pv = abs((position - g.center) * g.scale);
     float m = max(pv.x, pv.y);
     float n = min(pv.x, pv.y);
     float length = m * pow0(1.0 + pow0(n / max(m, 1e-30), g.exponent), g.root);
