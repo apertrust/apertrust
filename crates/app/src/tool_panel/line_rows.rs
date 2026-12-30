@@ -92,9 +92,10 @@ pub(super) fn buttons_row(
 
 /// The facts `tool`'s action `action` reads ([`apertrust_tools::ActionEnd::reads`]), each
 /// from its publishing tool's own `publish` on the values `states` show for that tool, its
-/// defaults included, on `image` (decision 107): what the action is given of the rest of
-/// the edit, and nothing else. A fact whose tool is not built or gives none is left out,
-/// and so is one whose tool's code panics: the tool's code never takes the UI thread down.
+/// defaults included, and the computed values the session reported with them, on `image`
+/// (decision 107): what the action is given of the rest of the edit, and nothing else. A fact
+/// whose tool is not built or gives none is left out, and so is one whose tool's code panics:
+/// the tool's code never takes the UI thread down.
 pub fn published(
     tools: &[&dyn ProcessingTool],
     states: &[ToolState],
@@ -116,8 +117,11 @@ pub fn published(
             continue;
         };
         let shown = values(state);
+        let computed: Vec<(&str, f32)> = (state.computed.iter())
+            .filter_map(|computed| Some((computed.id, computed.value?)))
+            .collect();
         let value = catch_unwind(AssertUnwindSafe(|| {
-            publisher.publish(fact.id, &shown, image)
+            publisher.publish(fact.id, &computed, &shown, image)
         }));
         if let Ok(Some(value)) = value {
             read.set(*fact, value);

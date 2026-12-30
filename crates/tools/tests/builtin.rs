@@ -181,7 +181,7 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
         }
         for id in definition.publishes {
             let values = tool.defaults(&image, &Base::new(OPERATIONS, &image));
-            assert!(tool.publish(id, &values, &image).is_some(), "{id}");
+            assert!(tool.publish(id, &[], &values, &image).is_some(), "{id}");
         }
     }
     assert_eq!(

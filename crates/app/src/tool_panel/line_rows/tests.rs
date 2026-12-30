@@ -376,6 +376,57 @@ fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     assert!(harness.query_by_label("Match Exposure").is_none());
 }
 
+/// In Automatic mode Match Exposure reads the exposure automatic mode computed, as the
+/// session reports it with Exposure's values, darktable 5.8.0's (commit fbb22cc0c8): 0
+/// while none is reported, whatever Exposure holds, then the one reported, and the range
+/// set from it, through the path a press of the action takes.
+#[test]
+fn in_automatic_mode_match_exposure_reads_the_exposure_computed() {
+    use apertrust_engine::session::ComputedState;
+    let image = testing::image();
+    let tools: &[&dyn ProcessingTool] = &[&DynamicRange, &Exposure];
+    let fact = apertrust_tools::Published {
+        tool: "exposure",
+        id: "effective_exposure",
+    };
+    let cases = [(None, 0.0), (Some(1.25), 1.25), (Some(-2.5), -2.5)];
+    for (reported, expected) in cases {
+        let mut exposure = untouched(&Exposure);
+        set(&mut exposure, "mode", ControlValue::Choice(1), None);
+        set(&mut exposure, "exposure", ControlValue::Number(1.0), None);
+        exposure.computed = vec![ComputedState {
+            id: "computed_exposure",
+            value: reported,
+        }];
+        let states = [untouched(&DynamicRange), exposure];
+        let read = published(
+            tools,
+            &states,
+            "dynamic_range",
+            "agx_match_exposure",
+            &image,
+        );
+        assert_eq!(read.get(&fact), Some(expected), "{reported:?}");
+        let values = values(&states[0]);
+        let writes = action_writes(
+            tools,
+            &states,
+            "dynamic_range",
+            "agx_match_exposure",
+            &values,
+            &image,
+            false,
+        );
+        let scaling = 1.0 + values.number("agx_fit_margin") / 100.0;
+        let black = (-8.0 + 0.5 * expected) * scaling;
+        let white = ((4.0 + 0.8 * f64::from(expected)) * f64::from(scaling)) as f32;
+        let mut written = apertrust_tools::Controls::new();
+        written.set("agx_black_point", ControlValue::Number(black));
+        written.set("agx_white_point", ControlValue::Number(white));
+        assert_eq!(writes, [("dynamic_range", written)], "{reported:?}");
+    }
+}
+
 /// On AgX's Tones tab, Tab meets Fit to photo's picker and no button for Match Exposure
 /// after it: the next stop is Contrast's, the first slider under the line.
 #[test]

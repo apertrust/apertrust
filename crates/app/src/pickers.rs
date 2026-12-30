@@ -51,7 +51,7 @@ use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region,
     ToolReading, Values,
 };
-use apertrust_tools::pick::{CurveMark, PRESSED, PickWarnings};
+use apertrust_tools::pick::{CurveMark, Declined, PRESSED, PickWarnings};
 use apertrust_tools::{
     ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, Space, messages,
 };
@@ -796,10 +796,11 @@ pub fn by_setting(
     Some(words.text_with(&id, Some(&args)))
 }
 
-/// The words of `picker`'s last pick's `warnings`, each line with its tooltip, the clipped
-/// one first (decision 88, `Row::PickWarnings`): the control it set the picker's first
-/// write, the end it was held at written with its unit in the language's numbers, the Ls
-/// whole. None for a picker of no tool's or one that writes nothing.
+/// The words of `picker`'s last pick's `warnings`, each line with its tooltip, a declined
+/// pick's first, then the clipped one (decision 88, `Row::PickWarnings`): the control it
+/// set the picker's first write, the end it was held at written with its unit in the
+/// language's numbers, the Ls whole. None for a picker of no tool's or one that writes
+/// nothing.
 pub fn pick_warning_words(
     words: &Translator,
     definition: &ProcessingDefinition,
@@ -823,8 +824,26 @@ pub fn pick_warning_words(
         }
     };
     let lightness = |l: f32| words.format_number(f64::from(l), 0, false);
-    let [clipped, clipped_tip, short, short_tip] = messages::PICK_WARNINGS;
+    let [
+        clipped,
+        clipped_tip,
+        short,
+        short_tip,
+        dark,
+        dark_tip,
+        black_target,
+        black_target_tip,
+    ] = messages::PICK_WARNINGS;
     let mut lines = Vec::new();
+    if let Some(declined) = warnings.declined {
+        let (text, tip) = match declined {
+            Declined::DarkArea => (dark, dark_tip),
+            Declined::BlackTarget => (black_target, black_target_tip),
+        };
+        let mut args = Args::new();
+        args.set("control", words.text(&messages::label(tool, control)));
+        lines.push((words.text_with(text, Some(&args)), words.text(tip)));
+    }
     if warnings.clipped {
         lines.push((words.text(clipped), words.text(clipped_tip)));
     }

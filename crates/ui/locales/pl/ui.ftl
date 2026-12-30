@@ -2227,6 +2227,10 @@ pick-warning-clipped = Obszar ma przycięte piksele
 pick-warning-clipped-tip = Jego jasność jest zaniżona: wybierz obszar bez przyciętych świateł
 pick-warning-short = { $control } { $value }: obszar ma L { $reached } %, a nie { $target } %
 pick-warning-short-tip = { $control } osiągnęła granicę { $value }
+pick-warning-dark = Obszar jest zbyt ciemny: { $control } bez zmian
+pick-warning-dark-tip = Wybierz obszar, który nie jest czarny
+pick-warning-black-target = Cel jest czarny: { $control } bez zmian
+pick-warning-black-target-tip = Wybierz cel jaśniejszy niż L 0 %
 
 ## Narzędzie eksportu (docs/gui.md, The Export tool): moduł eksportu darktable, nazwy
 ## wielką literą tylko pierwszego słowa. $count to liczba zdjęć, jedno zdjęcie to dokładnie

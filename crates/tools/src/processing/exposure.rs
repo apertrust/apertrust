@@ -62,7 +62,7 @@ use crate::definition::{
     GroupKind, Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space,
     Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
 };
-use crate::pick::{PickKeys, PickWarnings, Picked, Reading, Short, Shown};
+use crate::pick::{Declined, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
     AutoAdjust, Base, ControlValue, Controls, LabelValue, NoReading, Owned, ProcessingTool, Reason,
@@ -617,10 +617,14 @@ impl ProcessingTool for Exposure {
     ///   held-back exposure where Undo highlight protection is, which the operation takes
     ///   off and gives back again, so the area renders at the target.
     /// - Nothing is written where it equals Exposure's value, as `_exposure_set_white`
-    ///   returns; a black at or above the new white goes 0.01 below it (`:763-779`),
-    ///   written as Black level correction over the photo's own black.
-    /// - darktable bounds neither: the session holds them to their ranges, and leaves out
-    ///   a target lightness of 0's, which is not finite.
+    ///   returns; a black at or above the new white, the white the operation renders at
+    ///   1.0 with the camera's compensation applied, goes 0.01 below it, written as Black
+    ///   level correction over the photo's own black: darktable 5.8.0's comparison (commit
+    ///   9195d35176), ahead of the reference release.
+    /// - **Declined** where the area's Y or the target's is at most 1e-5 ([`NEAR_BLACK`]),
+    ///   as darktable 5.8.0 declines it (commit 362a3b8288): nothing written, and
+    ///   [`PickWarnings::declined`] says which was too dark.
+    /// - darktable bounds neither: the session holds them to their ranges.
     /// - **Reference:** toward `tools.exposure.reference_lightness`; with none set, nothing
     ///   written, the picker not being ready
     ///   ([`ProcessingTool::picker_ready`]).
@@ -685,15 +689,22 @@ impl ProcessingTool for Exposure {
         };
         let target_l = target;
         let target = lab_to_xyz_d50([target, 0.0, 0.0]);
-        let expo = -white_to_exposure(grey[1] / target[1]) - bias;
-        // `_exposure_set_white`.
-        let white = exposure_to_white(-expo);
-        let picked = white_to_exposure(white);
+        // Nothing written where it is declined, and the warning says why.
+        if let Some(declined) = declined(grey[1], target[1]) {
+            shown.warnings.declined = Some(declined);
+            return Some(Picked { writes, shown });
+        }
+        // `_exposure_set_white(Y / Y_target)`: the white the operation renders at 1.0, the
+        // camera's compensation applied, and the Exposure that renders it there, the
+        // compensation taken back (`_required_exposure_slider_ev`).
+        let white = grey[1] / target[1];
+        let picked = white_to_exposure(white) + bias;
         let default = default_black(image);
         let level = values.number("black_level_correction");
         if picked != exposure {
             writes.set("exposure", ControlValue::Number(picked));
-            // The black the operation holds now, darktable's `p->black`.
+            // The black the operation holds now, darktable's `p->black`, against that
+            // rendered white, as darktable 5.8.0 compares them (`exposure.c:808`).
             let held = BlackLevel::new(default, rendered_white(exposure, bias));
             if held.value(level) >= white {
                 let level = white - WHITE_MARGIN - default;
@@ -706,41 +717,54 @@ impl ProcessingTool for Exposure {
         shown.warnings.clipped = ([r, g, b].iter())
             .zip(reading.input_maximum)
             .any(|(channel, maximum)| *channel >= CLIPPED * maximum);
-        if picked.is_finite() {
-            let (min, max) = EXPOSURE_RANGE;
-            let after_exposure = picked.clamp(min, max);
-            let after_level = match writes.get("black_level_correction") {
-                Some(&ControlValue::Number(level)) => level,
-                _ => level,
-            };
-            let after = rendered_lightness(grey[1], after_exposure, after_level, bias, default);
-            // Held at an end of the range, as the session holds it, and missing the target.
-            let held = after_exposure == min || after_exposure == max;
-            if held && (after - target_l).abs() > SHORT {
-                shown.warnings.short = Some(Short {
-                    exposure: after_exposure,
-                    reached: after,
-                    target: target_l,
-                    black: writes.get("black_level_correction").is_some(),
-                });
-            }
+        let (min, max) = EXPOSURE_RANGE;
+        let after_exposure = picked.clamp(min, max);
+        let after_level = match writes.get("black_level_correction") {
+            Some(&ControlValue::Number(level)) => level,
+            _ => level,
+        };
+        let after = rendered_lightness(grey[1], after_exposure, after_level, bias, default);
+        // Held at an end of the range, as the session holds it, and missing the target.
+        let held = after_exposure == min || after_exposure == max;
+        if held && (after - target_l).abs() > SHORT {
+            shown.warnings.short = Some(Short {
+                exposure: after_exposure,
+                reached: after,
+                target: target_l,
+                black: writes.get("black_level_correction").is_some(),
+            });
         }
         Some(Picked { writes, shown })
     }
 
-    /// darktable's effective exposure, `dt_dev_exposure_get_effective_exposure`
-    /// (`src/develop/develop.c:3387`), which Exposure's `commit_params` caches
-    /// (`src/iop/exposure.c:604-634`), as `effective_exposure` (decision 107): the
-    /// exposure shown less what the operation takes off it ([`taken_off`]), the camera's
-    /// bias where Undo exposure compensation is on, the held-back exposure given back where
-    /// Undo highlight protection is. In Automatic mode too, the stored exposure, as
-    /// darktable caches it before its automatic exposure is worked out.
-    fn publish(&self, id: &str, values: &Controls, image: &ImageContext) -> Option<f32> {
-        (id == EFFECTIVE_EXPOSURE).then(|| {
-            let camera = values.flag("undo_exposure_compensation");
-            let highlights = values.flag("undo_highlight_protection");
-            values.number("exposure") - taken_off(image, camera, highlights)
-        })
+    /// darktable 5.8.0's effective exposure, `_exposure_proxy_get_effective_exposure`
+    /// (`src/iop/exposure.c:843-863`, commit fbb22cc0c8), as `effective_exposure`
+    /// (decision 107), ahead of the reference release:
+    ///
+    /// - **In manual mode,** the exposure shown less what the operation takes off it
+    ///   ([`taken_off`]), the camera's bias where Undo exposure compensation is on, the
+    ///   held-back exposure given back where Undo highlight protection is.
+    /// - **In automatic mode,** the exposure it computed, `computed_exposure` as the
+    ///   session reports it with the values (decision 87), and 0 until it has one, as
+    ///   darktable gives 0 until its preview pipe has computed one. On an image that is
+    ///   not a raw an edit holding automatic renders as manual mode, so manual mode's.
+    fn publish(
+        &self,
+        id: &str,
+        computed: &[(&str, f32)],
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<f32> {
+        if id != EFFECTIVE_EXPOSURE {
+            return None;
+        }
+        if values.choice("mode") == AUTOMATIC && image.camera.is_some() {
+            let found = computed.iter().find(|(id, _)| *id == COMPUTED_EXPOSURE);
+            return Some(found.map_or(0.0, |&(_, exposure)| exposure));
+        }
+        let camera = values.flag("undo_exposure_compensation");
+        let highlights = values.flag("undo_highlight_protection");
+        Some(values.number("exposure") - taken_off(image, camera, highlights))
     }
 
     /// The closed Picker group shows its dot while Target is not Middle grey (decision 88).
@@ -785,6 +809,22 @@ const SHORT: f32 = 0.05;
 
 /// Exposure's range, darktable's ±18 EV, which the session holds a pick to.
 const EXPOSURE_RANGE: (f32, f32) = (-18.0, 18.0);
+
+/// The Y at or below which darktable 5.8.0's picker declines an area or a target
+/// (`exposure.c:981-982`, commit 362a3b8288).
+pub const NEAR_BLACK: f32 = 1e-5;
+
+/// Whether the pick of an area of luminance `area` toward a target of luminance `target`
+/// is declined, and why: darktable 5.8.0's `XYZ[1] > 1e-5f && XYZ_target[1] > 1e-5f`
+/// failing (`exposure.c:981`), since a near-black target cannot be matched and a
+/// near-black area makes the ratio no white. The area is named where both fail.
+fn declined(area: f32, target: f32) -> Option<Declined> {
+    match (area > NEAR_BLACK, target > NEAR_BLACK) {
+        (false, _) => Some(Declined::DarkArea),
+        (true, false) => Some(Declined::BlackTarget),
+        (true, true) => None,
+    }
+}
 
 /// The L an area of luminance `y` at Exposure's input renders at with Exposure at
 /// `exposure` and Black level correction at `level`: the operation's `(in − b) / (w − b)`,
@@ -876,11 +916,12 @@ pub fn rendered_white(exposure: f32, bias: f32) -> f32 {
 /// Black level's black: the photo's own, `b₀` (−2⁻¹² for a colour raw), plus the
 /// control's value, inside the operation's range, darktable's ±1; one that reaches the
 /// white the photo renders, `w`, is put 0.01 below it, darktable's margin, as darktable's
-/// `gui_changed` puts it, so the kernel never divides by zero (decision 30). darktable
-/// compares with the white of its slider's exposure; this one includes the camera's bias
-/// and the held-back exposure, the white the kernel divides by. Rising with a slope of 1 below `w`, flat at ±1, and
-/// falling there by darktable's margin: on a colour raw the control's bottom 2⁻¹² holds
-/// the black at −1, darktable's lowest.
+/// `gui_changed` puts it, so the kernel never divides by zero (decision 30). The reference
+/// release compares with the white of its slider's exposure; this one, as darktable
+/// 5.8.0's (commit 9195d35176) and the picker's, includes the camera's bias and the
+/// held-back exposure, the white the kernel divides by. Rising with a slope of 1 below
+/// `w`, flat at ±1, and falling there by darktable's margin: on a colour raw the control's
+/// bottom 2⁻¹² holds the black at −1, darktable's lowest.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlackLevel {
     /// b₀, the photo's default black.
