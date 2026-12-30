@@ -104,8 +104,9 @@ impl Card {
 }
 
 /// The mount point of the volume `path` is on, as the system tells it: the last folder on
-/// its device walking up from it, or on Windows its root. None where it cannot be told. In
-/// a test, a folder taken for one (`testing::mount`) first.
+/// its device walking up from it, or on Windows the nearest folder a volume is mounted in,
+/// else its root. None where it cannot be told. In a test, a folder taken for one
+/// (`testing::mount`) first.
 pub fn mount_point(path: &Path) -> Option<PathBuf> {
     #[cfg(any(test, feature = "testing"))]
     if let Some(mount) = crate::testing::mount_of(path) {

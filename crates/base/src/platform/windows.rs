@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Windows' part of the base's platform module: its attributes, its verbatim paths, the
-//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING`, a volume's root, the
+//! renames it refuses for a moment, `FILE_FLAG_NO_BUFFERING`, a volume's mount point, the
 //! platform folder's name, and its processes: their text in UTF-16, `CreateProcess`'s
 //! command lines and flags, and File Explorer.
 
@@ -74,14 +74,36 @@ pub(crate) fn entry_device(entry: &fs::DirEntry) -> Option<u64> {
     None
 }
 
-/// The mount point of the volume `path` is on: its root, a drive's (`E:\`) or a share's
-/// (`\\server\share\`). None for a path with no root.
+/// The mount point of the volume `path` is on: the nearest folder, walking up from it,
+/// that a volume is mounted in, as a card at `C:\Cards\Camera`, else its root, a drive's
+/// (`E:\`) or a share's (`\\server\share\`). None for a path with no root.
 pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
+    mount_point_through(path, |folder| fs::read_link(folder).ok())
+}
+
+/// [`mount_point`], with `link` reading a folder's link: what a folder a volume is mounted
+/// in links to, as std reads the reparse point, is that volume's name ([`names_volume`]).
+fn mount_point_through(path: &Path, link: impl Fn(&Path) -> Option<PathBuf>) -> Option<PathBuf> {
     use std::path::Component;
     let root: PathBuf = (path.components())
         .take_while(|part| matches!(part, Component::Prefix(_) | Component::RootDir))
         .collect();
-    (!root.as_os_str().is_empty()).then_some(root)
+    if root.as_os_str().is_empty() {
+        return None;
+    }
+    let mounted = (path.ancestors())
+        .take_while(|folder| *folder != root)
+        .find(|folder| link(folder).is_some_and(|target| names_volume(&target)));
+    Some(mounted.map_or(root, Path::to_path_buf))
+}
+
+/// Whether a link's target is a volume's own name, `\\?\Volume{GUID}\`, as a folder a
+/// volume is mounted in links to; a junction links to another folder instead.
+fn names_volume(target: &Path) -> bool {
+    let target = target.to_string_lossy();
+    let name = (target.strip_prefix(r"\\?\")).or_else(|| target.strip_prefix(r"\??\"));
+    name.and_then(|name| name.get(..7))
+        .is_some_and(|start| start.eq_ignore_ascii_case("Volume{"))
 }
 
 /// NTFS and FAT volumes fold a name's case.
