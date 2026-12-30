@@ -2502,7 +2502,6 @@ info-no-lens = Nie zapisano obiektywu
 info-white-balance-auto = AWB
 info-white-balance-manual = WB
 info-dimensions = { $width } × { $height }
-info-weight = · { $size }
 info-camera = Aparat
 info-size = Rozmiar
 info-spoken-focal = { $value } mm

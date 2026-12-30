@@ -92,7 +92,7 @@ pub struct Card {
     pub flash: Option<(Flash, String)>,
     /// The lens, none for "No lens recorded".
     pub lens: Shown,
-    /// The size, "6000 × 4000", its weight, "· 32 MB", and their tooltip.
+    /// The size, "6000 × 4000", its weight on disk, "32 MB", and their tooltip.
     pub dimensions: String,
     pub weight: String,
     pub size_tip: String,
@@ -159,7 +159,6 @@ impl Card {
             ],
         );
         let weight = crate::format::size(photo.file_size, words);
-        let weight = source.say("info-weight", &[("size", weight)]);
         let size_tip = row("dimensions", None).tip;
         let id = format!("info-format-{}", photo.format.to_lowercase());
         let format_name = if words.has(&id) {
@@ -211,8 +210,8 @@ impl Card {
         let marks = self.marks(words).into_iter();
         lines.extend(marks.map(|(label, value)| (label, Some(value))));
         lines.push((label("lens"), self.lens.value.clone()));
-        let size = format!("{} {}", self.dimensions, self.weight);
-        lines.push((words.text("info-size"), Some(size)));
+        lines.push((words.text("info-size"), Some(self.dimensions.clone())));
+        lines.push((label("size_on_disk"), Some(self.weight.clone())));
         lines.push((label("type"), Some(self.format.0.clone())));
         for (id, shown) in STRIP.iter().zip(&self.strip) {
             lines.push((label(id), shown.value.clone()));
@@ -290,14 +289,13 @@ fn said(card: &Card, photo: &Photo, source: &format::Source<'_>) -> String {
     });
     let shutter = format::recorded(exif.exposure_time).map(|seconds| spoken(seconds, words));
     let camera = Some(card.camera.clone()).filter(|camera| !camera.is_empty());
-    let weight = crate::format::size(photo.file_size, words);
     let marks = (card.marks(words).into_iter()).map(|(label, value)| format!("{label}: {value}"));
     let mut parts = vec![card.name.value.clone(), date, camera];
     parts.extend(marks.map(Some));
     parts.extend([
         card.lens.value.clone(),
         Some(card.dimensions.clone()),
-        Some(weight),
+        Some(card.weight.clone()),
         iso,
         focal,
         card.strip[2].value.clone(),
@@ -556,7 +554,7 @@ impl Lines<'_, '_> {
         );
     }
 
-    /// The size and its weight, then the type's tag at the line's end.
+    /// The size, then its weight centred between it and the type's tag at the line's end.
     fn size(&mut self, card: &Card) {
         let line = self.next(LINE);
         let (tag, name) = &card.format;
@@ -570,14 +568,15 @@ impl Lines<'_, '_> {
             ends,
             line.left(),
         );
-        let space = self.t.spacing.xs;
-        let right = self.paint(
-            &card.weight,
-            font,
-            self.t.colors.text_secondary,
-            ends,
-            right + space,
-        );
+        let space = self.t.spacing.s;
+        let colour = self.t.colors.text_secondary;
+        let width = (self.ui.painter())
+            .layout_job(truncated(&card.weight, font.clone(), f32::INFINITY, colour))
+            .size()
+            .x;
+        // Centred between the dimensions and the tag, whose left is `space` past `end`.
+        let left = ((right + end + space - width) / 2.0).max(right + space);
+        let right = self.paint(&card.weight, font, colour, ends, left);
         let over = Rect::from_min_max(line.min, pos2(right.min(end), line.max.y));
         self.tip(over, &card.size_tip);
     }
@@ -598,9 +597,9 @@ impl Lines<'_, '_> {
     }
 
     /// The strip's five values under a separator, justified between the lines' text edges
-    /// with a divider midway between neighbours ([`justified`]); where they do not fit
-    /// there, five equal cells across the well, each value centred in its cell and cut.
-    /// Each value's tooltip is over its cell, the dividers its bounds.
+    /// ([`justified`]); where they do not fit there, five equal cells across the well, each
+    /// value centred in its cell and cut. Each value's tooltip is over its cell, bounded
+    /// midway between neighbours; no line parts the cells.
     fn strip(&mut self, card: &Card, well: Rect) {
         self.at += self.t.spacing.s;
         let top = self.at;
@@ -620,9 +619,9 @@ impl Lines<'_, '_> {
             painter.layout_job(truncated(text, font.clone(), f32::INFINITY, colour))
         });
         let widths = whole.each_ref().map(|galley| galley.size().x);
-        let (galleys, lefts, dividers) =
+        let (galleys, lefts, bounds) =
             match justified(self.left, self.right, widths, self.t.spacing.s) {
-                Some(Placed { lefts, dividers }) => (whole, lefts, dividers),
+                Some(Placed { lefts, bounds }) => (whole, lefts, bounds),
                 None => {
                     let width = strip.width() / STRIP.len() as f32;
                     let room = (width - 2.0 * self.t.spacing.xxs).max(0.0);
@@ -632,9 +631,8 @@ impl Lines<'_, '_> {
                     let lefts = std::array::from_fn(|at| {
                         strip.left() + width * (at as f32 + 0.5) - galleys[at].size().x / 2.0
                     });
-                    let dividers =
-                        std::array::from_fn(|at| strip.left() + width * (at as f32 + 1.0));
-                    (galleys, lefts, dividers)
+                    let bounds = std::array::from_fn(|at| strip.left() + width * (at as f32 + 1.0));
+                    (galleys, lefts, bounds)
                 }
             };
         for (at, galley) in galleys.into_iter().enumerate() {
@@ -648,11 +646,9 @@ impl Lines<'_, '_> {
             let from = if at == 0 {
                 strip.left()
             } else {
-                let divider = dividers[at - 1];
-                painter.vline(divider, strip.y_range(), stroke);
-                divider
+                bounds[at - 1]
             };
-            let to = dividers.get(at).copied().unwrap_or(strip.right());
+            let to = bounds.get(at).copied().unwrap_or(strip.right());
             let cell = Rect::from_min_max(pos2(from, top), pos2(to, strip.bottom()));
             self.tip(cell, &card.strip[at].tip);
         }
@@ -660,30 +656,31 @@ impl Lines<'_, '_> {
     }
 }
 
-/// The strip's values' and dividers' places: each value's left, and each divider's x.
+/// The strip's values' and cells' places: each value's left, and each bound between two
+/// cells' x.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Placed {
     lefts: [f32; STRIP.len()],
-    dividers: [f32; STRIP.len() - 1],
+    bounds: [f32; STRIP.len() - 1],
 }
 
 /// Values `widths` wide justified between `left` and `right`: the first starts at `left`,
-/// the last ends at `right`, the gaps between neighbours are equal, and a divider is
+/// the last ends at `right`, the gaps between neighbours are equal, and a cell's bound is
 /// midway across each gap. None where a gap would be under `least_gap`, the values
-/// then crowding their dividers.
+/// then crowding their cells' bounds.
 fn justified(left: f32, right: f32, widths: [f32; STRIP.len()], least_gap: f32) -> Option<Placed> {
     let gap = (right - left - widths.iter().sum::<f32>()) / (STRIP.len() - 1) as f32;
     if gap < least_gap {
         return None;
     }
     let mut lefts = [left; STRIP.len()];
-    let mut dividers = [left; STRIP.len() - 1];
+    let mut bounds = [left; STRIP.len() - 1];
     for at in 0..STRIP.len() - 1 {
         let end = lefts[at] + widths[at];
-        dividers[at] = end + gap / 2.0;
+        bounds[at] = end + gap / 2.0;
         lefts[at + 1] = end + gap;
     }
-    Some(Placed { lefts, dividers })
+    Some(Placed { lefts, bounds })
 }
 
 #[cfg(test)]

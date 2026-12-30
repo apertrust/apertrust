@@ -2499,7 +2499,6 @@ info-no-lens = Об’єктив не записано
 info-white-balance-auto = AWB
 info-white-balance-manual = WB
 info-dimensions = { $width } × { $height }
-info-weight = · { $size }
 info-camera = Камера
 info-size = Розмір
 info-spoken-focal = { $value } мм

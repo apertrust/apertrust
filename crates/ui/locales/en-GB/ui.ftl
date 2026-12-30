@@ -3212,7 +3212,7 @@ alert-clear-metadata-button = Clear
 
 ## The Info tool: the active photo at a glance. Its ⋯ items; its one line with no photo,
 ## and its lens line with none; the white balance's tags, auto and manual, after the
-## camera; its size line, $width × $height then $size on disk; the labels Copy Information
+## camera; its size line, $width × $height; the labels Copy Information
 ## gives the camera and size lines; and what screen readers hear of its values, $value in
 ## the language's numbers, $count "fraction" for a fraction 1/n of a second, else the
 ## seconds, whose plural it takes. Then each format's name, the type tag's tooltip, by the
@@ -3225,7 +3225,6 @@ info-no-lens = No lens recorded
 info-white-balance-auto = AWB
 info-white-balance-manual = WB
 info-dimensions = { $width } × { $height }
-info-weight = · { $size }
 info-camera = Camera
 info-size = Size
 info-spoken-focal = { $value } millimetres
