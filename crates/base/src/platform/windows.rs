@@ -118,11 +118,12 @@ pub(crate) const CANONICAL_IS_VERBATIM: bool = true;
 /// The extensions of folders the system's file manager shows as one file: none.
 pub(crate) const PACKAGE_EXTENSIONS: &[&str] = &[];
 
+/// `FILE_ATTRIBUTE_HIDDEN` in `winnt.h`.
+const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+
 /// Whether the hidden attribute is set on the folder `entry` names, from the directory
 /// listing's own data; a folder whose attributes cannot be read is shown.
 pub(crate) fn hidden_by_flag(entry: &fs::DirEntry) -> bool {
-    /// `FILE_ATTRIBUTE_HIDDEN` in `winnt.h`.
-    const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
     entry
         .metadata()
         .is_ok_and(|meta| meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0)
@@ -364,18 +365,46 @@ pub(crate) fn not_text(before: &str, after: &str) -> std::ffi::OsString {
     std::ffi::OsString::from_wide(&units)
 }
 
-/// Gives `path` the hidden attribute, which File Explorer hides by, with `attrib`.
+/// Gives `path` the hidden attribute, which File Explorer hides by, with `attrib`, and
+/// reads it back: `attrib` answers "File not found" to a verbatim path (`\\?\C:\…`, as
+/// `canonicalize` gives) and still exits 0, so it is given the path without the prefix.
 #[cfg(any(feature = "testing", test))]
 pub(crate) fn hide(path: &Path) -> io::Result<bool> {
     let hidden = std::process::Command::new("attrib")
         .arg("+h")
-        .arg(path)
+        .arg(without_verbatim_prefix(path))
         .status()?;
-    if hidden.success() {
-        Ok(true)
-    } else {
-        Err(io::Error::other(format!("attrib +h: {hidden}")))
+    if !hidden.success() {
+        return Err(io::Error::other(format!("attrib +h: {hidden}")));
     }
+    if fs::symlink_metadata(path)?.file_attributes() & FILE_ATTRIBUTE_HIDDEN == 0 {
+        return Err(io::Error::other(format!(
+            "attrib +h left {} shown",
+            path.display()
+        )));
+    }
+    Ok(true)
+}
+
+/// `path` with a verbatim disk or UNC prefix written as a plain one, `\\?\C:\…` as `C:\…`
+/// and `\\?\UNC\server\share\…` as `\\server\share\…`, for a program that takes only
+/// those; any other path as it is.
+#[cfg(any(feature = "testing", test))]
+fn without_verbatim_prefix(path: &Path) -> PathBuf {
+    use std::path::{Component, Prefix};
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return path.to_path_buf();
+    };
+    let plain = match prefix.kind() {
+        Prefix::VerbatimDisk(disk) => format!("{}:", char::from(disk)),
+        Prefix::VerbatimUNC(server, share) => {
+            format!(r"\\{}\{}", server.display(), share.display())
+        }
+        _ => return path.to_path_buf(),
+    };
+    // The rest starts at the root, which `join` puts after the prefix.
+    PathBuf::from(plain).join(components.as_path())
 }
 
 /// The variable that names a program's home folder, which `std::env::home_dir` reads.

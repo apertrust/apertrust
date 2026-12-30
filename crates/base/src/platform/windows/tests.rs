@@ -82,3 +82,28 @@ fn the_package_s_resources_are_beside_the_executable() {
     let folder = crate::folders::package_resources(exe).unwrap();
     assert_eq!(folder, std::path::Path::new(r"C:\x\bin"));
 }
+
+/// `attrib`, which `hide` runs, takes no verbatim path, so it is given a plain one.
+#[test]
+fn a_verbatim_path_is_written_plain_for_attrib() {
+    let plain = |path: &str| super::without_verbatim_prefix(Path::new(path));
+    assert_eq!(plain(r"\\?\C:\a\b"), Path::new(r"C:\a\b"));
+    assert_eq!(plain(r"\\?\UNC\nas\photos\a"), Path::new(r"\\nas\photos\a"));
+    assert_eq!(plain(r"C:\a\b"), Path::new(r"C:\a\b"));
+    assert_eq!(plain(r"\\nas\photos\a"), Path::new(r"\\nas\photos\a"));
+}
+
+/// `hide` sets the attribute the walk reads, on a canonical, verbatim path too.
+#[test]
+fn a_folder_hidden_by_its_verbatim_path_has_the_hidden_attribute() {
+    let dir = tempfile::TempDir::new().expect("a temporary folder");
+    let folder = dir.path().canonicalize().expect("there").join("Flagged");
+    std::fs::create_dir(&folder).expect("made");
+    assert!(super::hide(&folder).expect("hidden"));
+    let entry = std::fs::read_dir(folder.parent().expect("a parent"))
+        .expect("listed")
+        .map(|entry| entry.expect("read"))
+        .find(|entry| entry.file_name() == "Flagged")
+        .expect("listed there");
+    assert!(super::hidden_by_flag(&entry));
+}
