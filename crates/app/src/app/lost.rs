@@ -90,10 +90,12 @@ impl App {
 
     /// Whether the edit is known to be on disk once the session has told the loss and no
     /// write is under way: the last write did not fail and no change is left unconfirmed,
-    /// as one the session refused for the loss is, never having applied it.
+    /// as one the session refused for the loss is, never having applied it, the open
+    /// photo's or that of a photo left, whose record a photo switch keeps.
     fn edit_is_saved(&self) -> Saved {
-        let failed = !matches!(closing::quit_edit(&self.mirror.saving), alerts::Edit::Saved);
-        if failed || self.mirror.saving.dropped() {
+        let saving = &self.mirror.saving;
+        let failed = !matches!(closing::quit_edit(saving), alerts::Edit::Saved);
+        if failed || saving.dropped() || saving.unconfirmed() {
             Saved::Unconfirmed
         } else {
             Saved::Yes
