@@ -129,6 +129,7 @@ impl ReadoutPass {
                 size: Some([width.div_ceil(block), height.div_ceil(block)]),
                 strips: None,
                 bands: false,
+                frozen_in_drag: false,
             },
             words,
         }

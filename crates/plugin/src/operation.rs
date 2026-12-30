@@ -378,6 +378,15 @@ pub struct Pass {
     /// its bound (decision 112). A pass that takes `strips` can too, whatever this says;
     /// this is for one that needs its images whole, as demosaic's.
     pub bands: bool,
+    /// Whether a slow slider drag upstream may keep the pass's result from an earlier
+    /// render rather than run it again (decision 176): a pass that computes from the whole
+    /// image, as a guided filter's means, covariances and coefficients and the blurs
+    /// between them, never one that makes the per-pixel guide or applies the coefficients
+    /// to it. Only a pass among the operation's whole-image passes may say so, and one that
+    /// binds no output, which the planner holds, and only where its port measured that
+    /// freezing pays; the same in both of its scratch layouts
+    /// ([`ImageContext::drag_freeze`]). False by default.
+    pub frozen_in_drag: bool,
 }
 
 impl Pass {
@@ -399,6 +408,7 @@ impl Pass {
             size: None,
             strips: None,
             bands: false,
+            frozen_in_drag: false,
         }
     }
 }

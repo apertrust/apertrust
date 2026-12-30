@@ -447,6 +447,7 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
         // pass into bands of them (decision 112).
         strips: None,
         bands: true,
+        frozen_in_drag: false,
     };
     let plane = |i: usize| (10 + i as u32, Resource::Scratch(i));
     let [cfa_plane, vh, pq, p, q, r, g, b] = [0, 1, 2, 3, 4, 5, 6, 7].map(plane);
@@ -519,6 +520,7 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
         // pass into bands of them (decision 112).
         strips: None,
         bands: true,
+        frozen_in_drag: false,
     };
     let plane = |i: usize| (18 + i as u32, Resource::Scratch(i));
     let [r0, r1, r2, r3, aux, work] = [0, 1, 2, 3, 4, 5].map(plane);

@@ -274,6 +274,7 @@ impl Operation for Spread {
             size: None,
             strips: None,
             bands: false,
+            frozen_in_drag: false,
         };
         Ok(Prepared {
             output: ImageDesc {

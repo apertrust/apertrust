@@ -1235,6 +1235,7 @@ impl Builder {
             size: Some([width, rows]),
             strips: None,
             bands: false,
+            frozen_in_drag: false,
         };
         let down = Pass {
             entry_point: "main",
@@ -1245,6 +1246,7 @@ impl Builder {
             size: None,
             strips: None,
             bands: false,
+            frozen_in_drag: false,
         };
         let output = ImageDesc {
             width,
@@ -1993,7 +1995,8 @@ pub(crate) fn bound_scratch(passes: &[Pass]) -> Vec<usize> {
 
 /// Hashes what whole-image passes compute: their entry points, kinds, uniforms, tables,
 /// bindings and sizes, never their row strips or bands, which change only how they
-/// dispatch (decisions 14 and 112).
+/// dispatch (decisions 14 and 112), nor whether a drag may freeze them, which changes only
+/// which render runs them (decision 176).
 fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
     for pass in passes {
         let Pass {
@@ -2005,6 +2008,7 @@ fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
             size,
             strips: _,
             bands: _,
+            frozen_in_drag: _,
         } = pass;
         (entry_point, kind, params, tables, bindings, size).hash(hasher);
     }

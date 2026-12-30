@@ -147,6 +147,7 @@ fn pass(
         size,
         strips: None,
         bands: false,
+        frozen_in_drag: false,
     }
 }
 
