@@ -891,8 +891,13 @@ fn the_cache_folder_is_named_and_never_created() {
     assert!(named(&stderr, "APERTRUST_CACHE_DIR"), "{stderr}");
     // `elsewhere` alone is the current folder's, and is not made there either.
     let stderr = run_here(&["--cachedir", "elsewhere", "info", "x.CR2"], None);
-    // As the CLI finds its current folder: with links resolved, as macOS's temporary one.
-    let here = std::fs::canonicalize(&current.0).expect("the current folder");
+    // As the CLI finds its current folder: with links resolved, as macOS's temporary one,
+    // but not verbatim on Windows (`\\?\C:\…`), where it is the path as it was set.
+    let here = if apertrust_base::fs::CANONICAL_IS_VERBATIM {
+        current.0.clone()
+    } else {
+        std::fs::canonicalize(&current.0).expect("the current folder")
+    };
     let elsewhere = here.join("elsewhere");
     let line = format!("cache folder: {}, from: --cachedir", elsewhere.display());
     assert!(logged(&stderr, &line), "{stderr}");
