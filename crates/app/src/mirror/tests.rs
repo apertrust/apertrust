@@ -125,6 +125,64 @@ fn a_failed_last_write_of_the_photo_left_is_kept_over_the_next_one() {
 }
 
 #[test]
+fn a_change_not_known_on_disk_is_kept_over_the_photos_asked_for_until_written_or_refused() {
+    let (a, b, c) = (
+        Path::new("/photos/a.ARW"),
+        Path::new("/photos/b.ARW"),
+        Path::new("/photos/c.ARW"),
+    );
+    let edit = sidecar::path_for(a);
+    let t = Instant::now();
+    let mut saving = Saving::default();
+    saving.opened(a, false);
+    saving.sent(3, true, t);
+    saving.sent(4, true, t);
+    assert!(
+        !saving.unconfirmed(),
+        "the open photo's changes are `unsaved`'s"
+    );
+    // A's changes still waited for as B and then C are asked for stay, where Quit's
+    // record of them goes.
+    saving.leaving();
+    saving.opened(b, false);
+    saving.leaving();
+    saving.opened(c, false);
+    assert!(!saving.writing());
+    assert!(saving.unconfirmed());
+    // Another file's write, or A's through an earlier change, leaves command 4.
+    saving.saved(&sidecar::path_for(c), 9);
+    saving.saved(&edit, 3);
+    assert!(saving.unconfirmed());
+    // Refused for the loss, it was never applied; refused otherwise, it changed nothing.
+    saving.refused(4, true);
+    assert!(saving.unconfirmed());
+    saving.refused(4, false);
+    assert!(!saving.unconfirmed());
+    // A failed write of A's, told after the switch, stays until a write of A through it.
+    saving.write_failed(&edit, 5, "disk full");
+    saving.leaving();
+    assert!(saving.left.is_none() && saving.unconfirmed());
+    saving.saved(&edit, 5);
+    assert!(!saving.unconfirmed());
+}
+
+#[test]
+fn a_change_unconfirmed_as_the_engine_stops_is_kept_over_the_photo_closing() {
+    let photo = Path::new("/photos/a.ARW");
+    let t = Instant::now();
+    let mut saving = Saving::default();
+    saving.opened(photo, false);
+    saving.sent(3, true, t);
+    // The device is lost, and the session then closes the photo.
+    saving.stopped();
+    saving.leaving();
+    assert!(saving.unconfirmed());
+    // Refused for the loss, it was never applied.
+    saving.refused(3, true);
+    assert!(saving.unconfirmed());
+}
+
+#[test]
 fn a_photo_open_for_viewing_only_shows_nothing() {
     let photo = Path::new("/photos/a.ARW");
     let t = Instant::now();

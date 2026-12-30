@@ -1036,7 +1036,7 @@ impl Mirror {
     }
 
     fn failed(&mut self, error: SessionError, reactions: &mut Vec<Reaction>) {
-        if let SessionError::Refused { command, .. } = &error {
+        if let SessionError::Refused { command, error } = &error {
             // It changed nothing: what was shown for it, and a save awaited for it, stop.
             let command = *command;
             if self.refused.len() == REFUSED_KEPT {
@@ -1047,7 +1047,8 @@ impl Mirror {
             self.rates.retain(|(number, _, _)| *number != command);
             self.photo_modes.refused(command);
             self.pickers.refused(command);
-            self.saving.refused(command);
+            let lost = matches!(**error, SessionError::DeviceLost(_));
+            self.saving.refused(command, lost);
             self.jobs.refused(command);
             self.readouts.refused(command);
             // A selection command refused changed nothing: the rest laid over without it.
@@ -1460,8 +1461,9 @@ fn read_only(values: &mut Values) {
 /// session reported, for the Toolbar's save state: nothing while saving works, Saving…
 /// while a write is unconfirmed [`SAVING_AFTER`] it started, and a failed write's reason
 /// kept until one succeeds. Once another photo is asked for, the photo left is another
-/// photo's: its last write's success changes nothing, and its failure is kept apart
-/// ([`Saving::left`]), since that edit is then lost.
+/// photo's: its last write's success changes nothing but the record the app's end reads
+/// ([`Saving::unconfirmed`]), and its failure is kept apart ([`Saving::left`]), since that
+/// edit is then lost.
 #[derive(Debug, Default)]
 pub struct Saving {
     /// The open photo's edit file; none while another photo opens.
@@ -1484,6 +1486,12 @@ pub struct Saving {
     /// edit is neither on disk nor in memory. Kept over the photos opened after it, until
     /// another is asked for or a write of that file succeeds.
     pub left: Option<(PathBuf, String)>,
+    /// The changes of any photo's edit not known to be on disk, by edit file and command
+    /// number, which a photo asked for keeps, for the end of the app (decision 145): the
+    /// last command of a write that failed, and those a photo left, or the engine's end or
+    /// its device's loss, still waited for. A write of that file through it takes one out,
+    /// and so does a refusal not for the loss, the change then having changed nothing.
+    unconfirmed: Vec<(PathBuf, u64)>,
 }
 
 /// A command sent that changes the edit.
@@ -1502,10 +1510,22 @@ impl Saving {
         (self.sidecar.clone()).zip(self.failure.clone())
     }
 
+    /// The open photo's changes no write includes yet moved to [`Saving::unconfirmed`].
+    fn keep_unsaved(&mut self) {
+        if let Some(sidecar) = &self.sidecar {
+            let kept = self
+                .unsaved
+                .iter()
+                .map(|sent| (sidecar.clone(), sent.number));
+            self.unconfirmed.extend(kept);
+        }
+        self.unsaved.clear();
+    }
+
     /// Another photo is asked for: the open one's reports are now another photo's.
     fn leaving(&mut self) {
         self.dropped = false;
-        self.unsaved.clear();
+        self.keep_unsaved();
         self.report = None;
         self.sidecar = None;
         self.view_only = false;
@@ -1592,6 +1612,7 @@ impl Saving {
     }
 
     fn saved(&mut self, path: &Path, through: u64) {
+        (self.unconfirmed).retain(|(edit, number)| edit != path || *number > through);
         if self.sidecar.as_deref() != Some(path) {
             if self.left.as_ref().is_some_and(|(left, _)| left == path) {
                 self.left = None;
@@ -1602,17 +1623,22 @@ impl Saving {
         self.unsaved.retain(|sent| sent.number > through);
     }
 
-    /// The command numbered `number` was refused: it changed nothing, so no write follows
-    /// it.
-    fn refused(&mut self, number: u64) {
+    /// The command numbered `number` was refused, for the device's loss where `lost` says
+    /// so: it changed nothing, so no write follows it; refused for the loss, it was never
+    /// applied, so a photo left's is still not on disk ([`Saving::unconfirmed`]).
+    fn refused(&mut self, number: u64, lost: bool) {
         self.unsaved.retain(|sent| sent.number != number);
+        if !lost {
+            self.unconfirmed.retain(|(_, sent)| *sent != number);
+        }
     }
 
     /// The engine has ended, or its device is lost: nothing sent will be written or reported,
-    /// the changes still unconfirmed noted ([`Saving::dropped`]).
+    /// the changes still unconfirmed noted ([`Saving::dropped`]) and kept in
+    /// [`Saving::unconfirmed`], so the session closing the photo after it loses none.
     fn stopped(&mut self) {
         self.dropped |= !self.unsaved.is_empty();
-        self.unsaved.clear();
+        self.keep_unsaved();
     }
 
     /// Whether a change of the edit was left unconfirmed by the end of the engine or the
@@ -1621,7 +1647,15 @@ impl Saving {
         self.dropped
     }
 
+    /// Whether a change of any photo's edit is not known to be on disk, over the photos
+    /// asked for since: a write that failed, or a change a photo left still waited for that
+    /// no write has confirmed.
+    pub fn unconfirmed(&self) -> bool {
+        !self.unconfirmed.is_empty()
+    }
+
     fn write_failed(&mut self, path: &Path, through: u64, why: &str) {
+        self.unconfirmed.push((path.to_owned(), through));
         if self.sidecar.as_deref() != Some(path) {
             self.left = Some((path.to_owned(), why.to_owned()));
             return;

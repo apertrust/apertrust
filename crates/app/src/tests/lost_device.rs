@@ -402,3 +402,85 @@ fn a_metadata_draft_left_unsent_is_not_said_to_be_saved() {
     );
     assert_eq!(ends.exits(), [EXIT_STATUS]);
 }
+
+/// The photo shown asks for `/photos/b.ARW`, as a click in the Browser does, the session not
+/// answering, and returns the edit file of the photo left: the loss then comes while it
+/// opens.
+fn switch(harness: &mut Harness<'_, Bench>) -> PathBuf {
+    let left = edit_file(harness);
+    let app = &mut harness.state_mut().app;
+    let session = &app.session;
+    let next = PathBuf::from("/photos/b.ARW");
+    crate::opening::open_listed(next, &mut app.mirror, &mut |command| session.send(command));
+    harness.step();
+    left
+}
+
+/// The write of the photo left, told after the next photo is asked for, failed: the loss
+/// while that one opens, which ends its open, does not say the edits are saved.
+#[test]
+fn a_failed_write_of_the_photo_left_is_not_said_to_be_saved() {
+    let (mut harness, gpu, ends) = watching(bench(OperatingSystem::Mac));
+    let through = harness.state_mut().change_edit();
+    let left = switch(&mut harness);
+    let source = std::io::Error::other("disk full");
+    harness.state().queue(Event::Failed(SessionError::Save {
+        path: left,
+        through,
+        source,
+    }));
+    harness.step();
+    tells_the_loss_when_woken(&harness, &ends, None, None);
+    destroy(&gpu);
+    harness.step();
+    let alerts = ends.alerts();
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert!(
+        alerts[0].body.contains("may not be saved"),
+        "{:?}",
+        alerts[0]
+    );
+}
+
+/// A change of the photo left the session had not taken when the next photo was asked
+/// for, refused for the loss: never applied, it is not said to be saved.
+#[test]
+fn a_change_of_the_photo_left_refused_for_the_loss_is_not_said_to_be_saved() {
+    let (mut harness, gpu, ends) = watching(bench(OperatingSystem::Mac));
+    let through = harness.state_mut().change_edit();
+    switch(&mut harness);
+    tells_the_loss_when_woken(&harness, &ends, None, Some(through));
+    destroy(&gpu);
+    harness.step();
+    let alerts = ends.alerts();
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert!(
+        alerts[0].body.contains("may not be saved"),
+        "{:?}",
+        alerts[0]
+    );
+}
+
+/// The photo left's last change written after the next photo is asked for, as an ordinary
+/// switch writes it: the loss then says the edits are saved.
+#[test]
+fn the_photo_left_s_write_told_after_the_switch_is_said_to_be_saved() {
+    let (mut harness, gpu, ends) = watching(bench(OperatingSystem::Mac));
+    let through = harness.state_mut().change_edit();
+    let left = switch(&mut harness);
+    harness.state().queue(Event::Saved {
+        path: left,
+        through,
+    });
+    harness.step();
+    tells_the_loss_when_woken(&harness, &ends, None, None);
+    destroy(&gpu);
+    harness.step();
+    let alerts = ends.alerts();
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert!(
+        alerts[0].body.contains("Your edits are saved"),
+        "{:?}",
+        alerts[0]
+    );
+}
