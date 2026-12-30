@@ -26,6 +26,7 @@
 )]
 
 use std::f32::consts::PI;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 pub use apertrust_color::colour_equalizer::NODES;
 use apertrust_color::colour_equalizer::periodic_rbf;
@@ -117,8 +118,23 @@ pub struct Curves {
 }
 
 impl Curves {
-    /// darktable `commit_params`' three `_periodic_RBF_interpolate` calls.
+    /// darktable `commit_params`' three `_periodic_RBF_interpolate` calls. The last
+    /// settings' curves are kept, as a drag of another tool plans again with these
+    /// unchanged, about a millisecond a plan.
     pub fn new(settings: &Settings) -> Self {
+        static LAST: Mutex<Option<(Settings, Curves)>> = Mutex::new(None);
+        let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        match &*last {
+            Some((kept, curves)) if kept == settings => curves.clone(),
+            _ => {
+                let curves = Self::build(settings);
+                *last = Some((*settings, curves.clone()));
+                curves
+            }
+        }
+    }
+
+    fn build(settings: &Settings) -> Self {
         let s = settings;
         Self {
             saturation: periodic_rbf(&s.saturation, PI, s.hue_shift, true),
@@ -497,6 +513,20 @@ pub struct Setup {
     pub xyz_d65_to_rgb: Mat3,
 }
 
+/// The working gamut's table: linear Rec2020's, Apertrust's working space, is built once
+/// per process, as colour balance rgb's is, about 2.5 ms a plan otherwise; any other
+/// profile, which only tests use, builds its own on each call.
+fn gamut(profile: &WorkingProfile, rgb_to_xyz_d65: &Mat3) -> Vec<f32> {
+    static REC2020: OnceLock<Vec<f32>> = OnceLock::new();
+    if *profile == WorkingProfile::linear_rec2020() {
+        REC2020
+            .get_or_init(|| ucs::gamut_lut(rgb_to_xyz_d65))
+            .clone()
+    } else {
+        ucs::gamut_lut(rgb_to_xyz_d65)
+    }
+}
+
 impl Setup {
     /// darktable `commit_params` and `_prepare_process` for an image `whole` pixels at
     /// the pipe's scale, `scale` pixels per pixel at full resolution.
@@ -506,7 +536,7 @@ impl Setup {
         let full = Process::new(settings, 1.0);
         Self {
             curves: Curves::new(settings),
-            gamut: ucs::gamut_lut(&rgb_to_xyz_d65),
+            gamut: gamut(profile, &rgb_to_xyz_d65),
             weights: satweights(settings.contrast),
             process,
             prefilter: Grid::scaled(process.hue_sigma, whole, full.hue_sigma),
@@ -868,6 +898,28 @@ mod tests {
 
     fn profile() -> WorkingProfile {
         WorkingProfile::linear_rec2020()
+    }
+
+    /// The kept curves and gamut table are those of the settings and the profile asked
+    /// for, whichever were asked for before.
+    #[test]
+    fn the_kept_curves_and_gamut_are_those_asked_for() {
+        let flat = Settings::default();
+        let bent = Settings {
+            saturation: [0.7; NODES],
+            ..flat
+        };
+        for settings in [flat, bent, bent, flat] {
+            assert_eq!(Curves::new(&settings), Curves::build(&settings));
+        }
+        let profile = profile();
+        let direct = ucs::gamut_lut(&color::mul(
+            &color::XYZ_D50_TO_D65_CAT16,
+            &profile.rgb_to_xyz_d50,
+        ));
+        for _ in 0..2 {
+            assert_eq!(Setup::new(&flat, [64, 48], 1.0, &profile).gamut, direct);
+        }
     }
 
     #[test]
