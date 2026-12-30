@@ -353,7 +353,7 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
             .map(|b| f32::from_le_bytes(*b))
             .collect()
     };
-    let plain = floats(&table.bytes(None));
+    let plain = floats(&table.bytes(None, &Rim::default()));
     assert_eq!(plain.len(), MODIFIER_FLOATS);
     assert_eq!(plain[..4], table.frame);
     assert_eq!(plain[4..8], table.vignetting);
@@ -368,7 +368,7 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     assert!(plain[44..].iter().all(|&value| value == 0.0));
     let params = vignetted(&lensfun_params(lens("Lumix"), &[]), MANUAL_VIGNETTE);
     let vignette = manual_vignette(&params).unwrap();
-    let with = floats(&table.bytes(Some(&vignette)));
+    let with = floats(&table.bytes(Some(&vignette), &Rim::default()));
     // The embedded method's splines take the same floats before the vignette's.
     assert_eq!(Splines::zero().bytes().len(), 4 * MODIFIER_FLOATS);
     assert_eq!(with[..MODIFIER_FLOATS], plain[..]);
@@ -535,7 +535,7 @@ fn the_warp_writes_the_output_region_at_the_pipe_s_scale() {
     // The modifier is the one for the image at the pipe's scale.
     let committed = commit(database(), &params, &image);
     let (modifier, _) = committed.modifier([3000.0, 2000.0], false).unwrap();
-    let table = Table::of(&modifier).unwrap().bytes(None);
+    let table = Table::of(&modifier).unwrap().bytes(None, &Rim::default());
     assert_eq!(main.tables, std::slice::from_ref(&table));
     assert_eq!(vignette.tables, [table]);
     let [w2, h2, r] = Uniforms::centre(0.5, [6000, 4000]);
@@ -1208,7 +1208,10 @@ fn the_passes_are_those_without_notes() {
                     )]
                 );
                 let gain = manual_vignette(&vignetted(&lensfun_params(lumix, &[]), vignette));
-                assert_eq!(pass.tables, [Table::default().bytes(gain.as_ref())]);
+                assert_eq!(
+                    pass.tables,
+                    [Table::default().bytes(gain.as_ref(), &Rim::default())]
+                );
             }
         }
     }

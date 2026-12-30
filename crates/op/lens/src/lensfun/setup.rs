@@ -36,11 +36,12 @@ use apertrust_plugin::{
 
 use super::Unavailable;
 use super::defaults::{lens_type, lensfun_mods};
+use super::rim::Rim;
 use super::{kept, notes};
 use crate::setup::{ManualVignette, Splines, manual_vignette};
 use crate::{
     CORRECT, DISTORT, DISTORTION, LENSFUN, LensfunGeometry, MANIFEST, MODIFY_FLAG_BITS, SLOTS, TCA,
-    Uniforms, VIGNETTING, interpolator, is_monochrome, modify_flags_of, pass,
+    Uniforms, VIGNETTE_ENTRIES, VIGNETTING, interpolator, is_monochrome, modify_flags_of, pass,
 };
 
 /// The floats of the table the modifier takes, before the manual vignette's spline: the
@@ -188,7 +189,8 @@ impl Committed {
 /// floats of its frame, four of vignetting, four naming the maps, four of the
 /// distortion's terms, eight of TCA's, four of the projection, four of the NaN checks,
 /// four of the frame's rounding, four of the stand-in's image and four of the mode, then
-/// 0 up to [`MODIFIER_FLOATS`]. Every map lensfun 0.3.4's `Initialize` adds, each at most
+/// distort mode's two rows of its inverses' decisions ([`Rim::rows`]) and 0 up to
+/// [`MODIFIER_FLOATS`]. Every map lensfun 0.3.4's `Initialize` adds, each at most
 /// once, in lensfun's order: in correct mode the scale, one or two projection maps, a
 /// distortion and TCA; in distort mode the distortion's inverse, the projection's maps,
 /// the scale and TCA's inverse.
@@ -408,10 +410,11 @@ impl Table {
         self.maps[3] != 0.0 && (self.mode[0] == 0.0 || !self.warps())
     }
 
-    /// The kernel's table: [`MODIFIER_FLOATS`] floats of the modifier, then, with the
-    /// manual vignette on, its spline's 512 entries, little-endian f32, at the place the
-    /// embedded method's table holds it.
-    pub fn bytes(&self, vignette: Option<&ManualVignette>) -> Vec<u8> {
+    /// The kernel's table: [`MODIFIER_FLOATS`] floats of the modifier with `rim`'s rows,
+    /// then, with the manual vignette on, its spline's 512 entries, at the place the
+    /// embedded method's table holds it, then `rim`'s thresholds where it has any, after
+    /// the spline's place, which holds 0 where the vignette is off; little-endian f32.
+    pub fn bytes(&self, vignette: Option<&ManualVignette>, rim: &Rim) -> Vec<u8> {
         let mut floats = Vec::with_capacity(MODIFIER_FLOATS);
         for row in [&self.frame, &self.vignetting, &self.maps, &self.distortion] {
             floats.extend_from_slice(row);
@@ -422,9 +425,17 @@ impl Table {
         floats.extend_from_slice(&self.rounding);
         floats.extend_from_slice(&self.stand_in);
         floats.extend_from_slice(&self.mode);
+        for row in rim.rows() {
+            floats.extend_from_slice(&row);
+        }
         floats.resize(MODIFIER_FLOATS, 0.0);
         if let Some(vignette) = vignette {
             floats.extend(vignette.spline());
+        }
+        let mut thresholds = rim.thresholds().peekable();
+        if thresholds.peek().is_some() {
+            floats.resize(MODIFIER_FLOATS + VIGNETTE_ENTRIES, 0.0);
+            floats.extend(thresholds);
         }
         floats
             .iter()
@@ -572,8 +583,8 @@ pub fn prepare_with(
     let notes = notes::notes(database, params, image, &committed);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);
-    let table = if committed.copies() {
-        Table::default()
+    let (table, rim) = if committed.copies() {
+        (Table::default(), Rim::default())
     } else {
         let (modifier, _) = committed
             .modifier(size, false)
@@ -582,7 +593,13 @@ pub fn prepare_with(
             "a combination of lensfun's maps the kernel's table does not hold",
         ))?;
         table.checks[0] = if committed.nan_checks() { 1.0 } else { 0.0 };
-        table
+        // Distort mode's inverses decide as lensfun does (`rim`).
+        let rim = if table.mode[0] != 0.0 {
+            Rim::of(&modifier)
+        } else {
+            Rim::default()
+        };
+        (table, rim)
     };
     let warps = table.warps();
     let vignettes_input = table.vignettes_input();
@@ -620,7 +637,7 @@ pub fn prepare_with(
         tangents: [Splines::zero(); SLOTS],
     }
     .bytes();
-    let table = table.bytes(vignette.as_ref());
+    let table = table.bytes(vignette.as_ref(), &rim);
     let pass = |entry_point, size, bindings| pass(entry_point, size, &uniforms, &table, bindings);
     let input_size = Some([input.width, input.height]);
     if !warps {

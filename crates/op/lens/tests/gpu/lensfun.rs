@@ -28,6 +28,7 @@
 //! frame's corners unsolved (`NEWTON_LENSES`), odd sizes and a 6000 × 4000 frame, two
 //! image scales, two pipe scales and tile grids off the workgroup's.
 
+use apertrust_op_lens::lensfun::rim::{self, Inverse, Rim};
 use apertrust_op_lens::lensfun::{self as lf, pipe_size};
 use apertrust_op_lens::testing::{LENSFUN_LENSES, LensfunLens, NEWTON_LENSES, lensfun_params};
 use apertrust_op_lens::{CORRECT, DISTORT};
@@ -577,6 +578,194 @@ fn the_kernels_positions_are_lensfuns_in_distort_mode() {
         all.across_jumps,
         all.at_jumps
     );
+}
+
+/// The RX100's lens at 15.3 mm on its own camera, whose ptlens distortion changes its
+/// decision most often of the database's inverses below a radius of 4: 67 times, all from
+/// 2, past its frame's corners.
+const RX100: LensfunLens = LensfunLens {
+    name: "the RX100's lens at 15.3 mm",
+    camera: "DSC-RX100",
+    lens: "DSC-RX100 & compatibles (Standard)",
+    focal: 15.3,
+    aperture: 8.0,
+    distance: 1000.0,
+    target_geom: 1,
+};
+
+/// A grid of points of lensfun's first coordinate system around one threshold `t` of the
+/// squared radius, each pixel (i, j) of the output at (x0 + i · step, y0 + j · step): the
+/// kernel's `normalized` with a frame of `step` and the centre (−x0 / 2, −y0 / 2) twice,
+/// once as the frame's and once as its rounding, which gives those points exactly. Along
+/// i the squared radius moves by one to four of t's f32 steps, along j by an eighth to
+/// a half of one, so the grid holds the squared radii either side of t, t itself and the
+/// one below it. Back to pixels the point (x, y) lies at ((x − x0 / 2) · scale, (y − y0 /
+/// 2) · scale), with `scale` 512 / x0: a point left where it is at about (256, 64).
+struct Grid {
+    x0: f32,
+    y0: f32,
+    step: f32,
+    scale: f32,
+}
+
+/// The output's side, in pixels, of a [`Grid`] window.
+const GRID: u32 = 16;
+
+impl Grid {
+    fn at(t: f32) -> Grid {
+        let below = t - t.next_down();
+        let root = f64::from(t).sqrt();
+        let y0 = 2.0f32.powi((root / 4.0).log2().floor() as i32);
+        let x0 =
+            (f64::from(t) - f64::from(y0) * f64::from(y0) - 6.0 * f64::from(below)).sqrt() as f32;
+        let step = 2.0f32.powi(x0.log2().floor() as i32 - 23);
+        Grid {
+            x0,
+            y0,
+            step,
+            scale: 512.0 / x0,
+        }
+    }
+
+    /// Pixel (i, j)'s point, in the kernel's f32 arithmetic.
+    fn point(&self, i: u32, j: u32) -> [f32; 2] {
+        let (hx, hy) = (self.x0 / 2.0, self.y0 / 2.0);
+        [
+            (i as f32).mul_add(self.step, hx) + hx,
+            (j as f32).mul_add(self.step, hy) + hy,
+        ]
+    }
+
+    /// Where the kernel samples for the point `p`, along x: back to pixels, as `pixel`.
+    fn sampled(&self, p: [f32; 2]) -> f32 {
+        (p[0] - self.x0 / 2.0) * self.scale
+    }
+
+    /// `table` with this grid's frame and `rim`'s decisions.
+    fn table(&self, mut table: lf::Table, rim: &Rim) -> Vec<u8> {
+        let centre = [-self.x0 / 2.0, -self.y0 / 2.0];
+        table.frame = [self.step, centre[0], centre[1], self.scale];
+        table.rounding = [0.0, centre[0], centre[1], 0.0];
+        table.bytes(None, rim)
+    }
+}
+
+/// Distort mode decides whether each Newton inverse moves a point as lensfun does, at
+/// every change of lensfun's decision, from the squared radius x² + y² rounded as lensfun
+/// rounds it, whatever the GPU's fma and square root: for the M.Zuiko 14-42mm at 14 mm,
+/// whose poly3 distortion leaves a 6000 × 4000 frame's corners unsolved, its TCA poly3 on
+/// red and blue, and the RX100's lens at 15.3 mm ([`RX100`]), each inverse's thresholds
+/// up to a radius of 4. Each threshold's window ([`Grid`]) holds pixels one f32 step of the
+/// squared radius below it and at it; at each pixel the kernel's position is lensfun's
+/// point left as it is where lensfun's `apertrust_lensfun` map leaves it, and moved where
+/// it moves it by more than 0.01 px, within 0.01 px of the point lensfun gives (in pixels
+/// of 512 / x0 to the unit) where that point lies inside the window's frame.
+#[test]
+fn the_kernel_decides_every_rim_edge_as_lensfun_does() {
+    const SIDE: u32 = 1024;
+    let image = ImageContext::full(SIDE, SIDE);
+    let place = Place {
+        input: [0, 0, SIDE, SIDE],
+        bounds: [0, 0, SIDE, SIDE],
+        output: [0, 0, GRID, GRID],
+        scale: 1.0,
+    };
+    let xs = coordinates(place.input, |x, _| x as f32);
+    let (mut thresholds, mut pixels, mut moved, mut far) = (0, 0, 0, 0);
+    let mut worst = (0.0f32, String::new());
+    let cases = [
+        (&NEWTON_LENSES[1], DISTORTION),
+        (&NEWTON_LENSES[1], TCA),
+        (&RX100, DISTORTION),
+    ];
+    for (lens, flags) in cases {
+        let params = lensfun_in(lens, 1.0, flags, DISTORT);
+        let (modifier, _) = committed(&params, &image)
+            .modifier([SIDE as f32; 2], false)
+            .unwrap();
+        let coordinate = modifier.coord_maps().iter().find_map(|callback| {
+            Inverse::of_coordinates(&callback.map).map(|inverse| (callback.map, inverse))
+        });
+        let tca = (modifier.subpixel_maps().iter())
+            .find_map(|callback| Inverse::of_tca(&callback.map).map(|i| (callback.map, i)));
+        let inverses = [
+            coordinate.map(|(_, inverse)| inverse),
+            tca.map(|(_, [red, _])| red),
+            tca.map(|(_, [_, blue])| blue),
+        ];
+        let rim = Rim {
+            edges: inverses.map(|inverse| inverse.map(|inverse| rim::edges(inverse, 4.0).unwrap())),
+        };
+        for list in 0..3 {
+            let (Some(inverse), Some(edges)) = (inverses[list], rim.edges[list].clone()) else {
+                continue;
+            };
+            // Each list's thresholds are read through the kernel's binary search.
+            for &t in &edges.thresholds {
+                thresholds += 1;
+                let grid = Grid::at(t);
+                let rendered = render_with(
+                    |context, desc| {
+                        let mut prepared = lens::prepare(&params, context, desc).unwrap();
+                        let pass = prepared.passes.last_mut().unwrap();
+                        pass.tables[0] = grid.table(lf::Table::of(&modifier).unwrap(), &rim);
+                        prepared
+                    },
+                    &image,
+                    place,
+                    &xs,
+                );
+                assert_eq!(rendered.passes, ["lensfun_main"]);
+                let channel = [1, 0, 2][list];
+                let mut sides = [false; 2];
+                for k in 0..GRID * GRID {
+                    let point = grid.point(k % GRID, k / GRID);
+                    let s = point[0] * point[0] + point[1] * point[1];
+                    sides[0] |= s == t.next_down();
+                    sides[1] |= s == t;
+                    let decided = edges.decides(s).unwrap();
+                    assert_eq!(decided, inverse.moves(s.sqrt()), "{} at s = {s}", lens.name);
+                    let lensfun = match (list, coordinate, tca) {
+                        (0, Some((map, _)), _) => map.apply(point),
+                        (_, _, Some((map, _))) => map.apply([point; 3])[channel],
+                        _ => unreachable!(),
+                    };
+                    let left = grid.sampled(point);
+                    let expected = grid.sampled(lensfun);
+                    let gpu = rendered.output[k as usize][channel];
+                    let at = format!(
+                        "{}, list {list}, threshold {t}, s = {s}, point {point:?}: {gpu} \
+                         against {expected}, left at {left}",
+                        lens.name
+                    );
+                    pixels += 1;
+                    if (expected - left).abs() > 0.01 || !decided {
+                        assert_eq!((gpu - left).abs() > 0.01, decided, "{at}");
+                    }
+                    if !decided {
+                        continue;
+                    }
+                    moved += 1;
+                    if !(2.0..SIDE as f32 - 4.0).contains(&expected) {
+                        far += 1;
+                        continue;
+                    }
+                    let off = (gpu - expected).abs();
+                    if off > worst.0 {
+                        worst = (off, at.clone());
+                    }
+                    assert!(off < 0.01, "{at}");
+                }
+                assert_eq!(sides, [true, true], "{}, threshold {t}", lens.name);
+            }
+        }
+    }
+    eprintln!(
+        "rim edges: {thresholds} thresholds, {pixels} pixels, {moved} moved, {far} of them \
+         outside the frame; worst {} px, {}",
+        worst.0, worst.1
+    );
+    assert!(thresholds > 67, "{thresholds} thresholds");
 }
 
 /// `lensfun_vignette` alone, vignetting on and the warp off: each pixel's red, green and
