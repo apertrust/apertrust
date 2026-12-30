@@ -496,6 +496,11 @@ void blur_columns2(uint3 id: SV_DispatchThreadID)
 // walking its own row through it, then stored across the workgroup. The anticausal sweep
 // loads the causal sums back to add to them. Each row's sums are walk2()'s, in its order.
 // The pass's size is 16 × 16 times the groups, one group a row of the dispatch.
+//
+// Every invocation walks, an invocation past the last row through the zeros its row of
+// the stage holds, which are never stored: guarding the walk by the row, slangc reuses
+// one variable for a column of the walk and a count of the chunks, and FXC, Direct3D 12's
+// compiler, then takes the chunk loops for varying and refuses their barriers (#2381).
 static const uint ROWS_PER_GROUP = 32;
 static const uint CHUNK = 16;
 // A row of the stage one longer than the chunk, so the walks' reads, a row apart, fall in
@@ -524,7 +529,6 @@ void blur_rows2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
     uint rows = p.size.w;
     uint t = local.x;
     uint first_row = group.y * ROWS_PER_GROUP;
-    bool walks = first_row + t < rows;
     uint chunks = (width + CHUNK - 1) / CHUNK;
     float2 low = float2(-MEAN_BLUR_RANGE);
     float2 high = float2(MEAN_BLUR_RANGE);
@@ -547,23 +551,20 @@ void blur_rows2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
             stage2_out[rc.x * STAGE_STRIDE + rc.y] = float2(0.0);
         }
         GroupMemoryBarrierWithGroupSync();
-        if (walks)
+        for (uint c = 0; c < min(CHUNK, width - c0); c++)
         {
-            for (uint c = 0; c < min(CHUNK, width - c0); c++)
+            float2 xc = clampf(stage2_in[t * STAGE_STRIDE + c], low, high);
+            if (chunk == 0 && c == 0)
             {
-                float2 xc = clampf(stage2_in[t * STAGE_STRIDE + c], low, high);
-                if (chunk == 0 && c == 0)
-                {
-                    xp = xc;
-                    yb = xp * d.coefp;
-                    yp = yb;
-                }
-                float2 yc = causal(d, xc, xp, yp, yb);
-                stage2_out[t * STAGE_STRIDE + c] = yc;
                 xp = xc;
-                yb = yp;
-                yp = yc;
+                yb = xp * d.coefp;
+                yp = yb;
             }
+            float2 yc = causal(d, xc, xp, yp, yb);
+            stage2_out[t * STAGE_STRIDE + c] = yc;
+            xp = xc;
+            yb = yp;
+            yp = yc;
         }
         GroupMemoryBarrierWithGroupSync();
         for (uint k = 0; k < CHUNK; k++)
@@ -599,27 +600,24 @@ void blur_rows2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
             stage2_out[rc.x * STAGE_STRIDE + rc.y] = o;
         }
         GroupMemoryBarrierWithGroupSync();
-        if (walks)
+        uint n_end = min(CHUNK, width - c0);
+        for (uint n = n_end; n > 0; n--)
         {
-            uint n_end = min(CHUNK, width - c0);
-            for (uint n = n_end; n > 0; n--)
+            uint c = n - 1;
+            float2 xc = clampf(stage2_in[t * STAGE_STRIDE + c], low, high);
+            if (left == chunks && n == n_end)
             {
-                uint c = n - 1;
-                float2 xc = clampf(stage2_in[t * STAGE_STRIDE + c], low, high);
-                if (left == chunks && n == n_end)
-                {
-                    xn = xc;
-                    xa = xn;
-                    yn = xn * d.coefn;
-                    ya = yn;
-                }
-                float2 yc = anticausal(d, xn, xa, yn, ya);
-                xa = xn;
                 xn = xc;
+                xa = xn;
+                yn = xn * d.coefn;
                 ya = yn;
-                yn = yc;
-                stage2_out[t * STAGE_STRIDE + c] = stage2_out[t * STAGE_STRIDE + c] + yc;
             }
+            float2 yc = anticausal(d, xn, xa, yn, ya);
+            xa = xn;
+            xn = xc;
+            ya = yn;
+            yn = yc;
+            stage2_out[t * STAGE_STRIDE + c] = stage2_out[t * STAGE_STRIDE + c] + yc;
         }
         GroupMemoryBarrierWithGroupSync();
         for (uint k = 0; k < CHUNK; k++)
@@ -644,7 +642,6 @@ void blur_rows1(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
     uint rows = p.size.w;
     uint t = local.x;
     uint first_row = group.y * ROWS_PER_GROUP;
-    bool walks = first_row + t < rows;
     uint chunks = (width + CHUNK - 1) / CHUNK;
 
     float xp = 0.0;
@@ -664,23 +661,20 @@ void blur_rows1(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
             stage1_out[rc.x * STAGE_STRIDE + rc.y] = 0.0;
         }
         GroupMemoryBarrierWithGroupSync();
-        if (walks)
+        for (uint c = 0; c < min(CHUNK, width - c0); c++)
         {
-            for (uint c = 0; c < min(CHUNK, width - c0); c++)
+            float xc = clampf(stage1_in[t * STAGE_STRIDE + c], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+            if (chunk == 0 && c == 0)
             {
-                float xc = clampf(stage1_in[t * STAGE_STRIDE + c], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
-                if (chunk == 0 && c == 0)
-                {
-                    xp = xc;
-                    yb = xp * d.coefp;
-                    yp = yb;
-                }
-                float yc = causal(d, xc, xp, yp, yb);
-                stage1_out[t * STAGE_STRIDE + c] = yc;
                 xp = xc;
-                yb = yp;
-                yp = yc;
+                yb = xp * d.coefp;
+                yp = yb;
             }
+            float yc = causal(d, xc, xp, yp, yb);
+            stage1_out[t * STAGE_STRIDE + c] = yc;
+            xp = xc;
+            yb = yp;
+            yp = yc;
         }
         GroupMemoryBarrierWithGroupSync();
         for (uint k = 0; k < CHUNK; k++)
@@ -715,27 +709,24 @@ void blur_rows1(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
             stage1_out[rc.x * STAGE_STRIDE + rc.y] = o;
         }
         GroupMemoryBarrierWithGroupSync();
-        if (walks)
+        uint n_end = min(CHUNK, width - c0);
+        for (uint n = n_end; n > 0; n--)
         {
-            uint n_end = min(CHUNK, width - c0);
-            for (uint n = n_end; n > 0; n--)
+            uint c = n - 1;
+            float xc = clampf(stage1_in[t * STAGE_STRIDE + c], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+            if (left == chunks && n == n_end)
             {
-                uint c = n - 1;
-                float xc = clampf(stage1_in[t * STAGE_STRIDE + c], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
-                if (left == chunks && n == n_end)
-                {
-                    xn = xc;
-                    xa = xn;
-                    yn = xn * d.coefn;
-                    ya = yn;
-                }
-                float yc = anticausal(d, xn, xa, yn, ya);
-                xa = xn;
                 xn = xc;
+                xa = xn;
+                yn = xn * d.coefn;
                 ya = yn;
-                yn = yc;
-                stage1_out[t * STAGE_STRIDE + c] = stage1_out[t * STAGE_STRIDE + c] + yc;
             }
+            float yc = anticausal(d, xn, xa, yn, ya);
+            xa = xn;
+            xn = xc;
+            ya = yn;
+            yn = yc;
+            stage1_out[t * STAGE_STRIDE + c] = stage1_out[t * STAGE_STRIDE + c] + yc;
         }
         GroupMemoryBarrierWithGroupSync();
         for (uint k = 0; k < CHUNK; k++)
