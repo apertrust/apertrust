@@ -22,8 +22,8 @@
 //! every pass; the exact render after a frozen step, the release's and a cancel's, equals
 //! a fresh one, with an operation after it whose whole-image pass is not marked too, and
 //! the release's plan counts as not rendered; a frozen step in chunks skips the pass as
-//! one in a single submission; and a plan of the ordinary layout
-//! freezes nothing.
+//! one in a single submission; a plan of the ordinary layout freezes nothing; and a
+//! drag's cost leaves out the frozen passes of the operations it is given.
 
 mod common;
 
@@ -463,4 +463,38 @@ fn a_plan_of_the_ordinary_layout_freezes_nothing() {
             assert_eq!(bits(&frame), bits(&fresh), "{name}, {exposure} EV");
         }
     }
+}
+
+/// An exposure drag's cost given the operation as one that freezes is its exact cost
+/// less the frozen pass's last time (decision 176), and given an operation that marks no
+/// frozen pass, its exact cost.
+#[test]
+fn a_drag_s_cost_leaves_out_the_frozen_passes_of_the_operations_given() {
+    let gpu = gpu();
+    let (_, raw) = photos().into_iter().next().unwrap();
+    let start = plan(&raw, &instances(&raw, 0.0, 1.0), false);
+    let mut pipeline = pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+    let timings = pipeline.render(&gpu).unwrap();
+    let stepped = plan(&raw, &instances(&raw, 0.5, 1.0), false);
+    let at = |id: &str| (stepped.operations.iter()).position(|op| op.id == id);
+    let (exposure, centred) = (at("exposure").unwrap(), centred(&stepped));
+    let Some(exact) = pipeline.drag_cost(&stepped, exposure, &[]) else {
+        // A device without timestamp queries times no pass, so never lowers a drag.
+        assert!(timings.passes.iter().all(|(_, ms)| ms.is_nan()));
+        return;
+    };
+    let mean_ms = (timings.passes.iter())
+        .find(|(name, _)| *name == MEAN)
+        .map(|&(_, ms)| ms)
+        .unwrap();
+    assert!(mean_ms > 0.0);
+    let frozen = pipeline.drag_cost(&stepped, exposure, &[centred]).unwrap();
+    assert_eq!(frozen.full_ms, exact.full_ms, "after the downscale");
+    let left_out = exact.scaled_ms - frozen.scaled_ms;
+    assert!(
+        (left_out - mean_ms).abs() < 1e-9,
+        "{left_out} ms, not {mean_ms}"
+    );
+    let unmarked = pipeline.drag_cost(&stepped, exposure, &[exposure]).unwrap();
+    assert_eq!(unmarked, exact);
 }

@@ -1470,11 +1470,13 @@ impl Pipeline {
     /// where the image fits the viewport undownscaled, and an operation's part of its
     /// whole-image passes over the full-resolution image (decision 15); the rest are
     /// `scaled_ms`. An operation's whole-image passes whose result its scratch holds for
-    /// `plan` are not counted, since the step skips them. `None` where any counted pass
-    /// has no time, or would have none once the pipeline takes `plan`: before a render
-    /// runs it, on a device without timestamp queries, where its dispatches change size,
-    /// and where the pipeline would not take `plan` in place, which a rebuild takes.
-    pub fn drag_cost(&self, plan: &Plan, operation: usize) -> Option<DragCost> {
+    /// `plan` are not counted, since the step skips them, nor the passes marked
+    /// [`Pass::frozen_in_drag`] of the operations `frozen`, as indices into `plan`'s, those
+    /// a frozen step would freeze (decision 176). `None` where any counted pass has no
+    /// time, or would have none once the pipeline takes `plan`: before a render runs it,
+    /// on a device without timestamp queries, where its dispatches change size, and where
+    /// the pipeline would not take `plan` in place, which a rebuild takes.
+    pub fn drag_cost(&self, plan: &Plan, operation: usize, frozen: &[usize]) -> Option<DragCost> {
         if !self.accepts(plan) {
             return None;
         }
@@ -1482,12 +1484,13 @@ impl Pipeline {
         let mut cost = DragCost::default();
         for (compiled, time) in self.passes.iter().zip(&self.times) {
             let op = &plan.operations[compiled.op];
+            let (pass, dispatches) = (&op.passes[compiled.index], &op.dispatches[compiled.index]);
             if compiled.op < operation
                 || self.results[compiled.op].skip(op.whole_image, compiled.index)
+                || (pass.frozen_in_drag && frozen.contains(&compiled.op))
             {
                 continue;
             }
-            let (pass, dispatches) = (&op.passes[compiled.index], &op.dispatches[compiled.index]);
             let ms = time.filter(|_| compiled.keeps_time(op, pass, dispatches))?;
             let full = op.at_full_resolution(compiled.index);
             if downscale.is_none_or(|downscale| compiled.op <= downscale) || full {

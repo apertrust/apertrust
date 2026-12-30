@@ -630,7 +630,7 @@ impl Engine {
                     let from = super::drag_scale::from(held, tool?)?;
                     let mut hosted = held.clone();
                     readouts::host(&mut hosted, &reading, self.operations, &bound.order);
-                    previous?.drag_cost(&hosted, from)
+                    previous?.drag_cost(&hosted, from, &[])
                 };
                 // With `engine.lower_slow_drags` off, no drag is lowered.
                 let lowers = self.lower_slow_drags;

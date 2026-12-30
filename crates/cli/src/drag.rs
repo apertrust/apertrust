@@ -408,7 +408,7 @@ fn step_cost(
         })
     };
     let first = (planned.operations.iter()).position(|op| moves(op.id))?;
-    pipeline.drag_cost(planned, first)
+    pipeline.drag_cost(planned, first, &[])
 }
 
 /// The scale a drag whose step costs `cost` takes: [`drag_scale`]'s, none where `lowers` is
