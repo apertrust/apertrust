@@ -587,6 +587,8 @@ impl Builder {
                 }
             }
         }
+        // A drag may freeze only what the whole-image passes compute (decision 176).
+        drag_freeze::refuse_misplaced(id, &prepared.passes)?;
         let place = match staged {
             _ if manifest.slot.stage == Stage::Raw => Place::Sensor,
             Some(staged) => {
@@ -888,6 +890,15 @@ impl Builder {
                 )
             })
             .flatten();
+        // The fitted viewport's alone, never tiled: the detail never freezes, and a tiled
+        // viewport freezes nothing, the raw stage it runs whole before its tiles included
+        // (decision 176).
+        let fitted = matches!(plan.pipe, Pipe::Viewport { .. })
+            && plan.tiled.is_none()
+            && self.tiling.is_none();
+        let frozen = (fitted && self.slot.is_none() && self.context.drag_freeze)
+            .then(|| drag_freeze::frozen((id, version, instance), scale, &output_desc, &passes))
+            .flatten();
         let dispatches: Vec<Vec<Dispatch>> = passes
             .iter()
             .map(|pass| dispatches(pass, &self.current_desc, &output_desc, &self.limits))
@@ -948,6 +959,7 @@ impl Builder {
             tiles_whole_image_passes: false,
             first_round_overlap: 1,
             whole_image,
+            frozen,
             full_resolution: None,
             window: None,
             readouts: Vec::new(),
@@ -1896,6 +1908,15 @@ pub(super) fn planned_readout(
     })
 }
 
+/// How many of `passes`, from the first, are the operation's whole-image passes (decision
+/// 15): those up to and including its last [`PassKind::Reduction`], any between them
+/// included; 0 without one.
+pub(super) fn whole_image_passes(passes: &[Pass]) -> usize {
+    (passes.iter())
+        .rposition(|pass| pass.kind == PassKind::Reduction)
+        .map_or(0, |last| last + 1)
+}
+
 /// The whole-image passes of an operation whose input has the key `input`, and their
 /// result's key (decision 15): its passes up to its last whole-image one, those in
 /// between included, since they feed it. `None` without one, or when one of them writes
@@ -1909,10 +1930,10 @@ fn whole_image(
     passes: &[Pass],
     scratch: &[u64],
 ) -> Option<WholeImage> {
-    let count = passes
-        .iter()
-        .rposition(|pass| pass.kind == PassKind::Reduction)?
-        + 1;
+    let count = whole_image_passes(passes);
+    if count == 0 {
+        return None;
+    }
     let passes = &passes[..count];
     let writes_output = passes
         .iter()
@@ -1997,7 +2018,7 @@ pub(crate) fn bound_scratch(passes: &[Pass]) -> Vec<usize> {
 /// bindings and sizes, never their row strips or bands, which change only how they
 /// dispatch (decisions 14 and 112), nor whether a drag may freeze them, which changes only
 /// which render runs them (decision 176).
-fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
+pub(super) fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
     for pass in passes {
         let Pass {
             entry_point,
@@ -2020,13 +2041,18 @@ fn hash_passes(passes: &[Pass], hasher: &mut DefaultHasher) {
 /// and a whole-image operation's the passes and scratch it prepares from its stage at the
 /// pipe's scale. So a plan with no geometry and no resample keeps its keys.
 fn hash_desc(desc: &ImageDesc, hasher: &mut DefaultHasher) {
-    let format = match desc.format {
-        Format::Mosaic16 => 0u8,
-        Format::Mosaic => 1,
-        Format::Rgba => 2,
-    };
+    let format = format_code(desc.format);
     (desc.width, desc.height, format, desc.sensor_origin).hash(hasher);
     for value in desc.maximum.iter().chain(&desc.white_balance) {
         value.to_bits().hash(hasher);
+    }
+}
+
+/// A number for each format, which keys hash.
+pub(super) fn format_code(format: Format) -> u8 {
+    match format {
+        Format::Mosaic16 => 0,
+        Format::Mosaic => 1,
+        Format::Rgba => 2,
     }
 }

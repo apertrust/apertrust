@@ -638,6 +638,7 @@ fn plan_failure(error: &PlanError) -> SizeFailure {
         | PlanError::Geometry { .. }
         | PlanError::Region { .. }
         | PlanError::Viewport { .. }
+        | PlanError::Frozen { .. }
         | PlanError::Detail { .. } => SizeFailure::Internal,
     }
 }

@@ -31,6 +31,7 @@
 mod builder;
 mod chunks;
 mod describe;
+mod drag_freeze;
 mod drag_scale;
 mod hold;
 mod kernels;
@@ -51,6 +52,7 @@ use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
 pub(crate) use chunks::{Chunks, InFlight, Parts, PassTimes};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
+pub use drag_freeze::Frozen;
 #[cfg(test)]
 pub(crate) use drag_scale::drag_scale_within;
 pub use drag_scale::{
