@@ -52,7 +52,7 @@ stateDiagram-v2
     - every pass where the image fits the viewport undownscaled;
     - an operation's whole-image passes over the full-resolution image (decision [0015](0015-whole-image-passes.md)).
 
-    `scaled` is the passes after it. Whole-image passes whose result the step keeps are not counted.
+    `scaled` is the passes after it. Whole-image passes whose result the step keeps are not counted, nor, where the gesture freezes them (planned, decision 176), a heavy operation's frozen passes. So such a gesture is lowered only where its frozen step still passes the budget, at the scale its frozen cost gives.
   - `Pipeline::drag_cost(plan, operation) -> Option<DragCost { full_ms, scaled_ms }>`, `None` where any of those passes has no time.
 - **The cold start:** while the cost is `None` the gesture is undecided, and its steps render at the fitted scale. Each such render measures its passes. The first step whose passes all have times decides: after a photo opens, a resize or a tool's first change, that is the drag's first or second step. A pass has no time where its plan is new, where it has not run since, or on a device without timestamp queries, where a drag is never lowered.
 - **The budget,** `DRAG_BUDGET`: 16.7 ms of GPU time a step, one frame at 60 Hz, the frame decision 112 aims for. A gesture whose cost is within it stays at the fitted scale: an Exposure drag, 7.3 ms on the M4 at 2400×1600.
@@ -84,7 +84,7 @@ stateDiagram-v2
   - the release, `done: true`, even at the last step's value, where today the frame shown would be current;
   - a cancel (`CancelGesture`), rendering the edit it restores;
   - any other command on the edit, a resize, a `View` that moves the view, another photo, or any render that is not a drag's step, even one that fails. A drag's step that fails leaves the gesture lowered until then.
-- **The settled frame** is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it. It reruns from the downscale, about one full render: an estimated 130 ms for the colour equalizer on the M4 at 2400×1600, where a release at the last step's value renders nothing today.
+- **The settled frame** is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it. The lowered frames before it are the approximate picture [principle 2](../principles.md#2-what-you-see-is-true) allows while a slider moves faster than the photo can follow, and the release makes it exact again. It reruns from the downscale, about one full render: an estimated 130 ms for the colour equalizer on the M4 at 2400×1600, where a release at the last step's value renders nothing today.
 - **Order:** one engine thread renders and publishes frames in the order of their commands, each `Frame::through` larger than the last, and a stale render is finished, not dropped (decisions 17 and 112). So a lowered frame never follows the settled frame of a later command, and a photo, view or gesture that supersedes it only renders after it.
 - **History, saves and exports are untouched:** the scale is view state, never in the edit; a gesture's step is made and merged as now (decision [0078](0078-undo-redo-and-the-edits-history.md)).
 

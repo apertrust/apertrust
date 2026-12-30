@@ -57,7 +57,7 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 ### Built and planned
 
 - **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169) and a tool's text control; `Operation::text_choices` and `text_chosen` (decisions 165 and 171), Lens correction's the first; notes from `prepare`, which the plan keeps and the session reports with the tool's state, Lens correction's the first (decision 171); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve.
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`.
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`; whole-image passes frozen through a slow drag, `Pass::frozen_in_drag` and `ImageContext::drag_freeze` (decision 176).
 
 ### Checking a change
 
@@ -184,6 +184,12 @@ Three kinds of pass:
 
 After demosaic, whole-image passes form runs: the passes that read the operation's input, then those that read only its scratch. Each run is one first round of an export's tiles, for an operation that says its input-reading passes write only what each tile owns (`Operation::tiles_whole_image_passes`). Each tile reads past its right and bottom edges by `Operation::first_round_overlap(params, image, input)`: a pixel by default, Tones' widest cell. Their uniforms hold only what they read, so their result's key, apart from the operation's other passes, ignores parameters only the later passes use (the band curve).
 
+**Frozen through a drag** (decision 176, planned). A whole-image pass may say `Pass::frozen_in_drag`: a slow slider drag upstream may keep its result from the gesture's first frozen step rather than run it again ([engine.md](engine.md#the-live-frame-in-bounded-submissions)).
+
+- **What freezes:** what an operation computes from the whole image, such as a guided filter's means, covariances and coefficients and the blurs between them. The passes that make the per-pixel guide and apply the coefficients to it are not frozen, and rerun at each step. An operation whose whole-image result is its output, as local laplacian's pyramid, freezes nothing. The planner refuses a frozen pass that is not a whole-image pass, and one that binds the output, whose working buffer the next operations reuse.
+- **The frozen layout:** where `ImageContext::drag_freeze` is true, `prepare` lays out its scratch so that every frozen result a later pass reads is in a buffer of its own. No pass that is not frozen writes that buffer or takes it as a free one. Its passes are the same as in the ordinary layout, in the same order with the same bytes; only their scratch bindings and the scratch sizes differ. The two layouts render the same frame bit for bit.
+- **When:** an operation marks frozen passes only where its port measured that freezing pays. It holds two tests: one that both layouts have the same passes and bytes, and the engine's GPU test that a frozen step over an unchanged input equals a full render.
+
 A pass may also declare `Strips`, how it runs in row strips where its image is larger than the GPU binds at once. A statistic's strips keep whole workgroup rows, so it stays the whole image's (decision 14). A pass that declares `bands` takes its rows from the pass header with its images bound whole. So a live render may cut it into row strips where it passes the chunk bound, as demosaic's passes and the downscale are (decision 112).
 
 ### Readouts
@@ -270,6 +276,7 @@ Decision 21. The image context carries:
   - It is `None` in every export, thumbnail, still and golden case and with no view on (decision 107);
 - in the live frame's plans alone, `marks_gamut`, for colorout's `prepare`: its fourth channel then marks the colours outside the output profile's gamut, 1 or 0, for the Viewer's out of gamut overlay, the colour unchanged; `false` in every export, thumbnail, still and golden case, whose alpha passes through ([colorout's port](ports/colorout.md#per-pixel-process));
 - the pipe's output profile as matrices to and from XYZ D50 (`output_profile`, decision 26). colorout reports it through `Operation::output_profile(params)`, and the planner collects it before any `prepare`; `None`, without colorout, means the working profile. It is the edit's in the viewport and an export's chosen one in that export, read by filmic rgb's v6 and v7 and AgX's "export profile", never by `defaults` or a binding.
+- planned, `drag_freeze`, true only in the viewport plan of a slow drag that freezes: `prepare` then lays out its scratch so that the results of its passes marked `frozen_in_drag` survive the passes that rerun (decision 176, [Passes](#passes)). It is false in every other plan, an export, a detail, a still, a thumbnail and a golden case among them;
 - for `prepare` before a geometry that keeps part of its stage, as crop's window, `window`: the region of that stage at the pipe's scale the untiled whole output needs. The whole-image passes of an operation that says so, `Operation::whole_image_covers_window`, cover it in place of the stage, haze removal's and the tone equalizer's (decision 16).
 
 The pipe's input profile is not in the image context, since no `prepare` reads it: colorin reports it through `Operation::input_profile(params, image)`, its `type`'s RGB to XYZ D50. The session hands it to a tool's pick with its reading (`Reading::input_profile`, decision 26).

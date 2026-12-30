@@ -19,7 +19,7 @@ Each principle helps choose between two reasonable options. The full text, with 
 | Principle | In practice |
 | --- | --- |
 | [1. Quality is never traded for simplicity](#1-quality-is-never-traded-for-simplicity) | Simple controls sit on reference-grade processing. Power stays one level down, inside the same tool. Never simplify by removing capability. |
-| [2. What you see is true](#2-what-you-see-is-true) | At 100% the screen shows what the export will be. Warnings and the histogram tell the truth. An edit looks the same on every computer and after every update. |
+| [2. What you see is true](#2-what-you-see-is-true) | At 100% the screen shows what the export will be; a fast slider drag may be approximate until you let go. Warnings and the histogram tell the truth. An edit looks the same on every computer and after every update. |
 | [3. Your work is safe, and it is yours](#3-your-work-is-safe-and-it-is-yours) | The original is never touched. Every change saves as it is made. Everything runs locally, with no account, cloud or telemetry. Edits sit beside the photo in a readable file. |
 | [4. Start from a good picture](#4-start-from-a-good-picture) | A raw file opens to a pleasing, natural result. Editing is refining the picture. |
 | [5. Every control keeps to what it says](#5-every-control-keeps-to-what-it-says) | A control of a darktable tool does what darktable's does, checked against darktable. A tool that is off leaves the photo untouched. No control depends on hidden settings or on the order of use. Local work uses the same sliders. |
@@ -184,10 +184,11 @@ Eight principles, following the three parts of the promise. Each one helps choos
 ##### 2. What you see is true
 
 - At 100% the screen shows exactly what the export will be. Smaller views use the same processing, scaled down.
+- While you drag a slider faster than the photo can follow, the picture may be approximate so that it keeps up with your hand. When you let go, the next picture is exact again.
 - Clipping and out-of-gamut warnings, before and after, and the histogram tell the truth about the picture.
 - An edit looks the same on every computer and after every update.
 - *Rules out:*
-  - previews made by cheaper processing than the export;
+  - a picture at rest made by cheaper processing than the export;
   - flattering displays that hide problems;
   - updates that quietly change old edits.
 

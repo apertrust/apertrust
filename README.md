@@ -21,7 +21,7 @@
 
 **A free raw photo editor that shows its work**
 
-Every tool says what it is for, and every edit says what it changed. The picture you see is the picture you export, the same on every computer and after every update, and its quality is measured rather than claimed. When Apertrust helps, it sets ordinary sliders and tells you why. It starts simple, with a good picture on opening and a few clear tools, and the full depth of each tool is there, one level down, when you want it.
+Every tool says what it is for, and every edit says what it changed. The picture you see is the picture you export once you let go of a slider, the same on every computer and after every update, and its quality is measured rather than claimed. When Apertrust helps, it sets ordinary sliders and tells you why. It starts simple, with a good picture on opening and a few clear tools, and the full depth of each tool is there, one level down, when you want it.
 
 It runs on your own computer, on macOS, Windows and Linux: no account, no cloud, no telemetry. The original file is never touched; your edit is a readable file beside it, with its whole history.
 
