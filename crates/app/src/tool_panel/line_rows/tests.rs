@@ -427,6 +427,68 @@ fn in_automatic_mode_match_exposure_reads_the_exposure_computed() {
     }
 }
 
+/// A tool that is off publishes nothing, as darktable's `dt_dev_exposure_get_effective_exposure`
+/// looks only at an exposure instance that is on: Match Exposure reads Exposure's exposure as
+/// 0 and sets the range from 0 EV with Exposure off, in manual mode at +2 EV and in Automatic
+/// mode with an exposure computed, and from the value with it on, through the path a press of
+/// the action takes.
+#[test]
+fn match_exposure_reads_0_with_exposure_off() {
+    use apertrust_engine::session::ComputedState;
+    let image = testing::image();
+    let tools: &[&dyn ProcessingTool] = &[&DynamicRange, &Exposure];
+    let fact = apertrust_tools::Published {
+        tool: "exposure",
+        id: "effective_exposure",
+    };
+    // (Automatic, on, the exposure it publishes or None, the one Match Exposure reads)
+    let cases = [
+        (false, true, Some(2.0), 2.0),
+        (false, false, None, 0.0),
+        (true, true, Some(1.25), 1.25),
+        (true, false, None, 0.0),
+    ];
+    for (automatic, on, published_as, read_as) in cases {
+        let mut exposure = untouched(&Exposure);
+        set(&mut exposure, "exposure", ControlValue::Number(2.0), None);
+        if automatic {
+            set(&mut exposure, "mode", ControlValue::Choice(1), None);
+            exposure.computed = vec![ComputedState {
+                id: "computed_exposure",
+                value: Some(1.25),
+            }];
+        }
+        exposure.enabled = on;
+        let states = [untouched(&DynamicRange), exposure];
+        let read = published(
+            tools,
+            &states,
+            "dynamic_range",
+            "agx_match_exposure",
+            &image,
+        );
+        let label = format!("automatic {automatic}, on {on}");
+        assert_eq!(read.get(&fact), published_as, "{label}");
+        let values = values(&states[0]);
+        let writes = action_writes(
+            tools,
+            &states,
+            "dynamic_range",
+            "agx_match_exposure",
+            &values,
+            &image,
+            false,
+        );
+        let scaling = 1.0 + values.number("agx_fit_margin") / 100.0;
+        let black = (-8.0 + 0.5 * read_as) * scaling;
+        let white = ((4.0 + 0.8 * f64::from(read_as)) * f64::from(scaling)) as f32;
+        let mut written = apertrust_tools::Controls::new();
+        written.set("agx_black_point", ControlValue::Number(black));
+        written.set("agx_white_point", ControlValue::Number(white));
+        assert_eq!(writes, [("dynamic_range", written)], "{label}");
+    }
+}
+
 /// On AgX's Tones tab, Tab meets Fit to photo's picker and no button for Match Exposure
 /// after it: the next stop is Contrast's, the first slider under the line.
 #[test]

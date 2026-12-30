@@ -17,7 +17,7 @@ A processing tool is a `ProcessingDefinition` with the trait `ProcessingTool`, d
 
 The numbered rules are in [The rules](#the-rules), and `standards/tools.md` holds the short form. The ones a change meets first:
 
-- **A tool that is off is a no-op,** whatever values it holds, held by an invariant test (rule 4, decision 32). A tool is always on, on by default, or off by default and switched: off until a command writes one of its controls ([Switched tools](#switched-tools)).
+- **A tool that is off is a no-op,** whatever values it holds, held by an invariant test (rule 4, decision 32). It publishes nothing to another tool's action either (decision 107). A tool is always on, on by default, or off by default and switched: off until a command writes one of its controls ([Switched tools](#switched-tools)).
 - **Each operation parameter has at most one owning tool.** Depth comes from inside that tool, its tabs and groups, never from a second tool (decisions 4, 28 and 29; [Owners by operation](#owners-by-operation)).
 - **Ids are English labels in snake_case, British spelling,** for a tool, a control and an option, and everything built from them. Until the first release a relabel renames the id in the same change, with no migration. Operations and their parameters keep darktable's names (rule 1, decision 136).
 - **A tool's title is a name in title case in English** (Colour Calibration, Tone Equalizer, Rotate and Perspective, by the menu items' rule), and its id is unchanged. A tool's name written inside a row, a tooltip or a warning is in title case too; the rest of rows, groups, tabs, buttons and tooltips stays in sentence case, and Ukrainian and Polish keep sentence case (decision 162).

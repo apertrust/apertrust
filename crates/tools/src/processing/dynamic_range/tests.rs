@@ -1002,8 +1002,8 @@ fn an_action_the_tool_lacks_runs_nothing() {
 /// restated in f64: black `(−8 + 0.5 e) · (1 + s)` and white `(4 + 0.8 e) · (1 + s)`,
 /// each held to its range, at effective exposures of −2, 0, +0.7 and +3 EV, and at
 /// the ends, and Fit margin at −50 %, +10 % and +200 %; the pivot kept at its
-/// exposure, clamped into the new range as `_update_pivot_x` keeps it; nothing written
-/// with no effective exposure read.
+/// exposure, clamped into the new range as `_update_pivot_x` keeps it; with no effective
+/// exposure read, as with Exposure off, those of 0.
 #[test]
 fn match_exposure_sets_the_range_from_the_effective_exposure() {
     let image = crate::testing::image();
@@ -1057,15 +1057,23 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
     assert_eq!(ends(-20.0, 200.0).0, -20.0);
     assert_eq!(ends(16.0, 10.0).0, -0.1);
     assert_eq!(ends(30.0, 200.0).1, 20.0);
-    // No effective exposure read: nothing written.
+    // No effective exposure read, Exposure being off: `e` is 0, as darktable's.
     let values = DEFINITION.defaults();
-    let none = DynamicRange.action(
-        "agx_match_exposure",
-        &values,
-        &PublishedValues::new(),
-        &image,
-    );
-    assert!(none.unwrap().is_empty());
+    let none = DynamicRange
+        .action(
+            "agx_match_exposure",
+            &values,
+            &PublishedValues::new(),
+            &image,
+        )
+        .unwrap();
+    let mut zero = PublishedValues::new();
+    zero.set(EXPOSURE_READ, 0.0);
+    let from_zero = DynamicRange
+        .action("agx_match_exposure", &values, &zero, &image)
+        .unwrap();
+    assert_eq!(none, from_zero);
+    assert!(!none.is_empty());
 }
 
 /// The toe's and the shoulder's warnings show while the curve falls back, its

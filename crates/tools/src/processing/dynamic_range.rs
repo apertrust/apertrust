@@ -1034,7 +1034,8 @@ impl ProcessingTool for DynamicRange {
     ///   f32, and white `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV in f64, as darktable's
     ///   `0.8` is a double, then taken to f32. The pivot keeps its exposure, clamped into the
     ///   new range, as a pick keeps it (`keep_pivot`). Curve gamma is never written
-    ///   (decision 63). With no effective exposure read, it writes nothing;
+    ///   (decision 63). With no effective exposure read, Exposure being off, `e` is 0, as
+    ///   darktable's is with no exposure on;
     /// - **`agx_copy_from_before`,** `_set_post_curve_primaries_from_pre_callback`
     ///   (`agx.c:2123-2140`): both masters 100 %, each purity boost its primary's
     ///   attenuation and each reverse rotation its rotation, as shown, so each parameter is
@@ -1050,9 +1051,9 @@ impl ProcessingTool for DynamicRange {
         let mut writes = Controls::new();
         match action {
             MATCH_EXPOSURE => {
-                let Some(e) = read.get(&EXPOSURE_READ) else {
-                    return Some(writes);
-                };
+                // Exposure off or not built publishes nothing: 0, as darktable's
+                // `dt_dev_exposure_get_effective_exposure` gives with no exposure on.
+                let e = read.get(&EXPOSURE_READ).unwrap_or(0.0);
                 let scaling = 1.0 + values.number(SCALING) / 100.0;
                 let black = ((-8.0 + 0.5 * e) * scaling).clamp(-20.0, -0.1);
                 let white = ((4.0 + 0.8 * f64::from(e)) * f64::from(scaling))
