@@ -161,6 +161,19 @@ pub struct PickWarnings {
     /// The control the pick set is held at the end of its range and the area falls short
     /// of its target.
     pub short: Option<Short>,
+    /// The pick was declined and wrote nothing, as darktable 5.8.0's Exposure declines an
+    /// area or a target too dark to map one to the other.
+    pub declined: Option<Declined>,
+}
+
+/// Why a pick wrote nothing ([`PickWarnings::declined`]): "The area is too dark: Exposure
+/// is unchanged".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Declined {
+    /// The area is black, or nearly: no exposure maps it to its target.
+    DarkArea,
+    /// The target is black, or nearly: no exposure brings an area to it.
+    BlackTarget,
 }
 
 /// A pick held short of its target (decision 88): "Exposure at +18 EV: the area is L 12 %,

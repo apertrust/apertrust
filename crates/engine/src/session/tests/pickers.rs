@@ -2333,14 +2333,58 @@ fn mapping(lightness: f32) -> Vec<(&'static str, ControlValue)> {
     ]
 }
 
-/// A pick that gives a value that is not finite, Exposure's at a target lightness of 0 %:
-/// that write is left out, Exposure as it was, and the pick still sent, as darktable reads
-/// the area before it sets anything (`exposure.c:885-897`).
-/// The same reading at 50 % writes Exposure.
+/// A pick that gives a value that is not finite, the sample's brightness of an area below
+/// black at exposure's output, exposure's black set at 1 under a white of about 5, its
+/// brightness at −3 EV: that write is left out, the brightness as it was, and the pick
+/// still sent, as darktable reads the area before it sets anything (`exposure.c:885-897`).
 #[test]
 fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() {
-    use apertrust_tools::processing::exposure::Exposure;
     let path = scratch("picker-not-finite");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&path);
+    let events = driven.run([
+        Command::SetControl {
+            tool: "sample".to_owned(),
+            control: "brightness".to_owned(),
+            value: ControlValue::Number(-3.0),
+            done: true,
+        },
+        Command::Set {
+            operation: "exposure".to_owned(),
+            param: "black".to_owned(),
+            value: Value::Float(1.0),
+            instance: 0,
+        },
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let before = number(values(&events), "sample", "brightness");
+    let mut events = driven.run([on_tool("brightness", true)]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let parts = tool_parts(&events);
+    let part = parts.first().unwrap_or_else(|| panic!("{events:?}"));
+    // `log2` of a grey at or below 0, which is not finite.
+    assert!(
+        grey(&part.output.expect("its output read")) <= 0.0,
+        "{part:?}"
+    );
+    assert!(part.picked.is_some(), "a pick shown in {events:?}");
+    for event in &events {
+        if let Event::Values(values) = event {
+            assert_eq!(number(values, "sample", "brightness"), before);
+        }
+    }
+    remove(&path);
+}
+
+/// Exposure's pick toward a target lightness of 0 %, which darktable 5.8.0 declines
+/// (commit 362a3b8288): nothing written, Exposure as it was, and the pick still sent with
+/// its warning saying the target is black. The same reading at 50 % writes Exposure.
+#[test]
+fn exposure_s_pick_toward_black_is_declined_and_says_so() {
+    use apertrust_tools::pick::Declined;
+    use apertrust_tools::processing::exposure::Exposure;
+    let path = scratch("picker-declined");
     let mut driven = Driven::new(&[&Exposure]);
     let opened = driven.open(&path);
     let before = number(values(&opened), "exposure", "exposure");
@@ -2356,12 +2400,10 @@ fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() 
     })]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(
-        (readings(&events).into_iter()).any(|reading| reading
-            .as_ref()
-            .is_some_and(|r| r.tool.as_ref().is_some_and(|t| t.picked.is_some()))),
-        "a pick shown in {events:?}"
-    );
+    let declined = (tool_parts(&events).into_iter())
+        .filter_map(|part| part.picked.as_ref())
+        .any(|shown| shown.warnings.declined == Some(Declined::BlackTarget));
+    assert!(declined, "a declined pick shown in {events:?}");
     for event in &events {
         if let Event::Values(values) = event {
             assert_eq!(number(values, "exposure", "exposure"), before);

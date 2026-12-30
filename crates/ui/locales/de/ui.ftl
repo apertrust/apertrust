@@ -2077,6 +2077,10 @@ pick-warning-clipped = Der Bereich hat beschnittene Pixel
 pick-warning-clipped-tip = Seine Helligkeit liest sich niedrig: einen Bereich ohne beschnittene Lichter wählen
 pick-warning-short = { $control } bei { $value }: der Bereich hat L { $reached } %, nicht { $target } %
 pick-warning-short-tip = { $control } hat sein Ende von { $value } erreicht
+pick-warning-dark = Der Bereich ist zu dunkel: { $control } bleibt unverändert
+pick-warning-dark-tip = Einen Bereich wählen, der nicht schwarz ist
+pick-warning-black-target = Das Ziel ist schwarz: { $control } bleibt unverändert
+pick-warning-black-target-tip = Ein helleres Ziel als L 0 % wählen
 
 ## Das Export-Werkzeug (docs/gui.md, The Export tool): darktables Exportmodul, seine Beschriftungen in Satzschreibung. $count sind die Fotos, ein einzelnes die genaue Zahl 1. $file ist der Name eines Fotos oder einer Datei, $source das RAW, $folder ein Ordner, $width und $height Pixel, $problem was den Export stoppt.
 

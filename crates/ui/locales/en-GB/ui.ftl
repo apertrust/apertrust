@@ -2925,6 +2925,10 @@ pick-warning-clipped = The area has clipped pixels
 pick-warning-clipped-tip = Its lightness reads low: pick an area with no clipped highlights
 pick-warning-short = { $control } at { $value }: the area is L { $reached } %, not { $target } %
 pick-warning-short-tip = { $control } reached its end of { $value }
+pick-warning-dark = The area is too dark: { $control } is unchanged
+pick-warning-dark-tip = Pick an area that is not black
+pick-warning-black-target = The target is black: { $control } is unchanged
+pick-warning-black-target-tip = Choose a target lighter than L 0 %
 
 ## The Export tool (docs/gui.md, The Export tool): darktable's export module, its
 ## labels in sentence case. $count is the photos, a single one the exact number 1. $file

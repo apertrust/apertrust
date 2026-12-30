@@ -989,6 +989,7 @@ fn every_event() -> Vec<Event> {
                                 target: -0.5,
                                 black: false,
                             }),
+                            declined: None,
                         },
                         curve: Some(CurveMark {
                             curve: "luma",

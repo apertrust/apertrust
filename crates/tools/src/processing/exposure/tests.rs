@@ -1195,18 +1195,97 @@ fn its_pick_compares_the_black_with_the_white_the_operation_renders() {
     }
 }
 
+/// Around a threshold `at` of a rising `f`, searched ulp by ulp from `start`: the nearest
+/// f32 at which `f` gives more than `at`, and the nearest below it at which it gives `at`
+/// or less.
+fn around(start: f32, f: impl Fn(f32) -> f32, at: f32) -> [f32; 2] {
+    let mut above = start;
+    while f(above) <= at {
+        above = above.next_up();
+    }
+    while f(above.next_down()) > at {
+        above = above.next_down();
+    }
+    [above, above.next_down()]
+}
+
+/// darktable 5.8.0's guard, `XYZ[1] > 1e-5f && XYZ_target[1] > 1e-5f` (commit
+/// 362a3b8288): an area or a target exactly at 1e-5, or below it, is declined, the area
+/// named where both are; just above it, not.
+#[test]
+fn an_area_or_a_target_at_most_1e_5_is_declined() {
+    let at = NEAR_BLACK;
+    let fine = 0.184;
+    let cases = [
+        (at, fine, Some(Declined::DarkArea)),
+        (at.next_down(), fine, Some(Declined::DarkArea)),
+        (at.next_up(), fine, None),
+        (fine, at, Some(Declined::BlackTarget)),
+        (fine, at.next_down(), Some(Declined::BlackTarget)),
+        (fine, at.next_up(), None),
+        (0.0, 0.0, Some(Declined::DarkArea)),
+        (-1.0, fine, Some(Declined::DarkArea)),
+        (fine, 0.0, Some(Declined::BlackTarget)),
+        (f32::NAN, fine, Some(Declined::DarkArea)),
+        (fine, fine, None),
+    ];
+    for (area, target, expected) in cases {
+        assert_eq!(declined(area, target), expected, "{area} toward {target}");
+    }
+}
+
+/// The pick declines what the guard declines, on the Y it reads: the area's grey through
+/// the input profile and Lab, the target's lightness through Lab. Of the nearest values
+/// either side of 1e-5, the one at or below writes nothing, the warning saying which, and
+/// the one above writes Exposure. No f32 area or lightness reads exactly 1e-5 through Lab,
+/// so the guard's own test holds that value.
+#[test]
+fn its_pick_declines_an_area_or_a_target_at_most_1e_5() {
+    let image = ImageContext::full(8, 8);
+    let profile = input_profile(&image).unwrap();
+    let grey = |v: f32| {
+        let lightness = xyz_to_lab_d50(apply(&profile, [v; 3]))[0];
+        lab_to_xyz_d50([lightness, 0.0, 0.0])[1]
+    };
+    let target = |l: f32| lab_to_xyz_d50([l, 0.0, 0.0])[1];
+    let cases = |[above, below]: [f32; 2], declined| [(above, None), (below, Some(declined))];
+    for (v, declined) in cases(around(NEAR_BLACK, grey, NEAR_BLACK), Declined::DarkArea) {
+        let picked = pick(&image, [v; 3], &values(&image, &[]), &toward(50.0));
+        let y = grey(v);
+        assert_eq!(picked.shown.warnings.declined, declined, "area {v}: Y {y}");
+        assert_eq!(picked.writes.is_empty(), declined.is_some(), "area {v}");
+    }
+    let near = around(NEAR_BLACK * 903.3, target, NEAR_BLACK);
+    for (l, declined) in cases(near, Declined::BlackTarget) {
+        let picked = pick(&image, [0.18; 3], &values(&image, &[]), &toward(l));
+        let y = target(l);
+        assert_eq!(picked.shown.warnings.declined, declined, "L {l}: Y {y}");
+        assert_eq!(picked.writes.is_empty(), declined.is_some(), "L {l}");
+    }
+    // Toward the reference too, a black one declined.
+    let picked = pick(
+        &image,
+        [0.18; 3],
+        &values(&image, &[]),
+        &toward_reference(Some(0.0)),
+    );
+    assert_eq!(picked.shown.warnings.declined, Some(Declined::BlackTarget));
+    assert!(picked.writes.is_empty());
+}
+
 #[test]
 fn its_pick_has_darktable_s_ends() {
     let image = ImageContext::full(8, 8);
-    // A target lightness of 0 maps to no exposure: not finite, which the session
-    // leaves out.
+    // A target lightness of 0, and an area of black or below, are declined, as darktable
+    // 5.8.0 declines them: nothing written, the warning saying which.
     let picked = pick(&image, [0.18; 3], &values(&image, &[]), &toward(0.0));
-    assert!(!picked.writes.number("exposure").is_finite());
-    // An area of black or below: the white floored at 1e-20, so log2 has a value,
-    // past Exposure's +18 EV, which the session holds there.
-    let picked = pick(&image, [0.0; 3], &values(&image, &[]), &toward(50.0));
-    let exposure = picked.writes.number("exposure");
-    assert!(exposure.is_finite() && exposure > 18.0, "{exposure}");
+    assert!(picked.writes.is_empty());
+    assert_eq!(picked.shown.warnings.declined, Some(Declined::BlackTarget));
+    for rgb in [[0.0; 3], [-0.1; 3]] {
+        let picked = pick(&image, rgb, &values(&image, &[]), &toward(50.0));
+        assert!(picked.writes.is_empty());
+        assert_eq!(picked.shown.warnings.declined, Some(Declined::DarkArea));
+    }
     // Another picker's reading, or a colour raw with no matrix, picks nothing.
     let none = |picker: &str, image: &ImageContext| {
         Exposure.pick(
@@ -1398,9 +1477,12 @@ fn a_pick_that_lands_gives_no_warnings() {
 fn a_pick_held_at_exposure_s_end_is_short() {
     let image = ImageContext::full(8, 8);
     let values = values(&image, &[]);
-    // Too dark for +18 EV: held there, the area short of 50.
-    let dark = pick(&image, [1e-7; 3], &values, &toward(50.0));
-    let short = dark.shown.warnings.short.expect("short");
+    // Too dark for +18 EV, above the near-black guard: on a raw whose camera biased it
+    // +5 EV, undone, the area's 13.9 EV and the bias's 5 held there, the area short of 50.
+    let biased = raw(5.0);
+    let at_zero = values_with_black(&biased, 1.0 / 4096.0);
+    let held = pick(&biased, dark(&biased), &at_zero, &toward(50.0));
+    let short = held.shown.warnings.short.expect("short");
     assert_eq!(
         (short.exposure, short.target, short.black),
         (18.0, 50.0, false)
@@ -1412,13 +1494,20 @@ fn a_pick_held_at_exposure_s_end_is_short() {
     assert_eq!(short.exposure, -18.0);
     assert!(short.reached > 50.0 + 1.0, "{short:?}");
     // With a black held at or above the new white, the pick moves it too.
-    let blacked = values_with_black(&image, 0.5);
-    let moved = pick(&image, [1e-7; 3], &blacked, &toward(50.0));
+    let blacked = values_with_black(&biased, 0.5);
+    let moved = pick(&biased, dark(&biased), &blacked, &toward(50.0));
     assert!(moved.writes.get("black_level_correction").is_some());
     assert!(moved.shown.warnings.short.unwrap().black);
     // Within the range, none.
     let within = pick(&image, [0.18; 3], &values, &toward(50.0));
     assert_eq!(within.shown.warnings.short, None);
+}
+
+/// A grey dark enough that a pick toward L 50 on a raw whose camera biased it +5 EV, undone,
+/// needs more than +18 EV, its Y 1.5e-5, above the near-black guard: 13.6 EV and the bias.
+fn dark(image: &ImageContext) -> [f32; 3] {
+    let row = input_profile(image).unwrap()[1];
+    [1.5e-5 / row.iter().sum::<f32>(); 3]
 }
 
 /// Exposure's controls at `image`'s defaults with Black level correction at `level`.
@@ -1465,14 +1554,15 @@ fn a_pick_of_clipped_pixels_says_so() {
     assert!(!clipped([1.0; 3], [0.98, 0.98, 0.98]));
     assert!(clipped([1.0; 3], [0.99, 0.2, 0.2]));
     // Clipped and short at once, each on its own.
-    let mut reading = reading(&image, [1e-7; 3]);
+    let biased = raw(5.0);
+    let mut reading = reading(&biased, dark(&biased));
     reading.input.max = [1.0, 0.0, 0.0, 1.0];
     let both = Exposure
         .pick(
             "exposure",
             &reading,
-            &values,
-            &image,
+            &self::values(&biased, &[]),
+            &biased,
             &toward(50.0),
             None,
             None,

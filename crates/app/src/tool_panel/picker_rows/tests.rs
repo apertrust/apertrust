@@ -1301,6 +1301,7 @@ fn a_pick(clipped: bool, short: bool, black: bool) -> Picked {
             target: 50.0,
             black,
         }),
+        declined: None,
     };
     let mut picked = Picked::default();
     picked.apply(Some(&reading));
@@ -1345,9 +1346,47 @@ fn exposure_s_pick_shows_its_warnings() {
     assert!(picked.warnings("exposure").is_none());
 }
 
-/// A new pick of the same picker with no warnings, as one toward L 0 that writes nothing,
-/// takes the shown ones away; another picker's pick, the reference's, leaves them
-/// (decision 88).
+/// A declined pick (darktable 5.8.0's near-black guard) says why on a line of its own,
+/// naming the control it left, its tooltip what to do: the area too dark, or the target
+/// black.
+#[test]
+fn exposure_s_declined_pick_says_why() {
+    use apertrust_tools::pick::{Declined, PickWarnings};
+    let cases = [
+        (
+            Declined::DarkArea,
+            "The area is too dark: Exposure is unchanged",
+            "Pick an area that is not black",
+        ),
+        (
+            Declined::BlackTarget,
+            "The target is black: Exposure is unchanged",
+            "Choose a target lighter than L 0 %",
+        ),
+    ];
+    for (declined, text, tip) in cases {
+        let mut reading = exposure_reading();
+        let shown = reading.tool.as_mut().unwrap().picked.as_mut().unwrap();
+        shown.settings.clear();
+        shown.warnings = PickWarnings {
+            declined: Some(declined),
+            ..PickWarnings::default()
+        };
+        let mut picked = Picked::default();
+        picked.apply(Some(&reading));
+        let harness = targeted(picked);
+        let row = harness.get_by_role_and_label(Role::Label, text);
+        assert_eq!(
+            row.accesskit_node().description().as_deref(),
+            Some(tip),
+            "{declined:?}"
+        );
+        assert!(harness.query_by_label_contains("clipped").is_none());
+    }
+}
+
+/// A new pick of the same picker with no warnings takes the shown ones away; another picker's
+/// pick, the reference's, leaves them (decision 88).
 #[test]
 fn a_pick_with_no_warnings_takes_the_shown_ones_away() {
     let mut picked = a_pick(true, true, false);

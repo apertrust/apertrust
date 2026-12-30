@@ -2224,6 +2224,10 @@ pick-warning-clipped = Ділянка має обрізані пікселі
 pick-warning-clipped-tip = Її світлість занижена: виберіть ділянку без обрізаних світлих тонів
 pick-warning-short = { $control } { $value }: ділянка має L { $reached } %, а не { $target } %
 pick-warning-short-tip = { $control } досягла межі { $value }
+pick-warning-dark = Ділянка надто темна: { $control } без змін
+pick-warning-dark-tip = Виберіть ділянку, яка не є чорною
+pick-warning-black-target = Ціль чорна: { $control } без змін
+pick-warning-black-target-tip = Виберіть ціль, світлішу за L 0 %
 
 ## Інструмент експорту (docs/gui.md, The Export tool): модуль експорту darktable, назви
 ## з великої літери лише першого слова. $count — кількість знімків, один знімок — точне

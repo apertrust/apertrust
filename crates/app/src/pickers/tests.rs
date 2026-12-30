@@ -1665,6 +1665,7 @@ fn the_live_region_says_the_pick_warnings_then_what_changed() {
                 target: 50.0,
                 black: false,
             }),
+            declined: None,
         },
         ..Shown::default()
     };
@@ -2227,6 +2228,7 @@ fn warned(through: u64, reached: f32) -> apertrust_engine::session::PickerReadin
             target: 50.0,
             black: false,
         }),
+        declined: None,
     };
     reading
 }
@@ -2297,6 +2299,7 @@ fn a_pick_of_another_area_shows_its_warning_again_after_compress_history() {
         shown.warnings = PickWarnings {
             clipped: true,
             short: None,
+            declined: None,
         };
         reading
     };

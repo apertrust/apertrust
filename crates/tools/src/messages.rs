@@ -326,14 +326,20 @@ pub fn reference_options(
 }
 
 /// A pick warnings row's words ([`crate::Row::PickWarnings`], decision 88), every tool's:
-/// the clipped warning and its tooltip; and the short warning and its tooltip, `$control`
+/// the clipped warning and its tooltip; the short warning and its tooltip, `$control`
 /// the control's label, `$value` the end it is held at with its unit, `$reached` and
-/// `$target` the Ls the area reached and was to reach, in the language's numbers.
-pub const PICK_WARNINGS: [&str; 4] = [
+/// `$target` the Ls the area reached and was to reach, in the language's numbers; and
+/// the two declined picks' warnings and tooltips, the area too dark and the target black
+/// ([`crate::pick::Declined`]), `$control` the control's label.
+pub const PICK_WARNINGS: [&str; 8] = [
     "pick-warning-clipped",
     "pick-warning-clipped-tip",
     "pick-warning-short",
     "pick-warning-short-tip",
+    "pick-warning-dark",
+    "pick-warning-dark-tip",
+    "pick-warning-black-target",
+    "pick-warning-black-target-tip",
 ];
 
 /// What a short pick's tooltip adds where the pick moved another control too, the

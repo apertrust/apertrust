@@ -62,7 +62,7 @@ use crate::definition::{
     GroupKind, Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space,
     Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
 };
-use crate::pick::{PickKeys, PickWarnings, Picked, Reading, Short, Shown};
+use crate::pick::{Declined, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
     AutoAdjust, Base, ControlValue, Controls, LabelValue, NoReading, Owned, ProcessingTool, Reason,
@@ -621,8 +621,10 @@ impl ProcessingTool for Exposure {
     ///   1.0 with the camera's compensation applied, goes 0.01 below it, written as Black
     ///   level correction over the photo's own black: darktable 5.8.0's comparison (commit
     ///   9195d35176), ahead of the reference release.
-    /// - darktable bounds neither: the session holds them to their ranges, and leaves out
-    ///   a target lightness of 0's, which is not finite.
+    /// - **Declined** where the area's Y or the target's is at most 1e-5 ([`NEAR_BLACK`]),
+    ///   as darktable 5.8.0 declines it (commit 362a3b8288): nothing written, and
+    ///   [`PickWarnings::declined`] says which was too dark.
+    /// - darktable bounds neither: the session holds them to their ranges.
     /// - **Reference:** toward `tools.exposure.reference_lightness`; with none set, nothing
     ///   written, the picker not being ready
     ///   ([`ProcessingTool::picker_ready`]).
@@ -687,6 +689,11 @@ impl ProcessingTool for Exposure {
         };
         let target_l = target;
         let target = lab_to_xyz_d50([target, 0.0, 0.0]);
+        // Nothing written where it is declined, and the warning says why.
+        if let Some(declined) = declined(grey[1], target[1]) {
+            shown.warnings.declined = Some(declined);
+            return Some(Picked { writes, shown });
+        }
         // `_exposure_set_white(Y / Y_target)`: the white the operation renders at 1.0, the
         // camera's compensation applied, and the Exposure that renders it there, the
         // compensation taken back (`_required_exposure_slider_ev`).
@@ -710,24 +717,22 @@ impl ProcessingTool for Exposure {
         shown.warnings.clipped = ([r, g, b].iter())
             .zip(reading.input_maximum)
             .any(|(channel, maximum)| *channel >= CLIPPED * maximum);
-        if picked.is_finite() {
-            let (min, max) = EXPOSURE_RANGE;
-            let after_exposure = picked.clamp(min, max);
-            let after_level = match writes.get("black_level_correction") {
-                Some(&ControlValue::Number(level)) => level,
-                _ => level,
-            };
-            let after = rendered_lightness(grey[1], after_exposure, after_level, bias, default);
-            // Held at an end of the range, as the session holds it, and missing the target.
-            let held = after_exposure == min || after_exposure == max;
-            if held && (after - target_l).abs() > SHORT {
-                shown.warnings.short = Some(Short {
-                    exposure: after_exposure,
-                    reached: after,
-                    target: target_l,
-                    black: writes.get("black_level_correction").is_some(),
-                });
-            }
+        let (min, max) = EXPOSURE_RANGE;
+        let after_exposure = picked.clamp(min, max);
+        let after_level = match writes.get("black_level_correction") {
+            Some(&ControlValue::Number(level)) => level,
+            _ => level,
+        };
+        let after = rendered_lightness(grey[1], after_exposure, after_level, bias, default);
+        // Held at an end of the range, as the session holds it, and missing the target.
+        let held = after_exposure == min || after_exposure == max;
+        if held && (after - target_l).abs() > SHORT {
+            shown.warnings.short = Some(Short {
+                exposure: after_exposure,
+                reached: after,
+                target: target_l,
+                black: writes.get("black_level_correction").is_some(),
+            });
         }
         Some(Picked { writes, shown })
     }
@@ -789,6 +794,22 @@ const SHORT: f32 = 0.05;
 
 /// Exposure's range, darktable's ±18 EV, which the session holds a pick to.
 const EXPOSURE_RANGE: (f32, f32) = (-18.0, 18.0);
+
+/// The Y at or below which darktable 5.8.0's picker declines an area or a target
+/// (`exposure.c:981-982`, commit 362a3b8288).
+pub const NEAR_BLACK: f32 = 1e-5;
+
+/// Whether the pick of an area of luminance `area` toward a target of luminance `target`
+/// is declined, and why: darktable 5.8.0's `XYZ[1] > 1e-5f && XYZ_target[1] > 1e-5f`
+/// failing (`exposure.c:981`), since a near-black target cannot be matched and a
+/// near-black area makes the ratio no white. The area is named where both fail.
+fn declined(area: f32, target: f32) -> Option<Declined> {
+    match (area > NEAR_BLACK, target > NEAR_BLACK) {
+        (false, _) => Some(Declined::DarkArea),
+        (true, false) => Some(Declined::BlackTarget),
+        (true, true) => None,
+    }
+}
 
 /// The L an area of luminance `y` at Exposure's input renders at with Exposure at
 /// `exposure` and Black level correction at `level`: the operation's `(in − b) / (w − b)`,
