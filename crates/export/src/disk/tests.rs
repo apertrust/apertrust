@@ -507,3 +507,32 @@ fn a_volume_is_found_by_where_systems_mount_them() {
         assert_eq!(volume(path), None, "{path}");
     }
 }
+
+/// A file an export names is in the system's separators, though its pattern writes `/`:
+/// `C:\out\IMG.jpg` on Windows, where the photo's own folder comes with `\` too, never
+/// `C:\photos/out\IMG.jpg`; elsewhere as the pattern writes it.
+#[test]
+fn a_named_file_is_in_the_system_s_separators() {
+    let disk =
+        Disk::new("$(FILE.FOLDER)/out/$(FILE.NAME)", OnConflict::Skip, 1, None).expect("a pattern");
+    let values = Values {
+        path: Path::new("photos")
+            .join("IMG.ARW")
+            .to_string_lossy()
+            .into_owned(),
+        ..Values::default()
+    };
+    let name = disk.name(&values, "jpg").expect("a name");
+    let expected = match Platform::THIS {
+        Platform::Windows => r"photos\out\IMG.jpg",
+        Platform::Mac | Platform::Linux | Platform::Android => "photos/out/IMG.jpg",
+    };
+    assert_eq!(name.to_string_lossy(), expected);
+    assert_eq!(
+        system_separators("D:/a/b"),
+        match Platform::THIS {
+            Platform::Windows => r"D:\a\b",
+            Platform::Mac | Platform::Linux | Platform::Android => "D:/a/b",
+        }
+    );
+}

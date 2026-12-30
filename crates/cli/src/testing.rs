@@ -71,7 +71,7 @@ impl Card {
             std::env::temp_dir().join(format!("apertrust-cli-card-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         let root = folder.join("EOS_DIGITAL");
-        let dcim = root.join("DCIM/100CANON");
+        let dcim = root.join("DCIM").join("100CANON");
         std::fs::create_dir_all(&dcim).unwrap();
         std::fs::write(dcim.join("IMG.ARW"), b"not read").unwrap();
         apertrust_library::testing::mount(&root);
@@ -85,7 +85,7 @@ impl Card {
 
     /// The card's folder of photos, `DCIM/100CANON`.
     pub(crate) fn photos(&self) -> PathBuf {
-        self.root.join("DCIM/100CANON")
+        self.root.join("DCIM").join("100CANON")
     }
 
     /// Its photo, `IMG.ARW`.

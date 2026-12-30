@@ -507,7 +507,11 @@ fn the_direct_render_stops_on_a_folder_that_does_not_answer_before_any_photo() {
     let (result, took) = export_to(None, &conf, Some(256), &hanging_ask());
     assert!(took < FOLDER_HANGS / 2, "ended in {took:?}");
     let error = result.unwrap_err();
-    assert_eq!(error.to_string(), format!("{typed} is not answering"));
+    // The folder is named in the system's separators, though typed with `/`.
+    assert_eq!(
+        error.to_string(),
+        format!("{} is not answering", out.display())
+    );
     // Nothing made: not the folder, no file, no temporary one.
     assert!(!out.exists());
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);

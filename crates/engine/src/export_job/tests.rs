@@ -1315,8 +1315,8 @@ fn an_export_s_events_come_in_order() {
     let own = client.ended(job);
     // The job's own: added with darktable's title at 0, its total, its folder and the
     // detail that it waits; queued, running; its titles, details, first file and
-    // progress; its end.
-    let typed = folder.to_string_lossy().replace('\\', "/");
+    // progress; its end. Its folder is in the system's separators.
+    let shown = folder.to_string_lossy();
     let added = JobEvent::Added {
         job,
         kind: "export",
@@ -1327,7 +1327,7 @@ fn an_export_s_events_come_in_order() {
         detail: Some(
             Message::new("job-export-queued")
                 .with("count", 2)
-                .with("folder", typed.as_str()),
+                .with("folder", shown.as_ref()),
         ),
         progress: Progress {
             done: 0,
