@@ -460,10 +460,10 @@ fn at(binding: u32, scratch: usize) -> (u32, Resource) {
 }
 
 /// The recursion's `dt_gaussian_mean_blur` of `buffer`, `grid` pixels, `channels` 1 or
-/// 2, at `sigma`, in place: down its columns into the free buffer `temp`, then along its
-/// rows back.
+/// 2, at `sigma`: down its columns into the free buffer `temp`, then along its rows into
+/// `to`, which is `buffer` itself but where a frozen layout keeps them apart ([`Places`]).
 fn blur(
-    buffer: usize,
+    (buffer, to): (usize, usize),
     grid: [u32; 2],
     channels: u32,
     sigma: f32,
@@ -509,7 +509,7 @@ fn blur(
             uniforms(1),
             Vec::new(),
             Some([16, 16 * grid[1].div_ceil(32)]),
-            &[UNIFORMS, at(line_in, temp), at(line_out, buffer)],
+            &[UNIFORMS, at(line_in, temp), at(line_out, to)],
         ),
     ]
 }
@@ -531,6 +531,9 @@ const SHORT_GROUP: usize = 3;
 /// the recursion alone, and moves only into a free buffer at least as large, so the short
 /// blur takes no more scratch than the recursion did; a buffer is added only where none is
 /// free.
+///
+/// In a slow drag's frozen layout (decision 176, [`Frozen`]) it also keeps apart the
+/// results of the passes marked [`Pass::frozen_in_drag`] that a pass not frozen reads.
 #[derive(Debug, Clone)]
 struct Places {
     /// The buffer each of [`scratch`]'s contents is in, by its index, or `None` while a
@@ -538,24 +541,84 @@ struct Places {
     at: [Option<usize>; scratch::COUNT],
     /// The buffers' sizes in bytes.
     bytes: Vec<u64>,
+    /// Whether the pass being laid out is frozen through a slow drag, in both layouts.
+    freezing: bool,
+    /// How many contents each short blur takes to a pass, in order: recorded in the
+    /// ordinary layout, and followed in the frozen one, so both have the same passes.
+    groups: Vec<usize>,
+    /// The frozen layout's state; `None` in the ordinary layout.
+    frozen: Option<Frozen>,
+}
+
+/// The frozen layout's state in [`Places`] (decision 176): a buffer that holds a frozen
+/// pass's result when a pass not frozen reads it is kept, so no later pass writes it or
+/// takes it as free, and no pass not frozen writes it anywhere in the plan, since a frozen
+/// pass takes for new contents only a buffer none has written. A drag's frozen step,
+/// which runs only the passes not frozen, then finds every such result where the full
+/// render left it.
+#[derive(Debug, Clone)]
+struct Frozen {
+    /// The next of [`Places::groups`] a short blur takes.
+    group: usize,
+    /// Per buffer: whether a pass not frozen writes it.
+    rerun_writes: Vec<bool>,
+    /// Per buffer: whether it keeps a frozen result a pass not frozen reads.
+    kept: Vec<bool>,
+    /// Per contents: whether a frozen pass wrote them last.
+    by_frozen: [bool; scratch::COUNT],
 }
 
 impl Places {
-    fn new(buffers: &[Scratch]) -> Self {
+    /// The places in `buffers`, of the frozen layout where `groups` gives the ordinary
+    /// layout's groups of the short blur.
+    fn new(buffers: &[Scratch], groups: Option<Vec<usize>>) -> Self {
+        let frozen = groups.is_some().then(|| Frozen {
+            group: 0,
+            rerun_writes: vec![false; buffers.len()],
+            kept: vec![false; buffers.len()],
+            by_frozen: [false; scratch::COUNT],
+        });
         Self {
             at: [None; scratch::COUNT],
             bytes: buffers.iter().map(|b| b.bytes).collect(),
+            freezing: false,
+            groups: groups.unwrap_or_default(),
+            frozen,
         }
     }
 
-    fn is_free(&self, buffer: usize) -> bool {
-        !self.at.contains(&Some(buffer))
+    /// A new buffer of `bytes`.
+    fn push(&mut self, bytes: u64) -> usize {
+        self.bytes.push(bytes);
+        if let Some(frozen) = &mut self.frozen {
+            frozen.rerun_writes.push(false);
+            frozen.kept.push(false);
+        }
+        self.bytes.len() - 1
     }
 
-    /// The free buffers of at least `bytes`, the smallest first.
+    fn is_kept(&self, buffer: usize) -> bool {
+        self.frozen.as_ref().is_some_and(|f| f.kept[buffer])
+    }
+
+    fn is_free(&self, buffer: usize) -> bool {
+        !self.at.contains(&Some(buffer)) && !self.is_kept(buffer)
+    }
+
+    /// Whether the pass being laid out takes `buffer` for new contents: in the frozen
+    /// layout, a frozen pass only one that no pass not frozen writes.
+    fn takes(&self, buffer: usize) -> bool {
+        match &self.frozen {
+            Some(frozen) if self.freezing => !frozen.rerun_writes[buffer],
+            _ => true,
+        }
+    }
+
+    /// The free buffers of at least `bytes` the pass being laid out takes, the smallest
+    /// first.
     fn free(&self, bytes: u64) -> Vec<usize> {
         let mut free: Vec<usize> = (0..self.bytes.len())
-            .filter(|&b| self.bytes[b] >= bytes && self.is_free(b))
+            .filter(|&b| self.bytes[b] >= bytes && self.is_free(b) && self.takes(b))
             .collect();
         free.sort_by_key(|&b| (self.bytes[b], b));
         free
@@ -563,27 +626,95 @@ impl Places {
 
     /// The smallest free buffer of at least `bytes`, or a new one where none is free.
     fn spare(&mut self, bytes: u64) -> usize {
-        self.free(bytes).first().copied().unwrap_or_else(|| {
-            self.bytes.push(bytes);
-            self.bytes.len() - 1
-        })
+        self.free(bytes)
+            .first()
+            .copied()
+            .unwrap_or_else(|| self.push(bytes))
     }
 
-    /// The buffer `contents` are in, for a pass that reads them.
-    fn of(&self, contents: usize) -> usize {
-        self.at[contents].expect("contents written before a pass reads them")
+    /// The short blur's next group of contents: `ordinary` in the ordinary layout, which
+    /// records it, and the ordinary layout's in the frozen one.
+    fn group(&mut self, ordinary: usize) -> usize {
+        match &mut self.frozen {
+            None => {
+                self.groups.push(ordinary);
+                ordinary
+            }
+            Some(frozen) => {
+                frozen.group += 1;
+                self.groups[frozen.group - 1]
+            }
+        }
+    }
+
+    /// That the pass being laid out writes `buffer`, `contents` where they are what it
+    /// writes there.
+    fn wrote(&mut self, contents: Option<usize>, buffer: usize) {
+        let freezing = self.freezing;
+        if let Some(frozen) = &mut self.frozen {
+            debug_assert!(!frozen.kept[buffer], "a kept frozen result written");
+            frozen.rerun_writes[buffer] |= !freezing;
+            if let Some(contents) = contents {
+                frozen.by_frozen[contents] = freezing;
+            }
+        }
+    }
+
+    /// The buffer `contents` are in, for a pass that reads them. In the frozen layout,
+    /// where a frozen pass wrote them and this pass is not frozen, the buffer is kept.
+    fn of(&mut self, contents: usize) -> usize {
+        let buffer = self.at[contents].expect("contents written before a pass reads them");
+        let freezing = self.freezing;
+        if let Some(frozen) = &mut self.frozen
+            && !freezing
+            && frozen.by_frozen[contents]
+        {
+            debug_assert!(
+                !frozen.rerun_writes[buffer],
+                "a frozen result in a buffer a pass not frozen writes"
+            );
+            frozen.kept[buffer] = true;
+        }
+        buffer
+    }
+
+    /// The buffer of `contents` for a pass that reads them and writes them in place.
+    fn update(&mut self, contents: usize) -> usize {
+        let buffer = self.of(contents);
+        self.wrote(Some(contents), buffer);
+        buffer
+    }
+
+    /// The buffer a blur that has read `contents` writes them back into, `bytes` of them:
+    /// where they are, or in the frozen layout, where the pass may not write there, the
+    /// smallest free buffer not among `busy`, where they then are.
+    fn rewrite(&mut self, contents: usize, bytes: u64, busy: &[usize]) -> usize {
+        let at = self.of(contents);
+        let buffer = if self.is_kept(at) || !self.takes(at) {
+            let free = self.free(bytes).into_iter().find(|b| !busy.contains(b));
+            free.unwrap_or_else(|| self.push(bytes))
+        } else {
+            at
+        };
+        self.at[contents] = Some(buffer);
+        self.wrote(Some(contents), buffer);
+        buffer
     }
 
     /// The buffer a pass writes `contents` into, `bytes` of them: where they are, or
     /// their own buffer where it is free, or the smallest free one.
     fn write(&mut self, contents: usize, bytes: u64) -> usize {
         if let Some(buffer) = self.at[contents] {
+            self.wrote(Some(contents), buffer);
             return buffer;
         }
-        let own =
-            contents < self.bytes.len() && self.is_free(contents) && self.bytes[contents] >= bytes;
+        let own = contents < self.bytes.len()
+            && self.is_free(contents)
+            && self.takes(contents)
+            && self.bytes[contents] >= bytes;
         let buffer = if own { contents } else { self.spare(bytes) };
         self.at[contents] = Some(buffer);
+        self.wrote(Some(contents), buffer);
         buffer
     }
 
@@ -600,6 +731,12 @@ impl Places {
     }
 }
 
+/// `pass`, frozen through a slow drag where the pass `places` lays out is.
+fn laid_out(mut pass: Pass, places: &Places) -> Pass {
+    pass.frozen_in_drag = places.freezing;
+    pass
+}
+
 /// `dt_gaussian_mean_blur` of each of `contents`, `grid` pixels, `channels` 1 or 2, at
 /// `sigma`, as the passes after see it in place. Up to [`SHORT_BLUR_MAX_SIGMA`], the short
 /// blur ([`short_blur_weights`]): up to a radius of [`SHORT_TILE_MAX_RADIUS`] in one pass
@@ -608,22 +745,33 @@ impl Places {
 /// to a pass, as many as there are free buffers for. A radius of 0 and a weight of 1
 /// change nothing and run no pass. Above that σ, the recursion's passes ([`blur`]).
 ///
+/// A pass is frozen through a slow drag where every one of the contents it blurs is
+/// among `freezes` (decision 176).
+///
 /// [`SHORT_BLUR_MAX_SIGMA`]: apertrust_color::gaussian::SHORT_BLUR_MAX_SIGMA
 fn blurs(
     places: &mut Places,
-    contents: &[usize],
+    (contents, freezes): (&[usize], &[usize]),
     grid: [u32; 2],
     channels: u32,
     sigma: f32,
     whole: [u32; 2],
 ) -> Vec<Pass> {
     let bytes = u64::from(grid[0]) * u64::from(grid[1]) * 4 * u64::from(channels);
+    let frozen = |group: &[usize]| group.iter().all(|c| freezes.contains(c));
     let Some(weights) = short_blur_weights(sigma) else {
+        places.freezing = frozen(contents);
         let temp = places.spare(bytes);
-        return contents
-            .iter()
-            .flat_map(|&c| blur(places.of(c), grid, channels, sigma, whole, temp))
-            .collect();
+        let mut passes = Vec::new();
+        for &c in contents {
+            places.freezing = frozen(&[c]);
+            let from = places.of(c);
+            places.wrote(None, temp);
+            let to = places.rewrite(c, bytes, &[temp]);
+            let pair = blur((from, to), grid, channels, sigma, whole, temp);
+            passes.extend(pair.map(|pass| laid_out(pass, places)));
+        }
+        return passes;
     };
     if weights == [1.0] {
         return Vec::new();
@@ -667,10 +815,11 @@ fn blurs(
     let mut passes = Vec::new();
     let mut rest = contents;
     while !rest.is_empty() {
-        let free = places.free(bytes);
-        let count = rest.len().min(most).min(free.len().max(1));
+        let count = places.group(rest.len().min(most).min(places.free(bytes).len().max(1)));
         let (group, after) = rest.split_at(count);
         rest = after;
+        places.freezing = frozen(group);
+        let free = places.free(bytes);
         let (columns, rows, one_pass) = match (channels, count) {
             (1, _) => ("short_columns1", "short_rows1", "short_tile1"),
             (_, 1) => ("short_columns2", "short_rows2", "short_tile2"),
@@ -678,23 +827,35 @@ fn blurs(
             _ => ("short_columns2x3", "short_rows2x3", "short_tile2x3"),
         };
         let sources: Vec<usize> = group.iter().map(|&c| places.of(c)).collect();
-        let targets: Vec<usize> = match free.get(..count) {
-            Some(targets) => targets.to_vec(),
-            None => vec![places.spare(bytes)],
-        };
+        let mut targets: Vec<usize> = free.iter().take(count).copied().collect();
+        while targets.len() < count {
+            targets.push(places.push(bytes));
+        }
+        for &target in &targets {
+            places.wrote(None, target);
+        }
         let bind = |from: &[usize], to: &[usize]| -> Vec<(u32, Resource)> {
             (0..count)
                 .flat_map(|i| [at(ins[i], from[i]), at(outs[i], to[i])])
                 .collect()
         };
         if tile {
-            passes.push(short(one_pass, grid, bind(&sources, &targets)));
+            passes.push(laid_out(
+                short(one_pass, grid, bind(&sources, &targets)),
+                places,
+            ));
             for (&c, &to) in group.iter().zip(&targets) {
                 places.at[c] = Some(to);
+                places.wrote(Some(c), to);
             }
         } else {
-            passes.push(short(columns, two_pass_size, bind(&sources, &targets)));
-            passes.push(short(rows, two_pass_size, bind(&targets, &sources)));
+            let columns = short(columns, two_pass_size, bind(&sources, &targets));
+            passes.push(laid_out(columns, places));
+            let back: Vec<usize> = (group.iter())
+                .map(|&c| places.rewrite(c, bytes, &targets))
+                .collect();
+            let rows = short(rows, two_pass_size, bind(&targets, &back));
+            passes.push(laid_out(rows, places));
         }
     }
     passes
@@ -797,17 +958,42 @@ impl Setup {
 /// scale (all of it but in a tile of an export), at `scale` pixels of the pipe per pixel
 /// at full resolution, in the working space `profile` (darktable's `process`). Every
 /// setting is ported, so it always succeeds; the `Result` is the operation interface's.
-#[expect(
-    clippy::too_many_lines,
-    reason = "darktable's set-up for colorequal, pass by pass in its order"
-)]
+///
+/// The guided filters' whole-image passes are marked frozen through a slow drag
+/// (decision 176), but for those that make the image a filter applies to, which its
+/// apply would otherwise read stale (docs/ports/colorequal.md, The frozen layout). With
+/// `drag_freeze`, the scratch is laid out as the frozen layout: the same passes, with
+/// other scratch bindings and sizes.
 pub fn prepare(
     settings: &Settings,
     input: &ImageDesc,
     whole: [u32; 2],
     scale: f32,
     profile: &WorkingProfile,
+    drag_freeze: bool,
 ) -> Result<Prepared, NotPorted> {
+    let laid_out = |groups| laid_out_passes(settings, input, whole, scale, profile, groups);
+    let (ordinary, groups) = laid_out(None);
+    if !drag_freeze || !settings.use_filter {
+        return Ok(ordinary);
+    }
+    Ok(laid_out(Some(groups)).0)
+}
+
+/// [`prepare`]'s passes, of the frozen layout where `groups` gives the ordinary layout's
+/// groups of the short blur, and the groups they took.
+#[expect(
+    clippy::too_many_lines,
+    reason = "darktable's set-up for colorequal, pass by pass in its order"
+)]
+fn laid_out_passes(
+    settings: &Settings,
+    input: &ImageDesc,
+    whole: [u32; 2],
+    scale: f32,
+    profile: &WorkingProfile,
+    groups: Option<Vec<usize>>,
+) -> (Prepared, Vec<usize>) {
     let setup = Setup::new(settings, whole, scale, profile);
     let s = settings;
     let p = &setup.process;
@@ -854,13 +1040,14 @@ pub fn prepare(
         // corrections itself and binds three placeholders where the guided `main` reads
         // its scratch, so both end in the same entry point and the derivative entry
         // points serve both.
-        return Ok(Prepared {
+        let prepared = Prepared {
             output: *input,
             passes: vec![main(0, 1, 2)],
             scratch: vec![Scratch { bytes: 16 }; 3],
             readouts: Vec::new(),
             notes: Vec::new(),
-        });
+        };
+        return (prepared, Vec::new());
     }
 
     let pixels = u64::from(whole[0]) * u64::from(whole[1]);
@@ -875,7 +1062,7 @@ pub fn prepare(
         ..Uniforms::default()
     };
 
-    let mut places = Places::new(&recursion_scratch(pixels, &prefilter, &guide));
+    let mut places = Places::new(&recursion_scratch(pixels, &prefilter, &guide), groups);
     let (image2, image1) = (8 * pixels, 4 * pixels);
     let (prefilter2, guide2, guide1) = (
         8 * prefilter.pixels(),
@@ -905,16 +1092,24 @@ pub fn prepare(
     )];
     passes.extend(blurs(
         &mut places,
-        &[scratch::SATURATION],
+        (&[scratch::SATURATION], &[]),
         whole,
         1,
         p.sat_sigma,
         whole,
     ));
 
-    // STEP 2: _prefilter_chromaticity.
+    // STEP 2: _prefilter_chromaticity. Its means, covariance and coefficients freeze
+    // through a slow drag, but for its mean of the chromaticity where it blurs in place,
+    // which is what it applies to (decision 176).
     let weights_table = floats(&[&setup.weights]);
-    passes.push(pass(
+    let prefilter_means: &[usize] = if prefilter.in_place {
+        &[scratch::P1, scratch::P2]
+    } else {
+        &[scratch::GRID_UV, scratch::P1, scratch::P2]
+    };
+    places.freezing = !prefilter.in_place;
+    let init = pass(
         "prefilter_init",
         PassKind::Reduction,
         grid_uniforms(&prefilter),
@@ -927,16 +1122,21 @@ pub fn prepare(
             at(binding::P1, places.write(scratch::P1, prefilter2)),
             at(binding::P2, places.write(scratch::P2, prefilter2)),
         ],
-    ));
+    );
+    passes.push(laid_out(init, &places));
     passes.extend(blurs(
         &mut places,
-        &[scratch::GRID_UV, scratch::P1, scratch::P2],
+        (
+            &[scratch::GRID_UV, scratch::P1, scratch::P2],
+            prefilter_means,
+        ),
         prefilter.size,
         2,
         prefilter.sigma,
         whole,
     ));
-    passes.push(pass(
+    places.freezing = true;
+    let coefficients = pass(
         "prefilter_coefficients",
         PassKind::Reduction,
         Uniforms {
@@ -948,19 +1148,23 @@ pub fn prepare(
         &[
             UNIFORMS,
             at(binding::GRID_UV, places.of(scratch::GRID_UV)),
-            at(binding::P1, places.of(scratch::P1)),
-            at(binding::P2, places.of(scratch::P2)),
+            at(binding::P1, places.update(scratch::P1)),
+            at(binding::P2, places.update(scratch::P2)),
             at(binding::C1, places.write(scratch::C1, prefilter2)),
         ],
-    ));
+    );
+    passes.push(laid_out(coefficients, &places));
+    // The coefficients: `a` in P1 and P2, `b` in C1.
+    let a_and_b = [scratch::P1, scratch::P2, scratch::C1];
     passes.extend(blurs(
         &mut places,
-        &[scratch::P1, scratch::P2, scratch::C1],
+        (&a_and_b, &a_and_b),
         prefilter.size,
         2,
         prefilter.sigma,
         whole,
     ));
+    places.freezing = false;
     passes.push(pass(
         "prefilter_apply",
         PassKind::Reduction,
@@ -973,7 +1177,7 @@ pub fn prepare(
         &[
             UNIFORMS,
             TABLE,
-            at(binding::UV, places.of(scratch::UV)),
+            at(binding::UV, places.update(scratch::UV)),
             at(binding::GRID_UV, places.of(scratch::GRID_UV)),
             at(binding::P1, places.of(scratch::P1)),
             at(binding::P2, places.of(scratch::P2)),
@@ -1004,7 +1208,7 @@ pub fn prepare(
             TABLE,
             at(binding::UV, places.of(scratch::UV)),
             at(binding::SATURATION, places.of(scratch::SATURATION)),
-            at(binding::LIGHTNESS, places.of(scratch::LIGHTNESS)),
+            at(binding::LIGHTNESS, places.update(scratch::LIGHTNESS)),
             at(
                 binding::CORRECTIONS,
                 places.write(scratch::CORRECTIONS, image2),
@@ -1019,7 +1223,7 @@ pub fn prepare(
     places.release(&[scratch::SATURATION]);
     passes.extend(blurs(
         &mut places,
-        &[scratch::LIGHTNESS],
+        (&[scratch::LIGHTNESS], &[]),
         whole,
         1,
         p.scharr_sigma,
@@ -1028,9 +1232,12 @@ pub fn prepare(
 
     // STEP 4: _guide_with_chromaticity. Blurring in place, darktable blurs the
     // corrections themselves, the hue's included, which `main` then reads; otherwise
-    // copies on the guide's grid.
+    // copies on the guide's grid. Its means and coefficients freeze through a slow drag,
+    // but for those of the image's own corrections and, where it blurs in place, its
+    // mean of the chromaticity, which is what it applies to (decision 176).
     let (grid_corrections, grid_brightness) = if !guide.in_place {
-        passes.push(pass(
+        places.freezing = true;
+        let downsample = pass(
             "guide_downsample",
             PassKind::Reduction,
             grid_uniforms(&guide),
@@ -1049,12 +1256,26 @@ pub fn prepare(
                     places.write(scratch::GRID_BRIGHTNESS, guide1),
                 ),
             ],
-        ));
+        );
+        passes.push(laid_out(downsample, &places));
         (scratch::GRID_CORRECTIONS, scratch::GRID_BRIGHTNESS)
     } else {
         (scratch::CORRECTIONS, scratch::BRIGHTNESS)
     };
-    passes.push(pass(
+    let guide_means: &[usize] = if guide.in_place {
+        &[scratch::P1, scratch::P2, scratch::C1, scratch::C2]
+    } else {
+        &[
+            scratch::GRID_UV,
+            scratch::P1,
+            scratch::P2,
+            scratch::GRID_CORRECTIONS,
+            scratch::C1,
+            scratch::C2,
+        ]
+    };
+    places.freezing = !guide.in_place;
+    let init = pass(
         "guide_init",
         PassKind::Reduction,
         grid_uniforms(&guide),
@@ -1071,17 +1292,21 @@ pub fn prepare(
             at(binding::C1, places.write(scratch::C1, guide2)),
             at(binding::C2, places.write(scratch::C2, guide2)),
         ],
-    ));
+    );
+    passes.push(laid_out(init, &places));
     passes.extend(blurs(
         &mut places,
-        &[
-            scratch::GRID_UV,
-            scratch::P1,
-            scratch::P2,
-            grid_corrections,
-            scratch::C1,
-            scratch::C2,
-        ],
+        (
+            &[
+                scratch::GRID_UV,
+                scratch::P1,
+                scratch::P2,
+                grid_corrections,
+                scratch::C1,
+                scratch::C2,
+            ],
+            guide_means,
+        ),
         guide.size,
         2,
         guide.sigma,
@@ -1089,13 +1314,14 @@ pub fn prepare(
     ));
     passes.extend(blurs(
         &mut places,
-        &[grid_brightness],
+        (&[grid_brightness], &[scratch::GRID_BRIGHTNESS]),
         guide.size,
         1,
         0.1 * guide.sigma,
         whole,
     ));
-    passes.push(pass(
+    places.freezing = true;
+    let coefficients = pass(
         "guide_coefficients",
         PassKind::Reduction,
         Uniforms {
@@ -1109,19 +1335,20 @@ pub fn prepare(
             at(binding::GRID_UV, places.of(scratch::GRID_UV)),
             at(binding::GRID_CORRECTIONS, places.of(grid_corrections)),
             at(binding::GRID_BRIGHTNESS, places.of(grid_brightness)),
-            at(binding::P1, places.of(scratch::P1)),
-            at(binding::P2, places.of(scratch::P2)),
-            at(binding::C1, places.of(scratch::C1)),
+            at(binding::P1, places.update(scratch::P1)),
+            at(binding::P2, places.update(scratch::P2)),
+            at(binding::C1, places.update(scratch::C1)),
             at(binding::C2, places.of(scratch::C2)),
         ],
-    ));
+    );
+    passes.push(laid_out(coefficients, &places));
     places.release(&[scratch::C2]);
     if !guide.in_place {
         places.release(&[scratch::GRID_CORRECTIONS, scratch::GRID_BRIGHTNESS]);
     }
     passes.extend(blurs(
         &mut places,
-        &[scratch::P1, scratch::P2, scratch::C1],
+        (&a_and_b, &a_and_b),
         guide.size,
         2,
         guide.sigma,
@@ -1134,6 +1361,7 @@ pub fn prepare(
     } else {
         scratch::GRID_UV
     };
+    places.freezing = false;
     passes.push(pass(
         "guide_apply",
         PassKind::Reduction,
@@ -1148,8 +1376,8 @@ pub fn prepare(
             at(binding::C1, places.of(scratch::C1)),
             at(binding::WEIGHTS, places.of(scratch::WEIGHTS)),
             at(binding::LIGHTNESS, places.of(scratch::LIGHTNESS)),
-            at(binding::CORRECTIONS, places.of(scratch::CORRECTIONS)),
-            at(binding::BRIGHTNESS, places.of(scratch::BRIGHTNESS)),
+            at(binding::CORRECTIONS, places.update(scratch::CORRECTIONS)),
+            at(binding::BRIGHTNESS, places.update(scratch::BRIGHTNESS)),
         ],
     ));
 
@@ -1160,13 +1388,14 @@ pub fn prepare(
         places.of(scratch::BRIGHTNESS),
     ));
 
-    Ok(Prepared {
+    let prepared = Prepared {
         output: *input,
         passes,
         scratch: places.scratch(),
         readouts: Vec::new(),
         notes: Vec::new(),
-    })
+    };
+    (prepared, places.groups)
 }
 
 #[cfg(test)]

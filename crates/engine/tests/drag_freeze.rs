@@ -24,6 +24,12 @@
 //! the release's plan counts as not rendered; a frozen step in chunks skips the pass as
 //! one in a single submission; a plan of the ordinary layout freezes nothing; and a
 //! drag's cost leaves out the frozen passes of the operations it is given.
+//!
+//! Then every operation of `apertrust-operations` that marks a frozen pass, the colour
+//! equalizer first, at its defaults and its golden cases' settings after the default
+//! pipeline: its two layouts render the same frame, a frozen step over an unchanged input
+//! equals the full render, a frozen step after an exposure change runs only its passes not
+//! frozen, and the exact render after a frozen step equals a fresh one.
 
 mod common;
 
@@ -31,6 +37,7 @@ use common::raw::Raw;
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Chunking, Instance, Limits, Pipe, Pipeline, Plan};
+use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{
     Binding, Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param,
     ParamValues, Pass, PassKind, PrepareError, Prepared, Resource, Schema, Scratch, Slot, Stage,
@@ -254,13 +261,6 @@ fn plan(raw: &Raw, instances: &[Instance], drag_freeze: bool) -> Plan {
     pipeline::plan(instances, &image, raw.sensor(), VIEWPORT, &Limits::NONE).unwrap()
 }
 
-/// The index of the operation among `plan`'s.
-fn centred(plan: &Plan) -> usize {
-    (plan.operations.iter())
-        .position(|op| op.id == ID)
-        .expect("the operation in the plan")
-}
-
 /// `pipeline` taking `plan` in place, as a drag's step does.
 fn step(gpu: &GpuContext, pipeline: Pipeline, plan: Plan) -> Pipeline {
     assert!(pipeline.accepts(&plan), "a step taken in place");
@@ -284,7 +284,7 @@ fn fresh(gpu: &GpuContext, raw: &Raw, plan: Plan) -> Vec<[f32; 4]> {
 /// every pass run.
 fn first_step(gpu: &GpuContext, raw: &Raw) -> (Pipeline, Vec<[f32; 4]>) {
     let start = plan(raw, &instances(raw, 0.0, 1.0), true);
-    assert!(start.operations[centred(&start)].frozen.is_some());
+    assert!(start.operations[index(&start, ID)].frozen.is_some());
     let mut pipeline = pollster::block_on(Pipeline::new(gpu, start, raw.upload(gpu))).unwrap();
     let (frame, ran) = render(gpu, &mut pipeline);
     assert!(
@@ -476,8 +476,7 @@ fn a_drag_s_cost_leaves_out_the_frozen_passes_of_the_operations_given() {
     let mut pipeline = pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
     let timings = pipeline.render(&gpu).unwrap();
     let stepped = plan(&raw, &instances(&raw, 0.5, 1.0), false);
-    let at = |id: &str| (stepped.operations.iter()).position(|op| op.id == id);
-    let (exposure, centred) = (at("exposure").unwrap(), centred(&stepped));
+    let (exposure, centred) = (index(&stepped, "exposure"), index(&stepped, ID));
     let Some(exact) = pipeline.drag_cost(&stepped, exposure, &[]) else {
         // A device without timestamp queries times no pass, so never lowers a drag.
         assert!(timings.passes.iter().all(|(_, ms)| ms.is_nan()));
@@ -497,4 +496,259 @@ fn a_drag_s_cost_leaves_out_the_frozen_passes_of_the_operations_given() {
     );
     let unmarked = pipeline.drag_cost(&stepped, exposure, &[exposure]).unwrap();
     assert_eq!(unmarked, exact);
+}
+
+// Every operation of `apertrust-operations` that marks a frozen pass, so that a later one
+// is checked with no test of its own (decision 176, Tests), at its defaults and its golden
+// cases' settings, after the default pipeline.
+
+/// The settings of the golden cases of each operation that marks a frozen pass, those of
+/// them that decide which passes run and freeze, as their sidecars give them, migrated to
+/// the operation's version as darktable migrates them, and whether the operation freezes
+/// at them; `None` for an operation not listed, which [`freezing`] then refuses.
+fn golden_cases(id: &str) -> Option<Vec<(&'static str, ParamValues, bool)>> {
+    use apertrust_operations::colorequal::{Settings, values};
+    match id {
+        "colorequal" => {
+            // Test 0159, with the guided filter: a hue analysis radius of 2, its
+            // prefilter on the image, and an effect radius of 25, its guide on a grid a
+            // fourth of it; test 0158, without the filter, which freezes nothing, its
+            // curves and white level left at their defaults.
+            let soften = |v: f32| 1.0 + 0.75 * (v - 1.0);
+            let test_0159 = Settings {
+                threshold: 0.024 + 0.1,
+                chroma_size: 2.0,
+                param_size: 25.0,
+                saturation: [1.3297, 1.0, 0.667, 1.0, 1.3939, 1.0, 0.6185, 1.0].map(soften),
+                hue: [42.75, -22.49, 0.0, 0.0, 40.9, 0.0, -44.75, 0.0],
+                brightness: [1.0, 1.1675, 1.0, 0.8463, 1.0, 1.3491, 1.0, 0.6816].map(soften),
+                ..Settings::default()
+            };
+            let test_0158 = Settings {
+                use_filter: false,
+                chroma_size: 5.0,
+                param_size: 5.0,
+                ..Settings::default()
+            };
+            Some(vec![
+                ("test 0159", values(&test_0159), true),
+                ("test 0158", values(&test_0158), false),
+            ])
+        }
+        _ => None,
+    }
+}
+
+/// The default pipeline with exposure at `exposure` EV and `operation` at `params`, or
+/// where `None`, at its defaults: the default pipeline's own params for an operation in
+/// it, its schema's for one added after it.
+fn with(
+    raw: &Raw,
+    exposure: f32,
+    operation: &'static dyn Operation,
+    params: Option<&ParamValues>,
+) -> Vec<Instance<'static>> {
+    let mut instances = common::instances(&raw.image(), &[("exposure", "exposure", exposure)]);
+    let id = operation.manifest().id;
+    match instances
+        .iter_mut()
+        .find(|i| i.operation.manifest().id == id)
+    {
+        Some(instance) => {
+            if let Some(params) = params {
+                instance.params = params.clone();
+            }
+        }
+        None => instances.push(Instance {
+            operation,
+            params: params.map_or_else(|| operation.schema().defaults(), Clone::clone),
+            number: 0,
+            second_slot: false,
+        }),
+    }
+    instances
+}
+
+/// A case's name, its settings, `None` the operation's defaults, and whether it freezes.
+type Settings = (&'static str, Option<ParamValues>, bool);
+
+/// Each operation of `apertrust-operations` that marks a frozen pass at its defaults,
+/// found by planning each after the default pipeline in the frozen layout, with the
+/// settings its tests run at: its defaults and its golden cases'. One that cannot be
+/// planned at its defaults, missing what the synthetic raws lack, is left out.
+fn freezing(raw: &Raw) -> Vec<(&'static dyn Operation, Vec<Settings>)> {
+    let image = ImageContext {
+        drag_freeze: true,
+        ..raw.image()
+    };
+    let mut freezing = Vec::new();
+    for &operation in OPERATIONS {
+        let id = operation.manifest().id;
+        let instances = with(raw, 0.0, operation, None);
+        let Ok(planned) = pipeline::plan(&instances, &image, raw.sensor(), VIEWPORT, &Limits::NONE)
+        else {
+            continue;
+        };
+        if !(planned.operations.iter()).any(|op| op.id == id && op.frozen.is_some()) {
+            continue;
+        }
+        let cases = golden_cases(id)
+            .unwrap_or_else(|| panic!("{id} marks a frozen pass: list its golden cases' settings"));
+        let cases =
+            (cases.into_iter()).map(|(name, params, freezes)| (name, Some(params), freezes));
+        let defaults = ("defaults", None, true);
+        freezing.push((operation, [defaults].into_iter().chain(cases).collect()));
+    }
+    assert!(
+        (freezing.iter()).any(|(op, _)| op.manifest().id == "colorequal"),
+        "the colour equalizer marks frozen passes"
+    );
+    freezing
+}
+
+/// The instances of a case with exposure at an EV.
+type Instances<'a> = &'a dyn Fn(f32) -> Vec<Instance<'static>>;
+
+/// Runs `check` for every operation that marks a frozen pass, at each of its settings, on
+/// the Bayer and the X-Trans raw, where `freezing_only` only those it freezes at:
+/// given the case's name, its raw, its operation's ID, and its instances. Each case's plan
+/// of the frozen layout freezes the operation where the case says it does.
+fn each_case(freezing_only: bool, mut check: impl FnMut(&str, &Raw, &str, Instances)) {
+    for (photo, raw) in photos() {
+        for (operation, settings) in freezing(&raw) {
+            let id = operation.manifest().id;
+            for (name, params, freezes) in settings {
+                let case = format!("{id} at {name}, {photo}");
+                let instances = |exposure| with(&raw, exposure, operation, params.as_ref());
+                let planned = plan(&raw, &instances(0.0), true);
+                let at = (planned.operations.iter()).position(|op| op.id == id);
+                let froze = at.is_some_and(|at| planned.operations[at].frozen.is_some());
+                assert_eq!(froze, freezes, "{case}");
+                if freezes || !freezing_only {
+                    check(&case, &raw, id, &instances);
+                }
+            }
+        }
+    }
+}
+
+/// The index of the operation `id` among `plan`'s.
+fn index(plan: &Plan, id: &str) -> usize {
+    (plan.operations.iter())
+        .position(|op| op.id == id)
+        .expect("the operation in the plan")
+}
+
+/// The labels a render gives the passes of `plan`'s operation `op`, those marked frozen
+/// left out where `frozen`.
+fn labels(plan: &Plan, op: usize, frozen: bool) -> Vec<&'static str> {
+    let op = &plan.operations[op];
+    (op.passes.iter())
+        .filter(|pass| !(frozen && pass.frozen_in_drag))
+        .map(|pass| match pass.entry_point {
+            "main" => op.id,
+            entry_point => entry_point,
+        })
+        .collect()
+}
+
+#[test]
+fn every_freezing_operation_s_two_layouts_render_the_same_frame() {
+    let gpu = gpu();
+    each_case(false, |case, raw, _, instances| {
+        let [ordinary, frozen] = [false, true]
+            .map(|drag_freeze| fresh(&gpu, raw, plan(raw, &instances(0.0), drag_freeze)));
+        assert_eq!(bits(&frozen), bits(&ordinary), "{case}");
+    });
+}
+
+#[test]
+fn every_freezing_operation_s_frozen_step_over_an_unchanged_input_equals_the_full_render() {
+    // The first frozen step runs every pass; a step after a change upstream, then one
+    // back at the first value, which renders the first step's input over its frozen
+    // results, so they survived the passes that reran.
+    let gpu = gpu();
+    each_case(true, |case, raw, id, instances| {
+        let start = plan(raw, &instances(0.0), true);
+        let mut pipeline =
+            pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+        let (full, ran) = render(&gpu, &mut pipeline);
+        assert!(ran.contains(&id), "{case}: {ran:?}");
+        for exposure in [0.5, 0.0] {
+            let stepped = plan(raw, &instances(exposure), true);
+            let op = index(&stepped, id);
+            let (all, rerun) = (labels(&stepped, op, false), labels(&stepped, op, true));
+            pipeline = step(&gpu, pipeline, stepped);
+            let (frame, ran) = render(&gpu, &mut pipeline);
+            let runs = |passes: &[&str]| ran.windows(passes.len()).any(|w| w == passes);
+            assert!(
+                runs(&rerun) && !runs(&all),
+                "{case} at {exposure} EV: {ran:?}"
+            );
+            if exposure == 0.0 {
+                assert_eq!(bits(&frame), bits(&full), "{case}");
+            }
+        }
+    });
+}
+
+#[test]
+fn every_freezing_operation_s_frozen_step_runs_only_its_unfrozen_passes() {
+    // After a change upstream, a frozen step runs what the ordinary layout's step runs
+    // but the operation's frozen passes.
+    let gpu = gpu();
+    each_case(true, |case, raw, id, instances| {
+        let ran = |drag_freeze| {
+            let start = plan(raw, &instances(0.0), drag_freeze);
+            let mut pipeline =
+                pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+            render(&gpu, &mut pipeline);
+            let stepped = plan(raw, &instances(0.5), drag_freeze);
+            let mut pipeline = step(&gpu, pipeline, stepped.clone());
+            (stepped, render(&gpu, &mut pipeline).1)
+        };
+        let (frozen_plan, frozen) = ran(true);
+        let op = index(&frozen_plan, id);
+        let exposure = (frozen_plan.operations.iter()).position(|op| op.id == "exposure");
+        assert!(
+            exposure.is_some_and(|exposure| exposure < op),
+            "{case}: after exposure"
+        );
+        let (_, ordinary) = ran(false);
+        let all = labels(&frozen_plan, op, false);
+        let start = (0..ordinary.len())
+            .find(|&at| ordinary[at..].starts_with(&all))
+            .unwrap_or_else(|| panic!("{case}: the ordinary step runs every pass: {ordinary:?}"));
+        let mut expected = ordinary.clone();
+        expected.splice(start..start + all.len(), labels(&frozen_plan, op, true));
+        assert!(labels(&frozen_plan, op, true).len() < all.len(), "{case}");
+        assert_eq!(frozen, expected, "{case}");
+    });
+}
+
+#[test]
+fn every_freezing_operation_s_exact_render_after_a_frozen_step_equals_a_fresh_one() {
+    // The release at the last step's value and a cancel back at the first, each the
+    // ordinary layout's plan, render a fresh pipeline's frame. The pipeline takes that
+    // plan as the settle does, rebuilt where its scratch differs.
+    let gpu = gpu();
+    each_case(true, |case, raw, id, instances| {
+        for (exposure, what) in [(0.5, "the release"), (0.0, "a cancel")] {
+            let start = plan(raw, &instances(0.0), true);
+            let mut pipeline =
+                pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+            render(&gpu, &mut pipeline);
+            pipeline = step(&gpu, pipeline, plan(raw, &instances(0.5), true));
+            render(&gpu, &mut pipeline);
+            let exact = plan(raw, &instances(exposure), false);
+            pipeline = pollster::block_on(pipeline.update(&gpu, exact.clone())).unwrap();
+            let (frame, ran) = render(&gpu, &mut pipeline);
+            assert!(ran.contains(&id), "{case}, {what}: {ran:?}");
+            assert_eq!(
+                bits(&frame),
+                bits(&fresh(&gpu, raw, exact)),
+                "{case}, {what}"
+            );
+        }
+    });
 }
