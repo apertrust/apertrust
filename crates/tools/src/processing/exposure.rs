@@ -737,19 +737,34 @@ impl ProcessingTool for Exposure {
         Some(Picked { writes, shown })
     }
 
-    /// darktable's effective exposure, `dt_dev_exposure_get_effective_exposure`
-    /// (`src/develop/develop.c:3387`), which Exposure's `commit_params` caches
-    /// (`src/iop/exposure.c:604-634`), as `effective_exposure` (decision 107): the
-    /// exposure shown less what the operation takes off it ([`taken_off`]), the camera's
-    /// bias where Undo exposure compensation is on, the held-back exposure given back where
-    /// Undo highlight protection is. In Automatic mode too, the stored exposure, as
-    /// darktable caches it before its automatic exposure is worked out.
-    fn publish(&self, id: &str, values: &Controls, image: &ImageContext) -> Option<f32> {
-        (id == EFFECTIVE_EXPOSURE).then(|| {
-            let camera = values.flag("undo_exposure_compensation");
-            let highlights = values.flag("undo_highlight_protection");
-            values.number("exposure") - taken_off(image, camera, highlights)
-        })
+    /// darktable 5.8.0's effective exposure, `_exposure_proxy_get_effective_exposure`
+    /// (`src/iop/exposure.c:843-863`, commit fbb22cc0c8), as `effective_exposure`
+    /// (decision 107), ahead of the reference release:
+    ///
+    /// - **In manual mode,** the exposure shown less what the operation takes off it
+    ///   ([`taken_off`]), the camera's bias where Undo exposure compensation is on, the
+    ///   held-back exposure given back where Undo highlight protection is.
+    /// - **In automatic mode,** the exposure it computed, `computed_exposure` as the
+    ///   session reports it with the values (decision 87), and 0 until it has one, as
+    ///   darktable gives 0 until its preview pipe has computed one. On an image that is
+    ///   not a raw an edit holding automatic renders as manual mode, so manual mode's.
+    fn publish(
+        &self,
+        id: &str,
+        computed: &[(&str, f32)],
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<f32> {
+        if id != EFFECTIVE_EXPOSURE {
+            return None;
+        }
+        if values.choice("mode") == AUTOMATIC && image.camera.is_some() {
+            let found = computed.iter().find(|(id, _)| *id == COMPUTED_EXPOSURE);
+            return Some(found.map_or(0.0, |&(_, exposure)| exposure));
+        }
+        let camera = values.flag("undo_exposure_compensation");
+        let highlights = values.flag("undo_highlight_protection");
+        Some(values.number("exposure") - taken_off(image, camera, highlights))
     }
 
     /// The closed Picker group shows its dot while Target is not Middle grey (decision 88).

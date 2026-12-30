@@ -394,25 +394,25 @@ fn its_pickers_are_offered_in_manual_mode_alone() {
     }
 }
 
-/// Its effective exposure is darktable's `commit_params` restated in f64: the exposure,
-/// less the camera's bias, within ±5 EV, where Undo exposure compensation is on, plus
-/// the held-back exposure, above 0 and within −1 to +4 EV, where Undo highlight
-/// protection is; on Exposure's values shown, its defaults included, in
-/// Automatic mode too.
+/// Its effective exposure in manual mode is darktable's `_total_adjustment_ev` restated in
+/// f64: the exposure, less the camera's bias, within ±5 EV, where Undo exposure
+/// compensation is on, plus the held-back exposure, above 0 and within −1 to +4 EV, where
+/// Undo highlight protection is; on Exposure's values shown, its defaults included,
+/// whatever computed value comes with them.
 #[test]
-fn it_publishes_darktable_s_effective_exposure() {
+fn in_manual_mode_it_publishes_darktable_s_effective_exposure() {
     assert_eq!(Exposure.definition().publishes, [EFFECTIVE_EXPOSURE]);
+    let computed = [(COMPUTED_EXPOSURE, 3.5)];
     for bias in [0.0, -0.67, 1.3] {
         for held in [0.0, 1.0] {
             let image = preserving(bias, held);
             for camera in [false, true] {
                 for highlights in [false, true] {
-                    for mode in [0, AUTOMATIC] {
+                    for reported in [&[][..], &computed[..]] {
                         let mut values = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
                         values.set("undo_exposure_compensation", ControlValue::Bool(camera));
                         values.set("undo_highlight_protection", ControlValue::Bool(highlights));
                         values.set("exposure", number(0.45));
-                        values.set("mode", ControlValue::Choice(mode));
                         let mut expected = 0.45f64;
                         if camera {
                             expected -= f64::from(bias).clamp(-5.0, 5.0);
@@ -420,7 +420,8 @@ fn it_publishes_darktable_s_effective_exposure() {
                         if highlights && held > 0.0 {
                             expected += f64::from(held).clamp(-1.0, 4.0);
                         }
-                        let published = Exposure.publish(EFFECTIVE_EXPOSURE, &values, &image);
+                        let published =
+                            Exposure.publish(EFFECTIVE_EXPOSURE, reported, &values, &image);
                         let published = f64::from(published.unwrap());
                         assert!(
                             (published - expected).abs() < 1e-6,
@@ -435,10 +436,41 @@ fn it_publishes_darktable_s_effective_exposure() {
     let image = raw(-0.67);
     let defaults = Exposure.defaults(&image, &Base::new(OPERATIONS, &image));
     let published = Exposure
-        .publish(EFFECTIVE_EXPOSURE, &defaults, &image)
+        .publish(EFFECTIVE_EXPOSURE, &[], &defaults, &image)
         .unwrap();
     assert!((f64::from(published) - (0.7 + 0.67)).abs() < 1e-6);
-    assert_eq!(Exposure.publish("other", &defaults, &image), None);
+    assert_eq!(Exposure.publish("other", &[], &defaults, &image), None);
+}
+
+/// In automatic mode it publishes the exposure automatic mode computed, as darktable
+/// 5.8.0's proxy does (commit fbb22cc0c8), whatever Exposure and the camera's rows hold:
+/// 0 until the session reports one, that one once it does. On an image that is not a raw,
+/// where an edit holding automatic renders as manual mode, manual mode's.
+#[test]
+fn in_automatic_mode_it_publishes_the_exposure_it_computed() {
+    let image = preserving(-0.67, 1.0);
+    let other = [("other", 2.0)];
+    let cases: [(&[(&str, f32)], f32); 4] = [
+        (&[], 0.0),
+        (&other, 0.0),
+        (&[(COMPUTED_EXPOSURE, 1.25)], 1.25),
+        (&[(COMPUTED_EXPOSURE, -2.5)], -2.5),
+    ];
+    for (computed, expected) in cases {
+        for (camera, highlights) in [(false, false), (true, true)] {
+            let mut values = values(&image, &[("mode", ControlValue::Choice(AUTOMATIC))]);
+            values.set("undo_exposure_compensation", ControlValue::Bool(camera));
+            values.set("undo_highlight_protection", ControlValue::Bool(highlights));
+            values.set("exposure", number(0.45));
+            let published = Exposure.publish(EFFECTIVE_EXPOSURE, computed, &values, &image);
+            assert_eq!(published, Some(expected), "{computed:?} {camera}");
+        }
+    }
+    let image = ImageContext::full(8, 8);
+    let mut values = values(&image, &[("mode", ControlValue::Choice(AUTOMATIC))]);
+    values.set("exposure", number(0.45));
+    let published = Exposure.publish(EFFECTIVE_EXPOSURE, &[], &values, &image);
+    assert_eq!(published, Some(0.45));
 }
 
 /// A colour raw whose highlight-preserving mode held back `held` EV, with this bias.

@@ -576,11 +576,19 @@ pub trait ProcessingTool: Send + Sync {
 
     /// The fact `id` of [`ProcessingDefinition::publishes`] while the tool's controls hold
     /// `values`, every control, the edit's over the defaults, on the photo `image`, for
-    /// another tool's action to read (decision 107): Exposure's `effective_exposure`. Pure,
-    /// as [`Self::bind`] is, so wherever the action runs the fact comes from the same edit
-    /// through the same function. `None`, as provided, for a fact the tool does not
-    /// publish.
-    fn publish(&self, _id: &str, _values: &Controls, _image: &ImageContext) -> Option<f32> {
+    /// another tool's action to read (decision 107): Exposure's `effective_exposure`.
+    /// `computed` holds each of the tool's computed values the session reports with them
+    /// and has a value for (`Row::Computed`, decision 87), as Exposure's automatic mode
+    /// publishes the exposure it computed. Pure, as [`Self::bind`] is, so wherever the
+    /// action runs the fact comes from the same edit through the same function. `None`, as
+    /// provided, for a fact the tool does not publish.
+    fn publish(
+        &self,
+        _id: &str,
+        _computed: &[(&str, f32)],
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<f32> {
         None
     }
 
