@@ -49,7 +49,9 @@ impl App {
     /// needs the GPU, the session's save of the edit waited for, then the message and the end.
     pub(crate) fn end_for_lost(&mut self, reason: &str, ctx: &egui::Context) {
         let ending = Arc::clone(&self.lost);
-        ending.end(reason, || self.finish_lost(ctx));
+        // The window's callback holds the submit gate, which the session's turn under way
+        // may wait for before the turn that saves: the end runs with it free.
+        ending.released(|| ending.end(reason, || self.finish_lost(ctx)));
     }
 
     /// What Quit does before the app leaves: the window's place and the settings handed to

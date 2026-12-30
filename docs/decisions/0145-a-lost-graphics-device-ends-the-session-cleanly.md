@@ -12,6 +12,7 @@ The window and the engine share one wgpu device (decision 17). When the driver r
 
 - saves the open photo's edit, as a close does, with no thumbnail drawn;
 - closes the photo and tells it once, `SessionError::DeviceLost(reason)`, with the view, the picker and the selection told as after a panic;
+- sets the flag its handle reads, `Session::loss_saved`, once the edit's write is done, for a client that ends without reading the events;
 - hands the photos a batch's job brings meanwhile to the edit writer, so the job goes on to its end;
 - and refuses each command of that turn and of every turn after, `Refused { command, error: DeviceLost }`, which changed nothing, since nothing more computes or draws on the device.
 
@@ -24,7 +25,17 @@ The mirror takes `DeviceLost` as it takes `Panicked`: the photo's open ends and 
 - shows the person the system's own alert, which asks no GPU, after that wait: "The graphics card stopped", saying the edits are saved, or, where the save could not be confirmed in the two seconds (the session did not answer, its write failed, it refused a change for the loss, or a Metadata field's draft was never sent), that the last change may not be saved; and that Apertrust must be opened again, with the driver's reason as a detail line, in the app's language, its one button Close;
 - ends the process with status 3, never a panic, a signal or a crash report. The next start says nothing, as after Quit: the alert has already said whether the edit was saved.
 
-`lost::Ending::end` is the one function that does it, called from three places: the frame's check; the panic hook, for a loss that lands between that check and the window's paint, where a panic of the main thread while the device is lost is the same end, without the exit's writes, which a panic leaves nothing to write with, and with the "may not be saved" wording, since nothing waits to know; a panic while the end is under way goes on as before; and the session's own `SessionError::DeviceLost`, should it arrive first. The message is asked once, and a frame after the end draws nothing. A panic of any other thread, or with the device whole, goes on as before.
+`lost::Ending::end` is the one function that does it, called from three places: the frame's check; the panic hook, for a loss that lands between that check and the window's paint, where a panic of the main thread while the device is lost is the same end; and the session's own `SessionError::DeviceLost`, should it arrive first. The message is asked once, and a frame after the end draws nothing. A panic while the end is under way, of any other thread, or with the device whole, goes on as before.
+
+Both ends run with the submit gate free (`Ending::released`). The window holds the gate through each of its callbacks, and the session's turn under way may be waiting for it to submit before the turn that saves the edit. Holding it through the wait would leave that save undone.
+
+**The panic's end waits for the save too.** The panicking thread may hold the window's locks and can no longer drain the session's events, so it uses only what takes no lock it may hold:
+
+- it wakes the session with `FreeMemory` through a `Sender` of its own, whose lock nothing panics under;
+- it waits, bounded at the same two seconds, for `Session::loss_saved`, an atomic flag;
+- like the frame's end, it frees the submit gate while it waits and ends.
+
+A session that never answers is not waited on past the bound. The panic's end leaves out the exit's writes, which a panic leaves nothing to write with, and always uses the "may not be saved" wording: whether the write failed, or a change was refused for the loss, reaches only the mirror.
 
 ## Options considered
 

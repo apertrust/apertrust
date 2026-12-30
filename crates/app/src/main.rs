@@ -1049,12 +1049,6 @@ impl App {
             state.queue.clone(),
             gate,
         );
-        // The window's device lost ends the app with a message, before and after a frame
-        // draws on it (decision 145); a panic on it is that end's too.
-        let lost = Arc::new(lost::Ending::new(Some(gpu.clone()), Arc::new(lost::System)));
-        lost::install_hook(Arc::clone(&lost));
-        #[cfg(debug_assertions)]
-        lost::rehearse(&gpu, &cc.egui_ctx);
         // What Settings' In use line says: the adapter the window opened, the engine's
         // (decision 82), whether the setting chose it, the graphics APIs this build has,
         // and how its list of graphics cards is made; and the values this run started
@@ -1084,7 +1078,7 @@ impl App {
         });
         let view = engine.view(&gpu);
         let session = Session::start(
-            gpu,
+            gpu.clone(),
             apertrust_operations::OPERATIONS,
             apertrust_tools::TOOLS,
             apertrust_base::program!().version,
@@ -1092,6 +1086,14 @@ impl App {
             cache,
             move || ctx.request_repaint(),
         );
+        // The window's device lost ends the app with a message, before and after a frame
+        // draws on it (decision 145); a panic on it is that end's too, the session's save
+        // waited for.
+        #[cfg(debug_assertions)]
+        lost::rehearse(&gpu, &cc.egui_ctx);
+        let ending = lost::Ending::new(Some(gpu), Arc::new(lost::System));
+        let lost = Arc::new(ending.saving_with(lost::SessionSaves::of(&session)));
+        lost::install_hook(Arc::clone(&lost));
         let (kept_window, scale) = (settings.window, settings.scale);
         let mut app = App::with(
             &cc.egui_ctx,

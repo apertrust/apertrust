@@ -28,7 +28,8 @@
 //!    `logic`), where [`GpuContext::lost`] says the device is lost;
 //! 2. the panic hook ([`install_hook`]), for a loss that lands between that check and the
 //!    window's paint, which panics inside egui-wgpu: a panic of the main thread while the
-//!    device is lost ([`Ending::after_panic`]);
+//!    device is lost ([`Ending::after_panic`]), which wakes the session and waits for its
+//!    save through [`Saves`], the frame's mirror out of reach;
 //! 3. the session's own word of it, `SessionError::DeviceLost`, should it arrive first
 //!    (`Reaction::DeviceLost`).
 //!
@@ -40,6 +41,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use apertrust_engine::gpu::GpuContext;
+use apertrust_engine::session::{Command, LossSaved, Sender, Session};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Locale, Translator};
 
@@ -66,7 +68,7 @@ pub(crate) enum Saved {
     Yes,
     /// Not confirmed: the session did not answer in time, its write failed, a change was
     /// left unconfirmed (refused for the loss) or a Metadata field's draft unsent, or, after
-    /// a panic, nothing waited to know.
+    /// a panic, which reads none of that, always.
     Unconfirmed,
 }
 
@@ -109,6 +111,46 @@ impl Ends for System {
     }
 }
 
+/// The session as the end after a panic reaches it, from the panicking main thread: that
+/// thread may hold the window's locks and can no longer drain the session's events into
+/// the mirror, so neither is touched, and nothing here waits on a lock it may hold.
+pub(crate) trait Saves: Send + Sync {
+    /// Wakes the session, whose next turn, the device being lost, saves the edit.
+    fn wake(&self);
+
+    /// Whether that turn has run, the edit handed to the writer and its write waited for.
+    fn done(&self) -> bool;
+}
+
+/// The engine's session as [`Saves`] reaches it: a [`Sender`] of its own, whose lock
+/// nothing panics under, so a panicking thread never holds it, and whose inbox never
+/// blocks; and the session's own word of its save ([`LossSaved`]), an atomic.
+pub(crate) struct SessionSaves {
+    sender: Sender,
+    saved: LossSaved,
+}
+
+impl SessionSaves {
+    pub(crate) fn of(session: &Session) -> SessionSaves {
+        SessionSaves {
+            sender: session.sender(),
+            saved: session.loss_saved(),
+        }
+    }
+}
+
+impl Saves for SessionSaves {
+    fn wake(&self) {
+        // Changes nothing, and is refused for the loss: only its turn is wanted, as the
+        // frame's end has it (`App::finish_lost`).
+        self.sender.send(Command::FreeMemory);
+    }
+
+    fn done(&self) -> bool {
+        self.saved.saved()
+    }
+}
+
 /// The end of the app for a lost device, shared by the frame and the panic hook.
 pub(crate) struct Ending {
     /// The device whose loss it reads: the window's, which the engine shares. None in a
@@ -125,6 +167,9 @@ pub(crate) struct Ending {
     told: AtomicBool,
     /// How long the end waits for the session ([`SAVE_WAIT`]).
     wait: Duration,
+    /// The session as the end after a panic reaches it; none in a test's app, whose
+    /// session is the frame's alone.
+    session: Option<Box<dyn Saves>>,
 }
 
 impl Ending {
@@ -136,7 +181,14 @@ impl Ending {
             begun: AtomicBool::new(false),
             told: AtomicBool::new(false),
             wait: SAVE_WAIT,
+            session: None,
         }
+    }
+
+    /// The same, the end after a panic waking `session` and waiting for its save.
+    pub(crate) fn saving_with(mut self, session: impl Saves + 'static) -> Ending {
+        self.session = Some(Box::new(session));
+        self
     }
 
     /// The same, waiting `wait` for the session, which a test shortens.
@@ -158,6 +210,17 @@ impl Ending {
                 return None;
             }
             std::thread::sleep(LOOK_EVERY);
+        }
+    }
+
+    /// Runs `f` with the window's submit gate free where this thread holds it, as the
+    /// window's callbacks do (`launch::Gated`): the session's turn under way may wait for the
+    /// gate to submit before it reaches the turn that saves the edit, so the end waits with
+    /// it free. The gate is held again after `f`, where `f` returns at all.
+    pub(crate) fn released<R>(&self, f: impl FnOnce() -> R) -> R {
+        match &self.gpu {
+            Some(gpu) => gpu.gate.released(f),
+            None => f(),
         }
     }
 
@@ -233,14 +296,38 @@ impl Ending {
         if !on_main || self.begun() {
             return false;
         }
-        let Some(reason) = self.reason() else {
+        let Some(gpu) = &self.gpu else {
             return false;
         };
-        // What the window had open is not written: a panic leaves nothing to save with.
-        // The session, on its own thread, saves the edit as it finds the loss, but nothing
-        // here waits to know it did, so the message says only that it may not be saved.
-        self.end(&reason, || Saved::Unconfirmed);
+        let Some(reason) = gpu.lost().map(str::to_owned) else {
+            return false;
+        };
+        // The main thread holds the submit gate through each of the window's callbacks
+        // (`launch::Gated`), and a turn of the session's under way may wait for it before
+        // the turn that saves: the gate is free while the end runs, which leaves the
+        // process before taking it again.
+        gpu.gate
+            .released(|| self.end(&reason, || self.save_after_panic()));
         true
+    }
+
+    /// What the end after a panic waits for: the session woken, as the frame's end wakes
+    /// it, and its own word that it saved, bounded as the frame's end is ([`SAVE_WAIT`]).
+    /// What the window had open is not written, a panic leaving nothing to write it with.
+    /// The message says only that the edit may not be saved even when the session saved:
+    /// whether its write failed, or it refused a change for the loss, reaches the mirror
+    /// alone, which a panic leaves undrained.
+    fn save_after_panic(&self) -> Saved {
+        if let Some(session) = &self.session {
+            if !session.done() {
+                session.wake();
+            }
+            if self.wait_for(|| session.done().then_some(())).is_none() {
+                let wait = self.wait;
+                tracing::error!(target: "gpu", "the session did not save for the loss in {wait:?}");
+            }
+        }
+        Saved::Unconfirmed
     }
 }
 

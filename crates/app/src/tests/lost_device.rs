@@ -248,6 +248,53 @@ fn the_end_wakes_the_session_and_waits_for_the_edit_s_save_before_it_says_so() {
     assert!(folder.text().contains("light"), "{}", folder.text());
 }
 
+/// The end waits with the window's submit gate free, as the window's callback holds it
+/// (`launch::Gated`): a turn of the session's that must submit before the turn that saves
+/// gets the gate, and the save is waited for and said.
+#[test]
+fn the_end_waits_with_the_submit_gate_free() {
+    let (mut harness, gpu, ends) = watching(bench(OperatingSystem::Mac));
+    let through = harness.state_mut().change_edit();
+    let written = edit_file(&harness);
+    let gate = gpu.gate.clone();
+    harness.state().record.answer(move |command, _| {
+        if !matches!(command, Command::FreeMemory) {
+            return Vec::new();
+        }
+        // The session's turn takes the gate on its own thread before it saves.
+        let gate = gate.clone();
+        let (took, taken) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            drop(gate.hold());
+            let _ = took.send(());
+        });
+        if taken.recv_timeout(WAIT).is_err() {
+            return Vec::new();
+        }
+        vec![
+            Event::Saved {
+                path: written.clone(),
+                through,
+            },
+            Event::Failed(SessionError::DeviceLost(
+                "Destroyed: Device is destroyed.".into(),
+            )),
+        ]
+    });
+    destroy(&gpu);
+    let held = gpu.gate.hold();
+    harness.step();
+    drop(held);
+    assert_eq!(ends.exits(), [EXIT_STATUS]);
+    let alerts = ends.alerts();
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert!(
+        alerts[0].body.contains("Your edits are saved"),
+        "the session's turn never got the gate: {:?}",
+        alerts[0]
+    );
+}
+
 /// A session that never answers: once the wait is over (`Ending::wait_for`'s own tests time
 /// it), the end says the last change may not be saved, and ends all the same.
 #[test]

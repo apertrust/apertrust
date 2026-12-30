@@ -158,6 +158,7 @@ Built. A client starts a session and talks to it through its handle:
   - A task window of the app's sends through one, being drawn outside the app's frame ([gui.md](gui.md#task-windows)).
   - Once the session has dropped, its commands go nowhere, still numbered.
 - `Session::events() -> Vec<Event>` drains the events that have arrived, oldest first. It never waits.
+- `Session::loss_saved() -> LossSaved` (decision 145): a flag any thread can read without a lock, set once the turn that finds the device lost has saved the open photo's edit and waited for its write. It is for a client that ends without reading the events, as the app's panic hook does. It says the turn ran, not that the write succeeded.
 - Dropping the handle ends the session, in this order:
   1. The edit commands still queued apply, rendering nothing. They stop at one that opens another photo or closes this one: `Close`, a `Selection` command that leaves it out or a `Previous` that opens another. One among them naming photos is a batch, as in a turn.
   2. The edit is saved.
