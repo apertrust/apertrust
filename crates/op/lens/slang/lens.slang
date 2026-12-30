@@ -404,7 +404,8 @@ void main(uint3 id: SV_DispatchThreadID)
 // own work is off, and the derivative entry points, bound as `lensfun_main` is, give 0:
 // no slot is a Lensfun parameter. The table holds the modifier in its first 96 floats,
 // where the embedded method's splines are, then the manual vignette's spline where it is
-// on, at the same place as the embedded method's.
+// on, at the same place as the embedded method's, then, in distort mode, the thresholds
+// of its inverses' decisions (RIM_THRESHOLDS).
 static const uint LENSFUN_MODIFIER = 0;
 
 // The modifier the table holds, apertrust_op_lens::lensfun::Table.
@@ -423,8 +424,22 @@ Modifier modifier()
     m.rounding = float4(table[at + 32], table[at + 33], table[at + 34], table[at + 35]);
     m.stand_in = float4(table[at + 36], table[at + 37], table[at + 38], table[at + 39]);
     m.mode = float4(table[at + 40], table[at + 41], table[at + 42], table[at + 43]);
+    m.rim = float4(table[at + 44], table[at + 45], table[at + 46], table[at + 47]);
+    m.rim_top = float4(table[at + 48], table[at + 49], table[at + 50], table[at + 51]);
     return m;
 }
+
+// Distort mode's thresholds of the squared radius (Modifier's rim), in the table after
+// the manual vignette's spline, whose place is kept where it is off.
+static const uint RIM_THRESHOLDS = VIGNETTE_SPLINE + VIGNETTE_ENTRIES;
+
+struct TableThresholds : IThresholds
+{
+    float at(uint i)
+    {
+        return table[RIM_THRESHOLDS + i];
+    }
+};
 
 // The `lensfun_vignette` pass, per pixel of the input buffer: where the manual vignette
 // is on, red, green and blue times 1 + its gain; then, where vignetting is on, in correct
@@ -487,9 +502,10 @@ void lensfun_main(uint3 id: SV_DispatchThreadID)
     LensParams p = params.lens;
     Modifier m = modifier();
     float2 at = normalized(float2(p.output_origin + id.xy), m);
-    Point point = coordinates(at, m);
-    Point at_red = tca(point, false, m);
-    Point at_blue = tca(point, true, m);
+    TableThresholds thresholds;
+    Point point = coordinates(at, m, thresholds);
+    Point at_red = tca(point, false, m, thresholds);
+    Point at_blue = tca(point, true, m, thresholds);
     float4 slots = float4(0.0);
     float red = blacked(at_red, m) ? 0.0
         : sample(lensfun_position(at_red, m, p), slots, p, false).r;

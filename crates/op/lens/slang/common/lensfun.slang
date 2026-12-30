@@ -33,8 +33,11 @@
 // alone, never by testing for NaN or an infinity (AGENTS.md rule 25). Distort mode's
 // inverses run lensfun's Newton iterations in f32 where lensfun's run in double, each
 // radius held as the start and a step from it so that f32 keeps the precision the
-// residual's test needs (docs/ports/lens-lensfun.md, Deliberate differences 3).
-// Reading the table and sampling stay in the kernel, lens.slang.
+// residual's test needs (docs/ports/lens-lensfun.md, Deliberate differences 3), and
+// whether each moves a point is lensfun's own decision where the setup has found it
+// (apertrust_op_lens::lensfun::rim), looked up from the squared radius rounded as
+// lensfun rounds it, and the f32 test's past the radii it decides. Reading the table
+// and sampling stay in the kernel, lens.slang.
 module lensfun;
 
 import trig;
@@ -119,6 +122,11 @@ public struct Modifier
     // 1 in distort mode, else 0; then 1 where a coordinate or TCA map moves a pixel, so
     // `lensfun_main` runs, else 0.
     public float4 mode;
+    // How many thresholds of the squared radius the distortion's inverse, red's TCA
+    // inverse and blue's hold (Rim), then 0, read as an opaque zero (squared_radius).
+    public float4 rim;
+    // The largest squared radius each decides, 0 where it decides none, then 0.
+    public float4 rim_top;
 };
 
 // A point of lensfun's first coordinate system, as lensfun's arithmetic gives it, with
@@ -490,6 +498,65 @@ static const int NEWTON_STEPS = 6;
 // back to the frame, and a point that far out is clamped to the same edge either way.
 static const float NEWTON_FAR = 1.0e6;
 
+// Where lensfun's inverse moves a point, as the setup found it for the f32 radii up to
+// the frame's that it decides (apertrust_op_lens::lensfun::rim): lensfun decides in
+// double from the radius rd = sqrtf(x² + y²) alone, so the setup gives each run of radii
+// with the other decision as the least squared radius s = x² + y² that reaches it, its
+// threshold, and a point decides from s, as lensfun rounds it, by how many thresholds
+// are at most s: an even number moves it, an odd number leaves it. Past the largest s
+// decided, or where the setup decided none, the kernel's own f32 test decides
+// (UNDECIDED).
+static const int UNDECIDED = 0;
+static const int MOVES = 1;
+static const int STAYS = 2;
+
+// The inverses' lists of thresholds, in the table after the modifier: the
+// distortion's, then red's TCA inverse and blue's.
+public static const int RIM_DISTORTION = 0;
+public static const int RIM_RED = 1;
+public static const int RIM_BLUE = 2;
+
+// The thresholds of all three lists, one after the other, as the kernel's table holds
+// them.
+public interface IThresholds
+{
+    public float at(uint i);
+}
+
+// x² + y² as lensfun's floats give it, each square rounded, then their sum: each square
+// goes through its bits ORed with the table's 0, which no compiler can see is 0, so none
+// fuses a square into the sum as an fma, as RADV's and NVIDIA's compilers may.
+float squared_radius(float2 p, Modifier m)
+{
+    uint zero = asuint(m.rim.w);
+    float xx = asfloat(asuint(p.x * p.x) | zero);
+    float yy = asfloat(asuint(p.y * p.y) | zero);
+    return xx + yy;
+}
+
+// lensfun's decision at squared radius s for the inverse of list `list`: MOVES, STAYS,
+// or UNDECIDED past what the setup decided. A binary search for how many thresholds are
+// at most s.
+int decision<T : IThresholds>(float s, int list, Modifier m, T thresholds)
+{
+    float top = list == RIM_DISTORTION ? m.rim_top.x : (list == RIM_RED ? m.rim_top.y : m.rim_top.z);
+    if (!(s <= top))
+        return UNDECIDED;
+    uint before = list == RIM_DISTORTION ? 0 : (list == RIM_RED ? uint(m.rim.x) : uint(m.rim.x + m.rim.y));
+    uint n = uint(list == RIM_DISTORTION ? m.rim.x : (list == RIM_RED ? m.rim.y : m.rim.z));
+    uint lo = 0;
+    uint hi = n;
+    for (int i = 0; i < 32 && lo < hi; i++)
+    {
+        uint mid = (lo + hi) / 2;
+        if (thresholds.at(before + mid) <= s)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo % 2 == 0 ? MOVES : STAYS;
+}
+
 // One inverse at one point: the radius rd and the residual as a polynomial in the step
 // d from it, f(rd + d) = e0 + e1·d + … + e5·d⁵, its Taylor coefficients at rd.
 struct Inverse
@@ -592,11 +659,14 @@ float2 residual(Inverse s, float d)
 }
 
 // Newton's method on `s` as lensfun runs it: from ru = rd, seven residuals at most, the
-// iteration ending where one is within NEWTON_EPS, and failing where the seventh is
-// not, where ru passes NEWTON_FAR, or where a step would carry it past NEWTON_FAR, as at
-// a derivative of 0, where lensfun's step is infinite and it never converges. The step
+// iteration ending where one is within NEWTON_EPS. Where lensfun moves the point
+// (`moves`, its decision), the radius is the iterate where the f32 residual first
+// passes, or where none does, the one after the sixth step, lensfun's own last; else
+// the iteration fails where the seventh residual does not pass. Either way it fails
+// where ru passes NEWTON_FAR, or where a step would carry it past NEWTON_FAR, as at a
+// derivative of 0, where lensfun's step is infinite and it never converges. The step
 // from rd in `d`.
-bool newton(Inverse s, out float d)
+bool newton(Inverse s, bool moves, out float d)
 {
     d = 0.0;
     for (int step = 0; step <= NEWTON_STEPS; step++)
@@ -606,7 +676,9 @@ bool newton(Inverse s, out float d)
         float2 r = residual(s, d);
         if (abs(r.x) <= NEWTON_EPS)
             return true;
-        if (step == NEWTON_STEPS || abs(r.x) > NEWTON_FAR * abs(r.y))
+        if (step == NEWTON_STEPS)
+            return moves;
+        if (abs(r.x) > NEWTON_FAR * abs(r.y))
             return false;
         d -= r.x / r.y;
     }
@@ -614,19 +686,26 @@ bool newton(Inverse s, out float d)
 }
 
 // The point p moved to the radius Newton finds for the model, as lensfun's inverses move
-// it: × ru / rd, here p + p · (d / rd). Left as it is where rd is 0, where Newton fails,
-// where the radius found is negative (`positive` false: the distortion's inverses) or not
-// positive (`positive`: TCA's), or where p's squared radius passes f32's largest value,
-// where lensfun's radius is infinite and its Newton never converges.
-float2 invert(float2 p, int model, float4 k, bool positive)
+// it: × ru / rd, here p + p · (d / rd). Left as it is where rd is 0, where lensfun
+// leaves it (its decision from the squared radius, list `list` of the thresholds), where
+// Newton fails, where the radius found is negative (`positive` false: the distortion's
+// inverses) or not positive (`positive`: TCA's), or where p's squared radius passes
+// f32's largest value, where lensfun's radius is infinite and its Newton never
+// converges.
+float2 invert<T : IThresholds>(float2 p, int model, float4 k, bool positive, int list, Modifier m,
+    T thresholds)
 {
     if (!(fits(p.x, p.x) && fits(p.y, p.y) && sums(p.x * p.x, p.y * p.y)))
         return p;
-    float rd = sqrt(p.x * p.x + p.y * p.y);
+    float s = squared_radius(p, m);
+    float rd = sqrt(s);
     if (rd == 0.0 || rd > NEWTON_FAR)
         return p;
+    int decided = decision(s, list, m, thresholds);
+    if (decided == STAYS)
+        return p;
     float d;
-    if (!newton(inverse_of(model, rd, k), d))
+    if (!newton(inverse_of(model, rd, k), decided == MOVES, d))
         return p;
     if (positive ? d <= -rd : d < -rd)
         return p;
@@ -635,15 +714,15 @@ float2 invert(float2 p, int model, float4 k, bool positive)
 }
 
 // The distortion's inverse (250), ModifyCoord_UnDist_*, by Newton's method.
-float2 undistort(float2 p, Modifier m)
+float2 undistort<T : IThresholds>(float2 p, Modifier m, T thresholds)
 {
     float model = m.maps.y;
     if (model == POLY3)
-        return invert(p, UNDIST_POLY3, m.distortion, false);
+        return invert(p, UNDIST_POLY3, m.distortion, false, RIM_DISTORTION, m, thresholds);
     if (model == POLY5)
-        return invert(p, UNDIST_POLY5, m.distortion, false);
+        return invert(p, UNDIST_POLY5, m.distortion, false, RIM_DISTORTION, m, thresholds);
     if (model == PTLENS)
-        return invert(p, UNDIST_PTLENS, m.distortion, false);
+        return invert(p, UNDIST_PTLENS, m.distortion, false, RIM_DISTORTION, m, thresholds);
     return p;
 }
 
@@ -651,12 +730,12 @@ float2 undistort(float2 p, Modifier m)
 // In correct mode the scale (100), the projection's one or two maps (500), then the
 // distortion (750), ModifyCoord_Scale, ModifyCoord_Geom_* and ModifyCoord_Dist_*; in
 // distort mode the distortion's inverse (250), the projection's maps (500), then the
-// scale (900).
-public Point coordinates(float2 point, Modifier m)
+// scale (900). The inverse's decisions from `thresholds`.
+public Point coordinates<T : IThresholds>(float2 point, Modifier m, T thresholds)
 {
     if (reverse(m))
     {
-        Point q = projections(point_of(undistort(point, m)), m);
+        Point q = projections(point_of(undistort(point, m, thresholds)), m);
         float s = m.maps.x;
         bool ok = q.finite && fits(q.p.x, s) && fits(q.p.y, s);
         q.finite = ok;
@@ -718,18 +797,19 @@ Point tca_poly3(Point q, float v, float c, float b, bool roots)
 
 // TCA poly3's inverse on one channel, ModifyCoord_UnTCA_Poly3: b · Ru³ + c · Ru² + v ·
 // Ru = Rd solved by Newton's method, the point moved only to a positive radius.
-Point untca_poly3(Point q, float v, float c, float b)
+Point untca_poly3<T : IThresholds>(Point q, float v, float c, float b, int list, Modifier m,
+    T thresholds)
 {
     if (q.finite)
-        q.p = invert(q.p, UNTCA_POLY3, float4(v, c, b, 0.0), true);
+        q.p = invert(q.p, UNTCA_POLY3, float4(v, c, b, 0.0), true, list, m, thresholds);
     return q;
 }
 
 // TCA on red's position (`blue` false) or blue's, after every coordinate map,
 // ModifyCoord_TCA_Linear and ModifyCoord_TCA_Poly3, or in distort mode
-// ModifyCoord_UnTCA_Linear, whose terms are the inverses, and ModifyCoord_UnTCA_Poly3;
-// green is never moved.
-public Point tca(Point q, bool blue, Modifier m)
+// ModifyCoord_UnTCA_Linear, whose terms are the inverses, and ModifyCoord_UnTCA_Poly3,
+// its decisions from `thresholds`; green is never moved.
+public Point tca<T : IThresholds>(Point q, bool blue, Modifier m, T thresholds)
 {
     float model = m.maps.z;
     if (model == TCA_LINEAR)
@@ -742,8 +822,8 @@ public Point tca(Point q, bool blue, Modifier m)
     if (model == TCA_POLY3 && reverse(m))
     {
         return blue
-            ? untca_poly3(q, m.tca.y, m.tca.w, m.tca_b.y)
-            : untca_poly3(q, m.tca.x, m.tca.z, m.tca_b.x);
+            ? untca_poly3(q, m.tca.y, m.tca.w, m.tca_b.y, RIM_BLUE, m, thresholds)
+            : untca_poly3(q, m.tca.x, m.tca.z, m.tca_b.x, RIM_RED, m, thresholds);
     }
     if (model == TCA_POLY3)
     {
