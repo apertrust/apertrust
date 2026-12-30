@@ -2,7 +2,7 @@
 
 Source: darktable (the reference release, commit 20891f6c6f), `src/iop/colorequal.c` `commit_params()`, `_prepare_process()`, `process()`, `_prefilter_chromaticity()` and `_guide_with_chromaticity()`, with the least-squares solve from `src/iop/choleski.h` (`pseudo_solve`). It also uses darktable's recursive Gaussian from `src/common/gaussian.c` and `gaussian.h` (`dt_gaussian_mean_blur`, `dt_gaussian_blur`, `dt_gaussian_blur_4c`, `_compute_gauss_params`). The bilinear resampling is from `src/common/fast_guided_filter.h` (`interpolate_bilinear`). The gamut table and mapping are from `src/common/darktable_ucs_22_helpers.h` (`dt_UCS_22_build_gamut_LUT`, `lookup_gamut`, `gamut_map_HSB`, `soft_clip`). The darktable UCS conversions are from `src/common/colorspaces_inline_conversions.h`. `scharr_gradient` and `deg2radf` are from `src/common/math.h`. The OpenCL path is `process_cl` with `data/kernels/colorequal.cl`. The reference is darktable's CPU path.
 
-Status: ported, in Slang (`crates/op/colorequal`), as an operation with its manifest, schema and `prepare` (`ColorEqual`). Every parameter is ported, with and without the guided filter; nothing is `NotPorted`. The mask displays of darktable (its "show mask" quads) are its GUI's and stay behind. darktable's Gaussian and bilinear resampling are shared, in the colour library (`crates/color/slang/gaussian.slang`, `bilinear.slang`, and `src/gaussian.rs`, `bilinear.rs`). The tone equalizer's EIGF is to use them too. The gamut table of darktable UCS is shared as well (`apertrust_color::ucs::gamut_lut`), and colour balance rgb builds it too (decision 65; Choices, 1). It is in `OPERATIONS` with `default_enabled` off (decision 28). Checked on one GPU so far.
+Status: ported, in Slang (`crates/op/colorequal`), as an operation with its manifest, schema and `prepare` (`ColorEqual`). Every parameter is ported, with and without the guided filter; nothing is `NotPorted`. The mask displays of darktable (its "show mask" quads) are its GUI's and stay behind. darktable's Gaussian and bilinear resampling are shared, in the colour library (`crates/color/slang/gaussian.slang`, `bilinear.slang`, and `src/gaussian.rs`, `bilinear.rs`). Up to a σ of 1.75, the Gaussian runs as the short blur, the recursion's own impulse response as a filter of a few taps (GPU plan, The Gaussians). The tone equalizer's EIGF is to use them too. The gamut table of darktable UCS is shared as well (`apertrust_color::ucs::gamut_lut`), and colour balance rgb builds it too (decision 65; Choices, 1). It is in `OPERATIONS` with `default_enabled` off (decision 28). Checked on one GPU so far.
 
 Golden results (mire1.cr2, 3908×2602, Apple M4, a one-instance plan of the engine):
 
@@ -106,42 +106,54 @@ With `in` the module's input, darktable's steps:
    Where the grid is the image, darktable blurs UV and both corrections in place, so the hue correction ends blurred too and the filter applies to the blurred UV.
 5. **STEP 5**: per pixel, `H += hue correction`, `S = max(0, S · (1 + 2 · (saturation correction − 1)))` and `B = max(0, B · (1 + 8 · brightness correction))`. The saturation is soft-clipped at constant brightness from 0.8 of the gamut boundary at that hue and lightness (`gamut_map_HSB`). Then HSB goes to XYZ D65 (`dt_UCS_HSB_to_XYZ`) and back to working RGB.
 
-**In the kernel** (`crates/op/colorequal/slang/colorequal.slang`): without the filter, `main` alone does steps 1, 3 and 5 per pixel. With it, `sample` writes each pixel's UV, saturation and lightness into scratch laid out as the whole image at the pipe's scale. The Gaussians run as line passes, one invocation per column then per row, each walking its line as darktable's loop does (the shared `gaussian.slang`). `main` recomputes each pixel's lightness from its input, bit for bit what `sample` wrote, reads its prefiltered UV and guided corrections from scratch, and does step 5.
+**In the kernel** (`crates/op/colorequal/slang/colorequal.slang`): without the filter, `main` alone does steps 1, 3 and 5 per pixel. With it, `sample` writes each pixel's UV, saturation and lightness into scratch laid out as the whole image at the pipe's scale. The Gaussians run as the short blur up to a σ of 1.75, and above it as line passes, one invocation per column then per row, each walking its line as darktable's loop does (the shared `gaussian.slang`; GPU plan, The Gaussians). `main` recomputes each pixel's lightness from its input, bit for bit what `sample` wrote, reads its prefiltered UV and guided corrections from scratch, and does step 5.
 
 ## GPU plan
 
-Every pass is `[numthreads(16, 16, 1)]` but the row passes, `[numthreads(32, 1, 1)]` (below). With the filter, `prepare` gives, in order (the GPU plan for darktable's defaults on mire1 has 46 passes):
+Every pass is `[numthreads(16, 16, 1)]` but the recursion's row passes, `[numthreads(32, 1, 1)]`, and the short blur's two passes, `[numthreads(64, 4, 1)]` (below). With the filter, `prepare` gives, in order (33 passes for darktable's defaults on mire1, 37 for test 0159). Each blur is the short blur's passes or the recursion's, by its σ (The Gaussians):
 
 | Pass | Kind | Size | Reads | Writes |
 | --- | --- | --- | --- | --- |
 | `sample` | whole-image | the operation's input | the pixel | UV, saturation, L* at its place |
-| `blur_columns1`, `blur_rows1` | whole-image | a line each | the saturation | the saturation, through the temporary |
+| the saturation's blur | whole-image | the image | the saturation | the saturation, blurred |
 | `prefilter_init` | whole-image | the prefilter's grid | UV | its grid's UV and covariance products |
-| 3 × `blur_columns2`, `blur_rows2` | whole-image | a line each | the grid's UV, P1, P2 | the same, blurred |
+| 3 blurs | whole-image | the prefilter's grid | the grid's UV, P1, P2 | the same, blurred |
 | `prefilter_coefficients` | whole-image | the prefilter's grid | the grid | `a` (P1, P2), `b` (C1) |
-| 3 × `blur_columns2`, `blur_rows2` | whole-image | a line each | `a`, `b` | the same, blurred |
+| 3 blurs | whole-image | the prefilter's grid | `a`, `b` | the same, blurred |
 | `prefilter_apply` | whole-image | the image | UV, the grid, the saturation, the weights' table | UV |
 | `corrections_pass` | whole-image | the image | UV, L*, the saturation, the curves and weights | the corrections, the saturation's gradient (over L*), the two saturation weights |
-| `blur_columns1`, `blur_rows1` | whole-image | a line each | the gradient | the gradient |
+| the gradient's blur | whole-image | the image | the gradient | the gradient, blurred |
 | `guide_downsample` (where the guide does not blur in place) | whole-image | the guide's grid | the corrections | their grid copy |
 | `guide_init` | whole-image | the guide's grid | UV, the corrections | the grid's UV, covariance and correlations |
-| 6 × `blur_columns2`, `blur_rows2`, then `blur_columns1`, `blur_rows1` | whole-image | a line each | the grid's buffers | the same, the brightness correction at σ / 10 |
+| 7 blurs | whole-image | the guide's grid | the grid's buffers | the same, blurred, the brightness correction at σ / 10 |
 | `guide_coefficients` | whole-image | the guide's grid | the grid | `a`, `b` |
-| 3 × `blur_columns2`, `blur_rows2` | whole-image | a line each | `a`, `b` | the same |
+| 3 blurs | whole-image | the guide's grid | `a`, `b` | the same, blurred |
 | `guide_apply` | whole-image | the image | the UV it applies to, `a`, `b`, the weights, the gradient | the saturation and brightness corrections |
 | `main` | per pixel | the image | the pixel, UV and the corrections at its place | the pixel |
 
-**The row passes are staged through workgroup memory.** A column pass's invocations, a column each, read neighbouring addresses, which the GPU coalesces; a row pass walked the same way, a row each, reads addresses a row apart, which it cannot. So `blur_rows2` and `blur_rows1` take 32 rows a workgroup, 16 values of each at a time. The chunk is loaded across the workgroup, coalesced. Each invocation walks its own row through it. The chunk is then stored across the workgroup, the anticausal sweep loading the causal sums back to add to them. Each row's sums are `dt_gaussian_blur()`'s in its order, so the output is the same, bit for bit. A row pass uses 8.5 KiB of workgroup memory for float2 and 4.25 KiB for float, each element written before it is read (decision 80), every barrier outside the walks' branch.
+**The Gaussians.** Each of darktable's `dt_gaussian_mean_blur` calls runs one of three ways, by its σ on its grid (`blurs` in `setup.rs`):
+
+- **Up to σ 1.75, the short blur**: the recursion's own impulse response, cut where the weight left on both sides is below 1e-7, about f32's precision near 1 (`apertrust_color::gaussian::short_blur_weights`). Its radius is 2 at σ 0.25, 5 at 0.5, 8 at 0.75, 11 at 1 and 19 at 1.75. The recursion's tails are heavier than a sampled Gaussian's, so it needs about twice a sampled Gaussian's radius. Each value read is clamped to ±10⁹, as the recursion clamps it. darktable's recursion starts each line as if its edge pixel repeated for ever, so the short blur clamps each line's reads to its edge pixel. It is then darktable's blur up to f32's rounding: within a few ulps of the f32 recursion, on images with hard edges, some narrower than the radius, at σ 0.02 to 1.75 (`crates/color`'s tests).
+  - **Up to radius 4**, one pass of 16 × 16 tiles (`short_tile1`, `short_tile2`, `short_tile2x2`, `short_tile2x3`). It blurs the tile's columns, widened by the radius on both sides and clamped to the grid's edge, into workgroup memory, then the rows from there. Its stage is sized for radius 4, 16 × 24 values: 3 KiB for float2 and 1.5 KiB for float. Every element is written before the barrier, those a smaller radius leaves unread with 0 (decision 80). Each tile blurs its halo's columns again, so above radius 4 the tile loses to two passes: at radius 11 it is about twice as slow.
+  - **Above radius 4**, two passes (`short_columns*`, `short_rows*`), in workgroups of 64 × 4, so that each read covers 64 neighbours in a row: down the columns into a free buffer, then along the rows back.
+  - A radius of 0 with a weight of 1, below a σ of about 0.08, changes nothing and runs no pass.
+- **Above σ 1.75, darktable's recursion** (`blur_columns*`, `blur_rows*`), each line walked by one invocation: down the columns into a free buffer, then along the rows back.
+
+The short blur hands over to the recursion with no jump. At σ 1.75 the two give the same output within f32's rounding, and the step from the short blur at 1.75 to the recursion at 1.76 is no larger than the steps between neighbouring σ on either side (a test). The rule is the σ on the grid at the pipe's scale, so a view takes the short blur wherever the export at its scale does. At darktable's defaults at full size, every σ is 1 or less, so no blur runs the recursion. Test 0159's guide, σ 3.125 on its grid a fourth of the image, does. At the viewport's scale at Fit, 0.36 for mire1, every blur of both is the short blur, test 0159's guide at σ 1.52 and radius 16 in two passes.
+
+**Free buffers.** The short blur reads one buffer and writes another. So `prepare` plans where each buffer's contents are at each pass (`Places` in `setup.rs`). A buffer is free before the contents a pass writes there, and after their last read. The tile writes the blur into a free buffer, and the passes after bind the blurred contents there; the two passes write a free buffer and come back. Float2 contents of one σ are blurred two or three to a pass (`*x2`, `*x3`), as many as there are free buffers for, and otherwise one at a time. Contents move only into a free buffer at least as large as their own, so the short blur takes the recursion's buffers and adds none (a test over 36 plans). At darktable's defaults, where both grids are the image, the prefilter's six blurs run three to a pass. The guide's first six run one at a time, since only one float2 buffer is free then, and its last three two and one. A second test runs each plan on values instead of pixels: every pass must read the latest value of what it binds, blurred as often as darktable blurs it.
+
+**The recursion's row passes are staged through workgroup memory.** A column pass's invocations, a column each, read neighbouring addresses, which the GPU coalesces; a row pass walked the same way, a row each, reads addresses a row apart, which it cannot. So `blur_rows2` and `blur_rows1` take 32 rows a workgroup, 16 values of each at a time. The chunk is loaded across the workgroup, coalesced. Each invocation walks its own row through it. The chunk is then stored across the workgroup, the anticausal sweep loading the causal sums back to add to them. Each row's sums are `dt_gaussian_blur()`'s in its order, so the output is the same, bit for bit. A row pass uses 8.5 KiB of workgroup memory for float2 and 4.25 KiB for float, each element written before it is read (decision 80), every barrier outside the walks' branch.
 
 One run (decision 15): `sample` reads the input, every later whole-image pass only scratch. The scratch holds:
 
 - the image's UV, corrections and weights (float2);
 - saturation, L* and brightness correction (float);
-- a temporary for the Gaussians' columns;
+- one more buffer, free at first, for the Gaussians' columns or the short blur's output;
 - the grids' buffers, `GRID_UV`, `P1`, `P2`, `C1`, `C2`, each float2, the 4×2 covariance, correlations and coefficients in float2 halves as the line passes need (decision 15);
 - the guide's corrections on its grid, where it does not blur in place.
 
-It takes 84 bytes a pixel where both filters blur in place (darktable's defaults), and about 77 with test 0159's downsampled guide: 0.85 GB for mire1, 5.1 GB at 61 MP, beside the operation's input and output. Each pass binds at most eight storage buffers (`setup.rs`'s test). The passes' uniforms hold only what they read (decision 15). The prefilter's hold neither the curves nor the effect radius (a unit test). Every parameter but the node placement's effect through the curves feeds some whole-image pass, so a change of any reruns the filter, and only `main`'s gradient slots' values are its own.
+It takes 84 bytes a pixel where both filters blur in place (darktable's defaults), and about 77 with test 0159's downsampled guide: 0.85 GB for mire1, 5.1 GB at 61 MP, beside the operation's input and output. The short blur adds nothing to it (Free buffers). Each pass binds at most eight storage buffers (`setup.rs`'s test). The passes' uniforms hold only what they read (decision 15). The prefilter's hold neither the curves nor the effect radius (a unit test). Every parameter but the node placement's effect through the curves feeds some whole-image pass, so a change of any reruns the filter, and only `main`'s gradient slots' values are its own.
 
 Without the filter, there is one per-pixel pass, `main`, binding three 16-byte placeholders where the guided `main` reads its scratch. So both end in the same entry point with the same bindings, and the derivative entry points serve both, as local contrast's two modes do.
 
@@ -161,6 +173,7 @@ Without the filter, there is one per-pixel pass, `main`, binding three 16-byte p
 - **`-ffast-math`:** darktable's release builds compile with it (`colorequal.c` itself leaves `extra_optimizations.h` out, "results in crashes"), which may reorder the solve's sums and the bilinear's divisions, and makes `scharr_gradient`'s `dt_fast_hypotf` `√(x² + y²)`, which the kernel computes. Nothing magnifies these last bits; the cases' means are 0.0000 and 0.0001.
 - **The curves' solve** runs in Rust's f32 in darktable's order; Rust's `exp` and `cos` may differ from the C library's by an ulp, which the tables carry into values well under the cases' rounding.
 - **Divisions:** UCS's divisions are the colour library's, guarded as darktable's (`FLT_MIN`); the white's L* is above 0 for any white level; `soft_clip` at a zero-width boundary returns the boundary, as darktable's arithmetic does through an infinity; the 2×2 inverse is 0 where darktable's determinant test fails, as darktable sets it.
+- **The short blur** (GPU plan, The Gaussians) is darktable's recursion up to f32's rounding, both of them sums of the same response. On images with hard edges at values up to 5, it is within 2.4e-6 of the f32 recursion, and within 1.5 times the f32 recursion's own distance from the recursion in f64, or 1.5e-6 where that is smaller. The cases' ΔE are those of the recursion at every σ.
 - **NaN and infinity:** darktable checks for neither. The Gaussian clamps every value it reads to ±10⁹, darktable's `dt_gaussian_mean_blur` bounds, so an unbounded value cannot run along a line. **A guard, not darktable's: each input channel is bounded at ±10³⁰** (`MAX_INPUT` in `sample` and `main`), so no infinite pixel reaches the colour maths; it changes no finite value a photo has. Output stays finite for black, 10⁻³⁰, negative, 10⁶ and saturated input at every parameter's ends (a GPU test).
 - **Small images:** darktable's gradient reads outside an image under three pixels across or down, and its grid of `(int)(width / scaling)` can be 0 wide. The kernel clamps the gradient's neighbours to the image, and the grid is at least one pixel. Neither changes an image of three pixels or more.
 
@@ -173,6 +186,7 @@ Without the filter, there is one per-pixel pass, `main`, binding three 16-byte p
 ## Deliberate differences
 
 - **The in-place blurs at smaller scales follow the export's σ** (Neighbourhood and scale): principle 2's same processing at each scale, not a departure from darktable's export, where the scale is 1.
+- **The Gaussians up to σ 1.75 run as the short blur** (GPU plan, The Gaussians), the recursion's own response as a short filter instead of its walk along each line. It is an fp32 redesign within the cases' tolerance, which decision 63 counts as no departure.
 - **`lookup_gamut`'s branch for a hue on an entry is gone**, as in colour balance rgb: its weight is 0 there, so no value changes, and Slang's backward pass would recompute it.
 - **`main` reads the three curves for every pixel and then chooses**, where darktable reads them only above the neutral threshold (`C > NORM_MIN`). A branch around the reads would let Slang's backward pass, recomputing the chroma, read table entries the forward pass never saved (the `slang-kernels` trap). The outputs of both cases are bit-identical to the branching kernel's.
 - **The colour library's JCH to xyY takes its white as a constant**, so `main` passes J and C already multiplied by the white and a white of 1. These are darktable's own products, `J · L_white` and `C · L_white`, so no value changes, and the white level's derivative reaches them.
@@ -189,7 +203,8 @@ Without the filter, there is one per-pixel pass, `main`, binding three 16-byte p
 3. **Pass bindings within eight storage buffers.** The guide's apply would need nine, so `corrections_pass` writes the two saturation weights per pixel (`w(sat − sat_shift)` and `w(sat − bright_shift)`), which `guide_apply` reads; they are darktable's same products in the same order.
 4. **`main` recomputes each pixel's L* and reads the prefiltered UV**, where darktable keeps HSB in its output buffer. The output is not a whole-image pass's to write (decision 15), and L* and UV take 8 bytes a pixel against HSB's 12. Where darktable's guide blurs UV in place, the port blurs a copy (`GRID_UV`), so `main`'s UV is the prefiltered one darktable computed HSB from.
 5. **Both modes end in `main`** with the same bindings, so the derivative entry points serve both. Without the filter its three placeholders keep Phase 2's fuser, which fuses only passes binding nothing but input, output, uniforms and tables, from fusing it. When the fuser is built, each mode gets its own bindings, with no placeholders. A fuser that lets derivative entry points follow each output pass stays in the plan for later.
-6. **One buffer per line pass.** Several per pass would share the walks' latency (Results); kept simple for now. Planned with Phase 3's performance work: several buffers per line pass in the prefilter's six full-resolution blurs, which take most of a render. They are measured before and after on the M4 and a software GPU, the output bit for bit the same.
+6. **The short blur up to σ 1.75** (GPU plan, The Gaussians; #702). The recursion walks each line in order with one invocation, so it runs as fast as the GPU walks a line, not as fast as it reads memory, and nothing that keeps darktable's sums reaches a drag's frame budget. The short blur reads each value a few times from neighbouring invocations instead. darktable itself blurs small σ with a short filter elsewhere, `dt_gaussian_fast_blur`'s 9 × 9 in the details mask, capture sharpening, dual demosaic and highlight reconstruction. That filter is a sampled Gaussian, and this one is the recursion's own response, so the output stays the colour equalizer's. Up to σ 1 it covers darktable's defaults at every scale, and up to 1.75 also test 0159's guide at Fit. Above it the filter passes 19 taps a side and its cost passes the recursion's. Larger radii stay on the recursion: the effect radius goes up to 128 and the hue analysis radius to 10.
+7. **Several contents to a short blur only where buffers are free.** Blurring the guide's first six three to a pass would need two buffers more, 16 bytes a pixel at darktable's defaults (480 MB at 30 MP), for no gain measured on the M4. Grouped three to a pass with buffers of their own, at darktable's defaults on the M4, measured interleaved with the plan as built, the colour equalizer took 28 to 37 ms at Fit and 166 to 177 ms at full size, and as built 27 to 33 and 151 to 182 (Results). At Fit a tile of one buffer takes 0.5 ms and a tile of three 1.8 to 2.1. The recursion's passes take one buffer each, as darktable's loops do.
 
 ## Tool binding notes
 
@@ -273,15 +288,20 @@ Known non-smooth spots:
 
 **Golden** (Apple M4, a one-instance plan of the engine): the table at the top.
 
-**Speed** (Apple M4, a render of the plan, every pass, GPU timestamps, 3908×2602): with the guided filter on test 0159, 175 to 189 ms a render, the medians of three runs (minimums 150 to 155 ms). Of this:
+**Speed**, a render of the plan with the slider moved before it (`sat_red` by 1e-3), so the whole-image passes rerun as in a drag: GPU timestamps, each figure the median of three rounds of 30 renders, in ms. Fit is mire1 resampled to 3904×5205 and shown at 1424×1899, the viewport's scale 0.36; full size is the export at 3908×2602. The M4's rows are this build, two to five runs each, interleaved with the recursion's; the MacBook Air throttles, so they are ranges. The Radeon 780M's and the RTX 5060's are from issue #702, the mean of two runs, on Linux through Vulkan (Mesa 26.2.4's RADV; NVIDIA 595.112.13). Their short blur rows have the same weights and passes, with every three float2 buffers of one σ grouped in one pass in buffers of their own, where the plan built groups them as its free buffers allow; the two measured the same on the M4 (Choices, 7).
 
-- the line passes take about 100 ms (the 15 float2 column passes about 43 ms and row passes 60 ms, most of them the prefilter's six blurs at full resolution);
-- `sample` takes 5 to 7 ms;
-- each per-pixel pass over the image takes 6 to 10 ms.
+| GPU | Blur | Fit, defaults | Fit, test 0159 | Full size, defaults | Full size, test 0159 |
+| --- | --- | --- | --- | --- | --- |
+| Apple M4 | the recursion at every σ | 81 to 86 | 48 to 52 | 250 to 259 | 141 to 143 |
+| Apple M4 | the short blur up to σ 1.75 | 27 to 33 | 19 to 28 | 147 to 182 | 106 to 127 |
+| Radeon 780M | the recursion at every σ | 78.9 | 46.1 | 268.9 | 144.2 |
+| Radeon 780M | the short blur, grouped by three | 26.9 | 17.7 | 149.6 | 120.2 |
+| RTX 5060 | the recursion at every σ | 45.3 | 25.4 | 117.4 | 63.4 |
+| RTX 5060 | the short blur, grouped by three | 5.4 | 4.0 | 27.0 | 25.3 |
 
-The line passes are latency-bound: 3908 or 2602 invocations, each walking its line's recursion in order. Without the filter, test 0158: 4 to 8 ms a render, one per-pixel pass.
+At Fit with darktable's defaults on the M4, the blurs take about 12 ms of 26 in the fastest runs, and the per-pixel passes the rest, `guide_init`, `guide_coefficients` and `guide_apply` about 2 ms each. A single tile of the guide's blurs takes 0.5 ms. At full size the blurs are the short blur's two passes (radius 5 to 11), but for test 0159's guide, the recursion at σ 3.125 on its 977×650 grid, and its brightness correction's blur at σ 0.31, a single tile. On Windows through Vulkan the 780M and the RTX 5060 measured within about 1 ms of these, the RTX by the wall clock, its timestamps there missing the recursion's passes. Direct3D 12 is not measured yet. Without the filter, test 0158: 4 to 8 ms a render, one per-pixel pass.
 
-On the Radeon 780M (RADV, Linux, on battery), an export through the default pipeline with test 0159's colour equalizer (`apertrust-golden export --add colorequal -d perf -d verbose`), measured with GPU timestamps, two runs each. The rows were walked one invocation a row before staging and staged after:
+The recursion's row passes, which run above σ 1.75, are staged through workgroup memory (GPU plan). On the Radeon 780M (RADV, Linux, on battery), an export through the default pipeline with test 0159's colour equalizer and the recursion at every σ (`apertrust-golden export --add colorequal -d perf -d verbose`), measured with GPU timestamps, two runs each. The rows were walked one invocation a row before staging and staged after:
 
 | Raw | Export, before | Export, staged | `blur_rows2` (15×), before → staged | `blur_rows1` (3×), before → staged |
 | --- | --- | --- | --- | --- |
@@ -319,11 +339,11 @@ Not measured yet: the Canon 5D Mark III DNG (22 MP) and the Canon 5D Mark IV (30
 
 ### On the Radeon 780M
 
-On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
+On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. The `colorequal` row is the short blur grouped by three (Results, Speed), its time the median of the harness's rounds. Every case passes its tolerance with no pixel over its max.
 
 | Case | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render | Gradient check |
 | --- | --- | --- | --- | --- | --- | --- |
-| `colorequal` | 0.0000 | 0.0001 | 0.0014 | 0 | 348 ms, 46 passes | none: no gradient port |
+| `colorequal` | 0.0000 | 0.0001 | 0.0015 | 0 | 120 ms, 37 passes | none: no gradient port |
 | `colorequal-no-filter` | 0.0001 | 0.0002 | 0.0025 | 0 | 5.8 ms, 1 pass | passes, 3 parameters, relative error ≤ 2.6e-3, forward mode within 1.8e-6 a pixel |
 
 ## Test plan
@@ -344,6 +364,7 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
     - a σ under 3.5: in place at every scale, 3.5 itself not;
   - without the filter one pass;
   - with the filter every pass within eight storage buffers, binding no buffer twice, only `main` per pixel and writing the output, only it and `sample` reading the input, `main` binding the same in both modes;
+  - over 36 plans, six settings at five scales and an image narrower than the radii: the short blur adds no buffer to the recursion's; every pass reads the latest value of what it binds, blurred as often as darktable blurs it; the short blur runs up to σ 1.75, its tile up to radius 4 and its two passes above it; none of the recursion's passes runs at darktable's defaults, and test 0159's guide runs them;
   - the prefilter's passes hold neither the effect radius nor the curves;
   - `prepare` follows the pipe's scale and lays a tile's scratch out as the whole image.
 - **The shared helpers** (`crates/color`):
@@ -351,6 +372,9 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
   - a constant image stays constant;
   - an impulse spreads symmetrically with unit mass;
   - values are clamped as darktable's `CLAMPF` does;
+  - the short blur is the recursion within a few ulps, on images with hard edges, some narrower than the radius, at σ 0.02 to 1.75;
+  - its radius at each σ, its weights positive, falling and of unit mass, and none above σ 1.75;
+  - it hands over to the recursion at σ 1.75 with no jump;
   - the bilinear resampling decimates a downscale by four and interpolates and clamps an upscale.
 - **In `ports/colorequal.rs`:** tests 0158 and 0159 read as version 1 with darktable's migration; 0158 names the three node slots and 0159 none; each gradient parameter moves its own setting; versions 2 and 3 are refused.
 - **On the GPU** (`crates/golden/tests/colorequal.rs`, run in CI):

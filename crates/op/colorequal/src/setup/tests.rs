@@ -281,6 +281,340 @@ fn with_the_filter_every_pass_binds_what_it_may() {
     }
 }
 
+/// Plans that differ: darktable's defaults, test 0159's radii, the largest and the
+/// smallest, at full size, a half, Fit's scale of a 10 MP photo, a fourth and a tenth,
+/// and an image narrower than the radii. Each is the settings, the image at the pipe's
+/// scale and the scale.
+fn plans() -> Vec<(Settings, [u32; 2], f32)> {
+    let radii = [
+        (1.5, 1.0),
+        (2.0, 25.0),
+        (10.0, 128.0),
+        (1.0, 1.0),
+        (10.0, 9.0),
+        (4.0, 3.0),
+    ];
+    let mut plans = Vec::new();
+    for (chroma_size, param_size) in radii {
+        let settings = Settings {
+            chroma_size,
+            param_size,
+            ..Settings::default()
+        };
+        for scale in [1.0f32, 0.5, 0.365, 0.25, 0.1] {
+            let whole = [640, 480].map(|side| ((side as f32 * scale) as u32).max(1));
+            plans.push((settings, whole, scale));
+        }
+        plans.push((settings, [7, 5], 1.0));
+    }
+    plans
+}
+
+fn prepared_at(settings: &Settings, whole: [u32; 2], scale: f32) -> Prepared {
+    let input = ImageDesc::rgba(whole[0], whole[1]);
+    prepare(settings, &input, whole, scale, &profile()).unwrap()
+}
+
+/// A pass's uniforms' `mode.y`: a short blur's radius.
+fn radius_of(pass: &Pass) -> usize {
+    u32::from_le_bytes(pass.params[20..24].try_into().unwrap()) as usize
+}
+
+#[test]
+fn the_short_blur_takes_no_more_scratch_than_the_recursion() {
+    // Every contents moved by the short blur lands in a buffer free at that pass, so
+    // the buffers are the recursion's, none added.
+    for (settings, whole, scale) in plans() {
+        let setup = Setup::new(&settings, whole, scale, &profile());
+        let pixels = u64::from(whole[0]) * u64::from(whole[1]);
+        assert_eq!(
+            prepared_at(&settings, whole, scale).scratch,
+            recursion_scratch(pixels, &setup.prefilter, &setup.guide),
+            "{settings:?} at {whole:?}, scale {scale}"
+        );
+    }
+}
+
+#[test]
+fn the_short_blur_runs_up_to_its_sigma_and_the_tile_to_its_radius() {
+    for (settings, whole, scale) in plans() {
+        for pass in &prepared_at(&settings, whole, scale).passes {
+            let name = pass.entry_point;
+            if !name.starts_with("short_") {
+                continue;
+            }
+            let radius = radius_of(pass);
+            assert_eq!(pass.tables[0].len(), 4 * (radius + 1), "{name}");
+            if name.starts_with("short_tile") {
+                assert!(
+                    (1..=SHORT_TILE_MAX_RADIUS).contains(&radius),
+                    "{name}: {radius}"
+                );
+            } else {
+                assert!(
+                    (SHORT_TILE_MAX_RADIUS + 1..=color::gaussian::SHORT_BLUR_MAX_RADIUS)
+                        .contains(&radius),
+                    "{name}: {radius}"
+                );
+            }
+        }
+    }
+    // At darktable's defaults every σ is 1 or less, so none runs the recursion;
+    // test 0159's guide, σ 3.125 on its grid, does, and its prefilter does not.
+    let names = |settings: &Settings| {
+        prepared_at(settings, [640, 480], 1.0)
+            .passes
+            .iter()
+            .map(|pass| pass.entry_point)
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        !names(&Settings::default())
+            .iter()
+            .any(|n| n.starts_with("blur_"))
+    );
+    // The recursion runs for exactly the contents whose σ has no short blur, a columns
+    // and a rows pass each: the saturation's one, the prefilter's six, the gradient's
+    // one, the guide's nine and its brightness correction's one. The plans reach a σ
+    // past 1 that the short blur still takes.
+    let mut past_one = false;
+    for (settings, whole, scale) in plans() {
+        let setup = Setup::new(&settings, whole, scale, &profile());
+        let (p, prefilter, guide) = (&setup.process, setup.prefilter.sigma, setup.guide.sigma);
+        let contents = [
+            (p.sat_sigma, 1),
+            (prefilter, 6),
+            (p.scharr_sigma, 1),
+            (guide, 9),
+            (0.1 * guide, 1),
+        ];
+        past_one |= contents
+            .iter()
+            .any(|&(sigma, _)| sigma > 1.0 && short_blur_weights(sigma).is_some());
+        let recursive: usize = contents
+            .iter()
+            .filter(|&&(sigma, _)| short_blur_weights(sigma).is_none())
+            .map(|&(_, n)| 2 * n)
+            .sum();
+        let passes = prepared_at(&settings, whole, scale).passes;
+        let ran = passes
+            .iter()
+            .filter(|pass| pass.entry_point.starts_with("blur_"));
+        assert_eq!(
+            ran.count(),
+            recursive,
+            "{settings:?} at {whole:?}, scale {scale}"
+        );
+    }
+    assert!(past_one);
+    let test_0159 = Settings {
+        chroma_size: 2.0,
+        param_size: 25.0,
+        ..Settings::default()
+    };
+    let passes = names(&test_0159);
+    let guide = passes.iter().position(|&n| n == "guide_init").unwrap();
+    assert!(!passes[..guide].iter().any(|n| n.starts_with("blur_")));
+    assert!(
+        passes[guide..]
+            .iter()
+            .any(|n| n.starts_with("blur_columns2"))
+    );
+}
+
+/// What a scratch buffer holds in [`every_pass_reads_what_was_written_for_it`]: what a
+/// pass wrote at a binding, or that blurred down its columns, or blurred.
+#[derive(Debug, Clone, PartialEq)]
+enum Value {
+    Written { pass: usize, binding: u32 },
+    Columns(Box<Value>),
+    Blurred(Box<Value>),
+}
+
+impl Value {
+    fn written(&self) -> u32 {
+        match self {
+            Self::Written { binding, .. } => *binding,
+            Self::Columns(v) | Self::Blurred(v) => v.written(),
+        }
+    }
+
+    fn blurs(&self) -> usize {
+        match self {
+            Self::Written { .. } => 0,
+            Self::Columns(v) => v.blurs(),
+            Self::Blurred(v) => 1 + v.blurs(),
+        }
+    }
+}
+
+/// The bindings each pass that is not a blur reads and writes, as the kernel's entry
+/// points do.
+fn reads_and_writes(entry_point: &str) -> (&'static [u32], &'static [u32]) {
+    use binding::*;
+    match entry_point {
+        "sample" => (&[], &[UV, SATURATION, LIGHTNESS]),
+        "prefilter_init" => (&[UV], &[GRID_UV, P1, P2]),
+        "prefilter_coefficients" => (&[GRID_UV, P1, P2], &[P1, P2, C1]),
+        "prefilter_apply" => (&[UV, GRID_UV, P1, P2, C1, SATURATION], &[UV]),
+        "corrections_pass" => (
+            &[UV, SATURATION, LIGHTNESS],
+            &[LIGHTNESS, CORRECTIONS, BRIGHTNESS, WEIGHTS],
+        ),
+        "guide_downsample" => (
+            &[CORRECTIONS, BRIGHTNESS],
+            &[GRID_CORRECTIONS, GRID_BRIGHTNESS],
+        ),
+        "guide_init" => (
+            &[UV, GRID_CORRECTIONS, GRID_BRIGHTNESS],
+            &[GRID_UV, P1, P2, C1, C2],
+        ),
+        "guide_coefficients" => (
+            &[GRID_UV, GRID_CORRECTIONS, GRID_BRIGHTNESS, P1, P2, C1, C2],
+            &[P1, P2, C1],
+        ),
+        "guide_apply" => (
+            &[GRID_UV, P1, P2, C1, WEIGHTS, LIGHTNESS, CORRECTIONS],
+            &[CORRECTIONS, BRIGHTNESS],
+        ),
+        "main" => (&[UV, CORRECTIONS, BRIGHTNESS], &[]),
+        other => panic!("{other}: not a pass of the kernel"),
+    }
+}
+
+#[test]
+fn every_pass_reads_what_was_written_for_it() {
+    // The passes run on values, not pixels: each pass that is not a blur writes a
+    // value of its own at each binding it writes, which replaces every earlier one of
+    // that binding, and a blur replaces what it reads with its blur. Every binding a
+    // pass reads must then hold the latest value of what that binding is, blurred as
+    // often as darktable blurs it, so no buffer the short blur writes holds what a
+    // later pass still reads.
+    use binding::*;
+    let line_pairs = [
+        (LINE2_IN, LINE2_OUT),
+        (LINE2_IN_B, LINE2_OUT_B),
+        (LINE2_IN_C, LINE2_OUT_C),
+        (LINE1_IN, LINE1_OUT),
+    ];
+    for (settings, whole, scale) in plans() {
+        let setup = Setup::new(&settings, whole, scale, &profile());
+        let in_place = usize::from(setup.guide.in_place);
+        let bright = usize::from(short_blur_weights(0.1 * setup.guide.sigma) != Some(vec![1.0]));
+        // How often each read is blurred: the grids after their blurs, the saturation
+        // and the gradient after theirs, the hue correction where the guide blurs in
+        // place.
+        let blurs = |entry_point: &str, b: u32| match (entry_point, b) {
+            ("prefilter_coefficients", _) => 1,
+            ("prefilter_apply", UV) => 0,
+            ("prefilter_apply", _) | ("corrections_pass", SATURATION) => 1,
+            ("guide_coefficients", GRID_BRIGHTNESS) => bright,
+            ("guide_coefficients", _) => 1,
+            ("guide_apply", GRID_UV | CORRECTIONS) => in_place,
+            ("guide_apply", WEIGHTS) => 0,
+            ("guide_apply", _) => 1,
+            _ => 0,
+        };
+        // What a binding may hold besides its own: the image's corrections where the
+        // guide's grid is the image, and its chromaticity where the guide applies to it.
+        let holds = |b: u32, written: u32| {
+            written == b
+                || matches!(
+                    (b, written),
+                    (GRID_CORRECTIONS, CORRECTIONS) | (GRID_BRIGHTNESS, BRIGHTNESS) | (GRID_UV, UV)
+                )
+        };
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        let prepared = prepared_at(&settings, whole, scale);
+        let mut buffers: Vec<Option<Value>> = vec![None; prepared.scratch.len()];
+        let mut latest: Vec<Value> = Vec::new();
+        for (index, pass) in prepared.passes.iter().enumerate() {
+            let name = pass.entry_point;
+            let buffer = |b: u32| {
+                pass.bindings
+                    .iter()
+                    .find_map(|binding| match binding.resource {
+                        Resource::Scratch(buffer) if binding.binding == b => Some(buffer),
+                        _ => None,
+                    })
+            };
+            let read = |buffers: &[Option<Value>], b: u32| {
+                let buffer = buffer(b).unwrap_or_else(|| panic!("{plan}: {name} binds {b}"));
+                buffers[buffer]
+                    .clone()
+                    .unwrap_or_else(|| panic!("{plan}: {name} reads {b} unwritten"))
+            };
+            if name.starts_with("blur_") || name.starts_with("short_") {
+                let (columns, rows) = (name.contains("_columns"), name.contains("_rows"));
+                if name.starts_with("short_") {
+                    // One dispatch reads and writes at once: no buffer it writes may be
+                    // one it reads or another it writes.
+                    let pairs = line_pairs
+                        .iter()
+                        .filter_map(|&(i, o)| Some((buffer(i)?, buffer(o)?)));
+                    let (ins, outs): (Vec<usize>, Vec<usize>) = pairs.unzip();
+                    for (n, out) in outs.iter().enumerate() {
+                        assert!(!ins.contains(out), "{plan}: {name} writes what it reads");
+                        assert!(
+                            !outs[..n].contains(out),
+                            "{plan}: {name} writes a buffer twice"
+                        );
+                    }
+                }
+                for (line_in, line_out) in line_pairs {
+                    let Some(out) = buffer(line_out) else {
+                        continue;
+                    };
+                    let value = read(&buffers, line_in);
+                    if columns {
+                        assert!(latest.contains(&value), "{plan}: {name} of {value:?}");
+                        buffers[out] = Some(Value::Columns(Box::new(value)));
+                        continue;
+                    }
+                    // A rows pass blurs what a columns pass wrote; a tile, the value.
+                    let blurred = match value {
+                        Value::Columns(value) if rows => *value,
+                        value if !rows => value,
+                        value => panic!("{plan}: {name} of {value:?}"),
+                    };
+                    assert!(latest.contains(&blurred), "{plan}: {name} of {blurred:?}");
+                    latest.retain(|v| *v != blurred);
+                    let value = Value::Blurred(Box::new(blurred));
+                    latest.push(value.clone());
+                    buffers[out] = Some(value);
+                }
+                continue;
+            }
+            let (reads, writes) = reads_and_writes(name);
+            for &b in reads {
+                let value = read(&buffers, b);
+                assert!(
+                    latest.contains(&value),
+                    "{plan}: {name} reads {b}: {value:?}, replaced"
+                );
+                assert!(
+                    holds(b, value.written()),
+                    "{plan}: {name} reads {b}: {value:?}"
+                );
+                assert_eq!(
+                    value.blurs(),
+                    blurs(name, b),
+                    "{plan}: {name} reads {b}: {value:?}"
+                );
+            }
+            for &b in writes {
+                let value = Value::Written {
+                    pass: index,
+                    binding: b,
+                };
+                latest.retain(|v| v.written() != b);
+                latest.push(value.clone());
+                buffers[buffer(b).unwrap()] = Some(value);
+            }
+        }
+    }
+}
+
 #[test]
 fn only_the_guide_reads_the_effect_radius() {
     // The prefilter's passes hold neither the effect radius nor the curves.
