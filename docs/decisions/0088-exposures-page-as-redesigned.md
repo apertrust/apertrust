@@ -18,10 +18,11 @@ The wireframe's board for the Exposure tool designs a page that explains itself.
 - **Black level correction**, in both modes, a plain slider with darktable's four decimals ([0030](0030-controls-as-darktables.md)), its tooltip "Recovers clipped near-black colours when lowered slightly. Do not use it to deepen blacks: use Black point in Dynamic Range with AgX."
 - **The Picker group**, in manual mode, last on the page and closed at first, in place of Area exposure mapping: **Target**, a choice, Middle grey, the default; Lightness, its slider under it, 0 to 100 %, its track darktable's ramp of greys; Reference, the reference row under it. Each option has a tooltip saying what it does. A dot marks the closed group while Target is not Middle grey, its tooltip naming what a pick makes of the area. The setting is `tools.exposure.picker_target`.
 
-**The panel explains nothing in text.** Explanations are tooltips and results are one-line readouts. Only two warnings show inline, one line each in the warning colour, shown only after a pick that needs them. They are independent: a pick of clipped pixels that also falls short shows both, the clipped line first, since clipping is why it reads short.
+**The panel explains nothing in text.** Explanations are tooltips and results are one-line readouts. Only the pick's warnings show inline, one line each in the warning colour, shown only after a pick that needs them. Two are independent: a pick of clipped pixels that also falls short shows both, the clipped line first, since clipping is why it reads short. The third is a pick declined, which writes nothing, alone:
 
 - "The area has clipped pixels", its tooltip "Its lightness reads low: pick an area with no clipped highlights";
-- "Exposure at +18 EV: the area is L 12 %, not 50 %". Its tooltip says what limited the pick ("Exposure reached its end of +18 EV"). "Black level was moved to keep black below white" is added only where the pick moved the black.
+- "Exposure at +18 EV: the area is L 12 %, not 50 %". Its tooltip says what limited the pick ("Exposure reached its end of +18 EV"). "Black level was moved to keep black below white" is added only where the pick moved the black;
+- "The area is too dark: Exposure is unchanged", its tooltip "Pick an area that is not black", or "The target is black: Exposure is unchanged", its tooltip "Choose a target lighter than L 0 %", where darktable 5.8.0 declines the pick, the area's or the target's Y at most 1e-5.
 
 **Gone from the page:** the Area exposure mapping group, its area mode and patches, and darktable's measure mode.
 
@@ -75,7 +76,7 @@ The wireframe's board for the Exposure tool designs a page that explains itself.
 
 **What a pick shows.**
 
-- `Shown` gains `warnings: PickWarnings { clipped: bool, short: Option<Short { exposure, reached, target, black }> }`, each warning on its own, both possible at once; `black` is whether the pick moved the black.
+- `Shown` gains `warnings: PickWarnings { clipped: bool, short: Option<Short { exposure, reached, target, black }>, declined: Option<Declined> }`, each warning on its own, the first two possible at once; `black` is whether the pick moved the black; `declined` is `DarkArea` or `BlackTarget`, a pick that wrote nothing.
 - `Reading` gains `input_maximum: [f32; 3]`, what each channel of the operation's input reaches where the sensor saturated (`ImageDesc::maximum`), which the session fills in.
 - Exposure's pick works out the area's L at the exposure written, the black the operation holds included; `short` where Exposure is held at ±18 EV and the area falls short of its target; `clipped` where some channel's maximum over the area reaches 0.99 × that channel's `input_maximum`.
 - The app keeps each tool's `warnings` cleared by the commands that change the tool's values from outside a pick. For a picker with a `Row::PickWarnings`, the live region says its warnings first, then each control the pick changed as every picker's does.
