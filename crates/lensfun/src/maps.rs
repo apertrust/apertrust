@@ -510,27 +510,32 @@ fn newton(rd: f64, f: impl Fn(f64) -> f64, derivative: impl Fn(f64) -> f64) -> O
     }
 }
 
-/// A distortion's inverse at one point: the radius `rd = sqrtf(x² + y²)`, Newton's
-/// undistorted radius for it, and the point scaled by `ru / rd`. The point stays where
-/// `rd` is 0, where Newton does not converge, or where `keep` refuses its radius.
-fn undistort(
-    point: [f32; 2],
-    f: impl Fn(f64, f64) -> f64,
-    derivative: impl Fn(f64) -> f64,
-    keep: impl Fn(f64) -> bool,
-) -> [f32; 2] {
+/// A distortion's inverse at one point: the radius `rd = sqrtf(x² + y²)`, `radius`'s
+/// undistorted radius for it, and the point scaled by `ru / rd`. The point stays where `rd`
+/// is 0 or where `radius` finds none.
+fn undistort(point: [f32; 2], radius: impl Fn(f64) -> Option<f64>) -> [f32; 2] {
     let [x, y] = point;
     let rd = f64::from((x * x + y * y).sqrt());
     if rd == 0.0 {
         return point;
     }
-    match newton(rd, |ru| f(ru, rd), derivative) {
-        Some(ru) if keep(ru) => {
+    match radius(rd) {
+        Some(ru) => {
             let ru = ru / rd;
             [(f64::from(x) * ru) as f32, (f64::from(y) * ru) as f32]
         }
-        Some(_) | None => point,
+        None => point,
     }
+}
+
+/// Newton's undistorted radius for `rd`, where it converges and `keep` takes it.
+fn solved(
+    rd: f64,
+    f: impl Fn(f64) -> f64,
+    derivative: impl Fn(f64) -> f64,
+    keep: impl Fn(f64) -> bool,
+) -> Option<f64> {
+    newton(rd, f, derivative).filter(|&ru| keep(ru))
 }
 
 impl CoordMap {
@@ -572,30 +577,52 @@ impl CoordMap {
                 let poly2 = one_minus_k1 + k1 * (x * x + y * y);
                 [x * poly2, y * poly2]
             }
-            CoordMap::UnDistPoly3 { inv_k1 } => {
-                let inv_k1_64 = f64::from(inv_k1);
-                let one_minus_k1_div_k1 = f64::from(((1.0 - 1.0 / inv_k1_64) * inv_k1_64) as f32);
-                let [x, y] = point;
-                let rd = f64::from((x * x + y * y).sqrt());
-                let rd_div_k1 = f64::from((rd * inv_k1_64) as f32);
-                undistort(
-                    point,
-                    |ru, _| ru * ru * ru + ru * one_minus_k1_div_k1 - rd_div_k1,
-                    |ru| 3.0 * ru * ru + one_minus_k1_div_k1,
-                    |ru| ru >= 0.0,
-                )
-            }
+            CoordMap::UnDistPoly3 { .. }
+            | CoordMap::UnDistPoly5 { .. }
+            | CoordMap::UnDistPtLens { .. } => undistort(point, |rd| self.undistorted_radius(rd)),
             CoordMap::DistPoly5 { k1, k2 } => {
                 let ru2 = x * x + y * y;
                 let poly4 = (1.0 + f64::from(k1 * ru2) + f64::from(k2 * ru2 * ru2)) as f32;
                 [x * poly4, y * poly4]
             }
+            CoordMap::DistPtLens { a, b, c } => {
+                let d = (1.0 - f64::from(a) - f64::from(b) - f64::from(c)) as f32;
+                let ru2 = x * x + y * y;
+                let r = ru2.sqrt();
+                let poly3 = a * ru2 * r + b * ru2 + c * r + d;
+                [x * poly3, y * poly3]
+            }
+            CoordMap::Geometry {
+                projection,
+                dist,
+                inv_dist,
+            } => projection.apply(point, dist, inv_dist),
+        }
+    }
+
+    /// The radius a distortion's inverse, `ModifyCoord_UnDist_Poly3`, `_Poly5` or
+    /// `_PTLens`, finds for a point at radius `rd` above 0, in double as lensfun runs it:
+    /// Newton's root where it converges to a radius not negative, `None` where lensfun
+    /// leaves the point, and for every other map.
+    pub fn undistorted_radius(&self, rd: f64) -> Option<f64> {
+        match *self {
+            CoordMap::UnDistPoly3 { inv_k1 } => {
+                let inv_k1_64 = f64::from(inv_k1);
+                let one_minus_k1_div_k1 = f64::from(((1.0 - 1.0 / inv_k1_64) * inv_k1_64) as f32);
+                let rd_div_k1 = f64::from((rd * inv_k1_64) as f32);
+                solved(
+                    rd,
+                    |ru| ru * ru * ru + ru * one_minus_k1_div_k1 - rd_div_k1,
+                    |ru| 3.0 * ru * ru + one_minus_k1_div_k1,
+                    |ru| ru >= 0.0,
+                )
+            }
             CoordMap::UnDistPoly5 { k1, k2 } => {
                 let (k1_64, k2_64) = (f64::from(k1), f64::from(k2));
                 let (k1_3, k2_5) = (f64::from(3.0 * k1), f64::from(5.0 * k2));
-                undistort(
-                    point,
-                    |ru, rd| {
+                solved(
+                    rd,
+                    |ru| {
                         let ru2 = ru * ru;
                         ru * (1.0 + k1_64 * ru2 + k2_64 * ru2 * ru2) - rd
                     },
@@ -606,30 +633,23 @@ impl CoordMap {
                     |ru| ru >= 0.0,
                 )
             }
-            CoordMap::DistPtLens { a, b, c } => {
-                let d = (1.0 - f64::from(a) - f64::from(b) - f64::from(c)) as f32;
-                let ru2 = x * x + y * y;
-                let r = ru2.sqrt();
-                let poly3 = a * ru2 * r + b * ru2 + c * r + d;
-                [x * poly3, y * poly3]
-            }
             CoordMap::UnDistPtLens { a, b, c } => {
                 let d = f64::from((1.0 - f64::from(a) - f64::from(b) - f64::from(c)) as f32);
                 // `4 * a`, `3 * b` and `2 * c` are floats in lensfun, so rounded to f32.
                 let (a4, b3, c2) = (f64::from(4.0 * a), f64::from(3.0 * b), f64::from(2.0 * c));
                 let (a, b, c) = (f64::from(a), f64::from(b), f64::from(c));
-                undistort(
-                    point,
-                    |ru, rd| ru * (a * ru * ru * ru + b * ru * ru + c * ru + d) - rd,
+                solved(
+                    rd,
+                    |ru| ru * (a * ru * ru * ru + b * ru * ru + c * ru + d) - rd,
                     |ru| a4 * ru * ru * ru + b3 * ru * ru + c2 * ru + d,
                     |ru| ru >= 0.0,
                 )
             }
-            CoordMap::Geometry {
-                projection,
-                dist,
-                inv_dist,
-            } => projection.apply(point, dist, inv_dist),
+            CoordMap::Scale { .. }
+            | CoordMap::DistPoly3 { .. }
+            | CoordMap::DistPoly5 { .. }
+            | CoordMap::DistPtLens { .. }
+            | CoordMap::Geometry { .. } => None,
         }
     }
 }
@@ -667,11 +687,19 @@ pub enum SubpixelMap {
 /// TCA poly3's inverse for one channel: `b ru³ + c ru² + v ru = rd` by Newton's method, the
 /// point moved only where it converges to a positive radius.
 fn untca_poly3(point: [f32; 2], v: f32, c: f32, b: f32) -> [f32; 2] {
+    undistort(point, |rd| untca_poly3_radius(rd, v, c, b))
+}
+
+/// The radius TCA poly3's inverse, `ModifyCoord_UnTCA_Poly3`, finds on one channel for a
+/// point at radius `rd` above 0, in double as lensfun runs it: Newton's root of
+/// `b ru³ + c ru² + v ru = rd` where it converges to a positive radius, `None` where
+/// lensfun leaves the point.
+pub fn untca_poly3_radius(rd: f64, v: f32, c: f32, b: f32) -> Option<f64> {
     let (v, c64, b64) = (f64::from(v), f64::from(c), f64::from(b));
     let (b3, c2) = (f64::from(3.0 * b), f64::from(2.0 * c));
-    undistort(
-        point,
-        |ru, rd| {
+    solved(
+        rd,
+        |ru| {
             let ru2 = ru * ru;
             b64 * ru2 * ru + c64 * ru2 + v * ru - rd
         },

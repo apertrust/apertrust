@@ -33,6 +33,7 @@ mod choices;
 pub mod defaults;
 mod kept;
 mod notes;
+pub mod rim;
 mod setup;
 
 pub use choices::{text_choices_with, text_chosen_with};

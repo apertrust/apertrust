@@ -71,7 +71,9 @@ pub use lens::{
     DistortionModel, Lens, LensType, TcaModel, VignettingModel,
 };
 pub use lookup::{Found, Search};
-pub use maps::{ColourMap, CoordMap, NEWTON_EPS, Projection, STAND_IN, SubpixelMap};
+pub use maps::{
+    ColourMap, CoordMap, NEWTON_EPS, Projection, STAND_IN, SubpixelMap, untca_poly3_radius,
+};
 pub use modifier::{Callback, Modifier, Modify, Settings, hugin_focal_correction};
 pub use mount::Mount;
 pub use strings::MlStr;
