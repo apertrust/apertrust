@@ -47,8 +47,9 @@ pub mod registry {
 }
 
 use registry::{
-    CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_LOWER_SLOW_DRAGS,
-    ENGINE_MEMORY_BUDGET, ENGINE_TONE_MAPPER, PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
+    CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_FREEZE_SLOW_DRAGS,
+    ENGINE_LOWER_SLOW_DRAGS, ENGINE_MEMORY_BUDGET, ENGINE_TONE_MAPPER,
+    PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
 };
 
 /// A gigabyte of `cache.limit`, as disks count it.
@@ -161,6 +162,9 @@ pub struct Options {
     /// `engine.lower_slow_drags`: whether a slow slider drag at Fit renders at a lower scale
     /// (decision 132).
     pub lower_slow_drags: bool,
+    /// `engine.freeze_slow_drags`: whether a slow slider drag may freeze a heavy
+    /// operation's whole-image results (decision 176).
+    pub freeze_slow_drags: bool,
     /// `engine.tone_mapper`: the method a photo with no edit starts on (decision 142).
     pub tone_mapper: Method,
     /// Where each came from: the adapter's, the budget's, then the backend's.
@@ -170,7 +174,7 @@ pub struct Options {
 impl Options {
     /// What a session on `gpu` renders its photo within ([`Session::start`]): the budget,
     /// [`Options::budget`], the zoomed view's margin, the warp interpolator, whether slow
-    /// drags are lowered and the method a photo with no edit starts on.
+    /// drags are lowered and frozen, and the method a photo with no edit starts on.
     ///
     /// [`Session::start`]: crate::session::Session::start
     pub fn view(&self, gpu: &GpuContext) -> ViewOptions {
@@ -182,6 +186,7 @@ impl Options {
             anticipate_move: self.anticipate_move,
             warp_interpolator: self.warp_interpolator,
             lower_slow_drags: self.lower_slow_drags,
+            freeze_slow_drags: self.freeze_slow_drags,
             tone_mapper: self.tone_mapper,
         }
     }
@@ -293,6 +298,10 @@ impl Options {
             Some(value) => (value, Source::kept(store, &ENGINE_LOWER_SLOW_DRAGS)),
             None => (ENGINE_LOWER_SLOW_DRAGS.default(), Source::Default),
         };
+        let (freeze_slow_drags, freeze_from) = match store.kept(&ENGINE_FREEZE_SLOW_DRAGS) {
+            Some(value) => (value, Source::kept(store, &ENGINE_FREEZE_SLOW_DRAGS)),
+            None => (ENGINE_FREEZE_SLOW_DRAGS.default(), Source::Default),
+        };
         let by = instead.map(|instead| (instead.backend, instead.by));
         let (backend, backend_from, backend_shown) = backend(store, flags, by, variable, finds);
         let (adapter_id, budget_id) = (ENGINE_ADAPTER.id, ENGINE_MEMORY_BUDGET.id);
@@ -306,6 +315,8 @@ impl Options {
         tracing::debug!(target: "settings", "{warp_id}: {warp}, from: {warp_from}");
         let lower_id = ENGINE_LOWER_SLOW_DRAGS.id;
         tracing::debug!(target: "settings", "{lower_id}: {lower_slow_drags}, from: {lower_from}");
+        let freeze_id = ENGINE_FREEZE_SLOW_DRAGS.id;
+        tracing::debug!(target: "settings", "{freeze_id}: {freeze_slow_drags}, from: {freeze_from}");
         let tone_mapper = tone_mapper(store);
         Options {
             gpu: GpuOptions {
@@ -317,6 +328,7 @@ impl Options {
             anticipate_move,
             warp_interpolator,
             lower_slow_drags,
+            freeze_slow_drags,
             tone_mapper,
             sources: [adapter_from, budget_from, backend_from],
         }

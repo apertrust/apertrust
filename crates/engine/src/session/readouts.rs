@@ -665,21 +665,26 @@ impl Readouts {
     }
 
     /// Asks `pipeline`, the viewport's, for the readouts a render counts now: none in a
-    /// render at a slider drag's lower scale, so no reading is of a lowered plan (decision
-    /// 132). Notes whether the render records a count.
+    /// render `approximate`, at a slider drag's lower scale or frozen, so no reading is of
+    /// a lowered or frozen plan (decisions 132 and 176). Notes whether the render records
+    /// a count.
     pub(super) fn ask_pipeline(
         &mut self,
         gpu: &GpuContext,
         pipeline: &mut Pipeline,
-        lowered: bool,
+        approximate: bool,
     ) {
         self.resolve(pipeline.plan());
-        let counting = if lowered { Vec::new() } else { self.counting() };
+        let counting = if approximate {
+            Vec::new()
+        } else {
+            self.counting()
+        };
         pipeline.ask_readouts(gpu, &counting);
         // A readout asked with no count of where it is counted now, whose counts there went
         // to it before it moved and came back, is counted again.
         for readout in self.readouts.iter().filter(|readout| readout.wanted()) {
-            if let (false, Some(at)) = (lowered, readout.at)
+            if let (false, Some(at)) = (approximate, readout.at)
                 && readout.key != readout.key(pipeline)
             {
                 pipeline.recount(readout.operation, at, readout.readout);
@@ -819,7 +824,7 @@ impl Engine {
     /// made since are read back too, as a tool picker's that counted a due readout. With the
     /// memory freed, a frame first where the photo mode's place moved.
     pub(super) fn read_out_alone(&mut self, events: &mut Vec<Event>) {
-        if self.readouts.failed || self.lowered() {
+        if self.readouts.failed || self.approximate() {
             return;
         }
         let places = self.mode_places();

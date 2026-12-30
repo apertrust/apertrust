@@ -19,14 +19,16 @@
 //! [`Pass::frozen_in_drag`], which must be among its whole-image passes and bind no
 //! output ([`refuse_misplaced`]), and in a plan of the frozen layout
 //! (`ImageContext::drag_freeze`) the key of their results, [`Frozen`], which holds while
-//! only the operation's input changes, as through a drag of a tool before it.
+//! only the operation's input changes, as through a drag of a tool before it; the
+//! operations a drag's step would freeze, [`freezing`]; and the gesture's choice with
+//! decision 132's scale, [`DragChoice`], which the session and `preview --change` make.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use apertrust_plugin::{ImageDesc, Pass, Resource};
 
-use super::PlanError;
 use super::builder::{format_code, hash_passes, whole_image_passes};
+use super::{DragCost, Lowering, Pipeline, Plan, PlanError, drag_scale_within, mebibytes};
 
 /// An operation's frozen passes in a plan of the frozen layout, and the key of their
 /// results (decision 176): a drag's step skips the passes the operation marks
@@ -67,6 +69,164 @@ pub(super) fn frozen(
     Some(Frozen {
         key: hasher.finish(),
     })
+}
+
+/// Whether a slow drag's step from `from`, the first of `plan`'s operations the
+/// gesture's tool binds, may freeze an operation after it: one marks a pass
+/// [`Pass::frozen_in_drag`], as it does in either layout, so the step's plan in the frozen
+/// layout is worth making ([`freezing`]).
+pub(super) fn may_freeze(plan: &Plan, from: usize) -> bool {
+    (plan.operations.iter().skip(from + 1))
+        .any(|op| op.passes.iter().any(|pass| pass.frozen_in_drag))
+}
+
+/// The operations a slow drag's step would freeze (decision 176, Which drags freeze): of
+/// `frozen`, the step's plan in the frozen layout, those after `from`, the first operation
+/// the gesture's tool binds, with a frozen key; but, where `zoomed`, none whose whole-image
+/// result the detail borrows ([`Plan::lends`]), so the detail never reads a frozen result.
+/// As indices into the plan's operations, which `ordinary`, the step's plan in the
+/// ordinary layout, shares. None where the frozen layout does not fit `budget`, its extra
+/// scratch counted as all scratch is, so that it tiles or passes the budget, said under
+/// `-d memory`: decision 132 then chooses from the exact cost.
+pub(super) fn freezing(
+    ordinary: &Plan,
+    frozen: &Plan,
+    from: usize,
+    budget: u64,
+    zoomed: bool,
+) -> Vec<usize> {
+    let ids = |plan: &Plan| plan.operations.iter().map(|op| op.id).collect::<Vec<_>>();
+    if ids(ordinary) != ids(frozen) {
+        return Vec::new();
+    }
+    let freezing: Vec<usize> = (frozen.operations.iter().enumerate())
+        .filter(|&(index, op)| {
+            index > from && op.frozen.is_some() && !(zoomed && frozen.lends(op).is_some())
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let tiles = frozen.tiled.is_some() && ordinary.tiled.is_none();
+    let passes = !freezing.is_empty() && frozen.bytes() > budget;
+    if may_freeze(ordinary, from) && (tiles || passes) {
+        tracing::debug!(
+            target: "memory",
+            "drag: does not freeze: its frozen layout, {:.0} MiB, {} the {:.0} MiB budget",
+            mebibytes(frozen.bytes()),
+            if tiles { "tiles within" } else { "passes" },
+            mebibytes(budget)
+        );
+        return Vec::new();
+    }
+    freezing
+}
+
+/// What a slow slider drag's step chooses its gesture's choice with (decisions 132 and
+/// 176), the session's at Fit and zoomed, `preview --change`'s at Fit.
+#[derive(Debug, Clone, Copy)]
+pub struct DragChoice {
+    /// Whether the view is zoomed past Fit: the fitted frame beside the detail may freeze
+    /// but is never lowered, and no operation whose whole-image result the detail borrows
+    /// freezes.
+    pub zoomed: bool,
+    /// Whether the gesture may freeze: `engine.freeze_slow_drags` on, and the drag no
+    /// geometry drag.
+    pub freezes: bool,
+    /// Whether it may be lowered: `engine.lower_slow_drags` on.
+    pub lowers: bool,
+    /// The step's budget and the lowered step's target, in milliseconds, `DRAG_BUDGET`
+    /// and `DRAG_TARGET`; `None` where no drag is slow, as in a session test that sets no
+    /// budget, every drag then exact at the fitted scale.
+    pub budget: Option<[f64; 2]>,
+    /// The GPU memory the fitted plan is made within, in bytes.
+    pub memory: u64,
+}
+
+/// A gesture's choice ([`DragChoice::of`]) and what it was made from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DragChosen {
+    pub lowering: Lowering,
+    /// The step's exact cost, at the fitted scale, nothing frozen.
+    pub exact: DragCost,
+    /// Its cost with the operations of `freezing` frozen, where any would freeze.
+    pub frozen: Option<DragCost>,
+    /// The operations it would freeze, as indices into the step's plan's operations.
+    pub freezing: Vec<usize>,
+}
+
+impl DragChoice {
+    /// The choice for a step whose plan, as decision 16's hold takes it, is `held`, from
+    /// `from`, the first of its operations the drag's tool binds, by the times `previous`
+    /// kept from the last render, of the plan as it renders, `hosted`, its readouts hosted
+    /// ([`Lowering::choose`]); `None` while a pass it reruns has no time, and past Fit
+    /// where no operation may freeze, which decision 132 leaves exact. The operations it
+    /// would freeze are those of `frozen`, the step's plan in the frozen layout at the
+    /// fitted scale, planned only where one may (`freezing`).
+    pub fn of(
+        &self,
+        previous: Option<&Pipeline>,
+        held: &Plan,
+        from: usize,
+        hosted: impl FnOnce() -> Plan,
+        frozen: impl FnOnce() -> Option<Plan>,
+    ) -> Option<DragChosen> {
+        let may_freeze = self.freezes && may_freeze(held, from);
+        if self.zoomed && !may_freeze {
+            return None;
+        }
+        let hosted = hosted();
+        let previous = previous?;
+        let exact = previous.drag_cost(&hosted, from, &[])?;
+        let Some([budget, target]) = self.budget else {
+            return Some(DragChosen {
+                lowering: Lowering::Fitted,
+                exact,
+                frozen: None,
+                freezing: Vec::new(),
+            });
+        };
+        let freezing = (may_freeze.then(frozen).flatten())
+            .map(|frozen| freezing(held, &frozen, from, self.memory, self.zoomed))
+            .unwrap_or_default();
+        // Zoomed, where nothing freezes, the gesture stays exact, decided once.
+        if self.zoomed && freezing.is_empty() {
+            return Some(DragChosen {
+                lowering: Lowering::Fitted,
+                exact,
+                frozen: None,
+                freezing,
+            });
+        }
+        let frozen = (!freezing.is_empty())
+            .then(|| previous.drag_cost(&hosted, from, &freezing))
+            .flatten();
+        let lowers = self.lowers && !self.zoomed;
+        let scale = |cost| {
+            lowers
+                .then(|| drag_scale_within(cost, budget, target))
+                .flatten()
+        };
+        let lowering = Lowering::choose(exact, frozen, budget, scale);
+        let frozen_ms = frozen.map_or_else(
+            || "nothing frozen".to_owned(),
+            |frozen| format!("{:.2} ms frozen", frozen.total_ms()),
+        );
+        tracing::debug!(target: "pipe", "drag: {:.2} ms a step, {:.2} ms of it at full resolution, {frozen_ms}: {}", exact.total_ms(), exact.full_ms, lowering.name());
+        Some(DragChosen {
+            lowering,
+            exact,
+            frozen,
+            freezing,
+        })
+    }
+}
+
+/// The operations of `plan` that freeze in it, its plan of the frozen layout's operations
+/// with a frozen key, in its order: none in a plan of the ordinary layout.
+pub fn frozen_operations(plan: &Plan) -> Vec<&'static str> {
+    (plan.operations.iter())
+        .filter(|op| op.frozen.is_some())
+        .map(|op| op.id)
+        .collect()
 }
 
 /// Refuses a pass of the operation `id` marked [`Pass::frozen_in_drag`] that is not one of

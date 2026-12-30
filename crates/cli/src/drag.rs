@@ -32,8 +32,8 @@ use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{
-    self, DragCost, Hold, Holding, Instance, Limits, Lowering, Pipe, Pipeline, PlanError,
-    drag_scale, scale_name,
+    self, DRAG_BUDGET, DragCost, Hold, Holding, Instance, Limits, Lowering, Pipe, Pipeline,
+    PlanError, drag_scale, scale_name,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 
@@ -314,9 +314,16 @@ pub(crate) async fn time(
         };
         // A step lowered as the session lowers it at Fit, the release at the fitted scale.
         let planned = if dragging {
-            let lower = |scale| plan.lowered(&stepped, scale);
-            let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
-            lowering.plan(fitted, hold, lower, cost, |cost| chosen(plan.lowers, cost))
+            let at = |scale: Option<f64>, _frozen| match scale {
+                Some(scale) => plan.lowered(&stepped, scale),
+                None => plan.fitted(&stepped),
+            };
+            let choose = |held: &pipeline::Plan| {
+                let cost = step_cost(&pipeline, held, changes)?;
+                let scale = |cost| chosen(plan.lowers, cost);
+                Some(Lowering::choose(cost, None, DRAG_BUDGET, scale))
+            };
+            lowering.plan(fitted, hold, at, choose)
         } else {
             lowering = Lowering::default();
             hold(fitted)

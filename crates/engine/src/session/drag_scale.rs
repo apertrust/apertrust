@@ -35,10 +35,11 @@ impl Engine {
         tracing::debug!(target: "settings", "engine.lower_slow_drags: {on}, from the client");
     }
 
-    /// Whether the open photo's slider drag renders at a lower scale (decision 132): a
-    /// tool's picker then measures nothing, in a render or alone.
-    pub(super) fn lowered(&self) -> bool {
-        (self.open.as_ref()).is_some_and(|open| open.viewport.lowering.scale().is_some())
+    /// Whether the open photo's slider drag renders approximately, at a lower scale
+    /// (decision 132) or frozen (decision 176): a tool's picker and the readouts then
+    /// measure nothing, in a render or alone.
+    pub(super) fn approximate(&self) -> bool {
+        (self.open.as_ref()).is_some_and(|open| open.viewport.lowering.approximate())
     }
 }
 

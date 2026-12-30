@@ -26,6 +26,7 @@ mod controls;
 mod crop_frame;
 mod device_lost;
 mod disk_cache;
+mod drag_freeze;
 mod drag_scale;
 mod fields;
 mod folders;
