@@ -94,8 +94,10 @@ pub(super) fn buttons_row(
 /// from its publishing tool's own `publish` on the values `states` show for that tool, its
 /// defaults included, and the computed values the session reported with them, on `image`
 /// (decision 107): what the action is given of the rest of the edit, and nothing else. A fact
-/// whose tool is not built or gives none is left out, and so is one whose tool's code panics:
-/// the tool's code never takes the UI thread down.
+/// whose tool is not built, is off or gives none is left out, and so is one whose tool's
+/// code panics: a tool that is off changes no other tool's result (decision 32), and the
+/// tool's code never takes the UI thread down. An action reads a fact left out as darktable
+/// does, Match Exposure Exposure's as 0.
 pub fn published(
     tools: &[&dyn ProcessingTool],
     states: &[ToolState],
@@ -116,6 +118,9 @@ pub fn published(
         let (Some(publisher), Some(state)) = (publisher, state) else {
             continue;
         };
+        if !state.always_on && !state.enabled {
+            continue;
+        }
         let shown = values(state);
         let computed: Vec<(&str, f32)> = (state.computed.iter())
             .filter_map(|computed| Some((computed.id, computed.value?)))
