@@ -1201,7 +1201,7 @@ impl Engine {
     /// A turn whose device is lost (`reason`; decision 145): nothing more computes or
     /// draws, so the first such turn saves the photo's edit, which no GPU holds, closes
     /// the photo and tells it once, and every command of the turns after is refused with
-    /// it. `taken` counts the turn's commands as applied.
+    /// it. `taken` counts the turn's commands as applied, after the save.
     fn device_lost(&mut self, reason: &str, commands: usize, taken: u64) -> Vec<Event> {
         let refused: Vec<Event> = (taken - commands as u64 + 1..=taken)
             .map(|command| {
@@ -1211,12 +1211,13 @@ impl Engine {
                 })
             })
             .collect();
-        self.applied = self.applied.max(taken);
         let mut events = Vec::new();
         if !std::mem::replace(&mut self.lost_told, true) {
             let picking = self.pickers.on();
-            // What the edit holds is written, though the photo can no longer be drawn.
+            // What the edit holds is written, though the photo can no longer be drawn. The
+            // write answers the commands before the turn's, never the ones it refuses.
             events = self.save_unsaved();
+            self.applied = self.applied.max(taken);
             self.close();
             // A fitted frame owed to a detail one is owed to no photo now: its wait would
             // never end, the loop finding it due at every turn.
@@ -1224,6 +1225,7 @@ impl Engine {
             self.view.overview_retry = None;
             events.extend(self.start_again(SessionError::DeviceLost(reason.to_owned()), picking));
         }
+        self.applied = self.applied.max(taken);
         events.extend(refused);
         // The photos a batch's job hands over meanwhile, which no live photo takes now: handed
         // to the writer, so the job goes on to its end.

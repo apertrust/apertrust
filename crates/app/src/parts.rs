@@ -20,6 +20,7 @@
 //! them with no window, render state or device, so the tests make theirs the same way.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use apertrust_ui::Locale;
 use eframe::egui_wgpu;
@@ -29,7 +30,7 @@ use crate::platform::Platform;
 use crate::recents::Recents;
 use crate::session_link::SessionLink;
 use crate::settings::{Keeper, Settings};
-use crate::{dialog_host, hardware, presets, recovery, storage, workspaces};
+use crate::{dialog_host, hardware, lost, presets, recovery, storage, workspaces};
 
 /// The parts of the app [`crate::App::with`] puts together.
 pub(crate) struct Parts {
@@ -70,4 +71,7 @@ pub(crate) struct Parts {
     /// The present mode the window's surface is to take at its first frame, none to leave
     /// eframe's.
     pub(crate) present_mode: Option<egui_wgpu::wgpu::PresentMode>,
+    /// What ends the app where its graphics device is lost (decision 145), on the window's
+    /// device, or none in a test.
+    pub(crate) lost: Arc<lost::Ending>,
 }

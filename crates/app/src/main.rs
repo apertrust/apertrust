@@ -88,6 +88,7 @@ mod jobs;
 mod launch;
 mod learn;
 mod log_window;
+mod lost;
 mod menus;
 mod metadata;
 mod mirror;
@@ -269,6 +270,9 @@ struct App {
     tag_failed: bool,
     /// The present mode the window is still to take ([`present_mode`]), at its first frame.
     present_mode: Option<egui_wgpu::wgpu::PresentMode>,
+    /// What ends the app, with a message, where the graphics device is lost (decision 145;
+    /// [`lost`]).
+    lost: Arc<lost::Ending>,
     /// The window's frame times under `-d perf` ([`App::time_frame`]).
     frame_times: frame_times::FrameTimes,
     /// Whether placing the window's buttons in the Toolbar failed, reported once.
@@ -1045,6 +1049,12 @@ impl App {
             state.queue.clone(),
             gate,
         );
+        // The window's device lost ends the app with a message, before and after a frame
+        // draws on it (decision 145); a panic on it is that end's too.
+        let lost = Arc::new(lost::Ending::new(Some(gpu.clone()), Arc::new(lost::System)));
+        lost::install_hook(Arc::clone(&lost));
+        #[cfg(debug_assertions)]
+        lost::rehearse(&gpu, &cc.egui_ctx);
         // What Settings' In use line says: the adapter the window opened, the engine's
         // (decision 82), whether the setting chose it, the graphics APIs this build has,
         // and how its list of graphics cards is made; and the values this run started
@@ -1104,6 +1114,7 @@ impl App {
                 hardware,
                 notice,
                 present_mode,
+                lost,
             },
         );
         if wayland {
@@ -1172,6 +1183,7 @@ impl App {
             hardware,
             notice,
             present_mode,
+            lost,
         } = parts;
         keep_log(&kept, &settings.log);
         let ask = &apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
@@ -1289,6 +1301,7 @@ impl App {
             panels: Panels::default(),
             tag_failed: false,
             present_mode,
+            lost,
             frame_times: frame_times::FrameTimes::default(),
             buttons_failed: false,
             shadow_failed: false,
@@ -1925,6 +1938,10 @@ impl eframe::App for App {
         reason = "the frame: each panel in the order egui lays them out"
     )]
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        // The end that `logic` began draws nothing more on the device (decision 145).
+        if self.lost.begun() {
+            return;
+        }
         // On Android, within the system bars the window is drawn under (decision 122).
         let mut within = platform::within_bars(ui);
         let ui = within.as_mut().unwrap_or(ui);
@@ -2259,7 +2276,8 @@ impl eframe::App for App {
     /// order rules, each held by a test in `tests/frame_steps.rs` that fails when the two
     /// steps it orders swap, but the fourth's and the sixth's halves before the menus'
     /// choices, untested as the tests have no native menus, and the fourth's before the
-    /// dialogs' outputs; steps no rule orders may move:
+    /// dialogs' outputs; steps no rule orders may move. A lost graphics device ends the app
+    /// before any of them, the frame going no further (`App::end_if_lost`, decision 145):
     ///
     /// 1. The photo mode on is followed before the drain and again after it, so a picker
     ///    the engine refuses before its first reading is seen to turn on and off
@@ -2279,6 +2297,11 @@ impl eframe::App for App {
     /// 8. The Undo and Redo words come last, in the language Settings may just have
     ///    changed.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Before anything runs or draws on the device: a lost one ends the app with a
+        // message (decision 145), and the frame goes no further.
+        if self.end_if_lost(ctx) {
+            return;
+        }
         // The start marker goes once a frame has been drawn into the window (decision 82).
         self.start_marker.frame(ctx);
         self.follow_pinch(ctx, frame);

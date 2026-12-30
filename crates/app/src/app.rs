@@ -29,6 +29,7 @@ mod export;
 mod hand_offs;
 mod help;
 mod kept;
+mod lost;
 mod opening;
 mod presets;
 mod samples;

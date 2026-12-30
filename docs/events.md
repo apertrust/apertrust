@@ -411,7 +411,7 @@ The others stand alone:
 | `Readouts` | The readouts off for the rest of the session, never the frame |
 | `Panicked` | A bug; the photo is dropped unsaved |
 | `Stopped` | The engine thread has ended |
-| `DeviceLost` | The graphics card's device is lost: the open photo's edit is saved and the photo closed, told once, and every later command refused with it (decision 145) |
+| `DeviceLost` | The graphics card's device is lost: the open photo's edit is saved and the photo closed, told once, and every later command refused with it (decision 145); the app says so in the system's alert and ends |
 
 ### Who sends and who receives
 

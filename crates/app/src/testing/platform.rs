@@ -32,6 +32,7 @@ use crate::dialog_host::Parent;
 use crate::dialogs;
 use crate::platform::Platform;
 use crate::pointers::Sharp;
+use crate::testing::lost::Recording;
 use crate::window::{TitleBar, WindowControl, run_title_bar};
 
 /// A stand-in for the open dialog and the person answering it: `answer` is what they
@@ -143,9 +144,16 @@ struct Stand {
     pointer: Option<SystemPointer>,
     pointer_reads: Vec<f32>,
     sharp: Vec<Sharp>,
+    ends: Recording,
 }
 
 impl Standing {
+    /// What the app asked of the world as it ended for a lost graphics device: the system's
+    /// alert, and the process's end.
+    pub(crate) fn ends(&self) -> Recording {
+        self.0.borrow().ends.clone()
+    }
+
     /// The person answering the open dialog.
     pub(crate) fn person(&self) -> RefMut<'_, Person> {
         RefMut::map(self.0.borrow_mut(), |stand| &mut stand.person)

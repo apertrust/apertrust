@@ -158,6 +158,9 @@ pub enum Reaction {
         open: u64,
         result: Result<PathBuf, String>,
     },
+    /// The session told that the graphics device is lost, for this reason (decision 145):
+    /// the app says so and ends, as it does where it finds the loss itself (`lost`).
+    DeviceLost(String),
 }
 
 /// What the Tools panel's editing tabs draw (`docs/gui.md`, The Tools panel): the values
@@ -1103,6 +1106,9 @@ impl Mirror {
             SessionError::Refused { error: refused, .. }
                 if matches!(**refused, SessionError::DeviceLost(_))
         );
+        if let SessionError::DeviceLost(reason) = &error {
+            reactions.push(Reaction::DeviceLost(reason.clone()));
+        }
         if matches!(
             error,
             SessionError::Panicked(_) | SessionError::Stopped | SessionError::DeviceLost(_)
@@ -1468,6 +1474,10 @@ pub struct Saving {
     unsaved: Vec<Sent>,
     /// The session's last values report, which tells a change that changed nothing.
     report: Option<Values>,
+    /// Whether a change sent for the open photo's edit was still unconfirmed when the engine
+    /// ended or its device was lost (decision 145): no write confirmed it, and one the
+    /// session then refused for the loss was never applied, which the end of the app says.
+    dropped: bool,
     /// Why the last write of the open photo's edit failed, until one succeeds.
     pub failure: Option<String>,
     /// The edit file of a photo no longer open whose last write failed, and why: that
@@ -1494,6 +1504,7 @@ impl Saving {
 
     /// Another photo is asked for: the open one's reports are now another photo's.
     fn leaving(&mut self) {
+        self.dropped = false;
         self.unsaved.clear();
         self.report = None;
         self.sidecar = None;
@@ -1505,6 +1516,7 @@ impl Saving {
     /// `photo` opened, for viewing only where `view_only` says so: then no change or
     /// write follows, and the save state says nothing.
     fn opened(&mut self, photo: &Path, view_only: bool) {
+        self.dropped = false;
         self.unsaved.clear();
         self.report = None;
         self.view_only = view_only;
@@ -1596,9 +1608,17 @@ impl Saving {
         self.unsaved.retain(|sent| sent.number != number);
     }
 
-    /// The engine has ended: nothing sent will be written or reported.
+    /// The engine has ended, or its device is lost: nothing sent will be written or reported,
+    /// the changes still unconfirmed noted ([`Saving::dropped`]).
     fn stopped(&mut self) {
+        self.dropped |= !self.unsaved.is_empty();
         self.unsaved.clear();
+    }
+
+    /// Whether a change of the edit was left unconfirmed by the end of the engine or the
+    /// loss of its device, so may not be in the file.
+    pub fn dropped(&self) -> bool {
+        self.dropped
     }
 
     fn write_failed(&mut self, path: &Path, through: u64, why: &str) {
