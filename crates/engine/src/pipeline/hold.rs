@@ -210,8 +210,11 @@ pub(super) fn padded(tight: [u32; 4], stage: [u32; 2], kept: Option<[u32; 4]>) -
 /// start write, its last cache point, the fitted viewport's downscale or the detail's copy
 /// or downscale, and the edit cache, made a quarter larger on each side than the image it
 /// was made for, so a step whose images grow within the band is taken in place. The edit
-/// cache is at least as large as the largest of them, whose buffer it copies whole. What
-/// the plan's operations use of each, `work_used` and `edit_used`, is unchanged.
+/// cache is at least as large as the largest of them, whose buffer it copies whole. The
+/// scratch buffers of the operations after the start grow with the pixels, the square of a
+/// side's headroom, so a whole-image pass's result that grows with a step's image (the
+/// colour equalizer's guided filter) is taken in place as well. What the plan's operations
+/// use of each, `work_used`, `scratch_used` and `edit_used`, is unchanged.
 pub(super) fn headroom(plan: &mut Plan) {
     let Some(&start) = plan.cached.last() else {
         return;
@@ -236,6 +239,14 @@ pub(super) fn headroom(plan: &mut Plan) {
             && edit.buffer_size() < desc.buffer_size()
         {
             *edit = *desc;
+        }
+    }
+    let mut seen = vec![false; plan.scratch.len()];
+    for &index in after.iter().flat_map(|op| &op.scratch) {
+        if !std::mem::replace(&mut seen[index], true) {
+            // A whole number of vec4s, as a binding needs a multiple of its element's size.
+            let grown = (plan.scratch[index] as f64 * HEADROOM * HEADROOM).ceil() as u64;
+            plan.scratch[index] = grown.next_multiple_of(16);
         }
     }
     plan.edit_used = plan.edit_cache;
