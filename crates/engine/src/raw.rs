@@ -117,6 +117,9 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         view: None,
         // The session's, in the live frame's plans alone.
         marks_gamut: false,
+        // The session's, in the viewport plan of a slow drag that freezes alone (decision
+        // 176).
+        drag_freeze: false,
         // A tool's alone, which the session sets for the tool that reads it.
         stage: None,
         // The planner's, from what the plan's temperature applies (decision 27).

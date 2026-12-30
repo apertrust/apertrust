@@ -470,6 +470,12 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
     - 27 to 30 on the RTX 5060, 36 ms;
     - each value waiting for the step before it.
   - The bar's remaining gap is #1868.
+- [ ] 7. A slow drag freezes a heavy operation's whole-image results (C, decision 176, #2399): after the drag's first frozen step, a drag of a tool before it skips the passes the operation marks frozen, the release exact, in pull requests each reviewed before the next:
+  - the operation interface and the planner, `Pass::frozen_in_drag`, `ImageContext::drag_freeze` and the frozen key, built;
+  - the executor's frozen step;
+  - the colour equalizer's frozen layout;
+  - the session's choice with decision 132's scale, measured on the M4, the Radeon 780M and the RTX 5060, with the frozen frame's ΔE2000 against the release's;
+  - then each other heavy operation where freezing pays.
 - [ ] Geometry drags at Fit and zoomed:
   - the fitted scale held within 0.8 to 1.1 through the drag, sharp on release, and the first region of the fitted and the detail pipelines padded, so most steps keep it (decision 16, #1135);
   - built, and measured on the Radeon 780M, lavapipe and the M4;

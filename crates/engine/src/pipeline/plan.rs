@@ -267,6 +267,11 @@ pub struct PlannedOperation {
     /// while the operation's scratch holds their result (decision 15); `None` without
     /// them, and in an export, whose rounds of tiles hold the result by construction.
     pub whole_image: Option<WholeImage>,
+    /// In a plan of the frozen layout (`ImageContext::drag_freeze`; decision 176), outside
+    /// a tiled viewport's tiles, the key of the results of its passes marked
+    /// [`Pass::frozen_in_drag`], which a drag's step keeps while its scratch holds it;
+    /// `None` without such a pass, and in every other plan.
+    pub frozen: Option<Frozen>,
     /// In the viewport, the buffer its passes bind as [`Resource::FullResolution`], the
     /// full-resolution image the downscale read, for an operation whose whole-image
     /// results the viewport computes at full resolution (decision 15); `None` for every
@@ -967,6 +972,17 @@ pub enum PlanError {
         /// Whether what does not fit is the viewport image, which a smaller viewport
         /// makes smaller.
         smaller_fits: bool,
+    },
+    /// A pass marked frozen through a drag that is not one of its operation's whole-image
+    /// passes, or that binds the operation's output (decision 176).
+    #[error(
+        "{operation}: pass {pass} is marked frozen in a drag but is not a whole-image pass, or binds the output"
+    )]
+    Frozen {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        pass: Id,
     },
     /// A detail the zoomed view cannot render yet (decision 99): an operation after
     /// demosaic that reaches past its pixel, a scale above 1 or not above 0, or a region

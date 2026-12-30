@@ -161,6 +161,7 @@ pub fn keys_before_geometry(plan: &Plan) -> Vec<(u64, Option<u64>)> {
                     size,
                     strips: _,
                     bands: _,
+                    frozen_in_drag: _,
                 } = pass;
                 (entry_point, kind, params, tables, bindings, size).hash(&mut hasher);
             }

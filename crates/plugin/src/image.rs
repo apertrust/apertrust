@@ -285,6 +285,17 @@ pub struct ImageContext {
     /// still's and the golden harness's, whose fourth channel passes through.
     #[serde(default)]
     pub marks_gamut: bool,
+    /// For `prepare` alone: whether it lays out its scratch as the frozen layout of a slow
+    /// slider drag (decision 176), every result of its passes marked
+    /// [`Pass::frozen_in_drag`](crate::Pass::frozen_in_drag) that a later pass reads in a
+    /// buffer of its own, which no pass not frozen writes or takes as a free one. Its
+    /// passes are those of the ordinary layout, in the same order with the same bytes:
+    /// only their scratch bindings and the scratch sizes differ, and the two render the
+    /// same frame bit for bit. Set in the viewport plan of a drag that freezes alone,
+    /// outside a tiled viewport; `false` in every other plan, an export's, its rounds', a
+    /// detail's, a still's, a thumbnail's and the golden harness's.
+    #[serde(default)]
+    pub drag_freeze: bool,
     /// For a tool's pure functions alone, a tool that reads it
     /// (`ProcessingDefinition::reads_stage`): the size at full resolution of the stage its
     /// first operation reads, as the edit's operations before it leave the developed image
@@ -526,6 +537,7 @@ impl ImageContext {
             photo_mode: None,
             view: None,
             marks_gamut: false,
+            drag_freeze: false,
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
             cat_source: CatSource::None,
