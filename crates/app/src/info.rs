@@ -596,7 +596,10 @@ impl Lines<'_, '_> {
         rect.left()
     }
 
-    /// The strip's five equal cells under a separator, each split from the next by it.
+    /// The strip's five values under a separator, justified between the lines' text edges
+    /// with a divider midway between neighbours ([`justified`]); where they do not fit
+    /// there, five equal cells across the well, each value centred in its cell and cut.
+    /// Each value's tooltip is over its cell, the dividers its bounds.
     fn strip(&mut self, card: &Card, well: Rect) {
         self.at += self.t.spacing.s;
         let top = self.at;
@@ -607,27 +610,79 @@ impl Lines<'_, '_> {
         let stroke = egui::Stroke::new(self.t.shape.hairline, self.t.colors.separator);
         let painter = self.ui.painter().clone();
         painter.hline(strip.x_range(), top, stroke);
-        let width = strip.width() / STRIP.len() as f32;
         let font = small(self.t);
-        let inset = self.t.spacing.xxs;
-        for (at, shown) in card.strip.iter().enumerate() {
-            let left = strip.left() + width * at as f32;
-            let cell = Rect::from_min_max(pos2(left, top), pos2(left + width, strip.bottom()));
-            if at > 0 {
-                painter.vline(left, cell.y_range(), stroke);
-            }
-            let (text, colour) = match &shown.value {
-                Some(value) => (value.as_str(), self.t.colors.text_strong),
-                None => ("—", self.t.colors.text_disabled),
+        let shown = card.strip.each_ref().map(|shown| match &shown.value {
+            Some(value) => (value.as_str(), self.t.colors.text_strong),
+            None => ("—", self.t.colors.text_disabled),
+        });
+        let whole = shown.map(|(text, colour)| {
+            painter.layout_job(truncated(text, font.clone(), f32::INFINITY, colour))
+        });
+        let widths = whole.each_ref().map(|galley| galley.size().x);
+        let (galleys, lefts, dividers) =
+            match justified(self.left, self.right, widths, self.t.spacing.s) {
+                Some(Placed { lefts, dividers }) => (whole, lefts, dividers),
+                None => {
+                    let width = strip.width() / STRIP.len() as f32;
+                    let room = (width - 2.0 * self.t.spacing.xxs).max(0.0);
+                    let galleys = shown.map(|(text, colour)| {
+                        painter.layout_job(truncated(text, font.clone(), room, colour))
+                    });
+                    let lefts = std::array::from_fn(|at| {
+                        strip.left() + width * (at as f32 + 0.5) - galleys[at].size().x / 2.0
+                    });
+                    let dividers =
+                        std::array::from_fn(|at| strip.left() + width * (at as f32 + 1.0));
+                    (galleys, lefts, dividers)
+                }
             };
-            let room = (cell.width() - 2.0 * inset).max(0.0);
-            let galley = painter.layout_job(truncated(text, font.clone(), room, colour));
+        for (at, galley) in galleys.into_iter().enumerate() {
+            let colour = shown[at].1;
             let size = galley.size();
-            painter.galley(cell.center() - size / 2.0, galley, colour);
-            self.tip(cell, &shown.tip);
+            painter.galley(
+                pos2(lefts[at], strip.center().y - size.y / 2.0),
+                galley,
+                colour,
+            );
+            let from = if at == 0 {
+                strip.left()
+            } else {
+                let divider = dividers[at - 1];
+                painter.vline(divider, strip.y_range(), stroke);
+                divider
+            };
+            let to = dividers.get(at).copied().unwrap_or(strip.right());
+            let cell = Rect::from_min_max(pos2(from, top), pos2(to, strip.bottom()));
+            self.tip(cell, &card.strip[at].tip);
         }
         self.at = strip.bottom();
     }
+}
+
+/// The strip's values' and dividers' places: each value's left, and each divider's x.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Placed {
+    lefts: [f32; STRIP.len()],
+    dividers: [f32; STRIP.len() - 1],
+}
+
+/// Values `widths` wide justified between `left` and `right`: the first starts at `left`,
+/// the last ends at `right`, the gaps between neighbours are equal, and a divider is
+/// midway across each gap. None where a gap would be under `least_gap`, the values
+/// then crowding their dividers.
+fn justified(left: f32, right: f32, widths: [f32; STRIP.len()], least_gap: f32) -> Option<Placed> {
+    let gap = (right - left - widths.iter().sum::<f32>()) / (STRIP.len() - 1) as f32;
+    if gap < least_gap {
+        return None;
+    }
+    let mut lefts = [left; STRIP.len()];
+    let mut dividers = [left; STRIP.len() - 1];
+    for at in 0..STRIP.len() - 1 {
+        let end = lefts[at] + widths[at];
+        dividers[at] = end + gap / 2.0;
+        lefts[at + 1] = end + gap;
+    }
+    Some(Placed { lefts, dividers })
 }
 
 #[cfg(test)]

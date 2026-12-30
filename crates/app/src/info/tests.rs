@@ -427,6 +427,48 @@ fn the_card_is_one_tab_stop_and_ctrl_c_copies_it() {
     );
 }
 
+/// The strip's values go from the left text edge to the right one with equal gaps and a
+/// divider midway across each, and give up where a gap would fall under the least.
+#[test]
+fn the_strip_is_justified_between_the_text_edges() {
+    const GAP: f32 = 6.0;
+    // (left, right, widths)
+    let fits: [(f32, f32, [f32; 5]); 4] = [
+        (10.0, 310.0, [40.0; 5]),
+        (10.0, 310.0, [45.0, 44.0, 52.0, 28.0, 38.0]),
+        (0.0, 230.0, [40.0, 40.0, 40.0, 40.0, 40.0]),
+        (-5.0, 100.0, [1.0, 20.0, 3.0, 0.0, 7.0]),
+    ];
+    for (left, right, widths) in fits {
+        let placed = justified(left, right, widths, GAP)
+            .unwrap_or_else(|| panic!("{widths:?} in {left}..{right} fit"));
+        let ends = |at: usize| placed.lefts[at] + widths[at];
+        assert!((placed.lefts[0] - left).abs() < 1e-3, "{placed:?}");
+        assert!((ends(4) - right).abs() < 1e-3, "{placed:?}");
+        let gaps: Vec<f32> = (0..4).map(|at| placed.lefts[at + 1] - ends(at)).collect();
+        assert!(
+            gaps.iter().all(|gap| (gap - gaps[0]).abs() < 1e-3),
+            "{gaps:?}"
+        );
+        assert!(gaps[0] >= GAP, "{gaps:?}");
+        for (at, divider) in placed.dividers.iter().enumerate() {
+            let middle = (ends(at) + placed.lefts[at + 1]) / 2.0;
+            assert!((divider - middle).abs() < 1e-3, "{at}: {divider} {middle}");
+        }
+    }
+}
+
+/// Values filling the room but for the least gaps still fit; any wider do not.
+#[test]
+fn the_strip_gives_up_where_the_values_do_not_fit() {
+    let widths = [40.0; 5];
+    // 200 of values and four gaps of 6.
+    assert!(justified(0.0, 224.0, widths, 6.0).is_some());
+    assert_eq!(justified(0.0, 223.0, widths, 6.0), None);
+    assert_eq!(justified(0.0, 150.0, widths, 6.0), None);
+    assert_eq!(justified(10.0, 10.0, widths, 6.0), None);
+}
+
 /// Photographs the tool at `width` in the dark and light themes, `name-dark` and
 /// `name-light`.
 fn photograph(name: &str, width: f32, make: fn() -> Scene) {
