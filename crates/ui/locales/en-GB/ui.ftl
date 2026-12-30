@@ -3033,7 +3033,10 @@ export-problem-read-only = Can’t write to “{ $folder }”: it is read-only.
 export-problem-unreadable = Can’t write to “{ $folder }”: { $why }.
 export-problem-too-large = { $format } is at most { $largest } px a side.
 export-problem-no-pixels = The size leaves less than a pixel: { $width } × { $height } px.
-export-problem-failed = The photo can’t be exported at this size: { $why }
+export-problem-failed-tool = The photo can’t be exported at this size: the values of { $tool } can’t be used.
+export-problem-failed-unsupported = The photo can’t be exported at this size: the edit combines settings that { app-name } doesn’t support yet.
+export-problem-failed-unavailable = The photo can’t be exported at this size: this installation lacks something the edit needs.
+export-problem-failed-internal = The photo can’t be exported at this size: something inside { app-name } went wrong.
 # The tooltip of Export while it cannot run; $problem is one of the messages above.
 export-why-path = Fix the path first: { $problem }
 export-why-size = Fix the size first: { $problem }

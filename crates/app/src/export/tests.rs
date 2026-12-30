@@ -19,7 +19,9 @@
 //! rows reflowed to the panel's width, and the tool photographed at the panel's widths and
 //! in the languages.
 
-use apertrust_engine::export_preview::{ActiveSize, FolderCheck, OutputSize, PhotoName};
+use apertrust_engine::export_preview::{
+    ActiveSize, FolderCheck, OutputSize, PhotoName, SizeFailure,
+};
 use apertrust_export::disk::Action;
 use apertrust_ui::components::PanelBody;
 use apertrust_ui::testing::harness;
@@ -1838,6 +1840,76 @@ fn a_size_over_the_format_s_limit_stops_export() {
     answer(&mut harness, 1, p);
     assert!(says(&harness, "JPEG is at most 65535 px a side."));
     assert!(disabled(&harness, Role::Button, "Export 1 photo"));
+}
+
+#[test]
+fn a_failed_edit_stops_export_in_words_of_its_kind() {
+    let mut harness = open();
+    let mut p = preview();
+    p.size = Some(ActiveSize {
+        source: PathBuf::from("/Users/anna/Pictures/IMG_2041.ARW"),
+        size: Err(SizeProblem::Failed(SizeFailure::Internal)),
+    });
+    answer(&mut harness, 1, p);
+    assert!(says(
+        &harness,
+        "The photo can’t be exported at this size: something inside Apertrust went wrong."
+    ));
+    assert!(disabled(&harness, Role::Button, "Export 1 photo"));
+}
+
+#[test]
+fn each_kind_of_failed_edit_is_worded_in_each_language_with_no_english_detail() {
+    let kinds = [
+        (
+            SizeFailure::Tool { tool: "exposure" },
+            "The photo can’t be exported at this size: the values of Exposure can’t be used.",
+            "Belichtung",
+            "Ekspozycja",
+            "Експозиція",
+        ),
+        (
+            SizeFailure::Unsupported,
+            "The photo can’t be exported at this size: the edit combines settings that Apertrust doesn’t support yet.",
+            "noch nicht unterstützt",
+            "jeszcze nie obsługuje",
+            "ще не підтримує",
+        ),
+        (
+            SizeFailure::Unavailable,
+            "The photo can’t be exported at this size: this installation lacks something the edit needs.",
+            "fehlt etwas",
+            "brakuje czegoś",
+            "бракує того",
+        ),
+        (
+            SizeFailure::Internal,
+            "The photo can’t be exported at this size: something inside Apertrust went wrong.",
+            "schiefgelaufen",
+            "coś poszło",
+            "пішло не так",
+        ),
+    ];
+    for (failure, english, de, pl, uk) in kinds {
+        let problem = SizeProblem::Failed(failure);
+        let say = |locale| size_problem(&Translator::new(locale), &problem);
+        assert_eq!(say(Locale::EnGb), english, "{failure:?}");
+        // American English inherits British English's words where none differ.
+        assert_eq!(say(Locale::EnUs), english, "{failure:?}");
+        for (locale, word) in [(Locale::De, de), (Locale::Pl, pl), (Locale::Uk, uk)] {
+            let words = say(locale);
+            assert!(words.contains(word), "{locale:?} {failure:?}: {words}");
+            // The message is worded in the language: no id, no placeholder, no English.
+            assert!(
+                !words.contains("export-problem") && !words.contains('{'),
+                "{words}"
+            );
+            assert!(
+                !words.contains("exported") && !words.contains("Exposure"),
+                "{words}"
+            );
+        }
+    }
 }
 
 // The button and the keys.

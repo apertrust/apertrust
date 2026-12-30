@@ -31,7 +31,9 @@ use apertrust_tools::testing::{self as tools, Sample};
 use super::*;
 use crate::gpu::GpuContext;
 use crate::session::open::{self, Metadata, Mosaic};
-use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
+use crate::session::{
+    Command, ControlValue, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions,
+};
 use crate::testing::gpu;
 use crate::testing::{Hold, path_in};
 
@@ -702,8 +704,100 @@ fn a_size_larger_than_the_format_holds_is_told_as_such() {
             height: 50_000
         }
     );
-    let other = SizeError::Size(apertrust_export::Error::Quality(3));
-    assert!(matches!(size_problem(other), SizeProblem::Failed(_)));
+}
+
+#[test]
+fn each_way_the_plan_fails_is_one_kind_a_person_can_tell_apart() {
+    use apertrust_plugin::{NotPorted, Unavailable};
+    let kind = |error: PlanError| match size_problem(SizeError::Plan(error)) {
+        SizeProblem::Failed(kind) => kind,
+        other => panic!("not a failure: {other:?}"),
+    };
+    // A setting combination the port does not cover yet.
+    let not_ported = NotPorted {
+        operation: "exposure",
+        what: "a mode",
+    };
+    assert_eq!(
+        kind(PlanError::NotPorted(not_ported)),
+        SizeFailure::Unsupported
+    );
+    // What this install lacks, whatever it is: none of its English is in the kind.
+    let unavailable = Unavailable {
+        operation: "lens",
+        what: "the Lensfun method",
+        why: "no database".to_owned(),
+    };
+    assert_eq!(
+        kind(PlanError::Unavailable(unavailable)),
+        SizeFailure::Unavailable
+    );
+    // Any other: a fault of Apertrust's own.
+    assert_eq!(
+        kind(PlanError::TileInput(Pixels::Mosaic16)),
+        SizeFailure::Internal
+    );
+    assert_eq!(
+        kind(PlanError::Readout {
+            operation: "exposure",
+            readout: "histogram",
+        }),
+        SizeFailure::Internal
+    );
+    // And the size's own arithmetic, where it fails in a way the size never does.
+    let encoder = SizeError::Size(apertrust_export::Error::Quality(3));
+    assert_eq!(
+        size_problem(encoder),
+        SizeProblem::Failed(SizeFailure::Internal)
+    );
+}
+
+#[test]
+fn a_tool_whose_values_cannot_be_used_is_named_in_the_size_problem() {
+    use apertrust_tools::testing::Faulty;
+    let out = scratch("size-tool");
+    let raws = photos(&out, &["a.ARW"]);
+    let path = path_in(&out, "$(FILE.NAME)");
+    let mut open = active(&raws[0], false);
+    let image = tools::image();
+    let base = apertrust_tools::Base::new(OPERATIONS, &image);
+    // Its binding sets a parameter it does not own.
+    open.edit
+        .set_control(&Faulty, "stray", ControlValue::Bool(true), &image, &base)
+        .expect("a value the control takes");
+    let mut job = run(raws, settings(&path, OnConflict::Skip), Some(open));
+    job.tools = vec![&Faulty];
+    let size = preview(&job).size.expect("a size").size;
+    assert_eq!(
+        size,
+        Err(SizeProblem::Failed(SizeFailure::Tool { tool: "faulty" }))
+    );
+}
+
+#[test]
+fn a_size_failure_crosses_the_protocol_as_its_kind_with_no_text() {
+    for (failure, json) in [
+        (
+            SizeFailure::Tool { tool: "exposure" },
+            r#"{"type":"Failed","data":{"type":"Tool","data":{"tool":"exposure"}}}"#,
+        ),
+        (
+            SizeFailure::Unsupported,
+            r#"{"type":"Failed","data":{"type":"Unsupported"}}"#,
+        ),
+        (
+            SizeFailure::Unavailable,
+            r#"{"type":"Failed","data":{"type":"Unavailable"}}"#,
+        ),
+        (
+            SizeFailure::Internal,
+            r#"{"type":"Failed","data":{"type":"Internal"}}"#,
+        ),
+    ] {
+        let problem = SizeProblem::Failed(failure);
+        assert_eq!(serde_json::to_string(&problem).unwrap(), json);
+        assert_eq!(serde_json::from_str::<SizeProblem>(json).unwrap(), problem);
+    }
 }
 
 #[test]
