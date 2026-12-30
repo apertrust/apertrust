@@ -204,7 +204,7 @@ impl Disk {
         if name.is_empty() || ends_in_separator(&name) {
             return Err(Error::NoName(name));
         }
-        Ok(name)
+        Ok(system_separators(&name))
     }
 
     /// Makes the photo's folder, applies On conflict and gives the file to write, or says
@@ -569,6 +569,14 @@ pub fn home_for_tilde(text: &str, home: Option<&Path>) -> String {
     // Forward slashes, which a pattern reads as it reads any other: a `\` would escape.
     let home = home.to_string_lossy().replace('\\', "/");
     format!("{}{rest}", home.trim_end_matches('/'))
+}
+
+/// `path`, as a pattern writes it with `/`, in the system's own separator: `\` on Windows,
+/// which takes `/` too but shows `\`, so a file or folder an export names reads as the
+/// system names it, and the same text elsewhere. A pattern's `/` is always a separator,
+/// since no file name holds one. Public for the folder an export job names.
+pub fn system_separators(path: &str) -> String {
+    path.replace('/', std::path::MAIN_SEPARATOR_STR)
 }
 
 /// Whether an export's photos can go to a folder, asked without making it or writing

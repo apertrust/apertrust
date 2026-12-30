@@ -605,15 +605,20 @@ impl Hand for Handing<'_, '_> {
 /// The job that exports `run`'s photos, its renders handed to the engine thread through
 /// `tasks`: darktable's "export images", cancellable. As it is added: darktable's title at
 /// photo 0, its photos as its total, the folder its path names as its destination where
-/// it holds no variable, and the detail that it waits, with that folder as typed.
+/// it holds no variable, and the detail that it waits, with that folder as typed, in the
+/// system's separators where it holds no variable or escape.
 pub(crate) fn job(run: Run, tasks: Tasks) -> Job {
     let total = run.photos.len();
     let description = format!("export {total} images");
     let path = &run.settings.path;
     let folder = typed_folder(path);
+    let shown = match folder {
+        Some(folder) if !folder.contains(['$', '\\']) => disk::system_separators(folder),
+        _ => folder.unwrap_or(path).to_owned(),
+    };
     let queued = Message::new("job-export-queued")
         .with("count", total)
-        .with("folder", folder.unwrap_or(path));
+        .with("folder", shown.as_str());
     let destination = folder.and_then(|folder| destination(folder, run.places.home.as_deref()));
     let job = Job::new("export", description, move |context| {
         run.body(&tasks, context)
@@ -651,22 +656,25 @@ fn typed_folder(path: &str) -> Option<&str> {
 
 /// Where `folder`, as typed, is: none where it holds a variable, which each photo expands
 /// in its own way, or an escape, which the text as typed does not resolve; a leading `~`
-/// the person's `home`, as File on disk reads it.
+/// the person's `home`, as File on disk reads it, and in the system's separators.
 fn destination(folder: &str, home: Option<&Path>) -> Option<Destination> {
     if folder.contains(['$', '\\']) {
         return None;
     }
     let folder = disk::home_for_tilde(folder, home);
-    Some(Destination::Folder(PathBuf::from(folder)))
+    Some(Destination::Folder(PathBuf::from(disk::system_separators(
+        &folder,
+    ))))
 }
 
 /// The folder every photo goes under, which the job asks before it looks in it: the
 /// folder `path` names up to its first variable or escape, a leading `~` the person's
-/// `home` as File on disk reads it; none where the path starts with one, or names no folder.
+/// `home` as File on disk reads it, in the system's separators; none where the path starts
+/// with one, or names no folder.
 fn asked_folder(path: &str, home: Option<&Path>) -> Option<PathBuf> {
     let fixed = path.find(['$', '\\']).map_or(path, |at| &path[..at]);
-    let folder = typed_folder(fixed)?;
-    Some(PathBuf::from(disk::home_for_tilde(folder, home)))
+    let folder = disk::home_for_tilde(typed_folder(fixed)?, home);
+    Some(PathBuf::from(disk::system_separators(&folder)))
 }
 
 /// The folder an export's destination asked, which did not answer in the bound.
