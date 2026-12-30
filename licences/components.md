@@ -6452,11 +6452,11 @@ DEALINGS IN THE SOFTWARE.
 
 ````
 
-- zbus 5.19.1
-- zbus_macros 5.19.1
+- zbus 5.19.2
+- zbus_macros 5.19.2
 - zbus_names 4.3.5
 - zbus_xml 5.2.1
-- zvariant 5.15.1
+- zvariant 5.15.2
 - zvariant_derive 5.15.1
 
 ````text
@@ -8571,7 +8571,7 @@ DEALINGS IN THE SOFTWARE.
 - zbus-lockstep-macros 0.5.2
 - zbus-lockstep 0.5.2
 - zmij 1.0.23
-- zvariant_utils 4.2.0
+- zvariant_utils 4.2.1
 
 ````text
 Permission is hereby granted, free of charge, to any
