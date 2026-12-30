@@ -1259,12 +1259,26 @@ fn sums_0( a_6 : f32,  b_3 : f32) -> bool
     return ((abs(a_6)) <= (3.4028234663852886e+38f - abs(b_3)));
 }
 
+fn upper_half_0( a_7 : f32) -> f32
+{
+    return (bitcast<f32>(((((bitcast<u32>((a_7))) + u32(2048)) & (u32(4294963200))))));
+}
+
+fn product_error_0( a_8 : f32,  b_4 : f32,  p_1 : f32) -> f32
+{
+    var ah_0 : f32 = upper_half_0(a_8);
+    var al_0 : f32 = a_8 - ah_0;
+    var bh_0 : f32 = upper_half_0(b_4);
+    var bl_0 : f32 = b_4 - bh_0;
+    return ah_0 * bh_0 - p_1 + ah_0 * bl_0 + al_0 * bh_0 + al_0 * bl_0;
+}
+
 fn poly3_c0_0( rd_0 : f32,  k_2 : vec4<f32>) -> f32
 {
     var _S215 : f32 = k_2.x;
-    var p_1 : f32 = rd_0 * rd_0;
-    var q_0 : f32 = p_1 * rd_0;
-    return q_0 + (k_2.y - _S215) * rd_0 + (fma(_S215, rd_0, - (rd_0 * _S215)) + fma(fma(rd_0, rd_0, - p_1), rd_0, fma(p_1, rd_0, - q_0)));
+    var p_2 : f32 = rd_0 * rd_0;
+    var q_0 : f32 = p_2 * rd_0;
+    return q_0 + (k_2.y - _S215) * rd_0 + (product_error_0(_S215, rd_0, rd_0 * _S215) + (product_error_0(rd_0, rd_0, p_2) * rd_0 + product_error_0(p_2, rd_0, q_0)));
 }
 
 struct Inverse_0
@@ -1376,13 +1390,13 @@ fn newton_0( s_7 : Inverse_0,  d_2 : ptr<function, f32>) -> bool
     return false;
 }
 
-fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bool) -> vec2<f32>
+fn invert_0( p_3 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bool) -> vec2<f32>
 {
-    var _S239 : f32 = p_2.x;
+    var _S239 : f32 = p_3.x;
     var _S240 : bool;
     if(fits_0(_S239, _S239))
     {
-        var _S241 : f32 = p_2.y;
+        var _S241 : f32 = p_3.y;
         _S240 = fits_0(_S241, _S241);
     }
     else
@@ -1391,7 +1405,7 @@ fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bo
     }
     if(_S240)
     {
-        var _S242 : f32 = p_2.y;
+        var _S242 : f32 = p_3.y;
         _S240 = sums_0(_S239 * _S239, _S242 * _S242);
     }
     else
@@ -1400,9 +1414,9 @@ fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bo
     }
     if(!_S240)
     {
-        return p_2;
+        return p_3;
     }
-    var _S243 : f32 = p_2.y;
+    var _S243 : f32 = p_3.y;
     var rd_3 : f32 = sqrt(_S239 * _S239 + _S243 * _S243);
     if(rd_3 == 0.0f)
     {
@@ -1414,13 +1428,13 @@ fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bo
     }
     if(_S240)
     {
-        return p_2;
+        return p_3;
     }
     var d_3 : f32;
     var _S244 : bool = newton_0(inverse_of_0(model_1, rd_3, k_4), &(d_3));
     if(!_S244)
     {
-        return p_2;
+        return p_3;
     }
     if(positive_0)
     {
@@ -1432,41 +1446,41 @@ fn invert_0( p_2 : vec2<f32>,  model_1 : i32,  k_4 : vec4<f32>,  positive_0 : bo
     }
     if(_S240)
     {
-        return p_2;
+        return p_3;
     }
     var t_1 : f32 = d_3 / rd_3;
     return vec2<f32>(fma(_S239, t_1, _S239), fma(_S243, t_1, _S243));
 }
 
-fn undistort_0( p_3 : vec2<f32>,  m_7 : Modifier_0) -> vec2<f32>
+fn undistort_0( p_4 : vec2<f32>,  m_7 : Modifier_0) -> vec2<f32>
 {
     var model_2 : f32 = m_7.maps_0.y;
     if(model_2 == 1.0f)
     {
-        return invert_0(p_3, i32(1), m_7.distortion_0, false);
+        return invert_0(p_4, i32(1), m_7.distortion_0, false);
     }
     if(model_2 == 2.0f)
     {
-        return invert_0(p_3, i32(2), m_7.distortion_0, false);
+        return invert_0(p_4, i32(2), m_7.distortion_0, false);
     }
     if(model_2 == 3.0f)
     {
-        return invert_0(p_3, i32(3), m_7.distortion_0, false);
+        return invert_0(p_4, i32(3), m_7.distortion_0, false);
     }
-    return p_3;
+    return p_4;
 }
 
 struct Point_0
 {
-     p_4 : vec2<f32>,
+     p_5 : vec2<f32>,
      finite_0 : bool,
      far_0 : bool,
 };
 
-fn point_of_0( p_5 : vec2<f32>) -> Point_0
+fn point_of_0( p_6 : vec2<f32>) -> Point_0
 {
     var q_1 : Point_0;
-    q_1.p_4 = p_5;
+    q_1.p_5 = p_6;
     q_1.finite_0 = true;
     q_1.far_0 = false;
     return q_1;
@@ -1636,16 +1650,16 @@ fn with_sign_of_0( v_10 : f32,  s_9 : f32) -> f32
 
 fn trig_atan_0( x_8 : f32) -> f32
 {
-    var a_7 : f32 = abs(x_8);
-    var high_1 : bool = (a_7 > 1.0f);
+    var a_9 : f32 = abs(x_8);
+    var high_1 : bool = (a_9 > 1.0f);
     var _S249 : f32;
     if(high_1)
     {
-        _S249 = 1.0f / a_7;
+        _S249 = 1.0f / a_9;
     }
     else
     {
-        _S249 = a_7;
+        _S249 = a_9;
     }
     var o_3 : Unit_0 = atan_unit_0(_S249);
     var q_2 : i32;
@@ -1801,18 +1815,18 @@ fn angle_0( y_3 : f32,  x_13 : f32) -> f32
     return trig_atan2_0(y_3, x_13);
 }
 
-fn erect_direction_0( p_6 : vec2<f32>,  id_3 : f32) -> vec3<f32>
+fn erect_direction_0( p_7 : vec2<f32>,  id_3 : f32) -> vec3<f32>
 {
-    var a_8 : vec2<f32> = trig_sincos_0(p_6.y * id_3);
-    var phi_0 : vec2<f32> = trig_sincos_0(p_6.x * id_3);
-    var _S252 : f32 = a_8.y;
-    return vec3<f32>(_S252 * phi_0.x, a_8.x, _S252 * phi_0.y);
+    var a_10 : vec2<f32> = trig_sincos_0(p_7.y * id_3);
+    var phi_0 : vec2<f32> = trig_sincos_0(p_7.x * id_3);
+    var _S252 : f32 = a_10.y;
+    return vec3<f32>(_S252 * phi_0.x, a_10.x, _S252 * phi_0.y);
 }
 
-fn exact_above_0( a_9 : f32,  b_4 : f32,  limit_0 : f32) -> bool
+fn exact_above_0( a_11 : f32,  b_5 : f32,  limit_0 : f32) -> bool
 {
-    var q_4 : f32 = a_9 * b_4;
-    var e_0 : f32 = fma(a_9, b_4, - q_4);
+    var q_4 : f32 = a_11 * b_5;
+    var e_0 : f32 = fma(a_11, b_5, - q_4);
     var _S253 : bool;
     if((q_4 > limit_0))
     {
@@ -1832,14 +1846,14 @@ fn exact_above_0( a_9 : f32,  b_4 : f32,  limit_0 : f32) -> bool
     return _S253;
 }
 
-fn to_erect_0( sin_theta_0 : f32,  cos_theta_0 : f32,  p_7 : vec2<f32>,  r_10 : f32,  d_4 : f32) -> vec2<f32>
+fn to_erect_0( sin_theta_0 : f32,  cos_theta_0 : f32,  p_8 : vec2<f32>,  r_10 : f32,  d_4 : f32) -> vec2<f32>
 {
     if(r_10 == 0.0f)
     {
         return vec2<f32>(0.0f);
     }
-    var vy_0 : f32 = sin_theta_0 * p_7.x / r_10;
-    return vec2<f32>(d_4 * angle_0(vy_0, cos_theta_0), d_4 * trig_atan_0(sin_theta_0 * p_7.y / r_10 / sqrt(cos_theta_0 * cos_theta_0 + vy_0 * vy_0)));
+    var vy_0 : f32 = sin_theta_0 * p_8.x / r_10;
+    return vec2<f32>(d_4 * angle_0(vy_0, cos_theta_0), d_4 * trig_atan_0(sin_theta_0 * p_8.y / r_10 / sqrt(cos_theta_0 * cos_theta_0 + vy_0 * vy_0)));
 }
 
 fn trig_asin_0( x_14 : f32) -> f32
@@ -1864,15 +1878,15 @@ fn trig_asin_0( x_14 : f32) -> f32
     {
         s_11 = _S254;
     }
-    var p_8 : f32 = s_11 + s_11 * z_3 * (0.16666659712791443f + z_3 * (0.075005106627941132f + z_3 * (0.044515721499919891f + z_3 * (0.031817615032196045f + z_3 * (0.014402598142623901f + z_3 * 0.037565212696790695f)))));
+    var p_9 : f32 = s_11 + s_11 * z_3 * (0.16666659712791443f + z_3 * (0.075005106627941132f + z_3 * (0.044515721499919891f + z_3 * (0.031817615032196045f + z_3 * (0.014402598142623901f + z_3 * 0.037565212696790695f)))));
     var r_11 : f32;
     if(high_2)
     {
-        r_11 = 1.5707963705062866f - 2.0f * p_8 + -4.37113882867379289e-08f;
+        r_11 = 1.5707963705062866f - 2.0f * p_9 + -4.37113882867379289e-08f;
     }
     else
     {
-        r_11 = p_8;
+        r_11 = p_9;
     }
     return with_sign_of_0(r_11, x_14);
 }
@@ -1880,9 +1894,9 @@ fn trig_asin_0( x_14 : f32) -> f32
 fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
 {
     var _S255 : Point_0 = q_5;
-    var x_15 : f32 = _S255.p_4.x;
-    var y_4 : f32 = _S255.p_4.y;
-    var _S256 : vec2<f32> = _S255.p_4;
+    var x_15 : f32 = _S255.p_5.x;
+    var y_4 : f32 = _S255.p_5.y;
+    var _S256 : vec2<f32> = _S255.p_5;
     var o_6 : vec2<f32>;
     var _S257 : bool;
     var s_12 : f32;
@@ -1893,7 +1907,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
             var theta_0 : f32 = sqrt(x_15 * x_15 + y_4 * y_4) * id_4;
             if((theta_0 >= 1.5707963705062866f))
             {
-                var _S258 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f) * _S255.p_4;
+                var _S258 : vec2<f32> = vec2<f32>(1.5999999791857664e+16f) * _S255.p_5;
                 _S255.far_0 = true;
                 o_6 = _S258;
             }
@@ -1901,7 +1915,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
             {
                 if(theta_0 != 0.0f)
                 {
-                    o_6 = vec2<f32>((trig_tan_0(theta_0) / theta_0)) * _S255.p_4;
+                    o_6 = vec2<f32>((trig_tan_0(theta_0) / theta_0)) * _S255.p_5;
                 }
                 else
                 {
@@ -1920,7 +1934,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
             {
                 s_12 = trig_atan_0(r_12) / r_12;
             }
-            o_6 = vec2<f32>(s_12) * _S255.p_4;
+            o_6 = vec2<f32>(s_12) * _S255.p_5;
         }
     case i32(2):
         {
@@ -1983,7 +1997,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
         }
     case i32(6):
         {
-            var v_11 : vec3<f32> = erect_direction_0(_S255.p_4, id_4);
+            var v_11 : vec3<f32> = erect_direction_0(_S255.p_5, id_4);
             var _S259 : f32 = v_11.x;
             var _S260 : f32 = v_11.y;
             var r_15 : f32 = sqrt(_S259 * _S259 + _S260 * _S260);
@@ -2030,11 +2044,11 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
                 s_12 = 1.0f;
                 c_5 = 6.12323426292583927e-17f;
             }
-            o_6 = to_erect_0(s_12, c_5, _S255.p_4, r_16, d_5);
+            o_6 = to_erect_0(s_12, c_5, _S255.p_5, r_16, d_5);
         }
     case i32(14):
         {
-            o_6 = vec2<f32>(d_5) * erect_direction_0(_S255.p_4, id_4).xy;
+            o_6 = vec2<f32>(d_5) * erect_direction_0(_S255.p_5, id_4).xy;
         }
     case i32(15):
         {
@@ -2110,7 +2124,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
             }
             else
             {
-                o_6 = to_erect_0(1.0f, 6.12323426292583927e-17f, _S255.p_4, r_17, d_5);
+                o_6 = to_erect_0(1.0f, 6.12323426292583927e-17f, _S255.p_5, r_17, d_5);
             }
         }
     case i32(18):
@@ -2154,11 +2168,11 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
                 break;
             }
             var theta_2 : f32 = angle_0(rho_0, sqrt((1.4700000286102295f - rho_0) * (1.4700000286102295f + rho_0))) / 0.71299999952316284f;
-            o_6 = to_erect_0(trig_sin_0(theta_2), trig_cos_0(theta_2), _S255.p_4, r_18, d_5);
+            o_6 = to_erect_0(trig_sin_0(theta_2), trig_cos_0(theta_2), _S255.p_5, r_18, d_5);
         }
     case i32(20):
         {
-            var v_12 : vec3<f32> = erect_direction_0(_S255.p_4, id_4);
+            var v_12 : vec3<f32> = erect_direction_0(_S255.p_5, id_4);
             var _S274 : f32 = v_12.x;
             var _S275 : f32 = v_12.y;
             var h_2 : f32 = sqrt(_S274 * _S274 + _S275 * _S275);
@@ -2184,7 +2198,7 @@ fn project_0( kind_0 : i32,  q_5 : Point_0,  d_5 : f32,  id_4 : f32) -> Point_0
     {
         o_6 = vec2<f32>(0.0f);
     }
-    _S255.p_4 = o_6;
+    _S255.p_5 = o_6;
     return _S255;
 }
 
@@ -2208,7 +2222,7 @@ fn projections_0( q_6 : Point_0,  m_8 : Modifier_0) -> Point_0
         {
             if(first_2 == i32(15))
             {
-                constant_0 = (_S276.p_4.x) == 0.0f;
+                constant_0 = (_S276.p_5.x) == 0.0f;
             }
             else
             {
@@ -2232,7 +2246,7 @@ fn projections_0( q_6 : Point_0,  m_8 : Modifier_0) -> Point_0
     {
         _S276.finite_0 = (m_8.stand_in_0.z) != 0.0f;
         _S276.far_0 = false;
-        _S276.p_4 = m_8.stand_in_0.xy;
+        _S276.p_5 = m_8.stand_in_0.xy;
     }
     else
     {
@@ -2263,14 +2277,14 @@ fn projections_0( q_6 : Point_0,  m_8 : Modifier_0) -> Point_0
 fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
 {
     var ok_0 : bool;
-    var p_9 : vec2<f32>;
+    var p_10 : vec2<f32>;
     if(reverse_0(m_9))
     {
         var q_7 : Point_0 = projections_0(point_of_0(undistort_0(point_1, m_9)), m_9);
         var s_14 : f32 = m_9.maps_0.x;
         if(q_7.finite_0)
         {
-            ok_0 = fits_0(q_7.p_4.x, s_14);
+            ok_0 = fits_0(q_7.p_5.x, s_14);
         }
         else
         {
@@ -2278,7 +2292,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
         }
         if(ok_0)
         {
-            ok_0 = fits_0(q_7.p_4.y, s_14);
+            ok_0 = fits_0(q_7.p_5.y, s_14);
         }
         else
         {
@@ -2287,21 +2301,21 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
         q_7.finite_0 = ok_0;
         if(ok_0)
         {
-            p_9 = q_7.p_4 * vec2<f32>(s_14);
+            p_10 = q_7.p_5 * vec2<f32>(s_14);
         }
         else
         {
-            p_9 = vec2<f32>(0.0f);
+            p_10 = vec2<f32>(0.0f);
         }
-        q_7.p_4 = p_9;
+        q_7.p_5 = p_10;
         return q_7;
     }
     var q_8 : Point_0 = projections_0(point_of_0(point_1 * vec2<f32>(m_9.maps_0.x)), m_9);
-    var p_10 : vec2<f32> = q_8.p_4;
+    var p_11 : vec2<f32> = q_8.p_5;
     var model_3 : f32 = m_9.maps_0.y;
     if(q_8.finite_0)
     {
-        var _S278 : f32 = p_10.x;
+        var _S278 : f32 = p_11.x;
         ok_0 = fits_0(_S278, _S278);
     }
     else
@@ -2310,7 +2324,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
     }
     if(ok_0)
     {
-        var _S279 : f32 = p_10.y;
+        var _S279 : f32 = p_11.y;
         ok_0 = fits_0(_S279, _S279);
     }
     else
@@ -2319,8 +2333,8 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
     }
     if(ok_0)
     {
-        var _S280 : f32 = p_10.x;
-        var _S281 : f32 = p_10.y;
+        var _S280 : f32 = p_11.x;
+        var _S281 : f32 = p_11.y;
         ok_0 = sums_0(_S280 * _S280, _S281 * _S281);
     }
     else
@@ -2330,8 +2344,8 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
     var ru2_0 : f32;
     if(ok_0)
     {
-        var _S282 : f32 = p_10.x;
-        var _S283 : f32 = p_10.y;
+        var _S282 : f32 = p_11.x;
+        var _S283 : f32 = p_11.y;
         ru2_0 = _S282 * _S282 + _S283 * _S283;
     }
     else
@@ -2351,7 +2365,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
         var poly2_0 : f32 = m_9.distortion_0.y + m_9.distortion_0.x * ru2_0;
         if(ok_0)
         {
-            ok_0 = fits_0(p_10.x, poly2_0);
+            ok_0 = fits_0(p_11.x, poly2_0);
         }
         else
         {
@@ -2359,13 +2373,13 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
         }
         if(ok_0)
         {
-            ok_0 = fits_0(p_10.y, poly2_0);
+            ok_0 = fits_0(p_11.y, poly2_0);
         }
         else
         {
             ok_0 = false;
         }
-        p_9 = p_10 * vec2<f32>(poly2_0);
+        p_10 = p_11 * vec2<f32>(poly2_0);
     }
     else
     {
@@ -2398,7 +2412,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
             var poly4_0 : f32 = 1.0f + (m_9.distortion_0.x * ru2_0 + m_9.distortion_0.y * ru2_0 * ru2_0);
             if(ok_0)
             {
-                ok_0 = fits_0(p_10.x, poly4_0);
+                ok_0 = fits_0(p_11.x, poly4_0);
             }
             else
             {
@@ -2406,13 +2420,13 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
             }
             if(ok_0)
             {
-                ok_0 = fits_0(p_10.y, poly4_0);
+                ok_0 = fits_0(p_11.y, poly4_0);
             }
             else
             {
                 ok_0 = false;
             }
-            p_9 = p_10 * vec2<f32>(poly4_0);
+            p_10 = p_11 * vec2<f32>(poly4_0);
         }
         else
         {
@@ -2446,7 +2460,7 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
                 var poly3_0 : f32 = m_9.distortion_0.x * ru2_0 * r_19 + m_9.distortion_0.y * ru2_0 + m_9.distortion_0.z * r_19 + m_9.distortion_0.w;
                 if(ok_0)
                 {
-                    ok_0 = fits_0(p_10.x, poly3_0);
+                    ok_0 = fits_0(p_11.x, poly3_0);
                 }
                 else
                 {
@@ -2454,17 +2468,17 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
                 }
                 if(ok_0)
                 {
-                    ok_0 = fits_0(p_10.y, poly3_0);
+                    ok_0 = fits_0(p_11.y, poly3_0);
                 }
                 else
                 {
                     ok_0 = false;
                 }
-                p_9 = p_10 * vec2<f32>(poly3_0);
+                p_10 = p_11 * vec2<f32>(poly3_0);
             }
             else
             {
-                p_9 = p_10;
+                p_10 = p_11;
             }
         }
     }
@@ -2474,30 +2488,30 @@ fn coordinates_0( point_1 : vec2<f32>,  m_9 : Modifier_0) -> Point_0
     }
     else
     {
-        p_9 = vec2<f32>(0.0f);
+        p_10 = vec2<f32>(0.0f);
     }
-    q_8.p_4 = p_9;
+    q_8.p_5 = p_10;
     return q_8;
 }
 
-fn untca_poly3_0( q_9 : Point_0,  v_13 : f32,  c_7 : f32,  b_5 : f32) -> Point_0
+fn untca_poly3_0( q_9 : Point_0,  v_13 : f32,  c_7 : f32,  b_6 : f32) -> Point_0
 {
     var _S284 : Point_0 = q_9;
     if(_S284.finite_0)
     {
-        _S284.p_4 = invert_0(_S284.p_4, i32(4), vec4<f32>(v_13, c_7, b_5, 0.0f), true);
+        _S284.p_5 = invert_0(_S284.p_5, i32(4), vec4<f32>(v_13, c_7, b_6, 0.0f), true);
     }
     return _S284;
 }
 
-fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : bool) -> Point_0
+fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_7 : f32,  roots_0 : bool) -> Point_0
 {
     var _S285 : Point_0 = q_10;
-    var p_11 : vec2<f32> = _S285.p_4;
+    var p_12 : vec2<f32> = _S285.p_5;
     var ok_1 : bool;
     if(_S285.finite_0)
     {
-        var _S286 : f32 = p_11.x;
+        var _S286 : f32 = p_12.x;
         ok_1 = fits_0(_S286, _S286);
     }
     else
@@ -2506,7 +2520,7 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     }
     if(ok_1)
     {
-        var _S287 : f32 = p_11.y;
+        var _S287 : f32 = p_12.y;
         ok_1 = fits_0(_S287, _S287);
     }
     else
@@ -2515,8 +2529,8 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     }
     if(ok_1)
     {
-        var _S288 : f32 = p_11.x;
-        var _S289 : f32 = p_11.y;
+        var _S288 : f32 = p_12.x;
+        var _S289 : f32 = p_12.y;
         ok_1 = sums_0(_S288 * _S288, _S289 * _S289);
     }
     else
@@ -2526,8 +2540,8 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     var ru2_1 : f32;
     if(ok_1)
     {
-        var _S290 : f32 = p_11.x;
-        var _S291 : f32 = p_11.y;
+        var _S290 : f32 = p_12.x;
+        var _S291 : f32 = p_12.y;
         ru2_1 = _S290 * _S290 + _S291 * _S291;
     }
     else
@@ -2536,7 +2550,7 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     }
     if(ok_1)
     {
-        ok_1 = fits_0(b_6, ru2_1);
+        ok_1 = fits_0(b_7, ru2_1);
     }
     else
     {
@@ -2545,15 +2559,15 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     var poly2_1 : f32;
     if(roots_0)
     {
-        poly2_1 = b_6 * ru2_1 + c_8 * sqrt(ru2_1) + v_14;
+        poly2_1 = b_7 * ru2_1 + c_8 * sqrt(ru2_1) + v_14;
     }
     else
     {
-        poly2_1 = b_6 * ru2_1 + v_14;
+        poly2_1 = b_7 * ru2_1 + v_14;
     }
     if(ok_1)
     {
-        ok_1 = fits_0(p_11.x, poly2_1);
+        ok_1 = fits_0(p_12.x, poly2_1);
     }
     else
     {
@@ -2561,7 +2575,7 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     }
     if(ok_1)
     {
-        ok_1 = fits_0(p_11.y, poly2_1);
+        ok_1 = fits_0(p_12.y, poly2_1);
     }
     else
     {
@@ -2571,13 +2585,13 @@ fn tca_poly3_0( q_10 : Point_0,  v_14 : f32,  c_8 : f32,  b_6 : f32,  roots_0 : 
     var _S292 : vec2<f32>;
     if(ok_1)
     {
-        _S292 = p_11 * vec2<f32>(poly2_1);
+        _S292 = p_12 * vec2<f32>(poly2_1);
     }
     else
     {
         _S292 = vec2<f32>(0.0f);
     }
-    _S285.p_4 = _S292;
+    _S285.p_5 = _S292;
     return _S285;
 }
 
@@ -2599,7 +2613,7 @@ fn tca_1( q_11 : Point_0,  blue_0 : bool,  m_10 : Modifier_0) -> Point_0
         }
         if(_S293.finite_0)
         {
-            _S294 = fits_0(_S293.p_4.x, k_6);
+            _S294 = fits_0(_S293.p_5.x, k_6);
         }
         else
         {
@@ -2607,7 +2621,7 @@ fn tca_1( q_11 : Point_0,  blue_0 : bool,  m_10 : Modifier_0) -> Point_0
         }
         if(_S294)
         {
-            _S294 = fits_0(_S293.p_4.y, k_6);
+            _S294 = fits_0(_S293.p_5.y, k_6);
         }
         else
         {
@@ -2617,13 +2631,13 @@ fn tca_1( q_11 : Point_0,  blue_0 : bool,  m_10 : Modifier_0) -> Point_0
         var _S295 : vec2<f32>;
         if(_S294)
         {
-            _S295 = _S293.p_4 * vec2<f32>(k_6);
+            _S295 = _S293.p_5 * vec2<f32>(k_6);
         }
         else
         {
             _S295 = vec2<f32>(0.0f);
         }
-        _S293.p_4 = _S295;
+        _S293.p_5 = _S295;
         return _S293;
     }
     var _S296 : bool = model_4 == 2.0f;
@@ -2681,7 +2695,7 @@ fn nan_checks_0( m_11 : Modifier_0) -> bool
 fn pixel_1( point_2 : Point_0,  m_12 : Modifier_0) -> Point_0
 {
     var _S299 : Point_0 = point_2;
-    var u_1 : vec2<f32> = _S299.p_4 + m_12.frame_0.yz;
+    var u_1 : vec2<f32> = _S299.p_5 + m_12.frame_0.yz;
     var _S300 : bool;
     if(_S299.finite_0)
     {
@@ -2709,7 +2723,7 @@ fn pixel_1( point_2 : Point_0,  m_12 : Modifier_0) -> Point_0
     {
         _S301 = vec2<f32>(0.0f);
     }
-    _S299.p_4 = _S301;
+    _S299.p_5 = _S301;
     return _S299;
 }
 
@@ -2736,7 +2750,7 @@ fn lensfun_position_0( _S303 : Point_0,  _S304 : Modifier_0) -> vec2<f32>
     {
         return last_1;
     }
-    return clamp(at_5.p_4 - vec2<f32>(_S305.xy), vec2<f32>(0.0f), last_1);
+    return clamp(at_5.p_5 - vec2<f32>(_S305.xy), vec2<f32>(0.0f), last_1);
 }
 
 @compute
