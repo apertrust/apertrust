@@ -669,17 +669,30 @@ impl Engine {
                 };
                 // Of the plan as it renders, its readouts hosted, as the previous
                 // pipeline's are.
+                let hosted = |held: &Plan| {
+                    let mut hosted = held.clone();
+                    readouts::host(&mut hosted, &reading, self.operations, &bound.order);
+                    hosted
+                };
                 let choose = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
-                    let hosted = || {
-                        let mut hosted = held.clone();
-                        readouts::host(&mut hosted, &reading, self.operations, &bound.order);
-                        hosted
-                    };
-                    let chosen = choice.of(previous, held, from, hosted, || at(None, true).ok());
-                    Some(chosen?.lowering)
+                    let frozen = || at(None, true).ok();
+                    choice.of(previous, held, from, || hosted(held), frozen)
                 };
-                (open.viewport.lowering).plan(plan, hold, at, choose)
+                // A lowered step's cost by the times its trial's step left.
+                let cost = |held: &Plan| {
+                    let from = super::drag_scale::from(held, tool?)?;
+                    previous?.drag_cost(&hosted(held), from, &[])
+                };
+                // A test's lowered drag is kept whatever the GPU's times, as it is chosen.
+                let keep = |fitted_ms, lowered_ms| {
+                    #[cfg(test)]
+                    if self.seams.drag_budget.is_some() {
+                        return true;
+                    }
+                    pipeline::pays(fitted_ms, lowered_ms)
+                };
+                (open.viewport.lowering).plan(plan, hold, at, choose, cost, keep)
             }
             None => hold(plan),
         };

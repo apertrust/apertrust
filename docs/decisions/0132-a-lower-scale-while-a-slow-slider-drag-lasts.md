@@ -29,7 +29,9 @@ stateDiagram-v2
     [*] --> Undecided: a gesture's first step
     Undecided --> Undecided: a pass has no time, the step rendered at the fitted scale
     Undecided --> Fitted: within 16.7 ms, or no scale would halve it
-    Undecided --> Lowered: past 16.7 ms, a scale that at least halves it
+    Undecided --> Trying: past 16.7 ms, a scale that at least halves it
+    Trying --> Lowered: its step's GPU time is a quarter or more below the fitted step's
+    Trying --> Fitted: it is not, the gesture returns to the fitted scale
     Fitted --> [*]: any batch that is not the gesture's step
     Lowered --> [*]: any batch that is not the gesture's step, rendered at the fitted scale
 ```
@@ -65,7 +67,8 @@ stateDiagram-v2
 - **Only where it helps:** where even 1/4 would not halve the step, `full + scaled / 16 > (full + scaled) / 2`, the gesture stays at the fitted scale. Its cost is in passes at full resolution that no scale shortens, as a White Balance drag's raw stage and demosaic, about 240 ms at 61 MP on the M4.
 - **The minimum, 1/4:** a 600×400 frame at 2400×1600, enlarged four times, still shows tone and colour for judging the edit, and the colour equalizer, the slowest drag known, gains nothing below about 0.35 (the table).
 - **The model under-predicts latency-bound passes**, the line passes above, which scale nearer the side. The target, below the budget, absorbs part of it; what is left is reported as the drag's remaining fixed cost, the colour equalizer's line passes and setup (#702). On the M4 the colour equalizer's 113 to 121 ms step predicts 1/4, which measures 26 ms of GPU time and about 35 ms to the frame.
-- **Held for the gesture:** chosen once, never changed while it lasts, so the photo's sharpness and place stay steady. A step of another gesture, with no release between, decides afresh.
+- **A trial first:** the scale is a prediction, and the model above under-predicts passes that do not shrink with the pixels. So the first lowered step is a trial: once a step at the scale has times, `DRAG_GAIN` (a quarter) decides, by `pays`. A lowered step whose GPU time is at most three quarters of the fitted step's keeps the scale. Otherwise the gesture returns to the fitted scale for the rest of its steps, since a lower scale that does not pay costs sharpness for nothing. Until the trial's step has times the steps render lowered.
+- **Held for the gesture:** chosen once, kept or dropped once by the trial and never changed after it, so the photo's sharpness and place stay steady. A step of another gesture, with no release between, decides afresh.
 
 ### Rendering
 

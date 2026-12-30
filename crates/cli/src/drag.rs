@@ -396,11 +396,9 @@ pub(crate) async fn time(
         // scale in the ordinary layout.
         let planned = if dragging {
             let at = |scale, frozen| plan.at(&stepped, scale, frozen);
-            let choose = |held: &pipeline::Plan| {
-                let chosen = plan.choice(&pipeline, held, &stepped, changes)?;
-                Some(chosen.lowering)
-            };
-            lowering.plan(fitted, hold, at, choose)
+            let choose = |held: &pipeline::Plan| plan.choice(&pipeline, held, &stepped, changes);
+            let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
+            lowering.plan(fitted, hold, at, choose, cost, pipeline::pays)
         } else {
             lowering = Lowering::default();
             hold(fitted)
@@ -622,7 +620,10 @@ fn choice_line(chosen: Option<&DragChosen>, frozen: &[&str], freezes: bool) -> S
             "{}, nothing frozen; {:.2} ms a step with {} frozen",
             match lowering {
                 Lowering::Lowered(_) => "freezing would lower it no less",
-                Lowering::Undecided | Lowering::Fitted | Lowering::Frozen(_) => "within the budget",
+                Lowering::Undecided
+                | Lowering::Fitted
+                | Lowering::Trying { .. }
+                | Lowering::Frozen(_) => "within the budget",
             },
             cost.total_ms(),
             frozen.join(", ")

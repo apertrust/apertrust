@@ -57,8 +57,8 @@ use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_li
 pub use drag_freeze::{DragChoice, DragChosen, Frozen, frozen_operations};
 pub(crate) use drag_scale::drag_scale_within;
 pub use drag_scale::{
-    DRAG_BUDGET, DRAG_SCALES, DRAG_TARGET, DragCost, Lowering, drag_scale, lowered, scale_name,
-    viewport_bounds,
+    DRAG_BUDGET, DRAG_GAIN, DRAG_SCALES, DRAG_TARGET, DragCost, Lowering, drag_scale, lowered,
+    pays, scale_name, viewport_bounds,
 };
 pub use hold::{BAND, Fitting, Hold, Holding};
 use hold::{headroom, padded};
