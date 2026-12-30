@@ -728,7 +728,10 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **The tags**: `release-X.Y.Z`, and `release-X.Y.Za` or `release-X.Y.Zb` for an alpha or a beta, which is drafted as a pre-release; any other `release-` tag starts nothing. Each tag has its run, and a running one is never cancelled.
 - **The jobs**: `packages`, then `snap` (the x86_64 and the arm64 snap, each packed from its Linux job's tarball on a runner of its architecture, `continue-on-error`), then `publish` once every desktop build has succeeded, with the snaps that packed.
 - **The draft**: `publish` writes `SHA256SUMS` as the nightly's does and drafts the release with the files, titled `Apertrust <version>`, its description `RELEASE_NOTES.md` (below). It publishes nothing: the maintainer reads the draft, adds the screenshots and publishes it. A second run of the tag replaces the draft, and refuses to touch a release that is published. Before it, the job fails when another tag matching `release-[0-9]*` is on the commit, whose packages would take its version, and a draft whose files' names differ from what was built fails the job and stays for a look. The draft is published only once the run of its tag has passed.
-- **Not there yet**: an Android release APK, which needs a release key, and the snap's upload to the store's `stable` channel, which needs a token of its own; the release has the snap's file but never uploads it. The release channel's signed version list, `update.toml`, is not written yet (#2033), so a release build's update check ends with an error. The tag is not checked against main.
+- **The version list** (decision 149): `publish` writes the release's `update.toml` with `tools/update-list.sh` and signs it as `update.toml.minisig`, as the nightly's are (Nightly builds), and drafts both with the packages. The list links to the release's page and names the files of `https://github.com/apertrust/apertrust/releases/download/release-X.Y.Z/`. Once the release is published as the latest, Apertrust's check fetches both from `releases/latest/download/`; an alpha's or a beta's, a pre-release, is never the latest, so its list is drafted but never read.
+  - `publish` runs in the `release` environment, whose `UPDATE_SIGNING_KEY` signs the list (Update keys). The environment deploys from tags matching `release-*` alone, which the ruleset "Release tags: maintainers only" lets only maintainers push.
+  - Without the key, as in a fork, the job fails before the draft: a release without its list would leave every release build's check with an error once it is the latest.
+- **Not there yet**: an Android release APK, which needs a release key, and the snap's upload to the store's `stable` channel, which needs a token of its own; the release has the snap's file but never uploads it. The tag is not checked against main.
 
 ### Release notes
 
@@ -810,7 +813,7 @@ So a leak of the nightly key cannot sign an update that release people install. 
   - A key is never in the repository, a log or a message.
 - **The tool** is `tools/update-key.sh`, run by hand and never by CI:
   - `new CHANNEL` makes a pair and adds its public key to the channel;
-  - `use CHANNEL SECRET_KEY_FILE` sets that key as the environment's secret, and refuses a key the file does not list for the channel. It makes the environment deploy from main alone first, so no job on another branch can read the key, and refuses one that lets another branch deploy;
+  - `use CHANNEL SECRET_KEY_FILE` sets that key as the environment's secret, and refuses a key the file does not list for the channel. It makes the environment deploy from the one ref its workflow signs on first, main for `nightly` and tags matching `release-*` for `release`, so no job elsewhere can read the key, and refuses one that lets another ref deploy;
   - `retire CHANNEL PUBLIC_KEY` removes a key, and refuses a channel's last.
   - It needs minisign 2.x, since 0.x makes Ed25519 keys only. 2.x names a signature `.minisig2` unless the signing says `-x update.toml.minisig`.
 - **Backups:** each secret key is copied offline when it is made.
@@ -836,9 +839,10 @@ An install whose build trusts only the leaked key cannot verify the successor's 
 **What is built:**
 
 - the app holds both channels' public keys;
-- the nightly workflow signs Apertrust Nightly's list with the `nightly` environment's `UPDATE_SIGNING_KEY` (Nightly builds).
+- the nightly workflow signs Apertrust Nightly's list with the `nightly` environment's `UPDATE_SIGNING_KEY` (Nightly builds);
+- the release workflow signs each release's list with the `release` environment's (Releases).
 
-The release channel's list is planned (#2033): the release workflow does not write it yet, so a release build's check ends with the fetch's error.
+Until the first release that is not an alpha or a beta is published, a release build's check ends with the fetch's error, since there is no latest release to fetch from: a pre-release is never the latest.
 
 ### The macOS app's updates
 

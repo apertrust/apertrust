@@ -13,7 +13,7 @@ on:
         required: true
     outputs:
       version:
-        description: The nightly's version, read from its own CLI (empty for a release)
+        description: The build's version, read from its own CLI, which the version list names
         value: ${{ jobs.linux.outputs.version }}
 
 permissions:
@@ -222,16 +222,15 @@ jobs:
             squashfs-root "$name"
           rm -rf squashfs-root
           ls -l "$name" "$name.zsync"
-      # The version the nightly's version list names is what the build's own binaries print,
-      # the tarball's CLI run as it was built, so that it can never differ from what an
-      # install reports: the first line of `--version`, "Apertrust Nightly CLI
-      # 0.0.0+2899~g7aea981 [linux x86_64 release]", which needs no GPU and no display. It
-      # runs here, never in publish, which holds the signing key. A release has no list.
+      # The version the version list names is what the build's own binaries print, the
+      # tarball's CLI run as it was built, so that it can never differ from what an install
+      # reports: the first line of `--version`, "Apertrust Nightly CLI 0.0.0+2899~g7aea981
+      # [linux x86_64 release]" (or "Apertrust CLI ..." for a release), which needs no GPU
+      # and no display. It runs here, never in publish, which holds the signing key.
       - name: Read the version
         id: version
-        if: inputs.nightly
         run: |
-          mapfile -t tarballs < <(find target/package -path '*/out/*' -name 'apertrust-nightly-*-linux-x86_64.tar.gz')
+          mapfile -t tarballs < <(find target/package -path '*/out/*' -name "$UPDATE_NAME-[0-9]*-linux-x86_64.tar.gz")
           if [ "${#tarballs[@]}" -ne 1 ]; then
             echo "error: one Linux x86_64 tarball expected, found: ${tarballs[*]}" >&2
             exit 1
@@ -239,8 +238,8 @@ jobs:
           cli=$RUNNER_TEMP/cli
           mkdir "$cli"
           tar -xzf "${tarballs[0]}" -C "$cli" --strip-components=2 \
-            --wildcards '*/bin/apertrust-nightly-cli'
-          about=$("$cli/apertrust-nightly-cli" --version)
+            --wildcards "*/bin/$UPDATE_NAME-cli"
+          about=$("$cli/$UPDATE_NAME-cli" --version)
           banner=$(printf '%s\n' "$about" | head -n 1)
           version=$(printf '%s\n' "$banner" | sed -n 's/^.* \([^ ]*\) \[[^]]*\]$/\1/p')
           if [ -z "$version" ]; then

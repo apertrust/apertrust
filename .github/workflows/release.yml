@@ -5,9 +5,10 @@ name: Release
 # drafted as a GitHub release with their SHA-256 checksums, the file tools/install.sh
 # chooses a package from. Nothing is published: the maintainer reads the draft, adds the
 # screenshots, and publishes it. A tag ending in `a` or `b` is an alpha or a beta and is
-# drafted as a pre-release. Without a signing key or a store token of their own, the
-# release has no Android APK and the snap is not uploaded to the Snap Store
-# (docs/packaging.md, Signing and notarisation).
+# drafted as a pre-release. The draft holds the release channel's version list, signed
+# with the `release` environment's key (decision 149). Without a signing key or a store
+# token of their own, the release has no Android APK and the snap is not uploaded to the
+# Snap Store (docs/packaging.md, Signing and notarisation).
 on:
   push:
     # Version tags only: `release-X.Y.Z`, and an alpha's or a beta's `a` or `b` after it. Any
@@ -30,6 +31,9 @@ concurrency:
 env:
   # The snapcraft the snap jobs install, a snap channel: 9.3.0 when it was last checked.
   SNAPCRAFT: 9.x/stable
+  # The minisign that signs the version list, from its release, checked against the
+  # SHA-256 its step gives: minisign 2, which signs with SLH-DSA (decision 149).
+  MINISIGN: 2.0.1
 
 jobs:
   # The desktop packages, each on its own platform, as the nightly builds make them but
@@ -91,11 +95,14 @@ jobs:
           retention-days: 7
 
   # Only after every desktop build succeeded, with the snaps when they built. A draft, so
-  # that nobody sees a release before its notes and screenshots are in.
+  # that nobody sees a release before its notes and screenshots are in. In the `release`
+  # environment, whose UPDATE_SIGNING_KEY signs the version list, and which deploys from
+  # release tags alone, which only maintainers may push.
   publish:
     needs: [packages, snap]
     if: ${{ !cancelled() && needs.packages.result == 'success' }}
     runs-on: ubuntu-24.04
+    environment: release
     timeout-minutes: 30
     permissions:
       contents: write
@@ -145,6 +152,64 @@ jobs:
             printf 'error: %s is also tagged %s; tag an alpha, a beta and a release on commits of their own\n' "$GITHUB_SHA" "$others" >&2
             exit 1
           fi
+      # The version list the app's check for updates reads (decision 149), update.toml, and
+      # its signature, update.toml.minisig, drafted beside the packages: Apertrust fetches
+      # both from the latest release and uses the list only where the signature verifies
+      # against the release keys it holds. A release is never drafted without them, since
+      # once it is the latest, every release build's check would find no list: without the
+      # key, as in a fork, the job fails here.
+      - name: Look for the signing key
+        env:
+          PRESENT: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
+        run: |
+          if [ "$PRESENT" != true ]; then
+            echo "error: the release environment's UPDATE_SIGNING_KEY was not given to this run, so the version list cannot be signed (docs/packaging.md, Update keys)" >&2
+            exit 1
+          fi
+      # The version is the one the linux job read from its own CLI, so that no built
+      # binary runs in this job, which holds the signing key.
+      - name: Write the version list
+        env:
+          VERSION: ${{ needs.packages.outputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            echo "error: the linux job gave no version" >&2
+            exit 1
+          fi
+          tools/update-list.sh --notes "https://github.com/$GH_REPO/releases/tag/$TAG" \
+            dist "$VERSION" "https://github.com/$GH_REPO/releases/download/$TAG"
+          cat dist/update.toml
+      # minisign 2.0.1, the release's static Linux build, checked against the SHA-256 held
+      # here before it runs, in a step with no key, as the nightly builds install it.
+      - name: Install minisign
+        env:
+          MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+        run: |
+          tarball=$RUNNER_TEMP/minisign.tar.gz
+          curl -fsSL -o "$tarball" \
+            "https://github.com/jedisct1/minisign/releases/download/$MINISIGN/minisign-$MINISIGN-linux.tar.gz"
+          echo "$MINISIGN_SHA256  $tarball" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/minisign"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/minisign" --strip-components=2 minisign-linux/x86_64/minisign
+          "$RUNNER_TEMP/minisign/minisign" -v
+      # The key is given to this step alone, written readable by this user alone in the
+      # runner's temporary folder and deleted below, as the nightly builds sign theirs:
+      # -x names the signature update.toml.minisig, which the app fetches, and the
+      # signature is checked with the public key the secret one holds before it is drafted.
+      - name: Sign the version list
+        working-directory: dist
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$UPDATE_SIGNING_KEY" >"$RUNNER_TEMP/update.key"
+          minisign=$RUNNER_TEMP/minisign/minisign
+          "$minisign" -S -s "$RUNNER_TEMP/update.key" -x update.toml.minisig -m update.toml </dev/null
+          "$minisign" -R -s "$RUNNER_TEMP/update.key" -p "$RUNNER_TEMP/update.pub" </dev/null
+          "$minisign" -V -p "$RUNNER_TEMP/update.pub" -x update.toml.minisig -m update.toml
+      - name: Delete the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/update.key" "$RUNNER_TEMP/update.pub"
       # The draft is made again by a second run of the tag, but a published release is
       # never touched. No gh command deletes a draft only, so nobody publishes the draft
       # while a run of its tag is active: publishing it between the check and the delete

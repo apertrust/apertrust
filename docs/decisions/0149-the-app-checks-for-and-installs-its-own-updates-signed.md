@@ -84,9 +84,9 @@ Apertrust is installed by downloading a package or running `tools/install.sh`, a
   - The automatic check, timed by `update::schedule::Schedule`, and the Toolbar's Update button, with the menu item's Update Available… label.
   - Each channel's public keys, which the app holds in `data/update-keys.toml`. They are made and rotated with `tools/update-key.sh` ([packaging.md](../packaging.md), Update keys).
   - The nightly workflow, which writes, signs and publishes Apertrust Nightly's `update.toml` with the `nightly` environment's secret key.
+  - The release workflow, which writes and signs each release's `update.toml` with the `release` environment's secret key and drafts it with the release. That environment deploys from release tags alone, which only maintainers may push.
   - Update and Restart with the macOS app's installer: the package downloaded by the session's job `DownloadUpdate`, checked, swapped in for the bundle beside it, and opened by a helper once the app has quit through Quit's path. Where the bundle cannot be replaced, the alert offers the download page and says why ([packaging.md](../packaging.md#the-macos-apps-updates)).
   - Update and Restart with the Windows installer: the installer downloaded by the same job, then run passive by a helper once the app has quit through Quit's path, and the app opened again. Where this user cannot write the install's folder, as a per-machine install's, the alert offers the download page and says why ([packaging.md](../packaging.md#the-windows-installers-updates)).
-- **Planned** (#2033): the release workflow doing the same for releases.
 - **The keys are the maintainer's:**
   - each channel's secret key is its environment's `UPDATE_SIGNING_KEY`, backed up offline;
   - a key is replaced by shipping its successor first;
