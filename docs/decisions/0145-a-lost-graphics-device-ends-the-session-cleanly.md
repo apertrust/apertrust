@@ -27,11 +27,13 @@ The mirror takes `DeviceLost` as it takes `Panicked`: the photo's open ends and 
 
 `lost::Ending::end` is the one function that does it, called from three places: the frame's check; the panic hook, for a loss that lands between that check and the window's paint, where a panic of the main thread while the device is lost is the same end; and the session's own `SessionError::DeviceLost`, should it arrive first. The message is asked once, and a frame after the end draws nothing. A panic while the end is under way, of any other thread, or with the device whole, goes on as before.
 
+Both ends run with the submit gate free (`Ending::released`). The window holds the gate through each of its callbacks, and the session's turn under way may be waiting for it to submit before the turn that saves the edit. Holding it through the wait would leave that save undone.
+
 **The panic's end waits for the save too.** The panicking thread may hold the window's locks and can no longer drain the session's events, so it uses only what takes no lock it may hold:
 
 - it wakes the session with `FreeMemory` through a `Sender` of its own, whose lock nothing panics under;
 - it waits, bounded at the same two seconds, for `Session::loss_saved`, an atomic flag;
-- it frees the submit gate, which the window holds through each of its callbacks, while it waits and ends, since a turn of the session's under way may be waiting for it.
+- like the frame's end, it frees the submit gate while it waits and ends.
 
 A session that never answers is not waited on past the bound. The panic's end leaves out the exit's writes, which a panic leaves nothing to write with, and always uses the "may not be saved" wording: whether the write failed, or a change was refused for the loss, reaches only the mirror.
 

@@ -213,6 +213,17 @@ impl Ending {
         }
     }
 
+    /// Runs `f` with the window's submit gate free where this thread holds it, as the
+    /// window's callbacks do (`launch::Gated`): the session's turn under way may wait for the
+    /// gate to submit before it reaches the turn that saves the edit, so the end waits with
+    /// it free. The gate is held again after `f`, where `f` returns at all.
+    pub(crate) fn released<R>(&self, f: impl FnOnce() -> R) -> R {
+        match &self.gpu {
+            Some(gpu) => gpu.gate.released(f),
+            None => f(),
+        }
+    }
+
     /// The session has told the loss itself.
     pub(crate) fn session_told(&self) {
         self.told.store(true, Ordering::Release);
