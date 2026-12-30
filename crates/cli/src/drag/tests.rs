@@ -163,3 +163,80 @@ fn lowering_off_keeps_a_slow_drag_at_the_fitted_scale() {
     assert_eq!(chosen(true, cost), Some(0.25));
     assert_eq!(chosen(false, cost), None);
 }
+
+/// The choice line names the gesture's choice, exact, frozen, or frozen and lowered, with
+/// its frozen cost and what freezes, or why nothing does (decision 176).
+#[test]
+fn the_choice_line_names_the_choice_and_its_frozen_cost() {
+    let cost = |full_ms, scaled_ms| DragCost { full_ms, scaled_ms };
+    let chosen = |lowering, frozen, freezing: &[usize]| DragChosen {
+        lowering,
+        exact: cost(5.0, 40.0),
+        frozen,
+        freezing: freezing.to_vec(),
+    };
+    let frozen = Some(cost(5.0, 24.0));
+    for (chosen, names, freezes, line) in [
+        (
+            chosen(Lowering::Frozen(None), Some(cost(1.0, 9.0)), &[3]),
+            &["colorequal"][..],
+            true,
+            "frozen at the fitted scale: 10.00 ms a step with colorequal frozen, 1.00 ms of it at full resolution",
+        ),
+        (
+            chosen(Lowering::Frozen(Some(0.5)), frozen, &[3]),
+            &["colorequal"],
+            true,
+            "frozen and lowered to 1/2 of the fitted scale: 29.00 ms a step with colorequal frozen, 5.00 ms of it at full resolution, predicted 11.00 ms",
+        ),
+        (
+            chosen(Lowering::Fitted, Some(cost(1.0, 9.0)), &[3]),
+            &["colorequal"],
+            true,
+            "exact at the fitted scale: within the budget, nothing frozen; 10.00 ms a step with colorequal frozen",
+        ),
+        (
+            chosen(Lowering::Lowered(0.5), None, &[]),
+            &[],
+            true,
+            "lowered to 1/2 of the fitted scale: nothing freezes",
+        ),
+        (
+            chosen(Lowering::Fitted, None, &[]),
+            &[],
+            false,
+            "exact at the fitted scale: freezing is off",
+        ),
+    ] {
+        assert_eq!(choice_line(Some(&chosen), names, freezes), line);
+    }
+    assert_eq!(
+        choice_line(None, &[], true),
+        "no choice yet, a pass it reruns has no time"
+    );
+}
+
+/// The last step's frame against the release's: their ΔE2000 where both are at the fitted
+/// scale, none between equal frames; not compared where the step was lowered.
+#[test]
+fn the_last_step_s_frame_is_compared_with_the_release_s_at_the_same_size() {
+    let frame = |width, height, value| Frame {
+        width,
+        height,
+        pixels: vec![[value, value, value, 1.0]; (width * height) as usize],
+    };
+    let release = frame(4, 2, 0.5);
+    assert_eq!(
+        compared(&frame(4, 2, 0.5), &release).unwrap(),
+        "ΔE2000 mean 0.0000, p95 0.0000, worst 0.0000"
+    );
+    // Grey a fiftieth brighter, every pixel the same distance.
+    assert_eq!(
+        compared(&frame(4, 2, 0.52), &release).unwrap(),
+        "ΔE2000 mean 1.9055, p95 1.9055, worst 1.9055"
+    );
+    assert_eq!(
+        compared(&frame(2, 1, 0.5), &release).unwrap(),
+        "not compared, 2×1 against 4×2: the step was lowered"
+    );
+}

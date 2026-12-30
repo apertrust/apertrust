@@ -15,6 +15,8 @@ pollster.workspace = true
 apertrust-base = { workspace = true, features = ["cache", "folders", "log"] }
 apertrust-engine.workspace = true
 apertrust-export.workspace = true
+# Its ΔE2000, for `preview --change`'s frozen frame against the release's (decision 176).
+apertrust-golden.workspace = true
 apertrust-library.workspace = true
 apertrust-operations.workspace = true
 apertrust-plugin.workspace = true

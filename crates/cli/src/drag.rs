@@ -17,13 +17,15 @@
 //! `preview --change`, spike G1's harness (decision 16): a drag in place of the exposure
 //! changes, each `--change` moving a parameter from FROM to TO over `--changes` steps and
 //! the release, as a slider sends them. Each step re-plans as the session does at Fit:
-//! holding the fitted viewport's scale through a geometry drag (decision 16), and at the
-//! lower scale a slow drag takes once its passes have times (decision 132), the release at
-//! the fitted scale; takes the plan, rebuilt or in place, and renders, as `preview`'s
-//! exposure changes do. Each step's time to the frame, the re-plan's apart, its GPU time,
-//! the cost its passes' last times predict and its scale are printed, then the steps'
-//! median, 95th percentile and worst, and the release's apart. Before the steps, the cost of
-//! the first by the start's times and the scale it gives.
+//! holding the fitted viewport's scale through a geometry drag (decision 16), and as a slow
+//! drag chose once its passes had times, frozen, lowered or both (decisions 132 and 176),
+//! the release at the fitted scale; takes the plan, rebuilt or in place, and renders, as
+//! `preview`'s exposure changes do. Each step's time to the frame, the re-plan's apart, its
+//! GPU time, the cost its passes' last times predict, its scale and what it freezes are
+//! printed, then the steps' median, 95th percentile and worst, the release's apart, and the
+//! ΔE2000 between the last step's frame and the release's. Before the steps, the cost of
+//! the first by the start's times, the scale it gives, and the gesture's choice with its
+//! frozen cost.
 
 use std::path::Path;
 use std::time::Instant;
@@ -32,10 +34,12 @@ use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{
-    self, DRAG_BUDGET, DragCost, Hold, Holding, Instance, Limits, Lowering, Pipe, Pipeline,
-    PlanError, drag_scale, scale_name,
+    self, DRAG_BUDGET, DRAG_TARGET, DragChoice, DragChosen, DragCost, Hold, Holding, Instance,
+    Limits, Lowering, Pipe, Pipeline, PlanError, drag_scale, scale_name,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
+use golden::delta_e::{self, Tolerance};
+use golden::pfm::Image;
 
 use crate::beside::stats;
 use crate::preview::{gpu_times, rebuild};
@@ -194,13 +198,18 @@ impl Timed {
 }
 
 /// How a drag plans each step: the photo `image`, its mosaic `sensor` and the viewport
-/// `pipe`, within `limits`, and whether a slow drag is lowered (`engine.lower_slow_drags`).
+/// `pipe`, within `limits`, whether a slow drag is lowered (`engine.lower_slow_drags`), and
+/// whether it may freeze (`engine.freeze_slow_drags`).
 pub(crate) struct Planner<'a> {
     image: &'a ImageContext,
+    /// `image` as a frozen step's plan takes it, `ImageContext::drag_freeze` set (decision
+    /// 176).
+    frozen: ImageContext,
     sensor: ImageDesc,
     pipe: Pipe,
     limits: Limits,
     lowers: bool,
+    freezes: bool,
 }
 
 impl<'a> Planner<'a> {
@@ -209,15 +218,26 @@ impl<'a> Planner<'a> {
         sensor: ImageDesc,
         pipe: Pipe,
         limits: Limits,
-        lowers: bool,
+        [lowers, freezes]: [bool; 2],
     ) -> Self {
+        let frozen = ImageContext {
+            drag_freeze: true,
+            ..image.clone()
+        };
         Self {
             image,
+            frozen,
             sensor,
             pipe,
             limits,
             lowers,
+            freezes,
         }
+    }
+
+    /// The photo as a plan takes it, in the frozen layout where `frozen`.
+    fn image(&self, frozen: bool) -> &ImageContext {
+        if frozen { &self.frozen } else { self.image }
     }
 
     /// The plan of `instances` as the viewport fits it.
@@ -225,39 +245,85 @@ impl<'a> Planner<'a> {
         pipeline::plan(instances, self.image, self.sensor, self.pipe, &self.limits)
     }
 
-    /// The plan of `instances` for `pipe`, the viewport's or a lowered drag's, at a geometry
-    /// drag's `hold` (decision 16).
+    /// The plan of `instances` for `pipe`, the viewport's or a lowered drag's, in the frozen
+    /// layout where `frozen`, at a geometry drag's `hold` (decision 16).
     fn held(
         &self,
         instances: &[Instance],
         pipe: Pipe,
+        frozen: bool,
         hold: Hold,
     ) -> Result<pipeline::Plan, PlanError> {
-        let Planner {
-            image,
-            sensor,
-            limits,
-            ..
-        } = self;
-        pipeline::plan_held(instances, image, *sensor, pipe, limits, hold)
+        let image = self.image(frozen);
+        pipeline::plan_held(instances, image, self.sensor, pipe, &self.limits, hold)
     }
 
-    /// The plan of `instances` as the viewport fits it at `scale` of its bounds' sides, a
-    /// slow drag's (decision 132).
-    fn lowered(&self, instances: &[Instance], scale: f64) -> Result<pipeline::Plan, PlanError> {
-        let bounds = pipeline::viewport_bounds(self.pipe).expect("a drag plans the viewport pipe");
-        let (width, height) = pipeline::lowered(bounds, scale);
-        let pipe = Pipe::Viewport { width, height };
-        pipeline::plan(instances, self.image, self.sensor, pipe, &self.limits)
+    /// The plan of `instances` as the viewport fits it, at `scale` of its bounds' sides for
+    /// a lowered drag (decision 132), and in the frozen layout where `frozen` (decision 176).
+    fn at(
+        &self,
+        instances: &[Instance],
+        scale: Option<f64>,
+        frozen: bool,
+    ) -> Result<pipeline::Plan, PlanError> {
+        let pipe = match scale {
+            Some(scale) => {
+                let bounds =
+                    pipeline::viewport_bounds(self.pipe).expect("a drag plans the viewport pipe");
+                let (width, height) = pipeline::lowered(bounds, scale);
+                Pipe::Viewport { width, height }
+            }
+            None => self.pipe,
+        };
+        pipeline::plan(
+            instances,
+            self.image(frozen),
+            self.sensor,
+            pipe,
+            &self.limits,
+        )
+    }
+
+    /// The gesture's choice for a step of `changes` planned as `held` from `instances`, by
+    /// `pipeline`'s last times, as the session makes it at Fit (decisions 132 and 176): a
+    /// change that moves pixels never freezes, nor changes that move several operations,
+    /// since an operation after the first that one moves would count as frozen; `None`
+    /// while a pass it reruns has no time.
+    fn choice(
+        &self,
+        pipeline: &Pipeline,
+        held: &pipeline::Plan,
+        instances: &[Instance],
+        changes: &[Change],
+    ) -> Option<DragChosen> {
+        let from = moved_from(held, changes)?;
+        let moves = (instances.iter()).any(|instance| {
+            changed(changes, instance.operation.manifest().id)
+                && pipeline::moves_pixels(instance, self.image)
+        });
+        let one = (held.operations.iter())
+            .filter(|op| changed(changes, op.id))
+            .count()
+            == 1;
+        let choice = DragChoice {
+            zoomed: false,
+            freezes: self.freezes && !moves && one,
+            lowers: self.lowers,
+            budget: Some([DRAG_BUDGET, DRAG_TARGET]),
+            memory: self.limits.budget,
+        };
+        let frozen = || self.at(instances, None, true).ok();
+        choice.of(Some(pipeline), held, from, || held.clone(), frozen)
     }
 }
 
 /// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
 /// holds, the raw at `file`, rendered by `pipeline` as `plan` plans it. Its start, each
 /// change at FROM, is rendered first, untimed but for its line, which compiles what joins,
-/// and its operations' notes said on stderr (decision 171); each step then re-plans, held
-/// and lowered as the session's are at Fit, the release at the fitted scale, takes the plan
-/// and renders, every one timed and printed.
+/// and its operations' notes said on stderr (decision 171); each step then re-plans, held,
+/// frozen and lowered as the session's are at Fit, the release at the fitted scale, takes
+/// the plan and renders, every one timed and printed; then the last step's frame is
+/// compared with the release's.
 pub(crate) async fn time(
     gpu: &GpuContext,
     mut pipeline: Pipeline,
@@ -291,16 +357,28 @@ pub(crate) async fn time(
     notes::warn_of_plan(&mut std::io::stderr(), file, pipeline.plan().notes(), TOOLS);
 
     let steps = steps(n);
-    // The scale the drag's first step takes by the start's times (decision 132).
-    let first = plan.fitted(&instances(base, changes, steps[0].fraction))?;
+    // The scale the drag's first step takes by the start's times (decision 132), and the
+    // gesture's choice, frozen or not (decision 176).
+    let stepped = instances(base, changes, steps[0].fraction);
+    let first = plan.fitted(&stepped)?;
     println!(
         "The drag's step by its start's times: {}",
         cost_and_scale(step_cost(&pipeline, &first, changes), plan.lowers)
+    );
+    let chosen = plan.choice(&pipeline, &first, &stepped, changes);
+    let freezing = (chosen.iter())
+        .flat_map(|chosen| chosen.freezing.iter().map(|&at| first.operations[at].id))
+        .collect::<Vec<_>>();
+    println!(
+        "The drag's choice by its start's times: {}",
+        choice_line(chosen.as_ref(), &freezing, plan.freezes)
     );
 
     let mut timed = Vec::new();
     let mut holding = Holding::default();
     let mut lowering = Lowering::default();
+    // The last step's frame that moved, which the release's is compared with.
+    let mut last_step = None;
     for (k, step) in steps.iter().enumerate() {
         let start = Instant::now();
         let stepped = instances(base, changes, step.fraction);
@@ -308,20 +386,19 @@ pub(crate) async fn time(
         let previous = Some(pipeline.plan());
         let dragging = !step.done;
         let mut hold = |planned: pipeline::Plan| {
+            // At the plan's own bounds, a lowered drag's too, in its layout.
             let pipe = planned.pipe;
-            let held_at = |hold| plan.held(&stepped, pipe, hold);
+            let frozen = !pipeline::frozen_operations(&planned).is_empty();
+            let held_at = |hold| plan.held(&stepped, pipe, frozen, hold);
             holding.plan(dragging, previous, planned, &plan.limits, held_at)
         };
-        // A step lowered as the session lowers it at Fit, the release at the fitted scale.
+        // A step frozen and lowered as the session's are at Fit, the release at the fitted
+        // scale in the ordinary layout.
         let planned = if dragging {
-            let at = |scale: Option<f64>, _frozen| match scale {
-                Some(scale) => plan.lowered(&stepped, scale),
-                None => plan.fitted(&stepped),
-            };
+            let at = |scale, frozen| plan.at(&stepped, scale, frozen);
             let choose = |held: &pipeline::Plan| {
-                let cost = step_cost(&pipeline, held, changes)?;
-                let scale = |cost| chosen(plan.lowers, cost);
-                Some(Lowering::choose(cost, None, DRAG_BUDGET, scale))
+                let chosen = plan.choice(&pipeline, held, &stepped, changes)?;
+                Some(chosen.lowering)
             };
             lowering.plan(fitted, hold, at, choose)
         } else {
@@ -333,7 +410,12 @@ pub(crate) async fn time(
         let lowered = (lowering.scale()).map_or(String::new(), |scale| {
             format!(", lowered to {}", scale_name(scale))
         });
-        let scale = format!("{lowered}{held}");
+        let froze = pipeline::frozen_operations(&planned);
+        let frozen = match froze.as_slice() {
+            [] => String::new(),
+            froze => format!(", frozen: {}", froze.join(", ")),
+        };
+        let scale = format!("{lowered}{held}{frozen}");
         let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
@@ -364,6 +446,11 @@ pub(crate) async fn time(
             predicted.map_or(String::new(), |ms| format!(", predicted {ms:.2} ms")),
         );
         timed.push(step_timed);
+        // A held step's frame is not compared: its region is not the release's.
+        if k + 2 == steps.len() {
+            let unheld = holding.scale().is_none();
+            last_step = Some(unheld.then(|| frame(gpu, &pipeline)).transpose()?);
+        }
     }
 
     // The steps that moved, apart from the release, which renders at the fitted scale.
@@ -388,7 +475,59 @@ pub(crate) async fn time(
             on_gpu(release.gpu_ms())
         );
     }
+    match last_step {
+        Some(Some(last_step)) => println!(
+            "Step {n}'s frame against the release's: {}",
+            compared(&last_step, &frame(gpu, &pipeline)?)?
+        ),
+        Some(None) => {
+            println!("Step {n}'s frame against the release's: not compared, the step was held");
+        }
+        None => {}
+    }
     Ok(())
+}
+
+/// A rendered frame: its size and its pixels, sRGB-encoded.
+struct Frame {
+    width: u32,
+    height: u32,
+    pixels: Vec<[f32; 4]>,
+}
+
+/// The frame `pipeline` rendered last.
+fn frame(gpu: &GpuContext, pipeline: &Pipeline) -> Result<Frame> {
+    let output = pipeline.output();
+    let desc = output.desc();
+    Ok(Frame {
+        width: desc.width,
+        height: desc.height,
+        pixels: output.download(gpu)?,
+    })
+}
+
+/// The ΔE2000 between a frozen step's frame, `step`, and the release's, `release`, as the
+/// golden harness computes it for sRGB (decision 176): its mean, 95th percentile and
+/// worst; not compared where the step was lowered, its frame smaller.
+fn compared(step: &Frame, release: &Frame) -> Result<String> {
+    if (step.width, step.height) != (release.width, release.height) {
+        return Ok(format!(
+            "not compared, {}×{} against {}×{}: the step was lowered",
+            step.width, step.height, release.width, release.height
+        ));
+    }
+    let image = |frame: &Frame| {
+        let rgb = |pixel: &[f32; 4]| [0, 1, 2].map(|c| pixel[c].clamp(0.0, 1.0));
+        let pixels = frame.pixels.iter().map(rgb).collect();
+        Image::new(frame.width as usize, frame.height as usize, pixels)
+    };
+    let (release, step) = (image(release)?, image(step)?);
+    let (_, stats) =
+        delta_e::compare_with(&release, &step, Tolerance::DARKTABLE, delta_e::srgb_to_lab)?;
+    Ok(format!(
+        "ΔE2000 mean {:.4}, p95 {:.4}, worst {:.4}",
+        stats.mean, stats.p95, stats.max
+    ))
 }
 
 /// `, N ms on the GPU`, or nothing where the device times no passes.
@@ -401,21 +540,34 @@ fn on_gpu(ms: f64) -> String {
 }
 
 /// What a step of the drag rendering `planned` costs on the GPU by `pipeline`'s last
-/// times, from the first operation `changes` move (decision 132); `None` while a pass it
-/// reruns has no time.
+/// times, from the first operation `changes` move (decision 132), a frozen step's frozen
+/// passes left out (decision 176), though the first frozen step runs them; `None` while a
+/// pass it reruns has no time.
 fn step_cost(
     pipeline: &Pipeline,
     planned: &pipeline::Plan,
     changes: &[Change],
 ) -> Option<DragCost> {
-    let moves = |id: &str| {
-        (changes.iter()).any(|change| {
-            let Target::Param { operation, .. } = change.target;
-            change.from != change.to && operation.manifest().id == id
-        })
-    };
-    let first = (planned.operations.iter()).position(|op| moves(op.id))?;
-    pipeline.drag_cost(planned, first, &[])
+    let first = moved_from(planned, changes)?;
+    let frozen = (planned.operations.iter().enumerate())
+        .filter(|(at, op)| *at > first && op.frozen.is_some())
+        .map(|(at, _)| at)
+        .collect::<Vec<_>>();
+    pipeline.drag_cost(planned, first, &frozen)
+}
+
+/// Whether `changes` move a parameter of the operation `id`, from one value to another.
+fn changed(changes: &[Change], id: &str) -> bool {
+    (changes.iter()).any(|change| {
+        let Target::Param { operation, .. } = change.target;
+        change.from != change.to && operation.manifest().id == id
+    })
+}
+
+/// The first of `planned`'s operations `changes` move, as an index into its operations, which
+/// a step reruns from.
+fn moved_from(planned: &pipeline::Plan, changes: &[Change]) -> Option<usize> {
+    (planned.operations.iter()).position(|op| changed(changes, op.id))
 }
 
 /// The scale a drag whose step costs `cost` takes: [`drag_scale`]'s, none where `lowers` is
@@ -446,6 +598,38 @@ fn cost_and_scale(cost: Option<DragCost>, lowers: bool) -> String {
         cost.full_ms,
         cost.scaled_ms
     )
+}
+
+/// The gesture's choice by the start's times, `chosen` (decisions 132 and 176), with its
+/// frozen cost and the operations it freezes, `frozen`, or why nothing freezes, where
+/// `freezes` says whether `engine.freeze_slow_drags` is on.
+fn choice_line(chosen: Option<&DragChosen>, frozen: &[&str], freezes: bool) -> String {
+    let Some(chosen) = chosen else {
+        return "no choice yet, a pass it reruns has no time".to_owned();
+    };
+    let lowering = chosen.lowering;
+    let cost = match chosen.frozen {
+        None if !freezes => "freezing is off".to_owned(),
+        None => "nothing freezes".to_owned(),
+        // An exact step within the budget, which would have frozen past it.
+        Some(cost) if !lowering.frozen() => format!(
+            "within the budget, nothing frozen; {:.2} ms a step with {} frozen",
+            cost.total_ms(),
+            frozen.join(", ")
+        ),
+        Some(cost) => {
+            let lowered = (lowering.scale()).map_or(String::new(), |scale| {
+                format!(", predicted {:.2} ms", cost.at(scale))
+            });
+            format!(
+                "{:.2} ms a step with {} frozen, {:.2} ms of it at full resolution{lowered}",
+                cost.total_ms(),
+                frozen.join(", "),
+                cost.full_ms
+            )
+        }
+    };
+    format!("{}: {cost}", lowering.name())
 }
 
 #[cfg(test)]
