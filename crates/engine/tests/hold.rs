@@ -34,6 +34,7 @@ use apertrust_engine::pipeline::{
     self, DOWNSCALE, Hold, Holding, Instance, Limits, Pipe, Pipeline, Plan, REGION,
 };
 use apertrust_operations::ashift::Ashift;
+use apertrust_operations::colorequal::ColorEqual;
 use apertrust_plugin::{ParamValues, Value};
 
 const VIEWPORT: Pipe = Pipe::Viewport {
@@ -263,6 +264,48 @@ fn the_hold_restarts_outside_its_band() {
         let expected = if stays { scale } else { now };
         assert_eq!(plan.fitting.unwrap().scale, expected, "{ratio}");
         assert_eq!(holding.scale(), Some(expected), "{ratio}");
+    }
+}
+
+/// A rotation drag in the fitted viewport with the colour equalizer's guided filter after
+/// it, whose scratch grows with the rotated image: every step after the first is taken in
+/// place, so the pipeline keeps the passes' times the drag's cost is read from (decision
+/// 132), where a rebuild would drop them.
+#[test]
+fn a_whole_image_pass_s_scratch_after_the_start_is_taken_in_place() {
+    let (gpu, raw) = (gpu(), photo());
+    let with_filter = |rotation| {
+        let mut instances = instances(&raw, rotation, false, 0.0);
+        instances.push(Instance {
+            operation: &ColorEqual,
+            params: ParamValues::new(),
+            number: 0,
+            second_slot: false,
+        });
+        instances
+    };
+    let start = fitted(&raw, &with_filter(0.5));
+    assert!(
+        !start.scratch.is_empty(),
+        "the colour equalizer has scratch"
+    );
+    let mut pipeline = pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+    pipeline.render(&gpu).unwrap();
+    let mut holding = Holding::default();
+    for k in 1..=10 {
+        let rotation = 0.5 + 2.5 * k as f32 / 10.0;
+        let plan = step(
+            &raw,
+            &mut holding,
+            &pipeline,
+            &with_filter(rotation),
+            &Limits::NONE,
+        );
+        if k > 1 {
+            assert!(pipeline.accepts(&plan), "step {k}: rebuilt");
+        }
+        pipeline = pollster::block_on(pipeline.update(&gpu, plan)).unwrap();
+        pipeline.render(&gpu).unwrap();
     }
 }
 
