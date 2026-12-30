@@ -446,6 +446,7 @@ pub(super) fn lens_synthetic_context(image: &str, width: u32, height: u32) -> Im
         user_crop: None,
         lens_correction: corrections,
         highlight_preservation: 0.0,
+        baseline_exposure: 0.0,
         orientation: 0,
         focal_length,
         crop_factor,

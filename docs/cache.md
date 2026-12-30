@@ -13,7 +13,7 @@ The cache is one folder on disk for what Apertrust can compute again. Today it h
 - **Last use is the file's modified time,** set when the entry is written or read, at most once a day. Access times are never read.
 - **Nothing is removed by age.** Entries go by eviction, by the person's Clear or Remove, or by their own kind's rule.
 - **The cache never stops a start.** A folder that cannot be created or written is warned of once, and the program runs with no disk cache.
-- **Raise `thumbnails::THUMBNAIL_RENDER_VERSION` by hand** when an operation or the pipeline changes what a saved edit renders, or when a tool's or an operation's defaults change. Otherwise people keep seeing the old thumbnails.
+- **`thumbnails::THUMBNAIL_RENDER_VERSION` stays 1 until the first release.** From then on, raise it by hand when an operation or the pipeline changes what a saved edit renders, or when a tool's or an operation's defaults change. Otherwise people keep seeing the old thumbnails. Until then, a machine that keeps thumbnails from an older build clears its thumbnail cache to see the new renders.
 
 ### Where the folder is
 
@@ -233,7 +233,7 @@ One lock in the session orders the thumbnails' replacements and the events that 
    - for a file that is no `.apxmp`, the hash of its bytes (`index::hash`, which the index keeps too);
 3. `thumbnails::THUMBNAIL_RENDER_VERSION`, as a little-endian `u32`.
 
-**Raise the render version by hand** when an operation or the pipeline changes what a saved edit renders, colour conversion, quantisation and the averages included. Raise it too when a tool's or an operation's defaults change, since every render of a photo with no edit (`thumbnails::UNALTERED`) holds them.
+**The render version stays 1 until the first release,** since no one outside the project holds a thumbnail cache before then. From the first release on, raise it by hand when an operation or the pipeline changes what a saved edit renders, colour conversion, quantisation and the averages included. Raise it too when a tool's or an operation's defaults change, since every render of a photo with no edit (`thumbnails::UNALTERED`) holds them.
 
 **A photo with no edit,** one with no sidecar or one at the defaults:
 

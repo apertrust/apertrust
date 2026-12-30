@@ -635,6 +635,12 @@ pub struct Camera {
     /// EV, as darktable's `exif_highlight_preservation` estimates it from the maker notes
     /// (decision 24); 0 where they record none.
     pub highlight_preservation: f32,
+    /// How far a DNG says its raw data is to be brightened, in EV, as darktable 5.8.0's
+    /// `dng_baseline_exposure` reads it (decision 24): BaselineExposure plus
+    /// BaselineExposureOffset, each where it holds one value, clamped to ±10; 0 where
+    /// neither is recorded or their sum is not finite. Exposure adds it to its default.
+    #[serde(default)]
+    pub baseline_exposure: f32,
     /// How the photo is to be turned upright, as darktable's `dt_image_t::orientation`
     /// holds it, from the EXIF Orientation tag (`dt_image_orientation_to_flip_bits`): its
     /// flip bits, 1 flipping the rows (`ORIENTATION_FLIP_Y`), 2 the columns
@@ -837,6 +843,7 @@ mod tests {
             user_crop: Some([0.1, 0.05, 0.9, 0.95]),
             lens_correction: None,
             highlight_preservation: 0.0,
+            baseline_exposure: 0.0,
             orientation: 0,
             focal_length: 0.0,
             crop_factor: 0.0,

@@ -25,7 +25,8 @@
 //!   An image that is not a raw lists manual alone, and an edit holding automatic renders
 //!   there as manual.
 //! - **In manual mode:** Exposure, darktable's slider, `exposure.exposure` itself, −18 to
-//!   +18 EV, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30),
+//!   +18 EV, its default the photo's: +0.7 EV on a colour raw, 0 otherwise, plus a DNG's
+//!   baseline exposure on a raw (decision 30),
 //!   with its picker; Undo exposure compensation, whether the camera's exposure compensation is undone;
 //!   and Undo highlight protection, whether the exposure a camera's
 //!   highlight-preserving mode held back is given back, on by default. The two camera
@@ -819,14 +820,15 @@ pub fn default_black(image: &ImageContext) -> f32 {
 }
 
 /// darktable's default exposure for the photo, its `reload_defaults` in the scene-referred
-/// workflow: +0.7 EV on a colour raw, 0 on a monochrome one or an image that is not a
-/// raw. The exposure operation's own default; this crate cannot call it, so the rule is
-/// repeated here and the tool's tests check the two agree.
+/// workflow: +0.7 EV on a colour raw and 0 on a monochrome one, each plus a DNG's
+/// baseline exposure as darktable 5.8.0 adds it; 0 on an image that is not a raw. The
+/// exposure operation's own default; this crate cannot call it, so the rule is repeated
+/// here and the tool's tests check the two agree.
 pub fn default_exposure(image: &ImageContext) -> f32 {
-    match &image.camera {
-        Some(camera) if camera.cfa.is_some() => 0.7,
-        _ => 0.0,
-    }
+    image.camera.as_ref().map_or(0.0, |camera| {
+        let generic = if camera.cfa.is_some() { 0.7 } else { 0.0 };
+        generic + camera.baseline_exposure
+    })
 }
 
 /// The camera's exposure bias as the exposure operation compensates it: within ±5 EV,

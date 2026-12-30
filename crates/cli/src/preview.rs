@@ -50,7 +50,8 @@ pub struct Args {
     #[arg(long, default_value_t = 1600)]
     pub height: u32,
     /// The Exposure tool's Exposure, in EV as darktable's slider shows it, −18 to
-    /// +18 (+0.7 for a colour raw as first shown); the saved edit's when left out.
+    /// +18 (+0.7 for a colour raw as first shown, plus a DNG's baseline exposure); the
+    /// saved edit's when left out.
     #[arg(long, allow_negative_numbers = true)]
     pub exposure: Option<f32>,
     /// Exposure changes to time, or with --change the drag's steps before its release.

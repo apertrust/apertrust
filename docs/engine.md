@@ -2935,7 +2935,7 @@ Without an edit, operations take darktable's scene-referred defaults (decision 2
 
 - temperature as shot, with the late correction where the camera has a colour matrix, so that colour calibration white balances;
 - colour calibration's illuminant From White Balance, the light of the coefficients temperature applied, as darktable master's `reload_defaults` sets it (decision 27);
-- exposure +0.7 EV with exposure-bias compensation, and the exposure a highlight-preserving mode held back given back, both from the camera's metadata in the image context (decisions 21 and 24; `docs/ports/exposure.md`). The whole-pipeline test writes darktable's two compensations off and the exposure Apertrust applies (decision 62).
+- exposure +0.7 EV, plus a DNG's baseline exposure as darktable 5.8.0 adds it, with exposure-bias compensation, and the exposure a highlight-preserving mode held back given back, all from the camera's metadata in the image context (decisions 21 and 24; `docs/ports/exposure.md`). The whole-pipeline test writes darktable's two compensations off and the exposure Apertrust applies (decision 62).
 
 Colour Balance rgb is not among them: darktable's scene-referred defaults leave it off, and so does Apertrust, so the whole-pipeline test runs it on neither side (decision 32). The whole-pipeline test compares exactly those defaults, which it writes into darktable's history, with Apertrust's crop and levels from rawler's camera data written there too (decision 23).
 

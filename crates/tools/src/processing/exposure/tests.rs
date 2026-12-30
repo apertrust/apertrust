@@ -776,14 +776,25 @@ fn its_picker_is_darktable_s() {
 #[test]
 fn exposure_is_the_parameter_its_default_the_photo_s() {
     // darktable's `reload_defaults`: +0.7 EV on a colour raw, 0 on a monochrome one
-    // and on an image that is not a raw, the exposure operation's own.
+    // and on an image that is not a raw, the exposure operation's own; on a raw, plus a
+    // DNG's baseline exposure, clamped to ±10 EV as it is read, as darktable 5.8.0 adds it.
     let mut monochrome = raw(0.0);
     monochrome.camera.as_mut().unwrap().cfa = None;
+    let baseline = |image: &ImageContext, ev: f32| {
+        let mut image = image.clone();
+        image.camera.as_mut().unwrap().baseline_exposure = ev;
+        image
+    };
     for (image, expected) in [
         (raw(0.0), 0.7),
         (raw(-0.67), 0.7),
-        (monochrome, 0.0),
+        (monochrome.clone(), 0.0),
         (ImageContext::full(8, 8), 0.0),
+        (baseline(&raw(0.0), 0.9), 0.7 + 0.9),
+        (baseline(&raw(-0.67), -0.5), 0.7 - 0.5),
+        (baseline(&raw(0.0), 10.0), 0.7 + 10.0),
+        (baseline(&raw(0.0), -10.0), 0.7 - 10.0),
+        (baseline(&monochrome, 0.25), 0.25),
     ] {
         assert_eq!(
             Exposure

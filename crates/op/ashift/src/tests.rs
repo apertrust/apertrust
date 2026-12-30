@@ -49,6 +49,7 @@ fn photo(focal_length: f32, crop_factor: f32) -> ImageContext {
             user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            baseline_exposure: 0.0,
             orientation: 0,
             focal_length,
             crop_factor,

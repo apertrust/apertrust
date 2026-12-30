@@ -146,6 +146,7 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
             user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
+            baseline_exposure: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
             exif_lens: Default::default(),

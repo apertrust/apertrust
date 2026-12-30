@@ -254,6 +254,7 @@ Decision 21. The image context carries:
 - the lens corrections the raw carries, `lens_correction`, as darktable's `exif_correction_type` and `exif_correction_data` hold them (decision 25);
 - what darktable's Lensfun method reads of the EXIF, `exif_lens` (`ExifLens`): the maker and model as written, rawler's lens name with darktable's renamings, the aperture and the focus distance, the focal length and the crop factor being the context's own (decision 165);
 - whether the camera applied its own shading compensation, `shading_compensation`, which Lensfun's warning reads (decision 166);
+- a DNG's baseline exposure, `baseline_exposure`, in EV: its BaselineExposure and BaselineExposureOffset added and clamped to ±10, as darktable 5.8.0 reads them, 0 where it records neither, which Exposure's default adds ([ports/exposure.md](ports/exposure.md#a-dngs-baseline-exposure-_check_baseline_exposure));
 - a DNG's default user crop, `user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right as fractions of the image, `None` where it has none, from which crop's defaults start (decision 24);
 - for an operation that reads it, the raw's histogram (`raw_histogram`, decision 87), counted by the engine, not the decoder;
 - planned, whether the raw has a clipped photosite at the photo's defaults, `clipped`, `None` until the engine has counted it, which Highlight Reconstruction's default on state reads (decision 174; [engine.md](engine.md#clipped-photosites));

@@ -23,7 +23,7 @@ A definition is static data, while darktable's widgets change with the photo and
 
 Each tool's page records them, and `testing::slider_differences`, run per tool, finds no difference. Widening a range raises no tool version; narrowing one does.
 
-**Exposure is darktable's slider:** the control is `exposure.exposure`, its default the photo's (+0.7 EV on a colour raw, 0 otherwise), over darktable's −18 to +18 EV with its track over −3 to +4 EV. Black level correction is an offset over the photo's own black, within darktable's ±1, its track over −0.1 to +0.1. A black that reaches the white the photo renders is put 0.01 below it, the margin darktable's `gui_changed` restores. So the kernel never divides by zero, and no control writes another.
+**Exposure is darktable's slider:** the control is `exposure.exposure`, its default the photo's (+0.7 EV on a colour raw, 0 on a monochrome one, plus a DNG's baseline exposure; 0 on an image that isn't a raw), over darktable's −18 to +18 EV with its track over −3 to +4 EV. Black level correction is an offset over the photo's own black, within darktable's ±1, its track over −0.1 to +0.1. A black that reaches the white the photo renders is put 0.01 below it, the margin darktable's `gui_changed` restores. So the kernel never divides by zero, and no control writes another.
 
 **Availability: `ProcessingTool::available(control, values, image)`**, provided as true, recomputed by the session after every change from the tool's own values and the photo, and reported with each control (`ControlState::available`). A control is drawn disabled and keeps its value when:
 
