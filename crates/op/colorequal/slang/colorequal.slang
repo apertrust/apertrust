@@ -22,12 +22,13 @@
 // _prefilter_chromaticity), then compute the corrections from it and spread the
 // saturation and brightness corrections over areas of one chromaticity
 // (_guide_with_chromaticity), both 2×2 guided filters over darktable's recursive
-// Gaussian; `main` then applies the corrections it reads. See docs/ports/colorequal.md;
-// `prepare` in src/setup.rs fills the parameters and lists the passes.
+// Gaussian, run as the short blur at a σ up to 1.75; `main` then applies the corrections
+// it reads. See docs/ports/colorequal.md; `prepare` in src/setup.rs fills the parameters
+// and lists the passes.
 //
 // The scratch buffers are laid out as the whole image at the pipe's scale, or as a
 // filter's grid, a float2 or a float a pixel. A pass binds each where its role says
-// (bindings 10 to 26); the setup binds the buffer each pass gives that role.
+// (bindings 10 to 30); the setup binds the buffer each pass gives that role.
 
 import bilinear;
 import color;
@@ -61,9 +62,10 @@ struct ColorEqualParams
     // x, y: the whole image at the pipe's scale, the scratch's layout; z, w: the grid a
     // grid pass or a line pass covers.
     uint4 size;
-    // x: a line pass's axis; y: the grid is resized (smaller than the image); z: main
-    // applies the guided corrections it reads; w: the filter blurs in place, as
-    // darktable's does where its grid is the image (setup.rs, Grid::in_place).
+    // x: a line pass's axis; y: the grid is resized (smaller than the image), or a short
+    // blur's radius; z: main applies the guided corrections it reads; w: the filter blurs
+    // in place, as darktable's does where its grid is the image (setup.rs,
+    // Grid::in_place).
     uint4 mode;
     // The Gaussian's coefficients: a0, a1, a2, a3, then b1, b2, coefp, coefn.
     float4 deriche_a;
@@ -120,6 +122,12 @@ struct Params
 // The guide's corrections on its grid: the image's own, or downsampled.
 [[vk::binding(25, 0)]] RWStructuredBuffer<float2> grid_corrections;
 [[vk::binding(26, 0)]] RWStructuredBuffer<float> grid_brightness;
+// A short blur's second and third buffers and the ones it writes, for two or three
+// blurred at one σ in one pass.
+[[vk::binding(27, 0)]] RWStructuredBuffer<float2> line2_in_b;
+[[vk::binding(28, 0)]] RWStructuredBuffer<float2> line2_out_b;
+[[vk::binding(29, 0)]] RWStructuredBuffer<float2> line2_in_c;
+[[vk::binding(30, 0)]] RWStructuredBuffer<float2> line2_out_c;
 
 float3x3 rgb_to_xyz_of(ColorEqualParams p)
 {
@@ -751,6 +759,315 @@ void blur_columns1(uint3 id: SV_DispatchThreadID)
     walk1(column, p.size.z, p.size.w, deriche_of(p));
 }
 
+
+// The short blur: dt_gaussian_blur() for σ up to 1.75 as the recursion's own impulse
+// response, cut where the weight left on both sides is below 1e-7
+// (apertrust_color::gaussian::short_blur_weights), `table[0]` the centre's weight and
+// `table[k]` the weight at ±k, radius mode.y, over a grid of size.zw. Each line is clamped
+// to its edge pixel, as the recursion starts each line as if its edge pixel repeated for
+// ever, and each value to ±MEAN_BLUR_RANGE as it is read; the tails are summed first, the
+// smallest weights, then the centre. It reads one buffer and writes another, which
+// setup.rs takes from the buffers free at that pass. Up to a radius of
+// SHORT_TILE_MAX_RADIUS, one pass of 16 × 16 tiles (short_tile*); beyond it, a pass down
+// the columns into the free buffer and one along the rows back (short_columns*,
+// short_rows*), in workgroups 64 wide and 4 high, so that each read covers 64 neighbours
+// in a row, setup.rs sizing their dispatch for that. The *x2 and *x3 entry points blur two
+// and three float2 buffers of one σ in one pass, the second and third through line2_*_b
+// and line2_*_c.
+
+// The short blur along one line of `line` at its value `n`: the line starts at `base`,
+// its values `step` apart, `len` of them.
+float2 short_line2(RWStructuredBuffer<float2> line, uint base, uint step, uint n, uint len, uint radius)
+{
+    float2 low = float2(-MEAN_BLUR_RANGE);
+    float2 high = float2(MEAN_BLUR_RANGE);
+    float2 sum = float2(0.0);
+    for (uint k = radius; k > 0; k--)
+    {
+        uint before = n >= k ? n - k : 0;
+        uint after = min(n + k, len - 1);
+        sum = sum + table[k] * (clampf(line[base + before * step], low, high) + clampf(line[base + after * step], low, high));
+    }
+    return sum + table[0] * clampf(line[base + n * step], low, high);
+}
+
+float short_line1(RWStructuredBuffer<float> line, uint base, uint step, uint n, uint len, uint radius)
+{
+    float sum = 0.0;
+    for (uint k = radius; k > 0; k--)
+    {
+        uint before = n >= k ? n - k : 0;
+        uint after = min(n + k, len - 1);
+        float a = clampf(line[base + before * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        float b = clampf(line[base + after * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        sum = sum + table[k] * (a + b);
+    }
+    return sum + table[0] * clampf(line[base + n * step], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+}
+
+// Down the column, and along the row, through the grid's value `at`.
+float2 short_column2(RWStructuredBuffer<float2> line, uint2 at, ColorEqualParams p)
+{
+    return short_line2(line, at.x, p.size.z, at.y, p.size.w, p.mode.y);
+}
+
+float2 short_row2(RWStructuredBuffer<float2> line, uint2 at, ColorEqualParams p)
+{
+    return short_line2(line, at.y * p.size.z, 1, at.x, p.size.z, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_columns2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line2_out[id.y * p.size.z + id.x] = short_column2(line2_in, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_rows2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line2_out[id.y * p.size.z + id.x] = short_row2(line2_in, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_columns2x2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    line2_out[at] = short_column2(line2_in, id.xy, p);
+    line2_out_b[at] = short_column2(line2_in_b, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_rows2x2(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    line2_out[at] = short_row2(line2_in, id.xy, p);
+    line2_out_b[at] = short_row2(line2_in_b, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_columns2x3(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    line2_out[at] = short_column2(line2_in, id.xy, p);
+    line2_out_b[at] = short_column2(line2_in_b, id.xy, p);
+    line2_out_c[at] = short_column2(line2_in_c, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_rows2x3(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    uint at = id.y * p.size.z + id.x;
+    line2_out[at] = short_row2(line2_in, id.xy, p);
+    line2_out_b[at] = short_row2(line2_in_b, id.xy, p);
+    line2_out_c[at] = short_row2(line2_in_c, id.xy, p);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_columns1(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line1_out[id.y * p.size.z + id.x] = short_line1(line1_in, id.x, p.size.z, id.y, p.size.w, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(64, 4, 1)]
+void short_rows1(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.size.z || id.y >= p.size.w)
+        return;
+    line1_out[id.y * p.size.z + id.x] = short_line1(line1_in, id.y * p.size.z, 1, id.x, p.size.z, p.mode.y);
+}
+
+// The short blur in one pass of a 16 × 16 tile of the grid, from one buffer into
+// another: first down the columns, for the tile's 16 rows and its columns widened by the
+// radius on both sides, into the stage in workgroup memory, those widened columns clamped
+// to the grid's edge as the rows pass reads them; then along the stage's rows. The
+// columns are computed again for each tile's halo, so it is faster than the two passes at
+// small radii only, and setup.rs takes it up to a radius of SHORT_TILE_MAX_RADIUS, which
+// sizes the stage.
+static const uint SHORT_TILE = 16;
+static const uint SHORT_TILE_MAX_RADIUS = 4;
+static const uint SHORT_STAGE = SHORT_TILE * (SHORT_TILE + 2 * SHORT_TILE_MAX_RADIUS);
+groupshared float2 short_stage2[SHORT_STAGE];
+groupshared float short_stage1[SHORT_STAGE];
+
+// Where invocation `t`'s `e`th share of the stage reads the grid, its rows SHORT_TILE +
+// 2 · radius apart, for the tile at `origin`; `inside` false past the tile's rows, where
+// the stage is never read.
+struct StageAt
+{
+    uint2 at;
+    bool inside;
+};
+
+StageAt stage_at(uint e, uint2 origin, ColorEqualParams p)
+{
+    uint radius = p.mode.y;
+    uint span = SHORT_TILE + 2 * radius;
+    uint row = e / span;
+    uint c = e - row * span;
+    StageAt s;
+    s.inside = e < SHORT_TILE * span;
+    s.at = uint2(uint(clamp(int(origin.x + c) - int(radius), 0, int(p.size.z) - 1)), min(origin.y + row, p.size.w - 1));
+    return s;
+}
+
+// The columns' short blur of `line` into the stage: every element written, those past
+// the tile's rows with 0, so the stage holds nothing another workgroup left (decision 80).
+void stage_columns2(RWStructuredBuffer<float2> line, uint2 origin, uint t, ColorEqualParams p)
+{
+    for (uint e = t; e < SHORT_STAGE; e += SHORT_TILE * SHORT_TILE)
+    {
+        StageAt s = stage_at(e, origin, p);
+        float2 v = float2(0.0);
+        if (s.inside)
+            v = short_column2(line, s.at, p);
+        short_stage2[e] = v;
+    }
+}
+
+void stage_columns1(RWStructuredBuffer<float> line, uint2 origin, uint t, ColorEqualParams p)
+{
+    for (uint e = t; e < SHORT_STAGE; e += SHORT_TILE * SHORT_TILE)
+    {
+        StageAt s = stage_at(e, origin, p);
+        float v = 0.0;
+        if (s.inside)
+            v = short_line1(line, s.at.x, p.size.z, s.at.y, p.size.w, p.mode.y);
+        short_stage1[e] = v;
+    }
+}
+
+// The rows' short blur of the stage at the tile's value `local`.
+float2 stage_row2(uint2 local, uint radius)
+{
+    uint centre = local.y * (SHORT_TILE + 2 * radius) + local.x + radius;
+    float2 low = float2(-MEAN_BLUR_RANGE);
+    float2 high = float2(MEAN_BLUR_RANGE);
+    float2 sum = float2(0.0);
+    for (uint k = radius; k > 0; k--)
+        sum = sum + table[k] * (clampf(short_stage2[centre - k], low, high) + clampf(short_stage2[centre + k], low, high));
+    return sum + table[0] * clampf(short_stage2[centre], low, high);
+}
+
+float stage_row1(uint2 local, uint radius)
+{
+    uint centre = local.y * (SHORT_TILE + 2 * radius) + local.x + radius;
+    float sum = 0.0;
+    for (uint k = radius; k > 0; k--)
+    {
+        float a = clampf(short_stage1[centre - k], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        float b = clampf(short_stage1[centre + k], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+        sum = sum + table[k] * (a + b);
+    }
+    return sum + table[0] * clampf(short_stage1[centre], -MEAN_BLUR_RANGE, MEAN_BLUR_RANGE);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void short_tile2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * SHORT_TILE;
+    uint2 at = origin + local.xy;
+    stage_columns2(line2_in, origin, local.y * SHORT_TILE + local.x, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (at.x < p.size.z && at.y < p.size.w)
+        line2_out[at.y * p.size.z + at.x] = stage_row2(local.xy, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void short_tile2x2(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * SHORT_TILE;
+    uint t = local.y * SHORT_TILE + local.x;
+    uint2 at = origin + local.xy;
+    bool inside = at.x < p.size.z && at.y < p.size.w;
+    uint k = at.y * p.size.z + at.x;
+
+    stage_columns2(line2_in, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out[k] = stage_row2(local.xy, p.mode.y);
+    GroupMemoryBarrierWithGroupSync();
+
+    stage_columns2(line2_in_b, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out_b[k] = stage_row2(local.xy, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void short_tile2x3(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * SHORT_TILE;
+    uint t = local.y * SHORT_TILE + local.x;
+    uint2 at = origin + local.xy;
+    bool inside = at.x < p.size.z && at.y < p.size.w;
+    uint k = at.y * p.size.z + at.x;
+
+    stage_columns2(line2_in, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out[k] = stage_row2(local.xy, p.mode.y);
+    GroupMemoryBarrierWithGroupSync();
+
+    stage_columns2(line2_in_b, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out_b[k] = stage_row2(local.xy, p.mode.y);
+    GroupMemoryBarrierWithGroupSync();
+
+    stage_columns2(line2_in_c, origin, t, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (inside)
+        line2_out_c[k] = stage_row2(local.xy, p.mode.y);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void short_tile1(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID)
+{
+    ColorEqualParams p = params.ce;
+    uint2 origin = group.xy * SHORT_TILE;
+    uint2 at = origin + local.xy;
+    stage_columns1(line1_in, origin, local.y * SHORT_TILE + local.x, p);
+    GroupMemoryBarrierWithGroupSync();
+    if (at.x < p.size.z && at.y < p.size.w)
+        line1_out[at.y * p.size.z + at.x] = stage_row1(local.xy, p.mode.y);
+}
 
 // The image's chromaticity at a cell of the grid: itself where the grid is the image,
 // otherwise sampled by interpolate_bilinear().
