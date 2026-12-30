@@ -62,7 +62,7 @@ use std::time::{Instant, SystemTime};
 
 use apertrust_base::fs::file_name;
 pub use apertrust_export::disk::Why;
-use apertrust_export::disk::{self, Disk, Prepared, Skipped, Stored, Target};
+use apertrust_export::disk::{self, Blocked, Disk, Preflight, Prepared, Skipped, Stored, Target};
 use apertrust_export::size::{self, Request};
 use apertrust_export::variables::{DateTime, Size};
 use apertrust_export::{ExportSettings, Format, Image, Places};
@@ -79,7 +79,7 @@ use crate::export::{
     Commands, ExportError, Hand, MapResult, Mapping, Readback, Rendered, Submit, Tiling,
     export_handing,
 };
-use crate::export_preview::Ask;
+use crate::export_preview::{self, Ask, OnCard};
 use crate::gpu::GpuContext;
 use crate::jobs::{self, Context, Destination, Interrupted, Job, Message, Offer, TaskError, Tasks};
 use crate::names::{self, CopyFields, Shot, Sizes};
@@ -183,6 +183,13 @@ impl Failure {
         Self::new(cause, file, error)
     }
 
+    /// The photo's refusal where the folder its pattern gives it, `file`'s, is in a camera
+    /// card's `DCIM` (decision 85), before the folder is made or anything written.
+    fn card(file: PathBuf) -> Option<Self> {
+        let on = export_preview::on_card(&export_preview::folder_of(&file))?;
+        Some(Self::new(Cause::Card, Some(file), on))
+    }
+
     /// The encoder's error writing `file`: the destination's where
     /// [`apertrust_export::Error::destination`] says so.
     fn encoder(error: &apertrust_export::Error, file: &Path) -> Self {
@@ -250,6 +257,10 @@ pub enum Cause {
     /// The folder, on no mount known to be local, did not answer within the bound, as on a
     /// share that hangs: the job stopped before any photo, which Try again exports.
     NotAnswering,
+    /// The folder is in a camera card's `DCIM`, where Apertrust writes nothing (decision 85). The
+    /// photo's, since a pattern such as `$(FILE.FOLDER)` sends each photo to its own folder,
+    /// so the others go on; the job's where the folder every photo goes under is in one.
+    Card,
     /// The file could not be written or renamed into place for another reason.
     Write,
     /// A bug in the engine, or the engine stopping.
@@ -273,6 +284,7 @@ impl Cause {
             Cause::Gone => "gone",
             Cause::Folder => "folder",
             Cause::NotAnswering => "not-answering",
+            Cause::Card => "card",
             Cause::Write => "write",
             Cause::Engine => "engine",
         }
@@ -662,13 +674,23 @@ fn asked_folder(path: &str, home: Option<&Path>) -> Option<PathBuf> {
 #[error("{} is not answering", .0.display())]
 pub struct NotAnswering(PathBuf);
 
+/// Why an export's destination is refused before any photo: the folder every photo goes under
+/// did not answer, or is in a camera card's `DCIM`.
+#[derive(Debug, Error)]
+pub enum Refused {
+    #[error(transparent)]
+    NotAnswering(NotAnswering),
+    #[error(transparent)]
+    OnCard(OnCard),
+}
+
 /// Asks the folder every photo of an export to `path` goes under, before anything looks in
 /// it, as the preview asks each folder (`ask`): at once on a mount known to be local, else
-/// within 2 s. Where it does not answer, as on a share that hangs, it is the export's to
-/// stop before any photo; a path that names no folder up to its first variable asks none.
-/// `home` is the person's, for a leading `~`. The job and the CLI's direct render both ask
-/// through this.
-pub fn ask_destination(path: &str, home: Option<&Path>, ask: &Ask) -> Result<(), NotAnswering> {
+/// within 2 s. Where it does not answer, as on a share that hangs, or answers that it is in a
+/// camera card's `DCIM` (decision 85), it is the export's to stop before any photo; a path that names
+/// no folder up to its first variable asks none. `home` is the person's, for a leading `~`.
+/// The job and the CLI's direct render both ask through this.
+pub fn ask_destination(path: &str, home: Option<&Path>, ask: &Ask) -> Result<(), Refused> {
     let Some(folder) = asked_folder(path, home) else {
         return Ok(());
     };
@@ -677,11 +699,15 @@ pub fn ask_destination(path: &str, home: Option<&Path>, ask: &Ask) -> Result<(),
 
 /// Asks `folder` itself, as [`ask_destination`] asks the folder a path names: the CLI's
 /// `-o`, a path read as it is written, with no variable, escape or `~` to resolve.
-pub fn ask_folder(folder: &Path, ask: &Ask) -> Result<(), NotAnswering> {
+pub fn ask_folder(folder: &Path, ask: &Ask) -> Result<(), Refused> {
     let mounts = volumes::mounts();
     match ask(folder, mounts.as_deref()) {
-        Some(_) => Ok(()),
-        None => Err(NotAnswering(folder.to_owned())),
+        None => Err(Refused::NotAnswering(NotAnswering(folder.to_owned()))),
+        Some(Preflight::Blocked {
+            at: folder,
+            why: Blocked::Card { name: card },
+        }) => Err(Refused::OnCard(OnCard { folder, card })),
+        Some(Preflight::Ready | Preflight::Creates { .. } | Preflight::Blocked { .. }) => Ok(()),
     }
 }
 
@@ -762,15 +788,23 @@ impl Run {
         // The folder the photos go under, asked before anything looks in it, as the preview
         // asks each folder: one that does not answer within the bound stops the job before
         // any photo, every photo left for Try again, unless a cancel came as it waited.
-        if let Err(not_answering) = ask_destination(&settings.path, home, &self.ask) {
-            summary.not_reached = total;
-            if context.cancelled() {
-                summary.cancelled = true;
-                return end(summary, None, Vec::new());
+        match ask_destination(&settings.path, home, &self.ask) {
+            Ok(()) => {}
+            // Every photo goes under a folder in a card's `DCIM`: refused before any, like a path no
+            // photo can use.
+            Err(Refused::OnCard(on)) => {
+                return refused(Failure::new(Cause::Card, None, on), summary);
             }
-            let failure = Failure::new(Cause::NotAnswering, None, not_answering.to_string());
-            tracing::debug!(target: "pipe", "export stopped: {}", failure.message);
-            return end(summary, Some(failure.ended(None)), (0..total).collect());
+            Err(Refused::NotAnswering(not_answering)) => {
+                summary.not_reached = total;
+                if context.cancelled() {
+                    summary.cancelled = true;
+                    return end(summary, None, Vec::new());
+                }
+                let failure = Failure::new(Cause::NotAnswering, None, not_answering);
+                tracing::debug!(target: "pipe", "export stopped: {}", failure.message);
+                return end(summary, Some(failure.ended(None)), (0..total).collect());
+            }
         }
         // The edits as they were when Export was pressed (D12).
         let snapshot = match context.wait(&self.snapshot) {
@@ -964,6 +998,11 @@ impl Run {
         let sequence = self.numbering.sequences[index];
         let values = names.values(path, &shot, sequence, sizes, &copy);
         let extension = settings.format.extension();
+        // Apertrust writes nothing in a camera card's `DCIM` (decision 85), whichever folder the
+        // pattern gives this photo: refused before the folder is made.
+        if let Some(failure) = disk.name(&values, extension).ok().and_then(Failure::card) {
+            return Some(PhotoResult::Failed(failure));
+        }
         let mut target = match disk.prepare(&values, extension, changed) {
             Ok(Prepared::Write(target)) => target,
             Ok(Prepared::Skip(Skipped { path, why })) => {

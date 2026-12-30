@@ -31,7 +31,7 @@ use apertrust_base::settings::{Declared, Setting, Store, Stored};
 use apertrust_engine::compute::Timings;
 use apertrust_engine::export::{Tiling, export_at};
 use apertrust_engine::export_job;
-use apertrust_engine::export_preview::{self, Ask};
+use apertrust_engine::export_preview::{self, Ask, folder_of, on_card};
 use apertrust_engine::gpu::{self, GpuContext};
 use apertrust_engine::jobs::JobEvent;
 use apertrust_engine::names::{self, Shot};
@@ -71,7 +71,8 @@ pub struct Args {
     /// folder that exists is `FOLDER/$(FILE.NAME)`. An extension chooses the format, as
     /// darktable-cli's does, whatever export.format says (jpg or jpeg for JPEG, png
     /// for PNG), and is not part of the name; without one the format is export.format's.
-    /// With several files and no variable, `_$(SEQUENCE)` is added.
+    /// With several files and no variable, `_$(SEQUENCE)` is added. Never a folder in a
+    /// camera card's `DCIM`: it is refused, and another folder here is the way out.
     #[arg(short, long)]
     pub output: Option<PathBuf>,
     /// Apply an Export preset over the export settings first, every setting it holds
@@ -561,6 +562,7 @@ fn export(
     let changed = std::fs::metadata(sidecar::path_for(path))
         .and_then(|m| m.modified())
         .ok();
+    refuse_card(disk, &values, format.extension())?;
     let target = match disk.prepare(&values, format.extension(), changed)? {
         Prepared::Write(target) => target,
         Prepared::Skip(skipped) => {
@@ -623,6 +625,18 @@ fn export(
     println!("{}", stored_line(&stored, width, height, "", start));
     if matches!(stored, DiskStored::Written(_)) {
         notes::warn(&mut std::io::stderr(), path, &noted);
+    }
+    Ok(())
+}
+
+/// Refuses the photo whose file `disk` names under a folder in a camera card's `DCIM`, before
+/// the folder is made: Apertrust writes nothing among a camera's photos (decision 85), and the
+/// job refuses it too. Run just before `Disk::prepare`, which reads the same folders.
+fn refuse_card(disk: &Disk, values: &variables::Values, extension: &str) -> Result<()> {
+    if let Ok(file) = disk.name(values, extension)
+        && let Some(on) = on_card(&folder_of(&file))
+    {
+        return Err(on.into());
     }
     Ok(())
 }

@@ -35,7 +35,9 @@
 //!   each asked before anything else looks in it, within 2 s unless it is on a disk known
 //!   to be local ([`volumes::ask_folder`]): one that does not answer, as on a share that
 //!   hangs, is [`Blocked::NotAnswering`], and its photos' names are the path's, guesses,
-//!   nothing looked up in it.
+//!   nothing looked up in it. A folder in a camera card's `DCIM`, once it has answered, is
+//!   [`Blocked::Card`]: Apertrust writes nothing among a camera's photos (decision 85). The
+//!   rest of the card is not.
 //!
 //! It writes nothing and makes nothing. It decodes no image: a name that uses the shooting
 //! data reads it with `apertrust_raw::read_exif_file`, the metadata alone, and one that
@@ -59,6 +61,7 @@ use apertrust_export::variables::{
     DateTime, Field, Metadata, Pattern, PatternError, Size, Unavailable, Values,
 };
 use apertrust_export::{ExportSettings, Places};
+use apertrust_library::import::source;
 use apertrust_library::volumes::{self, Mount};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation};
 use apertrust_tools::ProcessingTool;
@@ -298,12 +301,70 @@ pub type Ask = Arc<dyn Fn(&Path, Option<&[Mount]>) -> Option<Preflight> + Send +
 /// ([`volumes::ask_folder`]): here and now on a mount known to be local, however long the
 /// disk takes, and anywhere else on a thread of its own within 2 s, `None` where it does not
 /// answer in time, as on a share that hangs, or an earlier preview's ask of it has hung past
-/// them.
+/// them. A folder that answered is then looked at for a camera card's `DCIM` ([`on_card`]) within
+/// the same ask, since that reads metadata up to the mount point.
 pub fn ask() -> Ask {
     Arc::new(|folder, mounts| {
         let asked = folder.to_owned();
-        volumes::ask_folder(folder, mounts, move || disk::preflight(&asked))
+        volumes::ask_folder(folder, mounts, move || {
+            refuse_card(&asked, disk::preflight(&asked))
+        })
     })
+}
+
+/// A folder an export would write in, inside a camera card's `DCIM`: refused, since Apertrust
+/// writes nothing among a camera's photos (decision 85). Its words are the reason the job and
+/// the CLI give.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{} is in the DCIM folder of the camera card {card}: choose a folder outside DCIM, or off the card", folder.display())]
+pub struct OnCard {
+    pub folder: PathBuf,
+    /// The card's name ([`source::Card::name`]).
+    pub card: String,
+}
+
+/// Whether `folder`, as an export would write in it, is inside a camera card's `DCIM`
+/// (decision 85), at any depth: the card of [`source::card`] at the nearest folder of its path
+/// that exists, since one the export makes has no disk of its own to ask yet, and the path's
+/// first part below the card's mount point `DCIM`. The rest of the card, its top and any other
+/// folder, is the person's to write in. A card's file system tells `DCIM` from `dcim` or
+/// not as it likes, and FAT, which cards use, does not, so the part is compared with no regard
+/// to ASCII case: `dcim` is `DCIM`. The path is read as written, a `..` or a symbolic link
+/// in it not followed. The one rule for the preview, the job and the CLI. A
+/// blocking call that reads metadata up to the mount point, so a caller makes it after the
+/// folder has answered ([`ask`]) where one is asked first: a path's fixed folder is. For a
+/// path that starts with a variable, the job makes it per photo with no ask before it, just
+/// before `Disk::prepare`, which reads the same folders.
+pub fn on_card(folder: &Path) -> Option<OnCard> {
+    let absolute = std::path::absolute(folder).ok()?;
+    let there = absolute.ancestors().find(|ancestor| ancestor.exists())?;
+    let card = source::card(there)?;
+    let first = absolute
+        .strip_prefix(&card.mount)
+        .ok()?
+        .components()
+        .next()?;
+    let in_dcim = first
+        .as_os_str()
+        .to_str()
+        .is_some_and(|part| part.eq_ignore_ascii_case(source::DCIM));
+    in_dcim.then(|| OnCard {
+        folder: folder.to_owned(),
+        card: card.name(),
+    })
+}
+
+/// `answer`, the preflight of `folder`, as it stands unless the folder is in a camera card's
+/// `DCIM`: it is then [`Blocked::Card`] at the folder, over any other problem, so a fixed
+/// folder there stops the job before any photo.
+fn refuse_card(folder: &Path, answer: Preflight) -> Preflight {
+    match on_card(folder) {
+        Some(OnCard { folder, card }) => Preflight::Blocked {
+            at: folder,
+            why: Blocked::Card { name: card },
+        },
+        None => answer,
+    }
 }
 
 /// The job that previews `run`'s export: no progress, no GPU.
@@ -598,7 +659,7 @@ const UNKNOWN: Sizes = Sizes {
 };
 
 /// The folder `file` is written in: its parent, or the current folder for a file with none.
-fn folder_of(file: &Path) -> PathBuf {
+pub fn folder_of(file: &Path) -> PathBuf {
     let folder = file
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty());

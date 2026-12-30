@@ -1747,14 +1747,27 @@ fn problem_of(
             Blocked::NotAnswering => "export-problem-not-answering",
             Blocked::NotAFolder => "export-problem-not-a-folder",
             Blocked::ReadOnly => "export-problem-read-only",
+            Blocked::Card { .. } => "export-problem-card",
             Blocked::Unreadable(_) => "export-problem-unreadable",
         };
         let kind = match why {
             Blocked::Unreadable(kind) => io_kind(words, *kind),
-            _ => String::new(),
+            Blocked::NotConnected
+            | Blocked::NotAnswering
+            | Blocked::NotAFolder
+            | Blocked::ReadOnly
+            | Blocked::Card { .. } => String::new(),
+        };
+        let card = match why {
+            Blocked::Card { name } => name.clone(),
+            Blocked::NotConnected
+            | Blocked::NotAnswering
+            | Blocked::NotAFolder
+            | Blocked::ReadOnly
+            | Blocked::Unreadable(_) => String::new(),
         };
         Some(Problem {
-            text: say(id, &[("folder", folder), ("why", kind)]),
+            text: say(id, &[("folder", folder), ("why", kind), ("card", card)]),
             fix: None,
         })
     })

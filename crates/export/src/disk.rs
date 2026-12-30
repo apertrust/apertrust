@@ -586,7 +586,7 @@ pub enum Preflight {
 }
 
 /// Why a folder cannot be written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Blocked {
     /// The folder is on a disk that is not connected: a volume under `/Volumes` on the
@@ -600,6 +600,10 @@ pub enum Blocked {
     NotAFolder,
     /// The folder has no write permission for anyone.
     ReadOnly,
+    /// The folder is in the `DCIM` of a camera card, named `name` (decision 85), where Apertrust
+    /// writes nothing. Never [`preflight`]'s own answer, which looks at the folder and not at
+    /// what volume it is on: the engine tells it.
+    Card { name: String },
     /// The system would not say, for this reason.
     #[serde(with = "apertrust_base::wire::error_kind")]
     Unreadable(io::ErrorKind),

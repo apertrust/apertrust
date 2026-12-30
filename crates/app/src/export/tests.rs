@@ -1824,6 +1824,29 @@ fn an_empty_path_an_unclosed_variable_and_a_disk_that_is_gone_each_stop_export_i
     assert!(!disabled(&harness, Role::Button, "Export 1 photo"));
 }
 
+/// A folder in a camera card's `DCIM` is a problem of the Folder, naming the card, and stops
+/// Export as an unwritable folder does (decision 85).
+#[test]
+fn a_folder_in_a_camera_cards_dcim_stops_export_and_names_the_card() {
+    let mut harness = open();
+    let mut p = preview();
+    p.folders = vec![FolderCheck {
+        folder: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON/apertrust_exported"),
+        preflight: Preflight::Blocked {
+            at: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON/apertrust_exported"),
+            why: Blocked::Card {
+                name: "EOS_DIGITAL".to_owned(),
+            },
+        },
+    }];
+    answer(&mut harness, 1, p);
+    assert!(says(
+        &harness,
+        "Can’t write into “/Volumes/EOS_DIGITAL/DCIM/100CANON/apertrust_exported”: it’s inside DCIM, where the camera keeps its photos on EOS_DIGITAL. Choose a folder outside DCIM, or off the card."
+    ));
+    assert!(disabled(&harness, Role::Button, "Export 1 photo"));
+}
+
 #[test]
 fn a_size_over_the_format_s_limit_stops_export() {
     let mut harness = open();
