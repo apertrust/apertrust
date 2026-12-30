@@ -47,7 +47,7 @@ These are the rules for every change, in short; each names the standard in [stan
 22. The pipeline MUST stay on the GPU: the raw uploaded once, intermediates on the GPU with no host round trip, storage buffers by default, geometry interpolated in its kernel, never by hardware filtering (decision 16).
 23. Every operation MUST have a GPU path; there is no CPU code path, and a CPU version is only a test reference (decision 7).
 24. The engine MUST submit only through `GpuContext::submit`, never `queue.submit` (decision 18).
-25. A kernel MUST be fp32 only, MUST NOT rely on NaN or infinity checks (inputs are sanitized at operation boundaries), MUST write a local vector component at a run-time index only through `add_at` or `set_at`, MUST NOT write a local array element at a run-time index until that is tested on Windows, and MUST write every element of workgroup memory before any invocation reads it (decisions 10 and 80).
+25. A kernel MUST be fp32 only, MUST NOT rely on NaN or infinity checks (inputs are sanitized at operation boundaries), MUST write a local vector component at a run-time index only through `add_at` or `set_at`, MUST NOT write a local array element at a run-time index until that is tested on Windows, MUST write every element of workgroup memory before any invocation reads it, and MUST NOT rely on an exact rounding error surviving the driver (decisions 10, 80 and 175).
 26. A kernel SHOULD stay differentiable-friendly, and a differentiable one MUST export `<module>_backward` and `<module>_forward_diff`. Generated WGSL MUST be committed and never edited by hand. Before writing or changing a kernel, read [standards/gpu.md](standards/gpu.md) and the `slang-kernels` skill.
 
 ## Tools and operations
