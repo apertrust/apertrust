@@ -2341,7 +2341,10 @@ export-problem-read-only = Не вдається записати до “{ $fol
 export-problem-unreadable = Не вдається записати до “{ $folder }”: { $why }.
 export-problem-too-large = { $format }: не більше { $largest } px з одного боку.
 export-problem-no-pixels = Розмір менший за піксель: { $width } × { $height } px.
-export-problem-failed = Знімок не можна експортувати в такому розмірі: { $why }
+export-problem-failed-tool = Знімок не можна експортувати в такому розмірі: значення інструмента { $tool } не можна використати.
+export-problem-failed-unsupported = Знімок не можна експортувати в такому розмірі: редагування поєднує налаштування, яких { app-name } ще не підтримує.
+export-problem-failed-unavailable = Знімок не можна експортувати в такому розмірі: у цій інсталяції бракує того, що потрібне для редагування.
+export-problem-failed-internal = Знімок не можна експортувати в такому розмірі: у { app-name } щось пішло не так.
 # Підказка кнопки «Експорт», поки вона вимкнена; $problem — одне з повідомлень вище.
 export-why-path = Спершу виправте шлях: { $problem }
 export-why-size = Спершу виправте розмір: { $problem }

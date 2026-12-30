@@ -68,7 +68,7 @@ use crate::edit::{self, Edit};
 use crate::export_job::{self, Live, SizeError};
 use crate::jobs::Job;
 use crate::names::{self, CopyFields, Shot, Sizes};
-use crate::pipeline::Limits;
+use crate::pipeline::{Limits, PlanError};
 use crate::session::{Event, Outbox};
 use crate::sidecar;
 
@@ -167,8 +167,28 @@ pub enum SizeProblem {
     },
     /// The size leaves less than a pixel.
     Empty { width: u32, height: u32 },
-    /// The photo's edit does not plan or bind, in plain words.
-    Failed(String),
+    /// The photo's edit does not bind or plan, as a kind the app words; the detail is in
+    /// the log.
+    Failed(SizeFailure),
+}
+
+/// Why the photo's edit gives no size, other than the size itself: what a person can tell
+/// apart, the library's own English left in the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "data")]
+pub enum SizeFailure {
+    /// The tool `tool`'s values cannot be used: its binding set what its operations refuse.
+    Tool {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        tool: Id,
+    },
+    /// The edit asks for a combination of settings a port does not cover yet.
+    Unsupported,
+    /// An operation lacks what this install should give it (decision 170).
+    Unavailable,
+    /// Any other planning failure: a fault of Apertrust's, not a thing to change in the
+    /// edit.
+    Internal,
 }
 
 /// A folder the files go to, and whether it can be made or written.
@@ -468,12 +488,17 @@ impl Run {
         };
         let settings = &self.settings;
         let bound = edit::instances(&active.edit, self.operations, &self.tools, &active.image);
-        let result = match bound.all() {
-            Err(error) => Err(SizeProblem::Failed(error.to_string())),
-            Ok(instances) => export_job::size(
+        // The first tool that failed, as `Bound::all` takes it, but as its id and its error,
+        // not the edit error `all` wraps them in: only a binding makes one.
+        let result = match bound.failed.first() {
+            Some((tool, error)) => {
+                tracing::warn!(target: "pipe", "export size: the tool {tool} failed: {error}");
+                Err(SizeProblem::Failed(SizeFailure::Tool { tool }))
+            }
+            None => export_job::size(
                 &settings.size,
                 &settings.format,
-                &instances,
+                &bound.instances,
                 &active.image,
                 active.sensor,
                 &self.limits,
@@ -498,7 +523,8 @@ impl Run {
     }
 }
 
-/// Why the size stops the export, D8's message at the field.
+/// Why the size stops the export, D8's message at the field. A failure of the plan or of
+/// the size's own arithmetic is classified and logged here, its English text never sent.
 fn size_problem(error: SizeError) -> SizeProblem {
     match error {
         SizeError::Size(apertrust_export::Error::TooLarge {
@@ -515,7 +541,43 @@ fn size_problem(error: SizeError) -> SizeProblem {
         SizeError::Size(apertrust_export::Error::Empty { width, height }) => {
             SizeProblem::Empty { width, height }
         }
-        other => SizeProblem::Failed(other.to_string()),
+        SizeError::Plan(error) => {
+            tracing::warn!(target: "pipe", "export size: the plan failed: {error}");
+            SizeProblem::Failed(plan_failure(&error))
+        }
+        // The encoder's and the file's errors come at the write, never at the size's
+        // arithmetic, which fails only as one of the two above.
+        SizeError::Size(
+            error @ (apertrust_export::Error::Pixels { .. }
+            | apertrust_export::Error::Quality(_)
+            | apertrust_export::Error::Compression(_)
+            | apertrust_export::Error::Jpeg(_)
+            | apertrust_export::Error::Png(_)
+            | apertrust_export::Error::Io(_)),
+        ) => {
+            tracing::warn!(target: "pipe", "export size: {error}");
+            SizeProblem::Failed(SizeFailure::Internal)
+        }
+    }
+}
+
+/// The kind of a failed plan. Every variant is named, so a new one is classified here.
+fn plan_failure(error: &PlanError) -> SizeFailure {
+    match error {
+        PlanError::NotPorted(_) => SizeFailure::Unsupported,
+        PlanError::Unavailable(_) => SizeFailure::Unavailable,
+        PlanError::Param { .. }
+        | PlanError::Format { .. }
+        | PlanError::Binding { .. }
+        | PlanError::Readout { .. }
+        | PlanError::Empty { .. }
+        | PlanError::TileInput(_)
+        | PlanError::TileShape { .. }
+        | PlanError::TileRegion { .. }
+        | PlanError::Geometry { .. }
+        | PlanError::Region { .. }
+        | PlanError::Viewport { .. }
+        | PlanError::Detail { .. } => SizeFailure::Internal,
     }
 }
 

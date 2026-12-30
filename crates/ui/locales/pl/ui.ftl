@@ -2344,7 +2344,10 @@ export-problem-read-only = Nie można zapisać w „{ $folder }”: tylko do odc
 export-problem-unreadable = Nie można zapisać w „{ $folder }”: { $why }.
 export-problem-too-large = { $format }: co najwyżej { $largest } px z jednej strony.
 export-problem-no-pixels = Rozmiar jest mniejszy niż piksel: { $width } × { $height } px.
-export-problem-failed = Nie można wyeksportować zdjęcia w tym rozmiarze: { $why }
+export-problem-failed-tool = Nie można wyeksportować zdjęcia w tym rozmiarze: nie można użyć wartości narzędzia { $tool }.
+export-problem-failed-unsupported = Nie można wyeksportować zdjęcia w tym rozmiarze: edycja łączy ustawienia, których { app-name } jeszcze nie obsługuje.
+export-problem-failed-unavailable = Nie można wyeksportować zdjęcia w tym rozmiarze: w tej instalacji brakuje czegoś, czego potrzebuje edycja.
+export-problem-failed-internal = Nie można wyeksportować zdjęcia w tym rozmiarze: w { app-name } coś poszło nie tak.
 # Podpowiedź przycisku „Eksportuj”, gdy jest wyłączony; $problem to jeden z komunikatów wyżej.
 export-why-path = Najpierw popraw ścieżkę: { $problem }
 export-why-size = Najpierw popraw rozmiar: { $problem }

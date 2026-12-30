@@ -65,7 +65,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use apertrust_base::settings::{Choice as Stored, Store};
-use apertrust_engine::export_preview::{Fate, PathProblem, SizeProblem};
+use apertrust_engine::export_preview::{Fate, PathProblem, SizeFailure, SizeProblem};
 use apertrust_engine::session::{Command, ControlValue, ExportPreview, ExportSettings, Places};
 use apertrust_export::Format;
 use apertrust_export::disk::{Blocked, Preflight};
@@ -1776,10 +1776,23 @@ fn size_problem(words: &Translator, problem: &SizeProblem) -> String {
             args.set("height", height.to_string());
             words.text_with("export-problem-no-pixels", Some(&args))
         }
-        SizeProblem::Failed(why) => {
-            args.set("why", why.as_str());
-            words.text_with("export-problem-failed", Some(&args))
+        SizeProblem::Failed(failure) => size_failure(words, *failure),
+    }
+}
+
+/// The words of a failed edit: the tool whose values cannot be used by its title, or what
+/// kind of fault it is, `export-problem-failed-<kind>`. The engine's English detail is in
+/// its log, never in the message.
+fn size_failure(words: &Translator, failure: SizeFailure) -> String {
+    match failure {
+        SizeFailure::Tool { tool } => {
+            let mut args = Args::new();
+            args.set("tool", words.text(&apertrust_tools::messages::title(tool)));
+            words.text_with("export-problem-failed-tool", Some(&args))
         }
+        SizeFailure::Unsupported => words.text("export-problem-failed-unsupported"),
+        SizeFailure::Unavailable => words.text("export-problem-failed-unavailable"),
+        SizeFailure::Internal => words.text("export-problem-failed-internal"),
     }
 }
 
