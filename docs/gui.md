@@ -6069,7 +6069,7 @@ The tool is a utility of the Photos tab: id `metadata`, title Metadata, between 
 
 **It follows the selection, never the pointer.** It describes every selected photo, which is the active photo where one alone is selected; hovering a thumbnail changes nothing. With no photo, every value is "—" and every field is disabled, its tooltip "Select a photo".
 
-**The header** holds ↺, ＋ (Rows Shown), the presets button and ⋯. ↺ puts the default view back and never touches a field. A wipe of many photos' fields must name its count, which an icon cannot, so Clear Metadata Fields… is in ⋯. Its tooltip says what it holds: "Shows what the camera recorded about the selected photos, and lets you write a title, description, creator, rights and place for them."
+**The header** holds ＋ (Rows Shown), ↺, the presets button and ⋯. ↺ puts the default view back and never touches a field. A wipe of many photos' fields must name its count, which an icon cannot, so Clear Metadata Fields… is in ⋯. Its tooltip says what it holds: "Shows what the camera recorded about the selected photos, and lets you write a title, description, creator, rights and place for them."
 
 **⋯, in order:**
 
@@ -6119,7 +6119,7 @@ The tool is a utility of the Photos tab: id `metadata`, title Metadata, between 
 
 Decision 110's slice 1, the active photo's facts read-only, slice 2's several photos, read-only, without Maker notes, and slice 3's fields of one photo, without the camera's own text.
 
-- **The header** holds ↺ (`metadata-reset`, "Reset metadata settings"), ＋ (Rows Shown, `tool-metadata-rows-shown`), the presets button and ⋯.
+- **The header** holds ＋ (Rows Shown, `tool-metadata-rows-shown`), ↺ (`metadata-reset`, "Reset metadata settings"), the presets button and ⋯.
   - ↺ is the tool's own (`Reset::Own`). It puts the default view back, as a preset of no settings gave it, and keeps the settings `--conf` holds. It rests while the view is the default one, and never touches a field.
   - Its tooltip says what it holds, and its Kind line reads "Writes the photos' metadata, never their edit" (`tool-metadata-kind`).
 - **⋯** holds, in order:
@@ -7914,7 +7914,7 @@ Compact rows, from the wireframe's ModulePanel board, with darktable's sliders t
     - History has a reset before its options, which resets the edit (`Section::utility_reset`, "Reset edit");
     - Export has a tool's three, reset, presets and options. Its reset applies Default settings, `export-reset`, and its presets are drawn disabled until the presets API every tool shares is built (decision 90, [Its header and presets](#its-header-and-presets)).
   - Each button is 14 points wide round its icon, of 14 points, the wand's 12 since its drawing fills its box (`sizes.section_button`) and a control high, with 4 points between every two (`spacing.section_button_gap`). The last one's ink, not its box, ends where the rows do, 12 points from the section's edge: Lucide's ⋯ ends 1.7 points inside its box at 14 points, so the header's end inset is 10.3.
-  - Tab and screen readers go through it in the order it is drawn. The rocker comes first where it is a button, then the title, then the buttons left to right (the wand, ↺, ＋, presets and ⋯, as the header has them). A utility's icon is no stop.
+  - Tab and screen readers go through it in the order it is drawn. The rocker comes first where it is a button, then the title, then the buttons left to right (the wand, ＋, ↺, presets and ⋯, as the header has them). A utility's icon is no stop.
   - **The wand** (decision 143): a processing tool that declares an auto adjust (`ProcessingDefinition::auto_adjust`) shows a wand button, Lucide's `wand-sparkles`, left of ↺, a header button as the others.
     - A click sends `Command::AutoAdjust` with its one tool and its pickers' settings as the app keeps them. That is the tool's auto adjust, writing its controls as its own picker or wand would, over what is there, as one change of source Auto that one Undo reverts.
     - It is disabled before the photo is live, on a photo open for viewing only and where `ProcessingTool::auto_adjust_ready` gives a reason. Its tooltip is then that reason, else its words (`tool-<tool>-auto_adjust`). The reasons are:
