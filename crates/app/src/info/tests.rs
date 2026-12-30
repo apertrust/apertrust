@@ -80,7 +80,7 @@ fn the_lines_of_a_photo_with_every_value() {
     assert_eq!(card.lens.value.as_deref(), Some("GR Lens 18.3mm F2.8"));
     assert_eq!(
         (card.dimensions.as_str(), card.weight.as_str()),
-        ("6000 × 4000", "· 32 MB")
+        ("6000 × 4000", "32 MB")
     );
     assert_eq!(
         card.format,
@@ -198,7 +198,8 @@ fn copy_information_and_what_screen_readers_hear() {
          White balance: Auto\n\
          Flash: Off, did not fire\n\
          Lens: GR Lens 18.3mm F2.8\n\
-         Size: 6000 × 4000 · 32 MB\n\
+         Size: 6000 × 4000\n\
+         Size on disk: 32 MB\n\
          Type: DNG\n\
          ISO: ISO 200\n\
          Focal length: 18.3 mm\n\
@@ -428,7 +429,7 @@ fn the_card_is_one_tab_stop_and_ctrl_c_copies_it() {
 }
 
 /// The strip's values go from the left text edge to the right one with equal gaps and a
-/// divider midway across each, and give up where a gap would fall under the least.
+/// cell bound midway across each, and give up where a gap would fall under the least.
 #[test]
 fn the_strip_is_justified_between_the_text_edges() {
     const GAP: f32 = 6.0;
@@ -451,9 +452,9 @@ fn the_strip_is_justified_between_the_text_edges() {
             "{gaps:?}"
         );
         assert!(gaps[0] >= GAP, "{gaps:?}");
-        for (at, divider) in placed.dividers.iter().enumerate() {
+        for (at, bound) in placed.bounds.iter().enumerate() {
             let middle = (ends(at) + placed.lefts[at + 1]) / 2.0;
-            assert!((divider - middle).abs() < 1e-3, "{at}: {divider} {middle}");
+            assert!((bound - middle).abs() < 1e-3, "{at}: {bound} {middle}");
         }
     }
 }

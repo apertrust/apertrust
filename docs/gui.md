@@ -6402,7 +6402,7 @@ The [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#artboard-In
 | · white balance | A tag at the line's end, "AWB" (auto) or "WB" (manual); none where unrecorded | White Balance's words, its light source, its tag |
 | · flash | Lucide's `zap` in `text` where it fired, `zap-off` in `text_disabled` where it did not; none with no flash function or none recorded | Flash's words |
 | Lens | The lens, `text` 12, cut at its end; "No lens recorded" in `text_disabled` | Lens's words |
-| Size | "6000 × 4000", then "· 32 MB" in `text_secondary` | Dimensions' words, with the sensor's readout |
+| Size | "6000 × 4000", then "32 MB" in `text_secondary`, centred between it and the type's tag | Dimensions' words, with the sensor's readout |
 | · type | A tag at the line's end, "DNG", "CR3", "NEF" | The format's name, "Digital Negative" |
 | Strip | ISO, focal length, exposure bias, aperture and exposure time, "ISO 200", "18.3 mm", "−0.33 EV", "f/5.6", "1/500 s", `text_strong` 12, justified between the lines' text edges; "—" in `text_disabled` where missing | The value, what it adds, the focal length's 35 mm equivalent, its tag; for "—", why |
 
@@ -6410,13 +6410,12 @@ The [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#artboard-In
   - It holds the camera, lens and size lines, 20 points high and 10 points in from its sides.
   - It also holds the strip, 26 points high under a `separator` line.
     - **Its values are justified** between the camera, lens and size lines' text edges: the first starts at the left edge, the last ends at the right edge (where the tags end), and the gaps between neighbours are equal.
-    - **A divider** in `separator` sits midway across each gap.
-    - **Each value's cell** is bounded by the dividers, the first from the well's left and the last to its right, and holds its tooltip.
-    - **Where the values leave a gap under `spacing.s`,** as at 240 points, the strip is five equal cells across the well, each value centred and cut, split by the dividers.
+    - **Each value's cell** is bounded midway across each gap, the first from the well's left and the last to its right, and holds its tooltip. No line parts the cells: the `separator` line above the strip is its one line.
+    - **Where the values leave a gap under `spacing.s`,** as at 240 points, the strip is five equal cells across the well, each value centred and cut.
 - **Tags** are `apertrust-ui`'s `Tag`: light with dark letters, as a checked box, `check` behind `check_mark`, 10 points SemiBold, no border.
 - **No photo:** one line, "No photo", in `text_disabled`. **At 240 points** the name, camera and lens are cut at their ends, and the strip is five equal cells, each value cut, its tooltip whole.
 - **⋯** holds:
-  - Copy Information: every line as shown, "Label: value" a line, "—" for none, the white balance and the flash in the Metadata tool's words.
+  - Copy Information: every line as shown, "Label: value" a line, "—" for none, the white balance and the flash in the Metadata tool's words, the size on disk a line of its own under the size.
   - Show in Metadata, which reveals the Metadata tool, its tab chosen and its section opened and scrolled to, in the Hidden tab where no tab holds it, as Add Tool ▸ shows a tool (`Shell::reveal`).
   - The layout's items.
 - **Keys and screen readers:**

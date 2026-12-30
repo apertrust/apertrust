@@ -2320,7 +2320,7 @@ alert-clear-metadata-title =
 alert-clear-metadata-message = Notizen und Kopiernamen bleiben erhalten.
 alert-clear-metadata-button = Leeren
 
-## Das Info-Werkzeug: das aktive Foto auf einen Blick. Seine ⋯-Einträge; seine eine Zeile ohne Foto und seine Objektivzeile ohne Objektiv; die Kürzel des Weißabgleichs, automatisch und manuell, nach der Kamera; seine Größenzeile, $width × $height, dann $size auf dem Datenträger; die Beschriftungen, die Informationen kopieren der Kamera- und der Größenzeile gibt; und was Screenreader von seinen Werten vorlesen, $value in den Zahlen der Sprache, $count „fraction“ für einen Bruch 1/n einer Sekunde, sonst die Sekunden, deren Plural es übernimmt. Dann der Name jedes Formats, die Kurzinfo des Typkürzels, nach dem Namen des Decoders dafür in Kleinbuchstaben.
+## Das Info-Werkzeug: das aktive Foto auf einen Blick. Seine ⋯-Einträge; seine eine Zeile ohne Foto und seine Objektivzeile ohne Objektiv; die Kürzel des Weißabgleichs, automatisch und manuell, nach der Kamera; seine Größenzeile, $width × $height; die Beschriftungen, die Informationen kopieren der Kamera- und der Größenzeile gibt; und was Screenreader von seinen Werten vorlesen, $value in den Zahlen der Sprache, $count „fraction“ für einen Bruch 1/n einer Sekunde, sonst die Sekunden, deren Plural es übernimmt. Dann der Name jedes Formats, die Kurzinfo des Typkürzels, nach dem Namen des Decoders dafür in Kleinbuchstaben.
 
 info-copy-information = Informationen kopieren
 info-show-in-metadata = In Metadaten anzeigen
@@ -2329,7 +2329,6 @@ info-no-lens = Kein Objektiv aufgezeichnet
 info-white-balance-auto = AWB
 info-white-balance-manual = WB
 info-dimensions = { $width } × { $height }
-info-weight = · { $size }
 info-camera = Kamera
 info-size = Größe
 info-spoken-focal = { $value } Millimeter
