@@ -279,10 +279,13 @@ float3 rgb_ratio(no_diff float3 rgb, no_diff SigmoidParams p, SigmoidCurve c)
     float high = max(scaled.x, max(scaled.y, scaled.z));
 
     // How far the display's white and black are from the mapped luma, relative to the
-    // pixel's own channels, and how far its lowest channel is from 0.
+    // pixel's own channels, and how far its lowest channel is from 0. Rounding can put a
+    // grey pixel's high an ulp below mapped (or its low above), so the gaps are bounded at
+    // 0 and the denominators stay ε from 0 in any order of evaluation; reverse mode
+    // divides by their squares.
     const float epsilon = 1e-6;
-    float display_border_vs_chroma_white = (c.white_target - mapped) / (high - mapped + epsilon);
-    float display_border_vs_chroma_black = (c.black_target - mapped) / (low - mapped - epsilon);
+    float display_border_vs_chroma_white = (c.white_target - mapped) / (max(high - mapped, 0.0) + epsilon);
+    float display_border_vs_chroma_black = (c.black_target - mapped) / (min(low - mapped, 0.0) - epsilon);
     float display_border_vs_chroma = min(display_border_vs_chroma_white, display_border_vs_chroma_black);
     float chroma_vs_mapping_border = (mapped - low) / (mapped + epsilon);
 
