@@ -213,7 +213,7 @@ pub use batch::{BatchAction, BatchEvent, Batched, MovedMethod, Skip};
 use cache::Upkeep;
 pub use cache::{CACHE_READ, CACHE_REMOVE, CacheOptions, size_in_unit};
 pub(crate) use handle::{Inbox, Wake};
-pub use handle::{Sender, Session, ViewOptions};
+pub use handle::{LossSaved, Sender, Session, ViewOptions};
 use history::{history_move, undo_or_redo};
 pub use notes::tool_notes;
 pub(crate) use open::Load;
@@ -329,6 +329,10 @@ struct Engine {
     warp_interpolator: WarpInterpolator,
     /// Whether the device's loss has been told, and its photo closed (decision 145).
     lost_told: bool,
+    /// Set once the turn that tells the loss has saved the photo's edit and waited for its
+    /// write: shared with the handle, for a client that ends without reading the events
+    /// ([`Session::loss_saved`]).
+    lost_saved: Arc<AtomicBool>,
     /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
     /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
     lower_slow_drags: bool,
@@ -930,6 +934,7 @@ impl Engine {
             .collect();
         let engine = Engine {
             lost_told: false,
+            lost_saved: Arc::default(),
             gpu,
             operations,
             tools,
@@ -1224,6 +1229,9 @@ impl Engine {
             self.view.overview_behind = None;
             self.view.overview_retry = None;
             events.extend(self.start_again(SessionError::DeviceLost(reason.to_owned()), picking));
+            // The close has waited for the edit's write: a client ending without the events
+            // may go now.
+            self.lost_saved.store(true, Ordering::Release);
         }
         self.applied = self.applied.max(taken);
         events.extend(refused);

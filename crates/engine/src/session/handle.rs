@@ -160,6 +160,8 @@ pub struct Session {
     events: Drain,
     /// Set when the handle drops, so the thread renders nothing more.
     stop: Arc<AtomicBool>,
+    /// Set by the thread once it has saved for the device's loss ([`Session::loss_saved`]).
+    lost_saved: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     /// The engine's submit gate, released while the thread is joined.
     gate: SubmitGate,
@@ -283,6 +285,8 @@ impl Session {
         let (outbox, events) = outbox::channel(wake);
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
+        let lost_saved = Arc::new(AtomicBool::new(false));
+        let saving = Arc::clone(&lost_saved);
         let gate = gpu.gate.clone();
         let thread = std::thread::Builder::new()
             .name("engine".to_owned())
@@ -301,6 +305,7 @@ impl Session {
                 // drop, which waits for its workers, never waits for them.
                 let received = received;
                 engine.load = load;
+                engine.lost_saved = saving;
                 engine.writer.on_saved(saved);
                 engine.writer.on_newer(newer);
                 engine.writer.on_classified(classified);
@@ -456,6 +461,7 @@ impl Session {
             })),
             events,
             stop,
+            lost_saved,
             thread: Some(thread),
             gate,
         }
@@ -486,6 +492,27 @@ impl Session {
     /// [`SessionError::Stopped`]. The next event after this look wakes the client again.
     pub fn events(&self) -> Vec<Event> {
         self.events.events()
+    }
+
+    /// The session's word, readable from any thread, that it has saved for the device's
+    /// loss (decision 145): for a client that ends without reading the events, as a
+    /// window's panic does.
+    pub fn loss_saved(&self) -> LossSaved {
+        LossSaved(Arc::clone(&self.lost_saved))
+    }
+}
+
+/// Whether the session has saved for the device's loss, from [`Session::loss_saved`]: set
+/// once the turn that finds the loss has handed the open photo's edit to the writer and
+/// waited for its write, as it tells [`SessionError::DeviceLost`]. It says the turn ran,
+/// not that the write succeeded, which the events alone tell. Reading it takes no lock.
+#[derive(Clone)]
+pub struct LossSaved(Arc<AtomicBool>);
+
+impl LossSaved {
+    /// Whether the session has saved for the loss.
+    pub fn saved(&self) -> bool {
+        self.0.load(Ordering::Acquire)
     }
 }
 

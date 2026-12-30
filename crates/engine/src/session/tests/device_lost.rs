@@ -109,3 +109,32 @@ fn the_save_at_the_loss_is_through_the_commands_before_the_refused_ones() {
     );
     remove(&path);
 }
+
+/// The session's word that it saved for the loss, which a client reads from any thread
+/// without the events: never while the device is whole, and by the time the loss is told,
+/// the edit it saved already on disk.
+#[test]
+fn the_session_says_it_saved_for_the_loss_once_the_edit_is_on_disk() {
+    let gpu = gpu();
+    let path = scratch("lost-device-saved");
+    let sidecar = sidecar::path_for(&path);
+    let (session, wakes) = start_with(&gpu, &[&Sample], synthetic);
+    let saved = session.loss_saved();
+    open_live(&session, &wakes, &path);
+    // A gesture's change, which only the save for the loss writes.
+    session.send(set("grain", ControlValue::Number(20.0), false));
+    until(&session, &wakes, |e| matches!(e, Event::Values(_)));
+    assert!(!saved.saved(), "said with the device whole");
+
+    destroyed(&gpu);
+    // Woken as the app's end wakes it, by a command its turn refuses for the loss.
+    session.send(Command::FreeMemory);
+    until(&session, &wakes, |e| {
+        matches!(e, Event::Failed(SessionError::DeviceLost(_)))
+    });
+    assert!(saved.saved(), "not said as the loss is told");
+    let xml = std::fs::read_to_string(&sidecar).expect("the edit was saved");
+    assert!(xml.contains(r#"control:grain="20""#), "{xml}");
+    drop(session);
+    remove(&path);
+}

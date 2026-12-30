@@ -19,8 +19,9 @@
 //! `tests/lost_device.rs`.
 
 use std::cell::Cell;
+use std::sync::atomic::AtomicUsize;
 
-use apertrust_engine::gpu::GpuContext;
+use apertrust_engine::gpu::{GpuContext, SubmitGate};
 
 use super::*;
 use crate::testing::lost::{Recording, destroy, device};
@@ -144,6 +145,124 @@ fn a_panic_while_the_device_is_lost_ends_as_the_frame_does() {
         alerts[0].body,
         ending.message(&reason, Saved::Unconfirmed).body
     );
+}
+
+/// A session as the end after a panic reaches it: it counts its wakes and answers one
+/// after a while, once it has taken the submit gate, as a turn of the engine's under way
+/// would before the turn that saves, noting how many alerts had been asked by then; or,
+/// with no gate, never answers.
+#[derive(Clone)]
+struct Answering {
+    gate: Option<SubmitGate>,
+    seen: Recording,
+    wakes: Arc<AtomicUsize>,
+    done: Arc<AtomicBool>,
+    alerts_then: Arc<Mutex<Option<usize>>>,
+}
+
+impl Answering {
+    fn new(gate: Option<SubmitGate>, seen: &Recording) -> Answering {
+        Answering {
+            gate,
+            seen: seen.clone(),
+            wakes: Arc::default(),
+            done: Arc::default(),
+            alerts_then: Arc::default(),
+        }
+    }
+
+    fn wakes(&self) -> usize {
+        self.wakes.load(Ordering::Acquire)
+    }
+
+    fn alerts_then(&self) -> Option<usize> {
+        *self
+            .alerts_then
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Saves for Answering {
+    fn wake(&self) {
+        self.wakes.fetch_add(1, Ordering::AcqRel);
+        let Some(gate) = self.gate.clone() else {
+            return;
+        };
+        let answering = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(30));
+            let held = gate.hold();
+            *answering
+                .alerts_then
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(answering.seen.alerts().len());
+            answering.done.store(true, Ordering::Release);
+            drop(held);
+        });
+    }
+
+    fn done(&self) -> bool {
+        self.done.load(Ordering::Acquire)
+    }
+}
+
+/// A panic of the main thread while the device is lost wakes the session and waits for its
+/// save before the alert, the submit gate the main thread holds through the window's
+/// callback freed meanwhile, and ends as the session answers, long before the bound; the
+/// message still says the edit may not be saved, the write's outcome being the mirror's.
+#[test]
+fn a_panic_wakes_the_session_and_waits_for_its_save_before_the_alert() {
+    let gpu = device();
+    let seen = Recording::default();
+    let session = Answering::new(Some(gpu.gate.clone()), &seen);
+    let ending =
+        Ending::new(Some(gpu.clone()), Arc::new(seen.clone())).saving_with(session.clone());
+    destroy(&gpu);
+    let reason = gpu.lost().expect("the destroyed device is lost").to_owned();
+    // As the window's callback holds it when egui-wgpu's paint panics.
+    let held = gpu.gate.hold();
+    let started = std::time::Instant::now();
+    assert!(ending.after_panic(true));
+    let waited = started.elapsed();
+    drop(held);
+    assert_eq!(session.wakes(), 1);
+    assert_eq!(
+        session.alerts_then(),
+        Some(0),
+        "the alert came before the save"
+    );
+    assert!(waited < SAVE_WAIT, "waited {waited:?}");
+    let alerts = seen.alerts();
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert_eq!(
+        alerts[0].body,
+        ending.message(&reason, Saved::Unconfirmed).body
+    );
+    assert_eq!(seen.exits(), [EXIT_STATUS]);
+}
+
+/// A panic's end whose session never answers is woken once and waited for the whole bound
+/// and no longer, then says so and leaves.
+#[test]
+fn a_panic_s_end_with_a_session_that_never_answers_ends_at_its_bound() {
+    let wait = Duration::from_millis(120);
+    let gpu = device();
+    let seen = Recording::default();
+    let session = Answering::new(None, &seen);
+    let ending = Ending::new(Some(gpu.clone()), Arc::new(seen.clone()))
+        .waiting(wait)
+        .saving_with(session.clone());
+    destroy(&gpu);
+    let started = std::time::Instant::now();
+    assert!(ending.after_panic(true));
+    let waited = started.elapsed();
+    assert_eq!(session.wakes(), 1);
+    assert!(waited >= wait, "waited {waited:?}");
+    // Its own bound, with room for the scheduler: a wait of several times it is an overrun.
+    assert!(waited < wait * 4, "waited {waited:?}");
+    assert_eq!(seen.alerts().len(), 1, "{:?}", seen.alerts());
+    assert_eq!(seen.exits(), [EXIT_STATUS]);
 }
 
 /// A panic while the end is under way, as the save's own, is not the end's to take again:
