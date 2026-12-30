@@ -209,7 +209,7 @@ flowchart LR
 
 1. `_desaturate_negative_values` as above; `luma = (r + g + b) / 3`.
 2. `mapped = curve(luma)`; `scaled = (mapped / luma) · rgb` where `luma > 1e-9`, else `(mapped, mapped, mapped)`.
-3. With ε = 1e-6, `low` and `high` the smallest and largest channel of `scaled`: `d_white = (w − mapped) / (high − mapped + ε)`, `d_black = (b − mapped) / (low − mapped − ε)`, `d = min(d_white, d_black)`, `k = (mapped − low) / (mapped + ε)`.
+3. With ε = 1e-6, `low` and `high` the smallest and largest channel of `scaled`: `d_white = (w − mapped) / (max(high − mapped, 0) + ε)`, `d_black = (b − mapped) / (min(low − mapped, 0) − ε)`, the gaps bounded at 0 by the port (Deliberate differences), `d = min(d_white, d_black)`, `k = (mapped − low) / (mapped + ε)`.
 4. Hyperbolic compression: `H = 2k / (1 − k² + ε) / (k d + ε)`, `factor = H / (1 + √(H² + 1)) · d`; `out = mapped + factor · (scaled − mapped)`.
 
 The kernel reads channels chosen at run time by one-hot vectors and dot products, and writes them by their sum, so nothing is written at a run-time index (decision 10).
@@ -266,7 +266,7 @@ The setup finds these limits in f32 and the kernel compares film values with the
 
 ### Divisions, NaN and infinity
 
-- **Divisions** are darktable's guards: the hue preservation's `max − min` and `min + mid` compared with 0, its denominators at least 1; RGB ratio's `high − mapped + ε` and `low − mapped − ε` at least ε from 0, and `mapped + ε` positive. `k d + ε` could reach 0 only for a mapped luma below the target black, which the fit excludes but for rounding, as in darktable. The desaturation's `m − mean` is negative wherever it divides.
+- **Divisions** are darktable's guards: the hue preservation's `max − min` and `min + mid` compared with 0, its denominators at least 1; RGB ratio's `high − mapped + ε` and `low − mapped − ε`, whose gaps the port bounds at 0 so the denominators are at least ε from 0 (Deliberate differences), and `mapped + ε` positive. `k d + ε` could reach 0 only for a mapped luma below the target black, which the fit excludes but for rounding, as in darktable. The desaturation's `m − mean` is negative wherever it divides.
 - **NaN and infinity:** darktable maps a NaN curve value to the target white. The kernel needs no such check, since the setup tells it where darktable's NaN arises and its curve is finite for every finite input. It clamps the input to ±1e30 so sums of channels and the matrices stay finite. Output and both derivative modes stay finite for 0, 1e-30, ±1e30, f32's largest values and mixed signs at the ranges' corners and the primaries' extremes (GPU tests).
 
 ### A singular outbound matrix
@@ -300,6 +300,7 @@ None that change results. `sigmoid.cl` computes the per-channel curve on a `floa
 - **The curve in the log domain** (Per pixel, 4): `1 / (1 + 2^u)` for `F / (P + F)`, taking `log2 P` from the setup, where darktable's f32 `F` and `P` are within f32's range; darktable's breakdown outside it is followed (Precision). The arithmetic differs, not the behaviour: within 2e-5 relative of darktable's form at the presets' and the cases' settings, within 2e-4 at the ranges' corners, and the cases' maxima are 0.0002. Not followed: darktable's `P + F` overflowing to black where `P` is within rounding of f32's largest value, and its subnormal `F`'s lost bits near the underflow, both down to its build's rounding (Precision).
 - **`powf` as f64 `pow` rounded once in the fit** (Precision): the same curve on every platform; the same film power as darktable's macOS build wherever the usual settings lie, up to 3.2% apart at the ranges' corners.
 - **Input clamped to ±1e30**: darktable does not clamp; no photo comes near.
+- **RGB ratio's gaps bounded at 0**: `max(high − mapped, 0)` and `min(low − mapped, 0)` where darktable takes `high − mapped` and `low − mapped`. Rounding can put a grey pixel's `high` an ulp below `mapped`, so darktable's `high − mapped + ε` is a few hundredths of ε, or 0 if the compiler evaluates it in another order, as `high − (mapped − ε)`. In reverse mode at an input of 1e30, RGB ratio, white 1600%, RADV and lavapipe gave NaN for every parameter's derivative but the target black's: `d_white` was infinite there, which the `min` hides in the output, and its adjoint divided 0 by the square of 0. With the bound the denominators are at least ε in any order. The bound changes only such near-grey pixels, whose chroma is an ulp, and leaves the cases' ΔE2000 and gradients unchanged to the digits measured.
 - **Matrices in f64, rounded once**; darktable builds them in f32, `mat3SSEinv` included. Measured as part of the `sigmoid-primaries` case's 0.0002.
 - **Singular outbound settings render black, where darktable reads an uninitialised matrix** (Precision). There are two cases:
   - the white on the line through two outbound primaries (green and blue turned opposite each other, over Display P3 and sRGB base primaries);
