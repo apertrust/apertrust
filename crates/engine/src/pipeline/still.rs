@@ -581,7 +581,7 @@ impl Pipeline {
         if !sources.images.iter().all(|&key| kept(key)) {
             return true;
         }
-        let runs: Vec<bool> = (self.runs_from(first).into_iter())
+        let runs: Vec<bool> = (self.runs_from(first, false).into_iter())
             .zip(&self.passes)
             .map(|(runs, pass)| runs && pass.op < end)
             .collect();

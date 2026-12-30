@@ -24,8 +24,9 @@
 //! (decision 14), or, in a live render, when the pass is longer than a submission's bound
 //! and can be cut (decision 112, `pipeline/chunks.rs`). A render restarts from the newest
 //! cache point a change leaves valid (decision 12), in the viewport skipping the
-//! whole-image passes whose result their scratch still holds (decision 15), and a
-//! pipeline rebuilt over the same input keeps its compiled kernels and the cache points
+//! whole-image passes whose result their scratch still holds (decision 15), and in a
+//! slow drag's frozen layout the frozen passes whose result it holds (decision 176), and
+//! a pipeline rebuilt over the same input keeps its compiled kernels and the cache points
 //! and whole-image results that still hold (decision 28).
 
 mod builder;
@@ -110,22 +111,47 @@ fn ran(runs: &[bool]) -> Vec<usize> {
 }
 
 /// The keys of the whole-image results an operation's scratch buffers hold: all its
-/// whole-image passes' (decision 15), and its full-resolution part's (decision 15).
+/// whole-image passes' (decision 15), its full-resolution part's (decision 15), and its
+/// frozen passes' (decision 176).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Results {
     whole: Option<u64>,
     full_resolution: Option<u64>,
+    frozen: Option<u64>,
 }
 
 impl Results {
-    /// What an operation's scratch holds once its whole-image passes `whole` have run.
-    fn of(whole: Option<WholeImage>) -> Self {
+    /// What the scratch of `op` holds once all its passes have run, or skipped its
+    /// whole-image passes whose results these keys held.
+    fn of(op: &PlannedOperation) -> Self {
+        let whole = op.whole_image;
         Self {
             whole: whole.map(|whole| whole.key),
             full_resolution: whole
                 .and_then(|whole| whole.full_resolution)
                 .map(|part| part.key),
+            frozen: op.frozen.map(|frozen| frozen.key),
         }
+    }
+
+    /// What the scratch of `op` holds once a drag's step has skipped its frozen passes
+    /// (decision 176): their results alone, still those of the render that ran them. Its
+    /// other passes have rewritten what its whole-image keys describe, so the next render
+    /// with no frozen key runs every pass.
+    fn frozen(op: &PlannedOperation) -> Self {
+        Self {
+            frozen: op.frozen.map(|frozen| frozen.key),
+            ..Self::default()
+        }
+    }
+
+    /// Whether a render of a plan of the frozen layout skips the frozen passes of `op`
+    /// (decision 176): its scratch holds the results of its plan's frozen key, and not
+    /// those of all its whole-image passes, which decision 15's key skips whole.
+    fn freezes(&self, op: &PlannedOperation) -> bool {
+        let held = |key: Option<u64>, of: Option<u64>| key.is_some() && key == of;
+        held(op.frozen.map(|frozen| frozen.key), self.frozen)
+            && !held(op.whole_image.map(|whole| whole.key), self.whole)
     }
 
     /// Whether a render skips pass `index` of an operation whose whole-image passes are
@@ -293,8 +319,9 @@ pub struct Pipeline {
     results: Vec<Results>,
     /// The cache point at the edited operation's input.
     edit: Option<EditCache>,
-    /// Each operation's key at the last render.
-    rendered: Vec<u64>,
+    /// Each operation's key at the last render, with its frozen key where it rendered in
+    /// the frozen layout ([`Self::layout`]).
+    rendered: Vec<(u64, Option<u64>)>,
     /// The work and scratch buffers it made that no render has used yet, by index, which a
     /// render in parts touches first, each in a step of its own.
     unused: Unused,
@@ -397,6 +424,8 @@ struct Submitted {
     runs: Vec<bool>,
     /// The passes that ran, in order.
     names: Vec<&'static str>,
+    /// Per operation, whether it skipped its frozen passes, a drag's step (decision 176).
+    froze: Vec<bool>,
 }
 
 /// A render's chunks submitted ([`Pipeline::submit_chunks`]): what its timings need once
@@ -888,7 +917,8 @@ impl Pipeline {
         // its full-resolution part binds, where an old one holds that part's result, as
         // after a resize (decision 15); the first of the two whose buffers are each the
         // size the new plan makes for them. A viewport plane left larger by a smaller
-        // viewport taken in place keeps the whole from moving, never the part.
+        // viewport taken in place keeps the whole from moving, never the part. A frozen
+        // key never moves: a drag's re-plan runs its frozen passes again (decision 176).
         let mut scratch: Vec<Option<wgpu::Buffer>> = scratch.into_iter().map(Some).collect();
         let mut kept_scratch: Vec<Option<wgpu::Buffer>> =
             plan.scratch.iter().map(|_| None).collect();
@@ -910,6 +940,7 @@ impl Pipeline {
                     full_resolution: part
                         .map(|part| part.key)
                         .filter(|&key| held.full_resolution == Some(key)),
+                    frozen: None,
                 };
                 (from, (0..new.scratch.len()).collect::<Vec<_>>(), keys)
             });
@@ -918,6 +949,7 @@ impl Pipeline {
                 let keys = Results {
                     whole: None,
                     full_resolution: Some(part.key),
+                    frozen: None,
                 };
                 Some((from, bound_scratch(&new.passes[..part.passes]), keys))
             });
@@ -1189,8 +1221,10 @@ impl Pipeline {
 
     /// Runs the passes from the newest valid cache point to the end and waits for the GPU,
     /// but for the whole-image passes whose result their operation's scratch still holds
-    /// (decision 15): in one submission, or as [`Self::set_chunking`] says, the fitted
-    /// viewport's and an export's in chunks of bounded GPU time (decision 112). On the way
+    /// (decision 15), and in a plan of the frozen layout the frozen passes whose result it
+    /// holds, a slow drag's frozen step (decision 176): in one submission, or as
+    /// [`Self::set_chunking`] says, the fitted viewport's and an export's in chunks of
+    /// bounded GPU time (decision 112). On the way
     /// it keeps the cache points it passes, and the input of the operation the last change
     /// began at.
     pub fn render(&mut self, gpu: &GpuContext) -> Result<Timings, ComputeError> {
@@ -1522,8 +1556,16 @@ impl Pipeline {
 
     /// Whether the last render rendered the plan as it is: the output holds it, and a
     /// render now would only run the passes after the newest cache point again.
-    pub(crate) fn rendered(&self) -> bool {
-        (self.rendered.iter()).eq(self.plan.operations.iter().map(|op| &op.key))
+    pub fn rendered(&self) -> bool {
+        self.rendered == self.layout()
+    }
+
+    /// Each operation's key with its frozen key, which only a plan of the frozen layout has
+    /// (decision 176): what [`Self::rendered`] compares, so that the ordinary plan after a
+    /// slow drag's frozen steps is not taken as rendered where its keys equal theirs.
+    fn layout(&self) -> Vec<(u64, Option<u64>)> {
+        let key = |op: &PlannedOperation| (op.key, op.frozen.map(|frozen| frozen.key));
+        self.plan.operations.iter().map(key).collect()
     }
 
     /// Demosaic's image at full resolution, the plan's first cache point, where it is an
@@ -1623,7 +1665,7 @@ impl Pipeline {
         let mut first = self.newest_cache_point(&keys);
         // The edited operation: the first whose key changed since the last render.
         let edited = (self.rendered.len() == keys.len())
-            .then(|| keys.iter().zip(&self.rendered).position(|(a, b)| a != b))
+            .then(|| (keys.iter().zip(&self.rendered)).position(|(a, (b, _))| a != b))
             .flatten();
         let mut restore = None;
         let mut capture = None;
@@ -1642,9 +1684,12 @@ impl Pipeline {
                 capture = Some(op);
             }
         }
-        let runs = self.runs_from(first);
+        let runs = self.runs_from(first, true);
         let names = (ran(&runs).into_iter())
             .map(|pass| self.passes[pass].label)
+            .collect();
+        let froze = (self.plan.operations.iter().zip(&self.results).enumerate())
+            .map(|(index, (op, results))| index >= first && results.freezes(op))
             .collect();
         let submitted = Submitted {
             keys,
@@ -1652,6 +1697,7 @@ impl Pipeline {
             capture,
             runs,
             names,
+            froze,
         };
         (submitted, Copies { restore, capture })
     }
@@ -1748,7 +1794,7 @@ impl Pipeline {
     fn sampling(&self, op: usize, output: bool) -> Option<Sampling> {
         let keys: Vec<u64> = self.plan.operations.iter().map(|op| op.key).collect();
         let tiled = (self.plan.tiled.as_ref()).is_some_and(|tiles| tiles.contains(&op));
-        if self.rendered != keys || op >= keys.len() || tiled {
+        if !self.rendered() || op >= keys.len() || tiled {
             return None;
         }
         let held = self.edit.as_ref().and_then(|edit| edit.held);
@@ -1827,7 +1873,7 @@ impl Pipeline {
         };
         // The passes before `op`, and its own where its output is read, or its whole-image
         // ones where its readouts are counted.
-        let runs: Vec<bool> = (self.runs_from(first).into_iter())
+        let runs: Vec<bool> = (self.runs_from(first, false).into_iter())
             .zip(&self.passes)
             .map(|(runs, pass)| {
                 let own = output || (counts && whole_image(pass));
@@ -1897,7 +1943,7 @@ impl Pipeline {
             .take(if counts { op + 1 } else { end })
             .skip(first);
         for (result, planned) in ran {
-            *result = Results::of(planned.whole_image);
+            *result = Results::of(planned);
         }
         let from = self
             .plan
@@ -1925,13 +1971,18 @@ impl Pipeline {
     /// Whether a render from operation `first` runs each compiled pass: every one from
     /// `first` on, but an operation's whole-image passes while its scratch holds their
     /// result (decision 15), or their full-resolution part while it holds that part's
-    /// (decision 15).
-    fn runs_from(&self, first: usize) -> Vec<bool> {
+    /// (decision 15), and where `freezing`, its frozen passes while it holds the results
+    /// of its plan's frozen key, which only a plan of the frozen layout gives (decision
+    /// 176).
+    fn runs_from(&self, first: usize, freezing: bool) -> Vec<bool> {
         self.passes
             .iter()
             .map(|pass| {
-                let whole = self.plan.operations[pass.op].whole_image;
-                pass.op >= first && !self.results[pass.op].skip(whole, pass.index)
+                let op = &self.plan.operations[pass.op];
+                let results = &self.results[pass.op];
+                let frozen =
+                    freezing && op.passes[pass.index].frozen_in_drag && results.freezes(op);
+                pass.op >= first && !results.skip(op.whole_image, pass.index) && !frozen
             })
             .collect()
     }
@@ -1949,7 +2000,7 @@ impl Pipeline {
         assert!(self.edit.is_none(), "a render in parts keeps no edit cache");
         let keys: Vec<u64> = self.plan.operations.iter().map(|op| op.key).collect();
         let first = self.newest_cache_point(&keys);
-        let runs = self.runs_from(first);
+        let runs = self.runs_from(first, false);
         let run = || {
             self.passes
                 .iter()
@@ -1987,12 +2038,14 @@ impl Pipeline {
             order.extend((0..pass.dispatches.len()).map(|d| Part::Dispatch(index, d)));
         }
         let names = run().map(|((_, pass), _)| pass.label).collect();
+        let froze = vec![false; keys.len()];
         let submitted = Submitted {
             keys,
             first,
             capture: None,
             runs,
             names,
+            froze,
         };
         let parts = Parts { submitted, order };
         if parts.order.is_empty() {
@@ -2058,6 +2111,7 @@ impl Pipeline {
             first,
             capture,
             runs,
+            froze,
             ..
         } = submitted;
         let run = ran(runs);
@@ -2078,27 +2132,36 @@ impl Pipeline {
             let begins = run.iter().position(|&pass| self.passes[pass].op == at);
             begins.map_or(last, |begins| passes.contains(&begins))
         });
+        // An image made from a frozen result is a frozen step's, whose keys the ordinary
+        // layout's plan may share (decision 176): no cache point holds it, and no
+        // operation at or after the first that froze keeps its whole-image key.
+        let frozen = froze.iter().position(|&froze| froze);
+        let exact = |op: usize| frozen.is_none_or(|frozen| op < frozen);
         for (held, &op) in self.held.iter_mut().zip(&self.plan.cached) {
             if (from..to).contains(&op) {
-                *held = Some(keys[op]);
+                *held = exact(op).then_some(keys[op]);
             } else if begun == Some(op) {
                 *held = None;
             }
         }
         if let (Some(edit), Some(op)) = (&mut self.edit, captured) {
-            edit.held = Some((op, keys[op - 1]));
+            edit.held = exact(op - 1).then_some((op, keys[op - 1]));
         }
-        // What ran, or was skipped because the scratch held it already.
+        // What ran, or was skipped because the scratch held it already, or frozen.
         let operations = self.results.iter_mut().zip(&self.plan.operations);
         for (index, (result, op)) in operations.enumerate() {
             if (from..to).contains(&index) {
-                *result = Results::of(op.whole_image);
+                *result = if exact(index) {
+                    Results::of(op)
+                } else {
+                    Results::frozen(op)
+                };
             } else if begun == Some(index) {
                 *result = Results::default();
             }
         }
         if last {
-            self.rendered = keys.clone();
+            self.rendered = self.layout();
             self.unused = Unused::default();
         }
     }

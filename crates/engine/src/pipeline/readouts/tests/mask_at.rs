@@ -281,11 +281,11 @@ fn a_moved_place_reads_as_a_render_does_without_the_operation_s_passes() {
         }
         let read = read(&gpu, &mut pipeline, &places);
         assert!(output_marked(&gpu, &pipeline), "its output pass ran");
-        let whole = pipeline.plan().operations[op].whole_image;
-        let passes = whole.expect("whole-image passes").passes;
+        let planned = &pipeline.plan().operations[op];
+        let passes = planned.whole_image.expect("whole-image passes").passes;
         let ran = if turn == 2 { passes } else { 0 };
         assert_eq!(pipeline.sampled_own, ran, "its passes run from {from}");
-        let kept = Results::of(whole);
+        let kept = Results::of(planned);
         assert_eq!(pipeline.results[op], kept, "its results from {from}");
         assert_eq!(held(&pipeline).map(|(at, _)| at), Some(op), "{from}");
 
