@@ -301,7 +301,7 @@ Details: [engine.md, The tool layer](engine.md#the-tool-layer), [tools/README.md
 
 #### The desktop interface
 
-One egui interface serves the desktop and, planned, the web browser. The photo is drawn by a wgpu paint callback in the same frame (decision 35). A design system crate holds tokens, themes, fonts, icons, components and translation (decision 36).
+One egui interface serves the desktop and, planned, the web browser. The photo is drawn by a wgpu paint callback in the same frame (decision 35). A new frame replaces the last one in a cut, but for two blends. The opening picture fades out over the first live frame (decision 77). A slow control drag's frames, and the frame that settles the drag, blend in over the one before for the time between them, at most 100 ms, a cut with reduced motion (decision 177). A design system crate holds tokens, themes, fonts, icons, components and translation (decision 36).
 
 The app is one view:
 
