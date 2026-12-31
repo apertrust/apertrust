@@ -44,9 +44,10 @@
 // place cannot hold for sin, cos and tan near their zeros once a compiler folds the
 // reduction, and these measures do not ask one. They are measured on the M4 and in
 // Rust's strict f32, fused and unfused, with the reduction's two parts folded into one
-// (below), the inverse functions' constants' two parts folded too and cos's
-// compensation reassociated away; a GPU whose division or sqrt uses all of WGSL's
-// allowance (2.5 units for a division) may pass a bound by a unit or two.
+// (below) and the inverse functions' constants' two parts folded too; a GPU whose
+// division or sqrt uses all of WGSL's allowance (2.5 units for a division) may pass a
+// bound by a unit or two. cos adds no compensation for rounding 1 − z/2: it would be a
+// sum's exact error, which the drivers fold away (decision 175).
 //
 // sin, cos and tan reduce the argument by π/2 in two parts, PIO2_HI and PIO2_LO: k =
 // round(x · 2/π), then x − k · PIO2_HI − k · PIO2_LO, each step an fma. Fused, the
@@ -139,10 +140,7 @@ float sin_kernel(float r)
 float cos_kernel(float r)
 {
     float z = r * r;
-    float h = 0.5 * z;
-    float w = 1.0 - h;
-    // What rounding 1 − z/2 left, added back.
-    return w + (((1.0 - w) - h) + z * z * (C0 + z * (C1 + z * (C2 + z * C3))));
+    return (1.0 - 0.5 * z) + z * z * (C0 + z * (C1 + z * (C2 + z * C3)));
 }
 
 // sin x and cos x together, from one reduction.
