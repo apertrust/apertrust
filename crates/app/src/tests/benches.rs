@@ -858,8 +858,13 @@ impl Bench {
     }
 
     /// [`Bench::frame_shown`], the frame's pixels as `pixel` gives them, sRGB-encoded RGBA
-    /// as the session's are: for a test that draws the photo.
-    pub(super) fn frame_drawn(&self, extent: [u32; 2], pixel: impl Fn(u32, u32) -> [f32; 4]) {
+    /// as the session's are: for a test that draws the photo. Returns the frame's buffer,
+    /// for a test that writes it again, as the session writes its display buffers.
+    pub(super) fn frame_drawn(
+        &self,
+        extent: [u32; 2],
+        pixel: impl Fn(u32, u32) -> [f32; 4],
+    ) -> eframe::wgpu::Buffer {
         use apertrust_engine::session::Frame;
         use eframe::wgpu;
         use eframe::wgpu::util::DeviceExt;
@@ -870,13 +875,17 @@ impl Bench {
             .map(|(x, y)| pixel(x, y))
             .collect();
         let device = apertrust_ui::testing::device();
+        // As the session's display buffers, which a frame fading out is copied from
+        // (decision 177).
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("bench frame"),
             contents: bytemuck::cast_slice(&pixels),
-            usage: wgpu::BufferUsages::STORAGE,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
         });
         self.record.queue(Event::Frame(Frame {
-            buffer,
+            buffer: buffer.clone(),
             width,
             height,
             through: self.record.count(),
@@ -890,6 +899,7 @@ impl Bench {
             overview: None,
             detail_pending: false,
         }));
+        buffer
     }
 
     /// The folder at `path` opens, as Collections opens it ([`App::open_folder`]), the

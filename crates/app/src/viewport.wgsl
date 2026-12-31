@@ -54,6 +54,10 @@ struct View {
     highlight_colour: vec4<f32>,
     shadow_colour: vec4<f32>,
     gamut_colour: vec4<f32>,
+    // How much of the frame covers what is under it: 1, but for a frame fading out over the
+    // next while a slow drag blends, which a pipeline of its own blends (viewport.rs,
+    // `Held`).
+    alpha: f32,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -170,5 +174,5 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     if view.decode != 0u {
         rgb = srgb_to_linear(rgb);
     }
-    return vec4<f32>(rgb, 1.0);
+    return vec4<f32>(rgb, view.alpha);
 }

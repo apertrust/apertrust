@@ -58,6 +58,7 @@ mod alerts;
 mod app;
 mod auto_adjust;
 mod batch_notice;
+mod blend;
 mod closing;
 mod collections;
 mod crop;
@@ -378,6 +379,9 @@ struct App {
     /// That picture fading out over the photo's first live frame, its texture taken from
     /// `picture` (decision 77).
     fade: Option<fade::Fade>,
+    /// A slow drag's frames blending in the Viewer, and the edits sent that say which
+    /// frames blend (decision 177).
+    blend: blend::Blend,
     /// What the colour picker's live region reads out (decision 79).
     picker_said: pickers::Said,
     /// What the Adjust photo mode's live region says of its gestures (decision 124).
@@ -1346,6 +1350,7 @@ impl App {
             display,
             picture: None,
             fade: None,
+            blend: blend::Blend::default(),
             picker_said: pickers::Said::default(),
             adjust_said: photo_modes::adjust::Said::default(),
             thumbnails: thumbnails::Textures::default(),

@@ -476,6 +476,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
   - the colour equalizer's frozen layout;
   - the session's choice with decision 132's scale, measured on the M4, the Radeon 780M and the RTX 5060, with the frozen frame's ΔE2000 against the release's;
   - then each other heavy operation where freezing pays.
+- [x] 8. A slow drag's frames blended in the Viewer (decision 177, #2400): each step's frame after the first and the settled one drawn under the step's frame before them, which fades out over the time between them, at most 100 ms, in the window alone; a cut for anything else and with reduced motion.
 - [ ] Geometry drags at Fit and zoomed:
   - the fitted scale held within 0.8 to 1.1 through the drag, sharp on release, and the first region of the fitted and the detail pipelines padded, so most steps keep it (decision 16, #1135);
   - built, and measured on the Radeon 780M, lavapipe and the M4;

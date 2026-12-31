@@ -112,6 +112,7 @@ mod customising;
 mod dialog_windows;
 mod disk_cache;
 mod display_colour;
+mod drag_blend;
 mod drops;
 mod editing;
 mod expand_all_tools;

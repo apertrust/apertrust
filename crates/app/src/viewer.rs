@@ -40,7 +40,7 @@ use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::{adjust, reading};
 use crate::{
-    App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, crop, cursors, exposure, fade,
+    App, STATUS_FOR, ZOOM_MENU, batch_notice, blend, collections, crop, cursors, exposure, fade,
     file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection, tool_views,
     view_only_notice, viewport, zoom,
 };
@@ -421,15 +421,22 @@ impl App {
             .or(self.mirror.saving.failure.as_ref());
         // A failed render keeps the last frame, if any, and says what failed over it.
         let mut picking = None;
+        let mut frame_drawn = false;
         if message.is_none()
             && let (Some(frame), Some(placed), Some(placement)) =
                 (&self.mirror.frame, &placed, &placement)
         {
+            frame_drawn = true;
             let whole = whole_photo(placed.photo, placement, ppp);
+            let open = self.mirror.photo.open().unwrap_or_default();
+            // A slow drag's new frame blends in over the one before it (decision 177).
+            let place = blend::Place::of(open, placed.photo, *placement, frame);
+            let failed = self.mirror.failure.is_some();
+            let platform = &self.platform;
+            (self.blend).follow(ui, frame, place, failed, || platform.reduce_motion());
             self.photo_at(ui, slot, placed.photo, whole, frame, placement);
             // The first picture fading out over the first live frame, until it ends, where
             // it was drawn: over the whole photo where the zoom overflows the area.
-            let open = self.mirror.photo.open().unwrap_or_default();
             let zoomed = zoom::overflows(placement).then_some(whole);
             fade::Fade::paint(&mut self.fade, &ui.painter_at(slot), placed, zoomed, open);
             // The active picker over the live photo, once the rest is drawn.
@@ -457,6 +464,9 @@ impl App {
                 generation,
                 &mut self.picture,
             );
+        }
+        if !frame_drawn {
+            self.blend.forget();
         }
         Drawn {
             stop,
@@ -880,6 +890,9 @@ impl App {
         }
         let size = [frame.width, frame.height];
         viewport::paint(&painter, area, &frame.buffer, size, shown, clipping);
+        // The frame before it fading out over it while a slow drag blends (decision 177).
+        let now = ui.input(|input| input.time);
+        self.blend.paint(&painter, area, placement, clipping, now);
         if self.shell.guides && self.guides_in_frame().is_none() {
             // darktable's guides over the whole photo, in the overlay's line, but where an
             // Adjust photo mode draws them inside its frame.
