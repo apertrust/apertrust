@@ -22,7 +22,7 @@
 //! It renders through wgpu, on CI's software GPU, and through AccessKit, whose tree the
 //! harness checks too.
 
-use apertrust_ui::components::{CaptionStyle, GridCell, Toolbar};
+use apertrust_ui::components::{ButtonOrder, CaptionStyle, GridCell, Toolbar};
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, Translator};
@@ -80,9 +80,10 @@ fn height_id() -> egui::Id {
     egui::Id::unique("gallery page height")
 }
 
-/// The gallery from `from` points down, `height` points of it.
+/// The gallery from `from` points down, `height` points of it, its sample sheet's
+/// buttons in macOS and Linux's order on every platform, so one snapshot holds.
 fn part(which: Builtin, locale: Locale, from: f32, height: f32, menu: bool) -> Harness<'static> {
-    let mut gallery = Gallery::new(which);
+    let mut gallery = Gallery::new(which).with_button_order(ButtonOrder::DefaultLast);
     if menu {
         gallery = gallery.with_menu_open();
     }

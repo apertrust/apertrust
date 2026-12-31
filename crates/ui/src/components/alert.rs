@@ -59,6 +59,16 @@ impl ButtonOrder {
         }
     }
 
+    /// The order of `os`, as egui names the system it draws for: a test's, which may be
+    /// another than the one it runs on, or the platform's.
+    pub const fn of(os: egui::os::OperatingSystem) -> ButtonOrder {
+        if matches!(os, egui::os::OperatingSystem::Windows) {
+            ButtonOrder::DefaultFirst
+        } else {
+            ButtonOrder::DefaultLast
+        }
+    }
+
     /// The request's buttons by index in the order they are seen, from the row's start,
     /// `default` being the request's default button and `cancel` its cancel, if it has one.
     pub fn arrange(self, count: usize, default: usize, cancel: Option<usize>) -> Vec<usize> {
@@ -225,5 +235,25 @@ mod tests {
         assert_eq!(ButtonOrder::CancelLast.arrange(2, 0, Some(1)), [0, 1]);
         assert_eq!(ButtonOrder::CancelLast.arrange(3, 0, Some(1)), [0, 2, 1]);
         assert_eq!(ButtonOrder::CancelLast.arrange(2, 1, None), [0, 1]);
+    }
+
+    /// The order of the system egui draws for is Windows' on Windows alone, and the
+    /// platform's where egui draws for the system it runs on.
+    #[test]
+    fn the_order_of_a_system_is_its_platform_s() {
+        use egui::os::OperatingSystem;
+        assert_eq!(
+            ButtonOrder::of(OperatingSystem::Windows),
+            ButtonOrder::DefaultFirst
+        );
+        for os in [
+            OperatingSystem::Mac,
+            OperatingSystem::Nix,
+            OperatingSystem::Android,
+        ] {
+            assert_eq!(ButtonOrder::of(os), ButtonOrder::DefaultLast, "{os:?}");
+        }
+        let here = OperatingSystem::from_target_os();
+        assert_eq!(ButtonOrder::of(here), ButtonOrder::platform());
     }
 }
