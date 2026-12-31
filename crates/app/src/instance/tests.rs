@@ -59,15 +59,18 @@ fn instance_process() {
     std::mem::forget(fixture);
 }
 
-/// The lock file holds nothing, the channel's name included.
+/// The lock file holds nothing, the channel's name included, told by its size:
+/// Windows gives that while the lock is held, though it refuses to read the locked bytes.
 #[test]
 fn the_lock_file_holds_nothing() {
     let fixture = Fixture::new("empty");
     let Start::Instance(instance) = second(&fixture, photo()) else {
         panic!("not the instance");
     };
-    let held = std::fs::read(fixture.user_data.join(LOCK)).unwrap();
-    assert!(held.is_empty(), "{held:?}");
+    let held = std::fs::metadata(fixture.user_data.join(LOCK))
+        .unwrap()
+        .len();
+    assert_eq!(held, 0, "the lock file holds {held} bytes");
     drop(instance);
 }
 
