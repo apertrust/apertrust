@@ -71,7 +71,7 @@ impl Folder {
 
     /// The folder listed as [`Folder::listed`] does, by the open numbered `open`.
     fn listed_by(&mut self, open: u64, edited: &[&str], descending: bool) {
-        let folder = PathBuf::from("/photos");
+        let folder = photos();
         self.m.folder.opening(folder.clone(), open);
         let name = "photos".to_owned();
         let opened = LibraryEvent::Opened {
@@ -186,8 +186,23 @@ impl Folder {
     }
 }
 
+/// The folder of the photos, absolute on every system, as the session names photos: a
+/// photo opened alone is looked up by its absolute path (`folder::same`), and on Windows
+/// `/photos` has no drive, so is not absolute.
+fn photos() -> PathBuf {
+    std::path::absolute("/photos").expect("absolute")
+}
+
 fn at(name: &str) -> PathBuf {
-    PathBuf::from(format!("/photos/{name}.ARW"))
+    photos().join(format!("{name}.ARW"))
+}
+
+/// The photo `a` as the session opens it, numbered `open`, at [`at`]'s path.
+fn photo(open: u64) -> apertrust_engine::session::Photo {
+    apertrust_engine::session::Photo {
+        path: at("a"),
+        ..crate::testing::mirror::photo(open)
+    }
 }
 
 fn sender(sent: &mut Vec<Command>) -> impl FnMut(Command) -> u64 + '_ {
@@ -902,7 +917,7 @@ fn next_and_previous_wait_for_what_invert_selected() {
 /// [`Folder::new`] opened as command 1.
 fn opened_a(f: &mut Folder, view_only: bool) {
     use apertrust_engine::sidecar::{Problem, Reason, ViewOnly};
-    let mut photo = crate::testing::mirror::photo(1);
+    let mut photo = photo(1);
     if view_only {
         photo.view_only = Some(ViewOnly {
             build: None,
@@ -956,7 +971,7 @@ fn an_export_takes_a_photo_on_a_camera_card() {
     let mut f = Folder::new("a");
     f.listed(&[], false);
     f.told(&["a"], Some("a"));
-    let mut photo = crate::testing::mirror::photo(1);
+    let mut photo = photo(1);
     photo.view_only = Some(ViewOnly {
         build: None,
         reason: Reason::Card("EOS_DIGITAL".to_owned()),
@@ -993,7 +1008,7 @@ fn an_export_of_several_takes_every_selected_photo_in_the_browser_s_order() {
     assert_eq!(batched(&f.m), [at("e"), at("c"), at("a")]);
     // c's sidecar unreadable, the open a view-only: e alone.
     let mut f = Folder::new("a");
-    let folder = PathBuf::from("/photos");
+    let folder = photos();
     f.m.folder.opening(folder.clone(), 100);
     let name = "photos".to_owned();
     f.m.apply(Event::Library(LibraryEvent::Opened {
@@ -1043,7 +1058,7 @@ fn an_export_of_several_takes_every_selected_photo_in_the_browser_s_order() {
 fn with_none_open_the_rating_is_the_selection_s_less_its_view_only_photos() {
     use apertrust_engine::session::Rating;
     let mut f = Folder::new("a");
-    let folder = PathBuf::from("/photos");
+    let folder = photos();
     f.m.folder.opening(folder.clone(), 100);
     let name = "photos".to_owned();
     f.m.apply(Event::Library(LibraryEvent::Opened {
@@ -1110,7 +1125,7 @@ fn the_rating_rests_on_the_photos_of_a_camera_card() {
 fn a_batch_s_change_marks_the_photo_edited_and_its_end_is_told() {
     use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched};
     let mut f = Folder::new("a");
-    let folder = PathBuf::from("/photos");
+    let folder = photos();
     f.m.folder.opening(folder.clone(), 100);
     let name = "photos".to_owned();
     f.m.apply(Event::Library(LibraryEvent::Opened {
@@ -1172,7 +1187,7 @@ fn a_batch_s_change_marks_the_photo_edited_and_its_end_is_told() {
 #[test]
 fn while_the_folder_is_listed_the_count_is_what_the_export_takes() {
     let mut f = Folder::new("a");
-    let folder = PathBuf::from("/photos");
+    let folder = photos();
     f.m.folder.opening(folder.clone(), 100);
     let name = "photos".to_owned();
     f.m.apply(Event::Library(LibraryEvent::Opened {
@@ -1293,7 +1308,7 @@ fn edit_s_selection_items_rest_among_photos_alone_as_in_a_folder() {
         ..alone
     };
     assert_eq!(selectable(&f.m), opening);
-    f.m.apply(Event::Opened(crate::testing::mirror::photo(1)));
+    f.m.apply(Event::Opened(photo(1)));
     f.m.apply(Event::Values(crate::testing::mirror::report(0.0, 1)));
     assert_eq!(selectable(&f.m), alone);
     f.told(&["a", "b", "c"], Some("a"));
@@ -1334,7 +1349,7 @@ fn edit_s_selection_items_act_over_photos_alone() {
     let mut f = Folder::new("a");
     f.alone(&["c", "a", "b"]);
     f.told(&["a"], Some("a"));
-    f.m.apply(Event::Opened(crate::testing::mirror::photo(1)));
+    f.m.apply(Event::Opened(photo(1)));
     let edited = crate::testing::mirror::report(0.5, 1);
     f.m.apply(Event::Values(apertrust_engine::session::Values {
         edited: true,
