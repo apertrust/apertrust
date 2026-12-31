@@ -550,7 +550,7 @@ fn a_step_s_menu_closes_as_another_photo_opens() {
             .is_some()
     );
     let other = Photo {
-        path: PathBuf::from("/photos/b.ARW"),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     };
     harness.state_mut().mirror.apply(Event::Opened(other));

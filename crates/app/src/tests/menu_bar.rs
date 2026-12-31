@@ -482,10 +482,7 @@ fn close_runs_by_ctrl_w_and_from_the_drawn_file_menu_with_something_open() {
 #[test]
 fn the_drawn_open_recent_opens_a_recent_and_clear_menu_empties_it() {
     let mut harness = bench(OperatingSystem::Nix);
-    let (wedding, gone) = (
-        PathBuf::from("/photos/Wedding"),
-        PathBuf::from("/photos/Gone"),
-    );
+    let (wedding, gone) = (rooted("/photos/Wedding"), rooted("/photos/Gone"));
     harness.state_mut().shell.remember_folder(gone.clone());
     harness.state_mut().shell.remember_folder(wedding.clone());
     let recents = &mut harness.state_mut().shell.recents;
@@ -528,10 +525,7 @@ fn the_drawn_open_recent_opens_a_recent_and_clear_menu_empties_it() {
 #[test]
 fn a_choice_in_the_drawn_open_recent_opens_what_it_showed_though_the_list_changed() {
     let mut harness = bench(OperatingSystem::Nix);
-    let (older, newer) = (
-        PathBuf::from("/photos/Older"),
-        PathBuf::from("/photos/Newer"),
-    );
+    let (older, newer) = (rooted("/photos/Older"), rooted("/photos/Newer"));
     harness.state_mut().shell.remember_folder(older.clone());
     harness.state_mut().shell.remember_folder(newer.clone());
     harness.run();

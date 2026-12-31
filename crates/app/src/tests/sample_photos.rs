@@ -180,11 +180,14 @@ fn get_sample_photos_looks_the_release_up_then_asks_naming_its_size_and_folder()
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let size = crate::format::size(343_059_088, &words);
     assert_eq!(size, "343 MB");
+    // Under home, the folder's own separator is the system's.
+    let folder = Path::new("~/Pictures").join("Apertrust Sample Photos");
     assert_eq!(
         request.message,
         format!(
             "Apertrust downloads its sample photos, {size}, into \
-             ~/Pictures/Apertrust Sample Photos and opens them."
+             {} and opens them.",
+            folder.display()
         )
     );
     let buttons: Vec<_> = (request.buttons.iter())
@@ -380,11 +383,13 @@ fn the_folder_there_already_asks_to_open_it_or_get_it_again() {
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let size = crate::format::size(343_059_088, &words);
     assert_eq!(size, "343 MB");
+    let folder = Path::new("~/Pictures").join("Apertrust Sample Photos");
     assert_eq!(
         request.message,
         format!(
-            "They are already in ~/Pictures/Apertrust Sample Photos. Getting them again \
-             downloads {size} and replaces the edits made to them."
+            "They are already in {}. Getting them again \
+             downloads {size} and replaces the edits made to them.",
+            folder.display()
         )
     );
     let buttons: Vec<_> = (request.buttons.iter())

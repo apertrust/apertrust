@@ -144,7 +144,7 @@ fn a_way_in_clears_what_the_zoom_s_live_region_said() {
 /// the Browser's order.
 fn burst() -> (Mirror, Vec<Command>, Vec<PathBuf>) {
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
-    let burst = PathBuf::from("/photos/Burst");
+    let burst = rooted("/photos/Burst");
     open_folder(burst.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &burst));
     let names = ["a.ARW", "b.ARW", "c.ARW"];
@@ -629,7 +629,7 @@ impl ZoomFrames {
         };
         run.click(1);
         let paths: Vec<PathBuf> = BURST
-            .map(|name| Path::new("/photos/Burst").join(name))
+            .map(|name| rooted("/photos/Burst").join(name))
             .to_vec();
         let through = run.harness.state().record.count();
         run.harness
@@ -925,7 +925,7 @@ fn the_zoom_s_centre_carries_the_session_s() {
             |run| {
                 run.pan(600.0);
                 press_action(&mut run.harness, ActionId::OPEN);
-                let raw = vec![PathBuf::from("/trips/x.ARW")];
+                let raw = vec![rooted("/trips/x.ARW")];
                 run.harness.state().stand.person().answer = Some(Some(raw));
                 run.frame();
                 run.values([4000, 6000], true);
@@ -1148,7 +1148,7 @@ fn a_failed_open_keeps_the_zoom_for_the_next_photo() {
 /// a quarter turn anticlockwise, open by command 2, for the shell to follow its turns.
 fn turning() -> (Shell, Mirror) {
     let mut mirror = crate::testing::mirror::mirror();
-    mirror.opening(PathBuf::from("/photos/a.ARW"), 2, Instant::now());
+    mirror.opening(rooted("/photos/a.ARW"), 2, Instant::now());
     let mut image = apertrust_tools::testing::image();
     if let Some(camera) = &mut image.camera {
         camera.orientation = 6;

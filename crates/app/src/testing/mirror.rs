@@ -24,10 +24,11 @@ use apertrust_engine::session::{ControlValue, Photo, Values};
 
 use crate::jobs;
 use crate::mirror::{Mirror, Shown};
+use crate::testing::paths::rooted;
 
 pub(crate) fn photo(open: u64) -> Photo {
     Photo {
-        path: PathBuf::from("/photos/a.ARW"),
+        path: rooted("/photos/a.ARW"),
         open,
         camera: String::new(),
         width: 84,

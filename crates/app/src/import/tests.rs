@@ -28,7 +28,8 @@ use super::*;
 use crate::task::Content as _;
 use crate::testing::import::{
     LISTING, Told, anna_s_tool, answer, at, before, card, checked, file, forty, last_preview,
-    listed, on_the_card, preview_into, ready_in, settings, subfolders, taken, today, volumes,
+    listed, on_the_card, preview_into, ready_in, settings, subfolders, taken, thumbnail_of, today,
+    volumes,
 };
 use apertrust_ui::Locale;
 
@@ -173,7 +174,7 @@ fn an_older_listing_s_events_are_dropped() {
     assert!(!listing.receive(&checked(older, 1, vec![SourceState::New], 1, 1)));
     let thumbnail = LibraryEvent::Thumbnail {
         open: older,
-        photo: "100CANON/OLD.CR3".to_owned(),
+        photo: thumbnail_of("OLD.CR3"),
         size: 256,
         image: None,
     };
@@ -261,7 +262,7 @@ fn only_the_photos_in_sight_are_asked_for_once_each_a_cloud_file_never() {
     let words = listing.generation();
     listing.receive(&LibraryEvent::Thumbnail {
         open: LISTING,
-        photo: "100CANON/IMG_0000.CR3".to_owned(),
+        photo: thumbnail_of("IMG_0000.CR3"),
         size: 256,
         image: None,
     });
@@ -301,7 +302,8 @@ fn a_cell_says_its_times_size_camera_and_where_it_was_imported_before() {
     assert!(tip[2].ends_with("; this may differ from when it was taken"));
     assert_eq!(tip[3], "25 MB");
     assert_eq!(tip[4], "Canon EOS R5");
-    assert_eq!(tip[5], "Imported before: 20261108_Studio/20261108_0042.CR3");
+    let copy = Path::new("20261108_Studio").join("20261108_0042.CR3");
+    assert_eq!(tip[5], format!("Imported before: {}", copy.display()));
     assert_eq!(words.mark.as_deref(), Some(tip[5]));
     assert_eq!(words.check_name, "Import IMG_0042.CR3");
     assert_eq!(words.said, "Taken 15 Nov 2026, 14:02:00, imported before");
@@ -590,10 +592,9 @@ fn forty_photos_ten_imported_before_open_with_thirty_checked_and_the_first_new_a
             .is_disabled()
     );
     let cell = harness.get_by_role_and_label(Role::ListItem, "DSCF1001.RAF");
-    assert_eq!(
-        cell.accesskit_node().description().as_deref(),
-        Some("Imported before: 20261108_Studio/DSCF1001.RAF")
-    );
+    let copy = Path::new("20261108_Studio").join("DSCF1001.RAF");
+    let imported = format!("Imported before: {}", copy.display());
+    assert_eq!(cell.accesskit_node().description(), Some(imported));
     let check = check_box(&harness, "Import DSCF1001.RAF");
     assert!(check.accesskit_node().is_selected() != Some(true));
     assert_eq!(
@@ -1398,15 +1399,15 @@ fn folder_and_subfolder_say_where_the_photos_go_from_the_preview() {
     ];
     answer(&mut harness, open, preview);
     let folder = field(&harness, "Folder");
-    assert_eq!(
-        folder.accesskit_node().description().as_deref(),
-        Some(
-            "DSCF1011.RAF → ~/Pictures/Apertrust/20261115_Wedding/DSCF1011.RAF\n\
-             A new folder in Apertrust\n\
-             Never replaces a file: a name taken gets _01; a photo already there is skipped\n\
-             1 is already there with an edit of its own; its edit on EOS_DIGITAL stays there"
-        )
+    let to = Path::new("~/Pictures/Apertrust/20261115_Wedding").join("DSCF1011.RAF");
+    let said = format!(
+        "DSCF1011.RAF → {}\n\
+         A new folder in Apertrust\n\
+         Never replaces a file: a name taken gets _01; a photo already there is skipped\n\
+         1 is already there with an edit of its own; its edit on EOS_DIGITAL stays there",
+        to.display()
     );
+    assert_eq!(folder.accesskit_node().description(), Some(said));
     let subfolder = field(&harness, "Subfolder");
     assert_eq!(
         subfolder.accesskit_node().description().as_deref(),
@@ -1971,8 +1972,13 @@ fn places_list_the_card_first_and_the_card_is_chosen_at_opening() {
         [PathBuf::from("/Volumes/EOS_DIGITAL/DCIM")]
     );
     let written = &harness.state().written;
-    assert!(written.contains(&("import.place", "/Volumes/EOS_DIGITAL".to_owned())));
-    assert!(written.contains(&("import.folder", "/Volumes/EOS_DIGITAL/DCIM".to_owned())));
+    // Written as text, whose separators are the system's: compared as paths.
+    let wrote = |id: &str, path: &str| {
+        let mut written = written.iter();
+        written.any(|(setting, value)| *setting == id && Path::new(value) == Path::new(path))
+    };
+    assert!(wrote("import.place", "/Volumes/EOS_DIGITAL"));
+    assert!(wrote("import.folder", "/Volumes/EOS_DIGITAL/DCIM"));
     assert_eq!(heading(&harness), "Import · EOS_DIGITAL");
     // A card is listed whole: Include subfolders on and disabled, saying why.
     let include = harness.get_by_role_and_label(Role::Switch, "Include subfolders");

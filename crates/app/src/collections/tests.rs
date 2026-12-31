@@ -226,8 +226,8 @@ fn the_tree_holds_the_open_folder_and_its_subfolders_a_level_in() {
     for sub in ["Edits", "Selects"] {
         let row = harness.get_by_role_and_label(Role::TreeItem, sub);
         assert_eq!(row.accesskit_node().data().level(), Some(1), "{sub}");
-        let path = format!("/photos/Wedding/{sub}");
-        assert_eq!(row.accesskit_node().data().description(), Some(&*path));
+        let path = Path::new("/photos/Wedding").join(sub);
+        assert_eq!(row.accesskit_node().data().description(), path.to_str());
     }
     harness
         .get_by_role_and_label(Role::TreeItem, "Edits")
@@ -277,13 +277,13 @@ fn a_walked_folder_has_its_count_and_one_not_reached_none() {
         let row = harness.get_by_role_and_label(Role::TreeItem, name);
         row.accesskit_node().data().description().map(str::to_owned)
     };
-    assert_eq!(
-        description("Edits").as_deref(),
-        Some("7 photos, /photos/Wedding/Edits")
-    );
+    // The rows' paths are the folder's joined with their names, as the app shows them.
+    let wedding = Path::new("/photos/Wedding");
+    let edits = format!("7 photos, {}", wedding.join("Edits").display());
+    assert_eq!(description("Edits"), Some(edits));
     assert_eq!(
         description("Selects").as_deref(),
-        Some("/photos/Wedding/Selects")
+        wedding.join("Selects").to_str()
     );
 }
 
@@ -626,10 +626,8 @@ fn a_chosen_subfolder_leaves_the_root_at_the_top() {
     let node = active.accesskit_node();
     assert_eq!(node.data().level(), Some(1));
     assert_eq!(node.data().is_selected(), Some(true));
-    assert_eq!(
-        node.data().description(),
-        Some("7 photos, /photos/Portraits/Edits")
-    );
+    let described = format!("7 photos, {}", edits.display());
+    assert_eq!(node.data().description(), Some(&*described));
     // A sibling has no count, only its path.
     let sibling = harness.get_by_role_and_label(Role::TreeItem, "Selects");
     let said = sibling
@@ -637,7 +635,7 @@ fn a_chosen_subfolder_leaves_the_root_at_the_top() {
         .data()
         .description()
         .map(str::to_owned);
-    assert_eq!(said.as_deref(), Some("/photos/Portraits/Selects"));
+    assert_eq!(said.as_deref(), portraits.join("Selects").to_str());
     // The root among the recents is the one checked.
     harness
         .get_by_role_and_label(Role::ComboBox, "What is open")

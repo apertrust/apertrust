@@ -24,6 +24,7 @@ use apertrust_engine::session::{Command, Event, LibraryCommand, LibraryEvent};
 
 use crate::mirror::Mirror;
 use crate::opening::{Remembered, open_folder, open_listed};
+use crate::testing::paths::rooted;
 use crate::{recents, zoom};
 
 /// The library command that tells the session the photos at `paths` opened alone.
@@ -79,7 +80,7 @@ pub(crate) fn folder_opened(open: u64, folder: &Path) -> Event {
 /// Browser opens it, its subfolders `New 1`, empty, and `Day 2`.
 pub(crate) fn at_with_its_photo() -> (Mirror, Vec<Command>, Remembered, PathBuf) {
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
-    let at = PathBuf::from("/photos/AT");
+    let at = rooted("/photos/AT");
     open_folder(at.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &at));
     m.apply(listed(1, &["R0001175.DNG", "R0001176.DNG"], true));
@@ -92,7 +93,7 @@ pub(crate) fn at_with_its_photo() -> (Mirror, Vec<Command>, Remembered, PathBuf)
 /// What was open last: the root `/photos/Wedding`, with the folder of its tree and the
 /// photo given.
 pub(crate) fn kept_last(folder: Option<&str>, photo: Option<&str>) -> recents::Last {
-    let root = PathBuf::from("/photos/Wedding");
+    let root = rooted("/photos/Wedding");
     recents::Last {
         kind: recents::OpenKind::Folder,
         folder: folder.map(|folder| root.join(folder)),

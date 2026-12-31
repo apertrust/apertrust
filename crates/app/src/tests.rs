@@ -40,6 +40,7 @@ use crate::testing::dialog_host::FakeHost;
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
 };
+use crate::testing::paths::rooted;
 use crate::testing::platform::Standing;
 use crate::testing::session::Recorded;
 use crate::tool_panel::Change;

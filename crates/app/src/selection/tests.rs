@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::testing::mirror::mirror;
+use crate::testing::paths::rooted;
 use apertrust_engine::session::library::Photo;
 use apertrust_engine::session::{Event, LibraryEvent, Selection, SessionError};
 use apertrust_ui::components::{Sort, SortKey};
@@ -190,7 +191,7 @@ impl Folder {
 /// photo opened alone is looked up by its absolute path (`folder::same`), and on Windows
 /// `/photos` has no drive, so is not absolute.
 fn photos() -> PathBuf {
-    std::path::absolute("/photos").expect("absolute")
+    rooted("/photos")
 }
 
 fn at(name: &str) -> PathBuf {

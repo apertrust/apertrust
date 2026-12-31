@@ -115,7 +115,7 @@ fn the_toolbar_s_copy_and_apply_are_enabled_exactly_when_they_can_run() {
     // Several selected: named by how many photos it applies to, the photo copied from
     // among them.
     let paths: Vec<PathBuf> = ["a", "b", "c"]
-        .map(|name| PathBuf::from(format!("/photos/{name}.ARW")))
+        .map(|name| rooted(&format!("/photos/{name}.ARW")))
         .to_vec();
     let m = &mut harness.state_mut().mirror;
     m.folder.alone(2, paths.clone());

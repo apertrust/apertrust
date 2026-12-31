@@ -603,8 +603,8 @@ fn title_typed_on_three(host: FakeHost) -> Harness<'static, Bench> {
     harness
         .state()
         .queue(Event::Selection(apertrust_engine::session::Selection {
-            photos: THREE.iter().map(PathBuf::from).collect(),
-            active: Some(PathBuf::from(OPEN_PHOTO)),
+            photos: THREE.map(rooted).to_vec(),
+            active: Some(rooted(OPEN_PHOTO)),
             previous: false,
             through,
         }));

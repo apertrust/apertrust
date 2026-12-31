@@ -73,6 +73,12 @@ pub(crate) fn file(name: &str, size: u64) -> SourceFile {
     }
 }
 
+/// The photo a thumbnail's answer names for `name` of the card's `100CANON`: its path
+/// as the listing has it, as text.
+pub(crate) fn thumbnail_of(name: &str) -> String {
+    file(name, 0).path.to_string_lossy().into_owned()
+}
+
 /// A chunk of the listing numbered `open`.
 pub(crate) fn listed(open: u64, files: Vec<SourceFile>, done: bool) -> LibraryEvent {
     LibraryEvent::SourceListed {
@@ -284,7 +290,7 @@ pub(crate) fn ready_in(harness: &mut impl Told) {
             height: 3,
             pixels: Arc::from(pixels),
         };
-        let photo = format!("100CANON/DSCF{}.RAF", 1001 + u32::from(i));
+        let photo = thumbnail_of(&format!("DSCF{}.RAF", 1001 + u32::from(i)));
         let thumbnail = LibraryEvent::Thumbnail {
             open: harness.listing(),
             photo,

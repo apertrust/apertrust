@@ -414,7 +414,7 @@ fn export_again_exports_the_settings_as_last_kept_at_once_where_it_asks_nothing(
         else {
             panic!("the export, with no preview first: {sent:?}");
         };
-        assert_eq!(photos, &[PathBuf::from(PHOTO)], "{conflict:?}");
+        assert_eq!(photos, &[rooted(PHOTO)], "{conflict:?}");
         assert_eq!(settings, &values.settings(), "{conflict:?}");
         assert!(host.0.borrow().alerts.is_empty(), "{conflict:?}");
         assert!(harness.state().alerts.pending().is_none());
@@ -778,7 +778,7 @@ fn the_export_tool_s_yes_exports_the_photo_that_was_open_when_it_asked() {
             &mut harness,
             apertrust_export::settings::OnConflict::Overwrite,
         );
-        let first = PathBuf::from("/Users/anna/Pictures/IMG_2041.ARW");
+        let first = rooted("/Users/anna/Pictures/IMG_2041.ARW");
         harness.state_mut().export(confirm.clone(), &ctx);
         assert_eq!(asked_alerts(&host), 1);
         // A click in the Browser opens another photo while the question waits.

@@ -28,6 +28,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::*;
 use crate::testing::mirror::{mirror, photo, report, scratch};
+use crate::testing::paths::rooted;
 
 /// The built-in tool `id`.
 fn tool(id: &str) -> &'static dyn ProcessingTool {
@@ -416,7 +417,7 @@ fn the_applied_styles_stay_the_photo_left_s_while_the_next_one_opens() {
     assert_eq!(names(&m).as_deref(), Some("Warm"));
     assert_eq!(drawn_for(&m), ((true, false), (true, true)));
     let left = std::time::Instant::now();
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, left);
+    m.opening(rooted("/photos/b.ARW"), 2, left);
     assert_eq!(names(&m).as_deref(), Some("Warm"));
     assert!(!m.takes_edits());
     assert_eq!(drawn_for(&m), ((true, false), (true, true)));
@@ -427,7 +428,7 @@ fn the_applied_styles_stay_the_photo_left_s_while_the_next_one_opens() {
     m.apply(Event::Values(values("Cool", 2)));
     assert_eq!(names(&m).as_deref(), Some("Cool"));
     // An open that fails leaves none.
-    m.opening(PathBuf::from("/photos/c.ARW"), 3, std::time::Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 3, std::time::Instant::now());
     m.apply(Event::Failed(SessionError::Open {
         open: 3,
         error: Box::new(SessionError::NotAMosaic),
@@ -473,7 +474,7 @@ fn copied_ids(copied: &Copied) -> Vec<&str> {
 /// says how many.
 #[test]
 fn copy_leaves_out_the_tools_unsafe_to_copy() {
-    let from = PathBuf::from("/photos/IMG_2041.ARW");
+    let from = rooted("/photos/IMG_2041.ARW");
     let copied = Copied::new(&from, TOOLS, &copied_edit());
     assert_eq!(copied.from, from);
     let mut expected = vec!["exposure", "dynamic_range", "grain", "vignetting"];
@@ -520,14 +521,14 @@ fn copy_at_original_takes_no_tool_the_history_leaves_not_applied() {
         not_applied("colour_calibration"),
         not_applied("dynamic_range"),
     ]);
-    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    let copied = Copied::new(&rooted("/photos/a.ARW"), TOOLS, &states);
     assert!(copied.tools.is_empty(), "{:?}", copied_ids(&copied));
     assert!(!states.iter().any(|state| touches(TOOLS, state)));
 
     let mut off = untouched("exposure");
     (off.enabled, off.off) = (false, true);
     let states = edit(vec![off]);
-    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    let copied = Copied::new(&rooted("/photos/a.ARW"), TOOLS, &states);
     assert_eq!(copied_ids(&copied), ["exposure"]);
     let entry = tool_entry(tool("exposure").definition(), &copied.tools[0].1);
     assert!(
@@ -542,7 +543,7 @@ fn copy_at_original_takes_no_tool_the_history_leaves_not_applied() {
 fn copy_sets_what_a_style_created_from_the_edit_sets() {
     let folder = scratch("copied");
     let states = copied_edit();
-    let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
+    let copied = Copied::new(&rooted("/photos/a.ARW"), TOOLS, &states);
     let asked = Asked {
         name: "Copied".to_owned(),
         description: None,
@@ -609,7 +610,7 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(1.0, 6)));
     assert!(can_copy(&m, 0));
-    m.opening(PathBuf::from("/photos/b.ARW"), 7, std::time::Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 7, std::time::Instant::now());
     assert!(!can_copy(&m, 0));
     // An edit command sent, the values not yet reported through it: it waits, so an
     // Apply Edit or Undo just sent is in what it copies.
@@ -629,7 +630,7 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
 #[test]
 fn apply_edit_is_enabled_exactly_when_it_can_run() {
     use apertrust_engine::session::{Selection, SelectionCommand};
-    let copied = |from: &str| Copied::new(Path::new(from), TOOLS, &copied_edit());
+    let copied = |from: &str| Copied::new(&rooted(from), TOOLS, &copied_edit());
     let (source, other) = (copied("/photos/a.ARW"), copied("/photos/b.ARW"));
     let mut m = mirror();
     assert!(!can_apply(Some(&other), &m));
@@ -643,12 +644,12 @@ fn apply_edit_is_enabled_exactly_when_it_can_run() {
     m.apply(Event::Opened(view_only_photo(1)));
     m.apply(Event::Values(report(0.0, 2)));
     assert!(!can_apply(Some(&other), &m));
-    m.opening(PathBuf::from("/photos/a.ARW"), 3, std::time::Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 3, std::time::Instant::now());
     assert!(!can_apply(Some(&other), &m));
     // Several selected, the active photo view-only and the one copied from: applied to
     // all, the batch skipping and naming it.
     let paths: Vec<PathBuf> = ["a", "b", "c"]
-        .map(|name| PathBuf::from(format!("/photos/{name}.ARW")))
+        .map(|name| rooted(&format!("/photos/{name}.ARW")))
         .to_vec();
     m.folder.alone(3, paths.clone());
     m.apply(Event::Opened(view_only_photo(3)));

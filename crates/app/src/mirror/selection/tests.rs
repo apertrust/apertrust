@@ -16,6 +16,7 @@
 
 use crate::mirror::*;
 use crate::testing::mirror::{mirror, photo, report};
+use crate::testing::paths::rooted;
 use apertrust_engine::session::SelectionCommand;
 
 /// The mirror keeps the session's latest selection by its `through`, one arriving late
@@ -23,8 +24,8 @@ use apertrust_engine::session::SelectionCommand;
 /// (decision 37).
 #[test]
 fn an_earlier_open_failing_late_stops_showing_its_photo_selected() {
-    let a = PathBuf::from("/photos/a.ARW");
-    let b = PathBuf::from("/photos/b.ARW");
+    let a = rooted("/photos/a.ARW");
+    let b = rooted("/photos/b.ARW");
     let mut m = mirror();
     // A asked for, then B before A's failure: A's failure comes once B is opening.
     m.opening(a.clone(), 1, Instant::now());
@@ -42,7 +43,7 @@ fn an_earlier_open_failing_late_stops_showing_its_photo_selected() {
 
 #[test]
 fn a_range_sent_after_an_open_that_fails_runs_from_no_photo() {
-    let at = |name: &str| PathBuf::from("/photos").join(name);
+    let at = |name: &str| rooted("/photos").join(name);
     let order: Vec<PathBuf> = ["a.ARW", "b.ARW", "c.ARW"].map(at).to_vec();
     let mut m = mirror();
     m.opening(at("a.ARW"), 1, Instant::now());
@@ -64,7 +65,7 @@ fn a_range_sent_after_an_open_that_fails_runs_from_no_photo() {
 
 #[test]
 fn a_range_keeps_its_anchor_when_an_earlier_open_of_the_same_photo_fails() {
-    let at = |name: &str| PathBuf::from("/photos").join(name);
+    let at = |name: &str| rooted("/photos").join(name);
     let order: Vec<PathBuf> = ["a.ARW", "b.ARW", "c.ARW"].map(at).to_vec();
     let mut m = mirror();
     // A opened, A opened again, then a range from A: the first open's failure is not
@@ -87,7 +88,7 @@ fn a_range_keeps_its_anchor_when_an_earlier_open_of_the_same_photo_fails() {
 fn a_range_drops_its_anchor_when_its_open_fails_after_a_fact_told_the_open() {
     use apertrust_engine::session::Selection;
 
-    let at = |name: &str| PathBuf::from("/photos").join(name);
+    let at = |name: &str| rooted("/photos").join(name);
     let order: Vec<PathBuf> = ["a.ARW", "b.ARW", "c.ARW"].map(at).to_vec();
     let mut m = mirror();
     m.opening(at("a.ARW"), 1, Instant::now());
@@ -114,7 +115,7 @@ fn a_range_drops_its_anchor_when_its_open_fails_after_a_fact_told_the_open() {
 /// The session's selection telling `photos` selected, `active` active and an earlier
 /// selection kept, through `through`, the photos in `/photos`.
 fn told_selection(photos: &[&str], active: Option<&str>, through: u64) -> Event {
-    let at = |photo: &str| PathBuf::from("/photos").join(photo);
+    let at = |photo: &str| rooted("/photos").join(photo);
     Event::Selection(apertrust_engine::session::Selection {
         photos: photos.iter().map(|photo| at(photo)).collect(),
         active: active.map(at),
@@ -130,7 +131,7 @@ fn told_selection(photos: &[&str], active: Option<&str>, through: u64) -> Event 
 #[test]
 fn previous_selection_shows_the_session_s_photo_at_the_first_fact_to_include_it() {
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(0.0, 1)));
     assert!(m.takes_edits());
@@ -139,17 +140,17 @@ fn previous_selection_shows_the_session_s_photo_at_the_first_fact_to_include_it(
     m.selecting(&SelectionCommand::All, 3);
     m.apply(told_selection(&["b.ARW", "c.ARW"], Some("c.ARW"), 2));
     assert!(matches!(&m.photo,
-        PhotoState::Opening { path, open: 2 } if *path == Path::new("/photos/c.ARW")));
+        PhotoState::Opening { path, open: 2 } if *path == rooted("/photos/c.ARW")));
     // Its own events then come, not dropped.
     let opened = Photo {
-        path: PathBuf::from("/photos/c.ARW"),
+        path: rooted("/photos/c.ARW"),
         ..photo(2)
     };
     m.apply(Event::Opened(opened));
     assert!(matches!(&m.photo, PhotoState::Open(photo) if photo.open == 2));
     // A photo asked for after it wins; a refused one shows nothing.
     m.selecting(&SelectionCommand::Previous, 4);
-    m.opening(PathBuf::from("/photos/d.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/d.ARW"), 5, Instant::now());
     m.apply(told_selection(&["a.ARW"], Some("a.ARW"), 4));
     assert!(matches!(&m.photo, PhotoState::Opening { open: 5, .. }));
     m.selecting(&SelectionCommand::Previous, 6);
@@ -164,7 +165,7 @@ fn previous_selection_shows_the_session_s_photo_at_the_first_fact_to_include_it(
 #[test]
 fn a_failed_write_reported_before_previous_selection_s_photo_is_kept() {
     let mut m = mirror();
-    let a = PathBuf::from("/photos/a.ARW");
+    let a = rooted("/photos/a.ARW");
     m.opening(a.clone(), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
     m.selecting(&SelectionCommand::Previous, 2);
@@ -180,11 +181,11 @@ fn a_failed_write_reported_before_previous_selection_s_photo_is_kept() {
     assert_eq!(*left, sidecar::path_for(&a));
     // Closed by it too.
     m.apply(Event::Opened(Photo {
-        path: PathBuf::from("/photos/b.ARW"),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     }));
     m.selecting(&SelectionCommand::Previous, 3);
-    let b = sidecar::path_for(Path::new("/photos/b.ARW"));
+    let b = sidecar::path_for(&rooted("/photos/b.ARW"));
     m.apply(Event::Failed(SessionError::Save {
         path: b.clone(),
         through: 3,
@@ -200,7 +201,7 @@ fn the_mirror_keeps_the_session_s_latest_selection() {
     use apertrust_engine::session::Selection;
 
     let told = |photos: &[&str], active: Option<&str>, through| {
-        let at = |photo: &&str| PathBuf::from("/photos").join(photo);
+        let at = |photo: &&str| rooted("/photos").join(photo);
         Event::Selection(Selection {
             photos: photos.iter().map(at).collect(),
             active: active.as_ref().map(at),
@@ -210,21 +211,21 @@ fn the_mirror_keeps_the_session_s_latest_selection() {
     };
     let mut m = mirror();
     assert_eq!(m.selection, Selection::default());
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(told(&["a.ARW"], Some("a.ARW"), 1));
-    assert_eq!(m.selection.photos, [PathBuf::from("/photos/a.ARW")]);
+    assert_eq!(m.selection.photos, [rooted("/photos/a.ARW")]);
     m.apply(told(&["a.ARW", "b.ARW"], Some("a.ARW"), 3));
     // An earlier one, late.
     m.apply(told(&["a.ARW"], Some("a.ARW"), 2));
     assert_eq!(m.selection.photos.len(), 2);
     assert_eq!(m.selection.through, 3);
     // As the Browser's cells mark them.
-    assert!(m.is_selected(Path::new("/photos/b.ARW")));
-    assert!(!m.is_selected(Path::new("/photos/c.ARW")));
+    assert!(m.is_selected(&rooted("/photos/b.ARW")));
+    assert!(!m.is_selected(&rooted("/photos/c.ARW")));
     // The photo closed: the selection the session tells with no active photo.
     m.closing();
     m.apply(told(&["b.ARW"], None, 4));
-    assert_eq!(m.selection.photos, [PathBuf::from("/photos/b.ARW")]);
+    assert_eq!(m.selection.photos, [rooted("/photos/b.ARW")]);
     assert_eq!(m.selection.active, None);
-    assert!(!m.is_selected(Path::new("/photos/a.ARW")));
+    assert!(!m.is_selected(&rooted("/photos/a.ARW")));
 }

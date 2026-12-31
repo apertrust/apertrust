@@ -151,8 +151,8 @@ fn a_refusal_ends_as_the_row_loses_the_focus() {
 fn typed_text_is_not_sent_while_the_photo_takes_no_edit() {
     let mut harness = look_bench();
     let selection = Selection {
-        photos: vec![PathBuf::from(OPEN_PHOTO)],
-        active: Some(PathBuf::from(OPEN_PHOTO)),
+        photos: vec![rooted(OPEN_PHOTO)],
+        active: Some(rooted(OPEN_PHOTO)),
         previous: true,
         through: harness.state().record.count(),
     };

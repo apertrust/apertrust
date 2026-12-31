@@ -46,8 +46,8 @@ fn cells() -> Harness<'static, (folder::FolderState, thumbnails::Textures)> {
 /// The folder `/photos` open, listing `names`.
 fn folder_of(names: &[&str]) -> folder::FolderState {
     let mut folder = folder::FolderState::default();
-    folder.opening(PathBuf::from("/photos"), 1);
-    folder.apply(&folder_opened(1, Path::new("/photos")));
+    folder.opening(rooted("/photos"), 1);
+    folder.apply(&folder_opened(1, &rooted("/photos")));
     folder.apply(&listed(1, names, true));
     folder
 }
@@ -108,8 +108,7 @@ fn a_photo_answered_without_a_picture_shows_no_preview() {
 #[test]
 fn photos_opened_alone_show_their_ratings_before_they_are_active() {
     let mut harness = bench(OperatingSystem::Nix);
-    let absolute = |path: &str| std::path::absolute(path).expect("absolute");
-    let raws = ["/trips/x.ARW", "/trips/y.ARW", "/trips/z.ARW"].map(absolute);
+    let raws = ["/trips/x.ARW", "/trips/y.ARW", "/trips/z.ARW"].map(rooted);
     harness.state().stand.person().answer = Some(Some(raws.to_vec()));
     harness.state_mut().shell.ask(Ask::Open);
     harness.run();
@@ -189,7 +188,7 @@ fn the_browser_bar_counts_the_selection_over_the_photos_shown() {
 
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     assert_eq!(browser_count(&m), (0, 0));
-    let at = PathBuf::from("/photos/AT");
+    let at = rooted("/photos/AT");
     open_folder(at.clone(), &mut m, &mut sender(&mut sent));
     m.apply(folder_opened(1, &at));
     m.apply(listed(1, &["a.ARW", "b.ARW"], false));
@@ -207,7 +206,7 @@ fn the_browser_bar_counts_the_selection_over_the_photos_shown() {
     }));
     assert_eq!(browser_count(&m), (2, 3));
     // Photos opened alone: just them, the first opening.
-    let alone = ["/trips/x.ARW", "/trips/y.ARW"].map(PathBuf::from).to_vec();
+    let alone = ["/trips/x.ARW", "/trips/y.ARW"].map(rooted).to_vec();
     open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut sent));
     assert_eq!(browser_count(&m), (1, 2));
 }
@@ -217,7 +216,7 @@ fn the_browser_bar_counts_the_selection_over_the_photos_shown() {
 #[test]
 fn a_folder_opened_joins_the_recents_and_a_missing_one_says_why() {
     let mut shell = opened_on("photos");
-    let (a, b) = (PathBuf::from("/photos/a"), PathBuf::from("/photos/b"));
+    let (a, b) = (rooted("/photos/a"), rooted("/photos/b"));
     for path in [&a, &b, &a] {
         shell.remember_folder(path.clone());
     }
@@ -247,10 +246,7 @@ fn a_folder_opened_joins_the_recents_and_a_missing_one_says_why() {
 #[test]
 fn the_tree_keeps_what_was_opened_for_the_run() {
     let mut shell = opened_on("photos");
-    let (open, sub) = (
-        Path::new("/photos/Wedding"),
-        Path::new("/photos/Wedding/Edits"),
-    );
+    let (open, sub) = (&rooted("/photos/Wedding"), &rooted("/photos/Wedding/Edits"));
     assert!(!shell.toggle_tree(open, true));
     assert!(shell.toggle_tree(sub, false));
     assert!(shell.toggle_tree(open, true));
@@ -263,9 +259,9 @@ fn the_tree_keeps_what_was_opened_for_the_run() {
 fn a_missing_recent_is_removed_or_located() {
     let mut shell = opened_on("photos");
     let (a, b, c) = (
-        PathBuf::from("/photos/a"),
-        PathBuf::from("/photos/b"),
-        PathBuf::from("/photos/c"),
+        rooted("/photos/a"),
+        rooted("/photos/b"),
+        rooted("/photos/c"),
     );
     for path in [&a, &b] {
         shell.remember_folder(path.clone());
@@ -298,10 +294,7 @@ fn a_missing_recent_is_removed_or_located() {
 #[test]
 fn locate_s_answer_points_the_recent_elsewhere_and_opens_it() {
     let mut harness = bench(OperatingSystem::Nix);
-    let (gone, found) = (
-        PathBuf::from("/photos/Gone"),
-        PathBuf::from("/photos/Found"),
-    );
+    let (gone, found) = (rooted("/photos/Gone"), rooted("/photos/Found"));
     harness.state_mut().shell.remember_folder(gone.clone());
     harness.state_mut().shell.ask(Ask::Locate(gone.clone()));
     harness.run();
@@ -310,7 +303,7 @@ fn locate_s_answer_points_the_recent_elsewhere_and_opens_it() {
     // It starts in the folder's parent, unchecked.
     assert_eq!(
         harness.state().stand.person().asked.last(),
-        Some(&Some(PathBuf::from("/photos")))
+        Some(&Some(rooted("/photos")))
     );
     harness.state().stand.person().answer = Some(Some(vec![found.clone()]));
     harness.run();

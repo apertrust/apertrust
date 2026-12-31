@@ -424,7 +424,7 @@ fn a_pan_the_last_frame_made_is_sent_before_a_panel_s_command() {
     assert_ne!(panned.centre, [0.5, 0.5], "the pan moved the view");
     assert_eq!(harness.state_mut().take_commands(), [], "and sent nothing");
     frame(&mut harness, [pointer(at, true), pointer(at, false)]);
-    let open = Command::Open(PathBuf::from("/photos/c.ARW"));
+    let open = Command::Open(rooted("/photos/c.ARW"));
     let sent = harness.state_mut().take_commands();
     assert_eq!(sent, [Command::View(panned.view()), open]);
 }
@@ -441,7 +441,7 @@ fn a_pan_is_sent_before_the_next_action_of_its_frame() {
     press_keys_in_frame(&mut harness, &keys);
     let panned = harness.state().shell.zoom.zoomed;
     assert_ne!(panned.centre, [0.5, 0.5], "the pan moved the view");
-    let open = Command::Open(PathBuf::from("/photos/b.ARW"));
+    let open = Command::Open(rooted("/photos/b.ARW"));
     let sent = harness.state_mut().take_commands();
     assert_eq!(sent, [Command::View(panned.view()), open]);
 }

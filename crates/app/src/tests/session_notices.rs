@@ -130,7 +130,7 @@ fn the_not_adjusted_notice_is_in_every_language() {
 fn replace_ended(moved: usize) -> Event {
     use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched, MovedMethod};
     let photos: Vec<std::path::PathBuf> = (0..40)
-        .map(|n| format!("/photos/IMG_{n:04}.ARW").into())
+        .map(|n| rooted(&format!("/photos/IMG_{n:04}.ARW")))
         .collect();
     Event::Batch(BatchEvent::Ended {
         command: 3,

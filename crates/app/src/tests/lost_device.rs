@@ -367,7 +367,7 @@ fn a_metadata_draft_left_unsent_is_not_said_to_be_saved() {
     tells_the_loss_when_woken(&harness, &ends, None, None);
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
-        photo: PathBuf::from(OPEN_PHOTO),
+        photo: rooted(OPEN_PHOTO),
         fields: Vec::new(),
         copy: CopyState {
             name: String::new(),
@@ -410,7 +410,7 @@ fn switch(harness: &mut Harness<'_, Bench>) -> PathBuf {
     let left = edit_file(harness);
     let app = &mut harness.state_mut().app;
     let session = &app.session;
-    let next = PathBuf::from("/photos/b.ARW");
+    let next = rooted("/photos/b.ARW");
     crate::opening::open_listed(next, &mut app.mirror, &mut |command| session.send(command));
     harness.step();
     left

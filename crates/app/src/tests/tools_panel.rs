@@ -520,7 +520,7 @@ fn metadata_sent(harness: &mut Harness<'_, Bench>) -> Vec<Command> {
 /// The draft [`title_typed`] leaves, as Return would send it to the photo open.
 fn title_sent(typed: &str) -> Command {
     Command::SetMetadata {
-        photos: vec![PathBuf::from(OPEN_PHOTO)],
+        photos: vec![rooted(OPEN_PHOTO)],
         values: Vec::new(),
         fields: vec![("dc:title".to_owned(), Some(typed.to_owned()))],
     }
@@ -592,7 +592,7 @@ fn copy_typed(typed: &str) -> Harness<'static, Bench> {
     let mut harness = metadata_bench();
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
-        photo: PathBuf::from(OPEN_PHOTO),
+        photo: rooted(OPEN_PHOTO),
         fields: Vec::new(),
         copy: CopyState {
             name: String::new(),
