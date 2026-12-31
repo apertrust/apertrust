@@ -122,15 +122,25 @@ pub fn render_state_with(
 /// The device `setup` opens, with wgpu's debug labels off, as `WGPU_DEBUG=0` turns them
 /// off; validation stays as the build has it. Opened under
 /// `apertrust_base::testing::gpu_lock`, which the engine's test contexts take too, so that
-/// none in the same binary, the app's, makes its instance alongside.
+/// none in the same binary, the app's, makes its instance alongside. Its instance loads
+/// the engine's backends ([`backends`]), never GL unless `WGPU_BACKEND` names it.
 fn opened(mut setup: WgpuSetup) -> RenderState {
     let _gpu = apertrust_base::testing::gpu_lock();
     if let WgpuSetup::CreateNew(new) = &mut setup {
-        new.instance_descriptor
-            .flags
-            .remove(wgpu::InstanceFlags::DEBUG);
+        let descriptor = &mut new.instance_descriptor;
+        descriptor.flags.remove(wgpu::InstanceFlags::DEBUG);
+        descriptor.backends = backends(wgpu::Backends::from_env());
     }
     egui_kittest::wgpu::create_render_state(setup, RendererOptions::PREDICTABLE)
+}
+
+/// The backends a test's instance loads: `WGPU_BACKEND`'s, `asked`, where it is set, else
+/// the engine's own (`apertrust_engine::gpu::instance_descriptor`), wgpu's primary ones,
+/// with no GL, which the engine never loads (decision 82) and which, loaded with Vulkan
+/// on Windows, crashed the snapshot tests. Never the browser's WebGPU, whose screenshots
+/// egui_kittest cannot wait for.
+fn backends(asked: Option<wgpu::Backends>) -> wgpu::Backends {
+    asked.unwrap_or(wgpu::Backends::PRIMARY) - wgpu::Backends::BROWSER_WEBGPU
 }
 
 /// Makes `ctx`'s language `locale`, with `ftl`'s messages over its own: words a test's own
