@@ -19,7 +19,9 @@ use std::path::PathBuf;
 use apertrust_plugin::{Note, NoteKind, Value, WarpInterpolator};
 
 use super::*;
-use crate::testing::{LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, lensfun_params, vignetted};
+use crate::testing::{
+    LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, NEWTON_LENSES, lensfun_params, vignetted,
+};
 use crate::{ALL, CORRECT, Interpolator, SCHEMA};
 use apertrust_lensfun::DistortionModel;
 
@@ -373,6 +375,54 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     assert_eq!(Splines::zero().bytes().len(), 4 * MODIFIER_FLOATS);
     assert_eq!(with[..MODIFIER_FLOATS], plain[..]);
     assert_eq!(with[MODIFIER_FLOATS..], vignette.spline()[..]);
+}
+
+/// `prepare`'s table holds `Rim::of`'s decisions for the modifier it renders: its two rows
+/// after the modifier's, and its thresholds after the manual vignette's spline, the
+/// vignette on or off. On the M.Zuiko 14-42mm at 14 mm in distort mode, whose inverses
+/// change their decisions on a 6000 × 4000 frame, at image scales 1 and 0.5.
+#[test]
+fn prepare_s_table_holds_the_rim_s_rows_and_thresholds() {
+    let floats = |bytes: &[u8]| -> Vec<f32> {
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect()
+    };
+    let distort = lensfun_params(&NEWTON_LENSES[1], &[("inverse", Value::Choice(DISTORT))]);
+    for scale in [1.0, 0.5] {
+        let image = ImageContext {
+            scale,
+            ..ImageContext::full(6000, 4000)
+        };
+        let size = pipe_size(scale, [6000, 4000]);
+        let input = ImageDesc {
+            extent: [6000, 4000],
+            scaled_extent: size.map(|side| side as u32),
+            ..ImageDesc::rgba(size[0] as u32, size[1] as u32)
+        };
+        for params in [distort.clone(), vignetted(&distort, MANUAL_VIGNETTE)] {
+            let prepared = prepare_with(Ok(database()), &params, &image, &input).unwrap();
+            let main = prepared.passes.last().unwrap();
+            assert_eq!(main.entry_point, "lensfun_main");
+            let table = floats(&main.tables[0]);
+            let (modifier, _) = commit(database(), &params, &image)
+                .modifier(size, false)
+                .unwrap();
+            let rim = Rim::of(&modifier);
+            assert!(rim.edges.iter().all(Option::is_some), "at {scale}");
+            let thresholds: Vec<f32> = rim.thresholds().collect();
+            assert!(!thresholds.is_empty(), "at {scale}");
+            let [counts, tops] = rim.rows();
+            assert_eq!(table[44..48], counts, "at {scale}");
+            assert_eq!(table[48..52], tops, "at {scale}");
+            let from = MODIFIER_FLOATS + crate::VIGNETTE_ENTRIES;
+            assert_eq!(table[from..], thresholds[..], "at {scale}");
+            assert_eq!(counts.iter().sum::<f32>(), thresholds.len() as f32);
+        }
+    }
 }
 
 /// The passes for each kind of setting (decision 167), and the uniforms every pass takes:

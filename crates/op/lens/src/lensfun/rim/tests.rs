@@ -17,8 +17,12 @@
 use std::time::Instant;
 
 use apertrust_lensfun::{Database, DistortionModel, TcaModel};
+use apertrust_plugin::{ImageContext, Value};
 
 use super::*;
+use crate::DISTORT;
+use crate::lensfun::setup::commit;
+use crate::testing::{NEWTON_LENSES, lensfun_params};
 
 fn database() -> &'static Database {
     crate::lensfun::database().expect("lensfun's database")
@@ -276,4 +280,83 @@ fn the_edges_are_kept() {
     let again = edges(inverse, 4.0).unwrap();
     assert!(Arc::ptr_eq(&first, &again));
     assert!(started.elapsed().as_millis() < 50);
+}
+
+/// `Rim::of`'s edges reach every point the kernel decides on the frame: the squared
+/// radius `s` of each corner pixel, and of a pixel outside each, at most the distortion's
+/// top, and that of every pixel of the frame's border and a grid inside it, through the
+/// coordinate maps, at most TCA's on red and blue, each top within an eighth of a binade
+/// and, for TCA, a sixteenth more of the largest radius. Over the M.Zuiko 14-42mm at 14 mm
+/// in distort mode, poly3's distortion and TCA, on a 6000 × 4000 frame and at half its
+/// size, with scales 1 and 1.2, and the Sigma 8mm's ptlens to rectilinear.
+#[test]
+fn the_rim_reaches_the_frame_s_corners() {
+    let squared = |[x, y]: [f32; 2]| x * x + y * y;
+    let mut cases = 0;
+    for (lens, target_geom) in [(&NEWTON_LENSES[1], None), (&NEWTON_LENSES[0], Some(1))] {
+        for scale in [1.0, 1.2] {
+            for size in [[6000.0, 4000.0], [3000.0, 2000.0]] {
+                let mut extra = vec![
+                    ("inverse", Value::Choice(DISTORT)),
+                    ("scale", Value::Float(scale)),
+                ];
+                extra.extend(target_geom.map(|geom| ("target_geom", Value::Choice(geom))));
+                let params = lensfun_params(lens, &extra);
+                let committed = commit(database(), &params, &ImageContext::full(6000, 4000));
+                let (modifier, _) = committed.modifier(size, false).unwrap();
+                let rim = Rim::of(&modifier);
+                let name = format!("{} at scale {scale} on {size:?}", lens.name);
+                let distortion = rim.edges[0].as_ref().unwrap_or_else(|| panic!("{name}"));
+                let (w, h) = (f64::from(modifier.width), f64::from(modifier.height));
+                // `width` and `height` are the image's less 1, so `w` and `h` are the
+                // outer pixels' own coordinates.
+                let corners = [
+                    [0.0, 0.0],
+                    [w, 0.0],
+                    [0.0, h],
+                    [w, h],
+                    [-1.0, -1.0],
+                    [w + 1.0, -1.0],
+                    [-1.0, h + 1.0],
+                    [w + 1.0, h + 1.0],
+                ];
+                let most = corners
+                    .iter()
+                    .map(|&[x, y]| squared(normalized(&modifier, x, y)))
+                    .fold(0.0f32, f32::max);
+                assert!(
+                    most <= distortion.top,
+                    "{name}: {most} > {}",
+                    distortion.top
+                );
+                assert!(
+                    distortion.top.sqrt() <= most.sqrt() * (1.0 + 1.0 / 8.0),
+                    "{name}: {} past an eighth over {most}",
+                    distortion.top
+                );
+                if lens.name.contains("M.Zuiko") {
+                    let (Some(red), Some(blue)) = (&rim.edges[1], &rim.edges[2]) else {
+                        panic!("{name}: TCA's edges");
+                    };
+                    let mut most = 0.0f32;
+                    for [x, y] in border_and_grid(&modifier) {
+                        let mut point = normalized(&modifier, x, y);
+                        for callback in modifier.coord_maps() {
+                            point = callback.map.apply(point);
+                        }
+                        most = most.max(squared(point));
+                    }
+                    for top in [red.top, blue.top] {
+                        assert!(most <= top, "{name}: {most} > {top}");
+                        assert!(
+                            top.sqrt() <= most.sqrt() * (1.0 + 1.0 / 16.0) * (1.0 + 1.0 / 8.0),
+                            "{name}: TCA's top {top} past {most}"
+                        );
+                    }
+                }
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 8);
 }
