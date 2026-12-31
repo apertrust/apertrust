@@ -44,7 +44,8 @@ use super::kept::Kept;
 const NEWTON_STEPS: usize = 6;
 
 /// The most f32 radii one inverse's search tries one by one: about four of f32's
-/// binades, a fraction of a second on one core. Past it the kernel's own f32 test
+/// binades, 1.1 to 1.2 s on one core of the Ryzen 7 8845HS in a release build, from a
+/// radius of 1 on the GoPro Hero3+'s ptlens at 15 mm. Past it the kernel's own f32 test
 /// decides, as it does for a radius past [`Edges::top`].
 const MOST_TRIED: u64 = 1 << 25;
 
