@@ -1586,8 +1586,10 @@ setting-import-window-option-separate = In a separate window
 setting-import-window-option-inside = Inside the main window
 # Open Import's tooltip while it is disabled, in Touch mode (decision 94).
 setting-import-window-touch = Touch mode always opens Import inside the main window.
-setting-browser-square-thumbnails-label = Square thumbnails
-setting-browser-square-thumbnails-help = Fills each thumbnail's square with its photo, cutting the longer sides, instead of showing the whole photo inside it.
+setting-browser-thumbnail-shape-label = Shape
+setting-browser-thumbnail-shape-help = Fit in square: each picture whole, its shape kept, at the bottom of its square. Fill square: each picture fills its square, cut at its longer sides.
+setting-browser-thumbnail-shape-option-fit_in_square = Fit in square
+setting-browser-thumbnail-shape-option-fill_square = Fill square
 setting-library-raw-thumbnails-from-label = Raw thumbnails from
 # Raw thumbnails from's tooltip: the setting applies to photos with no edit; those with an
 # edit, or shown in the app for at least 300 ms, show its own render.

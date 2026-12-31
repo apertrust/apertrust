@@ -50,7 +50,7 @@ struct Cell {
     reject_activation: bool,
     /// The thumbnail came with no picture.
     no_preview: bool,
-    /// Square thumbnails.
+    /// The picture fills its square.
     square: bool,
 }
 
@@ -338,7 +338,7 @@ fn a_picture_is_fitted_at_its_square_s_bottom_centre_with_no_frame_round_it() {
     assert!((picture.center().x - square.center().x).abs() < 0.01);
     assert_eq!(picture.bottom(), square.bottom());
 
-    // With square thumbnails it fills the square, cut evenly at its longer sides.
+    // Filling the square, it is cut evenly at its longer sides.
     let (harness, texture) = pictured(Some([3, 2]), true, Cell::default());
     let [(picture, uv)] = drawn(&harness, texture)[..] else {
         panic!("drawn once");
@@ -469,7 +469,7 @@ fn a_cell_with_no_preview_draws_the_plate() {
         square.max,
     );
     assert_eq!(plate, foot, "in {square:?}");
-    // With square thumbnails, the whole square.
+    // Where the picture fills the square, the whole square.
     let harness = no_preview(Cell {
         square: true,
         ..Cell::default()

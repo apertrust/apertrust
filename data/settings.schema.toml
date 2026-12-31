@@ -628,15 +628,17 @@ kind = "boolean"
 default = true
 applies = "at-once"
 
-# Whether each thumbnail fills its square, cut at its longer sides, rather than fitting in
-# it whole (docs/gui.md, The cell).
-[browser.square_thumbnails]
+# How each thumbnail sits in its cell's square: whole, its shape kept, or filling it, cut at
+# its longer sides (docs/gui.md, The cell).
+[browser.thumbnail_shape]
 owner = "app"
-kind = "boolean"
-default = false
+kind = "choice"
+type = "apertrust_ui::components::ThumbnailShape"
+default = "fit_in_square"
 applies = "at-once"
 page = "photos"
 group = "thumbnails"
+control = "segmented"
 
 # darktable's plugins/lighttable/thumbnail_raw_min_level, with its options and default:
 # from which size a photo with no edit not yet shown at least 300 ms shows the engine's

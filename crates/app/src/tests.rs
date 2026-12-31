@@ -173,6 +173,7 @@ mod start_window;
 mod straighten;
 mod switching;
 mod temperature_scale;
+mod thumbnail_shape;
 mod tool_layout;
 mod tool_views;
 mod toolbar_list;

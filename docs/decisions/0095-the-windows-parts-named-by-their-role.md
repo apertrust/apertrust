@@ -78,7 +78,7 @@ In British English, the source; American English, Ukrainian and Polish follow, U
 | `grid_panel.descending` | `browser.descending` |
 | `grid_panel.thumbnails` | `browser.thumbnails` |
 | `grid_panel.labels` | `browser.labels` |
-| `grid_panel.square_thumbnails` | `browser.square_thumbnails` |
+| `grid_panel.square_thumbnails` | `browser.thumbnail_shape` |
 | `grid_panel.position` | `browser.position` |
 | `grid_panel.rows` | `browser.rows` |
 | `grid_panel.columns` | `browser.columns` |

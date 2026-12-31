@@ -21,15 +21,15 @@
 //! caller made ([`CellPicture`]).
 //!
 //! - **The picture alone,** with no box or margin round it: fitted in the square, its
-//!   shape kept, at the square's bottom centre, right above its caption; with square
-//!   thumbnails it fills the square, cut at its longer sides. Until it comes, the file name
-//!   stands in a box of the square's size. In a slot wider than the square, as the
+//!   shape kept, at the square's bottom centre, right above its caption; or, with
+//!   [`GridCell::square`], it fills the square, cut at its longer sides. Until it comes, the
+//!   file name stands in a box of the square's size. In a slot wider than the square, as the
 //!   Browser's Grid stretches its columns ([`GridCell::width`]), it is fitted into the
 //!   slot instead, at its foot and centred across, and the square, its caption and the
 //!   name's box are centred in it.
 //! - **No preview yet,** where the photo's thumbnail came with no picture
 //!   ([`GridCell::no_preview`]): a plate where a fitted landscape picture lands, 3:2 at the
-//!   square's bottom centre, or the whole square with square thumbnails, in `sunken`
+//!   square's bottom centre, or the whole square where the picture fills it, in `sunken`
 //!   (outlined in `border` where `sunken` is the panel's `surface`), an image glyph centred
 //!   on it and, from Medium up, the file's type under the glyph; with labels off the file
 //!   name stands there instead, at every size. The rings, the marks and the click take the

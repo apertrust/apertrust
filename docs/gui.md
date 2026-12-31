@@ -7133,14 +7133,18 @@ How it selects and what screen readers hear of its thumbnails are in [Selection 
 - **The picture alone.** It has no box, border, background or margin round it. It is fitted in its square, its shape kept: a portrait one as tall as the square and a landscape one as wide. It sits at the square's bottom centre, right above its caption.
 - **No preview yet,** where the photo's thumbnail came with no picture: its file holds none that rawler reads, as an ORF, SRW or IIQ raw's ([library.md](library.md#thumbnails)), or could not be read, and Apertrust has rendered none. Until the thumbnail comes, the file name stands in a box of the square's size instead.
   - **As built** (`GridCell::no_preview`, set where `FolderState::thumbnail` holds the cell's size with no image, for a folder's photos and photos opened alone alike):
-    - The plate sits where a fitted landscape picture lands: 3:2, as wide as the square at its bottom centre, or the whole square with square thumbnails.
+    - The plate sits where a fitted landscape picture lands: 3:2, as wide as the square at its bottom centre, or the whole square with Fill square.
     - It is rounded by `radius_small`, in `sunken`, `hover` under the pointer, and outlined 1 point in `border` where a theme's `sunken` is its `surface` (High contrast).
     - Centred on it in `text_secondary` is `Icon::Photo` (Lucide's `image`), 16 points at Small and Medium, 20 at Large and 24 at Extra large.
     - Under it, from Medium up, comes the file's extension in capitals, caption sized SemiBold, a little apart.
     - With labels off the file name stands there instead, at every size, cut in its middle to the plate's width less `xs` each side.
   - The rings, the corner marks and the click take the plate as they take a picture, the square round it empty space; the caption is unchanged. Screen readers hear "No preview yet" first in the description (`grid-cell-no-preview`), and the tooltip ends with "No preview in this file yet. Apertrust makes one when you open it." (`grid-cell-no-preview-tip`). A picture that comes later, such as the live photo's render once it is opened, replaces the plate; a picture always wins. Snapshots `grid-cell-no-preview-*`.
-- **Square thumbnails,** a setting (`browser.square_thumbnails`, off by default, applied at once): the picture fills its whole square, cut evenly at its longer sides, instead of fitting in it. A cell then asks for a thumbnail half as large again, so a 3:2 photo's shorter side still covers the square. Settings' Photos page holds its row, under Thumbnails; `--conf browser.square_thumbnails=true` sets it for one run.
-- **The rings** hug the picture, 2 points out: 1 point for selected and 3 for the active photo, in `frame_ring`, the icons' grey, never the accent; with square thumbnails they hug the square. An unselected cell has none. The focus ring is the usual one, outside them.
+- **Shape,** a setting (`browser.thumbnail_shape`, applied at once; decision 178), says how the picture sits in its square:
+  - **Fit in square** (`fit_in_square`, the default): the picture whole, as above;
+  - **Fill square** (`fill_square`): the picture fills its whole square, cut evenly at its longer sides. A cell then asks for a thumbnail half as large again, so a 3:2 photo's shorter side still covers the square.
+
+  Settings' Photos page holds its row, first under Thumbnails, a segmented choice, its help saying what each does; `--conf browser.thumbnail_shape=fill_square` sets it for one run.
+- **The rings** hug the picture, 2 points out: 1 point for selected and 3 for the active photo, in `frame_ring`, the icons' grey, never the accent; with Fill square they hug the square. An unselected cell has none. The focus ring is the usual one, outside them.
 - **The corner marks** show always, labels on or off. Each is on a small scrim (`thumb_scrim`) at the picture's bottom right, from the corner inwards:
   - a lock for an edit a newer Apertrust wrote, or a warning sign for a sidecar that could not be read;
   - then a pencil for a photo with an edit, a photo with only kept or Auto marks among them ([Edit](#edit), What counts as edited).
@@ -7174,7 +7178,7 @@ How it selects and what screen readers hear of its thumbnails are in [Selection 
   - in the description ("3 stars · Print candidates");
   - in the stars', the reject's and the circle's names, the circle's value and its list's items ("Blue · Sent to client").
   - A noted star, the reject and the circle, where a label on has a note, have a tooltip saying it. A mark with no note has no tooltip of its own.
-- **Kept:** whether labels show is `browser.labels` ([The browser bar](#the-browser-bar)), and square thumbnails `browser.square_thumbnails`.
+- **Kept:** whether labels show is `browser.labels` ([The browser bar](#the-browser-bar)), and the picture's shape `browser.thumbnail_shape`.
 
 ##### Its layout
 
@@ -9464,7 +9468,7 @@ Import's page is rows from the registry, as General's are (below), its Window gr
 | General | Updates | Check for updates automatically (`updates.check`, off), a switch, its help in its tooltip; not in a snap, which its store updates (decision 149; [The first start](#the-start-window)) |
 | General | Confirmations | Ask before overwriting an exported file (`export.ask_before_overwrite`), Ask before discarding a photo’s history (`history.ask_before_discard`) |
 | General | Diagnostics | Keep a log of this session (`log.keep`, off), Log (`log.domains`, a list of the `-d` domains and Verbose as chips, all but Memory and Verbose on); each with its help in its tooltip ([The log window](#the-log-window)) |
-| Photos | Thumbnails | Square thumbnails (`browser.square_thumbnails`) |
+| Photos | Thumbnails | Shape (`browser.thumbnail_shape`, Fit in square, the default, or Fill square, segmented; its help in its tooltip; decision 178) |
 | Photos | Ratings and labels | Reject, 1 star to 5 stars, Red to Purple (`ratings.note.reject`, `ratings.note.stars_1` to `_5`, `labels.note.red` to `.purple`), each a text, a note of the person's own, empty by default, "Add a note" in its field while empty, its mark before its words, its help naming its rating or colour ([settings.md](settings.md#the-settings-dialog)) |
 | Import | Folders | Default folder (`import.default_folder`, `$(FOLDER.PICTURES)/Apertrust`) and Subfolder (`import.subfolder`, empty), each a path pattern in the mono face with darktable's variables offered after `$(` (`control = "pattern"`), its help in its tooltip; the Import tool opens with them next ([The Import sheet](#the-import-sheet)) |
 | Import | Cards | When a card is connected (`import.card_connected`, a combo box: Do nothing, Mark Import, the default, or Open Import), its help in its tooltip saying what each does, applied at once ([The Toolbar](#the-toolbar), A card coming in) |
@@ -9550,7 +9554,7 @@ A change goes to the app as `settings_dialog::Change` (a setting set to a value 
 - the theme and the language as before;
 - the interface's size;
 - the window's frame as Use the system's title bar says;
-- square thumbnails in the grid;
+- the thumbnails' shape in the grid;
 - the tab names;
 - the wheel's rule;
 - one processing tool at a time in the Tools panel;

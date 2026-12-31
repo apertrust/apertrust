@@ -110,7 +110,7 @@ pub use batch_bar::{BatchBar, BatchBarOutput};
 pub use bottom_sheet::{SheetHandle, SheetHeights, SheetRest};
 pub use browser::{
     BarOption, Browser, BrowserAction, BrowserBarAction, BrowserOutput, BrowserPosition, CellMenu,
-    Sort, SortKey, SpaceMenu, Thumb, ThumbnailSize, browser_height, browser_lines,
+    Sort, SortKey, SpaceMenu, Thumb, ThumbnailShape, ThumbnailSize, browser_height, browser_lines,
     browser_thickness, browser_width,
 };
 pub use browser_edge::{BrowserEdge, BrowserEdgeAction};

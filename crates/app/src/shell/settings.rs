@@ -90,7 +90,7 @@ impl Shell {
     /// window, `ctx`'s: the theme and its accent, the language, the interface's size and
     /// mode, whether rockers take the accent, the sliders' marker, the menu button, the system's title bar, the tab names,
     /// what the wheel does over the Tools panel, whether one processing tool is open at a
-    /// time, the view tools with two views open in, square thumbnails, whether Export asks before overwriting and the display's
+    /// time, the view tools with two views open in, the thumbnails' shape, whether Export asks before overwriting and the display's
     /// profile. The engine's settings are the session's at its next start, and nothing of
     /// the shell's.
     pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
@@ -138,7 +138,7 @@ impl Shell {
             self.two_views_open_in = settings.two_views_open_in;
             self.show_as_sliders.clear();
         }
-        self.browser.square_thumbnails = settings.browser.square_thumbnails;
+        self.browser.thumbnail_shape = settings.browser.thumbnail_shape;
         self.log.keep = settings.log.keep;
         self.log.domains.clone_from(&settings.log.domains);
         self.overwrite =

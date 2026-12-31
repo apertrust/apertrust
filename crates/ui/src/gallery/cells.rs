@@ -137,7 +137,7 @@ pub(super) fn sheet(
 /// The grid cell's states, as it draws them at rest, with a sample picture or with none:
 /// plain, selected, active, edited, with a status mark and with a long name, each with a
 /// sample rating and labels, so the whole caption shows; then with labels off and with
-/// square thumbnails.
+/// pictures filling their squares.
 pub(super) fn grid_cells(ui: &mut Ui, t: &Theme) {
     use ColourLabel::*;
     let ctx = ui.ctx().clone();
@@ -195,7 +195,7 @@ pub(super) fn grid_cells(ui: &mut Ui, t: &Theme) {
             .labels(false)
             .active(true)
             .show(ui);
-        // Square thumbnails: each fills its square, the ring round the square.
+        // Each fills its square, the ring round the square.
         cell("IMG_2048.ARW")
             .picture(Some(wide))
             .square(true)
