@@ -38,11 +38,17 @@ unic-langid.workspace = true
 # `testing::harness`, for the tests here and the app's.
 eframe = { workspace = true, optional = true }
 egui_kittest = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
 
 [features]
 # `testing::harness`, the harness every test of the interface makes, here and in the app,
 # its device opened under the base crate's `testing::gpu_lock`.
-testing = ["dep:eframe", "dep:egui_kittest", "apertrust-base/testing"]
+testing = [
+    "dep:eframe",
+    "dep:egui_kittest",
+    "dep:image",
+    "apertrust-base/testing",
+]
 
 [dev-dependencies]
 # Itself with `testing`, for its integration tests.

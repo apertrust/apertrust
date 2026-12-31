@@ -27,14 +27,20 @@
 //! adapters once and names nothing. A harness whose frames draw a real session's draws on
 //! a device of its own, opened the same way with the engine's limits ([`render_state_with`],
 //! [`harness_on`]): the app's Guide screenshots, run alone.
+//!
+//! The harnesses draw their snapshots one at a time, so that on WARP, which draws on the
+//! CPU, none waits for the others' longer than egui_kittest allows.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use eframe::egui_wgpu::{self, RenderState, RendererOptions, WgpuSetup, wgpu};
 use egui::mutex::RwLock;
-use egui::{Event, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase};
+use egui::{
+    Event, FullOutput, Modifiers, PointerButton, Pos2, TexturesDelta, TouchDeviceId, TouchId,
+    TouchPhase,
+};
 use egui_kittest::wgpu::WgpuTestRenderer;
-use egui_kittest::{Harness, HarnessBuilder, LazyRenderer};
+use egui_kittest::{Harness, HarnessBuilder, LazyRenderer, TestRenderer};
 
 /// egui_kittest's harness builder, its snapshots drawn on the test binary's one device,
 /// opened by the first harness that renders; a harness that never renders opens none.
@@ -66,8 +72,31 @@ pub fn harness_on<State>(
     Harness::builder().renderer(LazyRenderer::new(move || {
         let state = render_state(&device());
         install(&state);
-        WgpuTestRenderer::from_render_state(state)
+        OneAtATime(WgpuTestRenderer::from_render_state(state))
     }))
+}
+
+/// A harness's renderer, which draws a snapshot only while no other harness of the binary
+/// draws one. egui_kittest waits at most 10 s for a snapshot, and waits for everything
+/// submitted to the device, other harnesses' snapshots included: on WARP, the software
+/// adapter, which draws on the CPU, the snapshots of the tests running in parallel took
+/// longer than that together. One at a time, each waits for its own.
+struct OneAtATime(WgpuTestRenderer);
+
+impl TestRenderer for OneAtATime {
+    fn handle_delta(&mut self, delta: &mut TexturesDelta) {
+        self.0.handle_delta(delta);
+    }
+
+    fn render(
+        &mut self,
+        ctx: &egui::Context,
+        output: &FullOutput,
+    ) -> Result<image::RgbaImage, String> {
+        static DRAWING: Mutex<()> = Mutex::new(());
+        let _alone = DRAWING.lock().unwrap_or_else(PoisonError::into_inner);
+        self.0.render(ctx, output)
+    }
 }
 
 /// The test binary's one device, which every harness draws on, opened as it is first
