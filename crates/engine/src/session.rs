@@ -773,7 +773,8 @@ impl Display {
 /// The zoomed view's detail pipeline (decision 99; `docs/engine.md`, The zoomed view):
 /// built on the first frame zoomed past Fit, kept while its photo is open, not rendered at
 /// Fit, the first to go there where it would take the fitted pipeline past the budget, the
-/// results it keeps parked before it, and dropped with the photo.
+/// last round's buffers and the results it keeps parked before it, and dropped with the
+/// photo.
 struct Detail {
     /// Its plan's, `Pipe::Detail`, reading the fitted pipeline's demosaic image in place,
     /// or in a tiled viewport the raw stage's output it keeps.
@@ -799,9 +800,12 @@ struct Detail {
 
 impl Detail {
     /// The memory it takes of its own (decision 99): its plan's buffers but the fitted
-    /// image it reads in place, with its display pair, and the results it keeps parked.
+    /// image it reads in place, with its display pair, the results it keeps parked and the
+    /// last round's buffers it keeps.
     fn bytes(&self) -> u64 {
-        crate::pipeline::detail_bytes(self.pipeline.plan()) + self.results.parked_bytes()
+        crate::pipeline::detail_bytes(self.pipeline.plan())
+            + self.results.parked_bytes()
+            + self.results.spare_bytes()
     }
 }
 

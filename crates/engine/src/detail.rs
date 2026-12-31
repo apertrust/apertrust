@@ -48,7 +48,7 @@ use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
 use crate::pipeline::{
     self, AsRegion, Chunking, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
-    PlannedOperation, SMALLEST_TILE, bound_scratch, scratch_buffer, scratch_size,
+    PlannedOperation, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
     takes_a_first_round,
 };
 
@@ -71,6 +71,15 @@ pub struct Results {
     /// on, and its scale (`Self::count_beside`): at least which it counts the detail while
     /// results are parked at that scale (`Self::counted_beside`).
     beside: Option<(f64, u64)>,
+    /// The last round's own buffers, its tiles' working and scratch buffers but the results
+    /// they bind, at the scale it ran at: the next round there takes each of the size it
+    /// makes at the same place (`Pipeline::holding_spare`), so a round after an edit
+    /// upstream makes none of them again, 2,090 MiB at 57% and up to 3,929 MiB at 100% on a
+    /// 61 MP photo with the Colour equalizer. Kept only where they fit beside the detail's
+    /// own buffers and the parked results, within what the fitted pipeline and the GPU's
+    /// free memory leave; let go first where the budget needs the room, before the parked
+    /// results, and where the scale changes.
+    spare: Option<(f64, Spare)>,
     /// The kernels the detail's pipeline and its rounds compiled, which each new one takes.
     kernels: Kernels,
     /// The tile search's outcomes, by what decides them ([`Tiles::plan`]): which budget the
@@ -115,11 +124,18 @@ struct Held {
 #[derive(Default)]
 pub struct Rounds {
     due: Vec<Due>,
-    /// The largest round tile's buffers but the source it reads, made and freed by its round.
+    /// The largest round tile's buffers but the source it reads, made by its round or taken
+    /// from the last round's.
     bytes: u64,
     /// Whether that tile takes the room the parked results hold, sized within the ceiling
     /// where none fits beside them, so the round lets them go first.
     pub(crate) takes_parked: bool,
+    /// The room its tiles were sized in first, beside the detail's own buffers and the
+    /// parked results, less the source they read, which the fitted pipeline holds: the
+    /// round keeps its own buffers for the next where they fit it.
+    room: u64,
+    /// The detail's scale.
+    scale: f64,
 }
 
 /// One round: the operation, the key its result will have, and its tiles' plans.
@@ -145,8 +161,8 @@ impl Rounds {
         self.due.iter().map(|due| due.plans.len()).collect()
     }
 
-    /// The memory its largest tile takes beside the source it reads, made and freed by its
-    /// round; 0 where no round runs.
+    /// The memory its largest tile takes beside the source it reads, made by its round or
+    /// taken from the last round's; 0 where no round runs.
     pub fn bytes(&self) -> u64 {
         self.bytes
     }
@@ -224,6 +240,25 @@ impl Results {
         self.parked.iter().map(Held::bytes).sum()
     }
 
+    /// The memory the last round's own buffers kept take, beside the detail's.
+    pub(crate) fn spare_bytes(&self) -> u64 {
+        self.spare.as_ref().map_or(0, |(_, spare)| spare.bytes())
+    }
+
+    /// Lets the last round's own buffers go, as the session does first where the fitted
+    /// pipeline and the detail would pass the budget.
+    pub(crate) fn let_spare_go(&mut self) {
+        self.spare = None;
+    }
+
+    /// For the session's tests: the last round's own buffers kept, in order.
+    #[cfg(test)]
+    pub(crate) fn spare(&self) -> Vec<wgpu::Buffer> {
+        self.spare
+            .as_ref()
+            .map_or_else(Vec::new, |(_, spare)| spare.buffers())
+    }
+
     /// Lets the parked results go where a round's tile takes the room they hold
     /// (`Rounds::takes_parked`), before the round makes its tiles.
     fn make_room(&mut self, rounds: &Rounds) {
@@ -257,6 +292,24 @@ impl Results {
     fn park_within(&mut self, own: u64, left: u64) {
         if own + self.parked_bytes() > left {
             self.parked.clear();
+        }
+    }
+
+    /// Lets the last round's own buffers go, before the parked results, where they would
+    /// pass what `left` and `ceiling` leave ([`beside_parked`]) beside the detail's own
+    /// buffers, `own`, the parked results and the source the fitted pipeline holds,
+    /// `source`, which `left` counts as the detail's.
+    fn spare_within(&mut self, own: u64, source: u64, left: u64, ceiling: Option<u64>) {
+        let room = beside_parked(left, ceiling, own + source, self.parked_bytes());
+        let spare = self.spare_bytes();
+        if spare > room {
+            tracing::debug!(
+                target: "memory",
+                "detail: the last round's {:.0} MiB of buffers let go: past the {:.0} MiB beside the detail",
+                pipeline::mebibytes(spare),
+                pipeline::mebibytes(room)
+            );
+            self.spare = None;
         }
     }
 
@@ -312,10 +365,14 @@ impl Results {
             panic!("a detail's plan, not {:?}", plan.pipe);
         };
         // A result whose operation the plan no longer runs, its tool turned off, is kept
-        // for its tool turned on again.
+        // for its tool turned on again; the last round's buffers, at its scale alone.
         self.park(&runs, scale);
+        self.spare.take_if(|(at, _)| *at != scale);
+        let source = plan.input.buffer_size();
         let Some(&last) = runs.last() else {
-            self.park_within(pipeline::detail_bytes(&plan), left);
+            let own = pipeline::detail_bytes(&plan);
+            self.spare_within(own, source, left, ceiling);
+            self.park_within(own, left);
             return Ok((plan, Rounds::default()));
         };
         // Every part planned with the detail's output profile, as an export's parts are
@@ -372,6 +429,7 @@ impl Results {
         // are sized first beside them, and where none fits there, within the ceiling, the
         // room they hold: a round sized into it lets them go before it makes its tiles
         // (`Self::run`).
+        self.spare_within(own, source, left, ceiling);
         self.park_within(own, left);
         let parked = self.parked_bytes();
         let left = beside_parked(left, ceiling, own, parked);
@@ -459,7 +517,6 @@ impl Results {
         // budget (decision 15).
         let results = export::held_bytes(&plan, &runs);
         let what = "the region and each round's tile";
-        let source = plan.input.buffer_size();
         let bytes = largest.saturating_sub(source);
         let own = plan.bytes() - results + bytes;
         export::log_held("detail", results, own, &runs, what, limits);
@@ -470,6 +527,8 @@ impl Results {
                 due,
                 bytes,
                 takes_parked,
+                room: left.saturating_sub(source),
+                scale,
             },
         ))
     }
@@ -534,8 +593,10 @@ impl Results {
     /// `chunking` says, the live frame's bound in the session, and waited for before the
     /// next (decision 112), after the caller's submissions, which may write that image: a
     /// tile with a round's whole-image passes runs seconds on a 61 MP photo, past a
-    /// driver's limit for one submission. The round's working buffers are freed after
-    /// it, and its result is kept under its key.
+    /// driver's limit for one submission. Its result is kept under its key. Its tiles take
+    /// the last round's own buffers where they are of the sizes they make, and its own are
+    /// kept for the next round where they fit the room it was planned in
+    /// (`Rounds::room`), else freed after it.
     pub async fn run(
         &mut self,
         gpu: &GpuContext,
@@ -549,7 +610,15 @@ impl Results {
             self.submitted = 0;
         }
         self.make_room(&rounds);
-        for Due { id, key, plans } in rounds.due {
+        let mut spare = self
+            .spare
+            .take()
+            .map(|(_, spare)| spare)
+            .unwrap_or_default();
+        let Rounds {
+            due, room, scale, ..
+        } = rounds;
+        for Due { id, key, plans } in due {
             let at = (self.held.iter())
                 .position(|held| held.id == id)
                 .expect("a round's result is held");
@@ -562,7 +631,9 @@ impl Results {
             held.push((id, self.held[at].buffers.clone()));
             let largest = export::largest(&plans).clone();
             let kernels = self.kernels.clone();
-            let built = Pipeline::holding_with(gpu, largest, source.clone(), &held, kernels);
+            let taken = std::mem::take(&mut spare);
+            let built =
+                Pipeline::holding_spare(gpu, largest, source.clone(), &held, kernels, taken);
             let mut tiles = built.await?;
             tiles.set_chunking(chunking);
             // Every scratch buffer of its own held across its tiles, as an export's.
@@ -579,8 +650,30 @@ impl Results {
                 timings.passes.extend(rendered.passes);
                 timings.wall_ms += rendered.wall_ms;
             }
-            self.kernels.merge(&tiles.into_kernels());
+            // Its own buffers, none of a result the detail holds.
+            let results: Vec<(&'static str, Vec<Option<wgpu::Buffer>>)> = (self.held.iter())
+                .map(|held| (held.id, held.buffers.clone()))
+                .collect();
+            let (kernels, own) = tiles.into_spare(&results);
+            spare = own;
+            self.kernels.merge(&kernels);
             self.held[at].key = Some(key);
+        }
+        let bytes = spare.bytes();
+        if bytes > 0 && bytes <= room {
+            tracing::debug!(
+                target: "memory",
+                "detail: the round's {:.0} MiB of buffers kept for the next",
+                pipeline::mebibytes(bytes)
+            );
+            self.spare = Some((scale, spare));
+        } else if bytes > 0 {
+            tracing::debug!(
+                target: "memory",
+                "detail: the round's {:.0} MiB of buffers freed: past the {:.0} MiB beside the detail",
+                pipeline::mebibytes(bytes),
+                pipeline::mebibytes(room)
+            );
         }
         Ok(timings)
     }

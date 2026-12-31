@@ -39,6 +39,7 @@ mod kernels;
 mod plan;
 mod readouts;
 mod regions;
+mod spare;
 mod still;
 mod trim;
 
@@ -86,6 +87,7 @@ pub(crate) use regions::{
     SMALLEST_TILE, at_scale, detail_bytes, detail_within, fit, fit_scale, fitted_beside,
     reads_the_whole_image, runs, split, takes_a_first_round,
 };
+pub(crate) use spare::Spare;
 #[cfg(test)]
 pub(crate) use still::{EDITING_QUIET, TEST_BAND_BYTES};
 pub(crate) use still::{LastChange, Sources, Still, StillError};
@@ -521,10 +523,7 @@ impl Pipeline {
         held: &Held,
         kernels: Kernels,
     ) -> Result<Self, ComputeError> {
-        let mut kept = Kept::nothing(input, &plan);
-        kept.kernels = kernels;
-        kept.hold(&plan, held);
-        Self::build(gpu, plan, kept).await
+        Self::holding_spare(gpu, plan, input, held, kernels, Spare::default()).await
     }
 
     /// Its compiled kernels, for the next photo's pipeline, the rest freed.
