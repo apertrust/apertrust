@@ -493,15 +493,48 @@ pub enum Resource {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scratch {
     pub bytes: u64,
+    /// What the zoomed view's interim frame takes for it while a round over the whole image
+    /// runs, where the operation's passes after its whole-image ones bind it (decision 99):
+    /// [`Interim::None`] unless its port opts in.
+    pub interim: Interim,
 }
 
 impl Scratch {
-    /// `bytes_per_pixel` for every pixel of `image`.
-    pub fn per_pixel(image: &ImageDesc, bytes_per_pixel: u32) -> Self {
+    /// `bytes` of it, with no interim.
+    pub const fn new(bytes: u64) -> Self {
         Self {
-            bytes: u64::from(image.width) * u64::from(image.height) * u64::from(bytes_per_pixel),
+            bytes,
+            interim: Interim::None,
         }
     }
+
+    /// `bytes_per_pixel` for every pixel of `image`.
+    pub fn per_pixel(image: &ImageDesc, bytes_per_pixel: u32) -> Self {
+        Self::new(u64::from(image.width) * u64::from(image.height) * u64::from(bytes_per_pixel))
+    }
+}
+
+/// What a scratch buffer holds for the zoomed view's interim frame (decision 99;
+/// `docs/plugins.md`, The zoomed interim): while a detail's round over the whole image
+/// runs, the detail is rendered first with each buffer the operation's later passes bind
+/// taken from the fitted pipeline's result of the same edit. A port declares it only where
+/// such a result stands for the exact one, as a guided filter's coefficients or a blurred
+/// mask do, never for a pyramid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Interim {
+    /// A grid of `f32` values, `width` by `height`, its `channels` interleaved, covering
+    /// the whole-image stage: the engine resamples the fitted pipeline's bilinearly to the
+    /// detail's.
+    Resample {
+        width: u32,
+        height: u32,
+        channels: u32,
+    },
+    /// A value that does not depend on the scale, as a statistic: the engine copies it.
+    Copy,
+    /// No interim: the detail waits for the round.
+    #[default]
+    None,
 }
 
 /// What a pass reads besides the pixel it writes (`docs/engine.md`, Regions).

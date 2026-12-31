@@ -33,7 +33,7 @@ use apertrust_color::colour_equalizer::periodic_rbf;
 use apertrust_color::gaussian::{Deriche, short_blur_weights};
 use apertrust_color::{self as color, Mat3, WorkingProfile, ucs};
 use apertrust_plugin::{
-    Binding, ImageDesc, NotPorted, Pass, PassKind, Prepared, Resource, Scratch,
+    Binding, ImageDesc, Interim, NotPorted, Pass, PassKind, Prepared, Resource, Scratch,
 };
 
 /// darktable `LUT_ELEM`: the entries of a hue-indexed table over [-π, π).
@@ -727,7 +727,10 @@ impl Places {
 
     /// The buffers, at their sizes.
     fn scratch(&self) -> Vec<Scratch> {
-        self.bytes.iter().map(|&bytes| Scratch { bytes }).collect()
+        self.bytes
+            .iter()
+            .map(|&bytes| Scratch::new(bytes))
+            .collect()
     }
 }
 
@@ -868,39 +871,23 @@ fn blurs(
 fn recursion_scratch(pixels: u64, prefilter: &Grid, guide: &Grid) -> Vec<Scratch> {
     let largest_grid = prefilter.pixels().max(guide.pixels());
     let mut buffers = vec![
-        Scratch { bytes: 8 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 8 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 8 * pixels },
+        Scratch::new(8 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(8 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(8 * pixels),
         // Free at first: the recursion's columns.
-        Scratch {
-            bytes: (4 * pixels).max(8 * largest_grid),
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * guide.pixels(),
-        },
+        Scratch::new((4 * pixels).max(8 * largest_grid)),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * guide.pixels()),
     ];
     if !guide.in_place {
-        buffers.push(Scratch {
-            bytes: 8 * guide.pixels(),
-        });
-        buffers.push(Scratch {
-            bytes: 4 * guide.pixels(),
-        });
+        buffers.push(Scratch::new(8 * guide.pixels()));
+        buffers.push(Scratch::new(4 * guide.pixels()));
     }
     buffers
 }
@@ -1043,7 +1030,7 @@ fn laid_out_passes(
         let prepared = Prepared {
             output: *input,
             passes: vec![main(0, 1, 2)],
-            scratch: vec![Scratch { bytes: 16 }; 3],
+            scratch: vec![Scratch::new(16); 3],
             readouts: Vec::new(),
             notes: Vec::new(),
         };
@@ -1382,16 +1369,25 @@ fn laid_out_passes(
     ));
 
     // STEP 5.
-    passes.push(main(
-        places.of(scratch::UV),
-        places.of(scratch::CORRECTIONS),
-        places.of(scratch::BRIGHTNESS),
-    ));
+    let read = [scratch::UV, scratch::CORRECTIONS, scratch::BRIGHTNESS].map(|c| places.of(c));
+    passes.push(main(read[0], read[1], read[2]));
 
+    // What `main` reads, the prefiltered chromaticity and the guided filter's corrections,
+    // grids of the whole image at the pipe's scale: the zoomed interim resamples the fitted
+    // pipeline's while the detail's round runs (decision 99; docs/ports/colorequal.md, The
+    // zoomed interim).
+    let mut scratch = places.scratch();
+    for (buffer, channels) in read.into_iter().zip([2, 2, 1]) {
+        scratch[buffer].interim = Interim::Resample {
+            width: whole[0],
+            height: whole[1],
+            channels,
+        };
+    }
     let prepared = Prepared {
         output: *input,
         passes,
-        scratch: places.scratch(),
+        scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
     };

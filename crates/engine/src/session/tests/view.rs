@@ -36,14 +36,14 @@ use super::*;
 /// `driven` with every live render, the fitted pipeline's and the detail's, cut into
 /// chunks with the bound at nothing, every pass with a time a chunk of its own (decision
 /// 112).
-fn cut(mut driven: Driven) -> Driven {
+pub(super) fn cut(mut driven: Driven) -> Driven {
     driven.engine.seams.chunking = Some(Chunking::Bounded(0.0));
     driven
 }
 
 /// `driven` with every live render in one submission (decision 112): a reference the
 /// sessions in chunks are checked against, never cut.
-fn whole(mut driven: Driven) -> Driven {
+pub(super) fn whole(mut driven: Driven) -> Driven {
     driven.engine.seams.chunking = Some(Chunking::Whole);
     driven
 }
@@ -59,7 +59,7 @@ fn chunks(driven: &Driven) -> (u64, u64) {
     (fitted as u64, detail as u64)
 }
 
-fn zoom(scale: ViewScale, centre: [f32; 2]) -> Command {
+pub(super) fn zoom(scale: ViewScale, centre: [f32; 2]) -> Command {
     Command::View(View { scale, centre })
 }
 
@@ -82,7 +82,7 @@ fn told(events: &[Event]) -> &ViewState {
 }
 
 /// The kinds of `events` the batch's order rules name, in order.
-fn kinds(events: &[Event]) -> Vec<&'static str> {
+pub(super) fn kinds(events: &[Event]) -> Vec<&'static str> {
     (events.iter())
         .filter_map(|event| match event {
             Event::Values(_) => Some("values"),
@@ -107,7 +107,7 @@ fn last_history(events: &[Event]) -> &History {
 }
 
 /// The frame among `events`.
-fn the_frame(events: &[Event]) -> &Frame {
+pub(super) fn the_frame(events: &[Event]) -> &Frame {
     (events.iter())
         .find_map(|event| match event {
             Event::Frame(frame) => Some(frame),
@@ -876,12 +876,12 @@ fn direct_detail_at(
 }
 
 /// The bytes of `frame`'s buffer.
-fn frame_bytes(gpu: &GpuContext, frame: &Frame) -> Vec<u8> {
+pub(super) fn frame_bytes(gpu: &GpuContext, frame: &Frame) -> Vec<u8> {
     read_buffer(gpu, &frame.buffer, frame.buffer.size()).expect("it reads back")
 }
 
 /// The bytes of a frame's overview, the fitted frame beside it.
-fn overview(gpu: &GpuContext, frame: &Frame) -> Vec<u8> {
+pub(super) fn overview(gpu: &GpuContext, frame: &Frame) -> Vec<u8> {
     let overview = frame
         .overview
         .as_ref()
@@ -917,7 +917,7 @@ fn ran(frame: &Frame) -> Vec<&'static str> {
 
 /// The frame among `events`, and where it went out without its overview the frame of the
 /// turn that follows it, which carries it.
-fn with_overview(driven: &mut Driven, events: &[Event]) -> (Frame, Frame) {
+pub(super) fn with_overview(driven: &mut Driven, events: &[Event]) -> (Frame, Frame) {
     let frame = the_frame(events).clone();
     if frame.overview.is_some() {
         return (frame.clone(), frame);
@@ -1343,7 +1343,7 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
 }
 
 /// The tone equalizer on, as its blending turns it on.
-fn tone_equalizer() -> Command {
+pub(super) fn tone_equalizer() -> Command {
     Command::SetControl {
         tool: "tone_equalizer".into(),
         control: "smoothing_size".into(),
@@ -1562,7 +1562,7 @@ fn at_fit_the_detail_is_freed_first() {
 }
 
 /// The keys of the whole-image results the open photo's detail holds.
-fn held(driven: &Driven) -> Vec<(&'static str, Option<u64>)> {
+pub(super) fn held(driven: &Driven) -> Vec<(&'static str, Option<u64>)> {
     let open = driven.engine.open.as_ref().expect("a photo open");
     (open.viewport.detail.as_ref())
         .expect("the detail")
@@ -2202,7 +2202,7 @@ static WITH_WHOLE_IMAGE_TOOLS: [&dyn ProcessingTool; 4] = [
 ];
 
 /// Haze removal on, its strength set as a change done.
-fn haze_removal() -> Command {
+pub(super) fn haze_removal() -> Command {
     Command::SetControl {
         tool: "haze_removal".into(),
         control: "strength".into(),
@@ -2229,7 +2229,7 @@ fn clipping(value: f32, done: bool) -> Command {
 
 /// The untiled export of the open photo's edit as `driven` shows it, cut to the region
 /// `frame` shows: its bytes, as a 100% frame's.
-fn exported_region(driven: &Driven, frame: &Frame) -> Vec<u8> {
+pub(super) fn exported_region(driven: &Driven, frame: &Frame) -> Vec<u8> {
     let engine = &driven.engine;
     let open = engine.open.as_ref().expect("a photo open");
     let bound = edit::instances(&open.shown(), engine.operations, &engine.tools, &open.image);

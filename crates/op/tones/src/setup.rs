@@ -323,9 +323,7 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
         &[INPUT, OUTPUT, GUIDE, STATE],
     ));
 
-    let plane = |cells: u32, bytes: u64| Scratch {
-        bytes: u64::from(cells) * bytes,
-    };
+    let plane = |cells: u32, bytes: u64| Scratch::new(u64::from(cells) * bytes);
     let samples_cells = samples[0] * samples[1];
     Prepared {
         output: *input,
@@ -334,14 +332,12 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
             plane(cells, 4),
             // Two float4 a workgroup: its minima, then its maxima.
             plane(partials, 32),
-            Scratch { bytes: 32 },
+            Scratch::new(32),
             plane(samples_cells, 8),
             plane(samples_cells, 8),
             plane(cells, 4),
-            Scratch { bytes: BINS * 4 },
-            Scratch {
-                bytes: STATE_WORDS * 4,
-            },
+            Scratch::new(BINS * 4),
+            Scratch::new(STATE_WORDS * 4),
         ],
         readouts: Vec::new(),
         notes: Vec::new(),

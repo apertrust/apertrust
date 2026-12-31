@@ -552,7 +552,7 @@ impl InFlight {
     /// Submits `commands` through [`GpuContext::submit`] once fewer than two chunks are
     /// in flight, waiting for the older of two first: chunk i + 2 waits for chunk i. What
     /// tells that they are done goes with them, inside the submit gate.
-    pub(super) fn submit(
+    pub(crate) fn submit(
         &mut self,
         gpu: &GpuContext,
         commands: wgpu::CommandBuffer,

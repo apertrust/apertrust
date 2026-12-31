@@ -51,7 +51,8 @@ pub const RESAMPLE: Kernel = Kernel {
 
 /// The engine's own kernels, besides the operations': the pipeline's, the scopes', which
 /// count each viewport frame after it ([`crate::scopes`]), the colour pickers'
-/// reduction ([`crate::picker`]) and the raw's histogram ([`crate::raw_histogram`]).
+/// reduction ([`crate::picker`]), the raw's histogram ([`crate::raw_histogram`]) and the
+/// zoomed view's interim (`detail::interim`).
 pub const KERNELS: &[Kernel] = &[
     DOWNSCALE,
     REGION,
@@ -59,6 +60,7 @@ pub const KERNELS: &[Kernel] = &[
     crate::scopes::KERNEL,
     crate::picker::KERNEL,
     crate::raw_histogram::KERNEL,
+    crate::detail::interim::KERNEL,
 ];
 
 /// The size of the buffer made for a scratch buffer of `bytes`: at least a word, since

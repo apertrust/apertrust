@@ -637,6 +637,7 @@ impl Builder {
         planned.window = context.window;
         planned.full_resolution = full_resolution.map(|full| full.buffer);
         planned.notes = std::mem::take(&mut prepared.notes);
+        planned.interim = prepared.scratch.iter().map(|s| s.interim).collect();
         if let (Some(full), Some(whole)) = (full_resolution, &mut planned.whole_image) {
             whole.full_resolution = full_resolution_part(
                 full.key,
@@ -952,6 +953,7 @@ impl Builder {
             passes,
             dispatches,
             scratch,
+            interim: Vec::new(),
             scale,
             origin,
             extent: self.stage,

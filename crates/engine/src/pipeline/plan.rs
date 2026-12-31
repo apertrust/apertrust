@@ -23,9 +23,9 @@ use std::ops::Range;
 
 use apertrust_base::wire::Id;
 use apertrust_plugin::{
-    AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Kernel, NotPorted, Note,
-    Operation, OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError, Resource,
-    Slot, Stage, Unavailable,
+    AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Interim, Kernel, NotPorted,
+    Note, Operation, OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError,
+    Resource, Slot, Stage, Unavailable,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -242,6 +242,9 @@ pub struct PlannedOperation {
     pub dispatches: Vec<Vec<Dispatch>>,
     /// The operation's scratch buffers, as indices into [`Plan::scratch`].
     pub scratch: Vec<usize>,
+    /// Per scratch buffer of the operation, in its own order, what the zoomed view's
+    /// interim frame takes for it (`Scratch::interim`; decision 99).
+    pub interim: Vec<Interim>,
     /// Pixels at the operation's scale per pixel at full resolution: 1 up to the
     /// viewport's downscale, the viewport's scale after it.
     pub scale: f32,

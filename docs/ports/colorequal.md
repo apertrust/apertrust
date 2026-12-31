@@ -173,6 +173,20 @@ During a slow slider drag of a tool before it, the colour equalizer keeps the re
 
 **Time.** An Exposure drag on the M4 at 2400×1600, `mire1.cr2` at darktable's defaults with Follow colour areas on (`-d perf preview FILE --changes 20 --change exposure.exposure=0:1`): the colour equalizer's passes take 42.4 ms of the step's 45, and the frozen ones about 15.7 ms of them, a label's time split evenly between its dispatches. So a frozen step takes about 29 ms, still past decision 132's budget: such a drag is lowered, and frozen too only where freezing lowers it less (decision 176, The choice). Most of what reruns is in place: `prefilter_init` and its blur, about 6.1 ms; `guide_init` and its two rerun blurs, 5.0 ms; the saturation's and the gradient's blurs, 5.9 ms; and `sample`, `prefilter_apply`, `corrections_pass`, `guide_apply` and `main`, 9.8 ms.
 
+## The zoomed interim
+
+While a zoomed detail's round runs, the session first shows an interim frame (decision 99; [engine.md](../engine.md#the-zoomed-view)). Its round's results are taken from the fitted pipeline's, resampled to the detail's scale. With the guided filter, `prepare` declares an interim for the three buffers `main` reads (`Scratch::interim`):
+
+- the prefiltered chromaticity, UV, `Interim::Resample` with 2 channels;
+- the hue and saturation corrections, with 2 channels;
+- the brightness correction, with 1.
+
+Each is a grid of the whole image at the pipe's scale, so the engine resamples it bilinearly from the fitted grid to the detail's. Every other buffer is the filter's own working space, which `main` never reads, and keeps `Interim::None`. Without the filter there are no whole-image passes and no round, so nothing is declared.
+
+The interim differs from the exact frame where the filtered chromaticity or the corrections change faster than the fitted grid can hold them, at colour edges, which come out softer. That difference is measured as ΔE2000 against the exact frame of the same change, over the rendered region with its margin. The change is an exposure change done, with the colour equalizer moved off its defaults: green hue 30, blue saturation 40, red saturation −50 and white point 1.5. On the session tests' synthetic photos, 84×62, at 100%, 57% and 50%, upright and with a quarter turn, the mean is at most 0.02 and the largest at most 0.13 on the Bayer photo, and 0.49 and 4.79 on the X-Trans one. On the 7R IVA's 61 MP photo on the M4, 3072×1920 at 57% and at 100%, the mean is 0.67 and 0.72, the 99th percentile 2.9, the largest 19.0 and 12.2, and 2.6% of the pixels are over 2.3. Those two frames were written as 16-bit PNGs by a one-off patch to `preview --zoom` and read by `apertrust-golden compare`.
+
+`the_interim_stays_within_its_bound_of_the_exact_frame` (`crates/engine/src/session/tests/interim.rs`) holds the synthetic photos to a mean of 0.6 and a largest of 6.0, a quarter over the largest measured.
+
 ## Neighbourhood and scale
 
 - **Neighbourhood radius or reach** (decision 13): the Gaussians are recursive, so every pixel depends on its whole row and column, and the guide's on the whole grid. In practice it is the whole image: the guided filter is whole-image passes, and the reach is 0 (the manifest's radius 0, the default of the planned `Operation::reach`). In darktable, `tiling_callback` asks for an overlap of `16 + max(chroma_size, param_size)` ("safe feathering"), so darktable's tiled result differs from its untiled one near tile edges. It tiles only when memory runs short, and the golden renders do not tile.
@@ -389,6 +403,7 @@ On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against r
     - on values, a frozen step over an unchanged input reads at every pass what the full render read, and so does a second, where the ordinary layout's does not;
     - no pass not frozen, and no pass after it, writes a buffer a frozen result is read from;
     - at darktable's defaults it takes 148 bytes a pixel, against the ordinary 84.
+  - the zoomed interim (The zoomed interim), over the same plans in both layouts: with the filter, each buffer `main` binds declares a resample of a grid of the whole image with its binding's channels, the buffer's whole size; every other buffer, and every one without the filter, declares none;
 - **The shared helpers** (`crates/color`):
   - the Gaussian's coefficients have unit gain;
   - a constant image stays constant;

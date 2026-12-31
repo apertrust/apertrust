@@ -295,7 +295,7 @@ impl Operation for Highlights {
             u64::from(partials) * 32,
             16,
         ]
-        .map(|bytes| Scratch { bytes })
+        .map(Scratch::new)
         .to_vec();
         // Inpaint opposed keeps the signal scene-referred: the saturation levels stay.
         Ok(Prepared {

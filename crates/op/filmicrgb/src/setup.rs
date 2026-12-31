@@ -1249,7 +1249,7 @@ pub fn prepare(
         return Ok(Prepared {
             output: *input,
             passes: vec![main],
-            scratch: vec![Scratch { bytes: 16 }; 2],
+            scratch: vec![Scratch::new(16); 2],
             readouts: Vec::new(),
             notes: Vec::new(),
         });
@@ -1326,17 +1326,15 @@ pub fn prepare(
 
     let pixels = u64::from(width) * u64::from(height);
     let mut scratch = vec![
-        Scratch { bytes: pixels * 4 },
-        Scratch {
-            bytes: (1 + u64::from(partials)) * 4,
-        },
-        Scratch { bytes: pixels * 16 },
-        Scratch { bytes: pixels * 16 },
-        Scratch { bytes: pixels * 16 },
-        Scratch { bytes: pixels * 16 },
+        Scratch::new(pixels * 4),
+        Scratch::new((1 + u64::from(partials)) * 4),
+        Scratch::new(pixels * 16),
+        Scratch::new(pixels * 16),
+        Scratch::new(pixels * 16),
+        Scratch::new(pixels * 16),
     ];
     if settings.high_quality_reconstruction > 0 {
-        scratch.push(Scratch { bytes: pixels * 4 });
+        scratch.push(Scratch::new(pixels * 4));
     }
     Ok(Prepared {
         output: *input,

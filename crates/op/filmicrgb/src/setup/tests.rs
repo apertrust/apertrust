@@ -310,7 +310,7 @@ fn without_reconstruction_main_runs_alone() {
     .unwrap();
     assert_eq!(prepared.passes.len(), 1);
     assert_eq!(prepared.passes[0].entry_point, "main");
-    assert_eq!(prepared.scratch, vec![Scratch { bytes: 16 }; 2]);
+    assert_eq!(prepared.scratch, vec![Scratch::new(16); 2]);
     assert_eq!(prepared.output, input);
 }
 

@@ -865,7 +865,28 @@ impl Bench {
         extent: [u32; 2],
         pixel: impl Fn(u32, u32) -> [f32; 4],
     ) -> eframe::wgpu::Buffer {
-        use apertrust_engine::session::Frame;
+        self.drawn(extent, pixel, None)
+    }
+
+    /// [`Bench::frame_drawn`], zoomed past Fit: the detail's frame with its overview, black,
+    /// pending where `pending`, an interim (decision 99).
+    pub(super) fn detail_drawn(
+        &self,
+        extent: [u32; 2],
+        pending: bool,
+        pixel: impl Fn(u32, u32) -> [f32; 4],
+    ) -> eframe::wgpu::Buffer {
+        self.drawn(extent, pixel, Some(pending))
+    }
+
+    /// [`Bench::frame_drawn`], with an overview where `detail` says whether it is pending.
+    fn drawn(
+        &self,
+        extent: [u32; 2],
+        pixel: impl Fn(u32, u32) -> [f32; 4],
+        detail: Option<bool>,
+    ) -> eframe::wgpu::Buffer {
+        use apertrust_engine::session::{Frame, Overview};
         use eframe::wgpu;
         use eframe::wgpu::util::DeviceExt;
         const SCALE: f64 = 0.1;
@@ -896,8 +917,17 @@ impl Bench {
                 origin: [0, 0],
                 extent,
             },
-            overview: None,
-            detail_pending: false,
+            overview: detail.map(|_| Overview {
+                buffer: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("bench overview"),
+                    size: u64::from(width * height) * 16,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                }),
+                width,
+                height,
+            }),
+            detail_pending: detail == Some(true),
         }));
         buffer
     }

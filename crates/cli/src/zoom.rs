@@ -22,7 +22,9 @@
 //! where a change would rerun a whole-image round the fitted frame alone, the detail
 //! pending until the drag's end, whose round's tiles, each in chunks of its own, and
 //! detail are timed, or with `--change` a drag of a tool's number control, its release
-//! timed too; and writes the zoomed frame with `--png`. The photo is opened
+//! timed too. A change that reruns a round outside a drag brings an interim frame first,
+//! its exact frame after it, each timed from the command (decision 99). It writes the
+//! zoomed frame with `--png`, never a pending one. The photo is opened
 //! through a link in a folder of its own, so its edit is never written beside it.
 
 use std::path::{Path, PathBuf};
@@ -275,6 +277,40 @@ impl Client {
         }
     }
 
+    /// The exact frame that follows an interim answering the command numbered `sent`
+    /// (decision 99), among those arrived since [`Self::frames`] was last emptied, waiting
+    /// two minutes at most: the first that includes it and is not pending.
+    fn exact(&mut self, sent: u64) -> Result<Frame> {
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            if let Some((frame, _)) = (self.frames.iter())
+                .find(|(frame, _)| frame.through >= sent && !frame.detail_pending)
+            {
+                return Ok(frame.clone());
+            }
+            if Instant::now() > deadline {
+                bail!("no exact frame after the interim within two minutes");
+            }
+            self.pump(Duration::from_millis(50))?;
+        }
+    }
+
+    /// [`Self::frame`], past a pending frame: the one that is not, as a headless client
+    /// that keeps a view's frame waits for it (decision 99).
+    fn settled(&mut self, sent: u64) -> Result<(Frame, Instant)> {
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            let (frame, at) = self.frame(sent)?;
+            if !frame.detail_pending {
+                return Ok((frame, at));
+            }
+            if Instant::now() > deadline {
+                bail!("no frame that is not pending within two minutes");
+            }
+            self.pump(Duration::from_millis(50))?;
+        }
+    }
+
     /// [`Self::answered`] for a command that renders: an error where its turn published no
     /// frame.
     fn answers(&mut self, sent: u64, zoomed: impl Into<Zoomed>) -> Result<(Frame, Option<Frame>)> {
@@ -381,6 +417,18 @@ fn number(values: &Values, tool: &str, control: &str) -> Option<f32> {
 /// the first timed step would turn it on.
 fn starts_at_from(on: bool, value: Option<f32>, from: f32) -> bool {
     on && value == Some(from)
+}
+
+/// Whether `frame` is an interim: the detail, pending, with its overview, the exact frame
+/// to follow (decision 99); a drag's pending frame has none.
+fn interim(frame: &Frame) -> bool {
+    frame.detail_pending && frame.overview.is_some()
+}
+
+/// What follows an answer's frame, `frame`, in a line: the interim's exact frame where it
+/// is one, waited for, with its time from the command numbered `sent`.
+fn exact_after(client: &mut Client, sent: u64, frame: &Frame) -> Result<Option<Frame>> {
+    interim(frame).then(|| client.exact(sent)).transpose()
 }
 
 /// The GPU time of `frame`'s render, its passes' times added up, in milliseconds: where
@@ -709,6 +757,7 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
     let step = if base + 0.01 > 4.0 { -0.01 } else { 0.01 };
     let (mut latency, mut times) = (Vec::new(), Vec::new());
     let (mut fitted_latency, mut fitted_times) = (Vec::new(), Vec::new());
+    let (mut exact_latency, mut exact_times) = (Vec::new(), Vec::new());
     // The latest frame's: the zoomed one, or at Fit any.
     let mut last = if zoomed.is_some() { viewed } else { 0 };
     // The drag's last value, and whether its last frame stood in for a pending detail.
@@ -740,7 +789,8 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
             None => client.set(EXPOSURE, ev, options.done),
         };
         let (frame, fitted) = client.answers(last, expected)?;
-        (dragged, pending) = (ev, frame.detail_pending);
+        let exact = exact_after(&mut client, last, &frame)?;
+        (dragged, pending) = (ev, frame.detail_pending && exact.is_none());
         if options.drag.is_some() && expected.render(&frame).is_some() != shown_zoomed {
             shown_zoomed = !shown_zoomed;
             let line = format!(
@@ -760,9 +810,16 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
                 fitted.latency_ms,
                 gpu_ms(fitted)
             ),
-            None if frame.overview.is_some() => ", both pipelines".to_owned(),
-            None if frame.detail_pending => ", the fitted frame, the detail pending".to_owned(),
-            None => String::new(),
+            None => match &exact {
+                Some(exact) => format!(
+                    ", the interim; the exact frame {:.2} ms to it, GPU {:.2} ms",
+                    exact.latency_ms,
+                    gpu_ms(exact)
+                ),
+                None if frame.overview.is_some() => ", both pipelines".to_owned(),
+                None if frame.detail_pending => ", the fitted frame, the detail pending".to_owned(),
+                None => String::new(),
+            },
         };
         // Its scale: at Fit a slow drag's lower one (decision 132).
         tracing::debug!(
@@ -778,6 +835,10 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
         if let Some(fitted) = fitted {
             fitted_latency.push(fitted.latency_ms);
             fitted_times.push(gpu_ms(&fitted));
+        }
+        if let Some(exact) = exact {
+            exact_latency.push(exact.latency_ms);
+            exact_times.push(gpu_ms(&exact));
         }
     }
     if !times.is_empty() {
@@ -805,19 +866,36 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
         tracing::debug!(target: "perf", "{line}");
         println!("{line}");
     }
+    if !exact_times.is_empty() {
+        let line = format!(
+            "zoom: {} exact frames after their interims: to the frame {}; GPU {}",
+            exact_times.len(),
+            beside::stats(&exact_latency),
+            beside::stats(&exact_times)
+        );
+        tracing::debug!(target: "perf", "{line}");
+        println!("{line}");
+    }
     // A control's drag's release at TO, as the app sends it: timed where it renders.
     if let Some(drag) = options.drag.as_ref().filter(|_| changes > 0) {
         client.frames.clear();
         last = client.set((&drag.tool, &drag.control), drag.change.to, true);
         let line = match client.answered(last, expected)? {
             Some((frame, fitted)) => {
-                let after = fitted.map_or_else(String::new, |fitted| {
-                    format!(
+                let exact = exact_after(&mut client, last, &frame)?;
+                let after = match (fitted, exact) {
+                    (Some(fitted), _) => format!(
                         "; the fitted frame after it {:.2} ms to it, GPU {:.2} ms",
                         fitted.latency_ms,
                         gpu_ms(&fitted)
-                    )
-                });
+                    ),
+                    (None, Some(exact)) => format!(
+                        ", the interim; the exact frame {:.2} ms to it, GPU {:.2} ms",
+                        exact.latency_ms,
+                        gpu_ms(&exact)
+                    ),
+                    (None, None) => String::new(),
+                };
                 format!(
                     "zoom: the release: {:.2} ms to the frame, GPU {:.2} ms{after}",
                     frame.latency_ms,
@@ -837,12 +915,19 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
         if pending {
             last = end;
             let (frame, fitted) = client.answers(end, render)?;
-            let after = fitted.map_or_else(String::new, |fitted| {
-                format!(
+            let exact = exact_after(&mut client, end, &frame)?;
+            let after = match (fitted, exact) {
+                (Some(fitted), _) => format!(
                     "; the fitted frame after it {:.2} ms to it",
                     fitted.latency_ms
-                )
-            });
+                ),
+                (None, Some(exact)) => format!(
+                    ", the interim; the exact frame {:.2} ms to it, GPU {:.2} ms",
+                    exact.latency_ms,
+                    gpu_ms(&exact)
+                ),
+                (None, None) => String::new(),
+            };
             let line = format!(
                 "zoom: the drag's end: the detail {:.2} ms to the frame, GPU {:.2} ms{after}",
                 frame.latency_ms,
@@ -890,7 +975,7 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
         if changes % 2 == 1 {
             last = client.set(EXPOSURE, base, true);
         }
-        let (frame, _) = client.frame(last)?;
+        let (frame, _) = client.settled(last)?;
         let pixels = frame.download(&gpu)?;
         write_file(
             png_path,

@@ -792,10 +792,22 @@ struct Detail {
     anticipate: f64,
     /// Whether the frame published last is its.
     shown: bool,
-    /// Whether a gesture's change left it as it was, its rounds due, the frame published
-    /// last the fitted one standing in for it (decision 99): the next batch that is not
-    /// the gesture's changes alone renders it.
-    pending: bool,
+    /// Why the frame published last stands in for its exact frame, its rounds due
+    /// (decision 99); `None` where it does not.
+    pending: Option<DetailPending>,
+}
+
+/// Why a zoomed detail's exact frame is pending (decision 99; `docs/engine.md`, The zoomed
+/// view).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DetailPending {
+    /// A gesture's change left the detail as it was, the fitted frame standing in for it:
+    /// the next batch that is not the gesture's changes alone renders it.
+    Drag,
+    /// An interim frame stands in for it, the fitted pipeline's results resampled: the
+    /// engine thread's next turn with no command waiting renders it
+    /// (`Engine::round_frame`).
+    Interim,
 }
 
 impl Detail {
@@ -1092,6 +1104,14 @@ impl Engine {
             self.settle_overview(since, &followed);
             events.extend(followed);
         }
+        // The exact frame an interim frame stood in for, in a turn that rendered nothing
+        // else, so the interim is with the client by then (decision 99); before memory is
+        // freed, in the same turn, so the frame shown is exact.
+        let published = events.iter().any(|e| matches!(e, Event::Frame(_)));
+        if self.view.round_behind.is_some() && (freeing || !published) {
+            let exact = self.guarded(|engine| engine.round_frame());
+            events.extend(exact);
+        }
         if freeing {
             self.free_memory();
         }
@@ -1238,6 +1258,7 @@ impl Engine {
             // never end, the loop finding it due at every turn.
             self.view.overview_behind = None;
             self.view.overview_retry = None;
+            self.view.round_behind = None;
             events.extend(self.start_again(SessionError::DeviceLost(reason.to_owned()), picking));
             // The close has waited for the edit's write: a client ending without the events
             // may go now.
@@ -1780,8 +1801,11 @@ impl Engine {
         // rerun a whole-image round of the detail; any other batch renders a detail a drag
         // left pending: the gesture's end, its cancel or any other command (decision 99),
         // but `FreeMemory` alone, which would drop it as soon as rendered (decision 122).
+        // An interim's exact frame follows at a turn with no command waiting instead
+        // (`Engine::round_frame`).
         let dragging = self.dragging(turn.gesture_only);
-        turn.render |= !dragging && !turn.free_only && self.detail_pending();
+        let drag_pending = self.detail_pending() == Some(DetailPending::Drag);
+        turn.render |= !dragging && !turn.free_only && drag_pending;
         // Any other batch ends a geometry drag's hold, rendering at the fitted scale
         // (decision 16).
         turn.render |= !dragging && !turn.free_only && self.holds();

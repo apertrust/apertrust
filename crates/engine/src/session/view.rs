@@ -22,7 +22,7 @@ use std::time::Instant;
 
 use apertrust_plugin::ImageDesc;
 
-use super::{Command, Detail, Engine, Event, Frame, SessionError, ViewState};
+use super::{Command, Detail, DetailPending, Engine, Event, Frame, SessionError, ViewState};
 use crate::pipeline::{Limits, Plan, PlanError};
 use crate::view::{Placement, View};
 
@@ -63,6 +63,14 @@ pub(super) struct State {
     /// [`STALE_FRAME_RETRY`]: super::render::STALE_FRAME_RETRY
     /// [`STALE_FRAME_TRIES`]: super::render::STALE_FRAME_TRIES
     pub(super) overview_retry: Option<(u32, Instant)>,
+    /// Since when an interim frame has stood in for the detail's exact frame (decision 99),
+    /// the first command it answers reaching the session: the engine thread's next turn
+    /// with no command waiting renders the exact one (`Engine::round_frame`), and any render
+    /// before it takes it over; `None` while none stands in.
+    pub(super) round_behind: Option<Instant>,
+    /// Whether the render under way is that exact frame's, which runs the detail's rounds,
+    /// makes no interim and shows the fitted frame the interim's scopes count already.
+    pub(super) exact_round: bool,
 }
 
 impl State {
@@ -78,6 +86,8 @@ impl State {
             asked: None,
             overview_behind: None,
             overview_retry: None,
+            round_behind: None,
+            exact_round: false,
         }
     }
 
@@ -250,15 +260,15 @@ impl Engine {
         }
     }
 
-    /// Whether a gesture's change left the detail pending, the fitted frame standing in for
-    /// it (decision 99), the detail memory was freed from among them (decision 122).
-    pub(super) fn detail_pending(&self) -> bool {
-        let Some(open) = self.open.as_ref() else {
-            return false;
-        };
+    /// Why the frame published last stands in for the detail's exact frame (decision 99):
+    /// a gesture's change left it pending, the fitted frame standing in for it, the detail
+    /// memory was freed from among them (decision 122), or an interim frame stands in for
+    /// it; `None` where nothing does.
+    pub(super) fn detail_pending(&self) -> Option<DetailPending> {
+        let open = self.open.as_ref()?;
         match &open.viewport.detail {
             Some(detail) => detail.pending,
-            None => open.viewport.freed_pending,
+            None => open.viewport.freed_pending.then_some(DetailPending::Drag),
         }
     }
 

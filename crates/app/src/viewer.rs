@@ -168,8 +168,9 @@ impl App {
     ) -> egui::Rect {
         let layer = tr(ui.ctx(), "layer-image");
         // Rendering…, quietly, only once the photo is still not live a second after it was
-        // asked for, or its view still on its way a second after it was sent, from a
-        // repaint asked for then.
+        // asked for, its view still on its way a second after it was sent, or an interim
+        // still standing in for the exact frame a second after its edit (decision 99), from
+        // a repaint asked for then.
         if let Some(from) = self.mirror.rendering_from()
             && from > now
         {
@@ -181,7 +182,11 @@ impl App {
         if let Some(wait) = view_wait {
             ui.ctx().request_repaint_after(wait);
         }
-        let rendering = (self.mirror.rendering(now) || (open && view_slow))
+        let (interim_slow, interim_wait) = self.interim.rendering(self.mirror.frame.as_ref(), now);
+        if let Some(wait) = interim_wait {
+            ui.ctx().request_repaint_after(wait);
+        }
+        let rendering = (self.mirror.rendering(now) || (open && (view_slow || interim_slow)))
             .then(|| tr(ui.ctx(), "photo-rendering"));
         // The zoom menu's entries with the keys of the actions that do the same.
         let words = translator(ui.ctx());

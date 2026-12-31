@@ -209,9 +209,7 @@ pub fn prepare(
         None,
         &[INPUT, OUTPUT, UNIFORMS, reads(A)],
     ));
-    let lights = Scratch {
-        bytes: u64::from(width) * u64::from(height) * 4,
-    };
+    let lights = Scratch::new(u64::from(width) * u64::from(height) * 4);
     Ok(Prepared {
         output: *input,
         passes,
@@ -306,15 +304,7 @@ mod tests {
         assert_eq!(entry_points[0], "threshold");
         assert!(entry_points[1..17].iter().all(|&e| e == "box_mean"));
         assert_eq!(entry_points[17], "main");
-        assert_eq!(
-            prepared.scratch,
-            vec![
-                Scratch {
-                    bytes: 3908 * 2602 * 4
-                };
-                2
-            ]
-        );
+        assert_eq!(prepared.scratch, vec![Scratch::new(3908 * 2602 * 4); 2]);
         // Rows, then columns, from A to B and back.
         let (rows, columns) = (&prepared.passes[1], &prepared.passes[2]);
         assert_eq!(rows.size, Some([16, 163]));

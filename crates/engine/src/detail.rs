@@ -39,6 +39,8 @@
 //! viewport at that scale does, so the result is that viewport's, and a change of scale
 //! takes a round of its own.
 
+pub(crate) mod interim;
+
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use apertrust_plugin::{ImageContext, ImageDesc, PassKind};
@@ -82,6 +84,8 @@ pub struct Results {
     spare: Option<(f64, Spare)>,
     /// The kernels the detail's pipeline and its rounds compiled, which each new one takes.
     kernels: Kernels,
+    /// The interim's kernel, compiled at its first interim frame ([`Self::interim`]).
+    compiled: Option<interim::Compiled>,
     /// The tile search's outcomes, by what decides them ([`Tiles::plan`]): which budget the
     /// round's tiles fit and their edge, or none where no tile fits. A node dragged in the
     /// Colour equalizer at 100% on a 61 MP photo changes none of it, and searched again
@@ -113,6 +117,9 @@ struct Held {
     buffers: Vec<Option<wgpu::Buffer>>,
     /// Whether the buffers are the fitted pipeline's.
     borrowed: bool,
+    /// What the zoomed interim takes for its buffers at the detail's scale, as the untiled
+    /// plan there declares it; nothing where borrowed.
+    interim: interim::Declared,
     /// Per buffer, whether it is the fitted pipeline's, lent for the part of the result
     /// it holds at full resolution while the rest is the detail's own (decision 15):
     /// bound by the round that brings it to the detail's scale, never written.
@@ -465,6 +472,7 @@ impl Results {
             }
             let mut entry = self.take(run, sizes);
             let op = operation(&whole, run);
+            entry.interim = interim::Declared::of(op);
             let mut result = op.whole_image.map_or(op.key, |whole| whole.key);
             // Below 1, the fitted pipeline's estimate at full resolution, where it holds
             // one in buffers of the sizes the detail's takes: the round runs only the
@@ -547,6 +555,7 @@ impl Results {
             lent: vec![false; sizes.len()],
             sizes,
             borrowed: false,
+            interim: interim::Declared::default(),
         });
         for (buffer, lent) in held.buffers.iter_mut().zip(&mut held.lent) {
             if std::mem::take(lent) {
@@ -725,6 +734,7 @@ impl Held {
             sizes,
             buffers,
             borrowed: true,
+            interim: interim::Declared::default(),
         }
     }
 
@@ -1084,6 +1094,7 @@ mod tests {
                 buffers: vec![None],
                 borrowed: false,
                 lent: vec![false],
+                interim: interim::Declared::default(),
             }],
             parked_at: 1.0,
             ..Results::default()
@@ -1130,6 +1141,7 @@ mod tests {
                 buffers: vec![None],
                 borrowed: false,
                 lent: vec![false],
+                interim: interim::Declared::default(),
             }],
             parked_at: 1.0,
             ..Results::default()

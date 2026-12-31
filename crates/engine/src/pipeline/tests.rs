@@ -669,7 +669,7 @@ fn estimate(full: &ImageDesc, input: &ImageDesc) -> (Vec<Pass>, Vec<Scratch>) {
     ];
     let scratch = vec![
         Scratch::per_pixel(full, 4),
-        Scratch { bytes: 64 },
+        Scratch::new(64),
         Scratch::per_pixel(input, 4),
     ];
     (passes, scratch)
@@ -970,7 +970,7 @@ fn a_reduction_plans_its_statistic_into_scratch_for_the_passes_after_it() {
     let mut highlights = fake("highlights", Stage::Raw, 4.0);
     highlights.output = Some(mosaic);
     // Partial sums, then the statistic, then the pass that reads it.
-    highlights.scratch = vec![Scratch { bytes: 32 }, Scratch { bytes: 16 }];
+    highlights.scratch = vec![Scratch::new(32), Scratch::new(16)];
     let pass = |entry_point, kind, size, bindings: &[(u32, Resource)]| Pass {
         entry_point,
         kind,
@@ -1248,7 +1248,7 @@ fn banded_raw_stage() -> ([Fake; 2], ImageDesc, ImageDesc) {
     }];
     let mut reduce = fake("highlights", Stage::Raw, 4.0);
     reduce.output = Some(cropped);
-    reduce.scratch = vec![Scratch { bytes: 64 }];
+    reduce.scratch = vec![Scratch::new(64)];
     let pass = |entry_point, kind, size, strips, bindings: &[(u32, Resource)]| Pass {
         entry_point,
         kind,
@@ -1467,7 +1467,7 @@ fn tiled_chain() -> [Fake; 4] {
     }];
     let mut demosaic = fake("demosaic", Stage::Raw, 8.0);
     demosaic.demosaics = true;
-    demosaic.scratch = vec![Scratch { bytes: 1000 }];
+    demosaic.scratch = vec![Scratch::new(1000)];
     [
         prepare_raw,
         demosaic,
@@ -1716,7 +1716,7 @@ fn a_reduction_after_demosaic_leaves_the_viewport_in_tiles() {
     // A tone mapper with a statistic of its own runs at the viewport's size, after
     // the tiles; only the raw stage's reductions decide where they begin.
     let [prepare_raw, demosaic, exposure, mut tone] = tiled_chain();
-    tone.scratch = vec![Scratch { bytes: 64 }];
+    tone.scratch = vec![Scratch::new(64)];
     tone.passes = vec![
         Pass {
             kind: PassKind::Reduction,
@@ -1750,7 +1750,7 @@ fn statistic(input: bool) -> Pass {
 /// `tiles_whole_image_passes`, planned for an export.
 fn exported_tone(passes: Vec<Pass>, tiles: bool) -> Plan {
     let [prepare_raw, demosaic, exposure, mut tone] = tiled_chain();
-    tone.scratch = vec![Scratch { bytes: 64 }];
+    tone.scratch = vec![Scratch::new(64)];
     tone.passes = passes;
     tone.tiles = tiles;
     let chain = [prepare_raw, demosaic, exposure, tone];
@@ -1846,7 +1846,7 @@ fn a_whole_image_result_is_keyed_apart_from_the_passes_after_it() {
     let planned = |upstream: f32, passes: Vec<Pass>, pipe: Pipe| {
         let [prepare_raw, demosaic, mut exposure, mut tone] = raw_chain();
         exposure.image_default = Some(upstream);
-        tone.scratch = vec![Scratch { bytes: 64 }];
+        tone.scratch = vec![Scratch::new(64)];
         tone.passes = passes;
         plan_raw(&[prepare_raw, demosaic, exposure, tone], pipe)
     };

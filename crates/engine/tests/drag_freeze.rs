@@ -205,7 +205,7 @@ impl Operation for Centred {
         );
         Ok(Prepared {
             passes: vec![mean, centre, main],
-            scratch: vec![Scratch { bytes: 16 }, Scratch::per_pixel(input, 16)],
+            scratch: vec![Scratch::new(16), Scratch::per_pixel(input, 16)],
             ..Prepared::per_pixel(input, Vec::new(), Vec::new())
         })
     }

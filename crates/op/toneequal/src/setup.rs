@@ -580,7 +580,7 @@ impl Prepared {
                 bytes[MASK] = u64::from(grid.whole[0]) * u64::from(grid.whole[1]) * 4;
             }
         }
-        bytes.map(|bytes| Scratch { bytes }).to_vec()
+        bytes.map(Scratch::new).to_vec()
     }
 
     /// The correction for a mask at `exposure` EV, clamped to the curve's range, as the

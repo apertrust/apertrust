@@ -474,9 +474,7 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
     let full = u64::from(stride) * u64::from(input.height) * 4;
     let half = full / 2;
     let scratch = (0..RCD_PLANES)
-        .map(|i| Scratch {
-            bytes: if (2..=4).contains(&i) { half } else { full },
-        })
+        .map(|i| Scratch::new(if (2..=4).contains(&i) { half } else { full }))
         .collect();
     Prepared {
         output: output(input, crop),
@@ -558,7 +556,7 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
     Prepared {
         output: output(input, crop),
         passes,
-        scratch: vec![Scratch { bytes: plane_bytes }; 6],
+        scratch: vec![Scratch::new(plane_bytes); 6],
         readouts: Vec::new(),
         notes: Vec::new(),
     }

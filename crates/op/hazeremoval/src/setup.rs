@@ -395,26 +395,18 @@ pub fn prepare(
         &[INPUT, OUTPUT, transmission, STATE],
     ));
 
-    let plane = |bytes: u64| Scratch {
-        bytes: pixels * bytes,
-    };
+    let plane = |bytes: u64| Scratch::new(pixels * bytes);
     let mut scratch = vec![
         plane(4),
         plane(4),
         plane(16),
-        Scratch { bytes: BINS * 4 },
-        Scratch {
-            bytes: STATE_WORDS * 4,
-        },
-        Scratch {
-            bytes: u64::from(partials) * 16,
-        },
+        Scratch::new(BINS * 4),
+        Scratch::new(STATE_WORDS * 4),
+        Scratch::new(u64::from(partials) * 16),
     ];
     scratch.push(match full_resolution {
         // The plane at the pipe's scale, its image the full-resolution one the plan holds.
-        Some(_) => Scratch {
-            bytes: u64::from(whole[0]) * u64::from(whole[1]) * 4,
-        },
+        Some(_) => Scratch::new(u64::from(whole[0]) * u64::from(whole[1]) * 4),
         None => plane(16),
     });
     Ok(Prepared {
