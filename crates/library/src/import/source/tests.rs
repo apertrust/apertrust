@@ -292,3 +292,26 @@ fn a_cancel_returns_while_a_folder_hangs() {
     assert!(matches!(listed, Ok(None)), "{listed:?}");
     assert!(took < Duration::from_secs(5), "{took:?}");
 }
+
+#[test]
+fn a_card_is_named_by_its_mount_points_last_part_or_its_drive() {
+    let mut cases = vec![
+        ("/Volumes/EOS_DIGITAL", "EOS_DIGITAL"),
+        ("/media/me/NIKON D850", "NIKON D850"),
+    ];
+    // Only Windows parses a drive's prefix, plain or verbatim as `canonicalize` gives it.
+    if apertrust_base::fs::CANONICAL_IS_VERBATIM {
+        cases.extend([
+            (r"E:\", "E:"),
+            (r"\\?\E:\", "E:"),
+            (r"\\?\C:\Cards\Camera", "Camera"),
+        ]);
+    }
+    for (mount, name) in cases {
+        let card = Card {
+            mount: PathBuf::from(mount),
+            dcim: Path::new(mount).join(DCIM),
+        };
+        assert_eq!(card.name(), name, "{mount}");
+    }
+}
