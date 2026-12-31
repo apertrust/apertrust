@@ -222,6 +222,7 @@ impl Operation for ColorEqual {
             image.whole_image(input),
             image.scale,
             &WorkingProfile::linear_rec2020(),
+            image.drag_freeze,
         )?)
     }
 
@@ -299,9 +300,35 @@ mod tests {
             [1954, 1301],
             0.5,
             &WorkingProfile::linear_rec2020(),
+            false,
         )
         .unwrap();
         assert_eq!(ours, direct);
+    }
+
+    #[test]
+    fn the_image_context_chooses_the_frozen_layout() {
+        // A slow drag's viewport plan lays the scratch out as the frozen layout (decision
+        // 176), every other the ordinary one.
+        let params = SCHEMA.defaults();
+        let input = ImageDesc::rgba(640, 480);
+        for drag_freeze in [false, true] {
+            let image = ImageContext {
+                drag_freeze,
+                ..ImageContext::full(640, 480)
+            };
+            let ours = ColorEqual.prepare(&params, &image, &input).unwrap();
+            let direct = prepare(
+                &settings(&params),
+                &input,
+                [640, 480],
+                1.0,
+                &WorkingProfile::linear_rec2020(),
+                drag_freeze,
+            )
+            .unwrap();
+            assert_eq!(ours, direct);
+        }
     }
 
     #[test]

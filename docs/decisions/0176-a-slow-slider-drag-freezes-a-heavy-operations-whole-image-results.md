@@ -4,7 +4,7 @@
 
 A slider drag reruns the edited operation and every pass after it. Where a heavy operation follows, its whole-image passes rerun at every step, because its input has changed (decision [0015](0015-whole-image-passes.md) keeps them only while their input's key holds). The colour equalizer with its guided filter takes 27 to 33 ms of GPU time a step on the M4 at Fit, darktable's `mire1.cr2` shown at 1424×1899. About 12 ms of the M4's 26 are its blurs, and `guide_init`, `guide_coefficients` and `guide_apply` take about 2 ms each ([its port](../ports/colorequal.md#results)). An Exposure drag with the colour equalizer after it pays all of that at every step. Decision [0132](0132-a-lower-scale-while-a-slow-slider-drag-lasts.md) lowers the scale of such a drag, down to a quarter of the side, which blurs the photo until the release.
 
-A guided filter computes coefficients over the whole image and then applies them pixel by pixel. If the coefficients are kept from the start of the drag, a step costs the drag's own operation and the heavy operation's per-pixel passes. The picture during the drag is then approximate, and the release renders exactly. [Principle 2](../principles.md#2-what-you-see-is-true) allows that: while a slider is dragged faster than the photo can follow, the picture may be approximate so that it keeps up, and it is exact again the moment the slider is let go. What it rules out is a picture at rest made by cheaper processing than the export.
+A guided filter computes coefficients over the whole image and then applies them pixel by pixel. If the coefficients are kept from the start of the drag, a step saves their work. The passes that make the per-pixel guide and apply the coefficients still rerun, and so does a filter's blur of the chromaticity where it blurs in place, as the colour equalizer's do at darktable's defaults. The picture during the drag is then approximate, and the release renders exactly. [Principle 2](../principles.md#2-what-you-see-is-true) allows that: while a slider is dragged faster than the photo can follow, the picture may be approximate so that it keeps up, and it is exact again the moment the slider is let go. What it rules out is a picture at rest made by cheaper processing than the export.
 
 Three things in the code constrain how this can work:
 
@@ -21,7 +21,7 @@ Three things in the code constrain how this can work:
 - **`Pass::frozen_in_drag: bool`,** false by default and in every constructor (`crates/plugin/src/operation.rs`). It is true for a pass whose result a drag upstream may keep from an earlier render: a pass that computes from the whole image, such as a guided filter's means, covariances and coefficients, and the blurs between them. The passes that make the per-pixel guide and apply the coefficients to it stay unfrozen and rerun.
 - **The planner refuses a frozen pass that is not one of its operation's whole-image passes** (`PassKind::Reduction`, up to and including its last such pass), or that binds the operation's output, with `PlanError::Frozen`. Working buffers pass from one operation to the next, so a frozen result left in the output would not survive a step.
 - **`ImageContext::drag_freeze: bool`** (`crates/plugin/src/image.rs`). It is true only in the viewport plan of a gesture that freezes, outside a tiled viewport. False in every other plan: an export, its rounds, the detail, a still, a thumbnail and a golden case. Where it is true, `prepare` lays out its scratch as the **frozen layout:**
-  - every frozen pass's result that a later pass reads is in a buffer of its own, which no unfrozen pass writes and no pass uses as a free buffer;
+  - every frozen pass's result that a later unfrozen pass reads is in a buffer of its own, which no unfrozen pass writes and no pass uses as a free buffer;
   - the passes are those of the ordinary layout, in the same order, with the same kinds, flags, sizes, uniforms and tables. Only their scratch bindings and the scratch sizes differ.
 - **The two layouts render the same frame bit for bit.** The frozen layout costs memory only while a gesture freezes.
 - **An operation marks frozen passes only where its port measured that freezing pays,** and where the frozen step's picture follows the drag: a guided filter's coefficients applied to the current guide, never a frozen copy of the operation's output. Local laplacian, whose pyramid is its output, freezes nothing.
@@ -63,7 +63,7 @@ Freezing comes before lowering because it keeps the photo sharp. Its approximati
 
 - **The first frozen step re-plans** the viewport at the gesture's scale, with `ImageContext::drag_freeze` true. It runs every pass, so its frame is exact at its scale and the frozen results are from its input. Each later step runs only the unfrozen passes of the frozen operations.
 - **A change of the gesture's scale** re-plans the frozen layout at the new scale (decision 132). That step runs every pass of the frozen operations again, so one scale is frozen, never a second.
-- **Memory:** the frozen layout's extra scratch is counted in the plan's budget, as all scratch is. Where the frozen plan does not fit the budget, the gesture does not freeze, logged under `-d memory`, and decision 132 chooses from the exact cost. The colour equalizer's frozen layout is estimated at about 60 bytes a pixel more than its ordinary 84 where both filters blur in place, darktable's defaults. That is about 230 MB at 2400×1600 and a sixteenth of it at a quarter of the side; its pull request measures it.
+- **Memory:** the frozen layout's extra scratch is counted in the plan's budget, as all scratch is. Where the frozen plan does not fit the budget, the gesture does not freeze, logged under `-d memory`, and decision 132 chooses from the exact cost. The colour equalizer's frozen layout takes 64 bytes a pixel more than its ordinary 84 where both filters blur in place, darktable's defaults, as measured. That is about 246 MB at 2400×1600 and a sixteenth of it at a quarter of the side.
 - **The settle:** every batch that is not a drag's step ends the freezing (`Engine::holds` counts a frozen gesture). These are the release, even at the last step's value, a cancel, any other command, a resize, a `View` that moves, and another photo. The settle re-plans the ordinary layout at the fitted scale and runs every pass. Its frame is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it.
 - **Order and history** are decision 132's: frames publish in the order of their commands, so a frozen frame never follows a settled one. Freezing is view state, never in the edit, and history, saves and exports are untouched.
 
@@ -88,7 +88,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 
 | Operation | What freezes | What reruns |
 | --- | --- | --- |
-| Colour equalizer (`colorequal`), first | Both guided filters' whole-image work: the prefilter's and the guide's `*_init`, `*_coefficients` and the blurs between them; `guide_downsample` where the guide's grid is downsampled | `sample`, the saturation's and the gradient's blurs, `prefilter_apply`, `corrections_pass`, `guide_apply`, `main` |
+| Colour equalizer (`colorequal`), first | The guided filters' `*_coefficients`, the blurs of `a` and `b` and of the means, and `guide_downsample`; a filter's `*_init` and its blur of the chromaticity only where it does not blur in place; a blur of several contents only where all of them freeze ([its port](../ports/colorequal.md#the-frozen-layout)) | `sample`, the saturation's and the gradient's blurs, `prefilter_apply`, `corrections_pass`, `guide_apply`, `main`; where a filter blurs in place, as at darktable's defaults, its `*_init` and its blur of the chromaticity, which for the prefilter is its whole blur of the means, and the guide's blurs of the image's own corrections |
 | Tone equalizer (`toneequal`), planned | Its mask filter's coefficients: the guided filter's or EIGF's grid, means and coefficients | The luminance, the coefficients' apply into the mask, `main` |
 | Tones (`tones`), planned | Its edge-aware guide's grid on its fixed coarse grid, and the photo's median, top and floor | The guide's apply and `main` |
 | Haze removal (`hazeremoval`), planned | The ambient light and the transmission's guided-filter coefficients; never while zoomed, where the detail borrows them | The transmission's apply and `main` |
@@ -106,7 +106,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - the release's time and the gesture's choice;
   - the frozen layout's extra memory;
   - **the frozen frame's error:** the mean and the 95th percentile ΔE2000 between the last step's frame and the release's, computed as the golden harness computes it, with `engine.lower_slow_drags=false` so both are at the fitted scale. It is reported, with no bar.
-- **The estimate for the colour equalizer** on the M4 at 1424×1899, from its pass times: a frozen step of about 8 to 10 ms of its 26 to 33, within the budget at the fitted scale.
+- **The colour equalizer's frozen step from its pass times,** an Exposure drag on the M4 at 2400×1600 at darktable's defaults (`mire1.cr2`, Follow colour areas on): its frozen passes take about 15.7 ms of the colour equalizer's 42.4, so a step of about 29 ms against 45. That is still past the budget, so such a drag freezes and is lowered too. The session's pull request measures it through the session.
 
 ### Tests
 
@@ -116,7 +116,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - the planner refuses a frozen pass that is not a whole-image pass, or that binds the output;
   - the choice gives exact, frozen, or frozen and lowered from a table of exact and frozen costs.
 - **In each operation's crate:** its two layouts have the same passes, kinds, flags, sizes, uniforms and tables, at each case's settings.
-- **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass, so a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
+- **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass at its defaults, so such a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
   - the frozen layout's render equals the ordinary layout's bit for bit;
   - a frozen step over an unchanged input equals the full render bit for bit, so the frozen results survive the passes that rerun;
   - after a change upstream, a frozen step runs only the unfrozen passes;
@@ -134,7 +134,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 
 **What an operation declares:**
 
-- **A flag on the ordinary layout's passes alone,** with no second layout: every render would keep each frozen result in a buffer of its own. That is about 60 bytes a pixel more for the colour equalizer in every viewport plan and every export, 3.7 GB more at 61 MP, for a gain only drags use.
+- **A flag on the ordinary layout's passes alone,** with no second layout: every render would keep each frozen result in a buffer of its own. That is 64 bytes a pixel more for the colour equalizer in every viewport plan and every export, 3.9 GB more at 61 MP, for a gain only drags use.
 - **A split of `Prepared` into whole-image state and apply passes:** the colour equalizer's frozen and rerun passes interleave (`sample`, the prefilter, its apply, the corrections, the guide, its apply, `main`). So the apply list would be a second copy of most of the plan, kept in step with the first by hand.
 - **The engine inferring what freezes,** say every whole-image pass that binds neither the input nor the output: `prefilter_apply` and `guide_apply` bind neither and must rerun, and the planner cannot tell a read from a write in a binding.
 - **A `PassKind` of its own:** the kind says what a pass reads, for regions and tiles; freezing is another question about the same whole-image passes, and `Reduction`'s rename to `WholeImage` stays as planned.
@@ -142,7 +142,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 
 **When the frozen layout is planned:**
 
-- **Always, in the viewport:** the first step would freeze from the last settled render with no re-plan. But every viewport would hold the extra scratch, about 230 MB for the colour equalizer at 2400×1600, whether or not anyone drags.
+- **Always, in the viewport:** the first step would freeze from the last settled render with no re-plan. But every viewport would hold the extra scratch, about 246 MB for the colour equalizer at 2400×1600, whether or not anyone drags.
 
 **When a gesture freezes:**
 

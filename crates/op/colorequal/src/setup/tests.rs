@@ -202,7 +202,7 @@ fn a_smaller_view_blurs_in_place_only_where_the_export_does() {
 
 fn prepared(settings: &Settings, width: u32, height: u32) -> Prepared {
     let input = ImageDesc::rgba(width, height);
-    prepare(settings, &input, [width, height], 1.0, &profile()).unwrap()
+    prepare(settings, &input, [width, height], 1.0, &profile(), false).unwrap()
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn plans() -> Vec<(Settings, [u32; 2], f32)> {
 
 fn prepared_at(settings: &Settings, whole: [u32; 2], scale: f32) -> Prepared {
     let input = ImageDesc::rgba(whole[0], whole[1]);
-    prepare(settings, &input, whole, scale, &profile()).unwrap()
+    prepare(settings, &input, whole, scale, &profile(), false).unwrap()
 }
 
 /// A pass's uniforms' `mode.y`: a short blur's radius.
@@ -433,9 +433,14 @@ enum Value {
 
 impl Value {
     fn written(&self) -> u32 {
+        self.origin().1
+    }
+
+    /// The pass that wrote the value before any blur, and at which binding.
+    fn origin(&self) -> (usize, u32) {
         match self {
-            Self::Written { binding, .. } => *binding,
-            Self::Columns(v) | Self::Blurred(v) => v.written(),
+            Self::Written { pass, binding } => (*pass, *binding),
+            Self::Columns(v) | Self::Blurred(v) => v.origin(),
         }
     }
 
@@ -634,4 +639,365 @@ fn only_the_guide_reads_the_effect_radius() {
             .collect::<Vec<_>>()
     };
     assert_eq!(prefilter(&a), prefilter(&b));
+}
+
+// The frozen layout of a slow drag (decision 176; docs/ports/colorequal.md, The frozen
+// layout).
+
+/// The golden cases' settings the layout depends on, as their sidecars give them migrated
+/// to version 4: test 0159's, with the guided filter, a hue analysis radius of 2 and an
+/// effect radius of 25, and test 0158's filter switch and radii, without the filter, its
+/// curves and white level left at their defaults; and darktable's defaults, both filters
+/// blurring in place.
+fn golden_settings() -> [(&'static str, Settings); 3] {
+    let soften = |v: f32| 1.0 + 0.75 * (v - 1.0);
+    let test_0159 = Settings {
+        threshold: 0.024 + 0.1,
+        chroma_size: 2.0,
+        param_size: 25.0,
+        saturation: [1.3297, 1.0, 0.667, 1.0, 1.3939, 1.0, 0.6185, 1.0].map(soften),
+        hue: [42.75, -22.49, 0.0, 0.0, 40.9, 0.0, -44.75, 0.0],
+        brightness: [1.0, 1.1675, 1.0, 0.8463, 1.0, 1.3491, 1.0, 0.6816].map(soften),
+        ..Settings::default()
+    };
+    let test_0158 = Settings {
+        use_filter: false,
+        chroma_size: 5.0,
+        param_size: 5.0,
+        ..Settings::default()
+    };
+    [
+        ("test 0159", test_0159),
+        ("test 0158", test_0158),
+        ("darktable's defaults", Settings::default()),
+    ]
+}
+
+/// [`plans`], and the golden cases' settings at full size, a half, Fit's scale of a 10 MP
+/// photo, a fourth and a tenth.
+fn frozen_plans() -> Vec<(Settings, [u32; 2], f32)> {
+    let mut all = plans();
+    for (_, settings) in golden_settings() {
+        for scale in [1.0f32, 0.5, 0.365, 0.25, 0.1] {
+            let whole = [640, 480].map(|side| ((side as f32 * scale) as u32).max(1));
+            all.push((settings, whole, scale));
+        }
+    }
+    all
+}
+
+/// The ordinary layout and the frozen one.
+fn layouts(settings: &Settings, whole: [u32; 2], scale: f32) -> [Prepared; 2] {
+    let input = ImageDesc::rgba(whole[0], whole[1]);
+    [false, true].map(|drag_freeze| {
+        prepare(settings, &input, whole, scale, &profile(), drag_freeze).unwrap()
+    })
+}
+
+/// A pass with its scratch bindings' buffers left out: what the two layouts share.
+fn unbound(pass: &Pass) -> Pass {
+    let mut pass = pass.clone();
+    for binding in &mut pass.bindings {
+        if let Resource::Scratch(_) = binding.resource {
+            binding.resource = Resource::Scratch(0);
+        }
+    }
+    pass
+}
+
+#[test]
+fn the_two_layouts_have_the_same_passes() {
+    // The same passes in the same order, of the same kinds, flags, sizes, uniforms and
+    // tables, binding the same bindings: only their scratch buffers and the scratch
+    // sizes differ.
+    for (settings, whole, scale) in frozen_plans() {
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        let [ordinary, frozen] = layouts(&settings, whole, scale);
+        assert_eq!(ordinary.output, frozen.output, "{plan}");
+        assert_eq!(
+            ordinary.passes.iter().map(unbound).collect::<Vec<_>>(),
+            frozen.passes.iter().map(unbound).collect::<Vec<_>>(),
+            "{plan}"
+        );
+        if !settings.use_filter {
+            assert_eq!(ordinary, frozen, "{plan}");
+        }
+    }
+}
+
+#[test]
+fn the_filters_whole_image_work_freezes_but_what_they_apply_to() {
+    // The coefficients and the blurs of their means freeze; the passes that make the
+    // image a filter applies to, and those that apply it, never do. A filter's start
+    // freezes only where it does not blur in place, since in place it copies the
+    // chromaticity it then applies to, whose blur reruns too; so do the blurs of the
+    // image's own saturation, gradient and corrections.
+    let rerun = [
+        "sample",
+        "prefilter_apply",
+        "corrections_pass",
+        "guide_apply",
+        "main",
+    ];
+    let frozen = [
+        "prefilter_coefficients",
+        "guide_downsample",
+        "guide_coefficients",
+    ];
+    for (settings, whole, scale) in frozen_plans() {
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        let setup = Setup::new(&settings, whole, scale, &profile());
+        let [prepared, _] = layouts(&settings, whole, scale);
+        if !settings.use_filter {
+            assert!(!prepared.passes.iter().any(|pass| pass.frozen_in_drag));
+            continue;
+        }
+        let apply = prepared
+            .passes
+            .iter()
+            .position(|pass| pass.entry_point == "guide_apply");
+        let mut buffers: Vec<Option<Value>> = vec![None; prepared.scratch.len()];
+        let full = run(&prepared, &mut buffers, false);
+        // Whether a blur of what a pass wrote at a binding freezes.
+        let blur_freezes = |(writer, b): (usize, u32)| match b {
+            binding::SATURATION | binding::LIGHTNESS => false,
+            binding::CORRECTIONS | binding::BRIGHTNESS => false,
+            binding::GRID_UV => match prepared.passes[writer].entry_point {
+                "prefilter_init" => !setup.prefilter.in_place,
+                _ => !setup.guide.in_place,
+            },
+            _ => true,
+        };
+        for (index, pass) in prepared.passes.iter().enumerate() {
+            let name = pass.entry_point;
+            let blurred = || full.reads[index].iter().flatten().map(|(_, v)| v.origin());
+            let freezes = match name {
+                "prefilter_init" => !setup.prefilter.in_place,
+                "guide_init" => !setup.guide.in_place,
+                name if rerun.contains(&name) => false,
+                name if frozen.contains(&name) => true,
+                name if name.starts_with("blur_") || name.starts_with("short_") => {
+                    blurred().all(blur_freezes)
+                }
+                name => panic!("{name}: not a pass of the kernel"),
+            };
+            assert_eq!(pass.frozen_in_drag, freezes, "{plan}: {name}");
+            if pass.frozen_in_drag {
+                assert_eq!(pass.kind, PassKind::Reduction, "{plan}: {name}");
+                assert!(apply.is_some_and(|apply| index < apply), "{plan}: {name}");
+            }
+        }
+        assert!(
+            prepared.passes.iter().any(|pass| pass.frozen_in_drag),
+            "{plan}"
+        );
+    }
+}
+
+/// What a run of a plan's passes on values reads and writes: the value each pass read
+/// at each binding it reads, `None` for a pass the run skips, and the buffers each pass
+/// wrote.
+struct Run {
+    reads: Vec<Option<Vec<(u32, Value)>>>,
+    writes: Vec<Vec<usize>>,
+}
+
+/// Runs `prepared`'s passes on values over `buffers`, as
+/// [`every_pass_reads_what_was_written_for_it`] does, those frozen through a slow drag
+/// left out where `frozen_step`: each pass that is not a blur writes a value of its own
+/// at each binding it writes, the same at each run, and a blur writes its blur of what it
+/// reads.
+fn run(prepared: &Prepared, buffers: &mut [Option<Value>], frozen_step: bool) -> Run {
+    use binding::*;
+    let line_pairs = [
+        (LINE2_IN, LINE2_OUT),
+        (LINE2_IN_B, LINE2_OUT_B),
+        (LINE2_IN_C, LINE2_OUT_C),
+        (LINE1_IN, LINE1_OUT),
+    ];
+    let mut reads = Vec::new();
+    let mut writes = Vec::new();
+    for (index, pass) in prepared.passes.iter().enumerate() {
+        let name = pass.entry_point;
+        let buffer = |b: u32| {
+            pass.bindings
+                .iter()
+                .find_map(|binding| match binding.resource {
+                    Resource::Scratch(buffer) if binding.binding == b => Some(buffer),
+                    _ => None,
+                })
+        };
+        if frozen_step && pass.frozen_in_drag {
+            reads.push(None);
+            writes.push(Vec::new());
+            continue;
+        }
+        let read = |buffers: &[Option<Value>], b: u32| {
+            let buffer = buffer(b).unwrap_or_else(|| panic!("{name} binds {b}"));
+            buffers[buffer]
+                .clone()
+                .unwrap_or_else(|| panic!("{name} reads {b} unwritten"))
+        };
+        let mut read_here = Vec::new();
+        let mut written = Vec::new();
+        if name.starts_with("blur_") || name.starts_with("short_") {
+            let (columns, rows) = (name.contains("_columns"), name.contains("_rows"));
+            for (line_in, line_out) in line_pairs {
+                let Some(out) = buffer(line_out) else {
+                    continue;
+                };
+                let value = read(buffers, line_in);
+                read_here.push((line_in, value.clone()));
+                let value = match value {
+                    value if columns => Value::Columns(Box::new(value)),
+                    Value::Columns(value) if rows => Value::Blurred(value),
+                    value => Value::Blurred(Box::new(value)),
+                };
+                written.push((out, value));
+            }
+        } else {
+            let (bindings_read, bindings_written) = reads_and_writes(name);
+            for &b in bindings_read {
+                read_here.push((b, read(buffers, b)));
+            }
+            for &b in bindings_written {
+                let value = Value::Written {
+                    pass: index,
+                    binding: b,
+                };
+                written.push((buffer(b).unwrap(), value));
+            }
+        }
+        // One dispatch reads everything before it writes.
+        let mut wrote = Vec::new();
+        for (out, value) in written {
+            buffers[out] = Some(value);
+            wrote.push(out);
+        }
+        reads.push(Some(read_here));
+        writes.push(wrote);
+    }
+    Run { reads, writes }
+}
+
+/// A full render's run of `prepared` on values, then a drag's frozen step's.
+fn full_then_frozen(prepared: &Prepared) -> (Run, Run) {
+    let mut buffers: Vec<Option<Value>> = vec![None; prepared.scratch.len()];
+    let full = run(prepared, &mut buffers, false);
+    let step = run(prepared, &mut buffers, true);
+    (full, step)
+}
+
+#[test]
+fn a_frozen_step_reads_what_the_full_render_read() {
+    // A frozen step over an unchanged input: every pass it runs, each one not frozen,
+    // reads what it read in the full render before it, at every binding, so the frozen
+    // results survive the passes that rerun; and so does a second step after it.
+    for (settings, whole, scale) in frozen_plans() {
+        // Without the filter nothing freezes, and `main` binds placeholders.
+        if !settings.use_filter {
+            continue;
+        }
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        let [_, frozen] = layouts(&settings, whole, scale);
+        let mut buffers: Vec<Option<Value>> = vec![None; frozen.scratch.len()];
+        let full = run(&frozen, &mut buffers, false);
+        for step in 1..=2 {
+            let stepped = run(&frozen, &mut buffers, true);
+            for (index, pass) in frozen.passes.iter().enumerate() {
+                let Some(reads) = &stepped.reads[index] else {
+                    assert!(pass.frozen_in_drag, "{plan}");
+                    continue;
+                };
+                assert_eq!(
+                    Some(reads),
+                    full.reads[index].as_ref(),
+                    "{plan}, step {step}: {} (pass {index})",
+                    pass.entry_point
+                );
+            }
+        }
+    }
+    // The ordinary layout reuses buffers that hold frozen results, which is why the
+    // frozen layout exists: at darktable's defaults a frozen step there reads otherwise.
+    let [ordinary, _] = layouts(&Settings::default(), [640, 480], 1.0);
+    let (full, step) = full_then_frozen(&ordinary);
+    assert!(
+        (step.reads.iter().zip(&full.reads)).any(|(step, full)| step.is_some() && step != full)
+    );
+}
+
+#[test]
+fn no_pass_not_frozen_and_no_reuse_writes_a_frozen_result() {
+    // Each buffer a pass not frozen reads a frozen pass's result from: no pass not frozen
+    // writes it anywhere in the plan, and no pass writes it after that result, so the
+    // full render leaves it there for a frozen step.
+    for (settings, whole, scale) in frozen_plans() {
+        if !settings.use_filter {
+            continue;
+        }
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        let [_, frozen] = layouts(&settings, whole, scale);
+        let (full, _) = full_then_frozen(&frozen);
+        let passes = &frozen.passes;
+        let mut last_writer: Vec<Option<usize>> = vec![None; frozen.scratch.len()];
+        let mut results: Vec<(usize, usize)> = Vec::new();
+        for (index, pass) in passes.iter().enumerate() {
+            if !pass.frozen_in_drag {
+                for binding in &pass.bindings {
+                    let Resource::Scratch(buffer) = binding.resource else {
+                        continue;
+                    };
+                    let read = |(b, _): &(u32, Value)| *b == binding.binding;
+                    let reads = full.reads[index].as_ref().unwrap();
+                    if let Some(writer) = last_writer[buffer]
+                        && passes[writer].frozen_in_drag
+                        && reads.iter().any(read)
+                    {
+                        results.push((buffer, writer));
+                    }
+                }
+            }
+            for &buffer in &full.writes[index] {
+                last_writer[buffer] = Some(index);
+            }
+        }
+        assert!(!results.is_empty(), "{plan}");
+        for (buffer, writer) in results {
+            for (index, pass) in passes.iter().enumerate() {
+                if !full.writes[index].contains(&buffer) {
+                    continue;
+                }
+                let name = passes[writer].entry_point;
+                assert!(
+                    pass.frozen_in_drag,
+                    "{plan}: {} writes {name}'s result",
+                    pass.entry_point
+                );
+                assert!(
+                    index <= writer,
+                    "{plan}: {} reuses {name}'s result's buffer",
+                    pass.entry_point
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_frozen_layout_takes_64_bytes_a_pixel_more_at_darktable_s_defaults() {
+    // Both filters blur in place, so every grid is the image: 84 bytes a pixel in the
+    // ordinary layout and 148 in the frozen one, at any scale (docs/ports/colorequal.md,
+    // The frozen layout).
+    for (whole, scale) in [
+        ([2400, 1600], 0.5),
+        ([1424, 1899], 0.365),
+        ([640, 480], 1.0),
+    ] {
+        let pixels = u64::from(whole[0]) * u64::from(whole[1]);
+        let [ordinary, frozen] = layouts(&Settings::default(), whole, scale);
+        let bytes = |p: &Prepared| p.scratch.iter().map(|s| s.bytes).sum::<u64>();
+        assert_eq!(bytes(&ordinary), 84 * pixels, "{whole:?}");
+        assert_eq!(bytes(&frozen), 148 * pixels, "{whole:?}");
+    }
 }
