@@ -35,7 +35,7 @@ use super::{
 #[cfg(test)]
 use crate::compute::ComputeError;
 use crate::compute::Timings;
-use crate::detail::Results;
+use crate::detail::{Background, Results};
 use crate::edit;
 use crate::gpu::Submissions;
 use crate::picker::Geometries;
@@ -262,6 +262,91 @@ impl Engine {
             Err(error) => events.push(Event::Failed(error)),
         }
         events
+    }
+
+    /// Whether the rest of a zoomed round run area by area is due at an idle turn (decision
+    /// 99): areas not done, the frame shown the detail's exact one, no fitted frame owed
+    /// after it and no gesture under way. At Fit the detail is kept but not shown, and a
+    /// change there plans it no more, so its pass waits for the next zoom's plan.
+    pub(super) fn background_due(&self) -> bool {
+        if self.view.round_behind.is_some() || self.view.overview_behind.is_some() {
+            return false;
+        }
+        self.open.as_ref().is_some_and(|open| {
+            open.gesture.is_none()
+                && (open.viewport.detail.as_ref()).is_some_and(|detail| {
+                    detail.shown && detail.pending.is_none() && detail.results.background_due()
+                })
+        })
+    }
+
+    /// No wait while the rest of a zoomed round is due: the engine thread takes what has
+    /// arrived, and runs an area where nothing has; `None` otherwise.
+    pub(super) fn background_wait(&self) -> Option<Duration> {
+        self.background_due().then_some(Duration::ZERO)
+    }
+
+    /// One area of the rest of a zoomed round, nearest the view first, in chunks as the
+    /// detail's frame is, giving way before each where `waiting` says a command waits, the
+    /// area then run again from its start at a later idle turn (decision 99). Its buffers
+    /// are made under a scope of their own: a failure ends the pass, logged, and the next
+    /// frame's plan starts it again from the areas not done; one on the GPU lets the
+    /// detail's own results go, their rounds run again.
+    pub(super) fn background_round(&mut self, waiting: &mut dyn FnMut() -> bool) {
+        if !self.background_due() {
+            return;
+        }
+        let chunking = pipeline::Chunking::Bounded(pipeline::CHUNK_BOUND);
+        #[cfg(test)]
+        let chunking = self.seams.chunking.unwrap_or(chunking);
+        let Some(open) = self.open.as_mut() else {
+            return;
+        };
+        let Some(detail) = open.viewport.detail.as_mut() else {
+            return;
+        };
+        let Some((source, key)) =
+            (open.viewport.pipeline.as_ref()).and_then(Pipeline::detail_source)
+        else {
+            // Nothing to run from: the pass ends, so the thread never turns on it.
+            detail.results.end_background();
+            return;
+        };
+        let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
+        let ran = detail
+            .results
+            .background(&self.gpu, &source, key, chunking, waiting);
+        let ran = pollster::block_on(ran);
+        let validation = pollster::block_on(validation.pop());
+        let failed = pollster::block_on(memory.pop()).or(validation);
+        match (ran, failed) {
+            (Ok(Background::Ran { .. }), None) => {
+                #[cfg(test)]
+                {
+                    self.seams.areas.ran += 1;
+                }
+            }
+            (Ok(Background::GaveWay), None) => {
+                tracing::debug!(target: "pipe", "zoom: the rest of the round gave way to a command");
+                #[cfg(test)]
+                {
+                    self.seams.areas.gave_way += 1;
+                }
+            }
+            // Nothing it can run with the source as it is, as after a change at Fit: the
+            // pass ends, so the thread never turns on it, and the next plan starts it again.
+            (Ok(Background::Idle), None) => detail.results.end_background(),
+            (Err(error), _) => {
+                tracing::error!(target: "pipe", "zoom: the rest of the round stops: {error}");
+            }
+            // What the area wrote cannot be trusted, nor the areas it marked done: the
+            // detail's own results go, and the next plan runs their rounds again.
+            (Ok(_), Some(error)) => {
+                tracing::error!(target: "pipe", "zoom: the rest of the round stops: on the GPU: {error}");
+                detail.results.forget_own();
+            }
+        }
     }
 
     /// After [`Self::overview_frame`]'s `events`, as published, for the fitted frame that
@@ -999,6 +1084,10 @@ impl Engine {
                 Some(old) => (Some(old.pipeline), Some(old.display), old.results),
                 None => (None, None, Results::with_kernels(pipeline.shared_kernels())),
             };
+            #[cfg(test)]
+            if let Some(edge) = self.seams.areas.edge {
+                results = results.with_area_edge(edge);
+            }
             // Keyed on that image, its whole-image passes left out where their results are
             // held, and the rounds that compute those whose key changed, haze removal's
             // estimate borrowed from the fitted pipeline (decision 99). One the GPU cannot

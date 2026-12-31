@@ -50,6 +50,7 @@ pub mod box_sum;
 pub(crate) mod interim;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::time::Instant;
 
 use apertrust_plugin::{ImageContext, ImageDesc, PassKind};
 
@@ -107,9 +108,20 @@ pub struct Results {
     /// The longest side of a round's area, `areas::EDGE` unless a test or a measurement
     /// sets another ([`Self::with_area_edge`]).
     area_edge: Option<u32>,
+    /// The background pass under way since its first area ran, for its line under
+    /// `-d perf`; `None` before, and again once complete or a newer change starts another.
+    pass: Option<Pass>,
     /// For a test: the submissions the round tiles of the last [`Self::run`] took.
     #[cfg(test)]
     submitted: usize,
+}
+
+/// A background pass so far: when its first area ran, the areas it ran and their GPU time.
+#[derive(Debug, Clone, Copy)]
+struct Pass {
+    started: Instant,
+    areas: usize,
+    gpu_ms: f64,
 }
 
 /// The tile search's outcomes kept, the newest; enough for a few operations' rounds.
@@ -600,7 +612,8 @@ impl Results {
                     let kept_on = (entry.by_area.take()).filter(|by| {
                         by.coverage.key() == result && by.areas == areas && by.reach == reach
                     });
-                    let fresh = kept_on.is_none();
+                    // Its buffers hold nothing of this key yet where no area is done.
+                    let fresh = (kept_on.as_ref()).is_none_or(|by| by.coverage.untouched());
                     entry.by_area = Some(kept_on.unwrap_or_else(|| ByArea {
                         coverage: Coverage::new(result, areas.len()),
                         areas,
@@ -700,6 +713,10 @@ impl Results {
         }
         let due: Vec<Due> = due.into_iter().flatten().collect();
         self.planning = (held.iter().any(|held| held.by_area.is_some())).then_some(planning);
+        // A newer change's areas start a pass of their own.
+        if due.iter().any(|due| due.areas.is_some() && due.fresh) {
+            self.pass = None;
+        }
         self.held = held;
         // The held results, counted in the region's plan, beside its other buffers and
         // the largest round tile's, its source counted once, logged where they pass the
@@ -990,14 +1007,56 @@ impl Results {
             room: planning.room,
             scale: planning.scale,
         };
-        let (_, gave_way) = (self.run_with(gpu, rounds, source, chunking, Some(waiting))).await?;
-        Ok(if gave_way {
-            Background::GaveWay
-        } else {
-            Background::Ran {
-                complete: !self.background_due(),
+        let ran = self.run_with(gpu, rounds, source, chunking, Some(waiting));
+        let (timings, gave_way) = match ran.await {
+            Ok(ran) => ran,
+            Err(error) => {
+                // The next plan starts it again.
+                self.planning = None;
+                return Err(error);
             }
-        })
+        };
+        if gave_way {
+            return Ok(Background::GaveWay);
+        }
+        let pass = self.pass.get_or_insert(Pass {
+            started: Instant::now(),
+            areas: 0,
+            gpu_ms: 0.0,
+        });
+        pass.areas += 1;
+        pass.gpu_ms += timings.passes.iter().map(|(_, ms)| ms).sum::<f64>();
+        let complete = !self.background_due();
+        if complete && let Some(pass) = self.pass.take() {
+            tracing::debug!(
+                target: "perf",
+                "zoom: the rest of the round area by area: {} areas in {:.0} ms since the first, GPU {:.1} ms",
+                pass.areas,
+                pass.started.elapsed().as_secs_f64() * 1000.0,
+                pass.gpu_ms
+            );
+        }
+        Ok(Background::Ran { complete })
+    }
+
+    /// Ends the background pass, where it has nothing it can run: the next plan starts it
+    /// again from the areas not done.
+    pub fn end_background(&mut self) {
+        self.planning = None;
+    }
+
+    /// Ends the background pass after a GPU error, letting go of what it may have written,
+    /// as a frame's round failing drops the detail's results: every result of the detail's
+    /// own, with its areas done, and the round's spare buffers. The next plan runs their
+    /// rounds again.
+    pub fn forget_own(&mut self) {
+        self.planning = None;
+        self.pass = None;
+        self.spare = None;
+        for held in self.held.iter_mut().filter(|held| !held.borrowed) {
+            held.key = None;
+            held.by_area = None;
+        }
     }
 }
 
@@ -1017,7 +1076,8 @@ fn log_tile(id: &str, (tile, count): (usize, usize), rendered: &Timings, chunks:
 
 impl Held {
     /// Whether it is parked where its operation leaves the plan: its round has run, or some
-    /// of its areas, with their coverage (decision 99), with buffers of its own, none borrowed or lent by the fitted pipeline.
+    /// of its areas, with their coverage (decision 99), with buffers of its own, none
+    /// borrowed or lent by the fitted pipeline.
     fn parks(&self) -> bool {
         (self.key.is_some() || self.by_area.is_some())
             && !self.borrowed

@@ -349,6 +349,7 @@ impl Session {
                             engine.stale_wait(),
                             engine.overview_wait(),
                             engine.round_wait(),
+                            engine.background_wait(),
                         ]
                         .into_iter()
                         .flatten()
@@ -453,8 +454,23 @@ impl Session {
                     };
                     // The batch's events are one burst, one wake.
                     outbox.send_all(events);
-                    // Then, the frame sent, one step of one waiting GPU task, once the
-                    // last is done.
+                    // Then, the frame sent, one area of the rest of a zoomed round, where
+                    // nothing waits: any arrival gives way, taken first next turn (decision
+                    // 99).
+                    if carried.is_none() && engine.gpu.lost().is_none() {
+                        let mut waiting = || match received.try_recv() {
+                            Ok(item) => {
+                                carried = Some(item);
+                                true
+                            }
+                            Err(_) => false,
+                        };
+                        let work = || engine.background_round(&mut waiting);
+                        if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+                            outbox.send_all(engine.recover(panic.as_ref(), taken));
+                        }
+                    }
+                    // Then one step of one waiting GPU task, once the last is done.
                     engine.jobs.step(&engine.gpu);
                 }
                 engine.finish(received);

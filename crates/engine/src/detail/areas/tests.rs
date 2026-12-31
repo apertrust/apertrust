@@ -159,14 +159,16 @@ fn a_pan_orders_the_rest_again_without_those_done() {
 
 #[test]
 fn a_coverage_is_complete_once_every_area_is_done() {
-    // More than a word's bits.
+    // More than a word's bits; untouched until its first area is done, in the second word.
     let mut coverage = Coverage::new(3, 70);
     assert_eq!(coverage.key(), 3);
     assert!(!coverage.complete());
+    assert!(coverage.untouched());
     for index in (0..70).rev() {
         assert!(!coverage.done(index));
         coverage.mark(index);
         assert!(coverage.done(index));
+        assert!(!coverage.untouched());
     }
     assert!(coverage.complete());
     let mut some = Coverage::new(3, 70);

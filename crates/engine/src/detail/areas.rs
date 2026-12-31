@@ -157,6 +157,12 @@ impl Coverage {
         self.done[index / 64] |= 1 << (index % 64);
     }
 
+    /// Whether no area is done: its buffers hold nothing of its key, as a plan during a
+    /// drag leaves a coverage it made and ran no round for.
+    pub(crate) fn untouched(&self) -> bool {
+        self.done.iter().all(|&word| word == 0)
+    }
+
     /// Whether every area is done: the result covers the whole stage, as a whole round's.
     pub(crate) fn complete(&self) -> bool {
         (0..self.count).all(|index| self.done(index))
