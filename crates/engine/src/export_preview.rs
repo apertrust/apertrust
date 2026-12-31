@@ -50,7 +50,7 @@
 
 use std::cell::LazyCell;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -329,29 +329,72 @@ pub struct OnCard {
 /// first part below the card's mount point `DCIM`. The rest of the card, its top and any other
 /// folder, is the person's to write in. A card's file system tells `DCIM` from `dcim` or
 /// not as it likes, and FAT, which cards use, does not, so the part is compared with no regard
-/// to ASCII case: `dcim` is `DCIM`. The path is read as written, a `..` or a symbolic link
-/// in it not followed. The one rule for the preview, the job and the CLI. A
-/// blocking call that reads metadata up to the mount point, so a caller makes it after the
-/// folder has answered ([`ask`]) where one is asked first: a path's fixed folder is. For a
-/// path that starts with a variable, the job makes it per photo with no ask before it, just
-/// before `Disk::prepare`, which reads the same folders.
+/// to ASCII case: `dcim` is `DCIM`. The path is judged where it leads, step by step as the
+/// system follows it (`places`): a symbolic link is followed, and every folder the export
+/// would make on its way is judged as well as the last, since making it writes in its
+/// parent; the mount point is resolved the same way to compare with them. The one rule for
+/// the preview, the job and the CLI. A blocking call that reads metadata up to the mount
+/// point, so a caller makes it after the folder has answered ([`ask`]) where one is asked
+/// first: a path's fixed folder is. For a path that starts with a variable, the job makes
+/// it per photo with no ask before it, just before `Disk::prepare`, which reads the same
+/// folders.
 pub fn on_card(folder: &Path) -> Option<OnCard> {
-    let absolute = std::path::absolute(folder).ok()?;
-    let there = absolute.ancestors().find(|ancestor| ancestor.exists())?;
+    places(folder)?.iter().find_map(|place| {
+        Some(OnCard {
+            folder: folder.to_owned(),
+            card: in_dcim(place)?,
+        })
+    })
+}
+
+/// The name of the card whose `DCIM` holds `place`, a path as [`places`] gives it.
+fn in_dcim(place: &Path) -> Option<String> {
+    let there = place.ancestors().find(|ancestor| ancestor.exists())?;
     let card = source::card(there)?;
-    let first = absolute
-        .strip_prefix(&card.mount)
-        .ok()?
-        .components()
-        .next()?;
-    let in_dcim = first
+    // The mount point as the system gives it may not be spelled as the resolved path is
+    // (Windows' `\\?\` prefix, macOS' `/private` before a temporary folder).
+    let mount = card
+        .mount
+        .canonicalize()
+        .unwrap_or_else(|_| card.mount.clone());
+    let first = place.strip_prefix(&mount).ok()?.components().next()?;
+    let dcim = first
         .as_os_str()
         .to_str()
         .is_some_and(|part| part.eq_ignore_ascii_case(source::DCIM));
-    in_dcim.then(|| OnCard {
-        folder: folder.to_owned(),
-        card: card.name(),
-    })
+    dcim.then(|| card.name())
+}
+
+/// The folders an export to `folder` would make, then the one it writes in, each where the
+/// system puts it: `folder` made absolute (Windows folds its `..` there, by reading, as its
+/// system does), then followed a part at a time from its nearest part that exists. A part
+/// that exists is resolved by the system (`canonicalize`), so a link is followed; one that
+/// does not is a folder to make, in the folder before it; a `..` steps out of the folder
+/// before it, which on Unix the system makes first if it is not there. `None` where no
+/// part of it resolves.
+fn places(folder: &Path) -> Option<Vec<PathBuf>> {
+    let absolute = std::path::absolute(folder).ok()?;
+    let (there, mut at) = absolute
+        .ancestors()
+        .find_map(|ancestor| Some((ancestor, ancestor.canonicalize().ok()?)))?;
+    let mut places = Vec::new();
+    for part in absolute.strip_prefix(there).ok()?.components() {
+        match part {
+            Component::Normal(name) => {
+                at.push(name);
+                match at.canonicalize() {
+                    Ok(real) => at = real,
+                    Err(_) => places.push(at.clone()),
+                }
+            }
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+        }
+    }
+    places.push(at);
+    Some(places)
 }
 
 /// `answer`, the preflight of `folder`, as it stands unless the folder is in a camera card's

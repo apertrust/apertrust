@@ -74,16 +74,25 @@ pub fn reads(path: &Path) -> usize {
 
 /// Takes the folder at `root` for a volume's mount point:
 /// [`crate::import::source::mount_point`] gives it for `root` and every path inside it
-/// until [`unmount`], so a tree with `DCIM` at `root` is a camera card.
+/// until [`unmount`], so a tree with `DCIM` at `root` is a camera card. It is taken as
+/// given and as the system resolves it (`/private/var` for macOS' `/var`), for a caller
+/// that judges a path where it leads.
 pub fn mount(root: &Path) {
     let mut mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
     mounts.push(root.to_owned());
+    if let Ok(resolved) = root.canonicalize()
+        && resolved != root
+    {
+        mounts.push(resolved);
+    }
 }
 
-/// Takes the folder at `root` for a volume's mount point no more.
+/// Takes the folder at `root` for a volume's mount point no more, while it is there to
+/// resolve.
 pub fn unmount(root: &Path) {
+    let resolved = root.canonicalize().ok();
     let mut mounts = MOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
-    mounts.retain(|mount| mount != root);
+    mounts.retain(|mount| mount != root && Some(mount) != resolved.as_ref());
 }
 
 /// [`crate::volumes::ask_folder`], waiting `wait` in place of its 2 s.

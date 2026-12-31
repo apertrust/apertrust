@@ -88,11 +88,17 @@ pub fn card(path: &Path) -> Option<Card> {
 impl Card {
     /// The card's name, its mount point's last part, as macOS and Linux mount a card by its
     /// label (`/Volumes/EOS_DIGITAL`); a drive's letter on Windows (`E:`), whose label the
-    /// path does not hold.
+    /// path does not hold, written so for a verbatim mount point (`\\?\E:\`) too.
     pub fn name(&self) -> String {
+        use std::path::{Component, Prefix};
         match self.mount.file_name() {
             Some(name) => name.to_string_lossy().into_owned(),
             None => {
+                if let Some(Component::Prefix(prefix)) = self.mount.components().next()
+                    && let Prefix::Disk(disk) | Prefix::VerbatimDisk(disk) = prefix.kind()
+                {
+                    return format!("{}:", char::from(disk));
+                }
                 let point = self.mount.to_string_lossy();
                 match point.trim_end_matches(['/', '\\']) {
                     "" => point.into_owned(),

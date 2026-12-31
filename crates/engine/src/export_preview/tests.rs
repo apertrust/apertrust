@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-use apertrust_base::testing::{mode, set_mode};
+use apertrust_base::testing::{links_allowed, mode, set_mode, symlink};
 use apertrust_export::Format;
 use apertrust_export::png;
 use apertrust_export::settings::OnConflict;
@@ -1107,4 +1107,89 @@ fn only_a_camera_cards_dcim_is_refused_at_any_depth() {
     }
     apertrust_library::testing::unmount(&plain);
     let _ = fs::remove_dir_all(&plain);
+}
+
+/// The card rule judges where a path leads, not how it is written (decision 85): a `..` is
+/// followed, below a folder that is there and below one the export would make, and so is a
+/// symbolic link; a path as plainly in `DCIM`, or as plainly outside it, is judged as before.
+#[test]
+fn the_card_is_judged_where_the_path_leads() {
+    let card = Card::new("card-leads", "EOS_DIGITAL");
+    let mount = &card.mount;
+    fs::create_dir_all(mount.join("Frame")).unwrap();
+    let mut cases = vec![
+        (mount.join("DCIM/100CANON/out"), true, "a plain DCIM path"),
+        (mount.join("Frame/out"), false, "a plain path outside DCIM"),
+        (
+            mount.join("Frame/../DCIM/100CANON/out"),
+            true,
+            "a .. out of a folder that is there, into DCIM",
+        ),
+        (
+            mount.join("Made/../DCIM/100CANON/out"),
+            true,
+            "a .. out of a folder to make, into DCIM",
+        ),
+        (
+            mount.join("DCIM/../out"),
+            false,
+            "a .. out of DCIM, to the card's top",
+        ),
+        (
+            mount.join("DCIM/100CANON/../../out/deeper"),
+            false,
+            "a .. out of DCIM, to a folder to make",
+        ),
+        (
+            mount.join("Frame/./out"),
+            false,
+            "a . in a path outside DCIM",
+        ),
+    ];
+    // On Unix the system makes `DCIM/new` before it steps out of it; Windows folds the `..`
+    // first and makes nothing in DCIM.
+    if !apertrust_base::fs::CANONICAL_IS_VERBATIM {
+        cases.push((
+            mount.join("DCIM/new/../../out"),
+            true,
+            "a .. out of a folder to make in DCIM",
+        ));
+    }
+    // Links where this process may make them: Windows asks for Developer Mode or more.
+    let elsewhere = scratch("card-leads-links");
+    if links_allowed() {
+        symlink(mount.join("DCIM"), elsewhere.join("to-dcim")).unwrap();
+        symlink(mount.join("Frame"), mount.join("DCIM/to-frame")).unwrap();
+        cases.extend([
+            (
+                elsewhere.join("to-dcim/100CANON/out"),
+                true,
+                "a link to DCIM, from off the card",
+            ),
+            (
+                elsewhere.join("to-dcim/made/out"),
+                true,
+                "a link to DCIM, with folders to make",
+            ),
+            (
+                mount.join("DCIM/to-frame/out"),
+                false,
+                "a link in DCIM to a folder outside it",
+            ),
+            (
+                elsewhere.join("made/../to-dcim/out"),
+                true,
+                "a link to DCIM after a .. out of a folder to make",
+            ),
+        ]);
+    }
+    for (folder, refused, what) in cases {
+        let found = on_card(&folder);
+        assert_eq!(found.is_some(), refused, "{what}: {}", folder.display());
+        if let Some(on) = found {
+            assert_eq!(on.card, "EOS_DIGITAL", "{what}");
+            assert_eq!(on.folder, folder, "{what}");
+        }
+    }
+    let _ = fs::remove_dir_all(&elsewhere);
 }
