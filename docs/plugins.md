@@ -36,6 +36,7 @@ The pipeline that runs operations is [engine.md](engine.md). The tools people ed
 | Slot | The stage whose data the operation reads, then its order number | [Slots](#slots) |
 | `ImageContext` | What `prepare` knows of the image: size, scale, the camera's metadata and names, what White Balance applied, the raw's histogram | [The image context](#the-image-context) |
 | Geometry | An operation that moves pixels returns darktable's region and point maps from `Operation::geometry` | [The interface](#the-interface) |
+| Speed declarations | What an operation can declare so the engine runs it in less time or memory, each off by default but two sizes | [What an operation declares for speed](#what-an-operation-declares-for-speed) |
 | Tests and provenance | Golden cases, the gradient check and invariant tests; the darktable module, its source files and its release | [What an operation has](#what-an-operation-has) |
 
 ### How a plugin loads
@@ -231,6 +232,22 @@ Decision 13.
 
 - **Built:** the manifest's `radius`, a fixed neighbourhood at full resolution of the passes a tile runs, 0 for a per-pixel operation (demosaic's 12, highlights' 1). Whole-image passes are left out, since they cover the whole image in rounds of their own: soften's and the colour equalizer's blurs are whole-image passes, so their radius is 0. A tile's region grows by the sum of its operations' radii ([engine.md](engine.md#regions), What is built). A pass's `PassKind::Spatial` radius is its own, informational.
 - **Planned:** `Operation::reach(params, image)`, the pixels beyond its output region at the pipe's scale that an operation's output reads, all its passes but its whole-image ones together, as darktable's `tiling_callback` overlap. By default it is the manifest's fixed radius times the scale; non-local means' comes from its patch size, search radius, scattering and the scale, so the [Denoise port](ports/denoiseprofile.md) needs it. The planner is to call it before `prepare` as it works regions backwards, and each `prepare` to be told its output region, seeing its input region through `ImageDesc`'s extent and origin (decision 16).
+
+### What an operation declares for speed
+
+Each of these is off by default, but for the two whose default is a size: `first_round_overlap`, one pixel, and the planned `reach`, the manifest's radius times the scale. An operation declares one only where its kernel holds what the declaration promises. The engine then runs it in less time or memory, and the exact frame and the export stay the same. The section each row links to says exactly what must hold.
+
+| Declaration | What the engine may then do | Declared by | Decision |
+| --- | --- | --- | --- |
+| `Pass::strips` | Run a pass in row strips where its image is larger than the GPU binds at once, so a large photo renders at all ([Passes](#passes)) | `highlights`, `rawprepare`, `temperature` | 14 |
+| `Pass::bands` | Cut a pass whose images are bound whole into bands of its rows, so a live render's submissions stay short ([Passes](#passes)) | `demosaic` | 112 |
+| `Operation::tiles_whole_image_passes`, with `first_round_overlap` | Run an export's whole-image passes in a first round of tiles, not over the whole image at once ([Passes](#passes)) | `bloom`, `colorequal`, `hazeremoval`, `soften`, `toneequal`, `tones` (its overlap its widest cell) | 15 |
+| `Operation::whole_image_covers_window` | Compute the whole-image passes over only the window a geometry after them asks for, as darktable's export does | `hazeremoval`, `toneequal` | 16 |
+| `Geometry::whole_pixels` | Resample an export at a size on either side of a quarter turn or a mirror | `flip` | 16 |
+| `Pass::frozen_in_drag` | Keep a whole-image pass's result through a slow slider drag upstream, not run it again at each step ([Passes](#passes)) | `colorequal` | 176 |
+| `Operation::reach` (planned) | Size a tile's or a region's margin from the parameters, not a fixed radius ([The reach](#the-reach)) | none yet; `denoiseprofile`'s non-local means first | 13 |
+
+`frozen_in_drag` is declared only where the operation's port measured that freezing pays. The others follow from what the kernel reads and writes.
 
 ### Slots
 
