@@ -19,7 +19,7 @@
 //! the open photo's zoomed detail goes, and its fitted pipeline is trimmed to its kernels
 //! and the raw stage's output; the frame shown stays in its display buffers.
 
-use super::{Engine, Event};
+use super::{DetailPending, Engine, Event};
 use crate::pipeline;
 
 impl Engine {
@@ -46,7 +46,7 @@ impl Engine {
         // owed, so the drag's end renders it.
         let detail = open.viewport.detail.take().map(|detail| {
             open.viewport.freed_detail = detail.shown.then_some((detail.region, detail.scale));
-            open.viewport.freed_pending = detail.pending;
+            open.viewport.freed_pending = detail.pending == Some(DetailPending::Drag);
             let kernels = detail.results.kernels().clone();
             (kernels, detail.bytes())
         });

@@ -119,8 +119,16 @@ pub(super) struct Seams {
     /// frame that ran them (decision 112).
     pub(super) in_flight_at_rounds: Vec<usize>,
     /// The operations each zoomed frame's rounds ran, in order, one entry a frame that
-    /// ran them.
+    /// ran them, and the tiles each round took.
     pub(super) rounds_ran: Vec<Vec<&'static str>>,
+    pub(super) round_tiles: Vec<Vec<usize>>,
+    /// The memory each of those frames' largest round tile took ([`Rounds::bytes`]).
+    ///
+    /// [`Rounds::bytes`]: crate::detail::Rounds::bytes
+    pub(super) round_bytes: Vec<u64>,
+    /// Whether the zoomed view makes no interim frame (decision 99): a session the
+    /// interim's exact frame is checked against.
+    pub(super) no_interim: bool,
     /// The opens whose decode began, and those whose mosaic was uploaded, in order.
     pub(super) decoding: Vec<u64>,
     pub(super) uploaded: Vec<u64>,

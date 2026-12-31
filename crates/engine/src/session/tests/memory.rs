@@ -479,7 +479,7 @@ fn a_detail_freed_while_pending_renders_at_the_drag_s_end() {
     );
     assert!(viewport(&driven).detail.is_some());
     // Nothing is owed after it.
-    assert!(!driven.engine.detail_pending());
+    assert_eq!(driven.engine.detail_pending(), None);
     remove(&path);
 }
 

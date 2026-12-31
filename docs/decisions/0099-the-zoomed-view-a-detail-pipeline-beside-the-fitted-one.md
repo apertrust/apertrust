@@ -20,9 +20,9 @@ The Viewer only fits the photo. Zooming it, to 100% above all, where the screen 
     - Upright, with none to borrow: its round estimates at full resolution first.
     - With geometry after haze removal, or from a tiled viewport's mosaic: it estimates at the detail's scale, as the fitted viewport at that scale does.
   - **A drag upstream of such an operation,** or of its own settings its whole-image passes read (the tone equalizer's mask), would rerun its round on every change. On the M4 at 100% that costs 109.7 to 118.5 ms a frame from the command with the tone equalizer, and about 0.4 s with local contrast. So during a gesture (`SetControl { done: false }` changes, [history.md](../history.md)) whose change would rerun a round of the detail, the session renders the fitted pipeline alone and leaves the detail as it is, unpublished. The frame is the fitted one, placed as at Fit and marked `detail_pending`. The client draws it enlarged where the detail would be, blurred only while the slider moves, with no Rendering… for the drag. A slow drag's fitted frame freezes a heavy operation's whole-image results as at Fit, while the detail never freezes (decision 176).
-  - **The gesture's end** (`done: true`), its cancel (`CancelGesture`) or any other command that keeps the photo open renders the detail with its rounds. Its frame is exact, after an interim where one is made (planned, While a round runs). A `View` that moves the view is among those commands, and it ends no gesture. A `View` of the view the session holds, which a client sends again as a geometry drag moves the photo's extent, moves nothing and leaves the detail pending.
+  - **The gesture's end** (`done: true`), its cancel (`CancelGesture`) or any other command that keeps the photo open renders the detail with its rounds. Its frame is exact, after an interim where one is made (While a round runs). A `View` that moves the view is among those commands, and it ends no gesture. A `View` of the view the session holds, which a client sends again as a geometry drag moves the photo's extent, moves nothing and leaves the detail pending.
   - **There is no threshold:** every gesture whose change would rerun a round takes the fitted frame, whatever the round costs. A gesture that reruns none renders the detail on every change. Such a change is a control after the operation, an edit with no whole-image operation, or haze removal's estimate borrowed whole at 100%. A pan renders as it does with no drag.
-- **While a round runs: the interim frame** (planned). Outside a drag, a change that reruns a round would show nothing new until the round ends, which on the Radeon 780M is the 0.8 s and 2.2 s above. So the session first publishes an interim frame of the change, then the exact one.
+- **While a round runs: the interim frame.** Outside a drag, a change that reruns a round would show nothing new until the round ends, which on the Radeon 780M is the 0.8 s and 2.2 s above. So the session first publishes an interim frame of the change, then the exact one.
   - **What it is.** The detail of the same edit, at the same region and scale, rendered by the detail pipeline's own passes. One thing differs: each result a due round would compute is the fitted pipeline's result of the same operation and edit, resampled to the detail's scale. So only what is computed from those results may differ from the exact frame, as a result at the fitted scale differs from one at the detail's: a mask's or a guided filter's edges are softer, and a statistic is the fitted image's. The interim is never exported or saved. The scopes do not count it, a picker does not sample it, and the values under the cursor do not read it.
   - **What an operation declares.** Each scratch buffer that its passes after the whole-image ones bind carries `Scratch::interim` in the operation interface (`crates/plugin/src/operation.rs`):
     - `Interim::Resample { width, height, channels }`: the buffer is a grid of `f32` values, its channels interleaved, covering the whole-image stage. The engine resamples it bilinearly to the detail's grid.
@@ -47,7 +47,7 @@ The Viewer only fits the photo. Zooming it, to 100% above all, where the screen 
   - the detail reads what they write (its source after a raw-stage change, a whole-image result it borrows that runs again);
   - a tool's picker measures in them;
   - the fitted frame has followed a drag for 100 ms, so the scopes and the overview follow it about ten times a second;
-  - the frame is an interim, which reads the fitted results (planned, While a round runs).
+  - the frame is an interim, which reads the fitted results (While a round runs).
 
   Each frame is a sequence of bounded turns, published with its last. The detail's chunks come first and the fitted frame's after them, or the fitted passes' chunks come first where the two join ([0112](0112-the-live-render-in-bounded-submissions.md)).
 - **One budget** for the session. The detail pipeline's buffers are counted beside the fitted pipeline's: about 88 MB each at 2400×1600 with the margin, and about 530 MB in all with its display buffers. Its whole-image scratch is counted too. Where the detail takes them past the budget, these steps follow in order:
@@ -71,10 +71,10 @@ The Viewer only fits the photo. Zooming it, to 100% above all, where the screen 
 **The frame.** `Frame` gains:
 
 - `place: FramePlace { scale, origin, extent }`: the scale the frame was rendered at, its corner in the output image at that scale, and the output image at full resolution. At Fit the scale is the fitted one and the origin (0, 0).
-- `overview: Option<Overview { buffer, width, height }>`: the fitted pipeline's frame while zoomed past Fit. It is `None` at Fit, in a detail frame whose fitted frame follows (One turn a frame) and while a drag leaves the detail pending. A later `Frame` then carries it, the next one, of the same commands, where no command comes first, so a frame never shows the fitted frame of another edit than its detail's. An interim frame carries it, and so does the exact frame after it, the same buffer again (planned). A client draws it, enlarged to the zoom, wherever the detail frame does not reach yet, as darktable draws its preview pipe's image while its full pipe catches up.
+- `overview: Option<Overview { buffer, width, height }>`: the fitted pipeline's frame while zoomed past Fit. It is `None` at Fit, in a detail frame whose fitted frame follows (One turn a frame) and while a drag leaves the detail pending. A later `Frame` then carries it, the next one, of the same commands, where no command comes first, so a frame never shows the fitted frame of another edit than its detail's. An interim frame carries it, and so does the exact frame after it, the same buffer again. A client draws it, enlarged to the zoom, wherever the detail frame does not reach yet, as darktable draws its preview pipe's image while its full pipe catches up.
 - `detail_pending: bool`: `true` when zoomed past Fit, where the frame stands in for the exact detail, which follows. There are two such frames:
   - while a drag upstream of a whole-image operation leaves the detail pending (Whole-image results), the fitted pipeline's frame, its `place` the fitted one, with no overview, which the client draws enlarged to the zoom;
-  - the interim frame (planned, While a round runs), at the detail's `place`, with its overview.
+  - the interim frame (While a round runs), at the detail's `place`, with its overview.
 
   The client draws each by its `place`, as any frame. It never takes a pending frame as the view's last word: the values under the cursor read nothing in it, and a headless client that keeps a view's frame waits for one not pending. It is `false` otherwise.
 - `buffer` is the image shown: the detail pipeline's while zoomed, the interim included, and the fitted one's at Fit and while a drag leaves the detail pending. Each has its own pair of display buffers, written alternately ([0017](0017-threads-and-the-engines-session.md)).
@@ -116,7 +116,7 @@ The Viewer only fits the photo. Zooming it, to 100% above all, where the screen 
   - A detail frame at a scale below 1 equals the same region of the fitted viewport at that scale wherever a fitted viewport has that output's size.
   - The scopes and a pick are the same at Fit and at 100%.
   - A drag whose change would rerun a whole-image round runs none until it ends or another command comes, and the detail its end renders is the same exact frame.
-  - Planned: where a change makes an interim, the exact frame that follows it equals, bit for bit, the frame of a session that made none.
+  - Where a change makes an interim, the exact frame that follows it equals, bit for bit, the frame of a session that made none.
 - Measured on the M4, the 7R V's 61 MP photo at 2400×1600 (engine.md, The zoomed view, step 7):
   - An exposure change at 100% takes 13.8 to 14.3 ms from its command to the detail's frame, with 9.6 ms of GPU time. At Fit it takes 10.0 to 10.5 ms, and with both pipelines in one frame 21.3 to 22.3 ms, the fitted frame following at 22.7 to 23.5 ms.
   - Entering 100% takes 25 to 27 ms.
@@ -135,5 +135,5 @@ The Viewer only fits the photo. Zooming it, to 100% above all, where the screen 
   6. a tiled viewport;
   7. timings, the detail first and the budget.
 
-  All seven are built. The interim frame (While a round runs) is planned after them, with its tests in engine.md (The zoomed view). The first operation to opt in is the Colour Equalizer.
+  All seven are built, and the interim frame (While a round runs) after them, with its tests in engine.md (The zoomed view). The first operation to opt in is the Colour Equalizer.
 - Several photos (Phase 3) zoom their stills with the same pipe kind, each cell's region from its own source.

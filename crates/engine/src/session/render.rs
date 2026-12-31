@@ -18,7 +18,8 @@
 //! pipe, in submissions of bounded GPU time (decision 112), into the display buffers, with
 //! the scopes' count and the colour pickers' reductions; the raw's histogram counted where
 //! the edit reads it, and the frame rendered again where it went out stale (decision 87);
-//! the fitted frame that follows the detail (decision 99).
+//! the fitted frame that follows the detail, and the exact frame that follows an interim
+//! one (decision 99).
 
 use std::collections::BTreeSet;
 use std::sync::PoisonError;
@@ -28,8 +29,8 @@ use std::time::{Duration, Instant};
 use super::Poison;
 use super::view::{bound_detail, detail_anticipate, detail_region, viewport_limits};
 use super::{
-    Detail, Display, Engine, Event, Frame, Overview, SessionError, drag_freeze, photo_mode,
-    pickers, readouts, tool_view,
+    Detail, DetailPending, Display, Engine, Event, Frame, Overview, SessionError, drag_freeze,
+    photo_mode, pickers, readouts, tool_view,
 };
 #[cfg(test)]
 use crate::compute::ComputeError;
@@ -225,6 +226,35 @@ impl Engine {
         };
         // As the drag's step it follows, while the gesture is under way.
         let rendered = self.render(since, self.dragging(true), &mut events);
+        self.view.answer(&rendered, &mut events, 0);
+        match rendered {
+            Ok(Some(frame)) => events.push(Event::Frame(frame)),
+            Ok(None) => {}
+            Err(error) => events.push(Event::Failed(error)),
+        }
+        events
+    }
+
+    /// No wait while an interim frame stands in for the detail's exact frame (decision 99):
+    /// the engine thread takes what has arrived, and renders it where nothing has; `None`
+    /// otherwise.
+    pub(super) fn round_wait(&self) -> Option<Duration> {
+        self.view.round_behind.map(|_| Duration::ZERO)
+    }
+
+    /// The exact frame an interim one stood in for (decision 99): the detail's rounds, tile
+    /// by tile, then its passes, beside the fitted frame the interim went out with, which
+    /// the frame carries again and the scopes and the Colour picker have read already. Its
+    /// latency counts from the first command the interim answered. A render that fails
+    /// leaves the exact frame to the next command's.
+    pub(super) fn round_frame(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        let Some(since) = self.view.round_behind else {
+            return events;
+        };
+        self.view.exact_round = true;
+        let rendered = self.render(since, false, &mut events);
+        self.view.exact_round = false;
         self.view.answer(&rendered, &mut events, 0);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
@@ -568,6 +598,10 @@ impl Engine {
         // Since when the fitted frame has followed the detail, should it still: any render
         // but a detail's first renders it.
         let behind = self.view.overview_behind.take();
+        // Since when an interim frame has stood in for the detail's exact one, which this
+        // render answers too; and whether it is the exact frame (`Self::round_frame`).
+        let round_behind = self.view.round_behind.take();
+        let exact = self.view.exact_round;
         // Any render but a drag's step ends a geometry drag's hold and a slider drag's lower
         // scale or freeze before anything can fail, so one that fails leaves none of them
         // for every later batch to render again (decisions 16, 132 and 176).
@@ -958,7 +992,7 @@ impl Engine {
             let (source, key) = (pipeline.detail_source()).expect("a viewport's first cache point");
             // What the frame shown last is, kept should this render not publish one.
             let was_shown = (open.viewport.detail.as_ref())
-                .map_or((region, scale, anticipate, false, false), |d| {
+                .map_or((region, scale, anticipate, false, None), |d| {
                     (d.region, d.scale, d.anticipate, d.shown, d.pending)
                 });
             let (old, old_display, mut results) = match open.viewport.detail.take() {
@@ -1027,7 +1061,7 @@ impl Engine {
                         scale,
                         anticipate,
                         shown: false,
-                        pending: true,
+                        pending: Some(DetailPending::Drag),
                     });
                     detail_pending = true;
                     break 'detail;
@@ -1101,6 +1135,24 @@ impl Engine {
             // The detail, rendered where the edit, its region or its scale changed it;
             // else the one published, shown again.
             let detail_due = due(&detail, detail_fresh);
+            // Where its rounds are due, outside a drag's step and but for the exact frame
+            // after one, the interim first (decision 99): the detail rendered from the fitted
+            // pipeline's results of this edit, resampled into the buffers the rounds write,
+            // the rounds left to that exact frame. Planned here, run once the fitted chunks
+            // are submitted, should the fitted pipeline then hold each result.
+            let no_interim = exact;
+            #[cfg(test)]
+            let no_interim = no_interim || self.seams.no_interim;
+            let interim = if dragging || no_interim || rounds.is_empty() {
+                None
+            } else {
+                let planned = results.interim(&self.gpu, &rounds, pipeline);
+                pollster::block_on(planned).unwrap_or_else(|error| {
+                    tracing::error!(target: "pipe", "zoom: no interim frame: its kernel: {error}");
+                    None
+                })
+            };
+            let detail_due = detail_due || interim.is_some();
             // The frame shown is this one already: the detail of this very plan at this region
             // and scale, not pending, beside the fitted frame of its pipeline's plan, which went
             // out as its overview, with no round to run and nothing for a tool's picker to
@@ -1115,7 +1167,7 @@ impl Engine {
                 && rounds.is_empty()
                 && probing.is_none()
                 && behind.is_none()
-                && shown == (Some((region, scale)), false)
+                && shown == (Some((region, scale)), None)
             {
                 open.viewport.detail = Some(Detail {
                     pipeline: detail,
@@ -1125,7 +1177,7 @@ impl Engine {
                     scale,
                     anticipate,
                     shown: true,
-                    pending: false,
+                    pending: None,
                 });
                 self.shown_current();
                 self.edit_reread(events);
@@ -1143,18 +1195,20 @@ impl Engine {
             // tool's picker, measuring in the fitted passes, keeps them together. So does
             // a new size beside a plan already rendered, which leaves the frame that
             // follows nothing due to fill its display with; one whose plan is due, as a
-            // held geometry step's (decision 16), follows as any other.
+            // held geometry step's (decision 16), follows as any other. So does an interim,
+            // which reads the fitted results.
             let overdue = behind.is_some_and(|since| since.elapsed() >= OVERVIEW_LAG);
             let deferred = fitted_due
                 && detail_due
                 && !(fresh && pipeline.rendered())
                 && !overdue
                 && probing.is_none()
+                && interim.is_none()
                 && pipeline.lends_current();
             let fitted_due = fitted_due && !deferred;
             // One frame of bounded turns (decisions 99 and 112): the fitted pipeline's
-            // chunks where due, its copy in the last, then the detail's, its copy in its last,
-            // at most two chunks in flight across both.
+            // chunks where due, its copy in the last, then an interim's passes, then the
+            // detail's, its copy in its last, at most two chunks in flight across them all.
             let start = Instant::now();
             let mut flight = pipeline::InFlight::default();
             let fitted = if fitted_due {
@@ -1180,19 +1234,32 @@ impl Engine {
             // own: a round the GPU cannot build or hold leaves the frame at Fit, as a detail
             // it cannot hold does, the fitted frame rendered there, and the next render that
             // wants the detail builds it afresh.
-            // Every fitted chunk done first, so a tile's chunks, outside the two in flight,
-            // never make a third.
-            let fitted = match fitted {
-                Ok(fitted) if !rounds.is_empty() => flight.drain(&self.gpu).map(|()| fitted),
-                fitted => fitted,
+            // An interim's passes instead, once the fitted pipeline holds every result they
+            // read, in a submission of their own among the frame's chunks, the rounds left
+            // to the exact frame; else every fitted chunk done first, so a tile's chunks,
+            // outside the two in flight, never make a third.
+            let interim = interim.filter(|passes| fitted.is_ok() && passes.holds(pipeline));
+            let fitted = match (fitted, &interim) {
+                (Ok(fitted), Some(passes)) => {
+                    passes.submit(&self.gpu, &mut flight).map(|()| fitted)
+                }
+                (Ok(fitted), None) if !rounds.is_empty() => {
+                    flight.drain(&self.gpu).map(|()| fitted)
+                }
+                (fitted, _) => fitted,
             };
-            let rounds = if rounds.is_empty() || fitted.is_err() {
+            let rounds = if rounds.is_empty() || fitted.is_err() || interim.is_some() {
                 (Ok(Timings::default()), None)
             } else {
                 #[cfg(test)]
                 self.seams.in_flight_at_rounds.push(flight.len());
                 #[cfg(test)]
                 self.seams.rounds_ran.push(rounds.operations());
+                #[cfg(test)]
+                {
+                    self.seams.round_tiles.push(rounds.tiles());
+                    self.seams.round_bytes.push(rounds.bytes());
+                }
                 let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
                 let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));
@@ -1297,6 +1364,13 @@ impl Engine {
             if deferred {
                 self.view.overview_behind = Some(behind.unwrap_or(since));
             }
+            // An interim stands in for the exact frame, which renders the detail again from
+            // the operations it stood in for, with the same keys, once the rounds have run.
+            let pending = interim.as_ref().map(|passes| {
+                detail.forget_from(passes.operations());
+                self.view.round_behind = Some(round_behind.unwrap_or(since));
+                DetailPending::Interim
+            });
             let buffer = detail_display.buffers[detail_next].clone();
             open.viewport.detail = Some(Detail {
                 pipeline: detail,
@@ -1306,7 +1380,7 @@ impl Engine {
                 scale,
                 anticipate,
                 shown: true,
-                pending: false,
+                pending,
             });
             if peak > open.viewport.zoom_peak {
                 open.viewport.zoom_peak = peak;
@@ -1325,10 +1399,13 @@ impl Engine {
             open.history.published(published);
             // The scopes and the Colour picker read the fitted frame, so they give the
             // same values at every zoom (decisions 19, 79 and 99): where it follows, as
-            // it does; while a view is on, the edit's beside it (decision 107).
+            // it does; while a view is on, the edit's beside it (decision 107). The exact
+            // frame after an interim carries the interim's again, read once.
             self.probed(probing, recorded, events);
             let whole = [desc.width, desc.height];
-            let read = (overview.as_ref()).and_then(|o| self.frame_read(&o.buffer, whole));
+            let counted = exact && !rendered_fitted;
+            let overview_read = overview.as_ref().filter(|_| !counted);
+            let read = overview_read.and_then(|o| self.frame_read(&o.buffer, whole));
             if let Some((read, size)) = read {
                 self.count(&read, size, self.applied, events);
                 self.sample(&read, size, events);
@@ -1342,14 +1419,14 @@ impl Engine {
                 latency_ms: since.elapsed().as_secs_f64() * 1e3,
                 place: FramePlace::detail(extent, region, scale),
                 overview,
-                detail_pending: false,
+                detail_pending: pending.is_some(),
             }));
         }
         // At Fit the detail pipeline is kept, not rendered; past it, a gesture's change
         // leaves it pending, the fitted frame standing in for it.
         if let Some(detail) = &mut open.viewport.detail {
             detail.shown = false;
-            detail.pending = detail_pending;
+            detail.pending = detail_pending.then_some(DetailPending::Drag);
         }
         // A lowered drag's frame at its own bounds' scale, which a client draws resampled to
         // the fitted size, as a held one (decision 132).
@@ -1367,7 +1444,7 @@ impl Engine {
         if fitted_current
             && display.place == Some(place)
             && probing.is_none()
-            && shown == (None, detail_pending)
+            && shown == (None, detail_pending.then_some(DetailPending::Drag))
         {
             self.shown_current();
             self.edit_reread(events);

@@ -125,7 +125,8 @@ fn slow(lowers: bool, freezes: bool) -> Driven {
 
 /// Opens `path` with the colour equalizer on and its White point moved, at `zoom_to`, its
 /// brightness set to `value`, its frames rendered, the fitted one beside a detail too: the
-/// events of the brightness's change.
+/// events of the brightness's change and of the idle turn after it, which past Fit brings
+/// the exact frame after the interim (decision 99).
 fn opened_at(driven: &mut Driven, path: &Path, zoom_to: ViewScale, value: f32) -> Vec<Event> {
     driven.open(path);
     let events = driven.run([
@@ -139,9 +140,9 @@ fn opened_at(driven: &mut Driven, path: &Path, zoom_to: ViewScale, value: f32) -
     if zoom_to != ViewScale::Fit {
         driven.run([zoom(zoom_to)]);
     }
-    let events = driven.run([brightness(value, true)]);
+    let mut events = driven.run([brightness(value, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    driven.idle_turn();
+    events.extend(driven.idle_turn());
     events
 }
 
@@ -386,8 +387,9 @@ fn the_release_and_a_cancel_of_a_frozen_drag_render_a_fresh_session_s_frame() {
     // The release at the last step's value, which changes nothing of the edit, and the
     // cancel, which puts back the brightness before the drag: each the ordinary layout's
     // exact frame, bit for bit a fresh session's, the detail's past Fit, rendered as the
-    // drag left it pending. Without the GPU's timestamps no drag freezes, and a release
-    // that leaves nothing to render brings no frame: the last step's is then that frame.
+    // drag left it pending, after its interim at the next idle turn (decision 99). Without
+    // the GPU's timestamps no drag freezes, and a release that leaves nothing to render
+    // brings no frame: the last step's is then that frame.
     let ends: [(&str, Command, f32); 2] = [
         (
             "the release at the last step's value",
@@ -411,8 +413,9 @@ fn the_release_and_a_cancel_of_a_frozen_drag_render_a_fresh_session_s_frame() {
             assert_eq!(lowering(&driven).frozen(), frozen, "{case}");
             assert_eq!(driven.engine.holds(), frozen, "{case}");
             let release = matches!(command, Command::SetControl { .. });
-            let events = driven.run([command]);
+            let mut events = driven.run([command]);
             assert!(failures(&events).is_empty(), "{case}: {events:?}");
+            events.extend(driven.idle_turn());
             assert_eq!(lowering(&driven), Lowering::Undecided, "{case}");
             assert!(!driven.engine.holds(), "{case}");
             assert!(freezing(&driven).is_empty(), "{case}");
@@ -511,7 +514,7 @@ fn a_tool_s_picker_measures_nothing_in_a_frozen_render_and_the_scopes_count_it()
 fn zoomed_the_detail_stays_pending_and_borrows_no_frozen_result() {
     // At 50% and 100% each frozen step renders the fitted frame alone, the detail kept
     // pending, and no operation that freezes lends the detail its result; the release
-    // renders the detail of a session that never dragged. The colour equalizer lends the
+    // renders the interim, then the detail of a session that never dragged. The colour equalizer lends the
     // detail nothing here; that an operation which does never freezes zoomed is held
     // through the planner (`pipeline/tests/drag_freeze.rs`).
     for (photo, zoom_to, case) in cases() {
@@ -534,16 +537,19 @@ fn zoomed_the_detail_stays_pending_and_borrows_no_frozen_result() {
             assert!(first_frame(&events).detail_pending, "{case}, {value}");
             let open = driven.engine.open.as_ref().expect("a photo open");
             let detail = open.viewport.detail.as_ref().expect("the detail kept");
-            assert!(detail.pending, "{case}, {value}");
+            assert_eq!(detail.pending, Some(DetailPending::Drag), "{case}, {value}");
             let plan = fitted_plan(&driven);
             let lent = (plan.operations.iter())
                 .filter(|op| op.frozen.is_some())
                 .filter_map(|op| plan.lends(op));
             assert_eq!(lent.count(), 0, "{case}, {value}");
         }
+        // The release: the interim, then at the idle turn the exact frame (decision 99).
         let events = driven.run([brightness(0.8, true)]);
         assert!(failures(&events).is_empty(), "{case}: {events:?}");
-        let frame = first_frame(&events);
+        assert!(first_frame(&events).detail_pending, "{case}: the interim");
+        let exact = driven.idle_turn();
+        let frame = first_frame(&exact);
         assert!(!frame.detail_pending, "{case}");
         let settled = pixels(&driven.gpu, frame);
         assert!(

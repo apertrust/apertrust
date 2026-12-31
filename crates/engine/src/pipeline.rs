@@ -1657,6 +1657,29 @@ impl Pipeline {
         self.rendered.clear();
     }
 
+    /// Forgets what the last render wrote from the first of the operations `ids` on, so the
+    /// next runs their passes and every one after them again, whatever their keys: for a
+    /// zoomed detail rendered from whole-image results that stood in for its rounds' (the
+    /// interim, decision 99), whose exact frame has the same keys. What the cache points
+    /// before them hold stays.
+    pub(crate) fn forget_from(&mut self, ids: &[&str]) {
+        let Some(first) = (self.plan.operations.iter()).position(|op| ids.contains(&op.id)) else {
+            return;
+        };
+        for (held, &op) in self.held.iter_mut().zip(&self.plan.cached) {
+            if op >= first {
+                *held = None;
+            }
+        }
+        // The edited operation's input, held where that operation is after the first.
+        if let Some(edit) = &mut self.edit
+            && edit.held.is_some_and(|(op, _)| op > first)
+        {
+            edit.held = None;
+        }
+        self.rendered.clear();
+    }
+
     /// Whether the last render rendered the plan as it is: the output holds it, and a
     /// render now would only run the passes after the newest cache point again.
     pub fn rendered(&self) -> bool {
@@ -1721,6 +1744,42 @@ impl Pipeline {
         let key = self.plan.lends(op)?;
         let buffers = op.scratch.iter().map(|&i| self.scratch[i].clone());
         Some((key, buffers.collect()))
+    }
+
+    /// Operation `id` and its scratch buffers, in its own order, with what the zoomed
+    /// interim takes for each (`PlannedOperation::interim`; decision 99), where an untiled viewport's plan of the ordinary layout
+    /// has the operation and its whole-image passes: what a detail's interim frame resamples
+    /// while its round runs, once [`Self::holds_whole_image`]. `None` in any other plan, as
+    /// a tiled viewport, whose tiles share their scratch.
+    pub(crate) fn whole_image_result(
+        &self,
+        id: &str,
+    ) -> Option<(&PlannedOperation, Vec<wgpu::Buffer>)> {
+        let at = self.whole_image_at(id)?;
+        let op = &self.plan.operations[at];
+        let buffers = op.scratch.iter().map(|&i| self.scratch[i].clone());
+        Some((op, buffers.collect()))
+    }
+
+    /// Whether operation `id`'s scratch holds all its whole-image passes' result of this
+    /// plan, as rendered or as the chunks submitted so far settle it, in a plan
+    /// [`Self::whole_image_result`] gives buffers of.
+    pub(crate) fn holds_whole_image(&self, id: &str) -> bool {
+        self.whole_image_at(id).is_some_and(|at| {
+            let key = self.plan.operations[at].whole_image.map(|whole| whole.key);
+            self.results[at].whole == key
+        })
+    }
+
+    /// Where operation `id` is in an untiled viewport's plan of the ordinary layout, with
+    /// whole-image passes.
+    fn whole_image_at(&self, id: &str) -> Option<usize> {
+        if !matches!(self.plan.pipe, Pipe::Viewport { .. }) || self.plan.tiled.is_some() {
+            return None;
+        }
+        let at = self.plan.operations.iter().position(|op| op.id == id)?;
+        let op = &self.plan.operations[at];
+        (op.whole_image.is_some() && op.frozen.is_none()).then_some(at)
     }
 
     /// Whether what a detail reads of this pipeline holds what its plan gives it already

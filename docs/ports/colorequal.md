@@ -175,15 +175,17 @@ During a slow slider drag of a tool before it, the colour equalizer keeps the re
 
 ## The zoomed interim
 
-While a zoomed detail's round runs, the session is to show an interim frame first (planned, decision 99; [engine.md](../engine.md#the-zoomed-view)). Its round's results are to be taken from the fitted pipeline's, resampled to the detail's scale. With the guided filter, `prepare` declares an interim for the three buffers `main` reads (`Scratch::interim`):
+While a zoomed detail's round runs, the session first shows an interim frame (decision 99; [engine.md](../engine.md#the-zoomed-view)). Its round's results are taken from the fitted pipeline's, resampled to the detail's scale. With the guided filter, `prepare` declares an interim for the three buffers `main` reads (`Scratch::interim`):
 
 - the prefiltered chromaticity, UV, `Interim::Resample` with 2 channels;
 - the hue and saturation corrections, with 2 channels;
 - the brightness correction, with 1.
 
-Each is a grid of the whole image at the pipe's scale, which the engine can resample bilinearly from the fitted grid to the detail's. Every other buffer is the filter's own working space, which `main` never reads, and keeps `Interim::None`. Without the filter there are no whole-image passes and no round, so nothing is declared.
+Each is a grid of the whole image at the pipe's scale, so the engine resamples it bilinearly from the fitted grid to the detail's. Every other buffer is the filter's own working space, which `main` never reads, and keeps `Interim::None`. Without the filter there are no whole-image passes and no round, so nothing is declared.
 
-The interim differs from the exact frame where the filtered chromaticity or the corrections change faster than the fitted grid can hold them, at colour edges, which come out softer.
+The interim differs from the exact frame where the filtered chromaticity or the corrections change faster than the fitted grid can hold them, at colour edges, which come out softer. That difference is measured as ΔE2000 against the exact frame of the same change, over the rendered region with its margin. The change is an exposure change done, with the colour equalizer moved off its defaults: green hue 30, blue saturation 40, red saturation −50 and white point 1.5. On the session tests' synthetic photos, 84×62, at 100%, 57% and 50%, upright and with a quarter turn, the mean is at most 0.02 and the largest at most 0.13 on the Bayer photo, and 0.49 and 4.79 on the X-Trans one.
+
+`the_interim_stays_within_its_bound_of_the_exact_frame` (`crates/engine/src/session/tests/interim.rs`) holds the synthetic photos to a mean of 0.6 and a largest of 6.0, a quarter over the largest measured.
 
 ## Neighbourhood and scale
 

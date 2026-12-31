@@ -341,12 +341,14 @@ impl Session {
                     let wait = if polling {
                         Some(POLL_INTERVAL)
                     } else {
-                        // A stale frame's retry too, and at once a fitted frame that follows.
+                        // A stale frame's retry too, and at once a fitted frame that follows
+                        // or an exact frame after an interim one.
                         [
                             engine.thumbnail_wait(),
                             wake,
                             engine.stale_wait(),
                             engine.overview_wait(),
+                            engine.round_wait(),
                         ]
                         .into_iter()
                         .flatten()

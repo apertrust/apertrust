@@ -1685,21 +1685,29 @@ pub struct Frame {
     pub latency_ms: f64,
     /// Where it lies in the photo (decision 99): at Fit, the whole photo at the fitted scale
     /// for the bounds it was rendered for, its origin (0, 0); zoomed past Fit, the detail's
-    /// region at the scale rendered, its origin the region's corner, but while the detail
-    /// is pending ([`Self::detail_pending`]), the fitted frame's as at Fit.
+    /// region at the scale rendered, its origin the region's corner, the interim's too,
+    /// but while a drag leaves the detail pending ([`Self::detail_pending`]), the fitted
+    /// frame's as at Fit.
     pub place: FramePlace,
     /// Zoomed past Fit, the fitted viewport's frame, the whole photo at the fitted scale,
     /// which a client draws, enlarged to the zoom, wherever the detail does not reach,
-    /// and which the scopes count and the Colour picker samples (decision 99); `None` at
-    /// Fit and while the detail is pending, where the frame is that, and in a detail
-    /// frame whose fitted frame follows.
+    /// and which the scopes count and the Colour picker samples (decision 99), in the
+    /// first frame that carries it; `None` at Fit and while a drag leaves the detail
+    /// pending, where the frame is that, and in a detail frame whose fitted frame follows.
+    /// An interim carries it, and so does the exact frame after it, the same buffer.
     pub overview: Option<Overview>,
-    /// Zoomed past Fit, whether the detail is pending (decision 99): during a gesture
-    /// whose change would rerun a whole-image round of the detail, the frame is the fitted
-    /// pipeline's, placed as at Fit, which a client draws enlarged where the detail would
-    /// be; the detail, its rounds run, follows the gesture's end, its cancel or any other
-    /// command that keeps the photo open, but a `View` of the view the session holds, which
-    /// moves nothing. `false` otherwise.
+    /// Zoomed past Fit, whether the frame stands in for the exact detail, which follows
+    /// (decision 99). Two frames do:
+    /// - during a gesture whose change would rerun a whole-image round of the detail, the
+    ///   fitted pipeline's frame, placed as at Fit, with no overview, which a client draws
+    ///   enlarged where the detail would be; the detail follows the gesture's end, its
+    ///   cancel or any other command that keeps the photo open, but a `View` of the view
+    ///   the session holds, which moves nothing;
+    /// - outside a gesture, the interim: the detail at its own place, with its overview,
+    ///   its whole-image results the fitted pipeline's resampled; the exact frame follows
+    ///   at the engine thread's first turn with no command waiting.
+    ///
+    /// A client never takes a pending frame as the view's last word. `false` otherwise.
     pub detail_pending: bool,
 }
 
