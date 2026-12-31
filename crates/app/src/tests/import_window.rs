@@ -623,7 +623,7 @@ impl crate::testing::import::Told for Harness<'static, Bench> {
 
 /// The bench on `os`, `size` points large in `which`, Import set to open inside the
 /// main window (`import.window`), with `content` asked for as Import… asks for it,
-/// opened there.
+/// opened there, its footer's buttons in `os`'s order whatever the tests run on.
 fn inside_bench(
     os: OperatingSystem,
     size: egui::Vec2,
@@ -639,6 +639,7 @@ fn inside_bench(
         ..settings
     };
     let mut harness = bench_in(os, &settings, size, 1.0);
+    harness.state_mut().shell.button_order = components::ButtonOrder::of(os);
     harness.run();
     // As the Import… action's ask is answered ([`App::answer`]).
     let ctx = harness.ctx.clone();
