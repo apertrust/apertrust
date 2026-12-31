@@ -125,7 +125,7 @@ pub(super) struct Viewport {
     /// The detail's, its scale the zoom's, through a geometry drag past Fit (decision 16).
     pub(super) detail_holding: pipeline::Holding,
     /// The scale a slider drag at Fit renders at and whether it freezes, chosen once for
-    /// its gesture (decisions 132 and 176).
+    /// its gesture, a lower scale kept only where its trial pays (decisions 132 and 176).
     pub(super) lowering: pipeline::Lowering,
     /// The limits the fitted pipeline's plan was made within: the viewport's, or zoomed the
     /// smaller ones that tile it beside the detail (decision 99), which the edit's frame
@@ -636,8 +636,9 @@ impl Engine {
                 plan_at,
             )
         };
-        // A slider drag's step renders as its gesture chose once its passes had times: at
-        // Fit at a lower scale (decision 132), and at Fit or zoomed frozen (decision 176).
+        // A slider drag's step renders as its gesture chose once its passes had times, and
+        // its trial kept: at Fit at a lower scale (decision 132), and at Fit or zoomed
+        // frozen (decision 176).
         // The fitted pipeline beside the detail is never lowered.
         // A geometry drag's step is held at its own padded plan (decision 16).
         let slider_step = dragging && !moves;
@@ -679,10 +680,12 @@ impl Engine {
                     let frozen = || at(None, true).ok();
                     choice.of(previous, held, from, || hosted(held), frozen)
                 };
-                // A lowered step's cost by the times its trial's step left.
+                // A step's cost on trial by the times its last step left, its frozen passes
+                // left out, as `preview --change` takes it.
                 let cost = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
-                    previous?.drag_cost(&hosted(held), from, &[])
+                    let frozen = pipeline::frozen_after(held, from);
+                    previous?.drag_cost(&hosted(held), from, &frozen)
                 };
                 // A test's lowered drag is kept whatever the GPU's times, as it is chosen.
                 let keep = |fitted_ms, lowered_ms| {

@@ -60,14 +60,11 @@ fn brightness(value: f32, done: bool) -> Command {
     set("brightness", ControlValue::Number(value), done)
 }
 
-/// The open photo's lowering, a trial of a scale as that scale lowered: the seam keeps
-/// every test drag's scale whatever the GPU's times.
+/// The open photo's lowering, a trial as the choice it tries: the seam keeps every test
+/// drag's choice whatever the GPU's times.
 fn lowering(driven: &Driven) -> Lowering {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    match open.viewport.lowering {
-        Lowering::Trying { scale, .. } => Lowering::Lowered(scale),
-        other => other,
-    }
+    open.viewport.lowering.choice()
 }
 
 /// The scale of a frame of the photo in `events` lowered to `scale` of the fitted one in

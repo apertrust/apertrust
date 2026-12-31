@@ -220,6 +220,17 @@ impl DragChoice {
     }
 }
 
+/// The operations a step of `plan` freezes, as indices into its operations: those after
+/// `from`, the first the drag's tool binds, with a frozen key; none in a plan of the
+/// ordinary layout. A step's cost leaves their frozen passes out, though the first frozen
+/// step runs them ([`Pipeline::drag_cost`]).
+pub fn frozen_after(plan: &Plan, from: usize) -> Vec<usize> {
+    (plan.operations.iter().enumerate())
+        .filter(|&(at, op)| at > from && op.frozen.is_some())
+        .map(|(at, _)| at)
+        .collect()
+}
+
 /// The operations of `plan` that freeze in it, its plan of the frozen layout's operations
 /// with a frozen key, in its order: none in a plan of the ordinary layout.
 pub fn frozen_operations(plan: &Plan) -> Vec<&'static str> {

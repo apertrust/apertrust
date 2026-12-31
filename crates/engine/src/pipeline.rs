@@ -54,7 +54,7 @@ use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
 pub(crate) use chunks::{Chunks, InFlight, Parts, PassTimes};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
-pub use drag_freeze::{DragChoice, DragChosen, Frozen, frozen_operations};
+pub use drag_freeze::{DragChoice, DragChosen, Frozen, frozen_after, frozen_operations};
 pub(crate) use drag_scale::drag_scale_within;
 pub use drag_scale::{
     DRAG_BUDGET, DRAG_GAIN, DRAG_SCALES, DRAG_TARGET, DragCost, Lowering, drag_scale, lowered,

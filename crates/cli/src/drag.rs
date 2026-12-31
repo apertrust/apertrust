@@ -19,10 +19,11 @@
 //! the release, as a slider sends them. Each step re-plans as the session does at Fit:
 //! holding the fitted viewport's scale through a geometry drag (decision 16), and as a slow
 //! drag chose once its passes had times, frozen, lowered or both (decisions 132 and 176),
-//! the release at the fitted scale; takes the plan, rebuilt or in place, and renders, as
+//! a lower scale on trial until a steady step at it has times, the release at the fitted
+//! scale; takes the plan, rebuilt or in place, and renders, as
 //! `preview`'s exposure changes do. Each step's time to the frame, the re-plan's apart, its
-//! GPU time, the cost its passes' last times predict, its scale and what it freezes are
-//! printed, then the steps' median, 95th percentile and worst, the release's apart, and the
+//! GPU time, the cost its passes' last times predict, its scale, what it freezes and what
+//! it did to the trial are printed, then the steps' median, 95th percentile and worst, the release's apart, and the
 //! ΔE2000 between the last step's frame and the release's. Before the steps, the cost of
 //! the first by the start's times, the scale it gives, and the gesture's choice with its
 //! frozen cost.
@@ -394,6 +395,7 @@ pub(crate) async fn time(
         };
         // A step frozen and lowered as the session's are at Fit, the release at the fitted
         // scale in the ordinary layout.
+        let before = lowering;
         let planned = if dragging {
             let at = |scale, frozen| plan.at(&stepped, scale, frozen);
             let choose = |held: &pipeline::Plan| plan.choice(&pipeline, held, &stepped, changes);
@@ -413,7 +415,12 @@ pub(crate) async fn time(
             [] => String::new(),
             froze => format!(", frozen: {}", froze.join(", ")),
         };
-        let scale = format!("{lowered}{held}{frozen}");
+        let trial = if dragging {
+            trial(before, lowering)
+        } else {
+            String::new()
+        };
+        let scale = format!("{lowered}{held}{frozen}{trial}");
         let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
@@ -491,6 +498,21 @@ pub(crate) async fn time(
     Ok(())
 }
 
+/// What a step did to its gesture's trial (decision 132, A trial first), its choice
+/// `before` it and `after`: `, on trial` while it lasts, then whether the step it was
+/// judged on paid, and the choice the gesture keeps.
+fn trial(before: Lowering, after: Lowering) -> String {
+    if matches!(after, Lowering::Trying { .. }) {
+        ", on trial".to_owned()
+    } else if !matches!(before, Lowering::Trying { .. }) {
+        String::new()
+    } else if after == before.choice() {
+        ", its trial paid".to_owned()
+    } else {
+        format!(", its trial did not pay: {}", after.name())
+    }
+}
+
 /// A rendered frame: its size and its pixels, sRGB-encoded.
 struct Frame {
     width: u32,
@@ -552,11 +574,7 @@ fn step_cost(
     changes: &[Change],
 ) -> Option<DragCost> {
     let first = moved_from(planned, changes)?;
-    let frozen = (planned.operations.iter().enumerate())
-        .filter(|(at, op)| *at > first && op.frozen.is_some())
-        .map(|(at, _)| at)
-        .collect::<Vec<_>>();
-    pipeline.drag_cost(planned, first, &frozen)
+    pipeline.drag_cost(planned, first, &pipeline::frozen_after(planned, first))
 }
 
 /// Whether `changes` move a parameter of the operation `id`, from one value to another.

@@ -247,3 +247,26 @@ fn the_last_step_s_frame_is_compared_with_the_release_s_at_the_same_size() {
         "not compared, 2×1 against 4×2: the step was lowered"
     );
 }
+
+/// A step on trial says so, and the step that ends it whether the step it was judged on
+/// paid, with the choice the gesture keeps where it did not; a step of no trial says
+/// nothing.
+#[test]
+fn a_step_says_what_it_did_to_the_trial() {
+    let trying = Lowering::Trying {
+        scale: 0.25,
+        frozen: true,
+        fitted_ms: 100.0,
+        steady: false,
+    };
+    let kept = Lowering::Frozen(Some(0.25));
+    assert_eq!(trial(Lowering::Undecided, trying), ", on trial");
+    assert_eq!(trial(trying, trying), ", on trial");
+    assert_eq!(trial(trying, kept), ", its trial paid");
+    assert_eq!(
+        trial(trying, Lowering::Frozen(None)),
+        ", its trial did not pay: frozen at the fitted scale"
+    );
+    assert_eq!(trial(kept, kept), "");
+    assert_eq!(trial(Lowering::Undecided, Lowering::Fitted), "");
+}

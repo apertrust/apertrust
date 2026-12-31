@@ -57,6 +57,7 @@ The gesture's choice, `Lowering` in `pipeline/drag_scale.rs`, gains whether the 
 3. **Still past the budget,** decision 132 would lower the frozen gesture, choosing the scale from the frozen cost, so that it would be frozen and lowered.
 4. **Only where freezing is sharper:** the gesture freezes only where the scale steps 2 and 3 give it is sharper than the one decision 132 gives the exact cost, or where decision 132 gives none, as with `engine.lower_slow_drags` off. Otherwise decision 132 lowers it alone. A freeze that lowers the drag no less shows the same picture, while its first step and its release each pay for the change of layout: in `preview --change` on the M4, the 7R V's first step took 30.2 to 31.3 ms frozen and lowered to 1/2 against 22.0 to 22.6 ms lowered to 1/2 alone, and its release 63.2 to 65.7 ms against 50.1 to 54.3.
 5. **Where no operation would freeze,** or `engine.freeze_slow_drags` is off, decision 132's choice is made as now. With `engine.lower_slow_drags` off, a gesture may freeze but is never lowered.
+6. **A frozen and lowered choice is a trial,** as decision 132's lowered one is, since its scale is the same prediction. The first frozen step runs every pass to fill the frozen results, so the trial is judged on the second, the first steady one, once it has times. It is kept where that step's GPU time, its frozen passes left out, is at least a quarter below the frozen cost at the fitted scale (`DRAG_GAIN`). Otherwise the gesture stays frozen at the fitted scale for the rest of its steps, `Frozen(None)`, which keeps the freeze's gain and drops only the lowering that did not pay. The step that goes there re-plans the frozen layout at the fitted scale and runs every pass again, as any change of the gesture's scale does (Rendering). A gesture steps back at most once and never forward again. Frozen at the fitted scale needs no trial, since its cost is measured, not predicted.
 
 Freezing comes before lowering where it keeps the photo sharper. Its approximation is in a heavy operation's whole-image results alone, which a lower scale changes too (decision 15's measured gap).
 
@@ -101,7 +102,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 
 ### Measuring
 
-- **Under `-d perf`** the live frame's line names the operations the step's plan freezes (`frozen: colorequal`), the first frozen step's too, which runs them in full. `preview --change` prints the gesture's choice, exact, frozen, frozen and lowered, or lowered alone, and each step's GPU time beside its predicted cost.
+- **Under `-d perf`** the live frame's line names the operations the step's plan freezes (`frozen: colorequal`), the first frozen step's too, which runs them in full. `preview --change` prints the gesture's choice, exact, frozen, frozen and lowered, or lowered alone, and each step's GPU time beside its predicted cost, marking the steps on trial and the step that judges the trial with its verdict.
 - **The issue's measurement,** `apertrust-cli -d perf preview FILE --changes 20 --change exposure.exposure=0:1` with the colour equalizer in the edit, then through the session, `preview --zoom 0.1`. It is run before and after (`--conf engine.freeze_slow_drags=false` for before), on the M4, the Radeon 780M and the RTX 5060, on the 7R V's 61 MP raw at 2400×1600 and `mire1.cr2` at 1424×1899. Each pull request reports:
   - each step's GPU time and its input-to-frame time, the median and the 95th percentile;
   - the release's time and the gesture's choice;
@@ -123,7 +124,8 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - it changes with any pass's uniforms, tables, size or bindings, with the instance number and with the scale;
   - the planner refuses a frozen pass that is not a whole-image pass, or that binds the output;
   - a step freezes only the operations after its first, none where the frozen layout passes the budget, and none the detail borrows while zoomed;
-  - the choice gives exact, frozen, frozen and lowered, or lowered alone where freezing would lower no less, from a table of exact and frozen costs.
+  - the choice gives exact, frozen, frozen and lowered, or lowered alone where freezing would lower no less, from a table of exact and frozen costs;
+  - a frozen and lowered choice's trial is judged on its second frozen step, not its first, against the frozen cost at the fitted scale, and falls back to frozen at the fitted scale where it does not pay (`pipeline/drag_scale.rs`).
 - **In each operation's crate:** its two layouts have the same passes, kinds, flags, sizes, uniforms and tables, at each case's settings.
 - **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass at its defaults, so such a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
   - the frozen layout's render equals the ordinary layout's bit for bit;
