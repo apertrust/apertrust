@@ -147,6 +147,9 @@ pub(super) struct Seams {
     /// (decision 132). With none, a test's drag is never lowered, whatever the GPU's
     /// times, so a slow software GPU's drags render fitted as each test expects.
     pub(super) drag_budget: Option<[f64; 2]>,
+    /// Whether a test's drag's trials fail, whatever the GPU's times, as a lower scale
+    /// that does not pay; else, with a budget set, they pay (decision 132).
+    pub(super) trials_fail: bool,
     /// Where the sample photos' releases are looked up and got, in place of
     /// `samples::DOWNLOADS`.
     pub(super) samples_downloads: Option<String>,

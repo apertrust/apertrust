@@ -26,6 +26,7 @@ use apertrust_tools::processing::levels::Levels;
 use apertrust_tools::processing::rotate_and_perspective::{
     ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
+use apertrust_tools::processing::vignetting::Vignetting;
 
 use super::*;
 use crate::pipeline::Lowering;
@@ -265,6 +266,67 @@ fn a_drag_lowers_with_levels_on_at_its_defaults() {
     let (lowered, scales) = dragged(&mut driven, [0.6, 0.7, 0.8]);
     assert_eq!(lowered, Lowering::Lowered(QUARTER));
     assert!(scales.iter().all(|&scale| scale < fitted_scale_of(&driven)));
+    remove(&path);
+}
+
+/// The states a drag of Sample's brightness through `values` took at each step, undone by
+/// its release at 0.5: a trial as its choice, marked.
+fn tried(driven: &mut Driven, values: [f32; 3]) -> Vec<(bool, Lowering)> {
+    let mut states = Vec::new();
+    for value in values {
+        let events = driven.run([brightness(value, false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let state = open.viewport.lowering;
+        states.push((matches!(state, Lowering::Trying { .. }), state.choice()));
+    }
+    driven.run([brightness(0.5, true)]);
+    states
+}
+
+/// A drag's trial holds for the tool's next drags: a scale that did not pay is not tried
+/// again, and one that paid needs no new trial, until the viewport's bounds or the edit's
+/// operations change, when the next drag is tried afresh (decision 132).
+#[test]
+fn a_drag_s_trial_holds_until_the_bounds_or_the_operations_change() {
+    static TOOLS: [&dyn ProcessingTool; 2] = [&Sample, &Vignetting];
+    let path = scratch("drag-scale-remembered");
+    let mut driven = slow(&TOOLS);
+    driven.open(&path);
+    driven.run([brightness(0.5, true)]);
+    if !timestamps(&driven) {
+        remove(&path);
+        return;
+    }
+    let values = [0.6, 0.7, 0.8];
+    let (fitted, low) = (Lowering::Fitted, Lowering::Lowered(QUARTER));
+    let (trying, kept) = ((true, low), (false, low));
+    // The first drag's trial does not pay: fitted from its second step.
+    driven.engine.seams.trials_fail = true;
+    let back = [trying, (false, fitted), (false, fitted)];
+    assert_eq!(tried(&mut driven, values), back, "the trial");
+    // The next stays fitted though a trial would pay now.
+    driven.engine.seams.trials_fail = false;
+    let not_tried = [(false, fitted); 3];
+    assert_eq!(tried(&mut driven, values), not_tried, "remembered");
+    // Other bounds: tried afresh, and it pays.
+    let resize = Command::Resize {
+        width: 48,
+        height: 48,
+    };
+    driven.run([resize]);
+    assert_eq!(tried(&mut driven, values), [trying, kept, kept], "resized");
+    // Kept at once though a trial would fail now.
+    driven.engine.seams.trials_fail = true;
+    assert_eq!(tried(&mut driven, values), [kept; 3], "remembered, kept");
+    // Vignetting's first change adds its operation: tried afresh, and it fails.
+    driven.run([Command::SetControl {
+        tool: "vignetting".to_owned(),
+        control: "size".to_owned(),
+        value: ControlValue::Number(60.0),
+        done: true,
+    }]);
+    assert_eq!(tried(&mut driven, values), back, "another operation");
     remove(&path);
 }
 

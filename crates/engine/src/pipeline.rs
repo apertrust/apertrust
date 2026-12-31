@@ -33,6 +33,7 @@ mod builder;
 mod chunks;
 mod describe;
 mod drag_freeze;
+mod drag_memory;
 mod drag_scale;
 mod hold;
 mod kernels;
@@ -55,10 +56,11 @@ pub(crate) use chunks::{Chunks, InFlight, Parts, PassTimes};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
 pub use drag_freeze::{DragChoice, DragChosen, Frozen, frozen_after, frozen_operations};
+pub use drag_memory::{DragMemory, DragTrials};
 pub(crate) use drag_scale::drag_scale_within;
 pub use drag_scale::{
-    DRAG_BUDGET, DRAG_GAIN, DRAG_SCALES, DRAG_TARGET, DragCost, Lowering, drag_scale, lowered,
-    pays, scale_name, viewport_bounds,
+    DRAG_BUDGET, DRAG_GAIN, DRAG_SCALES, DRAG_TARGET, DragCost, DragJudge, Lowering, drag_scale,
+    lowered, pays, scale_name, viewport_bounds,
 };
 pub use hold::{BAND, Fitting, Hold, Holding};
 use hold::{headroom, padded};

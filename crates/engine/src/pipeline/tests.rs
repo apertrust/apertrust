@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 mod drag_freeze;
+mod drag_memory;
 mod notes;
 mod reuse;
 

@@ -26,7 +26,7 @@
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use super::{CHUNK_BOUND, DragChosen, Pipe, Plan, PlanError};
+use super::{CHUNK_BOUND, DragChosen, DragTrials, Pipe, Plan, PlanError};
 
 /// The GPU time a drag's step may take at the fitted scale, in milliseconds: one frame at
 /// 60 Hz. A drag whose step costs no more stays at the fitted scale.
@@ -97,6 +97,29 @@ pub fn pays(fitted_ms: f64, lowered_ms: f64) -> bool {
     lowered_ms <= fitted_ms * (1.0 - DRAG_GAIN)
 }
 
+/// What judges a gesture's trial (decision 132, A trial first): `cost`, the cost of the
+/// step on trial by the times the step before it left, its frozen passes left out; `keep`,
+/// whether a step of that GPU time pays against the step one level sharper, [`pays`]
+/// outside the tests; and `trials`, what the tool's earlier drags' trials found, which a
+/// gesture recalls before trying a choice and adds its own verdict to.
+#[derive(Debug)]
+pub struct DragJudge<'a, Cost, Keep> {
+    cost: Cost,
+    keep: Keep,
+    trials: DragTrials<'a>,
+}
+
+impl<'a, Cost, Keep> DragJudge<'a, Cost, Keep>
+where
+    Cost: FnOnce(&Plan) -> Option<DragCost>,
+    Keep: FnOnce(f64, f64) -> bool,
+{
+    /// The judge of a trial by `cost` and `keep`, with the tool's `trials`.
+    pub fn new(cost: Cost, keep: Keep, trials: DragTrials<'a>) -> Self {
+        Self { cost, keep, trials }
+    }
+}
+
 /// How `scale`, one of [`DRAG_SCALES`], is written: `1/√2`, `1/2`, `1/(2√2)` or `1/4`; any
 /// other scale as a number.
 pub fn scale_name(scale: f64) -> String {
@@ -110,7 +133,8 @@ pub fn scale_name(scale: f64) -> String {
 /// step's passes all have times, then exact at the fitted scale or a lower one, or frozen
 /// at either, held until the gesture ends. A lower scale, frozen or not, is a trial until a
 /// steady step at it has times: it is kept if it [`pays`], else the gesture goes one level
-/// sharper, to the fitted scale, frozen where it was.
+/// sharper, to the fitted scale, frozen where it was. A trial's outcome holds for the
+/// tool's next drags while the edit's operations and the bounds hold ([`DragTrials`]).
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub enum Lowering {
     /// A pass the step reruns has no time yet: the steps render exactly at the fitted
@@ -251,15 +275,16 @@ impl Lowering {
     ///
     /// - decided lowered or frozen, the plan `at` makes at its scale, the viewport's bounds
     ///   times it ([`lowered`]), `None` the fitted scale, in the frozen layout where frozen;
-    ///   while a lower scale is a trial whose last step was steady, once `cost` gives the
-    ///   cost of that plan as `hold` takes it by the times that step left, its frozen passes
-    ///   left out, `keep` is asked with the GPU time of the step one level sharper and this
-    ///   one's, and where it says no the gesture goes one level sharper for good, to
-    ///   `fitted` or, frozen, to its plan in the frozen layout;
+    ///   while a lower scale is a trial whose last step was steady, once `judge`'s `cost`
+    ///   gives the cost of that plan as `hold` takes it, its `keep` is asked with the GPU
+    ///   time of the step one level sharper and this one's, and where it says no the
+    ///   gesture goes one level sharper for good, to `fitted` or, frozen, to its plan in
+    ///   the frozen layout; the verdict is added to its `trials`;
     /// - undecided, `fitted`, unless `choose` gives the gesture's choice for it, `fitted`
     ///   as `hold` takes it, by the step's cost by its passes' last times
     ///   ([`Lowering::choose`]); `None` while a pass has no time; a lower scale it gives,
-    ///   frozen or not, is a trial;
+    ///   frozen or not, is a trial, unless `judge`'s `trials` hold its verdict, which the
+    ///   gesture then takes at once;
     /// - otherwise `fitted`.
     ///
     /// Each plan goes through `hold`, decision 16's hold through a geometry drag, which is
@@ -271,9 +296,13 @@ impl Lowering {
         mut hold: impl FnMut(Plan) -> Plan,
         at: impl Fn(Option<f64>, bool) -> Result<Plan, PlanError>,
         choose: impl FnOnce(&Plan) -> Option<DragChosen>,
-        cost: impl FnOnce(&Plan) -> Option<DragCost>,
-        keep: impl FnOnce(f64, f64) -> bool,
+        judge: DragJudge<'_, impl FnOnce(&Plan) -> Option<DragCost>, impl FnOnce(f64, f64) -> bool>,
     ) -> Plan {
+        let DragJudge {
+            cost,
+            keep,
+            mut trials,
+        } = judge;
         let planned = |lowering: &mut Self| match at(lowering.scale(), lowering.frozen()) {
             Ok(plan) => Some(plan),
             Err(error) => {
@@ -311,6 +340,7 @@ impl Lowering {
                 return held;
             };
             let paid = keep(fitted_ms, step_ms);
+            trials.remember(Lowering::judged(scale, frozen, true), paid);
             *self = Lowering::judged(scale, frozen, paid);
             tracing::debug!(target: "pipe", "drag: {step_ms:.2} ms a step on trial, {fitted_ms:.2} ms one level sharper: {}", self.name());
             if paid {
@@ -328,7 +358,20 @@ impl Lowering {
         let Some(chosen) = choose(&held) else {
             return held;
         };
-        *self = Lowering::trial(&chosen);
+        let choice = Lowering::trial(&chosen);
+        *self = match choice {
+            Lowering::Trying { scale, frozen, .. } => match trials.recall(choice.choice()) {
+                Some(paid) => {
+                    let found = Lowering::judged(scale, frozen, paid);
+                    tracing::debug!(target: "pipe", "drag: {}, as its trial found", found.name());
+                    found
+                }
+                None => choice,
+            },
+            Lowering::Undecided | Lowering::Fitted | Lowering::Lowered(_) | Lowering::Frozen(_) => {
+                choice
+            }
+        };
         if !self.approximate() {
             return held;
         }
@@ -377,7 +420,7 @@ mod tests {
 
     use apertrust_plugin::{Format, ImageContext, ImageDesc};
 
-    use super::super::{BAND, Limits, plan};
+    use super::super::{BAND, DragMemory, Limits, plan};
     use super::*;
 
     /// Each cost gives its scale: the fitted scale within the budget, at its edge too,
@@ -521,7 +564,9 @@ mod tests {
                     freezing: Vec::new(),
                 })
             };
-            let plan = lowering.plan(viewport(BOUNDS), |plan| plan, at, choose, |_| cost, pays);
+            let mut memory = DragMemory::default();
+            let judge = DragJudge::new(|_| cost, pays, memory.of("sample"));
+            let plan = lowering.plan(viewport(BOUNDS), |plan| plan, at, choose, judge);
             assert_eq!(viewport_bounds(plan.pipe), Some(bounds), "{case}");
             assert_eq!(frozen_layout.get(), in_frozen_layout, "{case}");
             assert_eq!(lowering, to, "{case}");
@@ -551,6 +596,7 @@ mod tests {
         steps: usize,
         cost: impl Fn(usize) -> f64,
     ) -> (Vec<Lowering>, (u32, u32), bool, usize) {
+        let mut memory = DragMemory::default();
         let mut state = Lowering::Undecided;
         let (mut states, mut last, asked) = (Vec::new(), (BOUNDS, false), Cell::new(0));
         for k in 1..=steps {
@@ -570,7 +616,8 @@ mod tests {
                     scaled_ms: cost(k),
                 })
             };
-            let plan = state.plan(viewport(BOUNDS), |plan| plan, at, choose, step, pays);
+            let judge = DragJudge::new(step, pays, memory.of("sample"));
+            let plan = state.plan(viewport(BOUNDS), |plan| plan, at, choose, judge);
             states.push(state);
             last = (viewport_bounds(plan.pipe).unwrap(), frozen_layout.get());
         }

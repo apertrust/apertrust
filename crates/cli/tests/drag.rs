@@ -95,6 +95,35 @@ fn change_conflicts_with_the_other_timings() {
     }
 }
 
+/// --drags makes the drag again, so it needs one, a count of at least one, and no zoomed
+/// view, whose drag is the session's.
+#[test]
+fn drags_takes_a_count_of_one_drag_at_fit() {
+    let (stderr, status) = preview(&["--change", "ashift.rotation=0.5:3", "--drags", "2"]);
+    assert_eq!(status, Some(1), "{stderr}");
+    assert!(stderr.contains("no-such-raw.ARW"), "{stderr}");
+    for (args, why) in [
+        (&["--drags", "2"][..], "--change"),
+        (&["--change", "ashift.rotation=0.5:3", "--drags", "0"], "0"),
+        (
+            &[
+                "--change",
+                "ashift.rotation=0.5:3",
+                "--drags",
+                "2",
+                "--zoom",
+                "1",
+            ],
+            "cannot be used with",
+        ),
+    ] {
+        let (stderr, status) = preview(args);
+        assert_eq!(status, Some(2), "{args:?}: {stderr}");
+        assert!(stderr.contains("--drags"), "{args:?}: {stderr}");
+        assert!(stderr.contains(why), "{args:?}: {stderr}");
+    }
+}
+
 /// With --zoom, a parameter no tool owns, or more than one drag, stops the
 /// run before the photo is read, naming why.
 #[test]

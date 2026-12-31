@@ -80,6 +80,19 @@ pub struct Args {
         conflicts_with_all = ["png", "join", "scopes", "beside_export"]
     )]
     pub drag: Vec<drag::Change>,
+    /// With --change, make the drag this many times, each from its start rendered again
+    /// after the release of the one before, as a tool's next drags: a later drag takes
+    /// what the trials before it found, a lower scale kept or dropped with no trial of its
+    /// own, while the edit's operations and the bounds hold (decision 132).
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 1,
+        value_parser = clap::value_parser!(u32).range(1..),
+        requires = "drag",
+        conflicts_with = "zoom"
+    )]
+    pub drags: u32,
     /// Save the viewport image here, as export writes a PNG.
     #[arg(long)]
     pub png: Option<PathBuf>,
@@ -229,8 +242,9 @@ pub(crate) struct PreviewOptions {
     pub pipe: Pipe,
     pub exposure: Option<f32>,
     pub changes: u32,
-    /// A drag to time in place of the exposure changes, `--change`'s.
-    pub drag: Vec<drag::Change>,
+    /// A drag to time in place of the exposure changes, `--change`'s, made `--drags`
+    /// times.
+    pub drag: drag::Drag,
     /// An optional operation to time joining the plan.
     pub join: Option<String>,
     /// The scopes to count while timing the changes again.
@@ -334,7 +348,7 @@ pub(crate) async fn preview(
         gpu_times(&first)
     );
 
-    if !options.drag.is_empty() {
+    if !options.drag.changes.is_empty() {
         let n = options.changes;
         let slow = [engine.lower_slow_drags, engine.freeze_slow_drags];
         let planner = drag::Planner::new(&image, sensor, options.pipe, limits, slow);
