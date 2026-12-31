@@ -53,7 +53,7 @@ stateDiagram-v2
     - an operation's whole-image passes over the full-resolution image (decision [0015](0015-whole-image-passes.md)).
 
     `scaled` is the passes after it. Whole-image passes whose result the step keeps are not counted, nor, where the gesture freezes them (planned, decision 176), a heavy operation's frozen passes. So such a gesture is lowered only where its frozen step still passes the budget, at the scale its frozen cost gives.
-  - `Pipeline::drag_cost(plan, operation) -> Option<DragCost { full_ms, scaled_ms }>`, `None` where any of those passes has no time.
+  - `Pipeline::drag_cost(plan, operation, frozen) -> Option<DragCost { full_ms, scaled_ms }>`, `None` where any of those passes has no time. `frozen` lists, as indices into the plan's operations, those a step would freeze, whose frozen passes are left out (decision [0176](0176-a-slow-slider-drag-freezes-a-heavy-operations-whole-image-results.md)); empty, every pass counts.
 - **The cold start:** while the cost is `None` the gesture is undecided, and its steps render at the fitted scale. Each such render measures its passes. The first step whose passes all have times decides: after a photo opens, a resize or a tool's first change, that is the drag's first or second step. A pass has no time where its plan is new, where it has not run since, or on a device without timestamp queries, where a drag is never lowered.
 - **The budget,** `DRAG_BUDGET`: 16.7 ms of GPU time a step, one frame at 60 Hz, the frame decision 112 aims for. A gesture whose cost is within it stays at the fitted scale: an Exposure drag, 7.3 ms on the M4 at 2400×1600.
 

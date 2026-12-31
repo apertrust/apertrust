@@ -2375,7 +2375,7 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
         viewport(40),
     );
     assert_eq!(
-        pipeline.drag_cost(&exposure_step, exposure),
+        pipeline.drag_cost(&exposure_step, exposure, &[]),
         None,
         "before a render"
     );
@@ -2383,7 +2383,7 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
     let timings = pipeline.render(&gpu).expect("it renders");
     if pipeline.timer.is_none() {
         // A device without timestamp queries times no pass, so never lowers a drag.
-        assert_eq!(pipeline.drag_cost(&exposure_step, exposure), None);
+        assert_eq!(pipeline.drag_cost(&exposure_step, exposure, &[]), None);
         return;
     }
     assert_eq!(
@@ -2417,7 +2417,7 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
     ];
     for (drag, step, operation, full_ms) in cases {
         let cost = pipeline
-            .drag_cost(step, operation)
+            .drag_cost(step, operation, &[])
             .expect("every pass timed");
         assert_eq!(cost, DragCost { full_ms, scaled_ms }, "{drag}");
     }
@@ -2425,19 +2425,19 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
     // At another size the passes' dispatches change, so their times go.
     let smaller = synthetic_plan(&gpu, &desc, 0.5, viewport(30));
     assert_eq!(
-        pipeline.drag_cost(&smaller, exposure),
+        pipeline.drag_cost(&smaller, exposure, &[]),
         None,
         "at another size"
     );
     // A plan of another shape rebuilds the pipeline, whose passes have no times yet.
     let other = synthetic_plan(&gpu, &desc, 0.5, Pipe::Export);
     assert_eq!(
-        pipeline.drag_cost(&other, exposure),
+        pipeline.drag_cost(&other, exposure, &[]),
         None,
         "of another shape"
     );
     let rebuilt = pollster::block_on(pipeline.update(&gpu, other.clone())).expect("it builds");
-    assert_eq!(rebuilt.drag_cost(&other, 0), None, "rebuilt");
+    assert_eq!(rebuilt.drag_cost(&other, 0, &[]), None, "rebuilt");
 }
 
 /// What a pass with no time is taken to cost follows its size: a 66-pixel tile's pass is
