@@ -191,6 +191,14 @@ After demosaic, whole-image passes form runs: the passes that read the operation
 - **The frozen layout:** where `ImageContext::drag_freeze` is true, `prepare` lays out its scratch so that every frozen result a later pass that is not frozen reads is in a buffer of its own. No pass that is not frozen writes that buffer or takes it as a free one. Its passes are the same as in the ordinary layout, in the same order with the same bytes; only their scratch bindings and the scratch sizes differ. The two layouts render the same frame bit for bit.
 - **When:** an operation marks frozen passes only where its port measured that freezing pays. Its crate tests that both layouts have the same passes and bytes. The engine's GPU tests (`tests/drag_freeze.rs`) find every operation of `apertrust-operations` that marks a frozen pass at its defaults and run it at its defaults and its golden cases' settings: both layouts render the same frame, a frozen step over an unchanged input equals a full render, a frozen step runs only the passes not frozen, and the exact render after it equals a fresh one. A new one lists its golden cases' settings there.
 
+**The zoomed interim** (planned, decision 99; [engine.md](engine.md#the-zoomed-view)). While a zoomed detail's round runs, the session first shows the detail with each due round's result taken from the fitted pipeline's, resampled. An operation opts in through `Scratch::interim`, one for each scratch buffer its passes after the whole-image ones bind:
+
+- `Interim::Resample { width, height, channels }`: a grid of `f32` values over the whole-image stage, channels interleaved, which the engine resamples bilinearly to the detail's grid;
+- `Interim::Copy`: a value that does not depend on the scale, as a statistic, which the engine copies;
+- `Interim::None`, the default: the operation gives no interim, and the detail waits for its round.
+
+A port declares it only where a resampled result stands for the exact one, as a guided filter's coefficients or a blurred mask do, and measures the interim's ΔE2000 against the exact frame into its spec, and a test holds it to that bound. A pyramid, as local laplacian's, declares none. The Colour Equalizer is the first.
+
 A pass may also declare `Strips`, how it runs in row strips where its image is larger than the GPU binds at once. A statistic's strips keep whole workgroup rows, so it stays the whole image's (decision 14). A pass that declares `bands` takes its rows from the pass header with its images bound whole. So a live render may cut it into row strips where it passes the chunk bound, as demosaic's passes and the downscale are (decision 112).
 
 ### Readouts
