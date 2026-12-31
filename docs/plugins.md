@@ -58,7 +58,7 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 ### Built and planned
 
 - **Built:** the interface; every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`; readouts, including those that take places (decision 139); text parameters (decision 169) and a tool's text control; `Operation::text_choices` and `text_chosen` (decisions 165 and 171), Lens correction's the first; notes from `prepare`, which the plan keeps and the session reports with the tool's state, Lens correction's the first (decision 171); darktable's parameter decoders for exposure, temperature, channelmixerrgb and rgbcurve; `Pass::frozen_in_drag` and `ImageContext::drag_freeze`, with the planner's check and the frozen key, and the colour equalizer's frozen passes and frozen layout (decision 176).
-- **Planned:** third-party plugins as declarative packages; `Operation::reach`; the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`; the frozen passes of the heavy operations after the colour equalizer (decision 176).
+- **Planned:** third-party plugins as declarative packages; `Operation::reach`; `Operation::whole_image_reach` and `ImageContext::round_area`, for a zoomed round run area by area (decision 99); the other operations' darktable decoders; the image context's `kind` and `profile` (decision 111); `PassKind::Reduction`'s rename to `WholeImage`; the frozen passes of the heavy operations after the colour equalizer (decision 176).
 
 ### Checking a change
 
@@ -185,6 +185,14 @@ Three kinds of pass:
 
 After demosaic, whole-image passes form runs: the passes that read the operation's input, then those that read only its scratch. Each run is one first round of an export's tiles, for an operation that says its input-reading passes write only what each tile owns (`Operation::tiles_whole_image_passes`). Each tile reads past its right and bottom edges by `Operation::first_round_overlap(params, image, input)`: a pixel by default, Tones' widest cell. Their uniforms hold only what they read, so their result's key, apart from the operation's other passes, ignores parameters only the later passes use (the band curve).
 
+**A zoomed round area by area** (decision 99, planned; [engine.md](engine.md#the-zoomed-view)). An operation that tiles its whole-image passes may say how far the results its later passes read at a place reach into its input, through `Operation::whole_image_reach(params, image)`, in pixels at the pipe's scale, all its whole-image passes together. `None`, the default, says they depend on the whole stage. Where it gives a reach, the zoomed detail's round runs in areas of the stage, the part its region reads first and the rest in the background, each told to `prepare` as `ImageContext::round_area`. Its whole-image passes then write the held results, the buffers its later passes bind, only within the area at their places in the whole stage's layout, lay their working scratch out as the area grown by the reach, and write every value bit for bit as over the whole stage. Three things must hold for that:
+
+- each value reads only input within the reach;
+- grids, lengths and branches come from the whole stage or the window, never from the area, so a grid's cells keep their places;
+- each value is computed in an order fixed relative to its own place, never by a running sum or a recursion along a line.
+
+A statistic of the whole image rules it out, since it is the export's only over the whole stage: such an operation answers `None`. So do running sums (bloom's, soften's and the tone equalizer's box means) and darktable's recursive Gaussian. The Colour Equalizer is to be the first, where every Gaussian is the short blur ([its port](ports/colorequal.md#neighbourhood-and-scale)).
+
 **Frozen through a drag** (decision 176). The flag, the image context's `drag_freeze`, the planner's check, the engine's skip of a frozen pass and the session that sets `drag_freeze` are built. The colour equalizer is the first operation that marks passes ([its port](ports/colorequal.md#the-frozen-layout)). A whole-image pass may say `Pass::frozen_in_drag`: a slow slider drag upstream may keep its result from the gesture's first frozen step rather than run it again ([engine.md](engine.md#the-live-frame-in-bounded-submissions)).
 
 - **What freezes:** what an operation computes from the whole image, such as a guided filter's means, covariances and coefficients and the blurs between them. The passes that make the per-pixel guide and apply the coefficients to it are not frozen, and rerun at each step. An operation whose whole-image result is its output, as local laplacian's pyramid, freezes nothing. In every plan, the planner refuses a frozen pass after the operation's last `PassKind::Reduction`, which is not a whole-image pass, and one that binds the output, whose working buffer the next operations reuse (`PlanError::Frozen`).
@@ -239,11 +247,12 @@ Decision 87. An operation that needs the raw's histogram, exposure's automatic m
 Decision 13.
 
 - **Built:** the manifest's `radius`, a fixed neighbourhood at full resolution of the passes a tile runs, 0 for a per-pixel operation (demosaic's 12, highlights' 1). Whole-image passes are left out, since they cover the whole image in rounds of their own: soften's and the colour equalizer's blurs are whole-image passes, so their radius is 0. A tile's region grows by the sum of its operations' radii ([engine.md](engine.md#regions), What is built). A pass's `PassKind::Spatial` radius is its own, informational.
+- **Planned, the whole-image reach:** `Operation::whole_image_reach(params, image)`, how far the whole-image results a later pass reads at a place reach into the input, or `None` where they depend on the whole stage. It is apart from `reach`, which leaves the whole-image passes out, and serves only the zoomed view's round area by area ([Passes](#passes)).
 - **Planned:** `Operation::reach(params, image)`, the pixels beyond its output region at the pipe's scale that an operation's output reads, all its passes but its whole-image ones together, as darktable's `tiling_callback` overlap. By default it is the manifest's fixed radius times the scale; non-local means' comes from its patch size, search radius, scattering and the scale, so the [Denoise port](ports/denoiseprofile.md) needs it. The planner is to call it before `prepare` as it works regions backwards, and each `prepare` to be told its output region, seeing its input region through `ImageDesc`'s extent and origin (decision 16).
 
 ### What an operation declares for speed
 
-Each of these is off by default, but for the two whose default is a size: `first_round_overlap`, one pixel, and the planned `reach`, the manifest's radius times the scale. An operation declares one only where its kernel holds what the declaration promises. The engine then runs it in less time or memory, and the exact frame and the export stay the same. The section each row links to says exactly what must hold.
+Each of these is off by default, `whole_image_reach` among them, but for the two whose default is a size: `first_round_overlap`, one pixel, and the planned `reach`, the manifest's radius times the scale. An operation declares one only where its kernel holds what the declaration promises. The engine then runs it in less time or memory, and the exact frame and the export stay the same. The section each row links to says exactly what must hold.
 
 | Declaration | What the engine may then do | Declared by | Decision |
 | --- | --- | --- | --- |
@@ -254,6 +263,7 @@ Each of these is off by default, but for the two whose default is a size: `first
 | `Geometry::whole_pixels` | Resample an export at a size on either side of a quarter turn or a mirror | `flip` | 16 |
 | `Pass::frozen_in_drag` | Keep a whole-image pass's result through a slow slider drag upstream, not run it again at each step ([Passes](#passes)) | `colorequal` | 176 |
 | `Scratch::interim` | Show a zoomed change at once, from the fitted pipeline's results resampled, while the detail's round runs ([Passes](#passes), The zoomed interim) | `colorequal` | 99 |
+| `Operation::whole_image_reach` (planned) | Run a zoomed round area by area, the part the detail reads first for the exact frame and the rest in the background, not the whole stage at once ([Passes](#passes)) | none yet; `colorequal` first, where every Gaussian is the short blur | 99 |
 | `Operation::reach` (planned) | Size a tile's or a region's margin from the parameters, not a fixed radius ([The reach](#the-reach)) | none yet; `denoiseprofile`'s non-local means first | 13 |
 
 `frozen_in_drag` is declared only where the operation's port measured that freezing pays, and `interim` only where a resampled result stands for the exact one. The others follow from what the kernel reads and writes.

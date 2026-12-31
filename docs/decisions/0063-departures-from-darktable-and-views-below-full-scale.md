@@ -25,7 +25,7 @@ During the migration a port renders what darktable's export renders ([0061](0061
 
 **Every smaller view follows the export at its scale,** never darktable's darkroom or preview pipe:
 
-- whole-image work runs over the whole image at the pipe's scale, never over a visible region ([0015](0015-whole-image-passes.md));
+- whole-image work gives the whole image's result at the pipe's scale, never a visible region's ([0015](0015-whole-image-passes.md));
 - lengths follow the scale from their full-resolution values: darktable's radius, truncated once at full resolution, times the scale, unrounded where a real is taken. Where an integer is needed the scaled radius rounds to the nearest, and what darktable derives from it keeps darktable's rounding;
 - every branch darktable takes on a length is taken on the length scaled from full resolution, as darktable-cli's export at that size takes it;
 - non-local means keeps K and scales P and the offsets by the pipe's scale in every pipe, as darktable's export at that size does; darktable's darkroom rule is a shortcut for speed, not followed;
