@@ -76,6 +76,12 @@ pub fn device() -> wgpu::Device {
     shared().device.clone()
 }
 
+/// The queue of the binary's one device ([`device`]): for a test that writes a buffer of
+/// its own again after a harness drew it.
+pub fn queue() -> wgpu::Queue {
+    shared().queue.clone()
+}
+
 /// The binary's render state, opened once.
 fn shared() -> &'static RenderState {
     static DEVICE: OnceLock<RenderState> = OnceLock::new();

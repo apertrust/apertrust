@@ -71,6 +71,7 @@ fn the_view_matches_the_shader_s_layout() {
                 "gamut_colour",
                 std::mem::offset_of!(View, gamut_colour) as u32
             ),
+            ("alpha", std::mem::offset_of!(View, alpha) as u32),
         ]
     );
     assert_eq!(*span as usize, size_of::<View>());
@@ -83,9 +84,11 @@ fn gpu() -> GpuContext {
 }
 
 /// A frame drawn in a test: its buffer and size, the area's corner and size in the
-/// target, and how it maps there.
+/// target, and how it maps there; or, `held`, a frame fading out drawn from its copy at an
+/// alpha, its buffer unread.
 struct Drawn {
     buffer: wgpu::Buffer,
+    held: Option<(Held, f32)>,
     size: [u32; 2],
     origin: [i32; 2],
     shown: [u32; 2],
@@ -119,8 +122,18 @@ fn render_all(
     target: [u32; 2],
     draws: &[Drawn],
 ) -> Vec<u8> {
-    let (device, queue) = (&gpu.device, &gpu.queue);
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = target_texture(gpu, format, target);
+    let mut resources = Resources::new(&gpu.device, format);
+    render_with(gpu, &mut resources, &texture, draws)
+}
+
+/// A target of `target` pixels of `format` to draw into and read back.
+fn target_texture(
+    gpu: &GpuContext,
+    format: wgpu::TextureFormat,
+    target: [u32; 2],
+) -> wgpu::Texture {
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
             width: target[0],
@@ -133,21 +146,41 @@ fn render_all(
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
-    });
-    let mut resources = Resources::new(device, format);
+    })
+}
+
+/// [`render_all`] into `texture`, cleared first, with `resources`, which may have drawn
+/// before.
+fn render_with(
+    gpu: &GpuContext,
+    resources: &mut Resources,
+    texture: &wgpu::Texture,
+    draws: &[Drawn],
+) -> Vec<u8> {
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let target = [texture.width(), texture.height()];
+    let format = texture.format();
+    let mut encoder = device.create_command_encoder(&Default::default());
     for drawn in draws {
+        let (source, alpha) = match &drawn.held {
+            Some((held, alpha)) => (Source::Held(held.clone()), *alpha),
+            None => (Source::Frame(drawn.buffer.clone()), 1.0),
+        };
         let photo = Photo {
-            buffer: drawn.buffer.clone(),
+            source,
             origin: drawn.origin,
             shown: drawn.shown,
             size: drawn.size,
             view: drawn.view,
             conversion: drawn.conversion,
             clipping: drawn.clipping,
+            alpha,
         };
-        resources.prepare(device, queue, &photo);
+        match &photo.source {
+            Source::Frame(buffer) => resources.prepare(device, queue, &photo, buffer),
+            Source::Held(held) => resources.prepare_held(device, queue, &mut encoder, &photo, held),
+        }
     }
-    let mut encoder = device.create_command_encoder(&Default::default());
     {
         let view = texture.create_view(&Default::default());
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -170,7 +203,15 @@ fn render_all(
             let [x, y] = drawn.origin.map(|v| v as f32);
             let [w, h] = drawn.shown.map(|v| v as f32);
             pass.set_viewport(x, y, w, h, 0.0, 1.0);
-            resources.draw(&mut pass, &drawn.buffer);
+            match &drawn.held {
+                Some((held, _)) => {
+                    held.submitted();
+                    if let Some(made) = &held.lock().made {
+                        resources.draw_held(&mut pass, made);
+                    }
+                }
+                None => resources.draw(&mut pass, &drawn.buffer),
+            }
         }
     }
     let texel = format.block_copy_size(None).expect("a colour format");
@@ -236,6 +277,7 @@ fn render_shown(
     let buffer = frame(&gpu, size, pixel);
     let drawn = Drawn {
         buffer,
+        held: None,
         size,
         origin: [3, 2],
         shown,
@@ -409,6 +451,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
     let red = [1.0, 0.0, 0.0, 1.0];
     let overview = Drawn {
         buffer: frame(&gpu, [4, 3], |_, _| grey),
+        held: None,
         size: [4, 3],
         origin: [3, 2],
         shown: [8, 6],
@@ -418,6 +461,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
     };
     let detail = Drawn {
         buffer: frame(&gpu, [5, 3], |_, _| red),
+        held: None,
         size: [5, 3],
         origin: [3, 2],
         shown: [8, 6],
@@ -436,6 +480,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
     // With no overview, the frame alone, and the surround where it does not reach.
     let detail = Drawn {
         buffer: frame(&gpu, [5, 3], |_, _| red),
+        held: None,
         size: [5, 3],
         origin: [3, 2],
         shown: [8, 6],
@@ -891,15 +936,16 @@ fn a_buffer_drawn_every_frame_stays_bound() {
         .collect();
     let prepare = |resources: &mut Resources, buffer: &wgpu::Buffer| {
         let photo = Photo {
-            buffer: buffer.clone(),
+            source: Source::Frame(buffer.clone()),
             origin: [0, 0],
             shown: [1, 1],
             size: [1, 1],
             view: exact([0.0, 0.0]),
             conversion: None,
             clipping: Clipping::default(),
+            alpha: 1.0,
         };
-        resources.prepare(&gpu.device, &gpu.queue, &photo);
+        resources.prepare(&gpu.device, &gpu.queue, &photo, buffer);
     };
     // The overview, first bound, drawn again each frame while new details come.
     for detail in &buffers[1..] {
@@ -909,6 +955,169 @@ fn a_buffer_drawn_every_frame_stays_bound() {
     let bound = |buffer: &wgpu::Buffer| resources.bound.iter().any(|b| b.buffer == *buffer);
     assert!(bound(&buffers[0]));
     assert_eq!(resources.bound.len(), BOUND);
+}
+
+/// A frame fading out is drawn from the Viewer's own copy, made the first time it is drawn
+/// (decision 177): the session writing its next frame into the buffer it was in leaves
+/// the copy as it was, and it covers the frame under it by its alpha.
+#[test]
+fn a_frame_fading_out_keeps_its_copy_and_covers_the_next_by_its_alpha() {
+    let gpu = gpu();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let size = [4, 3];
+    let pixels = |colour: [f32; 4]| vec![colour; (size[0] * size[1]) as usize];
+    let (red, blue, green) = (
+        [0.8, 0.2, 0.2, 1.0],
+        [0.2, 0.2, 0.8, 1.0],
+        [0.2, 0.8, 0.2, 1.0],
+    );
+    // One of the session's display buffers, as it makes them.
+    let session = wgpu::util::DeviceExt::create_buffer_init(
+        &gpu.device,
+        &wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::cast_slice(&pixels(red)),
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC,
+        },
+    );
+    let next = frame(&gpu, size, |_, _| blue);
+    let held = Held::of(&session, size, None);
+    let drawn = |held: Option<(Held, f32)>| Drawn {
+        buffer: next.clone(),
+        held,
+        size,
+        origin: [3, 2],
+        shown: size,
+        view: exact([0.0, 0.0]),
+        conversion: None,
+        clipping: Clipping::default(),
+    };
+    let texture = target_texture(&gpu, format, [12, 10]);
+    let mut resources = Resources::new(&gpu.device, format);
+    let mut render = |alpha: f32| {
+        let draws = [drawn(None), drawn(Some((held.clone(), alpha)))];
+        let target = render_with(&gpu, &mut resources, &texture, &draws);
+        let target: Vec<[u8; 4]> = target.chunks(4).map(|p| [p[0], p[1], p[2], p[3]]).collect();
+        target
+    };
+    // Its first draw makes the copy, covering the next frame whole at alpha 1.
+    let area = (3..7, 2..5);
+    assert_target(&render(1.0), area.clone(), |_, _| [204, 51, 51, 255]);
+    // The session writes its next frame into that buffer, before the next draw.
+    let written = pixels(green);
+    gpu.queue
+        .write_buffer(&session, 0, bytemuck::cast_slice(&written));
+    let mix = |held: f32, under: f32| unorm(0.25 * held + 0.75 * under);
+    let expected = [
+        mix(red[0], blue[0]),
+        mix(red[1], blue[1]),
+        mix(red[2], blue[2]),
+    ];
+    let target = render(0.25);
+    for y in area.1.clone() {
+        for x in area.0.clone() {
+            let got = target[y * 12 + x];
+            for channel in 0..3 {
+                let off = got[channel].abs_diff(expected[channel]);
+                assert!(off <= 1, "({x}, {y}): {got:?} against {expected:?}");
+            }
+        }
+    }
+    // A blend after it copies into the same buffer where the frame is of the same size,
+    // into a new one where it is not.
+    let made = |held: &Held| held.lock().made.as_ref().map(|made| made.buffer.clone());
+    let first = made(&held).expect("the copy made");
+    let again = Held::of(&next, size, Some(held.clone()));
+    assert_eq!(made(&again), Some(first));
+    let other = Held::of(&next, [2, 2], Some(again));
+    assert!(made(&other).is_none());
+}
+
+#[test]
+fn a_copy_recorded_in_a_frame_the_window_never_draws_is_made_again() {
+    let gpu = gpu();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let size = [4, 3];
+    // One of the session's display buffers, as it makes them.
+    let session = wgpu::util::DeviceExt::create_buffer_init(
+        &gpu.device,
+        &wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::cast_slice(&[[0.8, 0.2, 0.2, 1.0_f32]; 12]),
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        },
+    );
+    let held = Held::of(&session, size, None);
+    let keeping = Keeping(held.clone());
+    let mut resources = CallbackResources::default();
+    resources.insert(Resources::new(&gpu.device, format));
+    let screen = ScreenDescriptor {
+        size_in_pixels: [12, 10],
+        pixels_per_point: 1.0,
+    };
+    // egui records the copy, then finds no target and drops its encoder unsubmitted.
+    let mut lost = gpu.device.create_command_encoder(&Default::default());
+    keeping.prepare(&gpu.device, &gpu.queue, &screen, &mut lost, &mut resources);
+    drop(lost);
+    assert!(held.lock().from.is_some(), "the copy still to make");
+    // The next frame records it again, paints the callbacks and submits.
+    let texture = target_texture(&gpu, format, [12, 10]);
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    keeping.prepare(
+        &gpu.device,
+        &gpu.queue,
+        &screen,
+        &mut encoder,
+        &mut resources,
+    );
+    {
+        let view = texture.create_view(&Default::default());
+        let mut pass = encoder
+            .begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            })
+            .forget_lifetime();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(12.0, 10.0));
+        let info = egui::PaintCallbackInfo {
+            viewport: rect,
+            clip_rect: rect,
+            pixels_per_point: 1.0,
+            screen_size_px: [12, 10],
+        };
+        keeping.paint(info, &mut pass, &resources);
+    }
+    gpu.submit([encoder.finish()]);
+    assert!(held.lock().from.is_none(), "the copy made");
+    // The copy holds the frame: drawn at full strength, it shows.
+    let drawn = Drawn {
+        buffer: session.clone(),
+        held: Some((held, 1.0)),
+        size,
+        origin: [3, 2],
+        shown: size,
+        view: exact([0.0, 0.0]),
+        conversion: None,
+        clipping: Clipping::default(),
+    };
+    let resources = resources.get_mut::<Resources>().expect("installed");
+    let target = render_with(&gpu, resources, &texture, &[drawn]);
+    let target: Vec<[u8; 4]> = target.chunks(4).map(|p| [p[0], p[1], p[2], p[3]]).collect();
+    assert_target(&target, (3..7, 2..5), |_, _| [204, 51, 51, 255]);
 }
 
 #[test]
@@ -977,6 +1186,7 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
     let area = [placement.visible[2], placement.visible[3]].map(|side| side as u32);
     let drawn = Drawn {
         buffer: frame.buffer.clone(),
+        held: None,
         size: [frame.width, frame.height],
         origin: [5, 3],
         shown: area,
@@ -1070,6 +1280,7 @@ fn the_shader_converts_as_the_cpu_does() {
     };
     let drawn = Drawn {
         buffer: frame(&gpu, size, pixel),
+        held: None,
         size,
         origin: [0, 0],
         shown: size,
@@ -1149,18 +1360,19 @@ fn the_shader_s_cost_at_4k() {
     let mut backwards = Vec::new();
     for conversion in [None, Some(p3)] {
         let photo = Photo {
-            buffer: buffer.clone(),
+            source: Source::Frame(buffer.clone()),
             origin: [0, 0],
             shown: size,
             size,
             view: exact([0.0, 0.0]),
             conversion,
             clipping: Clipping::default(),
+            alpha: 1.0,
         };
         let mut times = Vec::new();
         let mut reversed = 0;
         for run in 0..35 {
-            resources.prepare(device, queue, &photo);
+            resources.prepare(device, queue, &photo, &buffer);
             let mut encoder = device.create_command_encoder(&Default::default());
             {
                 let writes = queries

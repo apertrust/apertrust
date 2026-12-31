@@ -502,7 +502,10 @@ impl App {
         };
         let completes = completes(&command);
         let clears = pickers::Picked::clears(&command);
+        // Which of the frames to come blend in (decision 177).
+        let kind = self.blend.sent.sending(&command);
         let number = self.session.send(command);
+        self.blend.sent.sent(number, kind);
         if let Some(why) = ending {
             self.shell.cursors.mode.ending(number, why);
         }

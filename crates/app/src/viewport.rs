@@ -32,6 +32,12 @@
 //! On the live frame the shader marks what clips, where the Scopes' toggles turn each
 //! overlay on ([`Clipping`]; `docs/gui.md`, The scopes): each frame pixel before any
 //! mixing, so the marks scale as the photo does.
+//!
+//! A frame fading out over the next while a slow drag blends (decision 177) is drawn from
+//! a copy of the Viewer's own ([`Held`]), at its alpha over what is under it: the session
+//! writes its next frame into the buffer the frame fading out was in.
+
+use std::sync::{Arc, Mutex, PoisonError};
 
 use apertrust_engine::view::{FramePlace, Placement};
 use apertrust_ui::components::ScopeView;
@@ -48,12 +54,15 @@ const SHADER: &str = concat!(
 );
 
 /// The frame buffers bound at once: the two the session alternates for the frame, and the
-/// two for its overview (decision 99).
+/// two for its overview (decision 99). A frame fading out ([`Held`]) binds its own copy.
 const BOUND: usize = 4;
 
 /// The pipeline and what it binds, kept in egui's callback resources.
 struct Resources {
     pipeline: wgpu::RenderPipeline,
+    /// The pipeline drawing a frame fading out over what is under it, where the window's
+    /// format blends.
+    blended: Option<wgpu::RenderPipeline>,
     layout: wgpu::BindGroupLayout,
     decode: bool,
     /// The display transform's LUT, every bound frame's, and the transform last written
@@ -161,6 +170,10 @@ struct View {
     highlight_colour: [f32; 4],
     shadow_colour: [f32; 4],
     gamut_colour: [f32; 4],
+    /// How much of the frame covers what is under it: 1, but for a frame fading out.
+    alpha: f32,
+    /// The shader's struct is a whole number of `vec4`s.
+    _padding: [u32; 3],
 }
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
@@ -315,32 +328,40 @@ impl Resources {
             immediate_size: 0,
         });
         // As egui's own pass: the window's format, one sample, no depth (eframe's
-        // defaults).
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("viewport"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        // defaults); `blend`, over what is under it by the frame's alpha.
+        let pipeline = |blend| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("viewport"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        // A window's formats all blend; where a target's does not, as a float32 one in a
+        // test, a frame fading out is not drawn, a cut.
+        let blends = (format.guaranteed_format_features(device.features()).flags)
+            .contains(wgpu::TextureFormatFeatureFlags::BLENDABLE);
+        let blended = blends.then(|| pipeline(Some(wgpu::BlendState::ALPHA_BLENDING)));
+        let pipeline = pipeline(None);
         let grid = apertrust_color::display::GRID;
         let lut = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("viewport display transform"),
@@ -350,6 +371,7 @@ impl Resources {
         });
         Resources {
             pipeline,
+            blended,
             layout,
             decode: format.is_srgb(),
             lut,
@@ -358,18 +380,18 @@ impl Resources {
         }
     }
 
-    /// Writes where `photo`'s frame goes and how it is drawn into the view of its buffer,
-    /// binding the buffer if it is new, and the display's transform into the LUT if it
-    /// changed.
-    fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, photo: &Photo) {
+    /// Writes the display's transform into the LUT if it changed since `photo`'s was last
+    /// written, and returns where `photo`'s frame goes and how it is drawn, for its view.
+    fn uniform(&mut self, queue: &wgpu::Queue, photo: &Photo) -> View {
         let Photo {
-            buffer,
             origin,
             shown,
             size,
             view,
             conversion,
             clipping,
+            alpha,
+            ..
         } = photo;
         if let Some(lut) = conversion
             && !self
@@ -382,7 +404,7 @@ impl Resources {
         let (highlights, highlight_colour) = overlay(clipping.highlights);
         let (shadows, shadow_colour) = overlay(clipping.shadows);
         let (gamut, gamut_colour) = overlay(clipping.gamut);
-        let uniform = View {
+        View {
             origin: *origin,
             shown: *shown,
             size: *size,
@@ -397,7 +419,55 @@ impl Resources {
             highlight_colour,
             shadow_colour,
             gamut_colour,
-        };
+            alpha: *alpha,
+            _padding: [0; 3],
+        }
+    }
+
+    /// `buffer` bound with a view of its own, the LUT beside it.
+    fn bind(&self, device: &wgpu::Device, buffer: &wgpu::Buffer) -> Bound {
+        let view = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("viewport view"),
+            size: size_of::<View>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("viewport"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: view.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: self.lut.as_entire_binding(),
+                },
+            ],
+        });
+        Bound {
+            buffer: buffer.clone(),
+            view,
+            group,
+        }
+    }
+
+    /// Writes where `photo`'s frame goes and how it is drawn into the view of its buffer,
+    /// `buffer`, binding the buffer if it is new, and the display's transform into the LUT
+    /// if it changed.
+    fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        photo: &Photo,
+        buffer: &wgpu::Buffer,
+    ) {
+        let uniform = self.uniform(queue, photo);
         let at = match self.bound.iter().position(|bound| bound.buffer == *buffer) {
             // The most recent again, so a buffer drawn every frame is never the one let go.
             Some(at) => {
@@ -406,42 +476,53 @@ impl Resources {
                 self.bound.len() - 1
             }
             None => {
-                let view = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("viewport view"),
-                    size: size_of::<View>() as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("viewport"),
-                    layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: view.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: buffer.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: self.lut.as_entire_binding(),
-                        },
-                    ],
-                });
+                let bound = self.bind(device, buffer);
                 if self.bound.len() == BOUND {
                     self.bound.remove(0);
                 }
-                self.bound.push(Bound {
-                    buffer: buffer.clone(),
-                    view,
-                    group,
-                });
+                self.bound.push(bound);
                 self.bound.len() - 1
             }
         };
         queue.write_buffer(&self.bound[at].view, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    /// [`Resources::prepare`] for a frame fading out: its copy made if it is still to
+    /// make ([`Resources::copy`]), then its view written.
+    fn prepare_held(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        photo: &Photo,
+        held: &Held,
+    ) {
+        let uniform = self.uniform(queue, photo);
+        self.copy(device, encoder, held);
+        if let Some(made) = &held.lock().made {
+            queue.write_buffer(&made.view, 0, bytemuck::bytes_of(&uniform));
+        }
+    }
+
+    /// Makes `held`'s copy from the buffer its frame is in, if it is still to make,
+    /// recorded in `encoder` before the pass that draws the window's frame. It stays to
+    /// make until the callback paints ([`Held::submitted`]): egui drops the encoder
+    /// unsubmitted where the window has no target that frame.
+    fn copy(&self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, held: &Held) {
+        let mut copy = held.lock();
+        if let Some(from) = copy.from.clone() {
+            let bytes = copy.bytes;
+            let made = copy.made.get_or_insert_with(|| {
+                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("viewport held frame"),
+                    size: bytes,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                self.bind(device, &buffer)
+            });
+            encoder.copy_buffer_to_buffer(&from, 0, &made.buffer, 0, bytes);
+        }
     }
 
     /// Draws the frame in `buffer` over the pass's viewport, once it is prepared.
@@ -452,6 +533,64 @@ impl Resources {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &bound.group, &[]);
         pass.draw(0..3, 0..1);
+    }
+
+    /// Draws a frame fading out, `bound` from its copy, over what the pass drew under it
+    /// over its viewport, where the window's format blends.
+    fn draw_held(&self, pass: &mut wgpu::RenderPass<'_>, bound: &Bound) {
+        let Some(blended) = &self.blended else {
+            return;
+        };
+        pass.set_pipeline(blended);
+        pass.set_bind_group(0, &bound.group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+/// A frame that may fade out over the frame after it while a slow drag blends (decision
+/// 177): the Viewer's own copy of it, made on the GPU as the frame is first drawn
+/// ([`keep`]), in egui's encoder for the window's frame, which takes its turn at the submit
+/// gate (decision 18), with no host round trip. The session writes the frame's buffer again
+/// only after publishing the next frame, which had not been at the drain of the window's
+/// frame that first draws it; the window holds the gate from that drain through its
+/// submission, so the copy is in the queue before that write. Where no
+/// [`keep`] made it, the frame's first draw fading out does. The copy lives as long as the
+/// last clone of this, the blend's and the paint callbacks', and no longer.
+#[derive(Clone)]
+pub struct Held(Arc<Mutex<Kept>>);
+
+/// What [`Held`] holds: the buffer it is still to copy, the frame's bytes, and the copy
+/// bound with its view, once made.
+struct Kept {
+    from: Option<wgpu::Buffer>,
+    bytes: u64,
+    made: Option<Bound>,
+}
+
+impl Held {
+    /// The copy of the frame in `from`, `size` pixels, still to make: into `reused`'s
+    /// buffer, the copy a blend before it held, where that is of the same size.
+    pub fn of(from: &wgpu::Buffer, size: [u32; 2], reused: Option<Held>) -> Held {
+        let bytes = u64::from(size[0]) * u64::from(size[1]) * size_of::<[f32; 4]>() as u64;
+        let made = reused.and_then(|held| {
+            let mut copy = held.lock();
+            (copy.bytes == bytes).then(|| copy.made.take()).flatten()
+        });
+        Held(Arc::new(Mutex::new(Kept {
+            from: Some(from.clone()),
+            bytes,
+            made,
+        })))
+    }
+
+    /// The copy recorded this frame is in the window's submission: egui paints the
+    /// callbacks only once it has a target, then submits. Not to make again.
+    fn submitted(&self) {
+        self.lock().from = None;
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Kept> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -468,10 +607,74 @@ pub fn paint(
     shown: Shown,
     clipping: Clipping,
 ) {
+    let source = Source::Frame(buffer.clone());
+    paint_source(painter, area, source, size, shown, clipping, 1.0);
+}
+
+/// [`paint`] for a frame fading out over what is drawn under it, from its copy `held`, at
+/// `alpha` (decision 177).
+pub fn paint_held(
+    painter: &egui::Painter,
+    area: egui::Rect,
+    held: &Held,
+    size: [u32; 2],
+    shown: Shown,
+    clipping: Clipping,
+    alpha: f32,
+) {
+    let source = Source::Held(held.clone());
+    paint_source(painter, area, source, size, shown, clipping, alpha);
+}
+
+/// Makes `held`'s copy in the window's next frame, if it is still to make, drawing nothing:
+/// for a frame drawn in the photo area `area` that may fade out later (decision 177).
+pub fn keep(painter: &egui::Painter, area: egui::Rect, held: &Held) {
+    let callback = Keeping(held.clone());
+    painter.add(egui_wgpu::Callback::new_paint_callback(area, callback));
+}
+
+/// A copy to make, as [`keep`] asks: the paint callback.
+struct Keeping(Held);
+
+impl CallbackTrait for Keeping {
+    fn prepare(
+        &self,
+        device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        _screen: &ScreenDescriptor,
+        encoder: &mut wgpu::CommandEncoder,
+        resources: &mut CallbackResources,
+    ) -> Vec<wgpu::CommandBuffer> {
+        if let Some(r) = resources.get::<Resources>() {
+            r.copy(device, encoder, &self.0);
+        }
+        Vec::new()
+    }
+
+    fn paint(
+        &self,
+        _info: egui::PaintCallbackInfo,
+        _pass: &mut wgpu::RenderPass<'static>,
+        _resources: &CallbackResources,
+    ) {
+        self.0.submitted();
+    }
+}
+
+/// [`paint`] of the frame in `source`, at `alpha`.
+fn paint_source(
+    painter: &egui::Painter,
+    area: egui::Rect,
+    source: Source,
+    size: [u32; 2],
+    shown: Shown,
+    clipping: Clipping,
+    alpha: f32,
+) {
     let ppp = painter.pixels_per_point();
     let pixels = |v: f32| (v * ppp).round();
     let callback = Photo {
-        buffer: buffer.clone(),
+        source,
         origin: [pixels(area.min.x) as i32, pixels(area.min.y) as i32],
         shown: [
             pixels(area.width()).max(1.0) as u32,
@@ -481,13 +684,21 @@ pub fn paint(
         view: shown,
         conversion: display_colour::conversion(painter.ctx()),
         clipping,
+        alpha,
     };
     painter.add(egui_wgpu::Callback::new_paint_callback(area, callback));
 }
 
+/// Where a frame drawn is read from: the session's buffer, or the Viewer's copy of a
+/// frame fading out.
+enum Source {
+    Frame(wgpu::Buffer),
+    Held(Held),
+}
+
 /// A frame drawn, where and how: the paint callback.
 struct Photo {
-    buffer: wgpu::Buffer,
+    source: Source,
     /// The area's corner and size, in physical pixels.
     origin: [i32; 2],
     shown: [u32; 2],
@@ -498,6 +709,8 @@ struct Photo {
     conversion: Conversion,
     /// The clipping overlays on it.
     clipping: Clipping,
+    /// How much of it covers what is under it.
+    alpha: f32,
 }
 
 impl CallbackTrait for Photo {
@@ -506,11 +719,14 @@ impl CallbackTrait for Photo {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         _screen: &ScreenDescriptor,
-        _encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut wgpu::CommandEncoder,
         resources: &mut CallbackResources,
     ) -> Vec<wgpu::CommandBuffer> {
         if let Some(r) = resources.get_mut::<Resources>() {
-            r.prepare(device, queue, self);
+            match &self.source {
+                Source::Frame(buffer) => r.prepare(device, queue, self, buffer),
+                Source::Held(held) => r.prepare_held(device, queue, encoder, self, held),
+            }
         }
         Vec::new()
     }
@@ -522,7 +738,15 @@ impl CallbackTrait for Photo {
         resources: &CallbackResources,
     ) {
         if let Some(r) = resources.get::<Resources>() {
-            r.draw(pass, &self.buffer);
+            match &self.source {
+                Source::Frame(buffer) => r.draw(pass, buffer),
+                Source::Held(held) => {
+                    held.submitted();
+                    if let Some(made) = &held.lock().made {
+                        r.draw_held(pass, made);
+                    }
+                }
+            }
         }
     }
 }
