@@ -20,12 +20,12 @@
 //! A drag's new frame is drawn at full strength, and the frame before it over it, its alpha
 //! falling linearly from 1 to 0 over the time since that frame arrived, at most
 //! [`LONGEST`]; the frame that settles the drag blends in the same way. Only those blend,
-//! over a step's frame: a drag's first step, an ordinary edit, a frame whose place moves, a
-//! resize, a re-render with nothing new in it, a failed render and another photo are cuts,
-//! and so are two frames less than [`SLOWER`] display frames apart. A frame arriving during
-//! a blend starts a new one from the frame before it, the outgoing frame of the one under
-//! way dropped. With the system's reduce-motion preference on
-//! ([`apertrust_display::reduce_motion`]), or the theme's motion at zero (egui's
+//! over a step's frame: a drag's first step but for the case below, an ordinary edit, a
+//! frame whose place moves, a resize, a re-render with nothing new in it, a failed render
+//! and another photo are cuts, and so are two frames less than [`SLOWER`] display frames
+//! apart. A frame arriving during a blend starts a new one from the frame before it, the
+//! outgoing frame of the one under way dropped. With the system's reduce-motion preference
+//! on ([`apertrust_display::reduce_motion`]), or the theme's motion at zero (egui's
 //! `animation_time`), as for the opening fade ([`crate::fade`]), every frame is a cut.
 //!
 //! What a frame is to the blend comes from what the app sent ([`Sent`]): each edit
@@ -352,8 +352,10 @@ impl Blend {
             let apart = before.buffer != frame.buffer;
             let same = apart && place.blends_over(&before.place);
             let length = length(kind, now - before.arrived, display, same).filter(|_| motion);
+            // Only a copy made: one still to make, its encoder dropped unsubmitted, would
+            // be made from a buffer the session may have written since. That is a cut.
             match (before.copy, length) {
-                (Some(held), Some(length)) => {
+                (Some(held), Some(length)) if held.made() => {
                     self.fading = Some(Fading {
                         held,
                         size: before.size,

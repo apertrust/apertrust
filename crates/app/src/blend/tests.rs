@@ -248,8 +248,18 @@ fn blend_after(commands: &[Command]) -> Blend {
     blend
 }
 
-/// Shows `frame` at `now` in the place it is drawn in, with motion on.
+/// Shows `frame` at `now` in the place it is drawn in, with motion on, its copy made as
+/// the window frame that draws it paints.
 fn show(blend: &mut Blend, frame: &Frame, now: f64) {
+    show_unpainted(blend, frame, now);
+    if let Some(copy) = blend.shown.as_ref().and_then(|shown| shown.copy.as_ref()) {
+        copy.submitted();
+    }
+}
+
+/// [`show`], the window frame that draws it never painting, as where egui drops its
+/// encoder for want of a target.
+fn show_unpainted(blend: &mut Blend, frame: &Frame, now: f64) {
     let place = Place::of(1, area(), placement(), frame);
     blend.show(frame, place, now, DISPLAY, 0.1, || false);
 }
@@ -302,6 +312,20 @@ fn a_drag_s_first_step_is_a_cut_and_each_step_s_frame_is_copied_as_it_is_first_s
     show(&mut blend, &frame(FITTED, 2), 0.1);
     assert!(blend.runs(0.1));
     assert!(copied(&blend));
+}
+
+#[test]
+fn a_step_whose_copy_was_never_made_is_cut_from() {
+    // The first step's copy is recorded but its window frame never paints, so the copy
+    // is still to make when the next step comes: that one is a cut, not a blend from a
+    // buffer the session may have written since.
+    let mut blend = blend_after(&steps(3));
+    show_unpainted(&mut blend, &frame(FITTED, 1), 1.0);
+    show(&mut blend, &frame(FITTED, 2), 1.2);
+    assert!(!blend.runs(1.2), "a cut");
+    // Its own copy painted, the next step blends over it.
+    show(&mut blend, &frame(FITTED, 3), 1.4);
+    assert!(blend.runs(1.4));
 }
 
 #[test]
