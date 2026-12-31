@@ -830,6 +830,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_provider",
+ "image",
  "resvg",
  "serde",
  "thiserror 2.0.27",
