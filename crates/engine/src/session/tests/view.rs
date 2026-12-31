@@ -1752,6 +1752,122 @@ fn a_result_of_another_scale_is_not_parked() {
     remove(&path);
 }
 
+/// The last round's own buffers the open photo's detail keeps for the next round.
+fn spare(driven: &Driven) -> Vec<wgpu::Buffer> {
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    (open.viewport.detail.as_ref())
+        .expect("the detail")
+        .results
+        .spare()
+}
+
+/// The frame of the detail at 100% of a session that opens `photo` in a folder of its
+/// own, runs `edit`, then zooms, its rounds run with no buffers kept from another.
+fn zoomed_fresh(name: &str, edit: Vec<Command>) -> Vec<u8> {
+    let path = scratch(name);
+    let mut fresh = cut(Driven::new(&WITH_TONE_EQUALIZER));
+    fresh.open(&path);
+    fresh.run(edit);
+    let events = fresh.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let frame = frame_bytes(&fresh.gpu, the_frame(&events));
+    remove(&path);
+    frame
+}
+
+/// A round at the scale of the last takes the buffers that one made (#1080): an exposure
+/// change upstream of the tone equalizer at 100% runs its round again into the buffers
+/// the first round kept, none made again, and its frame is that of a detail whose round
+/// ran once, bit for bit.
+#[test]
+fn a_round_at_the_same_scale_takes_the_last_round_s_buffers() {
+    let path = scratch("detail-round-spare");
+    let mut driven = cut(Driven::new(&WITH_TONE_EQUALIZER));
+    driven.open(&path);
+    driven.run([tone_equalizer()]);
+    driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    let kept = spare(&driven);
+    assert!(!kept.is_empty(), "the round's buffers kept");
+    let ran = driven.engine.seams.rounds_ran.len();
+    let brightness = set("brightness", ControlValue::Number(0.5), true);
+    let events = driven.run([brightness.clone()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(
+        driven.engine.seams.rounds_ran.len(),
+        ran + 1,
+        "the round again"
+    );
+    assert!(spare(&driven) == kept, "into the same buffers");
+    let frame = frame_bytes(&driven.gpu, the_frame(&events));
+    let fresh = zoomed_fresh(
+        "detail-round-spare-fresh",
+        vec![tone_equalizer(), brightness],
+    );
+    assert!(frame == fresh, "the frame of a round run once");
+    remove(&path);
+}
+
+/// The last round's buffers are let go where the scale changes: the tone equalizer's at
+/// 100% stay with the tool turned off there, and go as the view zooms to 50%.
+#[test]
+fn a_scale_change_lets_the_last_round_s_buffers_go() {
+    let path = scratch("detail-round-spare-scale");
+    let mut driven = cut(Driven::new(&WITH_TONE_EQUALIZER));
+    driven.open(&path);
+    driven.run([tone_equalizer()]);
+    driven.run([zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    let enable = |on| Command::Enable {
+        tool: "tone_equalizer".into(),
+        on,
+    };
+    driven.run([enable(false)]);
+    assert!(!spare(&driven).is_empty(), "kept at 100% with the tool off");
+    let events = driven.run([zoom(ViewScale::Factor(0.5), [0.5, 0.5])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(spare(&driven).is_empty(), "100%'s let go at 50%");
+    remove(&path);
+}
+
+/// A budget with no room for the last round's buffers beside both pipelines keeps none,
+/// as on a GPU whose memory is short, and the frames are those of a session that keeps
+/// them: the tone equalizer at 100%, then an exposure change upstream of it, within a
+/// budget half their size short of the room.
+#[test]
+fn a_budget_with_no_room_for_the_last_round_s_buffers_keeps_none() {
+    let paths = ["detail-round-spare-roomy", "detail-round-spare-short"].map(scratch);
+    let brightness = set("brightness", ControlValue::Number(0.5), true);
+    let frames = |driven: &mut Driven, path: &Path| {
+        driven.open(path);
+        driven.run([tone_equalizer()]);
+        let mut frames = Vec::new();
+        for command in [zoom(ViewScale::Factor(1.0), [0.5, 0.5]), brightness.clone()] {
+            let events = driven.run([command]);
+            assert!(failures(&events).is_empty(), "{events:?}");
+            frames.push(frame_bytes(&driven.gpu, the_frame(&events)));
+        }
+        frames
+    };
+    let mut roomy = cut(Driven::new(&WITH_TONE_EQUALIZER));
+    let expected = frames(&mut roomy, &paths[0]);
+    let (fitted, Some(detail), reserved) = taken(&roomy) else {
+        panic!("a detail");
+    };
+    let open = roomy.engine.open.as_ref().unwrap();
+    let kept = (open.viewport.detail.as_ref())
+        .unwrap()
+        .results
+        .spare_bytes();
+    assert!(kept > 0, "kept within the default budget");
+    let budget = reserved + fitted + detail + kept / 2;
+    let mut short = cut(Driven::within(&WITH_TONE_EQUALIZER, budget));
+    let rendered = frames(&mut short, &paths[1]);
+    assert!(spare(&short).is_empty(), "none kept");
+    assert!(rendered == expected, "the same frames");
+    for path in &paths {
+        remove(path);
+    }
+}
+
 #[test]
 fn going_back_to_100_compiles_nothing() {
     let path = scratch("detail-compiles");

@@ -818,6 +818,20 @@ impl Engine {
         if detail.is_none() {
             open.viewport.detail_holding = pipeline::Holding::default();
         }
+        // The last round's buffers the detail keeps go first where it and the fitted pipeline
+        // would pass the budget, zoomed or at Fit, before the fitted pipeline makes its
+        // buffers beside them.
+        if let Some(kept) = &mut open.viewport.detail
+            && kept.results.spare_bytes() > 0
+            && plan.bytes() + kept.bytes() > limits.budget
+        {
+            tracing::debug!(
+                target: "memory",
+                "zoom: the last round's {:.0} MiB of buffers the detail kept, let go",
+                pipeline::mebibytes(kept.results.spare_bytes())
+            );
+            kept.results.let_spare_go();
+        }
         // At Fit, the detail kept is the first to go where it takes the fitted pipeline past
         // the budget, the results it keeps parked before it; going back past Fit builds it
         // again.
@@ -1071,7 +1085,8 @@ impl Engine {
             detail.set_chunking(chunking);
             // Both pipelines' buffers as made, the detail's but the source it reads in place and
             // with its display pair and the results it keeps parked, but where the round lets
-            // them go first, and the largest round tile's while it runs.
+            // them go first, and the largest round tile's while it runs, or the last round's
+            // buffers the detail kept, which that tile takes, where they are more.
             let display_pair = 2 * detail.output().desc().buffer_size();
             let parked = if rounds.takes_parked {
                 0
@@ -1079,7 +1094,7 @@ impl Engine {
                 results.parked_bytes()
             };
             let own = detail.bytes() - source.buffer().size() + display_pair + parked;
-            let peak = fitted_bytes + own + round_bytes;
+            let peak = fitted_bytes + own + round_bytes.max(results.spare_bytes());
             let detail_output = detail.output();
             let detail_desc = detail_output.desc();
             let detail_bytes = detail_desc.buffer_size();
