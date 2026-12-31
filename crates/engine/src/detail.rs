@@ -39,6 +39,11 @@
 //! viewport at that scale does, so the result is that viewport's, and a change of scale
 //! takes a round of its own.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the rounds area by area take it up next")
+)]
+pub(crate) mod areas;
 pub(crate) mod interim;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
