@@ -386,7 +386,8 @@ fn the_release_and_a_cancel_of_a_frozen_drag_render_a_fresh_session_s_frame() {
     // The release at the last step's value, which changes nothing of the edit, and the
     // cancel, which puts back the brightness before the drag: each the ordinary layout's
     // exact frame, bit for bit a fresh session's, the detail's past Fit, rendered as the
-    // drag left it pending.
+    // drag left it pending. Without the GPU's timestamps no drag freezes, and a release
+    // that leaves nothing to render brings no frame: the last step's is then that frame.
     let ends: [(&str, Command, f32); 2] = [
         (
             "the release at the last step's value",
@@ -401,21 +402,28 @@ fn the_release_and_a_cancel_of_a_frozen_drag_render_a_fresh_session_s_frame() {
             let path = scratch("drag-freeze-end").with_file_name(photo);
             let mut driven = slow(false, true);
             opened(&mut driven, &path, zoom_to);
+            let mut stepped = Vec::new();
             for value in [0.6, 0.7, 0.8] {
-                let events = driven.run([brightness(value, false)]);
-                assert!(failures(&events).is_empty(), "{case}: {events:?}");
+                stepped = driven.run([brightness(value, false)]);
+                assert!(failures(&stepped).is_empty(), "{case}: {stepped:?}");
             }
             let frozen = timestamps(&driven);
             assert_eq!(lowering(&driven).frozen(), frozen, "{case}");
             assert_eq!(driven.engine.holds(), frozen, "{case}");
+            let release = matches!(command, Command::SetControl { .. });
             let events = driven.run([command]);
             assert!(failures(&events).is_empty(), "{case}: {events:?}");
             assert_eq!(lowering(&driven), Lowering::Undecided, "{case}");
             assert!(!driven.engine.holds(), "{case}");
             assert!(freezing(&driven).is_empty(), "{case}");
-            assert!(framed(&events), "{case}: {events:?}");
-            let settled = pixels(&driven.gpu, last_frame(&events));
-            assert!(!last_frame(&events).detail_pending, "{case}");
+            let shown = if !frozen && release && !framed(&events) {
+                last_frame(&stepped)
+            } else {
+                assert!(framed(&events), "{case}: {events:?}");
+                last_frame(&events)
+            };
+            let settled = pixels(&driven.gpu, shown);
+            assert!(!shown.detail_pending, "{case}");
             assert!(
                 settled == fresh("drag-freeze-release", photo, zoom_to, value),
                 "{case}"
