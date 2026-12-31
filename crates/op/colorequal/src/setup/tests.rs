@@ -323,13 +323,14 @@ fn radius_of(pass: &Pass) -> usize {
 #[test]
 fn the_short_blur_takes_no_more_scratch_than_the_recursion() {
     // Every contents moved by the short blur lands in a buffer free at that pass, so
-    // the buffers are the recursion's, none added.
+    // the buffers are the recursion's, none added, of its sizes.
+    let bytes = |scratch: Vec<Scratch>| scratch.iter().map(|s| s.bytes).collect::<Vec<_>>();
     for (settings, whole, scale) in plans() {
         let setup = Setup::new(&settings, whole, scale, &profile());
         let pixels = u64::from(whole[0]) * u64::from(whole[1]);
         assert_eq!(
-            prepared_at(&settings, whole, scale).scratch,
-            recursion_scratch(pixels, &setup.prefilter, &setup.guide),
+            bytes(prepared_at(&settings, whole, scale).scratch),
+            bytes(recursion_scratch(pixels, &setup.prefilter, &setup.guide)),
             "{settings:?} at {whole:?}, scale {scale}"
         );
     }
@@ -999,5 +1000,47 @@ fn the_frozen_layout_takes_64_bytes_a_pixel_more_at_darktable_s_defaults() {
         let bytes = |p: &Prepared| p.scratch.iter().map(|s| s.bytes).sum::<u64>();
         assert_eq!(bytes(&ordinary), 84 * pixels, "{whole:?}");
         assert_eq!(bytes(&frozen), 148 * pixels, "{whole:?}");
+    }
+}
+
+#[test]
+fn the_zoomed_interim_resamples_what_main_reads_and_nothing_else() {
+    // In both layouts, each buffer `main` binds is a grid of the whole image at the pipe's
+    // scale, its channels its binding's, filling the buffer; every other buffer, and every
+    // one without the filter, takes no interim (decision 99).
+    for (settings, whole, scale) in frozen_plans() {
+        let plan = format!("{settings:?} at {whole:?}, scale {scale}");
+        for prepared in layouts(&settings, whole, scale) {
+            let main = (prepared.passes.iter())
+                .find(|pass| pass.entry_point == "main")
+                .expect("a main pass");
+            let read: Vec<(usize, u32)> = (main.bindings.iter())
+                .filter_map(|bound| match bound.resource {
+                    Resource::Scratch(index) => Some((index, bound.binding)),
+                    _ => None,
+                })
+                .collect();
+            for (index, scratch) in prepared.scratch.iter().enumerate() {
+                let binding = read.iter().find(|(at, _)| *at == index).map(|(_, b)| *b);
+                let expected = match binding.filter(|_| settings.use_filter) {
+                    Some(binding) => {
+                        let channels = match binding {
+                            binding::UV | binding::CORRECTIONS => 2,
+                            binding::BRIGHTNESS => 1,
+                            other => panic!("{plan}: main binds scratch at {other}"),
+                        };
+                        let bytes = u64::from(whole[0]) * u64::from(whole[1]) * channels * 4;
+                        assert_eq!(scratch.bytes, bytes, "{plan}: buffer {index}");
+                        Interim::Resample {
+                            width: whole[0],
+                            height: whole[1],
+                            channels: channels as u32,
+                        }
+                    }
+                    None => Interim::None,
+                };
+                assert_eq!(scratch.interim, expected, "{plan}: buffer {index}");
+            }
+        }
     }
 }
