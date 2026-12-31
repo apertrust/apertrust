@@ -119,11 +119,13 @@ impl Lowering {
     /// the passes' last times (decision 176, The choice):
     ///
     /// 1. within `budget`, exact at the fitted scale;
-    /// 2. else, where an operation would freeze, frozen, at the fitted scale where the
-    ///    frozen cost is within `budget`;
-    /// 3. otherwise frozen at the scale `scale` gives for the frozen cost, the fitted one
-    ///    where it gives none;
-    /// 4. where nothing would freeze, decision 132's choice from the exact cost.
+    /// 2. else, where an operation would freeze, frozen at the fitted scale where the
+    ///    frozen cost is within `budget`, else at the scale `scale` gives for the frozen
+    ///    cost, the fitted one where it gives none;
+    /// 3. but only where that scale is sharper than the one decision 132 gives the exact
+    ///    cost, or that gives none: a freeze that lowers the drag no less costs its first
+    ///    step and its release the layout's change and gains nothing seen;
+    /// 4. otherwise decision 132's choice from the exact cost.
     ///
     /// `scale` is [`drag_scale`] outside the tests, none where slow drags are not lowered.
     pub fn choose(
@@ -135,10 +137,16 @@ impl Lowering {
         if exact.total_ms() <= budget {
             return Lowering::Fitted;
         }
-        match frozen {
-            Some(frozen) if frozen.total_ms() <= budget => Lowering::Frozen(None),
-            Some(frozen) => Lowering::Frozen(scale(frozen)),
-            None => scale(exact).map_or(Lowering::Fitted, Lowering::Lowered),
+        let lowered = scale(exact);
+        let Some(frozen) = frozen else {
+            return lowered.map_or(Lowering::Fitted, Lowering::Lowered);
+        };
+        let at = (frozen.total_ms() > budget)
+            .then(|| scale(frozen))
+            .flatten();
+        match lowered {
+            Some(lowered) if at.unwrap_or(1.0) <= lowered => Lowering::Lowered(lowered),
+            _ => Lowering::Frozen(at),
         }
     }
 

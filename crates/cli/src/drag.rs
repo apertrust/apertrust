@@ -611,9 +611,14 @@ fn choice_line(chosen: Option<&DragChosen>, frozen: &[&str], freezes: bool) -> S
     let cost = match chosen.frozen {
         None if !freezes => "freezing is off".to_owned(),
         None => "nothing freezes".to_owned(),
-        // An exact step within the budget, which would have frozen past it.
+        // An exact step within the budget, which would have frozen past it, or a step
+        // lowered alone, which freezing would lower no less.
         Some(cost) if !lowering.frozen() => format!(
-            "within the budget, nothing frozen; {:.2} ms a step with {} frozen",
+            "{}, nothing frozen; {:.2} ms a step with {} frozen",
+            match lowering {
+                Lowering::Lowered(_) => "freezing would lower it no less",
+                Lowering::Undecided | Lowering::Fitted | Lowering::Frozen(_) => "within the budget",
+            },
             cost.total_ms(),
             frozen.join(", ")
         ),

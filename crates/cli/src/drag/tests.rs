@@ -164,8 +164,9 @@ fn lowering_off_keeps_a_slow_drag_at_the_fitted_scale() {
     assert_eq!(chosen(false, cost), None);
 }
 
-/// The choice line names the gesture's choice, exact, frozen, or frozen and lowered, with
-/// its frozen cost and what freezes, or why nothing does (decision 176).
+/// The choice line names the gesture's choice, exact, frozen, frozen and lowered, or
+/// lowered alone, with its frozen cost and what freezes, or why nothing does (decision
+/// 176).
 #[test]
 fn the_choice_line_names_the_choice_and_its_frozen_cost() {
     let cost = |full_ms, scaled_ms| DragCost { full_ms, scaled_ms };
@@ -194,6 +195,12 @@ fn the_choice_line_names_the_choice_and_its_frozen_cost() {
             &["colorequal"],
             true,
             "exact at the fitted scale: within the budget, nothing frozen; 10.00 ms a step with colorequal frozen",
+        ),
+        (
+            chosen(Lowering::Lowered(0.5), Some(cost(5.0, 26.0)), &[3]),
+            &["colorequal"],
+            true,
+            "lowered to 1/2 of the fitted scale: freezing would lower it no less, nothing frozen; 31.00 ms a step with colorequal frozen",
         ),
         (
             chosen(Lowering::Lowered(0.5), None, &[]),
