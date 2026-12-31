@@ -511,6 +511,7 @@ impl App {
         }
         self.mirror.picked.sent(number, clears);
         self.mirror.saving.sent(number, completes, Instant::now());
+        self.interim.sent(number, Instant::now());
         for pending in terms {
             self.pend(number, pending);
         }

@@ -1195,7 +1195,7 @@ flowchart LR
   - the interim's ΔE2000 against the exact frame for each operation that opts in, held to a bound of its own, set from its first measurement and recorded in its port spec;
   - no interim, and one exact frame as without one: an operation that declares none, a tiled fitted viewport, a drag's step, haze removal's estimate borrowed whole at 100%, a tool turned on again with its results parked;
   - a command waiting after an interim runs one round, its own; a drag's step after an interim runs none until the gesture ends; a pan renders the interim at the new region; a release gives the interim, then the exact frame;
-  - planned, in the app, through the benches: the exact frame after an interim is a cut, and Rendering… shows once it is a second late.
+  - in the app, through the benches: the exact frame after an interim is a cut, and Rendering… shows once it is a second late (`tests/zoom_interim.rs`; the wait's timing in `interim.rs`'s own tests).
 - an exposure change restarting the detail at its edit cache, each frame a fresh pipeline's;
 - a tiled viewport's 100% frame byte-identical to the untiled one at `--max-binding 128`.
 
