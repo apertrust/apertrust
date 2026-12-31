@@ -76,7 +76,7 @@ stateDiagram-v2
 ### Presenting
 
 - **The frame carries its scale** in `Frame::place`: the place of the whole photo at the plan's scale, as a held frame's (`FramePlace::held`). A client draws it resampled to the fitted size, as it draws decision 16's held frame: its corners on the photo's corners, so the photo does not move as its sharpness changes. No client code is added.
-- **Memory:** every buffer of a lowered plan is no larger than the fitted plan's, so it is taken in place in the fitted pipeline's buffers (`Pipeline::accepts`), with no allocation or rebuild. Where an operation's passes change with the scale, it is rebuilt as any plan is, within the same budget. The display pair follows the frame's size, as a held frame's does. It is a smaller pair at the first lowered step, and the fitted size's again at the settle.
+- **Memory:** every buffer of a lowered plan is no larger than the fitted plan's, so it is taken in place in the fitted pipeline's buffers (`Pipeline::accepts`), with no allocation or rebuild. Where an operation's passes change with the scale, as where the downscale moves, it is rebuilt within the same budget. That rebuild gives each buffer the lowered plan makes one of the fitted pipeline's free buffers: one of its own size first, then the smallest larger one, the largest buffers first (`Reuse::Larger`, through `Pipeline::update_for_drag`). Where every buffer finds one, it holds no more than the fitted pipeline did, and the release takes those buffers back at their own size. wgpu clears a buffer it has just made at its first use, outside the passes' times: on the M4, `mire1.cr2`'s Exposure drag at 2400×1600, lowered to 1/(2√2), had a release of 63 to 68 ms with new buffers, and of 49 to 56 ms with the fitted ones taken back. The display pair follows the frame's size, as a held frame's does. It is a smaller pair at the first lowered step, and the fitted size's again at the settle.
 
 ### The settle
 
@@ -244,7 +244,8 @@ The app sends a value at each display frame, so a value waits for the step befor
      - a lowered geometry drag holding the lowered scale, and `drag_cost` on its held plan;
      - no lowering past Fit;
      - a tool picker on reading nothing in a lowered render and reading again on the settle, a picker command mid-drag measuring at the fitted scale, the scopes counted on every frame;
-     - a lowered plan taken in place, no rebuild and the pipeline's bytes unchanged (`session/tests/drag_scale.rs`, the budget and the target set below any cost through `Seams::drag_budget` and `TestCommand::DragBudget`).
+     - a lowered plan taken in place, no rebuild and the pipeline's bytes unchanged (`session/tests/drag_scale.rs`, the budget and the target set below any cost through `Seams::drag_budget` and `TestCommand::DragBudget`);
+     - a drag's smaller step rebuilt in the fitted pipeline's buffers at least its size, the smallest that fits, and the release taking every one back, where a step that is not a drag's leaves some to be made again, each frame equal to a fresh pipeline's (`pipeline/tests/reuse.rs`).
 
      It reports the measurements above, on the M4 and on the Radeon 780M, and the app's under `-d perf` on the Radeon 780M and the RTX 5060.
 - **Docs:** [engine.md](../engine.md#the-live-frame-in-bounded-submissions) describes it; the roadmap's Smooth dragging step 6 is these two pull requests.

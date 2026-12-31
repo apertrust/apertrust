@@ -16,6 +16,7 @@
 
 mod drag_freeze;
 mod notes;
+mod reuse;
 
 use apertrust_plugin::{
     Binding, Checkerboard, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest,

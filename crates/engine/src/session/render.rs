@@ -639,6 +639,8 @@ impl Engine {
         // A slider drag's step renders as its gesture chose once its passes had times: at
         // Fit at a lower scale (decision 132), and at Fit or zoomed frozen (decision 176).
         // The fitted pipeline beside the detail is never lowered.
+        // A geometry drag's step is held at its own padded plan (decision 16).
+        let slider_step = dragging && !moves;
         plan = match (open.gesture.as_ref()).filter(|_| dragging) {
             Some(_) => {
                 let at = |scale: Option<f64>, frozen: bool| {
@@ -864,6 +866,10 @@ impl Engine {
         readouts::host(&mut plan, &reading, self.operations, &bound.order);
         open.viewport.fitted_limits = Some(fitted_limits);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
+            // A slider drag's step keeps the larger buffers its release wants again.
+            (Some(pipeline), _) if slider_step => {
+                pollster::block_on(pipeline.update_for_drag(&self.gpu, plan))?
+            }
             (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
             (None, trimmed) => {
                 let pipeline = match trimmed {

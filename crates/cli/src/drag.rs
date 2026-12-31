@@ -419,7 +419,12 @@ pub(crate) async fn time(
         let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
-        pipeline = pipeline.update(gpu, planned).await?;
+        // A step keeps the larger buffers the release wants again, as the session's does.
+        pipeline = if step.done {
+            pipeline.update(gpu, planned).await?
+        } else {
+            pipeline.update_for_drag(gpu, planned).await?
+        };
         let update_ms = ms(start);
         let step_timed = Timed {
             plan_ms,

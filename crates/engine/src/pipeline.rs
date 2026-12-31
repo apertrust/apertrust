@@ -172,9 +172,9 @@ impl Results {
 /// that an old one holds with the same key at the same size, the edit cache's too, the
 /// scratch buffers of each operation whose whole-image result an old one holds with the
 /// same key (decision 15), or of its full-resolution part only, those that part binds
-/// (decision 15), and every other working and scratch buffer of the same size at the
-/// same place, for its memory only. Everything else is freed before the new pipeline
-/// makes its buffers.
+/// (decision 15), and for every other working and scratch buffer an old one the size it
+/// makes, or in a slider drag's step any old one at least that size, for its memory only
+/// ([`Reuse`]). Everything else is freed before the new pipeline makes its buffers.
 struct Kept {
     input: GpuImage,
     kernels: Kernels,
@@ -190,6 +190,69 @@ struct Kept {
     edit: Option<EditCache>,
     /// The keys the old pipeline's readouts were counted at (decision 19).
     counted: CountedKeys,
+}
+
+/// Which old buffers a rebuild keeps for the buffers of its new plan that hold nothing
+/// yet, so that the first render after it does not pay for wgpu clearing new buffers at
+/// their first use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reuse {
+    /// An old buffer the size the new plan makes.
+    Same,
+    /// Any old buffer at least that size, the smallest that fits, once every buffer of
+    /// that size has gone to a buffer of its own size: a slider drag's step, whose lower
+    /// scale or frozen layout (decisions 132 and 176) the release leaves for the fitted
+    /// plan's buffers again.
+    Larger,
+}
+
+impl Reuse {
+    /// Whether an old buffer of `size` bytes serves a new one of `made` bytes.
+    fn serves(self, size: u64, made: u64) -> bool {
+        match self {
+            Self::Same => size == made,
+            Self::Larger => size >= made,
+        }
+    }
+}
+
+/// The index of the smallest of `old`'s buffers that serves one of `made` bytes, as
+/// `reuse` says, where `size` gives a buffer's bytes, or `None` for a buffer it cannot
+/// take at all.
+fn smallest_serving<T>(
+    old: &[Option<T>],
+    made: u64,
+    reuse: Reuse,
+    size: impl Fn(&T) -> Option<u64>,
+) -> Option<usize> {
+    (old.iter().enumerate())
+        .filter_map(|(index, buffer)| Some((index, size(buffer.as_ref()?)?)))
+        .filter(|&(_, bytes)| reuse.serves(bytes, made))
+        .min_by_key(|&(_, bytes)| bytes)
+        .map(|(index, _)| index)
+}
+
+/// Gives each empty slot of `slots`, of `made` bytes, one of `old`'s buffers, which
+/// `size` gives the bytes of for a slot or refuses: first one of its own size, then,
+/// where `reuse` is [`Reuse::Larger`], the smallest larger one, the largest slots first,
+/// so a small slot never takes a buffer a larger one needed.
+fn fill<T>(
+    slots: &mut [Option<T>],
+    made: &[u64],
+    old: &mut [Option<T>],
+    reuse: Reuse,
+    size: impl Fn(&T, usize) -> Option<u64>,
+) {
+    let mut order: Vec<usize> = (0..slots.len()).collect();
+    order.sort_by_key(|&slot| std::cmp::Reverse(made[slot]));
+    for pass in [Reuse::Same, reuse] {
+        for &slot in &order {
+            if slots[slot].is_none() {
+                let serving = smallest_serving(old, made[slot], pass, |buffer| size(buffer, slot));
+                slots[slot] = serving.and_then(|index| old[index].take());
+            }
+        }
+    }
 }
 
 impl Kept {
@@ -854,15 +917,17 @@ impl Pipeline {
     /// new plan makes (decision 15), or of its full-resolution part's result alone, those
     /// that part binds (decision 15). Keys chain everything upstream, so a kept buffer
     /// holds what the new plan would write there. Every other working and scratch buffer
-    /// moves to the same place in the new plan when it is the size the new plan makes
-    /// there, for its memory only, but the scratch of an operation with whole-image passes
-    /// that left the plan, whose result a detail may keep parked; the rest are freed here,
+    /// gets an old one from any place, of its size or as `reuse` says ([`fill`]), for its
+    /// memory only, but never the scratch of an operation with whole-image passes that left
+    /// the plan, whose result a detail may keep parked, nor a buffer `held` binds, nor to a
+    /// working image bound whole a buffer over `binding`, the device's largest storage
+    /// binding, that an image too large to bind whole was in; the rest are freed here,
     /// before the new pipeline makes its own.
     #[expect(
         clippy::too_many_lines,
         reason = "what a new plan keeps of the old, kernel by kernel and cache point by cache point (decision 28)"
     )]
-    fn keep(self, plan: &Plan) -> Kept {
+    fn keep(self, plan: &Plan, held_by: &Held, reuse: Reuse, binding: u64) -> Kept {
         let counted = self.counted_keys();
         let Self {
             plan: old,
@@ -1011,22 +1076,21 @@ impl Pipeline {
         for line in pack("rebuild: kept whole-image results:", &whole_image) {
             tracing::debug!(target: "pipe", "{line}");
         }
-        // Every other buffer the same size at the same place, for its memory alone. A
-        // render starts after a cache point, or at the operation whose input the edit
-        // cache copies back, and writes every other working buffer before it reads it;
-        // scratch holds nothing from one render to the next but a whole-image result,
-        // which runs again unless it moved by its key above. So what these hold is never
-        // read, and the first render after a rebuild does not pay for wgpu clearing new
-        // buffers at their first use. Never the scratch of an operation with whole-image
-        // passes that left the plan, though: a detail may keep its result parked (decision
-        // 99), which another slot would overwrite.
-        for (index, (slot, desc)) in kept.iter_mut().zip(&plan.work).enumerate() {
-            if slot.is_none() {
-                *slot = work
-                    .get_mut(index)
-                    .and_then(|old| old.take_if(|image| image.sized_for(desc)));
-            }
-        }
+        // For every other buffer, an old one that serves it as `reuse` says, the smallest,
+        // from any place, for its memory alone. A render starts after a cache point, or at
+        // the operation whose input the edit cache copies back, and writes every other
+        // working buffer before it reads it; scratch holds nothing from one render to the
+        // next but a whole-image result, which runs again unless it moved by its key
+        // above. So what these hold is never read, and the first render after a rebuild
+        // does not pay for wgpu clearing new buffers at their first use. Never the scratch
+        // of an operation with whole-image passes that left the plan, though: a detail may
+        // keep its result parked (decision 99), which another slot would overwrite.
+        let made: Vec<u64> = plan.work.iter().map(ImageDesc::buffer_size).collect();
+        fill(&mut kept, &made, &mut work, reuse, |image, slot| {
+            let size = image.buffer().size();
+            let bound = size <= binding || made[slot] > binding;
+            (image.desc().format == plan.work[slot].format && bound).then_some(size)
+        });
         let results_of = (old.operations.iter())
             .filter(|op| op.whole_image.is_some())
             .filter(|op| plan.operations.iter().all(|new| new.id != op.id))
@@ -1034,14 +1098,32 @@ impl Pipeline {
         for index in results_of {
             scratch[index] = None;
         }
-        for (index, (slot, &bytes)) in kept_scratch.iter_mut().zip(&plan.scratch).enumerate() {
-            if slot.is_none() {
-                let made = scratch_size(bytes);
-                *slot = scratch
-                    .get_mut(index)
-                    .and_then(|old| old.take_if(|buffer| buffer.size() == made));
+        // A buffer `held_by` binds goes to its own operation's place alone (`Kept::hold`).
+        let held_buffers = || {
+            held_by
+                .iter()
+                .flat_map(|(_, buffers)| buffers.iter().flatten())
+        };
+        for buffer in &mut scratch {
+            if buffer
+                .as_ref()
+                .is_some_and(|buffer| held_buffers().any(|held| held == buffer))
+            {
+                *buffer = None;
             }
         }
+        let made: Vec<u64> = plan
+            .scratch
+            .iter()
+            .map(|&bytes| scratch_size(bytes))
+            .collect();
+        fill(
+            &mut kept_scratch,
+            &made,
+            &mut scratch,
+            reuse,
+            |buffer, _| Some(buffer.size()),
+        );
         // The old buffers, freed before the new pipeline makes its own.
         drop((work, scratch, passes, readouts, timer, old));
         Kept {
@@ -1063,19 +1145,38 @@ impl Pipeline {
     /// restarts from the newest one the change leaves valid. Otherwise (an operation
     /// joined or left, or the viewport grew) the pipeline is rebuilt over the same input,
     /// keeping its compiled kernels and every cache point whose key and size still match,
-    /// so the next render restarts there, and every other buffer the new plan makes at
-    /// the same size and place; the rest are freed first (decision 28).
+    /// so the next render restarts there, and for every other buffer the new plan makes
+    /// an old one of its size; the rest are freed first (decision 28).
     pub async fn update(self, gpu: &GpuContext, plan: Plan) -> Result<Self, ComputeError> {
         self.update_holding(gpu, plan, &[]).await
+    }
+
+    /// [`Self::update`] for a slider drag's step: a rebuild keeps any old buffer at least
+    /// the size the new plan makes, the smallest that fits, once those of the same size
+    /// are taken, so the release takes the fitted plan's buffers back (decisions 132 and
+    /// 176).
+    pub async fn update_for_drag(self, gpu: &GpuContext, plan: Plan) -> Result<Self, ComputeError> {
+        self.update_reusing(gpu, plan, &[], Reuse::Larger).await
     }
 
     /// [`Self::update`] for a pipeline built [`Self::holding`] `held`, which a rebuild
     /// binds again.
     pub(crate) async fn update_holding(
+        self,
+        gpu: &GpuContext,
+        plan: Plan,
+        held: &Held,
+    ) -> Result<Self, ComputeError> {
+        self.update_reusing(gpu, plan, held, Reuse::Same).await
+    }
+
+    /// [`Self::update_holding`], a rebuild keeping old buffers as `reuse` says.
+    async fn update_reusing(
         mut self,
         gpu: &GpuContext,
         plan: Plan,
         held: &Held,
+        reuse: Reuse,
     ) -> Result<Self, ComputeError> {
         // The same shape keeps the same scratch buffers, the held ones among them; held
         // buffers that changed, as a detail's borrowed from another pipeline that made them
@@ -1088,7 +1189,8 @@ impl Pipeline {
         });
         if !self.accepts(&plan) || !holds {
             let chunking = self.chunking;
-            let mut kept = self.keep(&plan);
+            let binding = gpu.device.limits().max_storage_buffer_binding_size;
+            let mut kept = self.keep(&plan, held, reuse, binding);
             kept.hold(&plan, held);
             let mut rebuilt = Self::build(gpu, plan, kept).await?;
             rebuilt.chunking = chunking;
@@ -1725,13 +1827,17 @@ impl Pipeline {
             let at = unit.at;
             let pass = &self.passes[run[at]];
             if unit.begins() && (at == 0 || op(at - 1) != pass.op) {
-                let input = self.image(self.plan.operations[pass.op].input).buffer();
+                let input = self.image(self.plan.operations[pass.op].input);
+                // The image's bytes alone: a drag's step may hold it in a larger buffer
+                // than the edit cache's (decision 132).
+                let bytes = input.desc().buffer_size();
+                let input = input.buffer();
                 let edit = self.edit.as_ref().map(|edit| edit.buffer.buffer());
                 if let (Some(edit), true) = (edit, copies.restore == Some(pass.op)) {
-                    encoder.copy_buffer_to_buffer(edit, 0, input, 0, input.size());
+                    encoder.copy_buffer_to_buffer(edit, 0, input, 0, bytes);
                 }
                 if let (Some(edit), true) = (edit, copies.capture == Some(pass.op)) {
-                    encoder.copy_buffer_to_buffer(input, 0, edit, 0, input.size());
+                    encoder.copy_buffer_to_buffer(input, 0, edit, 0, bytes);
                 }
             }
             let timer = self.timer.as_ref().filter(|_| timed);
@@ -1875,7 +1981,9 @@ impl Pipeline {
             })
             .collect();
         let planned = &self.plan.operations[op];
-        let input = self.image(planned.input).buffer();
+        let input = self.image(planned.input);
+        let bytes = input.desc().buffer_size();
+        let input = input.buffer();
         // Where only its readouts and its whole-image passes read it: given back here,
         // before any pass of `op`, where those passes run, else bound by the readouts.
         let restored = !output && copies.restore == Some(op);
@@ -1883,7 +1991,7 @@ impl Pipeline {
         let edit = self.edit.as_ref().map(|edit| edit.buffer.buffer());
         let from_edit = restored && !own;
         if let (Some(edit), true) = (edit, restored && own) {
-            encoder.copy_buffer_to_buffer(edit, 0, input, 0, input.size());
+            encoder.copy_buffer_to_buffer(edit, 0, input, 0, bytes);
         }
         let copies = Copies {
             restore: copies.restore.filter(|_| !restored),
@@ -1900,7 +2008,7 @@ impl Pipeline {
             ops.push(op);
         }
         if !output && let (Some(edit), Some(_)) = (edit, sampling.capture()) {
-            encoder.copy_buffer_to_buffer(input, 0, edit, 0, input.size());
+            encoder.copy_buffer_to_buffer(input, 0, edit, 0, bytes);
         }
         let read = if from_edit {
             edit.expect("an edit cache")
