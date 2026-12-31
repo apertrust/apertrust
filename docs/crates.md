@@ -1692,7 +1692,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | bilat | local contrast: the local laplacian filter and the bilateral grid, in whole-image passes over scratch, run whole with everything before them |
 | bloom | its box means in whole-image passes over scratch, its lights in a first round of export tiles |
 | soften | its box means likewise, its softened image in a first round of export tiles |
-| colorequal | the color equalizer, with and without its guided filter, whose Gaussians run in whole-image passes over scratch, its chromaticity in a first round of export tiles; its filters' whole-image work frozen through a slow drag, in a frozen layout of its scratch (decision 176) |
+| colorequal | the color equalizer, with and without its guided filter, whose Gaussians run in whole-image passes over scratch, its chromaticity in a first round of export tiles; its filters' whole-image work frozen through a slow drag, in a frozen layout of its scratch (decision 176); its whole-image reach where every Gaussian is the short blur, and a zoomed round's area laid out as its window (decision 99) |
 | primaries | rgb primaries, every setting |
 | hazeremoval | a new instance's mode: A0, the depth and the guided filter as whole-image passes, the quantiles exact by radix select, one run whose first pass alone reads the input, its 40 bytes a pixel of scratch built in a first round of export tiles; in the untiled viewport, its estimate from the full resolution, the transmission downscaled by the viewport's box filter for `main` (decision 15) |
 | grain | |

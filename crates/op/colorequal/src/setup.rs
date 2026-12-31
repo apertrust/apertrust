@@ -279,7 +279,7 @@ impl Grid {
 }
 
 /// Bytes of the kernel's `ColorEqualParams`.
-pub const PARAMS_SIZE: usize = 13 * 16;
+pub const PARAMS_SIZE: usize = 16 * 16;
 
 /// The uniform block after the pass header, as `ColorEqualParams` lays it out; each
 /// pass fills only what it reads (decision 15).
@@ -302,6 +302,13 @@ struct Uniforms {
     slots: [f32; 4],
     rgb_to_xyz: Mat3,
     xyz_to_rgb: Mat3,
+    /// The whole image at the pipe's scale, and the whole grid of a grid pass.
+    whole: [u32; 4],
+    /// Where `size` starts: in the whole image, and in the whole grid; 0 but in a zoomed
+    /// round's area (decision 99).
+    corner: [u32; 4],
+    /// The area `store` writes, x, y, width and height in the whole image.
+    area: [u32; 4],
 }
 
 impl Uniforms {
@@ -326,6 +333,9 @@ impl Uniforms {
             for value in row.iter().chain(&[0.0]) {
                 bytes.extend_from_slice(&value.to_le_bytes());
             }
+        }
+        for word in self.whole.iter().chain(&self.corner).chain(&self.area) {
+            bytes.extend_from_slice(&word.to_le_bytes());
         }
         bytes
     }
@@ -362,6 +372,30 @@ mod binding {
     pub const LINE2_OUT_B: u32 = 28;
     pub const LINE2_IN_C: u32 = 29;
     pub const LINE2_OUT_C: u32 = 30;
+}
+
+/// A zoomed round's area (decision 99; docs/ports/colorequal.md, Neighbourhood and scale):
+/// the window the working scratch is laid out as, the area grown by the reach, and the
+/// area whose results it stores, each x, y, width and height in the whole image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Window {
+    image: [u32; 4],
+    area: [u32; 4],
+}
+
+/// The window of a grid `grid` cells of an image `whole` pixels that a layout of `image`
+/// of the image holds: from the cell at or before its first pixel to the one at or after
+/// its end, so a window at the image's edge is at the grid's.
+fn grid_window(image: [u32; 4], whole: [u32; 2], grid: [u32; 2]) -> [u32; 4] {
+    let axis = |at: u32, length: u32, whole: u32, cells: u32| {
+        let scaled = |pixel: u32| u64::from(pixel) * u64::from(cells);
+        let from = scaled(at) / u64::from(whole);
+        let to = scaled(at + length).div_ceil(u64::from(whole));
+        (from as u32, (to - from) as u32)
+    };
+    let (x, width) = axis(image[0], image[2], whole[0], grid[0]);
+    let (y, height) = axis(image[1], image[3], whole[1], grid[1]);
+    [x, y, width, height]
 }
 
 /// The scratch buffers' contents with the filter on, each by the index of the buffer in
@@ -892,6 +926,41 @@ fn recursion_scratch(pixels: u64, prefilter: &Grid, guide: &Grid) -> Vec<Scratch
     buffers
 }
 
+/// How far beyond a place, in pixels at the pipe's scale `scale`, the results `main` reads
+/// there reach into the input, the guided filters' chains summed (decision 99;
+/// docs/ports/colorequal.md, Neighbourhood and scale): the saturation's blur; the
+/// prefilter's two blurs on its grid; the gradient, a pixel, and its blur; and the
+/// guide's two blurs on its grid from the corrections. A grid smaller than the image
+/// counts each of its cells as its downsampling and one more pixel, and adds three cells
+/// for its downsampling's and upsampling's nodes. `None` where any Gaussian takes the
+/// recursion, whose every value depends on its whole line; 0 without the filter, which
+/// has no whole-image passes.
+pub fn whole_image_reach(settings: &Settings, scale: f32) -> Option<u32> {
+    if !settings.use_filter {
+        return Some(0);
+    }
+    let p = Process::new(settings, scale);
+    let radius = |sigma: f32| short_blur_weights(sigma).map(|weights| weights.len() as u32 - 1);
+    // A grid's two chained blurs of `chain` cells, in pixels of the image.
+    let on_grid = |sigma: f32, chain: u32| {
+        let cells = scaling(sigma) as u32;
+        if cells > 1 {
+            (chain + 3) * (cells + 1)
+        } else {
+            chain
+        }
+    };
+    let saturation = radius(p.sat_sigma)?;
+    let gradient = saturation + 1 + radius(p.scharr_sigma)?;
+    let prefilter_sigma = 0.2f32.max(p.hue_sigma / scaling(p.hue_sigma));
+    let prefilter = on_grid(p.hue_sigma, 2 * radius(prefilter_sigma)?);
+    let corrections = prefilter.max(saturation + 1);
+    let guide_sigma = 0.2f32.max(p.par_sigma / scaling(p.par_sigma));
+    let guide = radius(guide_sigma)?;
+    let guide = on_grid(p.par_sigma, guide.max(radius(0.1 * guide_sigma)?) + guide);
+    Some((corrections + guide).max(gradient))
+}
+
 /// What `prepare` builds the passes from: the settings' tables and values at the pipe's
 /// scale, in the working space `profile`.
 #[derive(Debug, Clone, PartialEq)]
@@ -948,27 +1017,128 @@ impl Setup {
 ///
 /// The guided filters' whole-image passes are marked frozen through a slow drag
 /// (decision 176), but for those that make the image a filter applies to, which its
-/// apply would otherwise read stale (docs/ports/colorequal.md, The frozen layout). With
+/// apply would otherwise read stale (docs/ports/colorequal.md, The frozen layout).
+/// With
 /// `drag_freeze`, the scratch is laid out as the frozen layout: the same passes, with
-/// other scratch bindings and sizes.
+/// other scratch bindings and sizes. Told a zoomed round's `area` (decision 99), `input`
+/// that area's window, the passes write the results `main` reads only there, in their
+/// buffers laid out as the whole image, and lay their other scratch out as the window.
 pub fn prepare(
     settings: &Settings,
     input: &ImageDesc,
     whole: [u32; 2],
     scale: f32,
     profile: &WorkingProfile,
-    drag_freeze: bool,
+    (drag_freeze, area): (bool, Option<[u32; 4]>),
 ) -> Result<Prepared, NotPorted> {
-    let laid_out = |groups| laid_out_passes(settings, input, whole, scale, profile, groups);
-    let (ordinary, groups) = laid_out(None);
+    let laid_out =
+        |groups, window| laid_out_passes(settings, input, whole, scale, profile, groups, window);
+    let (ordinary, groups) = laid_out(None, None);
+    if let Some(area) = area.filter(|_| settings.use_filter) {
+        let image = input.region();
+        let (windowed, _) = laid_out(None, Some(Window { image, area }));
+        return Ok(stored(windowed, &ordinary, image, area, whole));
+    }
     if !drag_freeze || !settings.use_filter {
         return Ok(ordinary);
     }
-    Ok(laid_out(Some(groups)).0)
+    Ok(laid_out(Some(groups), None).0)
+}
+
+/// The scratch buffers `prepared`'s `main` reads, the prefiltered chromaticity, the
+/// corrections and the brightness correction, by index.
+fn read_by_main(prepared: &Prepared) -> [usize; 3] {
+    let main = (prepared.passes.iter())
+        .find(|pass| pass.entry_point == "main")
+        .expect("main");
+    [binding::UV, binding::CORRECTIONS, binding::BRIGHTNESS].map(|role| {
+        let bound = (main.bindings.iter()).find(|bound| bound.binding == role);
+        match bound.map(|bound| bound.resource) {
+            Some(Resource::Scratch(index)) => index,
+            _ => unreachable!("main binds its scratch at {role}"),
+        }
+    })
+}
+
+/// A zoomed round area's plan (decision 99): `windowed`, its passes over the window
+/// `image` of the whole image, its scratch the window's, renumbered around the buffers
+/// `main` reads in `ordinary`, the whole image's plan, which take their places there at
+/// their sizes, so the detail binds the buffers it holds at the same indices; `main`
+/// reading those, and after the passes, `store`, which copies the area's results into
+/// them. Its scratch counts as many as `ordinary`'s at least, the indices neither takes
+/// a buffer of 16 bytes no pass binds.
+fn stored(
+    mut windowed: Prepared,
+    ordinary: &Prepared,
+    image: [u32; 4],
+    area: [u32; 4],
+    whole: [u32; 2],
+) -> Prepared {
+    let held = read_by_main(ordinary);
+    let working = read_by_main(&windowed);
+    let renumbered: Vec<usize> = (0..)
+        .filter(|index| !held.contains(index))
+        .take(windowed.scratch.len())
+        .collect();
+    let count = (ordinary.scratch.len())
+        .max(renumbered.last().map_or(0, |&last| last + 1))
+        .max(held.iter().max().map_or(0, |&last| last + 1));
+    let mut scratch = vec![Scratch::new(16); count];
+    for (&to, buffer) in renumbered.iter().zip(&windowed.scratch) {
+        scratch[to] = Scratch {
+            interim: Interim::None,
+            ..*buffer
+        };
+    }
+    for &index in &held {
+        scratch[index] = ordinary.scratch[index];
+    }
+    for pass in &mut windowed.passes {
+        let main = pass.entry_point == "main";
+        for bound in &mut pass.bindings {
+            if let Resource::Scratch(index) = bound.resource {
+                let held_at = working.iter().position(|&read| read == index);
+                bound.resource = Resource::Scratch(match held_at {
+                    Some(role) if main => held[role],
+                    _ => renumbered[index],
+                });
+            }
+        }
+    }
+    let [uv, corrections, brightness] = working.map(|index| renumbered[index]);
+    let uniforms = Uniforms {
+        size: [image[2], image[3], 0, 0],
+        whole: [whole[0], whole[1], 0, 0],
+        corner: [image[0], image[1], 0, 0],
+        area,
+        ..Uniforms::default()
+    };
+    let store = pass(
+        "store",
+        PassKind::Reduction,
+        uniforms,
+        Vec::new(),
+        Some([area[2], area[3]]),
+        &[
+            UNIFORMS,
+            at(binding::LINE2_IN, uv),
+            at(binding::LINE2_OUT, held[0]),
+            at(binding::LINE2_IN_B, corrections),
+            at(binding::LINE2_OUT_B, held[1]),
+            at(binding::LINE1_IN, brightness),
+            at(binding::LINE1_OUT, held[2]),
+        ],
+    );
+    let main = (windowed.passes.iter()).position(|pass| pass.entry_point == "main");
+    let main = main.expect("main");
+    windowed.passes.insert(main, store);
+    windowed.scratch = scratch;
+    windowed
 }
 
 /// [`prepare`]'s passes, of the frozen layout where `groups` gives the ordinary layout's
-/// groups of the short blur, and the groups they took.
+/// groups of the short blur, their working scratch laid out as `window` where there is one,
+/// and the groups they took.
 #[expect(
     clippy::too_many_lines,
     reason = "darktable's set-up for colorequal, pass by pass in its order"
@@ -980,6 +1150,7 @@ fn laid_out_passes(
     scale: f32,
     profile: &WorkingProfile,
     groups: Option<Vec<usize>>,
+    window: Option<Window>,
 ) -> (Prepared, Vec<usize>) {
     let setup = Setup::new(settings, whole, scale, profile);
     let s = settings;
@@ -1037,15 +1208,33 @@ fn laid_out_passes(
         return (prepared, Vec::new());
     }
 
-    let pixels = u64::from(whole[0]) * u64::from(whole[1]);
-    let (prefilter, guide) = (setup.prefilter, setup.guide);
+    // The working scratch's layout: the whole image, or a zoomed round area's window of
+    // it, and each grid's window there, its cells where the whole grid has them.
+    let image = window.map_or([0, 0, whole[0], whole[1]], |window| window.image);
+    let laid = [image[2], image[3]];
+    let pixels = u64::from(laid[0]) * u64::from(laid[1]);
+    let windowed = |grid: Grid| {
+        let at = grid_window(image, whole, grid.size);
+        let laid = Grid {
+            size: [at[2], at[3]],
+            ..grid
+        };
+        (laid, [at[0], at[1], grid.size[0], grid.size[1]])
+    };
+    let (prefilter, prefilter_at) = windowed(setup.prefilter);
+    let (guide, guide_at) = windowed(setup.guide);
     let image_uniforms = Uniforms {
-        size: [whole[0], whole[1], 0, 0],
+        size: [laid[0], laid[1], 0, 0],
+        whole: [whole[0], whole[1], 0, 0],
+        corner: [image[0], image[1], 0, 0],
         ..Uniforms::default()
     };
-    let grid_uniforms = |grid: &Grid| Uniforms {
-        size: [whole[0], whole[1], grid.size[0], grid.size[1]],
+    // A grid pass's: its grid's window, where in the whole grid that starts, and its size.
+    let grid_uniforms = |(grid, at): (&Grid, [u32; 4])| Uniforms {
+        size: [laid[0], laid[1], grid.size[0], grid.size[1]],
         mode: [0, u32::from(grid.resized), 0, u32::from(grid.in_place)],
+        whole: [whole[0], whole[1], at[2], at[3]],
+        corner: [image[0], image[1], at[0], at[1]],
         ..Uniforms::default()
     };
 
@@ -1080,10 +1269,10 @@ fn laid_out_passes(
     passes.extend(blurs(
         &mut places,
         (&[scratch::SATURATION], &[]),
-        whole,
+        laid,
         1,
         p.sat_sigma,
-        whole,
+        laid,
     ));
 
     // STEP 2: _prefilter_chromaticity. Its means, covariance and coefficients freeze
@@ -1099,7 +1288,7 @@ fn laid_out_passes(
     let init = pass(
         "prefilter_init",
         PassKind::Reduction,
-        grid_uniforms(&prefilter),
+        grid_uniforms((&prefilter, prefilter_at)),
         Vec::new(),
         Some(prefilter.size),
         &[
@@ -1120,7 +1309,7 @@ fn laid_out_passes(
         prefilter.size,
         2,
         prefilter.sigma,
-        whole,
+        laid,
     ));
     places.freezing = true;
     let coefficients = pass(
@@ -1128,7 +1317,7 @@ fn laid_out_passes(
         PassKind::Reduction,
         Uniforms {
             shifts: [0.0, 0.0, CHROMA_FEATHERING, 0.0],
-            ..grid_uniforms(&prefilter)
+            ..grid_uniforms((&prefilter, prefilter_at))
         },
         Vec::new(),
         Some(prefilter.size),
@@ -1149,7 +1338,7 @@ fn laid_out_passes(
         prefilter.size,
         2,
         prefilter.sigma,
-        whole,
+        laid,
     ));
     places.freezing = false;
     passes.push(pass(
@@ -1157,10 +1346,10 @@ fn laid_out_passes(
         PassKind::Reduction,
         Uniforms {
             shifts: [p.sat_shift, 0.0, 0.0, 0.0],
-            ..grid_uniforms(&prefilter)
+            ..grid_uniforms((&prefilter, prefilter_at))
         },
         vec![weights_table],
-        Some(whole),
+        Some(laid),
         &[
             UNIFORMS,
             TABLE,
@@ -1189,7 +1378,7 @@ fn laid_out_passes(
             &setup.curves.brightness,
             &setup.weights,
         ])],
-        Some(whole),
+        Some(laid),
         &[
             UNIFORMS,
             TABLE,
@@ -1211,10 +1400,10 @@ fn laid_out_passes(
     passes.extend(blurs(
         &mut places,
         (&[scratch::LIGHTNESS], &[]),
-        whole,
+        laid,
         1,
         p.scharr_sigma,
-        whole,
+        laid,
     ));
 
     // STEP 4: _guide_with_chromaticity. Blurring in place, darktable blurs the
@@ -1227,7 +1416,7 @@ fn laid_out_passes(
         let downsample = pass(
             "guide_downsample",
             PassKind::Reduction,
-            grid_uniforms(&guide),
+            grid_uniforms((&guide, guide_at)),
             Vec::new(),
             Some(guide.size),
             &[
@@ -1265,7 +1454,7 @@ fn laid_out_passes(
     let init = pass(
         "guide_init",
         PassKind::Reduction,
-        grid_uniforms(&guide),
+        grid_uniforms((&guide, guide_at)),
         Vec::new(),
         Some(guide.size),
         &[
@@ -1297,7 +1486,7 @@ fn laid_out_passes(
         guide.size,
         2,
         guide.sigma,
-        whole,
+        laid,
     ));
     passes.extend(blurs(
         &mut places,
@@ -1305,7 +1494,7 @@ fn laid_out_passes(
         guide.size,
         1,
         0.1 * guide.sigma,
-        whole,
+        laid,
     ));
     places.freezing = true;
     let coefficients = pass(
@@ -1313,7 +1502,7 @@ fn laid_out_passes(
         PassKind::Reduction,
         Uniforms {
             shifts: [0.0, 0.0, PARAM_FEATHERING, 0.0],
-            ..grid_uniforms(&guide)
+            ..grid_uniforms((&guide, guide_at))
         },
         Vec::new(),
         Some(guide.size),
@@ -1339,7 +1528,7 @@ fn laid_out_passes(
         guide.size,
         2,
         guide.sigma,
-        whole,
+        laid,
     ));
     // The chromaticity the guide applies to: its blur, as darktable's in-place blur
     // leaves it, or the image's own, prefiltered.
@@ -1352,9 +1541,9 @@ fn laid_out_passes(
     passes.push(pass(
         "guide_apply",
         PassKind::Reduction,
-        grid_uniforms(&guide),
+        grid_uniforms((&guide, guide_at)),
         Vec::new(),
-        Some(whole),
+        Some(laid),
         &[
             UNIFORMS,
             at(binding::GRID_UV, places.of(base)),

@@ -247,7 +247,7 @@ Decision 87. An operation that needs the raw's histogram, exposure's automatic m
 Decision 13.
 
 - **Built:** the manifest's `radius`, a fixed neighbourhood at full resolution of the passes a tile runs, 0 for a per-pixel operation (demosaic's 12, highlights' 1). Whole-image passes are left out, since they cover the whole image in rounds of their own: soften's and the colour equalizer's blurs are whole-image passes, so their radius is 0. A tile's region grows by the sum of its operations' radii ([engine.md](engine.md#regions), What is built). A pass's `PassKind::Spatial` radius is its own, informational.
-- **Planned, the whole-image reach:** `Operation::whole_image_reach(params, image)`, how far the whole-image results a later pass reads at a place reach into the input, or `None` where they depend on the whole stage. It is apart from `reach`, which leaves the whole-image passes out, and serves only the zoomed view's round area by area ([Passes](#passes)).
+- **Built, the whole-image reach:** `Operation::whole_image_reach(params, image)`, how far the whole-image results a later pass reads at a place reach into the input, or `None` where they depend on the whole stage. It is apart from `reach`, which leaves the whole-image passes out, and serves only the zoomed view's round area by area ([Passes](#passes)).
 - **Planned:** `Operation::reach(params, image)`, the pixels beyond its output region at the pipe's scale that an operation's output reads, all its passes but its whole-image ones together, as darktable's `tiling_callback` overlap. By default it is the manifest's fixed radius times the scale; non-local means' comes from its patch size, search radius, scattering and the scale, so the [Denoise port](ports/denoiseprofile.md) needs it. The planner is to call it before `prepare` as it works regions backwards, and each `prepare` to be told its output region, seeing its input region through `ImageDesc`'s extent and origin (decision 16).
 
 ### What an operation declares for speed
@@ -263,7 +263,7 @@ Each of these is off by default, `whole_image_reach` among them, but for the two
 | `Geometry::whole_pixels` | Resample an export at a size on either side of a quarter turn or a mirror | `flip` | 16 |
 | `Pass::frozen_in_drag` | Keep a whole-image pass's result through a slow slider drag upstream, not run it again at each step ([Passes](#passes)) | `colorequal` | 176 |
 | `Scratch::interim` | Show a zoomed change at once, from the fitted pipeline's results resampled, while the detail's round runs ([Passes](#passes), The zoomed interim) | `colorequal` | 99 |
-| `Operation::whole_image_reach` (planned) | Run a zoomed round area by area, the part the detail reads first for the exact frame and the rest in the background, not the whole stage at once ([Passes](#passes)) | none yet; `colorequal` first, where every Gaussian is the short blur | 99 |
+| `Operation::whole_image_reach` | Run a zoomed round area by area, the part the detail reads first for the exact frame and the rest in the background, not the whole stage at once ([Passes](#passes)) | `colorequal`, where every Gaussian is the short blur | 99 |
 | `Operation::reach` (planned) | Size a tile's or a region's margin from the parameters, not a fixed radius ([The reach](#the-reach)) | none yet; `denoiseprofile`'s non-local means first | 13 |
 
 `frozen_in_drag` is declared only where the operation's port measured that freezing pays, and `interim` only where a resampled result stands for the exact one. The others follow from what the kernel reads and writes.

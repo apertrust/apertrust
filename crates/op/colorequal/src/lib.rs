@@ -222,7 +222,7 @@ impl Operation for ColorEqual {
             image.whole_image(input),
             image.scale,
             &WorkingProfile::linear_rec2020(),
-            image.drag_freeze,
+            (image.drag_freeze, image.round_area),
         )?)
     }
 
@@ -232,6 +232,13 @@ impl Operation for ColorEqual {
     /// filter there are no whole-image passes.
     fn tiles_whole_image_passes(&self, _params: &ParamValues) -> bool {
         true
+    }
+
+    /// The guided filters' reach where every Gaussian is the short blur, a direct sum, so
+    /// a zoomed round runs area by area (decision 99); `None` where one takes darktable's
+    /// recursion ([`whole_image_reach`]).
+    fn whole_image_reach(&self, params: &ParamValues, image: &ImageContext) -> Option<u32> {
+        whole_image_reach(&settings(params), image.scale)
     }
 }
 
@@ -300,7 +307,7 @@ mod tests {
             [1954, 1301],
             0.5,
             &WorkingProfile::linear_rec2020(),
-            false,
+            (false, None),
         )
         .unwrap();
         assert_eq!(ours, direct);
@@ -324,7 +331,7 @@ mod tests {
                 [640, 480],
                 1.0,
                 &WorkingProfile::linear_rec2020(),
-                drag_freeze,
+                (drag_freeze, None),
             )
             .unwrap();
             assert_eq!(ours, direct);

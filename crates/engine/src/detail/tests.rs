@@ -200,6 +200,62 @@ fn a_round_area_by_area_past_the_ceiling_is_refused() {
     }
 }
 
+/// The areas of one round lay their working scratch out at sizes of their own: the
+/// Colour Equalizer at a chroma radius of 9 and an effect radius of 12 on 1023 by 240 in
+/// areas of 32, the region in the top row's areas 20 and 21, neither of which holds
+/// every buffer the other lays out, as `tests/detail.rs`'
+/// `areas_whose_working_scratch_differs_in_size_run_in_one_round` renders.
+#[test]
+fn areas_of_one_round_lay_their_working_scratch_out_at_sizes_of_their_own() {
+    let (width, height) = (1023, 240);
+    let image = ImageContext::full(width, height);
+    let source = ImageDesc::rgba(width, height);
+    let settings = Settings {
+        chroma_size: 9.0,
+        param_size: 12.0,
+        ..Settings::default()
+    };
+    let params = ColorEqual.schema().resolve(&colorequal::values(&settings));
+    let after = [Instance {
+        operation: &ColorEqual,
+        params: params.expect("in range"),
+        number: 0,
+        second_slot: false,
+    }];
+    let limits = Limits::NONE;
+    let region = Pipe::Detail {
+        region: [20 * 32 + 16, 2, 32, 4],
+        scale: 1.0,
+    };
+    let region = pipeline::plan(&after, &image, source, region, &limits).expect("a plan");
+    let (_, rounds) = (Results::default().with_area_edge(32))
+        .plan(
+            region,
+            0,
+            &after,
+            &image,
+            &limits,
+            limits.budget,
+            None,
+            None,
+            None,
+        )
+        .expect("a round");
+    let due = &rounds.due[0];
+    assert_eq!(due.areas.as_deref(), Some(&[20, 21][..]));
+    let sizes = |plan: &Plan| -> Vec<u64> {
+        (operation(plan, "colorequal").scratch.iter())
+            .map(|&index| plan.scratch[index])
+            .collect()
+    };
+    let [first, second] = [&due.plans[0], &due.plans[1]].map(sizes);
+    let holds = |a: &[u64], b: &[u64]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a >= b);
+    assert!(
+        !holds(&first, &second) && !holds(&second, &first),
+        "{first:?} {second:?}"
+    );
+}
+
 /// A round tile size that cannot fit is ruled out by its first and last tiles, not by
 /// every tile (issue 771): the Colour equalizer's round at darktable's defaults, its
 /// guided filter on, on a 16 MP photo, within the 345 MiB the fitted pipeline leaves,
