@@ -29,7 +29,11 @@ float upper_half(float a)
 // a · b − p exactly, for p the f32 product (Dekker's product): the sum of the halves'
 // four exact products less p. Not fma(a, b, −p): RADV splits WGSL's fma into a product
 // and a sum where it may contract them, shares the product with p's and folds the
-// difference to 0, so fma's exact error is 0 there.
+// difference to 0, so fma's exact error is 0 there. Exact while |a · b| stays above
+// about 2⁻¹⁰³ (10⁻³¹): the error's lowest bit is 2^(e_a + e_b − 46), for e_a and e_b
+// the factors' exponents, and below that it falls under f32's least subnormal, 2⁻¹⁴⁹.
+// Image-scale values always lie above it; a kernel that takes smaller ones handles
+// them itself.
 public float product_error(float a, float b, float p)
 {
     float ah = upper_half(a);
