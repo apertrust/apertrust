@@ -58,6 +58,11 @@ impl Areas {
         }
     }
 
+    /// The part of the stage they cover: the window, or the whole stage.
+    pub(crate) fn covered(&self) -> [u32; 4] {
+        self.covered
+    }
+
     /// How many there are.
     pub(crate) fn len(&self) -> usize {
         self.areas.len()
@@ -140,11 +145,6 @@ impl Coverage {
     /// The key of the result its areas hold.
     pub(crate) fn key(&self) -> u64 {
         self.key
-    }
-
-    /// How many areas the round has.
-    pub(crate) fn count(&self) -> usize {
-        self.count
     }
 
     /// Whether the area `index` is done.

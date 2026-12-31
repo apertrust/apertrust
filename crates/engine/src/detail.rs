@@ -38,18 +38,22 @@
 //! details at the scale, each downscaling its footprints from the source as the fitted
 //! viewport at that scale does, so the result is that viewport's, and a change of scale
 //! takes a round of its own.
+//!
+//! An operation that declares a whole-image reach (`Operation::whole_image_reach`) runs
+//! its round area by area (`detail::areas`): the areas the region reads in the frame, the rest
+//! at the engine thread's idle turns, nearest the view first ([`Results::background`]),
+//! each area's values the whole stage's bit for bit.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the rounds area by area take it up next")
-)]
 pub(crate) mod areas;
+#[cfg(any(test, feature = "testing"))]
+pub mod box_sum;
 pub(crate) mod interim;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use apertrust_plugin::{ImageContext, ImageDesc, PassKind};
 
+use self::areas::{Areas, Coverage};
 use crate::compute::{ComputeError, GpuImage, Timings};
 use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
@@ -96,6 +100,13 @@ pub struct Results {
     /// Colour equalizer at 100% on a 61 MP photo changes none of it, and searched again
     /// each change cost 240 ms.
     searched: Searched,
+    /// What a round run area by area plans its areas from, kept from the last plan for
+    /// the areas the background pass runs ([`Self::background`]); `None` where no round
+    /// runs so.
+    planning: Option<Planning>,
+    /// The longest side of a round's area, `areas::EDGE` unless a test or a measurement
+    /// sets another ([`Self::with_area_edge`]).
+    area_edge: Option<u32>,
     /// For a test: the submissions the round tiles of the last [`Self::run`] took.
     #[cfg(test)]
     submitted: usize,
@@ -129,6 +140,60 @@ struct Held {
     /// it holds at full resolution while the rest is the detail's own (decision 15):
     /// bound by the round that brings it to the detail's scale, never written.
     lent: Vec<bool>,
+    /// Where its round runs area by area and some areas are not done, those done and what
+    /// each area's plan takes (decision 99); `None` for a whole round, and once every area
+    /// is done, `key` then holding the result's key.
+    by_area: Option<ByArea>,
+}
+
+/// A round run area by area, while some of its areas are not done (decision 99): the
+/// areas, which are done for the result's key, and what an area's plan takes.
+struct ByArea {
+    areas: Areas,
+    coverage: Coverage,
+    /// The operation's whole-image reach and its first round's overlap, which each area's
+    /// window grows by.
+    reach: u32,
+    overlap: u32,
+    /// The window the untiled plan told the operation, before a geometry that keeps part of
+    /// its stage (decision 16).
+    window: Option<[u32; 4]>,
+    /// The operations before it whose results its areas bind.
+    earlier: Vec<&'static str>,
+    /// The bytes of its own result the detail keeps.
+    kept: u64,
+    /// The centre of the region the detail reads of the operation's output, in its stage,
+    /// which the rest runs nearest first.
+    centre: [f64; 2],
+    /// Whether an interim wrote its buffers for this key, the areas not done holding its
+    /// values: a pan to an area not done then shows them before its exact frame.
+    interim: bool,
+}
+
+/// What a round's areas are planned from, as [`Tiles`] plans a round's tiles: the
+/// detail's instances after its source, its image context, its source's image and the key
+/// of its content, its scale, how its plans plan their operations as the region's do,
+/// the limits, and the room its own buffers are kept in for the next area.
+struct Planning {
+    after: Vec<Instance<'static>>,
+    image: ImageContext,
+    source: ImageDesc,
+    key: u64,
+    scale: f64,
+    as_region: Option<AsRegion>,
+    limits: Limits,
+    room: u64,
+}
+
+/// What [`Results::background`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Background {
+    /// No area was due, or none could run with the source as it is.
+    Idle,
+    /// An area ran; `complete` where it was the last.
+    Ran { complete: bool },
+    /// A command came before the area's next chunk: the area is left to run again.
+    GaveWay,
 }
 
 /// The rounds a detail's frame runs before its region's passes, from [`Results::plan`]:
@@ -150,11 +215,15 @@ pub struct Rounds {
     scale: f64,
 }
 
-/// One round: the operation, the key its result will have, and its tiles' plans.
+/// One round: the operation, the key its result will have, and its tiles' plans; for a
+/// round area by area, the area each plan runs, and whether its buffers hold nothing of
+/// that key yet, as a whole round's never do.
 struct Due {
     id: &'static str,
     key: u64,
     plans: Vec<Plan>,
+    areas: Option<Vec<usize>>,
+    fresh: bool,
 }
 
 impl Rounds {
@@ -359,11 +428,15 @@ impl Results {
         clippy::too_many_arguments,
         reason = "the region, its source, the edit and the budgets it is planned within"
     )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one walk over the plan's operations, forward for the rounds and their areas, then back for the regions each part reads"
+    )]
     pub fn plan(
         &mut self,
         region: Plan,
         key: u64,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         image: &ImageContext,
         limits: &Limits,
         left: u64,
@@ -395,9 +468,10 @@ impl Results {
             applied_white_balance: plan.image.applied_white_balance,
             ..image.clone()
         };
-        let after: Vec<Instance> = (pipeline::from_source(instances, &plan.input).into_iter())
-            .cloned()
-            .collect();
+        let after: Vec<Instance<'static>> = (pipeline::from_source(instances, &plan.input)
+            .into_iter())
+        .cloned()
+        .collect();
         // The untiled plan at the detail's scale, through the last operation with
         // whole-image passes, whose keys hold no region: each result's key is its. Its
         // output is that operation's stage at the scale, whose whole-image passes cover
@@ -449,8 +523,13 @@ impl Results {
         // pipelines where it is less.
         let fallback = ceiling.map_or(limits.budget, |ceiling| ceiling.saturating_sub(own));
         let mut held: Vec<Held> = Vec::new();
-        let mut due = Vec::new();
+        // Per result, its whole round where one is due; or for one run area by area, its
+        // key and whether its coverage is new, its areas planned below, after every later
+        // round, from what they and the region read of it.
+        let mut due: Vec<Option<Due>> = Vec::new();
+        let mut by_area: Vec<Option<(u64, bool)>> = Vec::new();
         let mut largest = 0;
+        let edge = self.area_edge.unwrap_or(areas::EDGE);
         // What decides the rounds' memory but their budgets: the untiled plan's buffers.
         // No operation's tiles take memory by a parameter its whole-image buffers ignore:
         // each sizes its scratch from its parameters alike for a tile and the whole image,
@@ -473,6 +552,8 @@ impl Results {
                 (lent.clone()).filter(|(_, buffers)| fits(&sizes, buffers.iter().map(Some)));
             if let Some((part, buffers)) = borrowed {
                 held.push(Held::borrowed(run, part, sizes, buffers));
+                due.push(None);
+                by_area.push(None);
                 continue;
             }
             let mut entry = self.take(run, sizes);
@@ -493,9 +574,10 @@ impl Results {
                 (part.key, result).hash(&mut hasher);
                 result = hasher.finish();
             }
+            let mut round = None;
             if entry.key != Some(result) {
                 entry.key = None;
-                let earlier: Vec<&str> = held.iter().map(|held| held.id).collect();
+                let earlier: Vec<&'static str> = held.iter().map(|held| held.id).collect();
                 // What the detail keeps of it, or is lent.
                 let kept = (entry.buffers.iter().zip(&entry.sizes).zip(&entry.lent))
                     .map(|((buffer, size), &lent)| match buffer {
@@ -503,6 +585,39 @@ impl Results {
                         _ => size.unwrap_or(0),
                     })
                     .sum();
+                // With a whole-image reach, its stage in areas where it is more than one
+                // (decision 99), but where the fitted pipeline lends its first passes.
+                let areas = (op.whole_image_reach.filter(|_| skip == 0))
+                    .map(|reach| {
+                        (
+                            reach,
+                            Areas::of(op.output_desc.scaled_extent, op.window, edge),
+                        )
+                    })
+                    .filter(|(_, areas)| areas.len() > 1);
+                if let Some((reach, areas)) = areas {
+                    // The areas done for this key are kept; any other coverage starts again.
+                    let kept_on = (entry.by_area.take()).filter(|by| {
+                        by.coverage.key() == result && by.areas == areas && by.reach == reach
+                    });
+                    let fresh = kept_on.is_none();
+                    entry.by_area = Some(kept_on.unwrap_or_else(|| ByArea {
+                        coverage: Coverage::new(result, areas.len()),
+                        areas,
+                        reach,
+                        overlap: op.first_round_overlap,
+                        window: op.window,
+                        earlier,
+                        kept,
+                        centre: [0.0; 2],
+                        interim: false,
+                    }));
+                    held.push(entry);
+                    due.push(None);
+                    by_area.push(Some((result, fresh)));
+                    continue;
+                }
+                entry.by_area = None;
                 let tiles = Tiles {
                     after: &after,
                     image,
@@ -520,10 +635,71 @@ impl Results {
                 let (plans, own) = tiles.plan(op, skip)?;
                 largest = largest.max(own);
                 let (id, key) = (run, result);
-                due.push(Due { id, key, plans });
+                round = Some(Due {
+                    id,
+                    key,
+                    plans,
+                    areas: None,
+                    fresh: true,
+                });
             }
             held.push(entry);
+            due.push(round);
+            by_area.push(None);
         }
+        // Each round area by area, the last first: the areas that meet what the detail
+        // reads of the operation's output, the region its plan gives it, worked back through
+        // any geometry, and what each later round's plans read of it, but those done.
+        let planning = Planning {
+            after: after.clone(),
+            image: image.clone(),
+            source: plan.input,
+            key,
+            scale,
+            as_region,
+            limits: *limits,
+            room: left.saturating_sub(source),
+        };
+        for at in (0..held.len()).rev() {
+            let Some((result, fresh)) = by_area[at] else {
+                continue;
+            };
+            let id = held[at].id;
+            let later = due[at + 1..].iter().flatten().flat_map(|due| &due.plans);
+            let regions: Vec<[u32; 4]> = (std::iter::once(&plan).chain(later))
+                .filter_map(|planned| planned.operations.iter().find(|op| op.id == id))
+                .map(|op| op.output_desc.region())
+                .collect();
+            let by = held[at].by_area.as_mut().expect("a round area by area");
+            by.centre = areas::centre(regions[0]);
+            let missing = by.coverage.missing(&by.areas.meeting(&regions));
+            if missing.is_empty() {
+                continue;
+            }
+            let plans = area_plans(&planning, id, by, &missing)?;
+            // Refused, as a round's tiles are, where an area does not bind or its own
+            // buffers pass the budget, or what the ceiling leaves beside the detail: the
+            // areas' size is fixed, so no smaller one is tried.
+            let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, &by.earlier) - by.kept;
+            let budget = fallback.min(limits.budget);
+            let biggest = plans.iter().map(own).max().unwrap_or(0);
+            if biggest > budget || !plans.iter().all(|plan| plan.binds_within(limits)) {
+                return Err(ExportError::NoTiles {
+                    binding: limits.binding,
+                    budget,
+                });
+            }
+            largest = largest.max(biggest);
+            due[at] = Some(Due {
+                id,
+                key: result,
+                plans,
+                areas: Some(missing),
+                fresh,
+            });
+        }
+        let due: Vec<Due> = due.into_iter().flatten().collect();
+        self.planning = (held.iter().any(|held| held.by_area.is_some())).then_some(planning);
         self.held = held;
         // The held results, counted in the region's plan, beside its other buffers and
         // the largest round tile's, its source counted once, logged where they pass the
@@ -561,6 +737,7 @@ impl Results {
             sizes,
             borrowed: false,
             interim: interim::Declared::default(),
+            by_area: None,
         });
         for (buffer, lent) in held.buffers.iter_mut().zip(&mut held.lent) {
             if std::mem::take(lent) {
@@ -618,7 +795,24 @@ impl Results {
         source: &GpuImage,
         chunking: Chunking,
     ) -> Result<Timings, ComputeError> {
+        let ran = self.run_with(gpu, rounds, source, chunking, None).await?;
+        Ok(ran.0)
+    }
+
+    /// [`Self::run`], each round area by area marking its areas done, its result's key
+    /// kept once every one is; and where `waiting` is given, giving way before a tile's next
+    /// chunk where it says a command waits, the tile left undone and the rest of the rounds
+    /// with it: the timings, and whether it gave way.
+    async fn run_with(
+        &mut self,
+        gpu: &GpuContext,
+        rounds: Rounds,
+        source: &GpuImage,
+        chunking: Chunking,
+        mut waiting: Option<&mut dyn FnMut() -> bool>,
+    ) -> Result<(Timings, bool), ComputeError> {
         let mut timings = Timings::default();
+        let mut gave_way = false;
         #[cfg(test)]
         {
             self.submitted = 0;
@@ -632,7 +826,14 @@ impl Results {
         let Rounds {
             due, room, scale, ..
         } = rounds;
-        for Due { id, key, plans } in due {
+        for Due {
+            id,
+            key,
+            plans,
+            areas,
+            ..
+        } in due
+        {
             let at = (self.held.iter())
                 .position(|held| held.id == id)
                 .expect("a round's result is held");
@@ -642,21 +843,39 @@ impl Results {
                 .iter()
                 .map(|held| (held.id, held.bound()))
                 .collect();
-            held.push((id, self.held[at].buffers.clone()));
             let largest = export::largest(&plans).clone();
+            // An area's plan may lay more scratch out than the whole stage's, its working
+            // buffers beside the held ones, each at its index (decision 99).
+            let mut own = self.held[at].buffers.clone();
+            own.resize(own.len().max(operation(&largest, id).scratch.len()), None);
+            held.push((id, own));
             let kernels = self.kernels.clone();
             let taken = std::mem::take(&mut spare);
             let built =
                 Pipeline::holding_spare(gpu, largest, source.clone(), &held, kernels, taken);
             let mut tiles = built.await?;
             tiles.set_chunking(chunking);
-            // Every scratch buffer of its own held across its tiles, as an export's.
-            held[at].1 = tiles.scratch_of(id).into_iter().map(Some).collect();
+            // Every scratch buffer of its own held across its tiles, as an export's; a round
+            // area by area holds only its result's, its areas' working scratch each laid
+            // out at a size of its own, kept or made again for each (decision 99).
+            if areas.is_none() {
+                held[at].1 = tiles.scratch_of(id).into_iter().map(Some).collect();
+            }
             let count = plans.len();
             for (tile, plan) in plans.into_iter().enumerate() {
                 tiles = tiles.update_holding(gpu, plan, &held).await?;
-                let rendered = tiles.render(gpu)?;
+                let rendered = match waiting.as_deref_mut() {
+                    Some(waiting) => tiles.render_giving_way(gpu, waiting)?,
+                    None => Some(tiles.render(gpu)?),
+                };
+                let Some(rendered) = rendered else {
+                    gave_way = true;
+                    break;
+                };
                 log_tile(id, (tile, count), &rendered, tiles.chunks());
+                if let (Some(areas), Some(by)) = (&areas, &mut self.held[at].by_area) {
+                    by.coverage.mark(areas[tile]);
+                }
                 #[cfg(test)]
                 {
                     self.submitted += tiles.chunks();
@@ -671,7 +890,22 @@ impl Results {
             let (kernels, own) = tiles.into_spare(&results);
             spare = own;
             self.kernels.merge(&kernels);
-            self.held[at].key = Some(key);
+            // Its key once it covers its stage, a round area by area once every area is done.
+            let entry = &mut self.held[at];
+            if entry
+                .by_area
+                .as_ref()
+                .is_none_or(|by| by.coverage.complete())
+            {
+                entry.key = Some(key);
+                entry.by_area = None;
+            }
+            if gave_way {
+                break;
+            }
+        }
+        if !self.held.iter().any(|held| held.by_area.is_some()) {
+            self.planning = None;
         }
         let bytes = spare.bytes();
         if bytes > 0 && bytes <= room {
@@ -689,7 +923,81 @@ impl Results {
                 pipeline::mebibytes(room)
             );
         }
-        Ok(timings)
+        Ok((timings, gave_way))
+    }
+
+    /// Takes `edge` as the longest side of a round's area (decision 99), for a test or a
+    /// measurement, rather than `areas::EDGE`.
+    pub fn with_area_edge(mut self, edge: u32) -> Self {
+        self.area_edge = Some(edge);
+        self
+    }
+
+    /// Whether a round run area by area has areas not done, which [`Self::background`]
+    /// runs (decision 99).
+    pub fn background_due(&self) -> bool {
+        self.planning.is_some() && self.held.iter().any(|held| held.by_area.is_some())
+    }
+
+    /// The rest of the rounds run area by area, one area a call (decision 99): of the first
+    /// result held with areas not done, the one nearest the centre of what the detail reads
+    /// of it, from `source`, the image the detail reads, whose content has `key`, in chunks
+    /// as `chunking` says, giving way before each where `waiting` says a command waits, the
+    /// area then left to run again from its start. Nothing runs where `source` holds
+    /// another content than the last plan's, which the next frame plans again. An area
+    /// that cannot be planned ends the pass, logged; the next plan starts it again.
+    pub async fn background(
+        &mut self,
+        gpu: &GpuContext,
+        source: &GpuImage,
+        key: u64,
+        chunking: Chunking,
+        waiting: &mut dyn FnMut() -> bool,
+    ) -> Result<Background, ComputeError> {
+        let Some(planning) = self
+            .planning
+            .as_ref()
+            .filter(|planning| planning.key == key)
+        else {
+            return Ok(Background::Idle);
+        };
+        let Some(entry) = self.held.iter().find(|held| held.by_area.is_some()) else {
+            return Ok(Background::Idle);
+        };
+        let by = entry.by_area.as_ref().expect("a round area by area");
+        let Some(&index) = by.areas.nearest(by.centre, &by.coverage).first() else {
+            return Ok(Background::Idle);
+        };
+        let (id, result) = (entry.id, by.coverage.key());
+        let plans = match area_plans(planning, id, by, &[index]) {
+            Ok(plans) => plans,
+            Err(error) => {
+                tracing::error!(target: "pipe", "zoom: the rest of the round of {id} stops: its area {index}: {error}");
+                self.planning = None;
+                return Ok(Background::Idle);
+            }
+        };
+        let rounds = Rounds {
+            due: vec![Due {
+                id,
+                key: result,
+                plans,
+                areas: Some(vec![index]),
+                fresh: false,
+            }],
+            bytes: 0,
+            takes_parked: false,
+            room: planning.room,
+            scale: planning.scale,
+        };
+        let (_, gave_way) = (self.run_with(gpu, rounds, source, chunking, Some(waiting))).await?;
+        Ok(if gave_way {
+            Background::GaveWay
+        } else {
+            Background::Ran {
+                complete: !self.background_due(),
+            }
+        })
     }
 }
 
@@ -708,10 +1016,12 @@ fn log_tile(id: &str, (tile, count): (usize, usize), rendered: &Timings, chunks:
 }
 
 impl Held {
-    /// Whether it is parked where its operation leaves the plan: its round has run, with
-    /// buffers of its own, none borrowed or lent by the fitted pipeline.
+    /// Whether it is parked where its operation leaves the plan: its round has run, or some
+    /// of its areas, with their coverage (decision 99), with buffers of its own, none borrowed or lent by the fitted pipeline.
     fn parks(&self) -> bool {
-        self.key.is_some() && !self.borrowed && !self.lent.contains(&true)
+        (self.key.is_some() || self.by_area.is_some())
+            && !self.borrowed
+            && !self.lent.contains(&true)
     }
 
     /// The memory its buffers take, each made at its size, as a round makes them.
@@ -740,6 +1050,7 @@ impl Held {
             buffers,
             borrowed: true,
             interim: interim::Declared::default(),
+            by_area: None,
         }
     }
 
@@ -826,6 +1137,52 @@ fn beside_parked(left: u64, ceiling: Option<u64>, own: u64, parked: u64) -> u64 
     let taken = own + parked;
     let beside = left.saturating_sub(taken);
     ceiling.map_or(beside, |ceiling| beside.min(ceiling.saturating_sub(taken)))
+}
+
+/// The plans of `run`'s round over the areas `indices` of `by`, from `planning`: each from
+/// the source over its area's window ([`Areas::window`]), told the area
+/// (`ImageContext::round_area`) and the window before a geometry, as one tile of a round
+/// is, so it keeps every whole-image pass of `run`, the earlier results' unbound scratch
+/// taking no memory (decision 99).
+fn area_plans(
+    planning: &Planning,
+    run: &'static str,
+    by: &ByArea,
+    indices: &[usize],
+) -> Result<Vec<Plan>, PlanError> {
+    let through = export::instances_through(&planning.after, run);
+    let [x, y, width, height] = by.areas.covered();
+    let extent = [x + width, y + height];
+    let area = |&index: &usize| {
+        let regions = [by.areas.window(index, by.reach, by.overlap)];
+        let round = Round {
+            run,
+            overlap: 0,
+            extent,
+            regions: &regions,
+            resample: None,
+            detail: (planning.scale < 1.0).then_some(planning.scale),
+            as_region: planning.as_region,
+        };
+        let image = ImageContext {
+            window: by.window,
+            round_area: Some(by.areas.area(index)),
+            ..planning.image.clone()
+        };
+        let plans = round.plans(
+            &through,
+            &image,
+            planning.source,
+            &by.earlier,
+            &planning.limits,
+        );
+        let mut plan = plans?.pop().expect("a plan of one tile");
+        for id in &by.earlier {
+            plan.drop_unbound_scratch(id);
+        }
+        Ok(plan)
+    };
+    indices.iter().map(area).collect()
 }
 
 /// The operation `id` of `plan`.

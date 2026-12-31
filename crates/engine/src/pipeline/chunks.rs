@@ -315,6 +315,30 @@ pub(crate) struct PassTimes(HashMap<PassKey, (f64, u64)>);
 type PassKey = (&'static str, u32, &'static str, usize);
 
 impl Pipeline {
+    /// [`Self::render`] in chunks, giving way before each where `waiting` says a command
+    /// waits (decision 99): the chunks submitted done, the rest never recorded, and `None`
+    /// where it gave way, so the render's result is to be taken as not made.
+    pub(crate) fn render_giving_way(
+        &mut self,
+        gpu: &GpuContext,
+        waiting: &mut dyn FnMut() -> bool,
+    ) -> Result<Option<Timings>, ComputeError> {
+        let mut flight = InFlight::default();
+        let mut chunks = self.plan_chunks(gpu);
+        let (mut probe, mut then) = (None, Some(|_: &mut wgpu::CommandEncoder| {}));
+        while !chunks.all_submitted() {
+            if waiting() {
+                flight.drain(gpu)?;
+                return Ok(None);
+            }
+            let submit = |commands| flight.submit(gpu, commands);
+            self.submit_chunk(gpu, &mut chunks, &mut probe, &mut then, submit)?;
+        }
+        flight.drain(gpu)?;
+        let recording = self.recorded(chunks);
+        Ok(Some(self.timings(gpu, recording)?))
+    }
+
     /// Each compiled pass's key in [`PassTimes`], in order.
     fn pass_keys(&self) -> Vec<PassKey> {
         let mut seen: HashMap<(usize, &'static str), usize> = HashMap::new();

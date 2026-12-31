@@ -245,7 +245,8 @@ pub(super) fn build(
         }
         builder.resample(index)?;
         let staged = regions.and_then(|regions| regions.staged[index]);
-        builder.add(instance, staged)?;
+        // A round's area is told to its operation alone, the plan's last (decision 99).
+        builder.add(instance, staged, index + 1 == ordered.len())?;
     }
     if builder.current_desc.format == Format::Rgba || !tiled.is_empty() {
         builder.viewport(&tiled)?;
@@ -512,7 +513,12 @@ enum Place {
 impl Builder {
     /// Prepares an instance for the current image, and adds it; with geometry, at the
     /// place `staged` gives it (decision 16).
-    fn add(&mut self, instance: &Instance, staged: Option<Staged>) -> Result<(), PlanError> {
+    fn add(
+        &mut self,
+        instance: &Instance,
+        staged: Option<Staged>,
+        last: bool,
+    ) -> Result<(), PlanError> {
         let operation = instance.operation;
         let manifest = operation.manifest();
         let id = manifest.id;
@@ -539,6 +545,7 @@ impl Builder {
             full_resolution: full_resolution.map(|full| full.desc),
             output_region: geometry.map(|staged| staged.region),
             window: staged.map_or(self.context.window, |staged| staged.window),
+            round_area: self.context.round_area.filter(|_| last),
             ..self.context.clone()
         };
         let input = ImageDesc {
@@ -634,6 +641,10 @@ impl Builder {
         let planned = self.plan.operations.last_mut().expect("just pushed");
         planned.tiles_whole_image_passes = operation.tiles_whole_image_passes(&params);
         planned.first_round_overlap = operation.first_round_overlap(&params, &context, &input);
+        // Asked only of an operation whose first round is in tiles (decision 99).
+        planned.whole_image_reach = (planned.tiles_whole_image_passes)
+            .then(|| operation.whole_image_reach(&params, &context))
+            .flatten();
         planned.window = context.window;
         planned.full_resolution = full_resolution.map(|full| full.buffer);
         planned.notes = std::mem::take(&mut prepared.notes);
@@ -960,6 +971,7 @@ impl Builder {
             key,
             tiles_whole_image_passes: false,
             first_round_overlap: 1,
+            whole_image_reach: None,
             whole_image,
             frozen,
             full_resolution: None,
@@ -1417,7 +1429,7 @@ impl Builder {
         self.sizing = true;
         self.tile_input(probe, border, false)?;
         for instance in tiled {
-            self.add(instance, None)?;
+            self.add(instance, None, false)?;
         }
         self.sizing = false;
         self.plan.operations.truncate(first);
@@ -1434,7 +1446,7 @@ impl Builder {
             self.slot = Some(0);
             self.tile_input(tile.source, border, false)?;
             for instance in tiled {
-                self.add(instance, None)?;
+                self.add(instance, None, false)?;
             }
             // The tile's part of the image, exactly, or its downscale would read the
             // wrong pixels: demosaic writes all of its input when the region is not

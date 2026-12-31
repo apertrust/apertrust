@@ -419,7 +419,7 @@ fn detail(
     gpu: &GpuContext,
     fitted: &Pipeline,
     results: &mut Results,
-    (plan, instances): (Plan, &[Instance]),
+    (plan, instances): (Plan, &[Instance<'static>]),
     old: Option<Pipeline>,
 ) -> (Pipeline, Vec<&'static str>) {
     let (source, key) = fitted.detail_source().expect("the viewport's source");

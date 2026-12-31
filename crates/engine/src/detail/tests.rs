@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_operations::colorequal::{self, ColorEqual, Settings};
-use apertrust_plugin::{ImageContext, ImageDesc, Operation};
+use apertrust_plugin::{ImageContext, ImageDesc, Operation, ParamValues};
 
 use super::*;
 
@@ -54,6 +54,7 @@ fn a_result_parked_for_a_tool_back_on_is_counted_once() {
             borrowed: false,
             lent: vec![false],
             interim: interim::Declared::default(),
+            by_area: None,
         }],
         parked_at: 1.0,
         ..Results::default()
@@ -101,6 +102,7 @@ fn a_round_in_the_parked_results_room_lets_them_go() {
             borrowed: false,
             lent: vec![false],
             interim: interim::Declared::default(),
+            by_area: None,
         }],
         parked_at: 1.0,
         ..Results::default()
@@ -151,6 +153,51 @@ fn a_round_in_the_parked_results_room_lets_them_go() {
     );
     results.make_room(&rounds);
     assert_eq!(results.parked_bytes(), 0, "let go before the tiles");
+}
+
+/// A round area by area is refused, as a round's tiles are, where an area's own buffers
+/// pass what the GPU's free memory leaves beside the detail: the box sum on a 400 by
+/// 320 image in areas of 64, its region in the first, within a ceiling of the detail's
+/// own buffers and that area's, then a byte less.
+#[test]
+fn a_round_area_by_area_past_the_ceiling_is_refused() {
+    let (width, height) = (400, 320);
+    let image = ImageContext::full(width, height);
+    let source = ImageDesc::rgba(width, height);
+    let after = [Instance {
+        operation: &box_sum::BOX_SUM,
+        params: ParamValues::new(),
+        number: 0,
+        second_slot: false,
+    }];
+    let limits = Limits::NONE;
+    let region = Pipe::Detail {
+        region: [0, 0, 64, 64],
+        scale: 1.0,
+    };
+    let region = pipeline::plan(&after, &image, source, region, &limits).expect("a plan");
+    let plan = |ceiling| {
+        (Results::default().with_area_edge(64)).plan(
+            region.clone(),
+            0,
+            &after,
+            &image,
+            &limits,
+            limits.budget,
+            ceiling,
+            None,
+            None,
+        )
+    };
+    let (planned, rounds) = plan(None).expect("a round");
+    assert!(rounds.due[0].areas.is_some(), "a round area by area");
+    let own = pipeline::detail_bytes(&planned);
+    let area = rounds.bytes + source.buffer_size();
+    assert!(plan(Some(own + area)).is_ok(), "within the ceiling");
+    match plan(Some(own + area - 1)) {
+        Err(ExportError::NoTiles { budget, .. }) => assert_eq!(budget, area - 1),
+        other => panic!("refused, not {:?}", other.map(|(plan, _)| plan.pipe)),
+    }
 }
 
 /// A round tile size that cannot fit is ruled out by its first and last tiles, not by

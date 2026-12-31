@@ -161,7 +161,7 @@ fn a_pan_orders_the_rest_again_without_those_done() {
 fn a_coverage_is_complete_once_every_area_is_done() {
     // More than a word's bits.
     let mut coverage = Coverage::new(3, 70);
-    assert_eq!((coverage.key(), coverage.count()), (3, 70));
+    assert_eq!(coverage.key(), 3);
     assert!(!coverage.complete());
     for index in (0..70).rev() {
         assert!(!coverage.done(index));

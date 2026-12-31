@@ -1367,6 +1367,7 @@ impl Engine {
             // An interim stands in for the exact frame, which renders the detail again from
             // the operations it stood in for, with the same keys, once the rounds have run.
             let pending = interim.as_ref().map(|passes| {
+                results.interim_ran(passes);
                 detail.forget_from(passes.operations());
                 self.view.round_behind = Some(round_behind.unwrap_or(since));
                 DetailPending::Interim
