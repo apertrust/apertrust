@@ -22,6 +22,7 @@ use crate::mirror::{Reaction, Shown};
 use crate::testing::opening::{
     any_zoom, at_with_its_photo, fitted, folder_opened, kept_last, last, listed, sender, told_alone,
 };
+use crate::testing::paths::rooted;
 use crate::{collections, opened, shows_start};
 
 /// A photo opened by File › Open…, a drop or Open With from the folder already open, or
@@ -43,14 +44,15 @@ fn a_photo_opened_from_the_folder_open_opens_alone() {
     };
     let kept = recents::Last {
         kind: recents::OpenKind::Folder,
-        path: PathBuf::from("/photos/AT"),
+        path: rooted("/photos/AT"),
         folder: None,
         photo: Some("R0001176.DNG".to_owned()),
     };
     for chosen in ["R0001175.DNG", "Other/x.dng", "../Else/y.dng"] {
         let (mut m, mut sent, _, at) = at_with_its_photo();
         let before = sent.len();
-        let raw = at.join(chosen);
+        // As the file dialog names it: on Windows its `..` resolved.
+        let raw = rooted(at.join(chosen).to_str().expect("text"));
         open_alone(
             vec![raw.clone()],
             &mut any_zoom(),
@@ -192,7 +194,7 @@ fn a_click_on_empty_space_leaves_the_photo_waited_for_closed() {
 /// photo opening or open but never one whose open failed, and nothing of another root.
 #[test]
 fn the_end_keeps_the_active_folder_and_photo_never_a_failed_one() {
-    let root = PathBuf::from("/photos/Wedding");
+    let root = rooted("/photos/Wedding");
     let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
     open_folder(root.clone(), &mut m, &mut sender(&mut sent));
@@ -210,7 +212,7 @@ fn the_end_keeps_the_active_folder_and_photo_never_a_failed_one() {
     assert_eq!(at_exit(last(Some("b.ARW")), None, &m), last(None));
     // Another root: what was kept stays.
     let other = recents::Last {
-        path: PathBuf::from("/photos/Other"),
+        path: rooted("/photos/Other"),
         ..last(Some("c.ARW"))
     };
     assert_eq!(at_exit(other.clone(), None, &m), other);
@@ -248,12 +250,8 @@ fn a_photo_asked_for_meanwhile_or_gone_from_the_folder_is_not_reopened() {
     // Another folder opened over it, as Finder's file's.
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
-    open_folder(
-        PathBuf::from("/photos/Other"),
-        &mut m,
-        &mut sender(&mut sent),
-    );
-    m.apply(folder_opened(2, Path::new("/photos/Other")));
+    open_folder(rooted("/photos/Other"), &mut m, &mut sender(&mut sent));
+    m.apply(folder_opened(2, &rooted("/photos/Other")));
     m.apply(listed(2, &["b.ARW"], true));
     reopened(&mut reopening, &mut m, &mut sender(&mut sent));
     assert_eq!((sent.len(), reopening), (2, None));
@@ -266,10 +264,10 @@ fn open_from_a_photo_alone_opens_the_photos_chosen_alone() {
     for chosen in ["/photos/b.ARW", "/photos/a.ARW"] {
         let mut m = crate::testing::mirror::mirror();
         let mut sent = Vec::new();
-        let alone = vec![PathBuf::from("/photos/a.ARW")];
+        let alone = vec![rooted("/photos/a.ARW")];
         open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut sent));
-        let chosen = PathBuf::from(chosen);
-        let others = PathBuf::from("/trips/c.ARW");
+        let chosen = rooted(chosen);
+        let others = rooted("/trips/c.ARW");
         let paths = vec![chosen.clone(), others.clone()];
         open_alone(
             paths.clone(),
@@ -292,7 +290,7 @@ fn open_from_a_photo_alone_opens_the_photos_chosen_alone() {
 fn photos_alone_opened_again_keep_the_thumbnails_of_those_still_among_them() {
     let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
-    let [a, b, c] = ["/photos/a.ARW", "/photos/b.ARW", "/trips/c.ARW"].map(PathBuf::from);
+    let [a, b, c] = ["/photos/a.ARW", "/photos/b.ARW", "/trips/c.ARW"].map(rooted);
     open_alone(
         vec![a, b.clone()],
         &mut any_zoom(),
@@ -336,10 +334,7 @@ fn photos_alone_are_told_the_session_and_leave_the_recents_untouched() {
     recents.flush();
     let before = std::fs::read(&file).ok();
     let mut m = crate::testing::mirror::mirror();
-    let (a, b) = (
-        PathBuf::from("/photos/a.ARW"),
-        PathBuf::from("/trips/b.ARW"),
-    );
+    let (a, b) = (rooted("/photos/a.ARW"), rooted("/trips/b.ARW"));
     let mut sent = Vec::new();
     open_alone(
         vec![a.clone(), b.clone()],
@@ -389,7 +384,7 @@ fn photos_alone_are_told_the_session_and_leave_the_recents_untouched() {
 fn close_closes_the_photo_and_the_folder_and_shows_the_start_window() {
     let mut m = crate::testing::mirror::mirror();
     let mut sent = Vec::new();
-    let folder = PathBuf::from("/photos");
+    let folder = rooted("/photos");
     open_folder(folder.clone(), &mut m, &mut sender(&mut sent));
     open_listed(folder.join("a.ARW"), &mut m, &mut sender(&mut sent));
     m.apply(Event::Opened(crate::testing::mirror::photo(2)));
@@ -705,10 +700,10 @@ fn the_closed_photo_s_late_events_change_nothing() {
 #[test]
 fn the_photo_s_own_folder_keeps_it_whatever_its_path_is_written_as() {
     let mut m = crate::testing::mirror::mirror();
-    let alone = vec![PathBuf::from("/photos/a.ARW")];
+    let alone = vec![rooted("/photos/a.ARW")];
     open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut Vec::new()));
     let (mut sent, mut remembered) = (Vec::new(), Remembered::default());
-    let folder = PathBuf::from("/photos");
+    let folder = rooted("/photos");
     let way_in = FolderChange::WayIn;
     change_folder(
         folder.clone(),
@@ -725,7 +720,7 @@ fn the_photo_s_own_folder_keeps_it_whatever_its_path_is_written_as() {
             folder
         )))]
     );
-    assert_eq!(photo_shown(&m), Some(Path::new("/photos/a.ARW")));
+    assert_eq!(photo_shown(&m), Some(rooted("/photos/a.ARW").as_path()));
     assert_eq!(remembered.waiting, None);
 
     let relative = PathBuf::from("relative-photos");
@@ -818,7 +813,7 @@ fn a_reading_cancelled_while_its_photo_waits_ends_the_wait() {
 fn a_folder_opened_as_a_way_in_shows_its_own_photo_or_none() {
     let (mut m, mut sent, mut remembered, at) = at_with_its_photo();
     // Open Folder… of another folder.
-    let other = PathBuf::from("/photos/Other");
+    let other = rooted("/photos/Other");
     let way_in = FolderChange::WayIn;
     change_folder(
         other.clone(),
@@ -983,7 +978,7 @@ fn a_folder_chosen_in_the_tree_is_opened_but_keeps_the_root_and_the_recents() {
 #[test]
 fn an_import_s_destination_opens_as_a_way_in_with_the_first_day_chosen_once_open() {
     let (mut m, mut sent, mut remembered, _) = at_with_its_photo();
-    let base = PathBuf::from("/photos/Apertrust");
+    let base = rooted("/photos/Apertrust");
     let landed = [
         base.join("20261116_Trip/B.RAF"),
         base.join("20261115_Trip/A.RAF"),

@@ -125,7 +125,7 @@ fn an_open_that_fails_leaves_welcome_to_show_again() {
     let mut harness = bench_welcoming(&folder);
     let app = &mut harness.state_mut().app;
     let session = &app.session;
-    let photo = PathBuf::from(OPEN_PHOTO);
+    let photo = rooted(OPEN_PHOTO);
     crate::opening::open_listed(photo, &mut app.mirror, &mut |command| session.send(command));
     harness.run();
     assert!(

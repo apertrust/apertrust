@@ -128,7 +128,7 @@ fn a_metadata_draft_is_sent_as_export_s_reveal_closes_the_tool() {
     let title = FieldValue::LangAlt(vec![("x-default".to_owned(), title)]);
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
-        photo: PathBuf::from(OPEN_PHOTO),
+        photo: rooted(OPEN_PHOTO),
         fields: vec![("dc:title".to_owned(), Some(title))],
         copy: CopyState {
             name: String::new(),
@@ -157,7 +157,7 @@ fn a_metadata_draft_is_sent_as_export_s_reveal_closes_the_tool() {
     assert_eq!(
         drafts(&mut harness),
         [Command::SetMetadata {
-            photos: vec![PathBuf::from(OPEN_PHOTO)],
+            photos: vec![rooted(OPEN_PHOTO)],
             values: Vec::new(),
             fields: vec![(
                 "dc:title".to_owned(),
@@ -238,7 +238,7 @@ fn ctrl_e_focuses_the_export_button_and_ctrl_shift_e_runs_export_again() {
                 _ => None,
             })
             .collect();
-        assert_eq!(exports, [[PathBuf::from(OPEN_PHOTO)]], "{os:?}: {sent:?}");
+        assert_eq!(exports, [[rooted(OPEN_PHOTO)]], "{os:?}: {sent:?}");
     }
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();

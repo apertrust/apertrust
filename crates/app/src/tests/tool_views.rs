@@ -176,7 +176,7 @@ fn a_checkerboard_change_while_another_photo_opens_sends_no_view() {
     harness
         .state_mut()
         .mirror
-        .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+        .opening(rooted("/photos/b.ARW"), 2, Instant::now());
     harness.run();
     harness.state_mut().forget_sent();
     let ctx = harness.ctx.clone();

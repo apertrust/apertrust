@@ -16,6 +16,7 @@
 
 use crate::mirror::*;
 use crate::testing::mirror::{mirror, photo, report};
+use crate::testing::paths::rooted;
 
 #[test]
 fn an_export_preview_shows_only_if_newer_than_the_dialog_s_and_the_last_shown() {
@@ -70,7 +71,7 @@ fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_a
     };
     let event = |through, ids: &[u64]| Event::History(history(through, steps(ids), None, None));
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
     // Still opening: its values are read-only and its output size not yet known. A
     // preview asked now lacks the size; becoming live asks for another, once.
@@ -101,7 +102,7 @@ fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_a
     m.apply(Event::History(undone));
     assert_eq!(m.preview_generation(), before + 2);
     // Another photo's history starts over, with no change.
-    m.opening(PathBuf::from("/photos/b.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 5, Instant::now());
     m.apply(Event::Opened(photo(5)));
     m.apply(Event::Values(report(0.0, 5)));
     let other = m.preview_generation();
@@ -111,7 +112,7 @@ fn the_export_preview_goes_stale_when_the_history_moves_the_photo_goes_live_or_a
     let titled = |through, title: Option<&str>| {
         Event::Metadata(apertrust_engine::session::MetadataState {
             through,
-            photo: PathBuf::from("/photos/b.ARW"),
+            photo: rooted("/photos/b.ARW"),
             fields: (title.iter())
                 .map(|t| {
                     (

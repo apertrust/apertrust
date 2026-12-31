@@ -224,7 +224,7 @@ fn photos_alone_in_place_of_a_folder_keep_its_active_folder_and_photo_as_last() 
     };
     shell.recents.set_last(Some(kept.clone()));
     keep_at_exit(&mut shell.recents, None, None, &m);
-    let elsewhere = vec![PathBuf::from("/trips/y.ARW")];
+    let elsewhere = vec![rooted("/trips/y.ARW")];
     open_alone(elsewhere, &mut any_zoom(), &mut m, &mut sender(&mut sent));
     let left = recents::Last {
         folder: Some(day),
@@ -266,7 +266,7 @@ fn a_photo_opened_alone_leaves_what_was_open_last_through_close_and_quit() {
     let mut shell = opened_on("photos");
     shell.recents.set_last(Some(kept.clone()));
     let mut m = crate::testing::mirror::mirror();
-    let alone = PathBuf::from("/photos/Other/x.ARW");
+    let alone = rooted("/photos/Other/x.ARW");
     let mut sent = Vec::new();
     open_alone(vec![alone], &mut any_zoom(), &mut m, &mut sender(&mut sent));
     let open = m.photo.open().expect("the photo opening");
@@ -285,7 +285,7 @@ fn a_photo_opened_alone_leaves_what_was_open_last_through_close_and_quit() {
     keep_at_exit(&mut shell.recents, None, None, &m);
     assert_eq!(shell.recents.last(), Some(&kept), "Quit after Close");
     // Close of another root leaves it too; of its own root forgets it.
-    forget_last(&mut shell.recents, Some(Path::new("/photos/Other")));
+    forget_last(&mut shell.recents, Some(&rooted("/photos/Other")));
     assert_eq!(shell.recents.last(), Some(&kept));
     forget_last(&mut shell.recents, Some(kept.path.as_path()));
     assert_eq!(shell.recents.last(), None);
@@ -297,8 +297,8 @@ fn a_photo_opened_alone_leaves_what_was_open_last_through_close_and_quit() {
 #[test]
 fn collections_s_clear_menu_clears_the_recents_open_recent_shows() {
     let mut shell = opened_on("photos");
-    shell.remember_folder(PathBuf::from("/photos/A"));
-    shell.remember_folder(PathBuf::from("/photos/B"));
+    shell.remember_folder(rooted("/photos/A"));
+    shell.remember_folder(rooted("/photos/B"));
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
     assert_eq!(shell.recent_folders().len(), 2);
@@ -322,7 +322,7 @@ fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
     let kept = last(Some("b.ARW"));
     let (mut m, mut sent) = (crate::testing::mirror::mirror(), Vec::new());
     let mut shell = opened_on("photos");
-    shell.remember_folder(PathBuf::from("/photos/Gone"));
+    shell.remember_folder(rooted("/photos/Gone"));
     shell.remember_folder(kept.path.clone());
     let mut reopening = reopen(Some(&kept), true, &mut m, &mut sender(&mut sent));
     // The main window while it is read.
@@ -345,7 +345,7 @@ fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
         rows[0].missing,
         Some(collections::Missing::Failed("No such folder"))
     );
-    let gone = Path::new("/photos/Gone");
+    let gone = &rooted("/photos/Gone");
     shell.recents.mark(recents::OpenKind::Folder, gone, false);
     let ctx = egui::Context::default();
     apertrust_ui::install(&ctx, Theme::default());
@@ -354,7 +354,9 @@ fn a_kept_folder_that_is_gone_shows_the_start_window_its_recent_marked() {
     assert_eq!(state.recents[..3], [Some(true), Some(false), None]);
     assert_eq!(items[0].words, "Folder: Wedding");
     assert!(
-        items[0].tip.ends_with("\n/photos/Wedding"),
+        items[0]
+            .tip
+            .ends_with(&format!("\n{}", kept.path.display())),
         "{}",
         items[0].tip
     );
@@ -399,7 +401,7 @@ fn open_recent_s_items_name_the_folders_and_tell_two_of_one_name_apart() {
 #[test]
 fn a_choice_on_the_mac_s_bar_opens_what_it_showed_though_the_list_changed() {
     let mut shell = opened_on("photos");
-    let (older, newer) = (PathBuf::from("/photos/a"), PathBuf::from("/photos/b"));
+    let (older, newer) = (rooted("/photos/a"), rooted("/photos/b"));
     shell.remember_folder(older.clone());
     shell.remember_folder(newer.clone());
     let ctx = egui::Context::default();

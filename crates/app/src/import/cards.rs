@@ -195,6 +195,8 @@ mod tests {
     use apertrust_ui::Locale;
 
     use super::*;
+    use crate::export::folder::{WINDOWS, as_pattern};
+    use crate::testing::paths::rooted;
 
     const MARK: CardConnected = CardConnected::Mark;
 
@@ -273,9 +275,12 @@ mod tests {
     /// same: a folder opened that Folder's pattern does not name sends nothing.
     #[test]
     fn the_cards_are_watched_from_the_start_and_again_as_the_trees_change() {
+        // Folders as the app writes them: absolute, and as a pattern reads them back.
+        let text = |path: &str| as_pattern(&rooted(path), WINDOWS);
+        let photos = text("/photos");
         let trees = |base: &str, open: Option<&Path>| Trees {
             base_folder: base.to_owned(),
-            default_folder: "/photos/Apertrust".to_owned(),
+            default_folder: text("/photos/Apertrust"),
             places: Places {
                 open_folder: open.map(Path::to_owned),
                 ..Places::default()
@@ -291,7 +296,7 @@ mod tests {
             Some(other) => panic!("{other:?}"),
         };
         let mut watched = None;
-        let (day, trip) = (Path::new("/photos/2026-11"), Path::new("/trips/Lisbon"));
+        let (day, trip) = (&rooted("/photos/2026-11"), &rooted("/trips/Lisbon"));
         let start = trees("$(FOLDER.OPEN)", Some(day));
         let first = sent(watch(&mut watched, start.clone(), false, MARK));
         assert_eq!(
@@ -314,26 +319,16 @@ mod tests {
             Some(("$(FOLDER.OPEN)".to_owned(), Some(trip.to_owned())))
         );
         // Folder a folder of its own: the folder open no longer counts.
-        let changed = sent(watch(
-            &mut watched,
-            trees("/photos", Some(trip)),
-            false,
-            MARK,
-        ));
-        assert_eq!(changed, Some(("/photos".to_owned(), Some(trip.to_owned()))));
+        let changed = sent(watch(&mut watched, trees(&photos, Some(trip)), false, MARK));
+        assert_eq!(changed, Some((photos.clone(), Some(trip.to_owned()))));
         assert_eq!(
-            sent(watch(
-                &mut watched,
-                trees("/photos", Some(day)),
-                false,
-                MARK
-            )),
+            sent(watch(&mut watched, trees(&photos, Some(day)), false, MARK)),
             None
         );
-        assert_eq!(watched, Some(vec![PathBuf::from("/photos")]));
+        assert_eq!(watched, Some(vec![rooted("/photos")]));
         // A folder opened inside the default folder's tree: the trees are that tree alone,
         // so another folder opened inside it sends nothing.
-        let inside = |at: &str| trees("$(FOLDER.OPEN)", Some(Path::new(at)));
+        let inside = |at: &str| trees("$(FOLDER.OPEN)", Some(&rooted(at)));
         let entered = sent(watch(
             &mut watched,
             inside("/photos/Apertrust/A"),

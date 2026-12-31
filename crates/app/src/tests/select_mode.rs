@@ -30,7 +30,7 @@ const FOLDER: &str = "/photos/Lisbon";
 const NAMES: [&str; 5] = ["a.ARW", "b.ARW", "c.ARW", "d.ARW", "e.ARW"];
 
 fn photo(name: &str) -> PathBuf {
-    PathBuf::from(FOLDER).join(name)
+    rooted(FOLDER).join(name)
 }
 
 /// The bench in `mode` with [`FOLDER`] open in its Browser, none of its photos
@@ -146,8 +146,7 @@ fn the_select_toggle_shows_in_touch_mode_alone() {
 #[test]
 fn photos_opened_alone_offer_no_select_mode() {
     let mut harness = selecting();
-    let absolute = |path: &str| std::path::absolute(path).expect("absolute");
-    let raws = ["/trips/x.ARW", "/trips/y.ARW"].map(absolute);
+    let raws = ["/trips/x.ARW", "/trips/y.ARW"].map(rooted);
     harness.state().stand.person().answer = Some(Some(raws.to_vec()));
     harness.state_mut().shell.ask(Ask::Open);
     harness.run();

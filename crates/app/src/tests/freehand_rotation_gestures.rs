@@ -235,7 +235,7 @@ fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
     assert_eq!(gestures(&mut harness).len(), 1);
     // The next photo, open and live, the button still held.
     harness.state().open(Photo {
-        path: "/photos/b.ARW".into(),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     });
     harness.run();
@@ -720,7 +720,7 @@ fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
     assert_eq!(gestures(&mut harness).len(), 1);
     // The next photo, open and live at 10°, the button let go there.
     harness.state().queue(Event::Opened(Photo {
-        path: "/photos/b.ARW".into(),
+        path: rooted("/photos/b.ARW"),
         width: EXTENT[0],
         height: EXTENT[1],
         ..photo(2)

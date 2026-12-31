@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::testing::paths::rooted;
 use apertrust_engine::jobs::{Message, Progress, Queue};
 use apertrust_engine::session::library::EditState;
 
@@ -33,7 +34,7 @@ fn opened(open: u64, folder: &str) -> Event {
     Event::Library(LibraryEvent::Opened {
         open,
         name: folder.rsplit('/').next().unwrap_or(folder).to_owned(),
-        folder: PathBuf::from(folder),
+        folder: rooted(folder),
         card: None,
     })
 }
@@ -56,17 +57,17 @@ fn listing(state: &FolderState) -> &Listing {
 #[test]
 fn an_open_runs_to_done_collecting_the_photos_in_order() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/Wedding"), 4);
+    state.opening(rooted("/photos/Wedding"), 4);
     assert_eq!(
         state.folder,
         Folder::Opening {
-            path: PathBuf::from("/photos/Wedding")
+            path: rooted("/photos/Wedding")
         }
     );
     // The folder is reported once, for the recent folders.
     assert_eq!(
         state.apply(&opened(4, "/photos/Wedding")),
-        Some(Outcome::Opened(PathBuf::from("/photos/Wedding")))
+        Some(Outcome::Opened(rooted("/photos/Wedding")))
     );
     state.apply(&Event::Library(LibraryEvent::Subfolders {
         open: 4,
@@ -97,9 +98,9 @@ fn subfolders_of(open: u64, folder: &Path, names: &[&str], unreadable: Option<&s
 #[test]
 fn fresh_subfolder_names_do_not_hide_the_walked_photo_count() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos"), 1);
+    state.opening(rooted("/photos"), 1);
     state.apply(&opened(1, "/photos"));
-    let folder = PathBuf::from("/photos/Trip");
+    let folder = rooted("/photos/Trip");
     state.apply(&subfolders_of(1, &folder, &["New"], None));
     state.apply(&walked(1, &[("/photos/Trip", Some(3), &["Old"])]));
     assert_eq!(state.counts().get(&folder), Some(&3));
@@ -115,13 +116,13 @@ fn fresh_subfolder_names_do_not_hide_the_walked_photo_count() {
 #[test]
 fn a_subfolder_s_subfolders_are_asked_once_an_open() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/Wedding"), 4);
+    state.opening(rooted("/photos/Wedding"), 4);
     state.apply(&opened(4, "/photos/Wedding"));
-    let edits = PathBuf::from("/photos/Wedding/Edits");
+    let edits = rooted("/photos/Wedding/Edits");
     assert!(state.ask_inside(&edits));
     assert!(!state.ask_inside(&edits), "asked once");
     assert!(
-        !state.ask_inside(Path::new("/photos/Wedding")),
+        !state.ask_inside(&rooted("/photos/Wedding")),
         "the open folder is listed"
     );
     state.apply(&subfolders_of(4, &edits, &["Picks"], None));
@@ -130,7 +131,7 @@ fn a_subfolder_s_subfolders_are_asked_once_an_open() {
         Some(&Ok(vec!["Picks".to_owned()]))
     );
     // Opened again: kept, and the late answer of the open before is dropped.
-    state.opening(PathBuf::from("/photos/Wedding"), 5);
+    state.opening(rooted("/photos/Wedding"), 5);
     state.apply(&opened(5, "/photos/Wedding"));
     state.apply(&subfolders_of(4, &edits, &["Late"], None));
     assert_eq!(
@@ -155,7 +156,7 @@ fn walked(open: u64, folders: &[(&str, Option<usize>, &[&str])]) -> Event {
     let folders = folders
         .iter()
         .map(|(folder, raws, subfolders)| library::WalkedFolder {
-            folder: PathBuf::from(folder),
+            folder: rooted(folder),
             raws: raws.unwrap_or(0),
             subfolders: subfolders.iter().map(|name| (*name).to_owned()).collect(),
             unreadable: raws.is_none().then(|| "cannot be read".to_owned()),
@@ -175,7 +176,7 @@ fn walked(open: u64, folders: &[(&str, Option<usize>, &[&str])]) -> Event {
 #[test]
 fn the_tree_s_walk_fills_the_counts_and_an_earlier_tree_s_is_dropped() {
     let mut state = FolderState::default();
-    let wedding = PathBuf::from("/photos/Wedding");
+    let wedding = rooted("/photos/Wedding");
     let edits = wedding.join("Edits");
     state.opening(wedding.clone(), 4);
     state.apply(&opened(4, "/photos/Wedding"));
@@ -232,7 +233,7 @@ fn the_tree_s_walk_fills_the_counts_and_an_earlier_tree_s_is_dropped() {
     assert_eq!(state.counts().get(&picks), Some(&2));
 
     // A new root: the earlier walk is dropped, its own taken in.
-    state.opening(PathBuf::from("/photos/Other"), 6);
+    state.opening(rooted("/photos/Other"), 6);
     assert!(state.counts().is_empty());
     state.apply(&walked(4, &[("/photos/Wedding/Selects", Some(5), &[])]));
     assert!(state.counts().is_empty());
@@ -258,7 +259,7 @@ fn failed(open: u64) -> Event {
 #[test]
 fn a_folder_chosen_in_the_tree_keeps_the_root_and_a_way_in_moves_it() {
     let mut state = FolderState::default();
-    let wedding = PathBuf::from("/photos/Wedding");
+    let wedding = rooted("/photos/Wedding");
     let (edits, selects) = (wedding.join("Edits"), wedding.join("Selects"));
     state.opening(wedding.clone(), 1);
     assert_eq!(state.root(), Some(wedding.as_path()));
@@ -294,7 +295,7 @@ fn a_folder_chosen_in_the_tree_keeps_the_root_and_a_way_in_moves_it() {
     assert!(state.ask_inside(&edits), "the tree is still listed");
     assert!(!state.ask_inside(&wedding), "the root was listed");
 
-    let portraits = PathBuf::from("/photos/Portraits");
+    let portraits = rooted("/photos/Portraits");
     state.opening(portraits.clone(), 5);
     assert_eq!(state.root(), Some(portraits.as_path()));
     assert_eq!(state.root_count(), None);
@@ -302,22 +303,22 @@ fn a_folder_chosen_in_the_tree_keeps_the_root_and_a_way_in_moves_it() {
     let way_in = state.apply(&opened(5, "/photos/Portraits"));
     assert_eq!(way_in, Some(Outcome::Opened(portraits)));
     // A way in that fails says so, and leaves no root and nothing to ask.
-    state.opening(PathBuf::from("/photos/Gone"), 6);
+    state.opening(rooted("/photos/Gone"), 6);
     let gone = Some(Outcome::Failed {
-        path: PathBuf::from("/photos/Gone"),
+        path: rooted("/photos/Gone"),
         reason: "gone".to_owned(),
     });
     assert_eq!(state.apply(&failed(6)), gone);
     assert_eq!(state.root(), None);
-    assert!(!state.ask_inside(Path::new("/photos/Gone/Edits")));
+    assert!(!state.ask_inside(&rooted("/photos/Gone/Edits")));
 }
 
 #[test]
 fn a_second_open_drops_the_first_one_s_late_events() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/one"), 2);
+    state.opening(rooted("/photos/one"), 2);
     state.apply(&opened(2, "/photos/one"));
-    state.opening(PathBuf::from("/photos/two"), 3);
+    state.opening(rooted("/photos/two"), 3);
     // What the first reading had on its way.
     assert_eq!(state.apply(&listed(2, &["late.ARW"], true)), None);
     assert_eq!(state.apply(&opened(2, "/photos/one")), None);
@@ -325,7 +326,7 @@ fn a_second_open_drops_the_first_one_s_late_events() {
     // The second's own come in.
     state.apply(&opened(3, "/photos/two"));
     state.apply(&listed(3, &["x.ARW"], true));
-    assert_eq!(listing(&state).path, PathBuf::from("/photos/two"));
+    assert_eq!(listing(&state).path, rooted("/photos/two"));
     assert_eq!(listing(&state).photos.len(), 1);
     // A late failure of the first changes nothing either.
     let late = Event::Library(LibraryEvent::Failed {
@@ -339,7 +340,7 @@ fn a_second_open_drops_the_first_one_s_late_events() {
 #[test]
 fn a_failure_ends_the_open_with_its_reason() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/gone"), 1);
+    state.opening(rooted("/photos/gone"), 1);
     let failed = Event::Library(LibraryEvent::Failed {
         open: 1,
         reason: "the folder is missing".to_owned(),
@@ -347,14 +348,14 @@ fn a_failure_ends_the_open_with_its_reason() {
     assert_eq!(
         state.apply(&failed),
         Some(Outcome::Failed {
-            path: PathBuf::from("/photos/gone"),
+            path: rooted("/photos/gone"),
             reason: "the folder is missing".to_owned()
         })
     );
     assert_eq!(
         state.folder,
         Folder::Failed {
-            path: PathBuf::from("/photos/gone"),
+            path: rooted("/photos/gone"),
             reason: Some("the folder is missing".to_owned())
         }
     );
@@ -363,7 +364,7 @@ fn a_failure_ends_the_open_with_its_reason() {
 #[test]
 fn a_close_empties_the_folder_and_drops_what_the_reading_still_sends() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/one"), 1);
+    state.opening(rooted("/photos/one"), 1);
     state.apply(&opened(1, "/photos/one"));
     state.closing(2);
     assert_eq!(state.folder, Folder::None);
@@ -410,22 +411,22 @@ fn a_reading_cancelled_through_its_job_ends_the_open_with_no_reason() {
     let ids = crate::testing::jobs::ids(2);
     let (first, second) = (ids[0], ids[1]);
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/slow"), 5);
+    state.opening(rooted("/photos/slow"), 5);
     state.apply(&job(added(first), Some(5)));
     state.apply(&job(ended(first, State::Cancelled), None));
     assert_eq!(
         state.folder,
         Folder::Failed {
-            path: PathBuf::from("/photos/slow"),
+            path: rooted("/photos/slow"),
             reason: None
         }
     );
 
     // The job of an earlier open, cancelled by a newer one, is not this open's.
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/one"), 5);
+    state.opening(rooted("/photos/one"), 5);
     state.apply(&job(added(first), Some(5)));
-    state.opening(PathBuf::from("/photos/two"), 6);
+    state.opening(rooted("/photos/two"), 6);
     state.apply(&job(added(second), Some(6)));
     state.apply(&job(ended(first, State::Cancelled), None));
     assert!(matches!(state.folder, Folder::Opening { .. }));
@@ -462,7 +463,7 @@ fn picture(width: u32, height: u32) -> Thumbnail {
 #[test]
 fn thumbnails_are_kept_by_photo_and_size_each_raising_the_generation() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/a"), 1);
+    state.opening(rooted("/photos/a"), 1);
     state.apply(&opened(1, "/photos/a"));
     state.apply(&listed(1, &["x.ARW", "y.ARW"], true));
     let before = state.generation();
@@ -488,14 +489,14 @@ fn thumbnails_are_kept_by_photo_and_size_each_raising_the_generation() {
 #[test]
 fn thumbnails_go_with_their_folder_and_an_earlier_open_s_are_dropped() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/a"), 1);
+    state.opening(rooted("/photos/a"), 1);
     state.apply(&opened(1, "/photos/a"));
     state.apply(&listed(1, &["x.ARW"], true));
     state.apply(&thumbnail(1, "x.ARW", 256, Some(picture(4, 3))));
     let generation = state.generation();
 
     // Another folder: the first's thumbnails are gone, and one on its way is dropped.
-    state.opening(PathBuf::from("/photos/b"), 2);
+    state.opening(rooted("/photos/b"), 2);
     assert!(state.generation() > generation);
     state.apply(&opened(2, "/photos/b"));
     state.apply(&listed(2, &["x.ARW"], true));
@@ -512,34 +513,34 @@ fn thumbnails_go_with_their_folder_and_an_earlier_open_s_are_dropped() {
 #[test]
 fn a_photo_is_found_in_the_folder_by_its_path() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/a"), 1);
+    state.opening(rooted("/photos/a"), 1);
     state.apply(&opened(1, "/photos/a"));
     state.apply(&listed(1, &["x.ARW", "y.ARW"], true));
     let listing = listing(&state);
-    assert_eq!(listing.position(Path::new("/photos/a/y.ARW")), Some(1));
-    assert_eq!(listing.position(Path::new("/photos/b/y.ARW")), None);
-    assert_eq!(listing.position(Path::new("/photos/a/z.ARW")), None);
+    assert_eq!(listing.position(&rooted("/photos/a/y.ARW")), Some(1));
+    assert_eq!(listing.position(&rooted("/photos/b/y.ARW")), None);
+    assert_eq!(listing.position(&rooted("/photos/a/z.ARW")), None);
 }
 
 #[test]
 fn the_active_cell_is_found_when_the_photo_or_the_listing_changes() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos/a"), 1);
+    state.opening(rooted("/photos/a"), 1);
     state.apply(&opened(1, "/photos/a"));
     state.apply(&listed(1, &["x.ARW", "y.ARW"], false));
-    let photo = Path::new("/photos/a/y.ARW");
+    let photo = &rooted("/photos/a/y.ARW");
     state.locate(Some(photo));
     assert_eq!(state.active(), Some(1));
     // The photo is not in the folder, or none is open.
-    state.locate(Some(Path::new("/photos/b/y.ARW")));
+    state.locate(Some(&rooted("/photos/b/y.ARW")));
     assert_eq!(state.active(), None);
     state.locate(None);
     assert_eq!(state.active(), None);
     // Its cell may arrive in a later chunk.
-    state.locate(Some(Path::new("/photos/a/z.ARW")));
+    state.locate(Some(&rooted("/photos/a/z.ARW")));
     assert_eq!(state.active(), None);
     state.apply(&listed(1, &["z.ARW"], true));
-    state.locate(Some(Path::new("/photos/a/z.ARW")));
+    state.locate(Some(&rooted("/photos/a/z.ARW")));
     assert_eq!(state.active(), Some(2));
     // A closed folder has none.
     state.closing(2);
@@ -553,15 +554,13 @@ fn the_active_cell_is_found_when_the_photo_or_the_listing_changes() {
 /// them.
 #[test]
 fn photos_opened_alone_are_held_together_the_first_active() {
-    // Compared as absolute, so on Windows they take the current drive.
-    let absolute = |path: &str| std::path::absolute(path).unwrap();
     let (x, y, z) = (
-        absolute("/photos/a/x.ARW"),
-        absolute("/photos/b/y.ARW"),
-        absolute("/photos/a/z.ARW"),
+        rooted("/photos/a/x.ARW"),
+        rooted("/photos/b/y.ARW"),
+        rooted("/photos/a/z.ARW"),
     );
     let mut state = FolderState::default();
-    state.opening(absolute("/photos/a"), 1);
+    state.opening(rooted("/photos/a"), 1);
     state.apply(&opened(1, "/photos/a"));
     state.alone(2, vec![x.clone(), y.clone(), x.clone(), z.clone()]);
     assert_eq!(state.alone_paths(), [x.clone(), y.clone(), z.clone()]);
@@ -597,8 +596,7 @@ fn photos_opened_alone_are_held_together_the_first_active() {
 /// of a path not among them, changes nothing.
 #[test]
 fn photos_alone_take_their_ratings_as_their_sidecars_are_read() {
-    let absolute = |path: &str| std::path::absolute(path).unwrap();
-    let (x, y) = (absolute("/photos/a/x.ARW"), absolute("/photos/b/y.ARW"));
+    let (x, y) = (rooted("/photos/a/x.ARW"), rooted("/photos/b/y.ARW"));
     let mut state = FolderState::default();
     state.alone(2, vec![x.clone(), y.clone()]);
     let told = |open: u64, path: &Path, stars: u8, rejected: bool| {
@@ -628,7 +626,7 @@ fn photos_alone_take_their_ratings_as_their_sidecars_are_read() {
     assert_eq!(ratings(&state), [(0, false, 0), (3, false, 1)]);
     assert!(state.generation() > generation);
     state.apply(&told(1, &x, 5, false));
-    state.apply(&told(2, &absolute("/photos/a/w.ARW"), 4, true));
+    state.apply(&told(2, &rooted("/photos/a/w.ARW"), 4, true));
     assert_eq!(ratings(&state), [(0, false, 0), (3, false, 1)]);
     state.apply(&told(2, &x, 2, true));
     assert_eq!(ratings(&state), [(2, true, 1), (3, false, 1)]);
@@ -656,11 +654,10 @@ fn alone_thumbnail(open: u64, path: &Path) -> Event {
 #[test]
 fn photos_alone_keep_their_own_thumbnails_until_they_leave_or_a_folder_opens() {
     // Absolute, as the app opens them, so on Windows they take the current drive.
-    let absolute = |path: &str| std::path::absolute(path).unwrap();
     let (x, y, z) = (
-        absolute("/photos/a/x.ARW"),
-        absolute("/photos/b/x.ARW"),
-        absolute("/photos/a/z.ARW"),
+        rooted("/photos/a/x.ARW"),
+        rooted("/photos/b/x.ARW"),
+        rooted("/photos/a/z.ARW"),
     );
     let at = |path: &PathBuf| CellKey::Path(path.clone());
     let mut state = FolderState::default();
@@ -701,7 +698,7 @@ fn photos_alone_keep_their_own_thumbnails_until_they_leave_or_a_folder_opens() {
     assert_eq!(state.thumbnail(&at(&x), 256), None);
     assert_eq!(state.thumbnails().count(), 1);
     // A folder opens: they go, and a photo alone's that comes after is dropped.
-    state.opening(PathBuf::from("/photos/a"), 5);
+    state.opening(rooted("/photos/a"), 5);
     state.apply(&opened(5, "/photos/a"));
     state.apply(&alone_thumbnail(5, &z));
     assert_eq!(state.thumbnails().count(), 0);
@@ -720,11 +717,11 @@ fn only_a_view_only_or_unreadable_edit_has_a_status_mark() {
 fn a_camera_card_s_photos_carry_the_view_only_mark() {
     use apertrust_ui::components::CellStatus;
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON"), 1);
+    state.opening(rooted("/Volumes/EOS_DIGITAL/DCIM/100CANON"), 1);
     state.apply(&Event::Library(LibraryEvent::Opened {
         open: 1,
         name: "100CANON".to_owned(),
-        folder: PathBuf::from("/Volumes/EOS_DIGITAL/DCIM/100CANON"),
+        folder: rooted("/Volumes/EOS_DIGITAL/DCIM/100CANON"),
         card: Some("EOS_DIGITAL".to_owned()),
     }));
     assert_eq!(state.card(), Some("EOS_DIGITAL"));
@@ -732,7 +729,7 @@ fn a_camera_card_s_photos_carry_the_view_only_mark() {
         let card = state.card().is_some();
         assert_eq!(status(&edit, card), Some(CellStatus::Card), "{edit:?}");
     }
-    state.opening(PathBuf::from("/photos/a"), 2);
+    state.opening(rooted("/photos/a"), 2);
     state.apply(&opened(2, "/photos/a"));
     assert_eq!(state.card(), None);
 }
@@ -773,7 +770,7 @@ fn by(key: SortKey, descending: bool) -> Sort {
 #[test]
 fn a_repaired_sidecar_s_photo_follows_its_values() {
     let mut state = FolderState::default();
-    state.opening(PathBuf::from("/photos"), 1);
+    state.opening(rooted("/photos"), 1);
     state.apply(&opened(1, "/photos"));
     let unreadable = EditState::Unreadable("bad".to_owned());
     let photos = vec![photo("a.ARW", unreadable.clone())];
@@ -782,7 +779,7 @@ fn a_repaired_sidecar_s_photo_follows_its_values() {
         photos,
         done: true,
     }));
-    let a = PathBuf::from("/photos/a.ARW");
+    let a = rooted("/photos/a.ARW");
     state.edited(&a, false, false);
     assert_eq!(state.photos()[0].edit, unreadable);
     state.edited(&a, false, true);
@@ -935,7 +932,7 @@ fn capture_times_take_the_modified_times_place_and_a_photo_open_for_viewing_is_e
 fn the_order_follows_the_sort_the_chunks_and_the_capture_times_once() {
     let mut state = FolderState::default();
     state.sort(by(SortKey::CaptureTime, false));
-    state.opening(PathBuf::from("/photos"), 2);
+    state.opening(rooted("/photos"), 2);
     state.apply(&opened(2, "/photos"));
     let event = |photos| {
         Event::Library(LibraryEvent::Listed {
@@ -958,7 +955,7 @@ fn the_order_follows_the_sort_the_chunks_and_the_capture_times_once() {
     }));
     assert_eq!(state.order(), [0, 2, 1]);
     // The active cell is the photo open, where the order puts it.
-    state.locate(Some(Path::new("/photos/B.ARW")));
+    state.locate(Some(&rooted("/photos/B.ARW")));
     assert_eq!(state.active(), Some(1));
     assert_eq!(state.active_shown(), Some(2));
     state.sort(by(SortKey::FileName, true));

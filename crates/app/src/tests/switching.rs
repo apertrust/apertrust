@@ -84,7 +84,7 @@ fn a_switch_draws_the_photo_left_until_the_next_one_s_values_arrive() {
     harness
         .state_mut()
         .mirror
-        .opening(PathBuf::from("/photos/b.ARW"), 2, left);
+        .opening(rooted("/photos/b.ARW"), 2, left);
     let tip = "Opening b…";
     let saying = |harness: &Harness<'_, Editing>| {
         (harness.query_all_by_role(Role::Group))
@@ -158,7 +158,7 @@ fn a_switch_that_fails_or_is_slow_ends_in_no_photo() {
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 1)));
-    mirror.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    mirror.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     harness.run();
     assert_eq!(
         exposure_slider(&harness),
@@ -177,11 +177,11 @@ fn a_switch_that_fails_or_is_slow_ends_in_no_photo() {
 
     // Slow: held until `HELD_FOR` after the click, then no photo.
     let mirror = &mut harness.state_mut().mirror;
-    mirror.opening(PathBuf::from("/photos/a.ARW"), 3, Instant::now());
+    mirror.opening(rooted("/photos/a.ARW"), 3, Instant::now());
     mirror.apply(Event::Opened(photo(3)));
     mirror.apply(Event::Values(photo_values(1.0, 3)));
     let asked = Instant::now();
-    mirror.opening(PathBuf::from("/photos/c.ARW"), 4, asked);
+    mirror.opening(rooted("/photos/c.ARW"), 4, asked);
     let early = mirror.let_go(asked + mirror::HELD_FOR / 2);
     assert_eq!(early, Some(mirror::HELD_FOR / 2));
     harness.run();
@@ -216,7 +216,7 @@ fn a_value_typed_before_a_switch_never_reaches_the_next_photo() {
     harness
         .state_mut()
         .mirror
-        .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+        .opening(rooted("/photos/b.ARW"), 2, Instant::now());
     harness.run();
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(2)));
@@ -267,7 +267,7 @@ fn a_drag_begun_before_a_switch_never_reaches_the_next_photo() {
     harness
         .state_mut()
         .mirror
-        .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+        .opening(rooted("/photos/b.ARW"), 2, Instant::now());
     harness.run();
     let mirror = &mut harness.state_mut().mirror;
     mirror.apply(Event::Opened(photo(2)));
@@ -325,12 +325,12 @@ fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
     // The switch after the frame's Tools panel, then the next photo live in the next
     // frame's drain, the button still down: no frame draws the values plain.
     let next = Photo {
-        path: PathBuf::from("/photos/b.ARW"),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     };
     harness.state_mut().at_frame_end(move |app| {
         app.mirror
-            .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+            .opening(rooted("/photos/b.ARW"), 2, Instant::now());
         app.mirror.apply(Event::Opened(next));
         app.mirror.apply(Event::Values(photo_values(0.5, 2)));
         assert_eq!(app.mirror.inert(), None);
@@ -386,10 +386,10 @@ fn the_next_photo_opening_draws_plain_until_held_plain() {
     harness
         .state_mut()
         .mirror
-        .opening(PathBuf::from("/photos/b.ARW"), 2, left);
+        .opening(rooted("/photos/b.ARW"), 2, left);
     harness.run();
     let opened = Photo {
-        path: PathBuf::from("/photos/b.ARW"),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     };
     harness.state_mut().mirror.apply(Event::Opened(opened));

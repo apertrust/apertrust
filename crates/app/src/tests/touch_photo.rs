@@ -232,7 +232,7 @@ fn a_swipe_at_fit_changes_neither_the_photo_nor_the_view() {
     assert_eq!(zoomed(&harness), zoom::Zoomed::FIT);
     assert_eq!(
         harness.state().mirror.photo.path(),
-        Some(Path::new(OPEN_PHOTO))
+        Some(rooted(OPEN_PHOTO).as_path())
     );
     let commands = harness.state_mut().take_commands();
     assert!(

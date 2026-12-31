@@ -560,7 +560,7 @@ fn a_press_held_through_a_switch_turns_nothing() {
     // The next photo, open, live and taking turns, the button still held where it went
     // down.
     let next = Photo {
-        path: "/photos/b.ARW".into(),
+        path: rooted("/photos/b.ARW"),
         ..photo(2)
     };
     let mut harness = turning_on(harness, next, CROPS[0].1, |_| {});

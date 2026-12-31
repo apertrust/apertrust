@@ -36,15 +36,11 @@ fn the_start_window_shows_at_the_start_with_nothing_to_open() {
     assert!(starts(Some(&kept), false), "reopen off");
     assert!(!starts(Some(&kept), true), "what was open last reopening");
     let mut m = crate::testing::mirror::mirror();
-    let alone = vec![PathBuf::from("/photos/a.ARW")];
+    let alone = vec![rooted("/photos/a.ARW")];
     open_alone(alone, &mut any_zoom(), &mut m, &mut sender(&mut Vec::new()));
     assert!(!shows_start(opened(&m), false, false, false));
     let mut m = crate::testing::mirror::mirror();
-    open_folder(
-        PathBuf::from("/photos"),
-        &mut m,
-        &mut sender(&mut Vec::new()),
-    );
+    open_folder(rooted("/photos"), &mut m, &mut sender(&mut Vec::new()));
     assert!(!shows_start(opened(&m), false, false, false));
     // The command line's paths or Finder's files, looked at off this thread, then
     // refused.

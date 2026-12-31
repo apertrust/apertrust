@@ -349,7 +349,7 @@ fn a_double_click_or_enter_on_a_cell_opens_its_photo_in_the_viewer() {
         harness.run();
         assert!(harness.state().shell.grid.on, "{enter}: a click stays");
         let clicked = harness.state_mut().take_commands();
-        let b = PathBuf::from(FOLDER).join("b.ARW");
+        let b = rooted(FOLDER).join("b.ARW");
         let alone = Command::Selection(SelectionCommand::Set(vec![b]));
         assert!(clicked.contains(&alone), "{enter}: {clicked:?}");
         let opens = |command: &Command| matches!(command, Command::Open(_));
@@ -375,7 +375,7 @@ fn a_double_click_or_enter_on_a_cell_opens_its_photo_in_the_viewer() {
         assert!(!harness.state().shell.grid.on, "{enter}");
         assert!(viewer_bar_drawn(&harness), "{enter}");
         let opened = harness.state_mut().take_commands();
-        let photo = PathBuf::from(FOLDER).join(if enter { "c.ARW" } else { "d.ARW" });
+        let photo = rooted(FOLDER).join(if enter { "c.ARW" } else { "d.ARW" });
         let opens = |command: &Command| matches!(command, Command::Open(path) if *path == photo);
         assert!(opened.iter().any(opens), "{enter}: {opened:?}");
     }
@@ -554,7 +554,7 @@ fn a_click_on_another_cell_closes_the_photo_so_its_double_click_opens_it() {
     }
     harness.run();
     let opened = harness.state_mut().take_commands();
-    let a = PathBuf::from(FOLDER).join("a.ARW");
+    let a = rooted(FOLDER).join("a.ARW");
     let opens = |command: &Command| matches!(command, Command::Open(path) if *path == a);
     assert!(opened.iter().any(opens), "{opened:?}");
 }
@@ -582,7 +582,7 @@ fn grid_off_opens_the_selected_photo_where_none_is_open() {
         }
         assert!(!harness.state().shell.grid.on, "{way:?}");
         let sent = harness.state_mut().take_commands();
-        let b = PathBuf::from(FOLDER).join("b.ARW");
+        let b = rooted(FOLDER).join("b.ARW");
         let opens = |command: &Command| matches!(command, Command::Open(path) if *path == b);
         let count = sent.iter().filter(|command| opens(command)).count();
         assert_eq!(count, 1, "{way:?}: {sent:?}");
@@ -611,8 +611,7 @@ fn among_photos_opened_alone_grid_off_opens_the_photo_clicked() {
         &Settings::default(),
         egui::vec2(1200.0, 600.0),
     );
-    let absolute = |path: &str| std::path::absolute(path).expect("absolute");
-    let raws = ["/trips/x.ARW", "/trips/y.ARW"].map(absolute);
+    let raws = ["/trips/x.ARW", "/trips/y.ARW"].map(rooted);
     harness.state().stand.person().answer = Some(Some(raws.to_vec()));
     harness.state_mut().shell.ask(Ask::Open);
     harness.run();

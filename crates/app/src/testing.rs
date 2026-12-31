@@ -35,6 +35,7 @@ pub mod menus;
 pub mod metadata;
 pub mod mirror;
 pub mod opening;
+pub mod paths;
 pub mod platform;
 pub mod presets;
 pub mod restart;

@@ -262,6 +262,7 @@ pub fn tips(
 mod tests {
     use super::*;
     use crate::testing::actions::registry;
+    use crate::testing::paths::rooted;
 
     fn rated(stars: u8, rejected: bool, labels: u8) -> Rating {
         Rating {
@@ -377,7 +378,7 @@ mod tests {
     /// cell among several selected rates them all, the active photo's rating deciding.
     #[test]
     fn a_cell_rates_its_photo_alone_or_the_selection_it_is_in() {
-        let photo = PathBuf::from("/photos/B.ARW");
+        let photo = rooted("/photos/B.ARW");
         let cell = |action, active, in_selection| Cell {
             action,
             photo: photo.clone(),
@@ -385,7 +386,7 @@ mod tests {
             active,
             in_selection,
         };
-        let selection = vec![PathBuf::from("/photos/A.ARW"), photo.clone()];
+        let selection = vec![rooted("/photos/A.ARW"), photo.clone()];
         // Another photo's current star, from its own rating: cleared, it alone named.
         let other = cell_command(cell(CellAction::Rate(3), false, false), None, Vec::new());
         assert_eq!(
@@ -405,7 +406,7 @@ mod tests {
         // The active photo's own cell, from its rating with the changes on their way: two
         // clicks on its reject before the answer go back, and R then a click too.
         use apertrust_engine::session::{Event, RatingState};
-        let a = PathBuf::from("/photos/a.ARW");
+        let a = rooted("/photos/a.ARW");
         let mut m = crate::testing::mirror::mirror();
         m.opening(a.clone(), 1, std::time::Instant::now());
         m.apply(Event::Opened(crate::testing::mirror::photo(1)));

@@ -242,7 +242,7 @@ fn the_rating_keys_rate_the_active_photo_and_a_focused_slider_keeps_the_digits()
     // The session tells the photo's rating, `photo`'s, through every command sent.
     let told = |harness: &mut Harness<'_, Bench>, photo: &str| {
         let through = harness.state().record.count();
-        let photo = PathBuf::from(photo);
+        let photo = rooted(photo);
         let state = apertrust_engine::session::RatingState {
             through,
             photo,

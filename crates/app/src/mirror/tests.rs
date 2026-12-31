@@ -17,6 +17,7 @@
 use super::*;
 use crate::testing::actions::registry;
 use crate::testing::mirror::{Live, mirror, photo, report, scratch};
+use crate::testing::paths::rooted;
 use apertrust_engine::session::{ControlValue, Mark};
 
 /// The save state at `t` plus `seconds`.
@@ -26,7 +27,7 @@ fn at(saving: &Saving, t: Instant, seconds: f32) -> SaveState<'_> {
 
 #[test]
 fn nothing_shows_at_rest_and_saving_only_once_a_write_is_two_seconds_unconfirmed() {
-    let (photo, other) = (Path::new("/photos/a.ARW"), Path::new("/photos/b.ARW"));
+    let (photo, other) = (&rooted("/photos/a.ARW"), &rooted("/photos/b.ARW"));
     let (edit, other_edit) = (sidecar::path_for(photo), sidecar::path_for(other));
     let t = Instant::now();
     let mut saving = Saving::default();
@@ -70,7 +71,7 @@ fn nothing_shows_at_rest_and_saving_only_once_a_write_is_two_seconds_unconfirmed
 
 #[test]
 fn a_failed_write_shows_until_a_later_one_succeeds() {
-    let photo = Path::new("/photos/a.ARW");
+    let photo = &rooted("/photos/a.ARW");
     let edit = sidecar::path_for(photo);
     let t = Instant::now();
     let mut saving = Saving::default();
@@ -92,7 +93,7 @@ fn a_failed_write_shows_until_a_later_one_succeeds() {
 
 #[test]
 fn a_failed_last_write_of_the_photo_left_is_kept_over_the_next_one() {
-    let (a, b) = (Path::new("/photos/a.ARW"), Path::new("/photos/b.ARW"));
+    let (a, b) = (&rooted("/photos/a.ARW"), &rooted("/photos/b.ARW"));
     let t = Instant::now();
     let mut saving = Saving::default();
     saving.opened(a, false);
@@ -127,9 +128,9 @@ fn a_failed_last_write_of_the_photo_left_is_kept_over_the_next_one() {
 #[test]
 fn a_change_not_known_on_disk_is_kept_over_the_photos_asked_for_until_written_or_refused() {
     let (a, b, c) = (
-        Path::new("/photos/a.ARW"),
-        Path::new("/photos/b.ARW"),
-        Path::new("/photos/c.ARW"),
+        &rooted("/photos/a.ARW"),
+        &rooted("/photos/b.ARW"),
+        &rooted("/photos/c.ARW"),
     );
     let edit = sidecar::path_for(a);
     let t = Instant::now();
@@ -168,7 +169,7 @@ fn a_change_not_known_on_disk_is_kept_over_the_photos_asked_for_until_written_or
 
 #[test]
 fn a_change_unconfirmed_as_the_engine_stops_is_kept_over_the_photo_closing() {
-    let photo = Path::new("/photos/a.ARW");
+    let photo = &rooted("/photos/a.ARW");
     let t = Instant::now();
     let mut saving = Saving::default();
     saving.opened(photo, false);
@@ -184,7 +185,7 @@ fn a_change_unconfirmed_as_the_engine_stops_is_kept_over_the_photo_closing() {
 
 #[test]
 fn a_photo_open_for_viewing_only_shows_nothing() {
-    let photo = Path::new("/photos/a.ARW");
+    let photo = &rooted("/photos/a.ARW");
     let t = Instant::now();
     let mut saving = Saving::default();
     saving.opened(photo, true);
@@ -197,13 +198,13 @@ fn a_photo_open_for_viewing_only_shows_nothing() {
     );
     // The next photo, editable, is saved.
     saving.leaving();
-    saving.opened(Path::new("/photos/b.ARW"), false);
+    saving.opened(&rooted("/photos/b.ARW"), false);
     assert_eq!(at(&saving, t, 9.0), SaveState::Saved);
 }
 
 #[test]
 fn a_completed_change_that_changed_nothing_waits_for_no_write() {
-    let photo = Path::new("/photos/a.ARW");
+    let photo = &rooted("/photos/a.ARW");
     let edit = sidecar::path_for(photo);
     let t = Instant::now();
     let mut saving = Saving::default();
@@ -507,7 +508,7 @@ fn a_frame_replaces_the_last_and_clears_the_failure() {
     m.apply(Event::Frame(frame(5)));
     assert_eq!(m.frame.as_ref().map(|f| f.through), Some(5));
     assert!(m.notice.is_some());
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     assert_eq!(m.notice, None);
 }
 
@@ -610,7 +611,7 @@ fn an_edit_not_saved_over_another_program_s_file_is_a_failed_write() {
     assert!(!m.saving.writing());
     assert_eq!(m.saving.failed(), Some("view only now"));
     // As the photo closes, another photo asked for: the photo left's.
-    m.opening(PathBuf::from("/photos/b.ARW"), 4, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 4, Instant::now());
     m.not_saved(&edit, 3, "can't read it");
     assert_eq!(m.saving.left, Some((edit, "can't read it".to_owned())));
 }
@@ -619,7 +620,7 @@ fn an_edit_not_saved_over_another_program_s_file_is_a_failed_write() {
 /// resting; one of an ordinary folder takes it (decision 85).
 #[test]
 fn a_photo_on_a_camera_card_takes_no_rating() {
-    let a = PathBuf::from("/photos/a.ARW");
+    let a = rooted("/photos/a.ARW");
     let rating = Rating {
         stars: 2,
         rejected: false,
@@ -649,7 +650,7 @@ fn a_photo_on_a_camera_card_takes_no_rating() {
 #[test]
 fn a_view_only_photo_is_rateable_only_among_several_selected() {
     use apertrust_engine::session::Selection;
-    let a = PathBuf::from("/photos/a.ARW");
+    let a = rooted("/photos/a.ARW");
     let mut m = mirror();
     m.opening(a.clone(), 1, Instant::now());
     let mut view_only = photo(1);
@@ -670,7 +671,7 @@ fn a_view_only_photo_is_rateable_only_among_several_selected() {
     }));
     assert_eq!(m.rateable(), None);
     m.apply(Event::Selection(Selection {
-        photos: vec![a.clone(), PathBuf::from("/photos/b.ARW")],
+        photos: vec![a.clone(), rooted("/photos/b.ARW")],
         active: Some(a),
         previous: false,
         through: 1,
@@ -686,7 +687,7 @@ fn a_view_only_photo_is_rateable_only_among_several_selected() {
 fn a_toggle_pressed_twice_before_the_answer_goes_back() {
     use crate::rating::Rate;
     use apertrust_engine::session::{BatchAction, BatchEvent, BatchId, Batched};
-    let a = PathBuf::from("/photos/a.ARW");
+    let a = rooted("/photos/a.ARW");
     let mut m = mirror();
     m.opening(a.clone(), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
@@ -754,7 +755,7 @@ fn a_toggle_pressed_twice_before_the_answer_goes_back() {
     )));
     assert_eq!(m.rateable(), Some(rated(2, false, 1)));
     // A batch on several photos, the open one among them, until its end.
-    let batched = vec![a.clone(), PathBuf::from("/photos/b.ARW")];
+    let batched = vec![a.clone(), rooted("/photos/b.ARW")];
     let three = crate::rating::command(RatingChange::Stars(3), batched);
     m.rating_sent(&three, 10);
     assert_eq!(m.rateable(), Some(rated(3, false, 1)));
@@ -771,14 +772,14 @@ fn a_toggle_pressed_twice_before_the_answer_goes_back() {
     }));
     assert!(m.rates.is_empty());
     // One on other photos alone is not the open photo's.
-    let others = vec![PathBuf::from("/photos/b.ARW")];
+    let others = vec![rooted("/photos/b.ARW")];
     m.rating_sent(&crate::rating::command(RatingChange::Stars(5), others), 11);
     assert!(m.rates.is_empty());
     // Another photo's rating lets go of those sent on the photo left.
     press(&mut m, Rate::Reject, 12);
     m.apply(Event::Rating(RatingState {
         through: 11,
-        photo: PathBuf::from("/photos/c.ARW"),
+        photo: rooted("/photos/c.ARW"),
         rating: rated(0, false, 0),
     }));
     assert!(m.rates.is_empty());
@@ -787,7 +788,7 @@ fn a_toggle_pressed_twice_before_the_answer_goes_back() {
 #[test]
 fn a_failed_open_is_the_photo_s_and_a_failure_later_is_the_viewer_s() {
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/b.ARW"), 4, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 4, Instant::now());
     // The photo left on its way, the values of the old one: dropped.
     assert_eq!(m.apply(Event::Opened(photo(3))), []);
     assert_eq!(m.apply(Event::Values(report(1.0, 9))), []);
@@ -799,7 +800,7 @@ fn a_failed_open_is_the_photo_s_and_a_failure_later_is_the_viewer_s() {
     assert_eq!(m.apply(failed), []);
     match &m.photo {
         PhotoState::Failed { path, message } => {
-            assert_eq!(path, Path::new("/photos/b.ARW"));
+            assert_eq!(path, &rooted("/photos/b.ARW"));
             assert!(message.ends_with("only 16-bit mosaics can be developed so far"));
         }
         _ => panic!("the open failed"),
@@ -854,7 +855,7 @@ fn the_engine_stopping_ends_the_jobs_and_the_open_under_way() {
     let id = crate::testing::jobs::ids(1)[0];
     let mut m = mirror();
     m.apply(crate::testing::jobs::added(id, Queue::UserExport, Some(1)));
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     let reactions = m.apply(Event::Failed(SessionError::Stopped));
     assert_eq!(reactions, [Reaction::Jobs(jobs::Show::Update)]);
     assert!(matches!(m.photo, PhotoState::Failed { .. }));
@@ -886,7 +887,7 @@ fn a_lost_device_leaves_the_jobs_to_their_own_end() {
 #[test]
 fn an_open_refused_for_a_lost_device_ends_the_open_under_way() {
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     m.apply(Event::Failed(SessionError::Refused {
         command: 2,
         error: Box::new(SessionError::DeviceLost("destroyed".to_owned())),
@@ -894,7 +895,7 @@ fn an_open_refused_for_a_lost_device_ends_the_open_under_way() {
     assert!(matches!(m.photo, PhotoState::Failed { .. }));
     // Another refusal leaves an open under way alone.
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     m.apply(Event::Failed(SessionError::Refused {
         command: 3,
         error: Box::new(SessionError::NotRetryable {
@@ -945,7 +946,7 @@ fn the_mirror_keeps_the_photo_s_picker() {
         reading: None,
     };
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(0.0, 1)));
     m.pickers.asked(2, Some((exposure, true)));
@@ -967,7 +968,7 @@ fn the_mirror_keeps_the_photo_s_picker() {
     assert_eq!(m.pickers.active(), None);
     m.apply(reading(6));
     // Another photo: none, the photo left's readings dropped on their way.
-    m.opening(PathBuf::from("/photos/b.ARW"), 7, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 7, Instant::now());
     assert_eq!(m.pickers.active(), None);
     m.apply(reading(6));
     assert_eq!(m.pickers.active(), None);
@@ -1010,13 +1011,13 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
     let picker = Some((spot, PhotoModeKind::Pick));
     let adjust = Some((freehand_rotation, PhotoModeKind::Adjust));
     let mut m = mirror();
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Values(report(0.0, 1)));
     m.apply(told(2, picker));
     assert_eq!(m.photo_modes.active(), Some(spot));
     // Another photo: the picker goes at once, and what the photo left told is dropped.
-    m.opening(PathBuf::from("/photos/b.ARW"), 3, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 3, Instant::now());
     assert_eq!(m.photo_modes.active(), None);
     m.apply(told(2, picker));
     assert_eq!(m.photo_modes.active(), None);
@@ -1024,7 +1025,7 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
     m.apply(Event::Values(report(0.0, 3)));
     // Freehand rotation, kept as another photo is asked for and as the photo closes.
     m.apply(told(4, adjust));
-    m.opening(PathBuf::from("/photos/c.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 5, Instant::now());
     assert_eq!(m.photo_modes.active(), Some(freehand_rotation));
     m.apply(Event::Opened(photo(5)));
     m.closing();
@@ -1154,7 +1155,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
     // and no scopes reading.
     m.pend(2, set_exposure(2.0));
     let left = Instant::now();
-    m.opening(PathBuf::from("/photos/b.ARW"), 3, left);
+    m.opening(rooted("/photos/b.ARW"), 3, left);
     let held = |m: &Mirror| {
         m.shown() == Shown::Held
             && !m.takes_edits()
@@ -1185,7 +1186,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
     )));
     assert!(held(&m));
     // Asked for again before its values, the photo first left stays.
-    m.opening(PathBuf::from("/photos/c.ARW"), 4, Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 4, Instant::now());
     assert!(held(&m));
     // The next photo's metadata ends it, none of the photo left's history or facts
     // paired with it; its values follow in the same batch, in one apply.
@@ -1206,7 +1207,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
 #[test]
 fn a_held_photo_ends_in_no_photo_when_the_open_fails_or_is_slow() {
     let open = |m: &mut Mirror, open| {
-        m.opening(PathBuf::from("/photos/a.ARW"), open, Instant::now());
+        m.opening(rooted("/photos/a.ARW"), open, Instant::now());
         m.apply(Event::Opened(photo(open)));
         m.apply(Event::Values(report(1.5, open)));
     };
@@ -1214,12 +1215,12 @@ fn a_held_photo_ends_in_no_photo_when_the_open_fails_or_is_slow() {
         |m: &Mirror| m.shown() == Shown::Nothing && untouched_all(&m.values) && m.held().is_none();
     let mut m = mirror();
     // With no photo, nothing to hold.
-    m.opening(PathBuf::from("/photos/b.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 1, Instant::now());
     assert!(nothing(&m));
     assert_eq!(m.let_go(Instant::now()), None);
     // An open that fails.
     open(&mut m, 2);
-    m.opening(PathBuf::from("/photos/b.ARW"), 3, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 3, Instant::now());
     assert_eq!(m.shown(), Shown::Held);
     m.apply(Event::Failed(SessionError::Open {
         open: 3,
@@ -1228,14 +1229,14 @@ fn a_held_photo_ends_in_no_photo_when_the_open_fails_or_is_slow() {
     assert!(nothing(&m));
     // A photo closed.
     open(&mut m, 4);
-    m.opening(PathBuf::from("/photos/b.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 5, Instant::now());
     m.closing();
     assert!(nothing(&m));
     // A slow open, stepped on from: held until `HELD_FOR` after the first.
     open(&mut m, 6);
     let left = Instant::now();
-    m.opening(PathBuf::from("/photos/b.ARW"), 7, left);
-    m.opening(PathBuf::from("/photos/c.ARW"), 8, left + HELD_FOR / 2);
+    m.opening(rooted("/photos/b.ARW"), 7, left);
+    m.opening(rooted("/photos/c.ARW"), 8, left + HELD_FOR / 2);
     let half = HELD_FOR / 2;
     assert_eq!(m.let_go(left + half), Some(HELD_FOR - half));
     assert_eq!(m.shown(), Shown::Held);
@@ -1254,7 +1255,7 @@ fn a_held_photo_ends_in_no_photo_when_the_open_fails_or_is_slow() {
 #[test]
 fn stepping_on_holds_the_facts_of_the_latest_photo_whose_metadata_came() {
     let named = |name: &str, open| Photo {
-        path: PathBuf::from(format!("/photos/{name}.ARW")),
+        path: rooted(&format!("/photos/{name}.ARW")),
         ..photo(open)
     };
     let path = |m: &Mirror| m.held().map(|photo| photo.path.clone());
@@ -1262,16 +1263,16 @@ fn stepping_on_holds_the_facts_of_the_latest_photo_whose_metadata_came() {
     m.apply(Event::Opened(named("a", 1)));
     m.apply(Event::Values(report(1.5, 1)));
     let left = Instant::now();
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, left);
+    m.opening(rooted("/photos/b.ARW"), 2, left);
     // B's metadata not yet come: A's facts stay as C is asked for.
-    m.opening(PathBuf::from("/photos/c.ARW"), 3, left + HELD_PLAIN / 4);
-    assert_eq!(path(&m), Some(PathBuf::from("/photos/a.ARW")));
+    m.opening(rooted("/photos/c.ARW"), 3, left + HELD_PLAIN / 4);
+    assert_eq!(path(&m), Some(rooted("/photos/a.ARW")));
     // Again, B's metadata come first, its values not.
-    m.opening(PathBuf::from("/photos/b.ARW"), 4, left + HELD_PLAIN / 2);
+    m.opening(rooted("/photos/b.ARW"), 4, left + HELD_PLAIN / 2);
     m.apply(Event::Opened(named("b", 4)));
     assert_eq!(m.held(), None);
-    m.opening(PathBuf::from("/photos/c.ARW"), 5, left + HELD_PLAIN * 3 / 4);
-    assert_eq!(path(&m), Some(PathBuf::from("/photos/b.ARW")));
+    m.opening(rooted("/photos/c.ARW"), 5, left + HELD_PLAIN * 3 / 4);
+    assert_eq!(path(&m), Some(rooted("/photos/b.ARW")));
     assert_eq!(m.shown(), Shown::Held);
     assert_eq!(shown(&m), ControlValue::Number(1.5));
     assert_eq!(m.inert(), Some(Shown::Photo { editable: true }));
@@ -1297,7 +1298,7 @@ fn the_next_photo_s_values_not_yet_live_are_drawn_plain_until_held_plain() {
     let steps = vec![step(1, &["exposure"], None)];
     m.apply(Event::History(history(1, steps, None, None)));
     let left = Instant::now();
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, left);
+    m.opening(rooted("/photos/b.ARW"), 2, left);
     let available = |m: &Mirror| m.values.tools[0].controls[0].available;
     // Its metadata alone.
     m.apply(Event::Opened(photo(2)));
@@ -1337,7 +1338,7 @@ fn the_next_photo_s_values_not_yet_live_are_drawn_plain_until_held_plain() {
     assert_eq!(m.let_go(left + HELD_FOR * 2), None);
     // Live within `HELD_PLAIN`: never drawn read-only.
     let again = Instant::now();
-    m.opening(PathBuf::from("/photos/c.ARW"), 3, again);
+    m.opening(rooted("/photos/c.ARW"), 3, again);
     m.apply(Event::Opened(photo(3)));
     m.apply(Event::Values(Values {
         live: false,
@@ -1364,7 +1365,7 @@ fn a_photo_open_for_viewing_only_takes_no_edit_and_its_resets_are_disabled() {
     m.apply(Event::Values(report(0.0, 1)));
     assert_eq!(m.shown(), Shown::Photo { editable: false });
     assert!(!m.takes_edits() && !m.shown().editable());
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     m.apply(Event::Opened(photo(2)));
     m.apply(Event::Values(report(0.0, 2)));
     assert_eq!(m.shown(), Shown::Photo { editable: true });
@@ -1378,7 +1379,7 @@ fn a_failed_open_leaves_no_photo_in_the_tools_panel() {
     m.apply(Event::Scopes(crate::testing::scopes::reading(
         true, false, false,
     )));
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     let failed = Event::Failed(SessionError::Open {
         open: 2,
         error: Box::new(SessionError::NotAMosaic),
@@ -1389,7 +1390,7 @@ fn a_failed_open_leaves_no_photo_in_the_tools_panel() {
     assert!(untouched_all(&m.values) && m.pending.is_empty());
     assert!(m.scopes.measured().is_none());
     // The next photo opening shows no photo until its values arrive.
-    m.opening(PathBuf::from("/photos/c.ARW"), 3, Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 3, Instant::now());
     assert_eq!(m.shown(), Shown::Nothing);
     m.apply(Event::Opened(photo(3)));
     assert_eq!(m.shown(), Shown::Nothing);
@@ -1402,7 +1403,7 @@ fn opening_another_photo_forgets_the_last_one_s_frame_failure_and_save() {
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
     m.apply(Event::Failed(SessionError::Gpu("lost".to_owned())));
-    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 2, Instant::now());
     assert_eq!(m.failure, None);
     assert!(m.frame.is_none());
     assert_eq!(m.saving.state(Instant::now()), SaveState::None);
@@ -1447,7 +1448,7 @@ fn the_mirror_keeps_the_photo_s_latest_history() {
     // None before a photo opens.
     m.apply(one(1, None));
     assert_eq!(undo(&m), None);
-    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 1, Instant::now());
     m.apply(one(1, None));
     assert_eq!(undo(&m), None);
     m.apply(Event::Opened(photo(1)));
@@ -1471,7 +1472,7 @@ fn the_mirror_keeps_the_photo_s_latest_history() {
     m.apply(one(4, back));
     // Another photo: the photo left's held until the next one's metadata, what it
     // still sends dropped on its way; then none until its own.
-    m.opening(PathBuf::from("/photos/b.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 5, Instant::now());
     assert_eq!(undo(&m), Some((4, back)));
     m.apply(one(6, None));
     assert_eq!(undo(&m), Some((4, back)));
@@ -1486,7 +1487,7 @@ fn the_mirror_keeps_the_photo_s_latest_history() {
     m.apply(one(6, back));
     assert_eq!(undo(&m), None);
     // An open that fails.
-    m.opening(PathBuf::from("/photos/c.ARW"), 7, Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 7, Instant::now());
     m.apply(Event::Opened(photo(7)));
     m.apply(one(7, back));
     assert_eq!(undo(&m), Some((7, back)));
@@ -1523,7 +1524,7 @@ fn the_mirror_keeps_the_session_s_latest_view() {
     assert_eq!(view.view.scale, ViewScale::Factor(2.0));
     assert_eq!(view.placement.map(|p| p.render), Some(1.0));
     // Not a photo's: another photo opening keeps it.
-    m.opening(PathBuf::from("/photos/b.ARW"), 5, Instant::now());
+    m.opening(rooted("/photos/b.ARW"), 5, Instant::now());
     assert_eq!(m.view.map(|v| v.through), Some(4));
 }
 
@@ -1550,7 +1551,7 @@ fn folder_opened(open: u64, folder: &str) -> Event {
     Event::Library(LibraryEvent::Opened {
         open,
         name: "Wedding".to_owned(),
-        folder: PathBuf::from(folder),
+        folder: rooted(folder),
         card: None,
     })
 }
@@ -1558,10 +1559,10 @@ fn folder_opened(open: u64, folder: &str) -> Event {
 #[test]
 fn a_folder_opens_to_done_and_joins_the_recent_folders_once() {
     let mut m = mirror();
-    m.folder.opening(PathBuf::from("/photos/Wedding"), 3);
+    m.folder.opening(rooted("/photos/Wedding"), 3);
     assert_eq!(
         m.apply(folder_opened(3, "/photos/Wedding")),
-        [Reaction::FolderOpened(PathBuf::from("/photos/Wedding"))]
+        [Reaction::FolderOpened(rooted("/photos/Wedding"))]
     );
     assert_eq!(m.apply(listed(3, &["a.ARW"], false)), []);
     assert_eq!(m.apply(listed(3, &["b.ARW"], true)), []);
@@ -1577,8 +1578,8 @@ fn a_folder_opens_to_done_and_joins_the_recent_folders_once() {
 #[test]
 fn a_second_open_drops_the_first_one_s_late_events_and_a_failure_says_so() {
     let mut m = mirror();
-    m.folder.opening(PathBuf::from("/photos/one"), 2);
-    m.folder.opening(PathBuf::from("/photos/two"), 3);
+    m.folder.opening(rooted("/photos/one"), 2);
+    m.folder.opening(rooted("/photos/two"), 3);
     assert_eq!(m.apply(folder_opened(2, "/photos/one")), []);
     assert_eq!(m.apply(listed(2, &["late.ARW"], true)), []);
     assert!(matches!(m.folder.folder, folder::Folder::Opening { .. }));
@@ -1589,12 +1590,12 @@ fn a_second_open_drops_the_first_one_s_late_events_and_a_failure_says_so() {
     assert_eq!(
         m.apply(failed),
         [Reaction::FolderFailed {
-            path: PathBuf::from("/photos/two"),
+            path: rooted("/photos/two"),
             reason: "the folder is missing".to_owned()
         }]
     );
     // A close ends it all, whatever the reading still sends.
-    m.folder.opening(PathBuf::from("/photos/three"), 4);
+    m.folder.opening(rooted("/photos/three"), 4);
     m.apply(folder_opened(4, "/photos/three"));
     m.folder.closing(5);
     assert_eq!(m.apply(listed(4, &["late.ARW"], true)), []);
@@ -1621,7 +1622,7 @@ fn the_folder_s_reading_turns_the_spinner_but_never_opens_the_jobs_window() {
         },
         command: Some(7),
     };
-    m.folder.opening(PathBuf::from("/photos/Wedding"), 7);
+    m.folder.opening(rooted("/photos/Wedding"), 7);
     // Shown in the jobs' list, so the spinner turns, but nothing opens the window.
     assert_eq!(m.apply(added), [Reaction::Jobs(jobs::Show::Update)]);
     // Cancelled from the jobs window, the open is over and says it was cancelled.
@@ -1646,8 +1647,8 @@ fn the_folder_s_reading_turns_the_spinner_but_never_opens_the_jobs_window() {
 #[test]
 fn the_active_cell_follows_the_photo_and_the_listing_without_a_scan_each_frame() {
     let mut m = mirror();
-    m.folder.opening(PathBuf::from("/photos"), 2);
-    m.opening(PathBuf::from("/photos/b.ARW"), 3, Instant::now());
+    m.folder.opening(rooted("/photos"), 2);
+    m.opening(rooted("/photos/b.ARW"), 3, Instant::now());
     m.apply(folder_opened(2, "/photos"));
     // The listing's first chunk has not reached the photo yet.
     m.apply(listed(2, &["a.ARW"], false));
@@ -1655,9 +1656,9 @@ fn the_active_cell_follows_the_photo_and_the_listing_without_a_scan_each_frame()
     m.apply(listed(2, &["b.ARW", "c.ARW"], true));
     assert_eq!(m.folder.active(), Some(1));
     // Another photo of the folder opens, and then one of another folder.
-    m.opening(PathBuf::from("/photos/c.ARW"), 4, Instant::now());
+    m.opening(rooted("/photos/c.ARW"), 4, Instant::now());
     assert_eq!(m.folder.active(), Some(2));
-    m.opening(PathBuf::from("/elsewhere/c.ARW"), 5, Instant::now());
+    m.opening(rooted("/elsewhere/c.ARW"), 5, Instant::now());
     assert_eq!(m.folder.active(), None);
 }
 
@@ -1669,10 +1670,10 @@ fn the_open_photo_s_cell_and_the_edited_sort_follow_its_edit_at_once() {
         key: SortKey::Edited,
         descending: false,
     });
-    m.folder.opening(PathBuf::from("/photos"), 2);
+    m.folder.opening(rooted("/photos"), 2);
     m.apply(folder_opened(2, "/photos"));
     m.apply(listed(2, &["a.ARW", "b.ARW"], true));
-    m.opening(PathBuf::from("/photos/a.ARW"), 3, Instant::now());
+    m.opening(rooted("/photos/a.ARW"), 3, Instant::now());
     m.apply(Event::Opened(photo(3)));
     let edit = |m: &Mirror| match &m.folder.folder {
         folder::Folder::Open(listing) => listing.photos[0].edit.clone(),
@@ -1758,7 +1759,7 @@ fn not_live(exposure: f32, through: u64) -> Values {
 #[test]
 fn a_photo_opens_in_stages_read_only_until_it_is_live() {
     let mut m = mirror();
-    m.folder.opening(PathBuf::from("/photos/Wedding"), 1);
+    m.folder.opening(rooted("/photos/Wedding"), 1);
     m.apply(folder_opened(1, "/photos/Wedding"));
     m.apply(listed(1, &["a.ARW"], true));
     for side in [128, 256] {
@@ -1770,7 +1771,7 @@ fn a_photo_opens_in_stages_read_only_until_it_is_live() {
         }));
     }
     let now = Instant::now();
-    m.opening(PathBuf::from("/photos/Wedding/a.ARW"), 5, now);
+    m.opening(rooted("/photos/Wedding/a.ARW"), 5, now);
     let shown = |m: &Mirror| m.picture().map(|(p, _)| (p.image.width, p.rendered));
     assert_eq!(shown(&m), Some((256, false)));
     assert_eq!(m.shown(), Shown::Nothing);
@@ -1779,7 +1780,7 @@ fn a_photo_opens_in_stages_read_only_until_it_is_live() {
     assert_eq!(shown(&m), Some((1024, false)));
     // Stage 2: the values, read-only.
     m.apply(Event::Opened(Photo {
-        path: PathBuf::from("/photos/Wedding/a.ARW"),
+        path: rooted("/photos/Wedding/a.ARW"),
         ..photo(5)
     }));
     m.apply(Event::Values(not_live(1.5, 6)));
@@ -1813,10 +1814,10 @@ fn a_photo_opens_in_stages_read_only_until_it_is_live() {
     assert!(!m.rendering(now + RENDERING_AFTER));
     // Another photo, with no picture in hand: its first frame replaces the last photo's
     // frame by a cut, never a fade.
-    m.opening(PathBuf::from("/photos/Wedding/b.ARW"), 8, now);
+    m.opening(rooted("/photos/Wedding/b.ARW"), 8, now);
     assert!(m.frame.is_none() && m.picture().is_none());
     m.apply(Event::Opened(Photo {
-        path: PathBuf::from("/photos/Wedding/b.ARW"),
+        path: rooted("/photos/Wedding/b.ARW"),
         ..photo(8)
     }));
     m.apply(Event::Values(report(0.0, 9)));
@@ -2179,7 +2180,7 @@ fn a_real_session_switched_quickly_shows_only_the_last_photo() {
 #[test]
 fn a_photo_alone_lists_nothing_and_its_folder_opens_with_it_active() {
     let mut m = mirror();
-    let path = PathBuf::from("/photos/a.ARW");
+    let path = rooted("/photos/a.ARW");
     m.folder.alone(1, vec![path.clone()]);
     // No thumbnail until one is asked for and comes.
     let key = crate::folder::CellKey::Path(path.clone());
@@ -2198,11 +2199,11 @@ fn a_photo_alone_lists_nothing_and_its_folder_opens_with_it_active() {
     // Open This Folder: the photo stays open, active once its folder is listed.
     let (_, folder) = m.folder.alone_active().expect("its folder");
     let folder = folder.to_owned();
-    assert_eq!(folder, PathBuf::from("/photos"));
+    assert_eq!(folder, rooted("/photos"));
     m.folder.opening(folder, 2);
     assert_eq!(
         m.apply(folder_opened(2, "/photos")),
-        [Reaction::FolderOpened(PathBuf::from("/photos"))]
+        [Reaction::FolderOpened(rooted("/photos"))]
     );
     m.apply(listed(2, &["0.ARW", "a.ARW"], true));
     assert_eq!(m.folder.active(), Some(1));

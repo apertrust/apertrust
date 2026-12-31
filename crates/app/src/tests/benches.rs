@@ -770,7 +770,7 @@ pub(super) const OPEN_PHOTO: &str = "/photos/a.ARW";
 /// The photo at `path` as the session reports it opened.
 pub(super) fn photo_at(path: &str) -> Photo {
     Photo {
-        path: PathBuf::from(path),
+        path: rooted(path),
         ..crate::testing::mirror::photo(1)
     }
 }
@@ -789,7 +789,7 @@ pub(super) fn viewed_only(photo: Photo) -> Photo {
 
 /// The export of `photo` with the settings the shell keeps, as the app sends it.
 pub(super) fn export_of(app: &App, photo: &str) -> Command {
-    let photos = vec![PathBuf::from(photo)];
+    let photos = vec![rooted(photo)];
     export_again::export(photos, &app.shell.kept_export, &app.export_places())
 }
 
@@ -907,7 +907,7 @@ impl Bench {
     /// it to the next frame's drain.
     pub(super) fn open_folder_at(&mut self, path: &str, names: &[&str]) {
         use crate::testing::opening::{folder_opened, listed};
-        let path = PathBuf::from(path);
+        let path = rooted(path);
         self.app.open_folder(path.clone());
         let sent = self.record.sent();
         let open = sent
@@ -1073,7 +1073,7 @@ pub(super) fn tell_empty_metadata(harness: &Harness<'static, Bench>) {
     use apertrust_engine::session::{CopyState, MetadataState};
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
-        photo: PathBuf::from(OPEN_PHOTO),
+        photo: rooted(OPEN_PHOTO),
         fields: Vec::new(),
         copy: CopyState {
             name: String::new(),
