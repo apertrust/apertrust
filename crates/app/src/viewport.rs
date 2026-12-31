@@ -585,8 +585,16 @@ impl Held {
 
     /// The copy recorded this frame is in the window's submission: egui paints the
     /// callbacks only once it has a target, then submits. Not to make again.
-    fn submitted(&self) {
+    /// Marks the copy made, as the callback paints: egui submits the encoder it was
+    /// recorded in.
+    pub(crate) fn submitted(&self) {
         self.lock().from = None;
+    }
+
+    /// Whether the copy was made, the encoder it was recorded in submitted
+    /// ([`Held::submitted`]).
+    pub fn made(&self) -> bool {
+        self.lock().from.is_none()
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Kept> {
