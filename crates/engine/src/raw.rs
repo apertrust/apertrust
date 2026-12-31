@@ -126,6 +126,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         applied_white_balance: AppliedWhiteBalance::NEUTRAL,
         // The session's, for the tools alone (decision 27).
         cat_source: CatSource::None,
+        // The detail's, in its rounds run area by area alone (decision 99).
+        round_area: None,
     }
 }
 
