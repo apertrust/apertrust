@@ -91,7 +91,7 @@ fn sample() -> Vec<(String, Inverse, f32)> {
         "DSC-RX100 & compatibles (Standard) at 15.3 mm",
         "Fisheye-Nikkor 10.5mm f/2.8G ED at 10.5 mm",
     ];
-    database_inverses()
+    let sample: Vec<(String, Inverse, f32)> = database_inverses()
         .into_iter()
         .enumerate()
         .filter_map(|(at, (name, inverse))| {
@@ -101,7 +101,15 @@ fn sample() -> Vec<(String, Inverse, f32)> {
                 (at % 499 == 0).then_some((name, inverse, 2.0))
             }
         })
-        .collect()
+        .collect();
+    // A name the database no longer holds would leave its lens out unseen.
+    for named in named {
+        assert!(
+            sample.iter().any(|(name, ..)| name.contains(named)),
+            "the database holds no {named}"
+        );
+    }
+    sample
 }
 
 /// Whether lensfun's map, `apertrust_lensfun`'s, moves the point (rd, 0), whose radius
@@ -255,9 +263,8 @@ fn the_bound_holds_only_where_every_point_moves() {
     assert!(held > 0);
 }
 
-/// The search over every inverse in the database to a radius of 4 is under a second on
-/// one inverse at worst in a release build; here, that the RX100's lens at 15.3 mm, with
-/// most changes, finds them, and that the search is kept: a second asks for none.
+/// The RX100's lens at 15.3 mm, with most changes, finds them, and its search is kept: a
+/// second asks for none.
 #[test]
 fn the_edges_are_kept() {
     let (_, inverse, _) = (sample().into_iter())
