@@ -48,7 +48,7 @@ fn chain(frozen: bool, uniforms: u8, upstream: f32, bytes: u64) -> [Fake; 4] {
 /// frozen where `frozen`, their apply into scratch 1, then `main` with `uniforms`, its
 /// scratch of `bytes` each.
 fn guided(tone: &mut Fake, frozen: bool, uniforms: u8, bytes: u64) {
-    tone.scratch = vec![Scratch { bytes }; 2];
+    tone.scratch = vec![Scratch::new(bytes); 2];
     tone.passes = vec![
         Pass {
             frozen_in_drag: frozen,
@@ -189,7 +189,7 @@ fn a_tiled_viewport_freezes_no_raw_stage_operation_before_its_tiles() {
     };
     let sensor = ImageDesc::new(1000, 700, Format::Mosaic16);
     let [mut prepare_raw, demosaic, exposure, tone_op] = tiled_chain();
-    prepare_raw.scratch = vec![Scratch { bytes: 64 }];
+    prepare_raw.scratch = vec![Scratch::new(64)];
     prepare_raw.passes.insert(
         0,
         Pass {

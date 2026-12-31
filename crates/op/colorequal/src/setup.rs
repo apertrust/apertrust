@@ -727,7 +727,10 @@ impl Places {
 
     /// The buffers, at their sizes.
     fn scratch(&self) -> Vec<Scratch> {
-        self.bytes.iter().map(|&bytes| Scratch { bytes }).collect()
+        self.bytes
+            .iter()
+            .map(|&bytes| Scratch::new(bytes))
+            .collect()
     }
 }
 
@@ -868,39 +871,23 @@ fn blurs(
 fn recursion_scratch(pixels: u64, prefilter: &Grid, guide: &Grid) -> Vec<Scratch> {
     let largest_grid = prefilter.pixels().max(guide.pixels());
     let mut buffers = vec![
-        Scratch { bytes: 8 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 8 * pixels },
-        Scratch { bytes: 4 * pixels },
-        Scratch { bytes: 8 * pixels },
+        Scratch::new(8 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(8 * pixels),
+        Scratch::new(4 * pixels),
+        Scratch::new(8 * pixels),
         // Free at first: the recursion's columns.
-        Scratch {
-            bytes: (4 * pixels).max(8 * largest_grid),
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * largest_grid,
-        },
-        Scratch {
-            bytes: 8 * guide.pixels(),
-        },
+        Scratch::new((4 * pixels).max(8 * largest_grid)),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * largest_grid),
+        Scratch::new(8 * guide.pixels()),
     ];
     if !guide.in_place {
-        buffers.push(Scratch {
-            bytes: 8 * guide.pixels(),
-        });
-        buffers.push(Scratch {
-            bytes: 4 * guide.pixels(),
-        });
+        buffers.push(Scratch::new(8 * guide.pixels()));
+        buffers.push(Scratch::new(4 * guide.pixels()));
     }
     buffers
 }
@@ -1043,7 +1030,7 @@ fn laid_out_passes(
         let prepared = Prepared {
             output: *input,
             passes: vec![main(0, 1, 2)],
-            scratch: vec![Scratch { bytes: 16 }; 3],
+            scratch: vec![Scratch::new(16); 3],
             readouts: Vec::new(),
             notes: Vec::new(),
         };

@@ -236,9 +236,7 @@ pub fn prepare(
         None,
         &main,
     ));
-    let plane = Scratch {
-        bytes: u64::from(width) * u64::from(height) * 4,
-    };
+    let plane = Scratch::new(u64::from(width) * u64::from(height) * 4);
     Ok(Prepared {
         output: *input,
         passes,
@@ -344,12 +342,7 @@ mod tests {
         assert_eq!(entry_points[17], "main");
         assert_eq!(
             prepared.scratch,
-            vec![
-                Scratch {
-                    bytes: 3908 * 2602 * 4
-                };
-                SCRATCH
-            ]
+            vec![Scratch::new(3908 * 2602 * 4); SCRATCH]
         );
         // Rows, then columns, from A to B and back, each three planes.
         let (rows, columns) = (&prepared.passes[1], &prepared.passes[2]);
