@@ -381,7 +381,8 @@ fn bench_of(
                 let place = Place {
                     column: bench.column,
                     at_start: false,
-                    order: apertrust_ui::components::ButtonOrder::platform(),
+                    // macOS and Linux's order on every platform, so one snapshot holds.
+                    order: apertrust_ui::components::ButtonOrder::DefaultLast,
                 };
                 let sent = &mut bench.sent;
                 let given = task::Given {

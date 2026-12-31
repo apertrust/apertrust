@@ -20,9 +20,9 @@ use egui::{Color32, Ui, vec2};
 
 use crate::Icon;
 use crate::components::{
-    COLUMN_WIDTH, CellMark, CellPicture, CellRating, CellStatus, CheckGesture, Checks, ColourLabel,
-    ColourLabels, GridCell, PanelEdgeAction, Section, SelectButton, Sheet, SheetCell, SheetOutput,
-    Summary,
+    ButtonOrder, COLUMN_WIDTH, CellMark, CellPicture, CellRating, CellStatus, CheckGesture, Checks,
+    ColourLabel, ColourLabels, GridCell, PanelEdgeAction, Section, SelectButton, Sheet, SheetCell,
+    SheetOutput, Summary,
 };
 use crate::theme::Theme;
 
@@ -102,6 +102,7 @@ pub(super) fn sheet(
     })
     .primary(&primary, (checked == 0).then_some("No photos checked"))
     .in_window(in_window)
+    .order(demo.order)
     .show(ui, |ui, returned| {
         let rows = &mut demo.rows;
         Section::new("Import", true)
@@ -253,6 +254,8 @@ pub(super) struct SheetDemo {
     column: f32,
     /// The Import tool's rows: Folder, Subfolder and Import name, as typed.
     rows: [String; 3],
+    /// The order of its buttons: the platform's, unless a test chooses one.
+    pub(super) order: ButtonOrder,
 }
 
 /// The sample sheet's photos, and how many of the first were imported before.
@@ -274,6 +277,7 @@ impl Default for SheetDemo {
                 "$(YEAR)$(MONTH)$(DAY)_$(IMPORT.NAME)".to_owned(),
                 "Wedding".to_owned(),
             ],
+            order: ButtonOrder::platform(),
         }
     }
 }

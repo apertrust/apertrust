@@ -933,9 +933,9 @@ impl SheetContent for NameDialog {
     }
 }
 
-/// A dialog's buttons at the end of a row, in the platform's order, the first the default
-/// and the second the cancel, each `(words, enabled)`, a target high at least: returns which
-/// was clicked.
+/// A dialog's buttons at the end of a row, in the order of the system egui draws for, the
+/// platform's outside a test, the first the default and the second the cancel, each
+/// `(words, enabled)`, a target high at least: returns which was clicked.
 /// Their width is the last pass's, as `dialog_host::buttons` measures it.
 pub(crate) fn buttons(ui: &mut egui::Ui, buttons: &[(&str, bool)]) -> Option<usize> {
     let id = ui.make_persistent_id("preset buttons");
@@ -949,7 +949,7 @@ pub(crate) fn buttons(ui: &mut egui::Ui, buttons: &[(&str, bool)]) -> Option<usi
         let start = ui.cursor().min.x;
         // A target high at least, 44 in Touch mode.
         let high = t.sizes.target_of(t.sizes.control);
-        for i in ButtonOrder::platform().arrange(buttons.len(), 0, Some(1)) {
+        for i in ButtonOrder::of(ui.ctx().os()).arrange(buttons.len(), 0, Some(1)) {
             let (words, enabled) = buttons[i];
             if Button::new(words)
                 .height(high)

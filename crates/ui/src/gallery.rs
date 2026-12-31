@@ -33,7 +33,7 @@ mod tools_panel;
 
 use egui::{RichText, Ui, vec2};
 
-use crate::components::{Checks, Marker, SheetOutput};
+use crate::components::{ButtonOrder, Checks, Marker, SheetOutput};
 use crate::i18n::{Locale, Translator};
 use crate::theme::{self, Builtin, Theme};
 use crate::{set_locale, set_theme};
@@ -84,6 +84,13 @@ impl Gallery {
     /// pressed.
     pub fn with_menu_open(mut self) -> Self {
         self.demo.shell.open_menu = true;
+        self
+    }
+
+    /// Lays out the sample sheet's buttons in `order`, as the snapshot tests photograph
+    /// them on every platform. The gallery run by hand lays them out in the platform's.
+    pub fn with_button_order(mut self, order: ButtonOrder) -> Self {
+        self.demo.sheet.order = order;
         self
     }
 

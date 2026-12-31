@@ -27,7 +27,7 @@
 //! a golden image.
 
 use apertrust_ui::components::{
-    COLUMN_LEAST, Checks, PanelEdgeAction, Sheet, SheetCell, ThumbnailSize,
+    ButtonOrder, COLUMN_LEAST, Checks, PanelEdgeAction, Sheet, SheetCell, ThumbnailSize,
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
@@ -79,7 +79,7 @@ fn window(size: egui::Vec2, which: Builtin, at_start: bool) -> Harness<'static, 
 }
 
 /// The gallery's sheet below a stand-in for the Toolbar, or, `in_window`, over the whole
-/// window.
+/// window, its buttons in macOS and Linux's order on every platform, so one snapshot holds.
 fn drawn(
     os: OperatingSystem,
     size: egui::Vec2,
@@ -89,7 +89,7 @@ fn drawn(
     in_window: bool,
 ) -> Harness<'static, State> {
     let state = State {
-        gallery: Gallery::new(which),
+        gallery: Gallery::new(which).with_button_order(ButtonOrder::DefaultLast),
         at_start,
         primary: 0,
         close: 0,
