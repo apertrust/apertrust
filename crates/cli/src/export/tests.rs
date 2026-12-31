@@ -463,6 +463,7 @@ fn export_to(
         anticipate_move: 1.0,
         warp_interpolator: WarpInterpolator::default(),
         lower_slow_drags: false,
+        freeze_slow_drags: false,
         tone_mapper: Method::default(),
         sources: [Source::Default; 3],
     };

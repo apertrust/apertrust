@@ -513,6 +513,23 @@ impl Plan {
             .flat_map(|op| op.passes.iter().map(move |pass| (op, pass)))
     }
 
+    /// The key of `op`'s whole-image result at full resolution, where this plan is an
+    /// untiled viewport's and the zoomed view's detail borrows that result in place of a
+    /// round of its own (decision 99): its full-resolution part's (decision 15), or all
+    /// its whole-image passes' where the viewport runs at scale 1, a photo no larger than
+    /// the bounds. `None` for every other operation and plan.
+    pub(crate) fn lends(&self, op: &PlannedOperation) -> Option<u64> {
+        if !matches!(self.pipe, Pipe::Viewport { .. }) || self.tiled.is_some() {
+            return None;
+        }
+        let whole = op.whole_image?;
+        match whole.full_resolution {
+            Some(part) => Some(part.key),
+            None if op.scale == 1.0 => Some(whole.key),
+            None => None,
+        }
+    }
+
     /// The GPU memory its buffers take: the input, the working and scratch buffers and
     /// the edit cache.
     pub fn bytes(&self) -> u64 {
@@ -1471,6 +1488,16 @@ pub fn extent(instances: &[Instance], image: &ImageContext) -> Result<[u32; 2], 
         .map_or([image.width, image.height], |(input, geometry)| {
             geometry.extent(*input)
         }))
+}
+
+/// Whether `instance` moves pixels of the photo `image` describes with its parameters, an
+/// operation after the raw stage that returns a geometry for them (decision 16): what a
+/// drag of its tool re-plans for at each step, and why such a drag never freezes (decision
+/// 176). An instance whose parameters do not resolve moves none.
+pub fn moves_pixels(instance: &Instance, image: &ImageContext) -> bool {
+    instance.operation.manifest().slot.stage != Stage::Raw
+        && resolve(instance, image)
+            .is_ok_and(|params| instance.operation.geometry(&params, image).is_some())
 }
 
 /// An operation's map of the pixels it moves, with its input's extent at full

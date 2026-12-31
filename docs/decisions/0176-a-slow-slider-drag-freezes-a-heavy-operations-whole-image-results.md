@@ -14,7 +14,7 @@ Three things in the code constrain how this can work:
 
 ## Decision
 
-**During a slow slider drag, an operation that declares frozen passes keeps their results from the gesture's first frozen step, and each later step reruns only its other passes. Any batch that is not a drag's step renders exactly, as now.** "Frozen" means what it means for decision [0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)'s derivatives: whole-image results held constant. It is not decision [0016](0016-geometry-for-operations-that-move-pixels.md)'s hold of a geometry drag's scale. Planned, in the pull requests listed under Consequences.
+**During a slow slider drag, an operation that declares frozen passes keeps their results from the gesture's first frozen step, and each later step reruns only its other passes. Any batch that is not a drag's step renders exactly, as now.** "Frozen" means what it means for decision [0011](0011-a-differentiable-pipeline-and-matching-a-reference-photo.md)'s derivatives: whole-image results held constant. It is not decision [0016](0016-geometry-for-operations-that-move-pixels.md)'s hold of a geometry drag's scale. Built for the colour equalizer; the other operations are planned, as Consequences lists.
 
 ### What an operation declares
 
@@ -50,7 +50,7 @@ Three things in the code constrain how this can work:
 
 ### The choice, with decision 132's scale
 
-The gesture's choice, `Lowering` in `pipeline/drag_scale.rs`, gains whether the gesture freezes. It is made once, at the first step whose passes all have times, from the plan the last render ran. The ordinary layout has the same passes as the frozen one, so its times serve both.
+The gesture's choice, `Lowering` in `pipeline/drag_scale.rs`, gains whether the gesture freezes. `DragChoice` in `pipeline/drag_freeze.rs` makes it, for the session and for `preview --change`. It is made once, at the first step whose passes all have times, from the plan the last render ran. The ordinary layout has the same passes as the frozen one, so its times serve both.
 
 1. **The exact cost** is decision 132's: the passes the step reruns, from the gesture's first operation to the end. Within `DRAG_BUDGET`, 16.7 ms, the gesture is exact at the fitted scale, as an Exposure drag alone is.
 2. **The frozen cost** is the same sum less the frozen passes of the operations that would freeze (`Pipeline::drag_cost` given the frozen operations). Where an operation freezes, the gesture freezes. Within the budget, it stays at the fitted scale.
@@ -63,7 +63,7 @@ Freezing comes before lowering because it keeps the photo sharp. Its approximati
 
 - **The first frozen step re-plans** the viewport at the gesture's scale, with `ImageContext::drag_freeze` true. It runs every pass, so its frame is exact at its scale and the frozen results are from its input. Each later step runs only the unfrozen passes of the frozen operations.
 - **A change of the gesture's scale** re-plans the frozen layout at the new scale (decision 132). That step runs every pass of the frozen operations again, so one scale is frozen, never a second.
-- **Memory:** the frozen layout's extra scratch is counted in the plan's budget, as all scratch is. Where the frozen plan does not fit the budget, the gesture does not freeze, logged under `-d memory`, and decision 132 chooses from the exact cost. The colour equalizer's frozen layout takes 64 bytes a pixel more than its ordinary 84 where both filters blur in place, darktable's defaults, as measured. That is about 246 MB at 2400×1600 and a sixteenth of it at a quarter of the side.
+- **Memory:** the frozen layout's extra scratch is counted in the plan's budget, as all scratch is. Where the frozen plan does not fit the budget, the gesture does not freeze, logged under `-d memory`, and decision 132 chooses from the exact cost. The colour equalizer's frozen layout takes 64 bytes a pixel more than its ordinary 84 where both filters blur in place, darktable's defaults, as measured. That is about 246 MB at 2400×1600 and a sixteenth of it at a quarter of the side. At Fit, near the budget, a frozen plan may free the detail kept at Fit, as any larger plan does, and zooming in then renders it again.
 - **The settle:** every batch that is not a drag's step ends the freezing (`Engine::holds` counts a frozen gesture). These are the release, even at the last step's value, a cancel, any other command, a resize, a `View` that moves, and another photo. The settle re-plans the ordinary layout at the fitted scale and runs every pass. Its frame is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it.
 - **Order and history** are decision 132's: frames publish in the order of their commands, so a frozen frame never follows a settled one. Freezing is view state, never in the edit, and history, saves and exports are untouched.
 
@@ -100,20 +100,28 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 
 ### Measuring
 
-- **Under `-d perf`** the live frame's line names the operations a frozen step froze (`frozen: colorequal`). `preview --change` prints the gesture's choice, exact, frozen, or frozen and lowered, and each step's GPU time beside its predicted cost.
+- **Under `-d perf`** the live frame's line names the operations the step's plan freezes (`frozen: colorequal`), the first frozen step's too, which runs them in full. `preview --change` prints the gesture's choice, exact, frozen, or frozen and lowered, and each step's GPU time beside its predicted cost.
 - **The issue's measurement,** `apertrust-cli -d perf preview FILE --changes 20 --change exposure.exposure=0:1` with the colour equalizer in the edit, then through the session, `preview --zoom 0.1`. It is run before and after (`--conf engine.freeze_slow_drags=false` for before), on the M4, the Radeon 780M and the RTX 5060, on the 7R V's 61 MP raw at 2400×1600 and `mire1.cr2` at 1424×1899. Each pull request reports:
   - each step's GPU time and its input-to-frame time, the median and the 95th percentile;
   - the release's time and the gesture's choice;
   - the frozen layout's extra memory;
   - **the frozen frame's error:** the mean and the 95th percentile ΔE2000 between the last step's frame and the release's, computed as the golden harness computes it, with `engine.lower_slow_drags=false` so both are at the fitted scale. It is reported, with no bar.
-- **The colour equalizer's frozen step from its pass times,** an Exposure drag on the M4 at 2400×1600 at darktable's defaults (`mire1.cr2`, Follow colour areas on): its frozen passes take about 15.7 ms of the colour equalizer's 42.4, so a step of about 29 ms against 45. That is still past the budget, so such a drag freezes and is lowered too. The session's pull request measures it through the session.
+- **The colour equalizer's frozen step from its pass times,** an Exposure drag on the M4 at 2400×1600 at darktable's defaults (`mire1.cr2`, Follow colour areas on): its frozen passes take about 15.7 ms of the colour equalizer's 42.4, so a step of about 29 ms against 45. That is still past the budget, so such a drag freezes and is lowered too.
+- **Measured on the M4** (Metal), the issue's command with Follow colour areas on, from an empty user data folder so that only `--conf` sets the two settings. `preview --change` ran three times before and after, and the session twice:
+  - **The 7R V at 2400×1600:** the step's exact cost is 44.7 to 47.4 ms and its frozen cost 31.6 to 32.3 ms, so the drag freezes and is lowered to 1/2, as it was lowered before. A step takes 9.4 to 9.8 ms to the frame at the median, 7.7 to 7.8 ms of it on the GPU, against 12.0 to 12.4 ms before. The 95th percentile is 9.6 to 11.5 ms, against 14.2 to 15.4. Through the session a step takes 11.7 to 11.8 ms, against 14.0 to 14.2. The first frozen step runs every pass and re-plans, 30 to 37 ms. The release takes 63 to 70 ms, against 50 to 57 before, since it reruns every pass.
+  - **With `engine.lower_slow_drags=false`,** both at the fitted scale: a frozen step takes 28.2 to 28.9 ms to the frame, 33.4 ms on the GPU, against 38.7 ms and 44.4 ms exact. The release takes 40.7 ms, against 10.5 ms after an exact drag. The last step's frame differs from the release's by a mean ΔE2000 of 0.011, 0.041 at the 95th percentile and 0.18 at most.
+  - **`mire1.cr2` at 2400×1600:** a frozen cost of 34.6 to 35.1 ms against 46.7 to 50.5 exact, so the drag freezes and is lowered to 1/2, where before it was lowered to 1/(2√2) in two runs of three. A step takes 9.4 ms to the frame, and 11.4 ms through the session against 9.0 ms at 1/(2√2): the frame is sharper, the step a little slower. The release takes 60 to 61 ms, as before. The ΔE2000 at the fitted scale: a mean of 0.0045, 0.027 at the 95th percentile, 0.13 at most.
+  - **`mire1.cr2` at 1424×1899,** a 1424×949 frame: the exact cost is 16.2 to 19.3 ms, about the budget, so the choice changes from run to run. Where it passes the budget, the drag freezes at the fitted scale, frozen cost 12.8 to 14.6 ms, a step 12.1 ms to the frame, where before it was lowered to 1/√2, 9.7 to 10.0 ms. The release takes 16.5 to 17.6 ms. The ΔE2000: a mean of 0.0045, 0.027 at the 95th percentile, 0.13 at most.
+  - **The frozen layout's memory** at 2400×1600: 234 MiB more scratch, 2107 MiB against 1873, as the port measured.
+- **The Radeon 780M and the RTX 5060** are to be measured with the same commands.
 
 ### Tests
 
-- **Without a GPU** (`pipeline/drag_freeze.rs`):
+- **Without a GPU** (`pipeline/drag_freeze.rs` and `pipeline/tests/drag_freeze.rs`):
   - the frozen key ignores the input's key, the scratch sizes and the output's `maximum` and white balance;
   - it changes with any pass's uniforms, tables, size or bindings, with the instance number and with the scale;
   - the planner refuses a frozen pass that is not a whole-image pass, or that binds the output;
+  - a step freezes only the operations after its first, none where the frozen layout passes the budget, and none the detail borrows while zoomed;
   - the choice gives exact, frozen, or frozen and lowered from a table of exact and frozen costs.
 - **In each operation's crate:** its two layouts have the same passes, kinds, flags, sizes, uniforms and tables, at each case's settings.
 - **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass at its defaults, so such a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
@@ -167,7 +175,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
 1. **The interface and the planner:** `Pass::frozen_in_drag`, `ImageContext::drag_freeze`, the planner's refusal, `PlannedOperation::frozen` and its key in `pipeline/drag_freeze.rs`, with the tests without a GPU. No operation marks a pass yet, so nothing renders differently. `docs/plugins.md` says what an operation declares.
 2. **The executor:** the scratch's frozen key, a frozen step's skip, the whole-image key cleared after it, and `Pipeline::drag_cost` given the frozen operations. They are tested on a GPU with a test operation in `crates/engine/tests/drag_freeze.rs`.
 3. **The colour equalizer's frozen layout:** its flags and `Places` keeping the frozen results apart, with its layout test, and the GPU tests over every operation that marks a frozen pass. Its port spec gains a section on it, with the frozen layout's memory measured.
-4. **The session:** the gesture's choice with decision 132's, the re-plan at the first frozen step, the settle, the pickers and readouts, `engine.freeze_slow_drags` in `data/settings.schema.toml`, the `-d perf` and `preview --change` output with the frozen frame's ΔE2000, `session/drag_freeze.rs` and its tests. It includes the issue's measurements on the M4, the Radeon 780M and the RTX 5060.
+4. **The session:** the gesture's choice with decision 132's, the re-plan at the first frozen step, the settle, the pickers and readouts, `engine.freeze_slow_drags` in `data/settings.schema.toml`, the `-d perf` and `preview --change` output with the frozen frame's ΔE2000, `session/drag_freeze.rs` and its tests. It includes the issue's measurements on the M4; the Radeon 780M's and the RTX 5060's follow.
 5. **Each other operation of the table,** one pull request each, only where its measured frozen step pays, with its layout test and its measurements.
 
 **The documents:** [engine.md](../engine.md#the-live-frame-in-bounded-submissions) describes it beside decision 132's lower scale, and [plugins.md](../plugins.md#passes) describes the pass's flag and the frozen layout. The agent kit's `new-plugin` and `port-module` skills gain the frozen passes and their tests, in a pull request to the kit once this lands.

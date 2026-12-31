@@ -1038,6 +1038,19 @@ applies = "at-once"
 page = "processing"
 group = "while_dragging"
 
+# Whether a slider drag whose step is slow freezes a heavy operation's whole-image results
+# (decision 176): a drag of a tool before such an operation, the colour equalizer first,
+# keeps those results from the drag's first frozen step and reruns only its other passes,
+# so the photo stays sharp where it would otherwise be lowered. The picture is approximate
+# while the slider moves; the release renders exactly. Off, no drag freezes, and
+# engine.lower_slow_drags alone applies. It has no page in Settings; the session takes it
+# as it starts, and the CLI reads it from this file and --conf.
+[engine.freeze_slow_drags]
+owner = "engine"
+kind = "boolean"
+default = true
+applies = "after-restart"
+
 # The Default tone mapper (decisions 33 and 142): the method Dynamic range starts on in a
 # photo with no edit, its options the methods ported, in the Method row's order; Sigmoid
 # by default, as darktable's reference release's workflow, scene-referred (sigmoid). The

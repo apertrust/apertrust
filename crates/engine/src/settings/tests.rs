@@ -75,6 +75,7 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
             "engine.memory_budget",
             "processing.warp_interpolator",
             "engine.lower_slow_drags",
+            "engine.freeze_slow_drags",
             "engine.tone_mapper",
             "cache.limited",
             "cache.limit",
@@ -308,6 +309,25 @@ fn lowering_slow_drags_is_on_unless_conf_or_the_file_turns_it_off() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
     assert!(!conf.view(&gpu).lower_slow_drags);
     assert!(read("", Flags::default()).view(&gpu).lower_slow_drags);
+}
+
+/// `engine.freeze_slow_drags` (decision 176): on by default, `--conf` over the file, into
+/// the session's view options as it starts.
+#[test]
+fn freezing_slow_drags_is_on_unless_conf_or_the_file_turns_it_off() {
+    assert!(ENGINE_FREEZE_SLOW_DRAGS.default());
+    assert_eq!(ENGINE_FREEZE_SLOW_DRAGS.applies, Applies::AfterRestart);
+    assert_eq!(ENGINE_FREEZE_SLOW_DRAGS.page, None, "no page in Settings");
+    assert!(read("", Flags::default()).freeze_slow_drags);
+    let off = "version = 1\n[engine]\nfreeze_slow_drags = false\n";
+    assert!(!read(off, Flags::default()).freeze_slow_drags);
+    let on = read_with(off, &["engine.freeze_slow_drags=true"], Flags::default());
+    assert!(on.freeze_slow_drags);
+    let conf = read_with("", &["engine.freeze_slow_drags=false"], Flags::default());
+    assert!(!conf.freeze_slow_drags);
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
+    assert!(!conf.view(&gpu).freeze_slow_drags);
+    assert!(read("", Flags::default()).view(&gpu).freeze_slow_drags);
 }
 
 /// `engine.tone_mapper`, the Default tone mapper (decision 142): Sigmoid by default,

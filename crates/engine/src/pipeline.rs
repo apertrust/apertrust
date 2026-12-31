@@ -53,8 +53,7 @@ use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
 pub(crate) use chunks::{Chunks, InFlight, Parts, PassTimes};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
-pub use drag_freeze::Frozen;
-#[cfg(test)]
+pub use drag_freeze::{DragChoice, DragChosen, Frozen, frozen_operations};
 pub(crate) use drag_scale::drag_scale_within;
 pub use drag_scale::{
     DRAG_BUDGET, DRAG_SCALES, DRAG_TARGET, DragCost, Lowering, drag_scale, lowered, scale_name,
@@ -73,7 +72,7 @@ pub(crate) use plan::{
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
     PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window, detail_image,
-    detail_instances, extent, plan, plan_held,
+    detail_instances, extent, moves_pixels, plan, plan_held,
 };
 pub(crate) use readouts::Asked;
 use readouts::{CompiledReadout, CountedKeys};
@@ -1617,16 +1616,8 @@ impl Pipeline {
     /// 99). `None` where the plan has no such result, as with
     /// geometry after haze removal or in a tiled viewport.
     pub(crate) fn result_at_full_resolution(&self, id: &str) -> Option<(u64, Vec<wgpu::Buffer>)> {
-        if !matches!(self.plan.pipe, Pipe::Viewport { .. }) || self.plan.tiled.is_some() {
-            return None;
-        }
         let op = self.plan.operations.iter().find(|op| op.id == id)?;
-        let whole = op.whole_image?;
-        let key = match whole.full_resolution {
-            Some(part) => part.key,
-            None if op.scale == 1.0 => whole.key,
-            None => return None,
-        };
+        let key = self.plan.lends(op)?;
         let buffers = op.scratch.iter().map(|&i| self.scratch[i].clone());
         Some((key, buffers.collect()))
     }

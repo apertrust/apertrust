@@ -28,8 +28,8 @@ use std::time::{Duration, Instant};
 use super::Poison;
 use super::view::{bound_detail, detail_anticipate, detail_region, viewport_limits};
 use super::{
-    Detail, Display, Engine, Event, Frame, Overview, SessionError, photo_mode, pickers, readouts,
-    tool_view,
+    Detail, Display, Engine, Event, Frame, Overview, SessionError, drag_freeze, photo_mode,
+    pickers, readouts, tool_view,
 };
 #[cfg(test)]
 use crate::compute::ComputeError;
@@ -57,13 +57,15 @@ pub(super) const OVERVIEW_LAG: Duration = Duration::from_millis(100);
 /// The perf domain's line for a live frame that took `wall` from the render's start to its
 /// publication and `latency_ms` from the first command it answers (decision 112's
 /// measurement): its scale, of its place, and the share of the fitted scale it was
-/// `lowered` to, where a slider drag lowered it (decision 132); its passes' GPU time from
-/// `timings`, left out where NaN, without timestamp queries; and its `submissions`.
+/// `lowered` to, where a slider drag lowered it (decision 132); the operations it
+/// `froze`, a frozen step's (decision 176); its passes' GPU time from `timings`, left out
+/// where NaN, without timestamp queries; and its `submissions`.
 pub(super) fn frame_line(
     wall: Duration,
     latency_ms: f64,
     scale: f64,
     lowered: Option<f64>,
+    froze: &[&str],
     timings: &Timings,
     submissions: Submissions,
 ) -> String {
@@ -79,9 +81,14 @@ pub(super) fn frame_line(
             pipeline::scale_name(lowered)
         )
     });
+    let froze = if froze.is_empty() {
+        String::new()
+    } else {
+        format!(", frozen: {}", froze.join(", "))
+    };
     let Submissions { count, waited } = submissions;
     format!(
-        "live frame in {:.1} ms, latency {latency_ms:.1} ms, scale {scale:.4}{lowered}{gpu}, {count} {}, gate wait: {:.1} ms",
+        "live frame in {:.1} ms, latency {latency_ms:.1} ms, scale {scale:.4}{lowered}{froze}{gpu}, {count} {}, gate wait: {:.1} ms",
         wall.as_secs_f64() * 1e3,
         if count == 1 {
             "submission"
@@ -117,8 +124,8 @@ pub(super) struct Viewport {
     pub(super) holding: pipeline::Holding,
     /// The detail's, its scale the zoom's, through a geometry drag past Fit (decision 16).
     pub(super) detail_holding: pipeline::Holding,
-    /// The scale a slider drag at Fit renders at, chosen once for its gesture (decision
-    /// 132).
+    /// The scale a slider drag at Fit renders at and whether it freezes, chosen once for
+    /// its gesture (decisions 132 and 176).
     pub(super) lowering: pipeline::Lowering,
     /// The limits the fitted pipeline's plan was made within: the viewport's, or zoomed the
     /// smaller ones that tile it beside the detail (decision 99), which the edit's frame
@@ -286,12 +293,18 @@ impl Engine {
         }
         if let (Some((start, before)), Ok(Some(frame))) = (timed, &rendered) {
             let submissions = Submissions::so_far().since(before);
-            let lowered = (self.open.as_ref()).and_then(|open| open.viewport.lowering.scale());
+            let viewport = (self.open.as_ref()).map(|open| &open.viewport);
+            let lowered = viewport.and_then(|viewport| viewport.lowering.scale());
+            // A frozen step's plan, the frozen layout's (decision 176).
+            let froze = (viewport.and_then(|viewport| viewport.pipeline.as_ref()))
+                .map(|pipeline| pipeline::frozen_operations(pipeline.plan()))
+                .unwrap_or_default();
             let line = frame_line(
                 start.elapsed(),
                 frame.latency_ms,
                 frame.place.scale,
                 lowered,
+                &froze,
                 &frame.timings,
                 submissions,
             );
@@ -496,14 +509,14 @@ impl Engine {
         gesture_only && (self.open.as_ref()).is_some_and(|open| open.gesture.is_some())
     }
 
-    /// Whether a geometry drag's hold (decision 16) or a slider drag's lower scale
-    /// (decision 132) is under way: a batch that is not the gesture's changes alone then
-    /// renders, so the release renders sharp at the fitted scale though it changes nothing,
-    /// as at the last step's value.
+    /// Whether a geometry drag's hold (decision 16), a slider drag's lower scale (decision
+    /// 132) or its freeze (decision 176) is under way: a batch that is not the gesture's
+    /// changes alone then renders, so the release renders sharp at the fitted scale and
+    /// exactly though it changes nothing, as at the last step's value.
     pub(super) fn holds(&self) -> bool {
         (self.open.as_ref()).is_some_and(|open| {
             let viewport = &open.viewport;
-            viewport.held() || viewport.lowering.scale().is_some()
+            viewport.held() || viewport.lowering.approximate()
         })
     }
 
@@ -556,8 +569,8 @@ impl Engine {
         // but a detail's first renders it.
         let behind = self.view.overview_behind.take();
         // Any render but a drag's step ends a geometry drag's hold and a slider drag's lower
-        // scale before anything can fail, so one that fails leaves neither for every later
-        // batch to render again (decisions 16 and 132).
+        // scale or freeze before anything can fail, so one that fails leaves none of them
+        // for every later batch to render again (decisions 16, 132 and 176).
         if !dragging && let Some(open) = &mut self.open {
             open.viewport.holding = pipeline::Holding::default();
             open.viewport.detail_holding = pipeline::Holding::default();
@@ -600,12 +613,21 @@ impl Engine {
         // kept for a detail beside it to fall back to.
         let unheld = dragging.then(|| plan.clone());
         let (sensor, previous) = (open.raw.sensor, open.viewport.pipeline.as_ref());
+        // A geometry drag never freezes (decision 176), its hold under way or not.
+        let tool =
+            (open.gesture.as_ref()).and_then(|gesture| edit::tool(&self.tools, &gesture.tool).ok());
+        let moves = open.viewport.holding.scale().is_some()
+            || tool.is_some_and(|tool| drag_freeze::moves_pixels(tool, &bound.instances, &live));
         let holding = &mut open.viewport.holding;
         let mut hold = |plan: Plan| {
-            // At the plan's own bounds, a lowered drag's too.
+            // At the plan's own bounds, a lowered drag's too, in its layout.
             let pipe = plan.pipe;
-            let plan_at =
-                |hold| pipeline::plan_held(&bound.instances, &live, sensor, pipe, &limits, hold);
+            let frozen = !pipeline::frozen_operations(&plan).is_empty();
+            let plan_at = |hold| {
+                let frozen_image = frozen.then(|| drag_freeze::frozen_image(&live));
+                let image = frozen_image.as_ref().unwrap_or(&live);
+                pipeline::plan_held(&bound.instances, image, sensor, pipe, &limits, hold)
+            };
             holding.plan(
                 dragging,
                 previous.map(Pipeline::plan),
@@ -614,41 +636,48 @@ impl Engine {
                 plan_at,
             )
         };
-        // A slider drag's step at Fit renders at the lower scale its gesture chose, once its
-        // passes had times; the fitted pipeline beside the detail never does (decision 132).
-        plan = match (open.gesture.as_ref()).filter(|_| dragging && placed.is_none()) {
-            Some(gesture) => {
-                let tool = edit::tool(&self.tools, &gesture.tool).ok();
-                let lower = |scale| {
-                    let (width, height) = pipeline::lowered((width, height), scale);
+        // A slider drag's step renders as its gesture chose once its passes had times: at
+        // Fit at a lower scale (decision 132), and at Fit or zoomed frozen (decision 176).
+        // The fitted pipeline beside the detail is never lowered.
+        plan = match (open.gesture.as_ref()).filter(|_| dragging) {
+            Some(_) => {
+                let at = |scale: Option<f64>, frozen: bool| {
+                    let frozen_image = frozen.then(|| drag_freeze::frozen_image(&live));
+                    let image = frozen_image.as_ref().unwrap_or(&live);
+                    let bounds = scale.map_or((width, height), |scale| {
+                        pipeline::lowered((width, height), scale)
+                    });
+                    let (width, height) = bounds;
                     let pipe = Pipe::Viewport { width, height };
-                    pipeline::plan(&bound.instances, &live, sensor, pipe, &limits)
+                    pipeline::plan(&bound.instances, image, sensor, pipe, &limits)
+                };
+                // A test's drag lowers or freezes only with the budget it sets, whatever
+                // the GPU's times, so a slow software GPU's drags stay exact in every other
+                // test.
+                #[cfg(test)]
+                let budget = self.seams.drag_budget;
+                #[cfg(not(test))]
+                let budget = Some([pipeline::DRAG_BUDGET, pipeline::DRAG_TARGET]);
+                let choice = pipeline::DragChoice {
+                    zoomed: placed.is_some(),
+                    freezes: self.freeze_slow_drags && !moves,
+                    lowers: self.lower_slow_drags,
+                    budget,
+                    memory: limits.budget,
                 };
                 // Of the plan as it renders, its readouts hosted, as the previous
                 // pipeline's are.
-                let cost = |held: &Plan| {
+                let choose = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
-                    let mut hosted = held.clone();
-                    readouts::host(&mut hosted, &reading, self.operations, &bound.order);
-                    previous?.drag_cost(&hosted, from, &[])
+                    let hosted = || {
+                        let mut hosted = held.clone();
+                        readouts::host(&mut hosted, &reading, self.operations, &bound.order);
+                        hosted
+                    };
+                    let chosen = choice.of(previous, held, from, hosted, || at(None, true).ok());
+                    Some(chosen?.lowering)
                 };
-                // With `engine.lower_slow_drags` off, no drag is lowered.
-                let lowers = self.lower_slow_drags;
-                // A test's drag lowers only with the budget it sets, whatever the GPU's
-                // times, so a slow software GPU's drags stay fitted in every other test.
-                let choose = |cost| {
-                    if !lowers {
-                        return None;
-                    }
-                    #[cfg(test)]
-                    let choice = (self.seams.drag_budget).and_then(|[budget, target]| {
-                        pipeline::drag_scale_within(cost, budget, target)
-                    });
-                    #[cfg(not(test))]
-                    let choice = pipeline::drag_scale(cost);
-                    choice
-                };
-                (open.viewport.lowering).plan(plan, hold, lower, cost, choose)
+                (open.viewport.lowering).plan(plan, hold, at, choose)
             }
             None => hold(plan),
         };
@@ -711,6 +740,17 @@ impl Engine {
             // within it, gives way to that one, tiled or not: a hold never tiles the
             // viewport nor passes the budget beside the detail (decision 16).
             let over = |fitted: &Plan| fitted.bytes() + own > limits.budget;
+            // A frozen plan the detail takes past the budget gives way to the plan of the
+            // ordinary layout, and the gesture no longer freezes, so the frozen layout's
+            // scratch never takes the memory the detail needs (decision 176).
+            if (open.viewport.lowering).frozen()
+                && over(&plan)
+                && let Some(unfrozen) = &unheld
+            {
+                tracing::debug!(target: "memory", "drag: does not freeze: with the detail's {:.0} MiB its frozen layout, {:.0} MiB, passes the {:.0} MiB budget", pipeline::mebibytes(own), pipeline::mebibytes(plan.bytes()), pipeline::mebibytes(limits.budget));
+                open.viewport.lowering = pipeline::Lowering::Fitted;
+                plan = unfrozen.clone();
+            }
             if let Some(unheld) = unheld.filter(|unheld| over(&plan) && !over(unheld)) {
                 tracing::debug!(target: "pipe", "hold: falls back to the fitted plan: with the detail's {:.0} MiB it passes the budget", pipeline::mebibytes(own));
                 open.viewport.holding = pipeline::Holding::default();
@@ -804,10 +844,10 @@ impl Engine {
                 open.viewport.detail = None;
             }
         }
-        // A tool's picker measures nothing in a lowered render, its reading the last fitted
-        // render's until the settle's measures again (decision 132).
-        let lowered = open.viewport.lowering.scale().is_some();
-        let probing = (probe && !lowered)
+        // A tool's picker measures nothing in a lowered or frozen render, its reading the
+        // last exact render's until the settle's measures again (decisions 132 and 176).
+        let approximate = open.viewport.lowering.approximate();
+        let probing = (probe && !approximate)
             .then(|| {
                 let image = &live;
                 pickers::probing(
@@ -855,7 +895,7 @@ impl Engine {
         let places = (self.photo_modes)
             .places(|at| Some(Geometries::of(&bound.instances, &live).ok()?.back(at)));
         (self.readouts).place_mode(places, pipeline.plan(), &bound.instances, &live);
-        self.readouts.ask_pipeline(&self.gpu, pipeline, lowered);
+        self.readouts.ask_pipeline(&self.gpu, pipeline, approximate);
         #[cfg(test)]
         if let Some(chunking) = self.seams.chunking {
             pipeline.set_chunking(chunking);

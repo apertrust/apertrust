@@ -17,8 +17,9 @@
 //! The lower scale a slow slider drag at Fit takes (decision 132; `docs/engine.md`, The
 //! live frame in bounded submissions): a step's cost by its passes' last GPU times,
 //! [`Pipeline::drag_cost`], the scale that cost gives, [`drag_scale`], and [`Lowering`],
-//! which chooses it once for the gesture and plans each step at it, as the session and
-//! `apertrust-cli preview --change` both do.
+//! the gesture's choice, [`Lowering::choose`], with whether it freezes a heavy operation's
+//! whole-image results (decision 176), made once for the gesture, which plans each step
+//! as it says, as the session and `apertrust-cli preview --change` both do.
 //!
 //! [`Pipeline::drag_cost`]: super::Pipeline::drag_cost
 
@@ -92,59 +93,108 @@ pub fn scale_name(scale: f64) -> String {
         .unwrap_or_else(|| format!("{scale:.4}"))
 }
 
-/// A slider drag's scale at Fit through its gesture (decision 132): undecided until a
-/// step's passes all have times, then the fitted scale or a lower one, held until the
-/// gesture ends.
+/// A slider drag's choice through its gesture (decisions 132 and 176): undecided until a
+/// step's passes all have times, then exact at the fitted scale or a lower one, or frozen
+/// at either, held until the gesture ends.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub enum Lowering {
-    /// A pass the step reruns has no time yet: the steps render at the fitted scale.
+    /// A pass the step reruns has no time yet: the steps render exactly at the fitted
+    /// scale.
     #[default]
     Undecided,
-    /// Within the budget, or no scale would halve the step: the fitted scale.
+    /// Within the budget, or no scale would halve the step, and nothing freezes: exact at
+    /// the fitted scale.
     Fitted,
-    /// This scale of the fitted scale's sides.
+    /// Exact at this scale of the fitted scale's sides.
     Lowered(f64),
+    /// Frozen (decision 176): planned in the frozen layout, so a heavy operation after the
+    /// drag's tool keeps its frozen passes' results from the gesture's first frozen step,
+    /// at the fitted scale, or where `Some` at this scale of its sides.
+    Frozen(Option<f64>),
 }
 
 impl Lowering {
-    /// The scale of the fitted scale's sides its steps render at, while lowered.
+    /// The gesture's choice from its step's `exact` cost and, where an operation would
+    /// freeze, its `frozen` cost, the step's less those operations' frozen passes, both by
+    /// the passes' last times (decision 176, The choice):
+    ///
+    /// 1. within `budget`, exact at the fitted scale;
+    /// 2. else, where an operation would freeze, frozen, at the fitted scale where the
+    ///    frozen cost is within `budget`;
+    /// 3. otherwise frozen at the scale `scale` gives for the frozen cost, the fitted one
+    ///    where it gives none;
+    /// 4. where nothing would freeze, decision 132's choice from the exact cost.
+    ///
+    /// `scale` is [`drag_scale`] outside the tests, none where slow drags are not lowered.
+    pub fn choose(
+        exact: DragCost,
+        frozen: Option<DragCost>,
+        budget: f64,
+        scale: impl Fn(DragCost) -> Option<f64>,
+    ) -> Lowering {
+        if exact.total_ms() <= budget {
+            return Lowering::Fitted;
+        }
+        match frozen {
+            Some(frozen) if frozen.total_ms() <= budget => Lowering::Frozen(None),
+            Some(frozen) => Lowering::Frozen(scale(frozen)),
+            None => scale(exact).map_or(Lowering::Fitted, Lowering::Lowered),
+        }
+    }
+
+    /// The scale of the fitted scale's sides its steps render at, while lowered, frozen or
+    /// not.
     pub fn scale(self) -> Option<f64> {
         match self {
             Lowering::Lowered(scale) => Some(scale),
+            Lowering::Frozen(scale) => scale,
             Lowering::Undecided | Lowering::Fitted => None,
         }
     }
 
+    /// Whether its steps are planned in the frozen layout (decision 176).
+    pub fn frozen(self) -> bool {
+        match self {
+            Lowering::Frozen(_) => true,
+            Lowering::Undecided | Lowering::Fitted | Lowering::Lowered(_) => false,
+        }
+    }
+
+    /// Whether its steps render approximately, lowered or frozen: a tool's picker and the
+    /// readouts then measure nothing (decisions 132 and 176).
+    pub fn approximate(self) -> bool {
+        self.scale().is_some() || self.frozen()
+    }
+
     /// The plan a step of the gesture renders, `fitted` the plan of the viewport's bounds:
     ///
-    /// - lowered, the plan `lower` makes at its scale, the viewport's bounds times it
-    ///   ([`lowered`]);
-    /// - undecided, `fitted`, unless `cost` gives the step's cost by its passes' last times
-    ///   for it, `fitted` as `hold` takes it, which `choose` then turns into the gesture's
-    ///   scale, [`drag_scale`] outside the tests;
+    /// - decided lowered or frozen, the plan `at` makes at its scale, the viewport's bounds
+    ///   times it ([`lowered`]), `None` the fitted scale, in the frozen layout where frozen;
+    /// - undecided, `fitted`, unless `choose` gives the gesture's choice for it, `fitted`
+    ///   as `hold` takes it, by the step's cost by its passes' last times
+    ///   ([`Lowering::choose`]); `None` while a pass has no time;
     /// - otherwise `fitted`.
     ///
     /// Each plan goes through `hold`, decision 16's hold through a geometry drag, which is
-    /// handed the lowered plan as the fitted one, so one scale is held. Where `lower`
-    /// fails, the gesture stays at the fitted scale.
+    /// handed the lowered plan as the fitted one, so one scale is held. Where `at` fails,
+    /// the gesture stays exact at the fitted scale.
     pub fn plan(
         &mut self,
         fitted: Plan,
         mut hold: impl FnMut(Plan) -> Plan,
-        lower: impl Fn(f64) -> Result<Plan, PlanError>,
-        cost: impl FnOnce(&Plan) -> Option<DragCost>,
-        choose: impl FnOnce(DragCost) -> Option<f64>,
+        at: impl Fn(Option<f64>, bool) -> Result<Plan, PlanError>,
+        choose: impl FnOnce(&Plan) -> Option<Lowering>,
     ) -> Plan {
-        let lowered = |lowering: &mut Self, scale: f64| match lower(scale) {
+        let planned = |lowering: &mut Self| match at(lowering.scale(), lowering.frozen()) {
             Ok(plan) => Some(plan),
             Err(error) => {
-                tracing::debug!(target: "pipe", "drag: stays at the fitted scale: {error}");
+                tracing::debug!(target: "pipe", "drag: stays exact at the fitted scale: {error}");
                 *lowering = Lowering::Fitted;
                 None
             }
         };
-        if let Some(scale) = self.scale() {
-            return match lowered(self, scale) {
+        if self.approximate() {
+            return match planned(self) {
                 Some(plan) => hold(plan),
                 None => hold(fitted),
             };
@@ -153,15 +203,30 @@ impl Lowering {
         if *self != Lowering::Undecided {
             return held;
         }
-        let Some(cost) = cost(&held) else {
+        let Some(choice) = choose(&held) else {
             return held;
         };
-        let scale = choose(cost);
-        tracing::debug!(target: "pipe", "drag: {:.2} ms a step, {:.2} ms of it at full resolution: {}", cost.total_ms(), cost.full_ms, scale.map_or_else(|| "the fitted scale".to_owned(), |scale| format!("lowered to {scale:.4} of the fitted scale, predicted {:.2} ms", cost.at(scale))));
-        *self = scale.map_or(Lowering::Fitted, Lowering::Lowered);
-        match scale.and_then(|scale| lowered(self, scale)) {
+        *self = choice;
+        if !choice.approximate() {
+            return held;
+        }
+        match planned(self) {
             Some(plan) => hold(plan),
             None => held,
+        }
+    }
+
+    /// How it is written in a log line: `exact at the fitted scale`, `lowered to 1/4 of the
+    /// fitted scale`, `frozen at the fitted scale`, `frozen and lowered to 1/4 of the
+    /// fitted scale`; `undecided`.
+    pub fn name(self) -> String {
+        let of = |scale| format!("{} of the fitted scale", scale_name(scale));
+        match self {
+            Lowering::Undecided => "undecided".to_owned(),
+            Lowering::Fitted => "exact at the fitted scale".to_owned(),
+            Lowering::Lowered(scale) => format!("lowered to {}", of(scale)),
+            Lowering::Frozen(None) => "frozen at the fitted scale".to_owned(),
+            Lowering::Frozen(Some(scale)) => format!("frozen and lowered to {}", of(scale)),
         }
     }
 }
@@ -239,55 +304,166 @@ mod tests {
         plan(&[], &image, input, pipe, &Limits::NONE).unwrap()
     }
 
-    /// A case: the state before, the step's cost, whether `lower` plans, then the bounds
-    /// planned and the state after, and its name.
+    /// A case: the state before, the gesture's choice where a step's passes have times,
+    /// whether `at` plans, then the bounds planned, whether in the frozen layout, the
+    /// state after, and its name.
     type Case = (
         Lowering,
-        Option<DragCost>,
+        Option<Lowering>,
         bool,
         (u32, u32),
+        bool,
         Lowering,
         &'static str,
     );
 
-    /// Each state plans its step: undecided with no cost and decided fitted at the fitted
-    /// scale, a choice and a decided scale at the lowered one, and a lowered plan that
-    /// fails at the fitted scale from then on.
+    /// Each state plans its step: undecided with no times and decided exact at the fitted
+    /// scale, a choice and a decided scale at the lowered one, frozen in the frozen
+    /// layout at its scale, and a plan that fails exact at the fitted scale from then on.
     #[test]
-    fn a_lowering_plans_each_step_at_its_scale() {
+    fn a_lowering_plans_each_step_as_it_chose() {
         const BOUNDS: (u32, u32) = (100, 60);
         let (undecided, fitted, low) = (
             Lowering::Undecided,
             Lowering::Fitted,
             Lowering::Lowered(0.25),
         );
+        let (frozen, frozen_low) = (Lowering::Frozen(None), Lowering::Frozen(Some(0.25)));
         let quarter = lowered(BOUNDS, 0.25);
-        let cost = Some(DragCost {
-            full_ms: 0.0,
-            scaled_ms: 100.0,
-        });
         let cases: &[Case] = &[
-            (undecided, None, true, BOUNDS, undecided, "no times yet"),
-            (undecided, cost, true, quarter, low, "the choice"),
-            (fitted, cost, true, BOUNDS, fitted, "decided fitted"),
-            (low, None, true, quarter, low, "decided lowered, held"),
-            (undecided, cost, false, BOUNDS, fitted, "the choice fails"),
-            (low, None, false, BOUNDS, fitted, "a held scale fails"),
+            (
+                undecided,
+                None,
+                true,
+                BOUNDS,
+                false,
+                undecided,
+                "no times yet",
+            ),
+            (
+                undecided,
+                Some(low),
+                true,
+                quarter,
+                false,
+                low,
+                "the choice",
+            ),
+            (
+                undecided,
+                Some(fitted),
+                true,
+                BOUNDS,
+                false,
+                fitted,
+                "chosen exact",
+            ),
+            (
+                undecided,
+                Some(frozen),
+                true,
+                BOUNDS,
+                true,
+                frozen,
+                "chosen frozen",
+            ),
+            (
+                undecided,
+                Some(frozen_low),
+                true,
+                quarter,
+                true,
+                frozen_low,
+                "frozen, lowered",
+            ),
+            (
+                fitted,
+                Some(low),
+                true,
+                BOUNDS,
+                false,
+                fitted,
+                "decided fitted",
+            ),
+            (
+                low,
+                None,
+                true,
+                quarter,
+                false,
+                low,
+                "decided lowered, held",
+            ),
+            (
+                frozen,
+                None,
+                true,
+                BOUNDS,
+                true,
+                frozen,
+                "decided frozen, held",
+            ),
+            (
+                frozen_low,
+                None,
+                true,
+                quarter,
+                true,
+                frozen_low,
+                "frozen, lowered, held",
+            ),
+            (
+                undecided,
+                Some(low),
+                false,
+                BOUNDS,
+                false,
+                fitted,
+                "the choice fails",
+            ),
+            (
+                undecided,
+                Some(frozen),
+                false,
+                BOUNDS,
+                false,
+                fitted,
+                "the freeze fails",
+            ),
+            (
+                low,
+                None,
+                false,
+                BOUNDS,
+                false,
+                fitted,
+                "a held scale fails",
+            ),
+            (
+                frozen_low,
+                None,
+                false,
+                BOUNDS,
+                false,
+                fitted,
+                "a held freeze fails",
+            ),
         ];
-        for &(from, cost, plans, bounds, to, case) in cases {
+        for &(from, choice, plans, bounds, in_frozen_layout, to, case) in cases {
             let mut lowering = from;
-            let lower = |scale| match plans {
-                true => Ok(viewport(lowered(BOUNDS, scale))),
+            let frozen_layout = std::cell::Cell::new(false);
+            let at = |scale: Option<f64>, frozen: bool| match plans {
+                true => {
+                    frozen_layout.set(frozen);
+                    Ok(viewport(
+                        scale.map_or(BOUNDS, |scale| lowered(BOUNDS, scale)),
+                    ))
+                }
                 false => Err(PlanError::TileInput(Format::Rgba)),
             };
-            let plan = lowering.plan(
-                viewport(BOUNDS),
-                |plan| plan,
-                lower,
-                |_| cost,
-                |_| Some(0.25),
-            );
+            let plan = lowering.plan(viewport(BOUNDS), |plan| plan, at, |_| choice);
             assert_eq!(viewport_bounds(plan.pipe), Some(bounds), "{case}");
+            assert_eq!(frozen_layout.get(), in_frozen_layout, "{case}");
             assert_eq!(lowering, to, "{case}");
         }
     }

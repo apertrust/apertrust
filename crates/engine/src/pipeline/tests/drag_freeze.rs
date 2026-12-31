@@ -16,13 +16,18 @@
 
 //! A slow drag's frozen passes through the planner (decision 176): the frozen key in a
 //! plan of the frozen layout alone, holding while only the operation's input changes, the
-//! refusal of a frozen pass that is not a whole-image pass, and every other plan as it
-//! was.
+//! refusal of a frozen pass that is not a whole-image pass, every other plan as it was,
+//! the operations a step would freeze, and the gesture's choice, exact, frozen, or frozen
+//! and lowered.
 
 use apertrust_plugin::{Binding, Format, ImageContext, ImageDesc, Pass, Resource, Scratch};
 
 use super::{Fake, TWO_MIB, instance, plan, raw_chain, statistic, tiled_chain};
-use crate::pipeline::{Instance, Pipe, Plan, PlanError, PlannedOperation, detail_instances};
+use crate::pipeline::drag_freeze::freezing;
+use crate::pipeline::{
+    DRAG_BUDGET, DRAG_SCALES, DragCost, Instance, Lowering, Pipe, Plan, PlanError,
+    PlannedOperation, detail_instances, drag_scale,
+};
 
 const VIEWPORT: Pipe = Pipe::Viewport {
     width: 6,
@@ -212,6 +217,49 @@ fn a_tiled_viewport_freezes_no_raw_stage_operation_before_its_tiles() {
     assert_eq!(tiled.operations[raw].frozen, None);
 }
 
+/// The operations a step from exposure would freeze, as `freezing` names them in `plan`'s
+/// frozen layout beside its ordinary one, within `budget` bytes, zoomed where `zoomed`.
+fn would_freeze(pipe: Pipe, from: &str, budget: u64, zoomed: bool) -> Vec<&'static str> {
+    let ordinary = planned(&chain(true, 1, 0.0, 64), pipe, false).unwrap();
+    let frozen = planned(&chain(true, 1, 0.0, 64), pipe, true).unwrap();
+    let from = (ordinary.operations.iter()).position(|op| op.id == from);
+    let at = |at: usize| frozen.operations[at].id;
+    freezing(&ordinary, &frozen, from.unwrap(), budget, zoomed)
+        .into_iter()
+        .map(at)
+        .collect()
+}
+
+/// A step freezes the operations after its first with a frozen key, within the budget the
+/// frozen layout's buffers are counted in, and zoomed none whose whole-image result the
+/// detail borrows: here tone's, at scale 1 in a viewport the photo fits undownscaled.
+#[test]
+fn a_step_freezes_what_follows_its_first_operation_within_the_budget() {
+    let fits = Pipe::Viewport {
+        width: 16,
+        height: 16,
+    };
+    let fitted = planned(&chain(true, 1, 0.0, 64), fits, true).unwrap();
+    assert!(fitted.lends(tone(&fitted)).is_some());
+    let downscaled = planned(&chain(true, 1, 0.0, 64), VIEWPORT, true).unwrap();
+    assert_eq!(downscaled.lends(tone(&downscaled)), None);
+    let bytes = downscaled.bytes();
+    for (pipe, from, budget, zoomed, freezes) in [
+        (VIEWPORT, "exposure", bytes, false, &["tone"][..]),
+        (VIEWPORT, "exposure", bytes, true, &["tone"]),
+        (fits, "exposure", u64::MAX, false, &["tone"]),
+        // The detail borrows tone's result zoomed.
+        (fits, "exposure", u64::MAX, true, &[]),
+        // A drag of tone's own tool, the first it binds.
+        (VIEWPORT, "tone", bytes, false, &[]),
+        // The frozen layout past the budget.
+        (VIEWPORT, "exposure", bytes - 1, false, &[]),
+    ] {
+        let case = format!("{pipe:?} from {from} within {budget}, zoomed {zoomed}");
+        assert_eq!(would_freeze(pipe, from, budget, zoomed), freezes, "{case}");
+    }
+}
+
 #[test]
 fn without_drag_freeze_a_plan_is_as_it_was() {
     let ordinary = keys(&planned(&chain(false, 1, 0.0, 64), VIEWPORT, false).unwrap());
@@ -243,5 +291,97 @@ fn the_planner_refuses_a_frozen_pass_that_is_not_a_whole_image_pass() {
             ),
             "{pipe:?}, {drag_freeze}"
         );
+    }
+}
+
+/// The gesture's choice from a table of exact and frozen costs (decision 176): exact
+/// within the budget, frozen at the fitted scale where its frozen cost is within it,
+/// frozen and lowered by the frozen cost otherwise, and decision 132's choice where
+/// nothing freezes; with slow drags not lowered, frozen or exact at the fitted scale.
+#[test]
+fn the_choice_is_exact_frozen_or_frozen_and_lowered() {
+    let scaled = |scaled_ms| DragCost {
+        full_ms: 0.0,
+        scaled_ms,
+    };
+    let [_, half, _, quarter] = DRAG_SCALES;
+    let (fitted, frozen) = (Lowering::Fitted, Lowering::Frozen(None));
+    type Choice = (f64, Option<f64>, bool, Lowering, &'static str);
+    let cases: &[Choice] = &[
+        (
+            7.3,
+            Some(5.0),
+            true,
+            fitted,
+            "an Exposure drag alone, within the budget",
+        ),
+        (DRAG_BUDGET, Some(1.0), true, fitted, "exact at the budget"),
+        (45.0, Some(12.0), true, frozen, "frozen within the budget"),
+        (
+            45.0,
+            Some(DRAG_BUDGET),
+            true,
+            frozen,
+            "frozen at the budget",
+        ),
+        (
+            45.0,
+            Some(29.0),
+            true,
+            Lowering::Frozen(Some(half)),
+            "frozen, lowered",
+        ),
+        (
+            200.0,
+            Some(150.0),
+            true,
+            Lowering::Frozen(Some(quarter)),
+            "frozen, at 1/4",
+        ),
+        (
+            45.0,
+            None,
+            true,
+            Lowering::Lowered(half),
+            "nothing freezes: decision 132's",
+        ),
+        (
+            7.3,
+            None,
+            true,
+            fitted,
+            "nothing freezes, within the budget",
+        ),
+        (45.0, Some(29.0), false, frozen, "frozen, never lowered"),
+        (45.0, None, false, fitted, "nothing freezes, never lowered"),
+    ];
+    for &(exact, frozen_ms, lowers, expected, case) in cases {
+        let scale = |cost| drag_scale(cost).filter(|_| lowers);
+        let choice = Lowering::choose(scaled(exact), frozen_ms.map(scaled), DRAG_BUDGET, scale);
+        assert_eq!(choice, expected, "{case}");
+    }
+    // Where a frozen step's cost is in passes at full resolution, no scale halves it.
+    let full = DragCost {
+        full_ms: 20.0,
+        scaled_ms: 5.0,
+    };
+    let choice = Lowering::choose(scaled(45.0), Some(full), DRAG_BUDGET, drag_scale);
+    assert_eq!(choice, frozen, "frozen, its cost at full resolution");
+}
+
+/// Lowered or frozen, a step is approximate; undecided or exact at the fitted scale,
+/// not.
+#[test]
+fn only_a_lowered_or_frozen_gesture_is_approximate() {
+    let cases = [
+        (Lowering::Undecided, false, false),
+        (Lowering::Fitted, false, false),
+        (Lowering::Lowered(0.5), true, false),
+        (Lowering::Frozen(None), true, true),
+        (Lowering::Frozen(Some(0.5)), true, true),
+    ];
+    for (lowering, approximate, frozen) in cases {
+        assert_eq!(lowering.approximate(), approximate, "{lowering:?}");
+        assert_eq!(lowering.frozen(), frozen, "{lowering:?}");
     }
 }

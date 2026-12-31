@@ -327,6 +327,7 @@ dependencies = [
  "apertrust-base",
  "apertrust-engine",
  "apertrust-export",
+ "apertrust-golden",
  "apertrust-library",
  "apertrust-operations",
  "apertrust-plugin",

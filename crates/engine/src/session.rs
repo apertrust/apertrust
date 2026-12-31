@@ -115,6 +115,7 @@ mod batch;
 mod cache;
 mod cards;
 mod computes;
+mod drag_freeze;
 mod drag_scale;
 mod export;
 mod fields;
@@ -336,6 +337,10 @@ struct Engine {
     /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
     /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
     lower_slow_drags: bool,
+    /// Whether a slow slider drag may freeze a heavy operation's whole-image results,
+    /// `engine.freeze_slow_drags` (decision 176), as the session started with it: it has
+    /// no page in Settings, so no command changes it.
+    freeze_slow_drags: bool,
     /// The method Dynamic range starts on in a photo with no edit, `engine.tone_mapper`
     /// (decision 142), as the client last gave it ([`Command::ToneMapper`]).
     tone_mapper: Method,
@@ -948,6 +953,7 @@ impl Engine {
             view: view::State::new(view.anticipate_move, view.ceiling),
             warp_interpolator: view.warp_interpolator,
             lower_slow_drags: view.lower_slow_drags,
+            freeze_slow_drags: view.freeze_slow_drags,
             tone_mapper: view.tone_mapper,
             opening: None,
             decodes: Arc::default(),
@@ -2631,7 +2637,8 @@ impl Open {
             let other =
                 |g: &Gesture| g.tool != tool || g.source != source || g.note.as_ref() != note;
             if self.gesture.as_ref().is_none_or(other) {
-                // Another gesture decides its scale afresh (decision 132).
+                // Another gesture decides its scale and its freeze afresh (decisions 132
+                // and 176).
                 self.viewport.lowering = pipeline::Lowering::default();
                 self.gesture = Some(Gesture {
                     tool: tool.to_owned(),

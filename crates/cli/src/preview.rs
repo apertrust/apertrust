@@ -336,8 +336,8 @@ pub(crate) async fn preview(
 
     if !options.drag.is_empty() {
         let n = options.changes;
-        let lowers = engine.lower_slow_drags;
-        let planner = drag::Planner::new(&image, sensor, options.pipe, limits, lowers);
+        let slow = [engine.lower_slow_drags, engine.freeze_slow_drags];
+        let planner = drag::Planner::new(&image, sensor, options.pipe, limits, slow);
         return drag::time(&gpu, pipeline, &at_base, &planner, &options.drag, n, path).await;
     }
     // What its operations note of the photo as its saved edit renders it (decision 171); a
