@@ -19,7 +19,8 @@
 //! are slow, as a table over Fit, 50% and 100% and the Bayer and X-Trans photos, the
 //! colour equalizer in the edit: a drag of Sample's brightness, Exposure's, before it
 //! freezes it from its first frozen step, at the fitted scale where slow drags are not
-//! lowered, frozen and lowered at Fit where they are, never lowered zoomed; a drag of its
+//! lowered, never lowered zoomed, and lowered alone at Fit where they are, since freezing
+//! lowers them no less there; a drag of its
 //! own tool, a drag after it, a geometry drag and any drag with `engine.freeze_slow_drags`
 //! off freeze nothing; the release at the last step's value and a cancel render a fresh
 //! session's frame; a tool's picker measures nothing in a frozen render while the scopes
@@ -49,8 +50,9 @@ static TOOLS_WITH_THE_COLOUR_EQUALIZER: [&dyn ProcessingTool; 4] = [
 /// The colour equalizer's operation, which marks frozen passes.
 const COLOREQUAL: &str = "colorequal";
 
-/// A budget and a target below any step's cost, so every drag freezes or lowers, a
-/// frozen one lowered to [`QUARTER`] where slow drags are lowered (decisions 132 and 176).
+/// A budget and a target below any step's cost, so every drag freezes or lowers: where
+/// slow drags are lowered, to [`QUARTER`] whatever its cost, so freezing lowers it no less
+/// and it is lowered alone (decisions 132 and 176).
 const SLOW: [f64; 2] = [-1.0, -1.0];
 
 /// The scale every drag lowers to within [`SLOW`].
@@ -342,9 +344,12 @@ fn neither_a_geometry_drag_nor_any_drag_with_the_setting_off_freezes() {
 }
 
 #[test]
-fn a_drag_whose_frozen_cost_still_passes_the_budget_is_lowered_too() {
-    // At Fit, where slow drags are lowered: frozen and lowered to 1/4, its frame at that
-    // scale, each step after the first skipping the frozen passes.
+fn a_drag_freezing_would_lower_no_less_is_lowered_alone() {
+    // At Fit, where slow drags are lowered: within `SLOW` the frozen cost lowers to 1/4
+    // as the exact one does, so the drag is lowered to 1/4 in the ordinary layout, every
+    // step running every pass, and nothing freezes (decision 176, The choice). That a
+    // freeze lowering the drag less is chosen is held by the choice's table
+    // (`pipeline/tests/drag_freeze.rs`).
     for photo in PHOTOS {
         let path = scratch("drag-freeze-lowered").with_file_name(photo);
         let mut driven = slow(true, true);
@@ -353,18 +358,21 @@ fn a_drag_whose_frozen_cost_still_passes_the_budget_is_lowered_too() {
             remove(&path);
             return;
         }
-        for (step, value) in [0.6, 0.7, 0.8].into_iter().enumerate() {
+        for value in [0.6, 0.7, 0.8] {
             let events = driven.run([brightness(value, false)]);
             assert!(failures(&events).is_empty(), "{photo}: {events:?}");
-            let frozen = Lowering::Frozen(Some(QUARTER));
-            assert_eq!(lowering(&driven), frozen, "{photo}, {value}");
-            assert_eq!(freezing(&driven), [COLOREQUAL], "{photo}, {value}");
+            assert_eq!(
+                lowering(&driven),
+                Lowering::Lowered(QUARTER),
+                "{photo}, {value}"
+            );
+            assert!(freezing(&driven).is_empty(), "{photo}, {value}");
             let frame = first_frame(&events);
             let lowered = fitted_in(&events, pipeline::lowered(BOUNDS, QUARTER));
             assert_eq!(frame.place.scale, lowered, "{photo}, {value}");
             let plan = fitted_plan(&driven);
             assert!(
-                ran(frame, plan, step > 0),
+                ran(frame, plan, false),
                 "{photo}, {value}: {:?}",
                 frame.timings
             );

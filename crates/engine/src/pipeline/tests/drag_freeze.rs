@@ -296,7 +296,8 @@ fn the_planner_refuses_a_frozen_pass_that_is_not_a_whole_image_pass() {
 
 /// The gesture's choice from a table of exact and frozen costs (decision 176): exact
 /// within the budget, frozen at the fitted scale where its frozen cost is within it,
-/// frozen and lowered by the frozen cost otherwise, and decision 132's choice where
+/// frozen and lowered by the frozen cost otherwise, but only where that scale is sharper
+/// than decision 132's for the exact cost, which is chosen where it is not and where
 /// nothing freezes; with slow drags not lowered, frozen or exact at the fitted scale.
 #[test]
 fn the_choice_is_exact_frozen_or_frozen_and_lowered() {
@@ -304,7 +305,7 @@ fn the_choice_is_exact_frozen_or_frozen_and_lowered() {
         full_ms: 0.0,
         scaled_ms,
     };
-    let [_, half, _, quarter] = DRAG_SCALES;
+    let [root_half, half, root_eighth, quarter] = DRAG_SCALES;
     let (fitted, frozen) = (Lowering::Fitted, Lowering::Frozen(None));
     type Choice = (f64, Option<f64>, bool, Lowering, &'static str);
     let cases: &[Choice] = &[
@@ -326,17 +327,31 @@ fn the_choice_is_exact_frozen_or_frozen_and_lowered() {
         ),
         (
             45.0,
+            Some(20.0),
+            true,
+            Lowering::Frozen(Some(root_half)),
+            "frozen, lowered less than exact",
+        ),
+        (
+            45.0,
             Some(29.0),
             true,
-            Lowering::Frozen(Some(half)),
-            "frozen, lowered",
+            Lowering::Lowered(half),
+            "frozen, lowered no less: lowered alone",
+        ),
+        (
+            200.0,
+            Some(90.0),
+            true,
+            Lowering::Frozen(Some(root_eighth)),
+            "frozen, at 1/(2√2) against 1/4",
         ),
         (
             200.0,
             Some(150.0),
             true,
-            Lowering::Frozen(Some(quarter)),
-            "frozen, at 1/4",
+            Lowering::Lowered(quarter),
+            "frozen, at 1/4 as exact: lowered alone",
         ),
         (
             45.0,

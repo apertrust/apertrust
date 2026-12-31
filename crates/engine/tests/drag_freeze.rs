@@ -28,7 +28,8 @@
 //! Then every operation of `apertrust-operations` that marks a frozen pass, the colour
 //! equalizer first, at its defaults and its golden cases' settings after the default
 //! pipeline: its two layouts render the same frame, a frozen step over an unchanged input
-//! equals the full render, a frozen step after an exposure change runs only its passes not
+//! equals the full render, at the fitted scale and lowered to 1/2 as a drag frozen and
+//! lowered is, a frozen step after an exposure change runs only its passes not
 //! frozen, and the exact render after a frozen step equals a fresh one.
 
 mod common;
@@ -254,11 +255,25 @@ fn chained(raw: &Raw, exposure: f32) -> Vec<Instance<'static>> {
 
 /// The fitted viewport's plan of `instances`, of the frozen layout where `drag_freeze`.
 fn plan(raw: &Raw, instances: &[Instance], drag_freeze: bool) -> Plan {
+    plan_at(raw, instances, drag_freeze, VIEWPORT)
+}
+
+/// [`plan`] in the viewport `pipe`.
+fn plan_at(raw: &Raw, instances: &[Instance], drag_freeze: bool, pipe: Pipe) -> Plan {
     let image = ImageContext {
         drag_freeze,
         ..raw.image()
     };
-    pipeline::plan(instances, &image, raw.sensor(), VIEWPORT, &Limits::NONE).unwrap()
+    pipeline::plan(instances, &image, raw.sensor(), pipe, &Limits::NONE).unwrap()
+}
+
+/// [`VIEWPORT`] lowered to 1/2, as the session plans a slow drag frozen and lowered.
+fn lowered_viewport() -> Pipe {
+    let Pipe::Viewport { width, height } = VIEWPORT else {
+        unreachable!("a viewport pipe")
+    };
+    let (width, height) = pipeline::lowered((width, height), 0.5);
+    Pipe::Viewport { width, height }
 }
 
 /// `pipeline` taking `plan` in place, as a drag's step does.
@@ -663,30 +678,37 @@ fn every_freezing_operation_s_two_layouts_render_the_same_frame() {
 }
 
 #[test]
-fn every_freezing_operation_s_frozen_step_over_an_unchanged_input_equals_the_full_render() {
+fn every_freezing_operation_s_frozen_step_over_an_unchanged_input_equals_the_full_render_at_each_scale()
+ {
     // The first frozen step runs every pass; a step after a change upstream, then one
     // back at the first value, which renders the first step's input over its frozen
-    // results, so they survived the passes that reran.
+    // results, so they survived the passes that reran. At the fitted scale and lowered,
+    // as `Lowering::Frozen` with a scale plans it.
     let gpu = gpu();
     each_case(true, |case, raw, id, instances| {
-        let start = plan(raw, &instances(0.0), true);
-        let mut pipeline =
-            pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
-        let (full, ran) = render(&gpu, &mut pipeline);
-        assert!(ran.contains(&id), "{case}: {ran:?}");
-        for exposure in [0.5, 0.0] {
-            let stepped = plan(raw, &instances(exposure), true);
-            let op = index(&stepped, id);
-            let (all, rerun) = (labels(&stepped, op, false), labels(&stepped, op, true));
-            pipeline = step(&gpu, pipeline, stepped);
-            let (frame, ran) = render(&gpu, &mut pipeline);
-            let runs = |passes: &[&str]| ran.windows(passes.len()).any(|w| w == passes);
-            assert!(
-                runs(&rerun) && !runs(&all),
-                "{case} at {exposure} EV: {ran:?}"
-            );
-            if exposure == 0.0 {
-                assert_eq!(bits(&frame), bits(&full), "{case}");
+        for pipe in [VIEWPORT, lowered_viewport()] {
+            let case = &format!("{case}, {pipe:?}");
+            let plan =
+                |instances: &[Instance], drag_freeze| plan_at(raw, instances, drag_freeze, pipe);
+            let start = plan(&instances(0.0), true);
+            let mut pipeline =
+                pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+            let (full, ran) = render(&gpu, &mut pipeline);
+            assert!(ran.contains(&id), "{case}: {ran:?}");
+            for exposure in [0.5, 0.0] {
+                let stepped = plan(&instances(exposure), true);
+                let op = index(&stepped, id);
+                let (all, rerun) = (labels(&stepped, op, false), labels(&stepped, op, true));
+                pipeline = step(&gpu, pipeline, stepped);
+                let (frame, ran) = render(&gpu, &mut pipeline);
+                let runs = |passes: &[&str]| ran.windows(passes.len()).any(|w| w == passes);
+                assert!(
+                    runs(&rerun) && !runs(&all),
+                    "{case} at {exposure} EV: {ran:?}"
+                );
+                if exposure == 0.0 {
+                    assert_eq!(bits(&frame), bits(&full), "{case}");
+                }
             }
         }
     });
