@@ -558,7 +558,7 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
         harness.state().changes,
         [Change::Set("settings_window.page", "photos".into())]
     );
-    harness.get_by_role_and_label(Role::Switch, "Square thumbnails");
+    harness.get_by_role_and_label(Role::RadioGroup, "Shape");
     // → moves to the next page that holds rows: Editing.
     harness.get_by_role_and_label(Role::Tab, "Photos").focus();
     harness.run();
@@ -579,6 +579,29 @@ fn a_page_shows_its_groups_and_rows_and_the_page_chosen_is_kept() {
     assert_eq!(Settings::new(&keeper, false).page, Page::Processing);
     keeper.apply(&settings, "settings_window.page", Some(&"ai".into()));
     assert_eq!(Settings::new(&keeper, false).page, Page::General);
+}
+
+/// Shape is a segmented choice of Fit in square, chosen at first, and Fill square, which a
+/// click chooses.
+#[test]
+fn the_shape_row_offers_fit_in_square_and_fill_square() {
+    let mut harness = dialog();
+    harness.get_by_role_and_label(Role::Tab, "Photos").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::RadioGroup, "Shape");
+    let chosen = |harness: &Harness<'_, Bench>, option| {
+        let option = harness.get_by_role_and_label(Role::RadioButton, option);
+        option.accesskit_node().toggled() == Some(Toggled::True)
+    };
+    assert!(chosen(&harness, "Fit in square"));
+    assert!(!chosen(&harness, "Fill square"));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Fill square")
+        .click();
+    harness.run();
+    let set = Change::Set("browser.thumbnail_shape", "fill_square".into());
+    assert_eq!(harness.state().changes.last(), Some(&set));
+    assert!(chosen(&harness, "Fill square"));
 }
 
 /// The section chosen stays where it is as the sections above it grow, as the graphics
@@ -667,7 +690,7 @@ fn the_page_scrolled_to_is_kept_as_the_chosen_one_is() {
     let mut harness = dialog();
     harness.state_mut().changes.clear();
     harness
-        .get_by_role_and_label(Role::Switch, "Square thumbnails")
+        .get_by_role_and_label(Role::RadioGroup, "Shape")
         .scroll_to_me();
     harness.run_steps(30);
     let page = harness.state().content.page;
@@ -687,7 +710,11 @@ fn a_page_kept_as_library_opens_general_and_stays_kept() {
     let (mut keeper, settings) = Keeper::open(folder.storage());
     assert_eq!(Settings::new(&keeper, false).page, Page::General);
     // Another setting written leaves it as it was.
-    keeper.apply(&settings, "browser.square_thumbnails", Some(&true.into()));
+    keeper.apply(
+        &settings,
+        "browser.thumbnail_shape",
+        Some(&"fill_square".into()),
+    );
     keeper.flush();
     assert!(
         folder.text().contains("page = \"library\""),
@@ -695,7 +722,7 @@ fn a_page_kept_as_library_opens_general_and_stays_kept() {
         folder.text()
     );
     assert!(
-        folder.text().contains("square_thumbnails = true"),
+        folder.text().contains("thumbnail_shape = \"fill_square\""),
         "the other setting reached the file: {}",
         folder.text()
     );

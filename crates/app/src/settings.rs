@@ -100,7 +100,7 @@
 //! descending = true
 //! thumbnails = "large"
 //! labels = false
-//! square_thumbnails = true
+//! thumbnail_shape = "fill_square"
 //!
 //! [ratings.note]
 //! stars_3 = "Print candidates"
@@ -125,7 +125,7 @@
 //! clipping overlay, out of gamut's too, is on, each once the user changes it. So is the Browser's: the
 //! sort's key and direction, the thumbnails' size, where it is, whether it is shown, the
 //! rows it shows at the bottom and the columns at a side, each a whole number, whether the
-//! thumbnails show their captions and whether each fills its square (`docs/gui.md`, The
+//! thumbnails show their captions and their shape in the cell (`docs/gui.md`, The
 //! Browser and The browser bar). The person's notes for the ratings and colour labels are kept only
 //! once given, the person's words, never a photo's (`docs/settings.md`, Ratings and
 //! labels). Keys are kept only where they
@@ -173,7 +173,7 @@ use apertrust_engine::settings as engine;
 use apertrust_tools::TemperatureScale;
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, Channel, ImportWindow, Marker, MenuButtonStyle, RatingNotes,
-    ScopeView, Sort, ThumbnailSize, ToolsPanelPosition, TwoViewsOpenIn,
+    ScopeView, Sort, ThumbnailShape, ThumbnailSize, ToolsPanelPosition, TwoViewsOpenIn,
 };
 use apertrust_ui::{Builtin, Locale, Mode};
 use eframe::egui::Color32;
@@ -681,7 +681,7 @@ impl Settings {
                 shown: store.get(&BROWSER_SHOWN),
                 columns: store.get(&BROWSER_COLUMNS) as usize,
                 labels: store.get(&BROWSER_LABELS),
-                square_thumbnails: store.get(&BROWSER_SQUARE_THUMBNAILS),
+                thumbnail_shape: store.get(&BROWSER_THUMBNAIL_SHAPE),
             },
             keys: store.get(&KEYS),
             export: Values::read(store),
@@ -917,8 +917,8 @@ impl Settings {
         if browser.labels != before.labels {
             store.set(&BROWSER_LABELS, browser.labels);
         }
-        if browser.square_thumbnails != before.square_thumbnails {
-            store.set(&BROWSER_SQUARE_THUMBNAILS, browser.square_thumbnails);
+        if browser.thumbnail_shape != before.thumbnail_shape {
+            store.set(&BROWSER_THUMBNAIL_SHAPE, browser.thumbnail_shape);
         }
         if s.keys != was.keys {
             store.set(&KEYS, s.keys.clone());
@@ -1124,8 +1124,8 @@ pub struct BrowserSettings {
     pub columns: usize,
     /// Whether the thumbnails show their captions: the browser bar's Labels.
     pub labels: bool,
-    /// Whether each thumbnail fills its square, cut at its longer sides.
-    pub square_thumbnails: bool,
+    /// How each thumbnail sits in its cell's square.
+    pub thumbnail_shape: ThumbnailShape,
 }
 
 impl BrowserSettings {
@@ -1184,7 +1184,7 @@ impl Default for BrowserSettings {
             shown: BROWSER_SHOWN.default(),
             columns: BROWSER_COLUMNS.default() as usize,
             labels: BROWSER_LABELS.default(),
-            square_thumbnails: BROWSER_SQUARE_THUMBNAILS.default(),
+            thumbnail_shape: BROWSER_THUMBNAIL_SHAPE.default(),
         }
     }
 }

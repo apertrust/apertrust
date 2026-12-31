@@ -193,6 +193,24 @@ impl Choice for ThumbnailSize {
     ];
 }
 
+/// How a thumbnail sits in its cell's square, `browser.thumbnail_shape` (`docs/gui.md`,
+/// The cell).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ThumbnailShape {
+    /// Whole, its shape kept, at the square's bottom centre.
+    #[default]
+    FitInSquare,
+    /// Filling the square, cut at its longer sides.
+    FillSquare,
+}
+
+impl Choice for ThumbnailShape {
+    const OPTIONS: &'static [(ThumbnailShape, &'static str)] = &[
+        (ThumbnailShape::FitInSquare, "fit_in_square"),
+        (ThumbnailShape::FillSquare, "fill_square"),
+    ];
+}
+
 /// Where the Browser is in the window (`docs/gui.md`, Its position).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BrowserPosition {

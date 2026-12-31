@@ -135,7 +135,7 @@ fn everything() -> Settings {
             shown: false,
             columns: 2,
             labels: false,
-            square_thumbnails: true,
+            thumbnail_shape: ThumbnailShape::FillSquare,
         },
         keys: BTreeMap::from([
             ("undo".to_owned(), vec!["Ctrl+K".to_owned()]),
@@ -363,7 +363,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 shown: true,
                 columns: 1,
                 labels: true,
-                square_thumbnails: false,
+                thumbnail_shape: ThumbnailShape::FitInSquare,
             },
             keys: BTreeMap::new(),
             export: Values::default(),
@@ -525,7 +525,7 @@ position = \"right\"
 rows = 3
 shown = false
 sort = \"file-name\"
-square_thumbnails = true
+thumbnail_shape = \"fill_square\"
 thumbnails = \"large\"
 
 [display]
@@ -1132,6 +1132,30 @@ fn the_wheel_s_setting_is_kept_and_conf_gives_it_for_the_run() {
     assert!(updated.wheel_scrolls_panel);
     keeper.flush();
     assert!(folder.text().contains("wheel_scrolls_panel = false"));
+}
+
+/// The thumbnails' shape is Fit in square at first, kept once Fill square is chosen;
+/// `--conf` gives it for the run, its row's change refused and the file keeping its own
+/// value.
+#[test]
+fn the_thumbnail_shape_is_kept_and_conf_gives_it_for_the_run() {
+    let folder = Folder::new("thumbnail-shape");
+    let (_, settings) = Keeper::open(folder.storage());
+    assert_eq!(
+        settings.browser.thumbnail_shape,
+        ThumbnailShape::FitInSquare
+    );
+
+    let overrides = conf(&["browser.thumbnail_shape=fill_square"]).expect("read");
+    let (mut keeper, settings) = Keeper::open_with(folder.storage(), &overrides);
+    assert_eq!(settings.browser.thumbnail_shape, ThumbnailShape::FillSquare);
+    assert!(keeper.store.overridden(&BROWSER_THUMBNAIL_SHAPE));
+    let id = BROWSER_THUMBNAIL_SHAPE.id();
+    let updated = keeper.apply(&settings, id, Some(&Value::String("fit_in_square".into())));
+    assert_eq!(updated.browser.thumbnail_shape, ThumbnailShape::FillSquare);
+    keeper.flush();
+    assert!(!folder.settings().exists() || !folder.text().contains("thumbnail_shape"));
+    assert!(conf(&["browser.thumbnail_shape=square"]).is_err());
 }
 
 /// A tool setting `--conf` gives keeps its value for the run: a change of its row and a

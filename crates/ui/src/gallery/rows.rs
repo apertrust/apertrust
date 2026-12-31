@@ -882,10 +882,10 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
             if out.reset {
                 demo.keep_log = false;
             }
-            SettingRow::new("overridden", "Square thumbnails")
+            SettingRow::new("overridden", "Show tab names")
                 .disabled("Set by --conf for this run")
                 .show(ui, |ui| {
-                    SettingSwitch::new(&mut true, "Square thumbnails").show(ui)
+                    SettingSwitch::new(&mut true, "Show tab names").show(ui)
                 });
             let out = SettingRow::new("domains", "Log categories").show(ui, |ui| {
                 Chips::new("Log categories", &domains, &demo.domains).show(ui)

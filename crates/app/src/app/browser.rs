@@ -23,7 +23,9 @@ use std::path::PathBuf;
 
 use apertrust_engine::session::Command;
 use apertrust_engine::session::library::EditState;
-use apertrust_ui::components::{Browser, BrowserAction, CellMenu, SpaceMenu, Thumb};
+use apertrust_ui::components::{
+    Browser, BrowserAction, CellMenu, SpaceMenu, Thumb, ThumbnailShape,
+};
 use eframe::egui;
 
 use crate::actions::{ActionId, State};
@@ -76,7 +78,8 @@ impl App {
         self.mirror.folder.sort(browser.sort);
         // A thumbnail filling its square is cut at its longer side, so a 3:2 photo's
         // shorter side must cover the square.
-        let side = browser.thumbnails.side() * if browser.square_thumbnails { 1.5 } else { 1.0 };
+        let fills = browser.thumbnail_shape == ThumbnailShape::FillSquare;
+        let side = browser.thumbnails.side() * if fills { 1.5 } else { 1.0 };
         let size = thumbnails::size_for(side, ui.pixels_per_point());
         let selecting = self.selecting();
         // Help in the browser bar's options rests where it cannot run, saying why.
@@ -110,7 +113,7 @@ impl App {
                 .position(self.shell.browser_place(ui.ctx()))
                 .kept(browser.position)
                 .labels(browser.labels)
-                .square(browser.square_thumbnails)
+                .square(fills)
                 .grid(grid)
                 // Photos opened alone are no collection the session selects in.
                 .several(listing.is_some())

@@ -16,6 +16,7 @@
 
 //! The jobs window, task windows and Settings' window beside the main window.
 
+use apertrust_ui::components::ThumbnailShape;
 use apertrust_ui::testing::harness;
 
 use super::*;
@@ -846,7 +847,7 @@ fn turning_it_on_sends_decorations_once() {
     }
 }
 
-/// Square thumbnails, the Photos page's, and the Tools panel's tab names and what the
+/// The thumbnails' shape, the Photos page's, and the Tools panel's tab names and what the
 /// wheel does over it, the Editing page's, reach the shell at once; the engine's
 /// settings are kept for its next start and the page shown for the dialog's next
 /// opening.
@@ -857,11 +858,12 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     let mut harness = dialogged(host.clone());
     harness.run();
     press_action(&mut harness, ActionId::SETTINGS);
-    assert!(!harness.state().shell.browser.square_thumbnails);
+    let shape = |harness: &Harness<'_, Bench>| harness.state().shell.browser.thumbnail_shape;
+    assert_eq!(shape(&harness), ThumbnailShape::FitInSquare);
     assert!(apertrust_ui::components::wheel_scrolls_panel(&harness.ctx));
     host.0.borrow_mut().outputs = vec![
         dialog_host::Output::Settings(Change::Set("settings_window.page", "photos".into())),
-        dialog_host::Output::Settings(Change::Set("browser.square_thumbnails", true.into())),
+        dialog_host::Output::Settings(Change::Set("browser.thumbnail_shape", "fill_square".into())),
         dialog_host::Output::Settings(Change::Set("tools_panel.tab_names", false.into())),
         dialog_host::Output::Settings(Change::Set("tools_panel.wheel_scrolls_panel", false.into())),
         dialog_host::Output::Settings(Change::Set("tools_panel.single_tool", true.into())),
@@ -869,7 +871,7 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     ];
     harness.step();
     let d = harness.state();
-    assert!(d.shell.browser.square_thumbnails);
+    assert_eq!(d.shell.browser.thumbnail_shape, ThumbnailShape::FillSquare);
     assert!(!d.shell.workspace.tab_names);
     assert!(!d.shell.wheel_scrolls_panel);
     assert!(d.shell.workspace.single_tool);
@@ -879,10 +881,10 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     assert_eq!(d.keeper.page(), apertrust_base::settings::Page::Photos);
     // And back to its default.
     host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(
-        "browser.square_thumbnails",
+        "browser.thumbnail_shape",
     ))];
     harness.step();
-    assert!(!harness.state().shell.browser.square_thumbnails);
+    assert_eq!(shape(&harness), ThumbnailShape::FitInSquare);
 }
 
 /// The warp interpolator set in Settings reaches the session at once, once, as
