@@ -25,7 +25,7 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 ## Decision
 
-**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** Planned, all of it: nothing is built.
+**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** The engine's part is built; the Viewer's drawing and the setting's row are planned.
 
 ### What moves and what stays
 
@@ -36,7 +36,7 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 ### Who computes the placement
 
-**The engine does, so a client knows no geometry.** The placement is `view::Moved` (planned, in `crates/engine/src/view.rs`, beside `FramePlace`):
+**The engine does, so a client knows no geometry.** The placement is `view::Moved` (in `crates/engine/src/view.rs`, beside `FramePlace`):
 
 - `through`: how many commands the step it answers includes, as `Frame::through` counts them;
 - `frame`: the `through` of the published frame it moves;
@@ -44,11 +44,11 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 - `corners`: the frame's four corners, top-left, top-right, bottom-right, bottom-left, as points of the step's output image at full resolution, `[[f64; 2]; 4]`;
 - `overview`: zoomed past Fit, the overview's four corners the same way; `None` at Fit.
 
-**How the session finds the corners** (planned, `crates/engine/src/session/moved.rs`):
+**How the session finds the corners** (`crates/engine/src/session/moved.rs`):
 
 - It keeps the geometries of the last published frame's edit (`picker::Geometries`, decision 16's points).
 - It maps each corner of that frame back through them, from the last geometry to the first one whose parameters differ, and forward through the step's geometries. Unlike a picker's point, the corners are not clamped to the image: a rotated photo's corners lie outside the source.
-- **Only for projective changes:** `Geometry::projective() -> bool` (planned, in `apertrust-plugin`), false by default, is true for rotate and perspective, orientation and crop. The session sends a placement only where every geometry whose parameters differ between the two edits says so, and no other parameter differs. Through such a chain the four corners define the map exactly, since lens correction and every geometry before the first that changed cancel out.
+- **Only for projective changes:** `Geometry::projective() -> bool` (in `apertrust-plugin`), false by default, is true for rotate and perspective, orientation and crop. The session sends a placement only where every geometry whose parameters differ between the two edits says so, and no other parameter differs. Through such a chain the four corners define the map exactly, since lens correction and every geometry before the first that changed cancel out.
 - **Only for a convex quad:** where the four corners do not form one, as an extreme shear or lens shift can give, no placement goes, and the Viewer keeps the last frame as now.
 - **With the photo mode's marks:** while an Adjust photo mode is on, as Freehand rotation, the placement carries the marks the step gives (decision [0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), mapped as the `PhotoMode` fact maps them, so the crop area moves with the photo.
 
@@ -138,7 +138,7 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 
 ### The setting
 
-**`engine.move_geometry_drags`,** a boolean, on by default, applied at once, so the next drag takes it and a drag under way keeps what it has. It has a row on Settings › Processing, its While dragging group, beside Adaptive resolution while dragging, labelled "Instant geometry preview while dragging". Its tooltip says that while a rotation, a perspective or a crop is dragged the photo follows the pointer at once, and the exact render replaces it as it finishes.
+**`engine.move_geometry_drags`,** a boolean, on by default, applied at once, from the next step on, a drag under way's among them. It has a row on Settings › Processing, its While dragging group, beside Adaptive resolution while dragging, labelled "Instant geometry preview while dragging". Its tooltip says that while a rotation, a perspective or a crop is dragged the photo follows the pointer at once, and the exact render replaces it as it finishes.
 
 - Off, the session sends no placement, and a geometry drag renders as now, lowered as decision 132 says.
 - The app sends each change as `Command::MoveGeometryDrags`, a command that changes no edit, and a session starts with it from `ViewOptions`. `--conf engine.move_geometry_drags=false` gives it to the CLI.
@@ -201,10 +201,10 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 
 ## Consequences
 
-- **The engine** (planned): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field; and a geometry drag's steps left out of decision 132's lowering while the setting is on.
+- **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, off by default until the Viewer draws placements; and a geometry drag's steps left out of decision 132's lowering while the setting is on. Freehand rotation's drag, a photo mode's gesture, is placed at each turn's start but not yet read between chunks ([engine.md](../engine.md#geometry)).
 - **The app** (planned): the placement in the Viewer's state, the projective matrix in `viewport.rs` and `viewport.wgsl`, the outgoing copy and the incoming frame each drawn through the matrix of its own placement, and the blend of decision 177 for a geometry drag's frames.
 - **The settings** (planned): `engine.move_geometry_drags` in the registry and its row in Settings › Processing.
-- **Tests** (planned):
+- **Tests** (the engine's built, in `session/moved/tests.rs` and `session/tests/moved.rs`; the app's planned):
   - the placement of a rotation, a lens shift and a crop margin step puts each corner where the step's geometries put the same source point, against `Geometries` at both edits;
   - no placement for a step that changes a non-projective geometry or any other parameter, nor with the setting off;
   - a placement published between chunks, with a test operation that renders slowly (`Command::Test`);

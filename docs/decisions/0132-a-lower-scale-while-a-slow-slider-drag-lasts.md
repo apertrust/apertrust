@@ -45,7 +45,7 @@ stateDiagram-v2
   - a click, a typed value, a reset, an undo, a preset or any other completed change;
   - a picker's drag, whose picks read at the fitted scale ([Scopes and pickers](#scopes-and-pickers));
   - any drag past Fit ([Zoom](#zoom));
-  - planned, a geometry drag whose frames the Viewer moves, while `engine.move_geometry_drags` is on ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)).
+  - a geometry drag whose steps change only projective geometries, whose frames the engine places for the Viewer to move, while `engine.move_geometry_drags` is on ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)).
 
 ### The trigger
 
