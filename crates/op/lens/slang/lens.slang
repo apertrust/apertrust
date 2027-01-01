@@ -46,6 +46,7 @@
 
 import pass;
 import interpolation;
+import exact_product;
 import common.lensfun;
 
 // darktable's MAXKNOTS: each row of the table holds this many entries.
@@ -131,10 +132,12 @@ DifferentialPair<float> fused_forward(
 
 // darktable's hypotf_refined (src/common/math.h:195), which returns hypotf, as its
 // OpenCL twin computes it (data/kernels/common.h, hypot_refined), which darktable found
-// bit-identical to hypotf: the squares with their rounding errors from fma, a square
-// root and one Newton step. That holds where the GPU compiler keeps the order; Metal's
-// fast math may fold the compensation away, so the golden cases measure it. Radii here are of pixel positions, finite and far inside
-// 2⁻⁶⁰ to 2⁶⁰, where darktable's OpenCL falls back to hypot.
+// bit-identical to hypotf: the squares with their rounding errors, a square root and one
+// Newton step. That holds where the GPU compiler keeps the order; Metal's fast math may
+// fold the compensation away, so the golden cases measure it. The squares' errors come
+// from the masked split, where darktable's come from fma, whose exact error RADV folds to
+// 0 (decision 175). Radii here are of pixel positions, finite and far inside 2⁻⁶⁰ to
+// 2⁶⁰, where darktable's OpenCL falls back to hypot.
 float hypot_refined(float x, float y)
 {
     float ax = abs(x);
@@ -146,7 +149,7 @@ float hypot_refined(float x, float y)
     float aa = a * a;
     float bb = b * b;
     float s = aa + bb;
-    float e = ((aa - s) + bb) + (fma(a, a, -aa) + fma(b, b, -bb));
+    float e = ((aa - s) + bb) + (product_error(a, a, aa) + product_error(b, b, bb));
     float h = sqrt(s);
     float residual = fma(-h, h, s) + e;
     return fma(residual, 0.5 / h, h);

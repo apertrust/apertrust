@@ -1757,7 +1757,7 @@ fn hypot_refined_0( x_10 : f32,  y_3 : f32) -> f32
     var bb_0 : f32 = _S109 * _S109;
     var s_12 : f32 = aa_0 + bb_0;
     var h_1 : f32 = sqrt(s_12);
-    return fma(fma(- h_1, h_1, s_12) + (aa_0 - s_12 + bb_0 + (fma(_S108, _S108, - aa_0) + fma(_S109, _S109, - bb_0))), 0.5f / h_1, h_1);
+    return fma(fma(- h_1, h_1, s_12) + (aa_0 - s_12 + bb_0 + (product_error_0(_S108, _S108, aa_0) + product_error_0(_S109, _S109, bb_0))), 0.5f / h_1, h_1);
 }
 
 fn vignette_spline_0( radius_0 : f32) -> f32
