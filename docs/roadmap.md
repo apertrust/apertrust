@@ -770,7 +770,7 @@ For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows
     - the guide's grid size;
     - the ramps' shapes, positions and widths within decision 131's bound;
     - the anchors' percentiles;
-  - it times the guide on the Apple M4, the Radeon 780M and lavapipe, and the per-pixel pass at the viewport's size. Done, its results in [tools/tones.md](tools/tones.md#version-1s-response), Shadows' range ±3 EV to review;
+  - it times the guide on the Apple M4, the Radeon 780M and lavapipe, and the per-pixel pass at the viewport's size. Done, its results in [tools/tones.md](tools/tones.md#version-1s-response), Shadows' range of ±3 EV and its reach past the median kept;
   - the Radeon 780M's and lavapipe's timings are still to measure.
 - [x] 131.2 The tone equalizer's EIGF filter moved to `apertrust-color`, a move commit of its own, its golden cases unchanged.
 - [x] 131.3 The operation `tones` in `crates/op/tones`: its manifest at working space 44.5 and its row in `crates/operations/order.md`; the grid, EIGF, statistic and main passes; its Rust CPU reference and its GPU tests against it; `tones_backward`, `tones_forward_diff` and the gradient check.
