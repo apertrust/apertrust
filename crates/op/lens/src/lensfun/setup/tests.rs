@@ -19,7 +19,9 @@ use std::path::PathBuf;
 use apertrust_plugin::{Note, NoteKind, Value, WarpInterpolator};
 
 use super::*;
-use crate::testing::{LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, lensfun_params, vignetted};
+use crate::testing::{
+    LENSFUN_LENSES, LensfunLens, MANUAL_VIGNETTE, NEWTON_LENSES, lensfun_params, vignetted,
+};
 use crate::{ALL, CORRECT, Interpolator, SCHEMA};
 use apertrust_lensfun::DistortionModel;
 
@@ -373,6 +375,159 @@ fn the_table_s_bytes_put_the_vignette_where_the_embedded_method_does() {
     assert_eq!(Splines::zero().bytes().len(), 4 * MODIFIER_FLOATS);
     assert_eq!(with[..MODIFIER_FLOATS], plain[..]);
     assert_eq!(with[MODIFIER_FLOATS..], vignette.spline()[..]);
+}
+
+/// `prepare`'s table holds `Rim::of`'s decisions for the modifier it renders: its two rows
+/// after the modifier's, and its thresholds after the manual vignette's spline, the
+/// vignette on or off. On the M.Zuiko 14-42mm at 14 mm in distort mode, whose inverses
+/// change their decisions on a 6000 × 4000 frame, at image scales 1 and 0.5.
+#[test]
+fn prepare_s_table_holds_the_rim_s_rows_and_thresholds() {
+    let floats = |bytes: &[u8]| -> Vec<f32> {
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect()
+    };
+    let distort = lensfun_params(&NEWTON_LENSES[1], &[("inverse", Value::Choice(DISTORT))]);
+    for scale in [1.0, 0.5] {
+        let image = ImageContext {
+            scale,
+            ..ImageContext::full(6000, 4000)
+        };
+        let size = pipe_size(scale, [6000, 4000]);
+        let input = ImageDesc {
+            extent: [6000, 4000],
+            scaled_extent: size.map(|side| side as u32),
+            ..ImageDesc::rgba(size[0] as u32, size[1] as u32)
+        };
+        for params in [distort.clone(), vignetted(&distort, MANUAL_VIGNETTE)] {
+            let prepared = prepare_with(Ok(database()), &params, &image, &input).unwrap();
+            let main = prepared.passes.last().unwrap();
+            assert_eq!(main.entry_point, "lensfun_main");
+            let table = floats(&main.tables[0]);
+            let (modifier, _) = commit(database(), &params, &image)
+                .modifier(size, false)
+                .unwrap();
+            let rim = Rim::of(&modifier);
+            assert!(rim.edges.iter().all(Option::is_some), "at {scale}");
+            let thresholds: Vec<f32> = rim.thresholds().collect();
+            assert!(!thresholds.is_empty(), "at {scale}");
+            let [counts, tops] = rim.rows();
+            assert_eq!(table[44..48], counts, "at {scale}");
+            assert_eq!(table[48..52], tops, "at {scale}");
+            let from = MODIFIER_FLOATS + crate::VIGNETTE_ENTRIES;
+            assert_eq!(table[from..], thresholds[..], "at {scale}");
+            assert_eq!(counts.iter().sum::<f32>(), thresholds.len() as f32);
+        }
+    }
+}
+
+/// Where `ImageContext::defer_setup` is set (decision 179), `prepare` searches nothing: with
+/// no search of its inverses kept, its table holds `Rim::default()`'s decisions, and it
+/// defers one work for each inverse, the search's key; `run_setup` of each runs its search
+/// once, and the next `prepare` holds `Rim::of`'s decisions and defers nothing, as one
+/// without `defer_setup` does. On the M.Zuiko 14-42mm in distort mode at 15 mm, a focal
+/// length no other test reads, so that no other test has searched its inverses: poly3's
+/// distortion and TCA.
+#[test]
+fn a_deferred_prepare_searches_nothing_and_run_setup_keeps_the_search() {
+    use super::super::rim::{self, Search};
+    let lens = LensfunLens {
+        focal: 15.0,
+        ..NEWTON_LENSES[1]
+    };
+    let distort = lensfun_params(&lens, &[("inverse", Value::Choice(DISTORT))]);
+    let image = ImageContext {
+        defer_setup: true,
+        ..ImageContext::full(6000, 4000)
+    };
+    let input = ImageDesc {
+        extent: [6000, 4000],
+        scaled_extent: [6000, 4000],
+        ..ImageDesc::rgba(6000, 4000)
+    };
+    let committed = commit(database(), &distort, &image);
+    let (modifier, _) = committed.modifier([6000.0, 4000.0], false).unwrap();
+    let searches: Vec<Search> = Rim::searches(&modifier).into_iter().flatten().collect();
+    assert_eq!(searches.len(), 3);
+    let runs = || -> Vec<usize> {
+        let searched = |search: &Search| rim::searched(search.inverse, search.top);
+        searches.iter().map(searched).collect()
+    };
+    assert_eq!(runs(), [0, 0, 0], "searched before");
+    // The table with each decision, as `prepare` writes it.
+    let table = |rim: &Rim| {
+        let mut table = Table::of(&modifier).unwrap();
+        table.checks[0] = if committed.nan_checks() { 1.0 } else { 0.0 };
+        table.bytes(None, rim)
+    };
+    let main = |prepared: &Prepared| prepared.passes.last().unwrap().tables[0].clone();
+    let deferred = prepare_with(Ok(database()), &distort, &image, &input).unwrap();
+    assert_eq!(runs(), [0, 0, 0]);
+    let works: Vec<SetupWork> = (searches.iter())
+        .map(|search| SetupWork { key: search.key() })
+        .collect();
+    assert_eq!(deferred.deferred, works);
+    assert_eq!(main(&deferred), table(&Rim::default()));
+    for work in &deferred.deferred {
+        run_setup(work);
+    }
+    assert_eq!(runs(), [1, 1, 1]);
+    let exact = prepare_with(Ok(database()), &distort, &image, &input).unwrap();
+    assert!(exact.deferred.is_empty());
+    let rim = Rim::of(&modifier);
+    assert!(rim.thresholds().next().is_some());
+    assert_eq!(main(&exact), table(&rim));
+    assert_eq!(runs(), [1, 1, 1], "kept");
+    // Without `defer_setup`, as an export plans it: the same, nothing deferred.
+    let waited = ImageContext {
+        defer_setup: false,
+        ..image
+    };
+    let waited = prepare_with(Ok(database()), &distort, &waited, &input).unwrap();
+    assert_eq!((waited.passes, waited.deferred), (exact.passes, Vec::new()));
+}
+
+/// A setup work's key names its search ([`Search::key`]), each kind of inverse read back
+/// as it was, and bytes no search gives name none.
+#[test]
+fn a_search_s_key_names_it() {
+    use super::super::rim::{Inverse, Search};
+    let inverses = [
+        Inverse::Poly3 { inv_k1: -12.5 },
+        Inverse::Poly5 {
+            k1: 0.01,
+            k2: -0.002,
+        },
+        Inverse::PtLens {
+            a: 0.01,
+            b: -0.03,
+            c: 0.02,
+        },
+        Inverse::Tca {
+            v: 1.0001,
+            c: 0.0,
+            b: -0.0002,
+        },
+    ];
+    for inverse in inverses {
+        let search = Search {
+            inverse,
+            top: 1.375,
+        };
+        assert_eq!(Search::of_key(&search.key()), Some(search));
+    }
+    let key = Search {
+        inverse: inverses[0],
+        top: 1.0,
+    }
+    .key();
+    assert_eq!(Search::of_key(&key[..key.len() - 1]), None);
+    assert_eq!(Search::of_key(&[9, 0, 0, 0, 0, 0, 0, 0, 0]), None);
+    assert_eq!(Search::of_key(&[]), None);
 }
 
 /// The passes for each kind of setting (decision 167), and the uniforms every pass takes:

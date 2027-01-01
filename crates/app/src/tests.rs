@@ -167,6 +167,7 @@ mod second_start;
 mod select_mode;
 mod session_notices;
 mod settings_kept;
+mod setup_pending;
 mod sigmoid_page;
 mod slider_popup;
 mod start_window;

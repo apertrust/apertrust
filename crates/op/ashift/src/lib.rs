@@ -282,6 +282,7 @@ pub fn prepare(
         scratch: Vec::new(),
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     };
     let Some(geometry) = geometry(params, image) else {
         return Ok(unchanged());
@@ -316,6 +317,7 @@ pub fn prepare(
         scratch: Vec::new(),
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

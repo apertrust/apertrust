@@ -28,7 +28,7 @@ const GREEN: [f32; 4] = [0.2, 0.8, 0.2, 1.0];
 
 /// The pixels of `harness`'s frame, drawn, within an 8-bit step of the frame pixel
 /// `colour`, sRGB-encoded as a frame's are.
-fn painted(harness: &mut Harness<'_, Bench>, colour: [f32; 4]) -> usize {
+pub(super) fn painted(harness: &mut Harness<'_, Bench>, colour: [f32; 4]) -> usize {
     let drawn = harness.render().expect("drawn");
     let (pixels, _) = drawn.as_raw().as_chunks::<4>();
     let wanted = [0, 1, 2].map(|c| (colour[c] * 255.0).round() as u8);
@@ -37,7 +37,7 @@ fn painted(harness: &mut Harness<'_, Bench>, colour: [f32; 4]) -> usize {
 }
 
 /// The changes of Exposure sent since the last look, each with whether it is done.
-fn sets(harness: &mut Harness<'_, Bench>) -> Vec<bool> {
+pub(super) fn sets(harness: &mut Harness<'_, Bench>) -> Vec<bool> {
     (harness.state_mut().take_commands().into_iter())
         .filter_map(|command| match command {
             Command::SetControl { tool, done, .. } if tool == "exposure" => Some(done),

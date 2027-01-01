@@ -399,6 +399,14 @@ impl Engine {
         let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
             .then(|| (Instant::now(), Submissions::so_far()));
         let rendered = self.render_retrying(since, dragging, events);
+        // The jobs of the setup work its plans left out, and since when the frame shown
+        // waits for them (decision 179).
+        let planned = std::mem::take(&mut self.setup.planned);
+        self.add_setup(&planned);
+        if let Ok(Some(frame)) = &rendered {
+            let behind = self.setup.behind.unwrap_or(since);
+            self.setup.behind = frame.setup_pending.then_some(behind);
+        }
         // The readouts it counted, read back after it (decision 19).
         if let Ok(Some(frame)) = &rendered {
             self.read_back_readouts(frame.through, events);
@@ -1017,6 +1025,14 @@ impl Engine {
                 )
             })
             .flatten();
+        // The setup work the fitted plan left out, which the frame at Fit waits for, and
+        // with the detail's the frame zoomed; their jobs are added once the render has
+        // planned (decision 179).
+        let fitted_deferred = !plan.deferred.is_empty();
+        self.setup.planned = plan.deferred.clone();
+        if let Some((_, _, planned)) = &detail {
+            self.setup.planned.extend(planned.deferred.iter().cloned());
+        }
         // The readouts of `reading`, hosted where their operation would run.
         readouts::host(&mut plan, &reading, self.operations, &bound.order);
         open.viewport.fitted_limits = Some(fitted_limits);
@@ -1157,6 +1173,7 @@ impl Engine {
             if let Some(counted) = counted {
                 results.count_beside(scale, counted);
             }
+            self.setup.planned.extend(rounds.deferred().cloned());
             // During a gesture, a change that would rerun a whole-image round leaves the
             // detail as it is, pending, and the frame is the fitted one, as at Fit (decision
             // 99): the drag runs no round, and the detail, its rounds run, follows the
@@ -1532,6 +1549,7 @@ impl Engine {
                 place: FramePlace::detail(extent, region, scale),
                 overview,
                 detail_pending: pending.is_some(),
+                setup_pending: !self.setup.planned.is_empty(),
             }));
         }
         // At Fit the detail pipeline is kept, not rendered; past it, a gesture's change
@@ -1619,6 +1637,7 @@ impl Engine {
             place,
             overview: None,
             detail_pending,
+            setup_pending: fitted_deferred,
         }))
     }
 }

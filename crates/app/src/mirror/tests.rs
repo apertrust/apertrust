@@ -493,6 +493,7 @@ fn a_frame_replaces_the_last_and_clears_the_failure() {
         },
         overview: None,
         detail_pending: false,
+        setup_pending: false,
     };
     let mut m = mirror();
     m.apply(Event::Opened(photo(1)));
@@ -1723,6 +1724,7 @@ fn gpu_frame(through: u64) -> Option<Frame> {
         },
         overview: None,
         detail_pending: false,
+        setup_pending: false,
     })
 }
 

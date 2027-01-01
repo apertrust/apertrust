@@ -1252,6 +1252,7 @@ pub fn prepare(
             scratch: vec![Scratch::new(16); 2],
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         });
     }
 
@@ -1342,6 +1343,7 @@ pub fn prepare(
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

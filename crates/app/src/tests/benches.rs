@@ -865,7 +865,7 @@ impl Bench {
         extent: [u32; 2],
         pixel: impl Fn(u32, u32) -> [f32; 4],
     ) -> eframe::wgpu::Buffer {
-        self.drawn(extent, pixel, None)
+        self.drawn(extent, pixel, None, false)
     }
 
     /// [`Bench::frame_drawn`], zoomed past Fit: the detail's frame with its overview, black,
@@ -876,15 +876,27 @@ impl Bench {
         pending: bool,
         pixel: impl Fn(u32, u32) -> [f32; 4],
     ) -> eframe::wgpu::Buffer {
-        self.drawn(extent, pixel, Some(pending))
+        self.drawn(extent, pixel, Some(pending), false)
     }
 
-    /// [`Bench::frame_drawn`], with an overview where `detail` says whether it is pending.
+    /// [`Bench::frame_drawn`], rendered while an operation's setup work runs as a job,
+    /// pending (`Frame::setup_pending`, decision 179).
+    pub(super) fn setup_pending_drawn(
+        &self,
+        extent: [u32; 2],
+        pixel: impl Fn(u32, u32) -> [f32; 4],
+    ) -> eframe::wgpu::Buffer {
+        self.drawn(extent, pixel, None, true)
+    }
+
+    /// [`Bench::frame_drawn`], with an overview where `detail` says whether it is pending,
+    /// and pending on an operation's setup where `setup`.
     fn drawn(
         &self,
         extent: [u32; 2],
         pixel: impl Fn(u32, u32) -> [f32; 4],
         detail: Option<bool>,
+        setup: bool,
     ) -> eframe::wgpu::Buffer {
         use apertrust_engine::session::{Frame, Overview};
         use eframe::wgpu;
@@ -928,6 +940,7 @@ impl Bench {
                 height,
             }),
             detail_pending: detail == Some(true),
+            setup_pending: setup,
         }));
         buffer
     }

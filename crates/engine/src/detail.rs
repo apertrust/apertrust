@@ -59,7 +59,7 @@ use crate::compute::{ComputeError, GpuImage, Timings};
 use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
 use crate::pipeline::{
-    self, AsRegion, Chunking, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
+    self, AsRegion, Chunking, Deferred, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
     PlannedOperation, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
     takes_a_first_round,
 };
@@ -242,6 +242,11 @@ impl Rounds {
     /// Whether no round runs.
     pub fn is_empty(&self) -> bool {
         self.due.is_empty()
+    }
+
+    /// The setup work its tiles' plans left out (decision 179), with repeats.
+    pub fn deferred(&self) -> impl Iterator<Item = &Deferred> {
+        (self.due.iter()).flat_map(|due| due.plans.iter().flat_map(|plan| &plan.deferred))
     }
 
     /// The operations whose rounds run, in order.

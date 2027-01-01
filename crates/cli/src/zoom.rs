@@ -26,8 +26,9 @@
 //! its exact frame after it, each timed from the command (decision 99); with
 //! `--pan-after` a pan one view across follows each at once, timed to its exact frame.
 //! `--idle` then sends nothing for a while, so a round run area by area can finish its
-//! rest. It writes the zoomed frame with `--png`, never a pending one. The photo is opened
-//! through a link in a folder of its own, so its edit is never written beside it.
+//! rest. It writes the zoomed frame with `--png`, never a pending one, its detail's or an
+//! operation's setup's (decision 179). The photo is opened through a link in a folder of
+//! its own, so its edit is never written beside it.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -304,16 +305,20 @@ impl Client {
     }
 
     /// [`Self::frame`], past a pending frame: the one that is not, as a headless client
-    /// that keeps a view's frame waits for it (decision 99).
+    /// that keeps a view's frame waits for it, whether its detail (decision 99) or an
+    /// operation's setup (decision 179) was pending.
     fn settled(&mut self, sent: u64) -> Result<(Frame, Instant)> {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             let (frame, at) = self.frame(sent)?;
-            if !frame.detail_pending {
+            if !frame.detail_pending && !frame.setup_pending {
                 return Ok((frame, at));
             }
             if Instant::now() > deadline {
-                bail!("no frame that is not pending within two minutes");
+                bail!(
+                    "no frame that is not pending within two minutes: {}",
+                    pending(&frame)
+                );
             }
             self.pump(Duration::from_millis(50))?;
         }
@@ -425,6 +430,16 @@ fn number(values: &Values, tool: &str, control: &str) -> Option<f32> {
 /// the first timed step would turn it on.
 fn starts_at_from(on: bool, value: Option<f32>, from: f32) -> bool {
     on && value == Some(from)
+}
+
+/// What `frame`, pending, waits for: its detail (decision 99), or an operation's setup
+/// work, running as a job (decision 179).
+fn pending(frame: &Frame) -> &'static str {
+    if frame.setup_pending {
+        "an operation's setup was still running"
+    } else {
+        "its detail was still pending"
+    }
 }
 
 /// Whether `frame` is an interim: the detail, pending, with its overview, the exact frame
@@ -702,8 +717,14 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
     let (width, height) = options.bounds;
     let resize = client.session.send(Command::Resize { width, height });
     let (mut fitted, _) = client.frame(resize)?;
+    // A frame an operation's setup left pending said as such (decision 179).
+    let setup = if fitted.setup_pending {
+        ", an operation's setup pending"
+    } else {
+        ""
+    };
     println!(
-        "At Fit: {}×{}, {:.1} ms GPU",
+        "At Fit: {}×{}, {:.1} ms GPU{setup}",
         fitted.width,
         fitted.height,
         gpu_ms(&fitted)

@@ -1204,6 +1204,7 @@ fn laid_out_passes(
             scratch: vec![Scratch::new(16); 3],
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         };
         return (prepared, Vec::new());
     }
@@ -1579,6 +1580,7 @@ fn laid_out_passes(
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     };
     (prepared, places.groups)
 }

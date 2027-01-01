@@ -67,6 +67,13 @@ pub trait Operation: Send + Sync {
         input: &ImageDesc,
     ) -> Result<Prepared, PrepareError>;
 
+    /// Runs setup work a `prepare` left out where [`ImageContext::defer_setup`] was set,
+    /// one of [`Prepared::deferred`] (decision 179), on a job's worker, and keeps the result
+    /// where this operation's next `prepare` finds it: no GPU and nothing returned, the
+    /// session planning the live frame again once it has run. The default does nothing, for
+    /// an operation that never defers.
+    fn run_setup(&self, _work: &SetupWork) {}
+
     /// The profile `params` write the pipe's output in, as colorout reports its `type`'s
     /// (decision 26): the planner asks every instance before any `prepare` and hands the
     /// last answer to every `prepare` as [`ImageContext::output_profile`]. `None`, the
@@ -359,6 +366,19 @@ pub struct Prepared {
     /// on the input's description or the fields the planner sets for one plan, and change
     /// no pass. Empty for most.
     pub notes: Vec<Note>,
+    /// The setup work it left out where [`ImageContext::defer_setup`] is set (decision 179),
+    /// the passes rendering as they can without it, which a job runs through
+    /// [`Operation::run_setup`]. Empty for most, and wherever `defer_setup` is false.
+    pub deferred: Vec<SetupWork>,
+}
+
+/// Setup work that may take long, which `prepare` left out of a plan the engine thread
+/// builds (decision 179): plain data, the operation's own bytes naming the work, enough for
+/// its [`Operation::run_setup`] to run it, and what the session's job is deduplicated by
+/// with the operation's id.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SetupWork {
+    pub key: Vec<u8>,
 }
 
 impl Prepared {
@@ -370,6 +390,7 @@ impl Prepared {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         }
     }
 }

@@ -137,6 +137,7 @@ mod save;
 mod scopes;
 mod seams;
 mod selection;
+mod setup;
 mod styles;
 mod summary;
 mod text_choices;
@@ -324,6 +325,9 @@ struct Engine {
     size: Option<(u32, u32)>,
     /// The view and its zoom (decision 99): one per session, kept across photos.
     view: view::State,
+    /// What the live frame waits for of the operations' setup work, run as jobs (decision
+    /// 179).
+    setup: setup::Setup,
     /// The interpolator every warp samples with, `processing.warp_interpolator` (decision
     /// 123), which each photo's image context takes as it arrives, and an export's
     /// ([`Command::WarpInterpolator`]).
@@ -967,6 +971,7 @@ impl Engine {
             load: open::files(),
             size: None,
             view: view::State::new(view.anticipate_move, view.ceiling),
+            setup: setup::Setup::default(),
             warp_interpolator: view.warp_interpolator,
             lower_slow_drags: view.lower_slow_drags,
             freeze_slow_drags: view.freeze_slow_drags,
@@ -1086,6 +1091,15 @@ impl Engine {
             self.settle_stale_frame(&refreshed);
             events.extend(refreshed);
         }
+        // The live frame planned again where a setup job ended and the frame shown waits
+        // for one (decision 179), in a turn that published no frame: one it published was
+        // planned with what the job kept.
+        let published = events.iter().any(|e| matches!(e, Event::Frame(_)));
+        if self.setup_due() && !published {
+            let exact = self.guarded(|engine| engine.setup_frame());
+            events.extend(exact);
+        }
+        self.setup.ended = false;
         // The fitted frame a detail frame went out without, in a turn that rendered nothing
         // else: the detail's frame is with the client by then (decision 99). Before memory
         // is freed, in the same turn, so the frame shown is the edit's.
@@ -2702,6 +2716,10 @@ impl Open {
 #[cfg(any(test, feature = "testing"))]
 pub mod testing {
     use super::*;
+
+    mod deferring;
+
+    pub use deferring::{Deferring, Holding, KEY};
 
     /// Starts a session as [`Session::start`] does, within the engine's default budget and
     /// with no disk cache, whose every raw is the tools crate's synthetic photo, 96 × 72

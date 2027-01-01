@@ -304,6 +304,7 @@ impl Operation for Highlights {
             scratch,
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 }

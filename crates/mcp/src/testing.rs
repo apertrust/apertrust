@@ -20,6 +20,7 @@
 use std::sync::mpsc;
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
+use apertrust_plugin::Operation;
 use apertrust_tools::ProcessingTool;
 
 use crate::access::Level;
@@ -36,6 +37,15 @@ pub fn adapter_among(
     level: Level,
     tools: &'static [&'static dyn ProcessingTool],
 ) -> Option<Adapter> {
+    adapter_of(level, apertrust_operations::OPERATIONS, tools)
+}
+
+/// [`adapter`] over a session rendering `operations` and editing with `tools`.
+pub fn adapter_of(
+    level: Level,
+    operations: &'static [&'static dyn Operation],
+    tools: &'static [&'static dyn ProcessingTool],
+) -> Option<Adapter> {
     let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
         eprintln!("no GPU adapter: a session needs one");
         return None;
@@ -43,7 +53,7 @@ pub fn adapter_among(
     let (woken, wakes) = mpsc::channel();
     let session = apertrust_engine::session::testing::start(
         gpu.clone(),
-        apertrust_operations::OPERATIONS,
+        operations,
         tools,
         "0.1.0",
         move || {

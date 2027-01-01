@@ -60,7 +60,7 @@ use apertrust_color::interpolation::Interpolator;
 use apertrust_plugin::{
     Binding, Domain, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
     Operation, Param, ParamValues, Pass, PassKind, PrepareError, Prepared, Provenance, Resource,
-    Schema, Scratch, Slot, Stage, TextChoices, Unavailable, Value, WarpInterpolator,
+    Schema, Scratch, SetupWork, Slot, Stage, TextChoices, Unavailable, Value, WarpInterpolator,
 };
 pub use geometry::{LensGeometry, LensfunGeometry};
 pub use setup::{
@@ -103,6 +103,12 @@ impl Operation for Lens {
         input: &ImageDesc,
     ) -> Result<Prepared, PrepareError> {
         prepare(params, image, input)
+    }
+
+    /// A search of the Lensfun method's distort mode a plan on the engine thread deferred
+    /// ([`lensfun::run_setup`], decision 179).
+    fn run_setup(&self, work: &SetupWork) {
+        lensfun::run_setup(work);
     }
 
     /// Only the Lensfun method gives notes ([`lensfun::NOTES`]): the embedded method and
@@ -550,6 +556,7 @@ pub fn prepare(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         });
     }
     // The gain alone: no knots, no flags for the kernel, so the derivative entry points,
@@ -602,6 +609,7 @@ pub fn prepare(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         });
     }
     let mut passes = Vec::new();
@@ -627,6 +635,7 @@ pub fn prepare(
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

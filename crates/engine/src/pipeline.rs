@@ -73,9 +73,9 @@ pub(crate) use plan::{
     input_profile, plan_as,
 };
 pub use plan::{
-    BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
-    PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window, detail_image,
-    detail_instances, extent, moves_pixels, plan, plan_held,
+    BUDGET, Buffer, Deferred, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map,
+    Pipe, Plan, PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window,
+    detail_image, detail_instances, extent, moves_pixels, plan, plan_held,
 };
 pub(crate) use readouts::Asked;
 use readouts::{CompiledReadout, CountedKeys};

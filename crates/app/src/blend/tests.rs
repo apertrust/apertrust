@@ -217,6 +217,7 @@ fn framed(buffer: wgpu::Buffer, size: [u32; 2], through: u64) -> Frame {
         },
         overview: None,
         detail_pending: false,
+        setup_pending: false,
     }
 }
 
@@ -422,6 +423,29 @@ fn a_frame_whose_place_moves_is_a_cut() {
     assert!(blend.runs(0.06));
     blend.show(&next, elsewhere[1], 0.06, DISPLAY, 0.1, || false);
     assert!(!blend.runs(0.06));
+}
+
+#[test]
+fn a_frame_pending_on_an_operation_s_setup_and_the_step_after_it_are_cuts() {
+    // Steps' frames rendered while Lens correction's search runs as a job (decision 179):
+    // each drawn at once, as the next step's after them, which is not pending.
+    let mut blend = blend_after(&steps(4));
+    let pending = |through| Frame {
+        setup_pending: true,
+        ..frame(FITTED, through)
+    };
+    show(&mut blend, &pending(1), 0.1);
+    assert!(!blend.runs(0.1), "the pending frame cuts");
+    show(&mut blend, &pending(2), 0.2);
+    assert!(
+        !blend.runs(0.2),
+        "a pending frame cuts from one pending too"
+    );
+    show(&mut blend, &frame(FITTED, 3), 0.3);
+    assert!(!blend.runs(0.3), "the frame after them cuts");
+    // The step after that blends again.
+    show(&mut blend, &frame(FITTED, 4), 0.4);
+    assert!(blend.runs(0.4));
 }
 
 #[test]

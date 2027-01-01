@@ -25,7 +25,7 @@ use apertrust_base::wire::Id;
 use apertrust_plugin::{
     AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Interim, Kernel, NotPorted,
     Note, Operation, OutputProfile, ParamError, ParamValues, Pass, PipeKind, PrepareError,
-    Resource, Slot, Stage, Unavailable,
+    Resource, SetupWork, Slot, Stage, Unavailable,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -442,6 +442,18 @@ pub struct Plan {
     /// 171): its operation, its instance's number and its notes, after how many of
     /// [`Self::operations`] it comes, so [`Plan::notes`] keeps pipeline order.
     pub left_out_notes: Vec<(usize, &'static str, u32, Vec<Note>)>,
+    /// The setup work its operations' `prepare` left out (decision 179), each with its
+    /// operation, once however many tiles prepare it, those of an instance left out of the
+    /// plan among them; empty where [`ImageContext::defer_setup`] is false.
+    pub deferred: Vec<Deferred>,
+}
+
+/// Setup work an operation's `prepare` left out of a plan the engine thread builds
+/// (decision 179): the operation's id and the work, which the session runs as a job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deferred {
+    pub operation: &'static str,
+    pub work: SetupWork,
 }
 
 impl Plan {

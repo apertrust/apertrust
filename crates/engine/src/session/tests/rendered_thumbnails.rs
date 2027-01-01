@@ -238,6 +238,38 @@ fn a_saved_edit_zoomed_past_fit_waits_for_fit() {
     remove(&path);
 }
 
+/// A saved edit's thumbnail waits for the setup work its plan left out (decision 179): no
+/// still while that work's job is held, however long the edit has settled; once the job
+/// ends it is due at once, and rendered from the plan with the work done.
+#[test]
+fn a_thumbnail_waits_for_its_operations_setup() {
+    use crate::session::testing::Deferring;
+    let deferring = Deferring::new();
+    let path = scratch("rendered-setup");
+    std::fs::write(&path, b"synthetic raw").unwrap();
+    let operations = deferring.among(OPERATIONS);
+    let mut driven = Driven::among(gpu(), operations, &[&Sample], ViewOptions::default());
+    // After the session, so it drops first should the test fail.
+    let holding = deferring.hold();
+    let cache = with_cache(&mut driven, path.parent().unwrap());
+    driven.open(&path);
+    driven.run([set("brightness", ControlValue::Number(0.8), true)]);
+    driven.engine.writer.flush(None);
+    let hash = library_hash(&sidecar::path_for(&path));
+    settled(&mut driven, &path);
+    driven.engine.thumbnail_tick(false);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 0);
+    holding.release();
+    driven.pump(|_, events| {
+        (events.iter()).any(|e| matches!(e, Event::Frame(frame) if !frame.setup_pending))
+    });
+    written(&mut driven, &cache, &path, &hash);
+    assert_eq!(driven.engine.thumbnails.rendered.stills, 1);
+    assert_eq!(deferring.runs(), 1);
+    drop(driven);
+    remove(&path);
+}
+
 #[test]
 fn a_saved_edit_settles_once_and_updates_the_requested_cell() {
     let (mut driven, cache, path) = cached("rendered-settle");

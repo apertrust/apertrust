@@ -258,6 +258,7 @@ impl Operation for Crop {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 
