@@ -59,7 +59,7 @@ Output Colour Profile is the tool `output_colour_profile`, version 1. It is dark
 
 Tool `output_colour_profile`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-output_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web."
+Its header's tooltip says what it does (`tool-output_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Converts the finished picture into the colours of the file you export." It adds when to reach for it (`tool-output_colour_profile-when`): "Usually left at sRGB."
 
 It is darktable's output color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets, and shows one control, Export profile, here under its label in British English (decision 29). Its tab is the Complete workspace's Raw, last, after Input Colour Profile (decision 38; [README.md](README.md), Raw).
 

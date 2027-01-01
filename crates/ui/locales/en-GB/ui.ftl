@@ -174,15 +174,8 @@ section-unpinned = { $tool } unpinned in { $tab }
 section-moved-to = { $tool } moved to { $tab }
 section-hidden = { $tool } hidden
 section-shown = { $tool } shown in { $tab }
-# A section header's tooltip (docs/gui.md, The header's tooltip): its rows' labels, and a
-# row as screen readers hear it.
-section-about-kind = Kind
-section-about-works-on = Works on
-section-about-measures = Measures
-section-about-input = Input
-section-about-process = Process
-section-about-output = Output
-section-about-row = { $label }: { $value }
+# A section header's tooltip (docs/gui.md, The header's tooltip): the labels on its photo and
+# its link to the Guide.
 section-about-before = Before
 section-about-after = After
 section-about-mosaic = Mosaic

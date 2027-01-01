@@ -83,7 +83,7 @@ Every control id is the English label in snake_case (decision 136). The full tab
 
 Tool `exposure`, version 3. It works on layers. Automatic mode is its one automatic mode, and auto adjust is its picker read once over its default area (decisions 88 and 143; [Auto adjust](#auto-adjust)). It drives one operation, `exposure`, which an unedited photo runs, and owns every parameter of it.
 
-Its header's tooltip says what it is for (`tool-exposure-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colours. Usually the first tool to reach for."
+Its header's tooltip says what it does (`tool-exposure-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo, as if exposed differently in the camera." It adds when to reach for it (`tool-exposure-when`): "Usually the first tool to reach for."
 
 It is darktable's exposure module in the first pass (decision 2: rewrite first, improve later). Every control `gui_init` shows is on one untitled tab. Its page is the board's in place of darktable's (decisions 29 and 88), top to bottom:
 

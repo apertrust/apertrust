@@ -83,7 +83,7 @@ Each control is one `colorbalancergb` parameter, shown as darktable's slider sho
 
 Tool `colour_balance` (decisions 135 and 136), version 2, its title Colour Balance, without darktable's RGB. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Grades colour: tints the shadows, mid-tones and highlights separately, each picked out by its zone, and sets the whole photo's vibrance, saturation and brightness. Reach for it to give a photo its colour mood."
+Its header's tooltip says what it does (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Tints the shadows, mid-tones and highlights apart." It adds when to reach for it (`tool-colour_balance-when`): "To give a photo its colour mood."
 
 It is darktable's color balance rgb in the first pass (decision 2). It is a darktable tool with a page of Apertrust's own (decisions 131 and 138): two tabs, Master and Colour grading, and under both an options group, Tonal ranges, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
 

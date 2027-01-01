@@ -69,7 +69,7 @@ Orientation is the tool `orientation`, version 1. It is darktable's orientation 
 
 Tool `orientation`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-orientation-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the photo a quarter turn at a time, or mirrors it. Reach for it when a photo shows on its side."
+Its header's tooltip says what it does (`tool-orientation-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the photo a quarter turn at a time, or mirrors it." It adds when to reach for it (`tool-orientation-when`): "When a photo shows on its side."
 
 It is darktable's orientation in the first pass (decision 2), its page as darktable draws it but for the guides widget it leaves out ([Deliberate differences](#deliberate-differences)). It has no tabs, sections or sliders. It has its transform label, a reset label of the stored orientation, with darktable's four buttons on the same line: rotate 90° anticlockwise, rotate 90° clockwise, flip horizontally and flip vertically (`gui_init`, `flip.c:596`).
 

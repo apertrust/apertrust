@@ -97,7 +97,7 @@ The full table, with digits, conditions and tooltips, is in [Controls](#controls
 
 Tool `lens_correction`, version 1, switched, background only, no Auto. Its reference is darktable 5.8.0 (tag `release-5.8.0`, decision 166), where every other tool's is 5.6.2. In parts: the embedded method's binding, Only manual vignette, the manual vignette's rows and the Lensfun method are built, for 0.1, and the rest of the embedded method follows, for 0.2 (Phase 3) ([Built and planned](#built-and-planned)).
 
-Its header's tooltip (`tool-lens_correction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Corrects the lens's distortion, colour fringes and dark corners, from the corrections the raw carries or from the Lensfun database." darktable's description, "correct lenses optical flaws", is too short to tell a person when to reach for it.
+Its header's tooltip (`tool-lens_correction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Corrects the lens’s distortion, colour fringes and dark corners." and, for when to reach for it (`tool-lens_correction-when`), "Usually on: the raw carries its corrections." darktable's description, "correct lenses optical flaws", is too short to tell a person when to reach for it.
 
 Find Tool… and the Tools panel's search match darktable's aliases, "vignette", "chromatic aberrations" and "distortion" (decision 136).
 

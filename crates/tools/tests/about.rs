@@ -440,21 +440,18 @@ fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
     }
 }
 
-/// The utilities whose headers say nothing yet, their sentences a design question of their
-/// own: Collections and Export, which joined [`UTILITIES`] with no tooltip, as each is
-/// drawn (decision 93).
-const SAYS_NOTHING: [&str; 2] = ["collections", "export"];
-
 #[test]
-fn every_tool_and_utility_says_what_it_is_for_in_every_language() {
-    let ids = TOOLS
+fn every_tool_and_utility_says_what_and_when_in_every_language() {
+    let ids: Vec<&str> = TOOLS
         .iter()
         .map(|tool| tool.definition().tool.id)
         .chain(UTILITIES.iter().map(|utility| utility.tool.id))
-        .filter(|id| !SAYS_NOTHING.contains(id));
-    let mut wanted: Vec<String> = ids.map(messages::description).collect();
+        .collect();
+    let mut wanted: Vec<String> = ids.iter().copied().map(messages::description).collect();
+    wanted.extend(ids.iter().copied().map(messages::when));
     wanted.extend(Kind::ALL.map(|kind| kind.message().to_owned()));
     wanted.extend(WorksOn::ALL.map(|place| place.message().to_owned()));
+    wanted.extend(WorksOn::ALL.map(|place| place.tag_message().to_owned()));
     wanted.extend(Line::ALL.map(Line::message));
     for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
         let words = Translator::new(locale);
@@ -483,22 +480,40 @@ fn darktable_s_lines_read_as_darktable_writes_and_translates_them() {
     }
 }
 
-/// A sentence or two, in the style `docs/gui.md`'s "The header's tooltip" gives: no darktable words, and a line's worth
-/// at most twice over.
+/// A sentence or two, in the style `docs/gui.md`'s "The header's tooltip" gives: no
+/// darktable words, and a line's worth at most twice over.
 #[test]
-fn each_description_is_a_sentence_or_two() {
+fn each_description_and_when_is_a_sentence_or_two() {
     let english = Translator::new(Locale::EnGb);
     let ids = TOOLS
         .iter()
         .map(|tool| tool.definition().tool.id)
-        .chain(UTILITIES.iter().map(|utility| utility.tool.id))
-        .filter(|id| !SAYS_NOTHING.contains(id));
+        .chain(UTILITIES.iter().map(|utility| utility.tool.id));
     for id in ids {
-        let text = english.text(&messages::description(id));
-        let sentences = text.matches(". ").count() + usize::from(text.ends_with('.'));
-        assert!((1..=2).contains(&sentences), "{id}: {text}");
-        for word in ["darktable", "scene-referred", "display-referred", "module"] {
-            assert!(!text.contains(word), "{id} says {word}: {text}");
+        for message in [messages::description(id), messages::when(id)] {
+            let text = english.text(&message);
+            let sentences = text.matches(". ").count() + usize::from(text.ends_with('.'));
+            assert!((1..=2).contains(&sentences), "{message}: {text}");
+            for word in ["darktable", "scene-referred", "display-referred", "module"] {
+                assert!(!text.contains(word), "{message} says {word}: {text}");
+            }
         }
     }
+}
+
+/// The tags say where a tool works in the words Curves and Levels use for where they run
+/// (decision 151).
+#[test]
+fn the_tags_are_the_words_curves_and_levels_use() {
+    let english = Translator::new(Locale::EnGb);
+    let tags = WorksOn::ALL.map(|place| english.text(place.tag_message()));
+    assert_eq!(
+        tags,
+        [
+            "Raw data",
+            "Captured light",
+            "Captured light → Final tones",
+            "Final tones"
+        ]
+    );
 }

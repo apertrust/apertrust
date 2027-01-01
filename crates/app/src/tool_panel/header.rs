@@ -20,8 +20,7 @@
 //! title, its ↺'s name and its tooltip; and a processing tool's rocker (decision 115).
 
 use apertrust_engine::session::ToolState;
-use apertrust_tools::about::{self, Facts, WorksOn};
-use apertrust_tools::utility;
+use apertrust_tools::about::WorksOn;
 use apertrust_tools::{Reset, ToolDefinition, ToolbarItem, messages};
 use apertrust_ui::components::{self as parts, Rocker, RockerForm, Section, SectionAction};
 use apertrust_ui::i18n::Args;
@@ -234,6 +233,16 @@ pub fn pressed(
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
             SectionAction::AutoAdjust => Some(Pressed::AutoAdjust),
+            // The tooltip's link opens the tool's page in the Guide as ⋯'s Help does, run on
+            // this tool by the shell, where the tool has a header in the layout.
+            SectionAction::Guide => {
+                if registry.is_some() {
+                    ask_layout(ui.ctx(), |asked| {
+                        asked.run.push((tool.id, ActionId::SECTION_HELP));
+                    });
+                }
+                None
+            }
             // A declared button runs its action as ⋯'s item does.
             SectionAction::Button(at) => declared(tool)
                 .nth(*at)
@@ -489,50 +498,25 @@ pub fn rocker(applied: Applied, name: &str, accent: bool) -> Rocker<'_> {
 }
 
 /// What the header's tooltip of the tool or utility `id` says (`docs/gui.md`, The header's
-/// tooltip), in `words`: its sentence; for a utility ([`apertrust_tools::utility::UTILITIES`]),
-/// that it edits nothing and what it measures; for a tool with `facts`, its
-/// kind and what it works on in plain words, `works_on`, which its facts give but where its
-/// Works on chooses (`ProcessingTool::works_on`, decision 151), and darktable's lines word
-/// for word, a tool of Apertrust's own giving its own in darktable's words; for a tool with
-/// none, its sentence alone.
-pub fn about(
-    words: &Translator,
-    id: &str,
-    facts: Option<&Facts>,
-    works_on: Option<WorksOn>,
-) -> parts::About {
-    let description = words.text(&messages::description(id));
-    if let Some(utility) = utility::utility(id) {
-        // A utility's own Kind line where its words hold one, as the Metadata tool's, which
-        // writes the photos' metadata (decision 110); else that it edits nothing.
-        let own = format!("tool-{id}-kind");
-        let kind = if words.has(&own) {
-            words.text(&own)
-        } else {
-            words.text(about::Kind::EditsNothing.message())
-        };
-        return parts::About {
-            description,
-            kind: Some(kind),
-            place: utility
-                .measures
-                .map(|place| parts::Place::Measures(words.text(place.message()))),
-            facts: None,
-        };
-    }
-    let Some(facts) = facts else {
-        return parts::About {
-            description,
-            ..Default::default()
-        };
-    };
+/// tooltip), in `words`: what it does and when to reach for it, one line each
+/// (`messages::description` and `messages::when`), the tag for where it works, `works_on`,
+/// which a processing tool's facts give but where its Works on chooses
+/// (`ProcessingTool::works_on`, decision 151), and whether it has a page in the Guide, which
+/// the tooltip's link opens. A utility, which works on nothing, has no tag.
+pub fn about(words: &Translator, id: &str, works_on: Option<WorksOn>) -> parts::About {
     parts::About {
-        description,
-        kind: Some(words.text(facts.kind().message())),
-        place: works_on.map(|place| parts::Place::WorksOn(words.text(place.message()))),
-        facts: Some(
-            [facts.input, facts.process, facts.output].map(|fact| words.text(&fact.message())),
-        ),
+        what: words.text(&messages::description(id)),
+        when: words.text(&messages::when(id)),
+        tag: works_on.map(|place| parts::AboutTag {
+            text: words.text(place.tag_message()),
+            tint: match place {
+                WorksOn::Raw => parts::Tint::Raw,
+                WorksOn::Scene => parts::Tint::Scene,
+                WorksOn::SceneToDisplay => parts::Tint::SceneToDisplay,
+                WorksOn::Display => parts::Tint::Display,
+            },
+        }),
+        guide: apertrust_tools::help::tool(id).is_some(),
     }
 }
 

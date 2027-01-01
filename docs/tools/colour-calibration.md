@@ -4,7 +4,7 @@
 
 ### What the tool is
 
-Colour Calibration is the tool `colour_calibration`, version 2 (decisions 27, 143 and 156). Its header's tooltip says what it is for (`tool-colour_calibration-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast."
+Colour Calibration is the tool `colour_calibration`, version 2 (decisions 27, 143 and 156). Its header's tooltip says what it does (`tool-colour_calibration-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adapts the photo to the colour of the light." It adds when to reach for it (`tool-colour_calibration-when`): "To remove a colour cast, as under street lights."
 
 - **The operation** is `channelmixerrgb` (working 28.5, [../ports/channelmixerrgb.md](../ports/channelmixerrgb.md)). The tool owns every parameter of it. It covers the light the photo is adapted for, a channel mix, a camera calibration's matrix and a black and white conversion. The raw-stage white balance is White Balance's ([white-balance.md](white-balance.md)), as in darktable.
 - **It is darktable's color calibration,** with its page in two tabs, Adaptation and Mixer, in place of darktable's seven (decision 27). The processing is darktable's master at 19b8bd7bcd, which 5.8.0 holds, checked against 5.8.0. It follows White Balance's light unless a light is chosen here: From White Balance is its default on a colour raw.
@@ -82,7 +82,7 @@ Every control is darktable's parameter as it is, with darktable's hard range and
 
 Tool `colour_calibration`, version 2. Background only. Its auto adjust is a compute over the estimator it shares with White Balance, the light along the daylight locus under which the most of the photo comes out grey ([Auto adjust](#auto-adjust); decision 156).
 
-Its header's tooltip says what it is for (`tool-colour_calibration-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast."
+Its header's tooltip says what it does (`tool-colour_calibration-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adapts the photo to the colour of the light." It adds when to reach for it (`tool-colour_calibration-when`): "To remove a colour cast, as under street lights."
 
 It is darktable's color calibration with its page in two tabs, Adaptation and Mixer, in place of its seven (decision 27; [README.md](README.md), Colour Calibration), over the processing of darktable's master at 19b8bd7bcd, which 5.8.0 holds and its cases are checked against: it follows White Balance's light unless a light is chosen here (From White Balance, its default on a colour raw). Its Adaptation tab's page, darktable's CAT tab, becomes Apertrust's own with the page over darktable 5.8 ([The page over darktable 5.8](#the-page-over-darktable-58), planned). It owns every parameter of its operation, `channelmixerrgb` (working 28.5, `docs/ports/channelmixerrgb.md`). It covers the light the photo is adapted for, a channel mix, a camera calibration's matrix and a black and white conversion. The raw-stage white balance is White Balance's ([white-balance.md](white-balance.md)), as in darktable.
 

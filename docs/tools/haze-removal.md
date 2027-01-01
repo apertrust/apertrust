@@ -62,7 +62,7 @@ Each control is one `hazeremoval` parameter as darktable shows it, with no facto
 
 Tool `haze_removal`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-haze_removal-description`, [gui.md](../gui.md#the-headers-tooltip)): "Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out."
+Its header's tooltip says what it does (`tool-haze_removal-description`, [gui.md](../gui.md#the-headers-tooltip)): "Clears haze and fog, bringing back contrast and colour." It adds when to reach for it (`tool-haze_removal-when`): "For a landscape that looks washed out."
 
 It is darktable's haze removal in the first pass (decision 2). darktable's page has no tabs, sections or presets, only two sliders, here in `gui_init`'s order under darktable's labels: Strength and Distance (decision 29).
 

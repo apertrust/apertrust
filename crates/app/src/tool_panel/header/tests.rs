@@ -21,6 +21,7 @@ use crate::testing::actions::{bound, registry};
 use crate::testing::tool_panel::{Panel, VIGNETTING, panel, set, untouched, vignetting};
 use crate::tool_panel::*;
 use apertrust_engine::session::ToolState;
+use apertrust_tools::about::WorksOn;
 use apertrust_tools::processing::curves::{CAPTURED_LIGHT, Curves, FINAL_TONES, WORKS_ON};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
@@ -34,53 +35,67 @@ use egui::{Key, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-/// A header's tooltip: a utility edits nothing and says what it measures, whatever
-/// facts it is given; a tool with facts has its rows; a tool with none has its sentence
-/// alone.
+/// A header's tooltip says what the tool does and when to reach for it; a processing tool
+/// has a tag for where it works, a utility none, and a tool with a page in the Guide has the
+/// link.
 #[test]
-fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
+fn a_header_s_tooltip_has_a_tag_for_a_tool_and_none_for_a_utility() {
     let words = Translator::new(apertrust_ui::Locale::EnGb);
-    let scopes = about(&words, "scopes", None, None);
-    assert_eq!(scopes.kind.as_deref(), Some("Edits nothing of its own"));
-    assert_eq!(
-        scopes.place,
-        Some(parts::Place::Measures("The finished picture".to_owned()))
-    );
-    assert_eq!(scopes.facts, None);
-    let facts = Exposure.definition().facts.as_ref();
-    let works_on = Exposure.works_on(&Exposure.definition().defaults());
-    let history = about(&words, "history", facts, works_on);
-    assert_eq!(history.kind.as_deref(), Some("Edits nothing of its own"));
-    assert_eq!((history.place, history.facts), (None, None));
+    let tag = |text: &str, tint| {
+        Some(parts::AboutTag {
+            text: text.to_owned(),
+            tint,
+        })
+    };
+    let scopes = about(&words, "scopes", None);
+    assert_eq!(scopes.what, words.text("tool-scopes-description"));
+    assert_eq!(scopes.when, words.text("tool-scopes-when"));
+    assert_eq!((scopes.tag, scopes.guide), (None, true));
+    // Every utility has its words, Collections' and Export's among them.
+    for utility in apertrust_tools::utility::UTILITIES {
+        let tooltip = about(&words, utility.tool.id, None);
+        assert!(
+            !tooltip.what.is_empty() && !tooltip.when.is_empty(),
+            "{}",
+            utility.tool.id
+        );
+        assert!(
+            tooltip.guide && tooltip.tag.is_none(),
+            "{}",
+            utility.tool.id
+        );
+    }
 
-    let exposure = about(&words, "exposure", facts, works_on);
+    let exposure = Exposure.works_on(&Exposure.definition().defaults());
+    let exposure = about(&words, "exposure", exposure);
+    assert_eq!(exposure.what, words.text("tool-exposure-description"));
+    assert_eq!(exposure.when, words.text("tool-exposure-when"));
+    assert_eq!(exposure.tag, tag("Captured light", parts::Tint::Scene));
+    let white_balance = about(&words, "white_balance", Some(WorksOn::Raw));
+    assert_eq!(white_balance.tag, tag("Raw data", parts::Tint::Raw));
+    let tints =
+        WorksOn::ALL.map(|place| about(&words, "exposure", Some(place)).tag.map(|t| t.tint));
     assert_eq!(
-        exposure.kind.as_deref(),
-        Some("Fixes a problem and shapes the look")
-    );
-    assert_eq!(
-        exposure.place,
-        Some(parts::Place::WorksOn("The light as captured".to_owned()))
-    );
-    assert_eq!(
-        exposure.facts.map(|lines| lines[1].clone()).as_deref(),
-        Some("linear, RGB")
+        tints,
+        [
+            Some(parts::Tint::Raw),
+            Some(parts::Tint::Scene),
+            Some(parts::Tint::SceneToDisplay),
+            Some(parts::Tint::Display)
+        ]
     );
 
-    let sample = about(&words, "sample", Sample.definition().facts.as_ref(), None);
-    assert_eq!(sample.description, words.text("tool-sample-description"));
-    assert_eq!(
-        (sample.kind, sample.place, sample.facts),
-        (None, None, None)
-    );
+    // A tool that is not a Guide page's has no link.
+    let sample = about(&words, "sample", None);
+    assert_eq!(sample.what, words.text("tool-sample-description"));
+    assert!(!sample.guide);
 }
 
-/// Curves' and Levels' headers say what their Works on chooses, The light as captured on
-/// Captured light and The finished picture on Final tones, in place of what darktable's
-/// description would give, their Input, Process and Output lines darktable's either way
-/// (decision 151).
+/// Curves' and Levels' headers tag what their Works on chooses, Captured light or Final
+/// tones, in place of what darktable's facts would give (decision 151), and say the rest
+/// alike.
 #[test]
-fn curves_and_levels_headers_say_what_their_works_on_chooses() {
+fn curves_and_levels_headers_tag_what_their_works_on_chooses() {
     let tools: [(&'static dyn ProcessingTool, &str); 2] =
         [(&Curves, "Curves"), (&Levels, "Levels")];
     for (tool, title) in tools {
@@ -92,21 +107,15 @@ fn curves_and_levels_headers_say_what_their_works_on_chooses() {
             header_said(&harness, title)
         };
         let (captured, finished) = (said(CAPTURED_LIGHT), said(FINAL_TONES));
-        assert!(
-            captured.contains("Works on: The light as captured"),
-            "{title}: {captured}"
-        );
-        assert!(
-            finished.contains("Works on: The finished picture"),
-            "{title}: {finished}"
-        );
-        let lines = |said: &str| -> Vec<String> {
-            (said.lines())
-                .filter(|line| !line.starts_with("Works on"))
-                .map(str::to_owned)
-                .collect()
-        };
-        assert_eq!(lines(&captured), lines(&finished), "{title}");
+        let lines = |said: &str| -> Vec<String> { said.lines().map(str::to_owned).collect() };
+        let (captured, finished) = (lines(&captured), lines(&finished));
+        assert_eq!(captured.len(), 4, "{title}: {captured:?}");
+        assert_eq!(captured[2], "Captured light", "{title}");
+        assert_eq!(finished[2], "Final tones", "{title}");
+        for at in [0, 1, 3] {
+            assert_eq!(captured[at], finished[at], "{title}");
+        }
+        assert_eq!(captured[3], format!("{title} in the Guide"));
     }
 }
 

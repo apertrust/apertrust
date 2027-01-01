@@ -72,7 +72,7 @@ Each control id is the label's words in snake_case, bound to the parameter's nam
 
 Tool `demosaic`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-demosaic-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the sensor’s mosaic of red, green and blue into full-colour pixels. Usually left as it is: change it when fine detail shows mazes or false colour."
+Its header's tooltip says what it does (`tool-demosaic-description`, [gui.md](../gui.md#the-headers-tooltip)): "Turns the sensor’s mosaic into full-colour pixels." It adds when to reach for it (`tool-demosaic-when`): "Usually left as it is."
 
 It is darktable's demosaic in the first pass (decision 2). It has darktable's page, which has no tabs or presets and one collapsible section: the controls in `gui_init`'s order under darktable's labels in British spelling, each row shown where darktable's `gui_changed` shows it (decision 29).
 

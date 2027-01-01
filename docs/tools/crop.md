@@ -66,7 +66,7 @@ The tool owns all six of the operation's parameters. Ids are the labels' English
 
 Tool `crop`, version 1, switched. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-crop-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the framing: keeps the part of the photo you choose, at an aspect or freehand."
+Its header's tooltip says what it does (`tool-crop-description`, [gui.md](../gui.md#the-headers-tooltip)): "Keeps the part of the photo you choose." It adds when to reach for it (`tool-crop-when`): "To trim the edges, or change the shape."
 
 It is darktable's crop in the first pass (decision 2), its page in darktable's order: the Aspect list, its end the frame's way up; Size, Apertrust's own; Show guides; and the Margins group, closed at first, as darktable's `plugins/darkroom/crop/expand_margins` is (`gui_init`, `crop.c:1252-1451`). Its tab is Geometry in both built-in workspaces, after Rotate and Perspective and before Orientation, in the one order they share (decisions 38 and 96).
 

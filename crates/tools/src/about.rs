@@ -15,14 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What a tool is for, as its header's tooltip says it (`docs/gui.md`, The header's
-//! tooltip): its own sentence (`tool-<tool>-description`), then darktable's facts about
-//! its module, [`Facts`], which
-//! [`ProcessingDefinition::facts`](crate::ProcessingDefinition::facts) holds. Two of the
-//! tooltip's rows say those facts in plain words through one mapping, so every tool says
-//! them alike: its [`Kind`], from darktable's purpose, and what it [`WorksOn`], from
-//! darktable's input and output. The other three are darktable's input, process and output
+//! tooltip): its own lines (`tool-<tool>-description`, `tool-<tool>-when`), and a tag for
+//! where it works, [`WorksOn`], from darktable's facts about its module, [`Facts`], which
+//! [`ProcessingDefinition::facts`](crate::ProcessingDefinition::facts) holds. The facts
+//! say it in plain words through one mapping, so every tool says it alike, as does its
+//! [`Kind`], from darktable's purpose. The Kind and darktable's input, process and output
 //! word for word, each a [`Line`] whose message is darktable's string and its own
-//! translations.
+//! translations, are for the tool's page in the Guide.
 //!
 //! A utility, a section that edits nothing (Scopes, History), has no definition: its
 //! words and what it measures are in [`crate::utility::UTILITIES`].
@@ -100,7 +99,7 @@ impl Purpose {
     }
 }
 
-/// The tooltip's Kind row: what a tool is for, in plain words.
+/// What a tool is for, in plain words: the Guide's Kind line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// darktable's corrective: "Fixes a problem".
@@ -140,7 +139,7 @@ impl Kind {
     }
 }
 
-/// The tooltip's Works on row, or a utility's Measures: the camera's raw data, the light as
+/// What a tool works on, which its header's tooltip tags: the camera's raw data, the light as
 /// captured (darktable's scene-referred), the finished picture (display-referred), or from
 /// the one to the other, as a tone mapper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,6 +165,16 @@ impl WorksOn {
             WorksOn::Scene => "tool-works-scene",
             WorksOn::SceneToDisplay => "tool-works-scene-to-display",
             WorksOn::Display => "tool-works-display",
+        }
+    }
+
+    /// The tag its header's tooltip shows for where the tool works: `tool-tag-<place>`.
+    pub fn tag_message(self) -> &'static str {
+        match self {
+            WorksOn::Raw => "tool-tag-raw",
+            WorksOn::Scene => "tool-tag-scene",
+            WorksOn::SceneToDisplay => "tool-tag-scene-to-display",
+            WorksOn::Display => "tool-tag-display",
         }
     }
 }

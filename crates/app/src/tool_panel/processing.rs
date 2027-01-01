@@ -164,7 +164,7 @@ pub fn section(
     let facts = definition.facts.as_ref();
     let works_on = catch_unwind(AssertUnwindSafe(|| tool.works_on(&values)))
         .unwrap_or_else(|_| facts.and_then(|facts| facts.works_on()));
-    let about = about(&words, id, facts, works_on);
+    let about = about(&words, id, works_on);
     let (photo, layout, unready) = (head.photo, head.layout, head.unready);
     let reset = editable && resettable;
     let presets = head.presets.clone().filter(|_| editable);

@@ -19,7 +19,7 @@
 //! name the header cuts and in a narrow window. The images are in `tests/snapshots`,
 //! accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test about`.
 
-use apertrust_ui::components::{About, Place, Section};
+use apertrust_ui::components::{About, AboutTag, Section, SectionAction, Tint};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme, Translator};
 use egui::accesskit::Role;
@@ -28,99 +28,34 @@ use egui::{Key, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-/// A tool's tooltip from its messages, as the app builds it from the tool's definition:
-/// its sentence, its kind, what it works on and darktable's lines.
-fn tool(tr: &Translator, id: &str, kind: &str, works: &str, facts: [&str; 3]) -> About {
+/// A tool's tooltip from its messages, as the app builds it from the tool's definition: what
+/// it does, when to reach for it, the tag for where it works and a link to the Guide.
+fn tool(tr: &Translator, id: &str, tag: &str, tint: Tint) -> About {
     About {
-        description: tr.text(&format!("tool-{id}-description")),
-        kind: Some(tr.text(&format!("tool-kind-{kind}"))),
-        place: Some(Place::WorksOn(tr.text(&format!("tool-works-{works}")))),
-        facts: Some(facts.map(|fact| tr.text(&format!("tool-fact-{fact}")))),
+        what: tr.text(&format!("tool-{id}-description")),
+        when: tr.text(&format!("tool-{id}-when")),
+        tag: Some(AboutTag {
+            text: tr.text(&format!("tool-tag-{tag}")),
+            tint,
+        }),
+        guide: true,
     }
-}
-
-fn scene_tool(tr: &Translator, id: &str, kind: &str, process: &str, output: &str) -> About {
-    tool(
-        tr,
-        id,
-        kind,
-        "scene",
-        ["linear-rgb-scene-referred", process, output],
-    )
 }
 
 /// Every header the scenes draw, by its tool's id, with its tooltip.
 fn headers(tr: &Translator) -> Vec<(String, About)> {
-    let raw = |id: &str, process: &str, output: &str| {
-        tool(
-            tr,
-            id,
-            "corrective",
-            "raw",
-            ["linear-raw-scene-referred", process, output],
-        )
-    };
+    let scene = |id: &str| tool(tr, id, "scene", Tint::Scene);
+    let raw = |id: &str| tool(tr, id, "raw", Tint::Raw);
     let about = |id: &str| match id {
-        "tone_equalizer" => scene_tool(
-            tr,
-            id,
-            "corrective-and-creative",
-            "quasi-linear-rgb",
-            "quasi-linear-rgb-scene-referred",
-        ),
-        "exposure" => scene_tool(
-            tr,
-            id,
-            "corrective-and-creative",
-            "linear-rgb",
-            "linear-rgb-scene-referred",
-        ),
-        "orientation" => scene_tool(
-            tr,
-            id,
-            "corrective",
-            "geometric-rgb",
-            "linear-rgb-scene-referred",
-        ),
-        "haze_removal" => scene_tool(
-            tr,
-            id,
-            "corrective",
-            "frequential-rgb",
-            "linear-rgb-scene-referred",
-        ),
-        "colour_calibration" => scene_tool(
-            tr,
-            id,
-            "corrective-or-creative",
-            "linear-rgb-or-xyz",
-            "linear-rgb-scene-referred",
-        ),
-        "primaries" => scene_tool(
-            tr,
-            id,
-            "corrective-or-creative",
-            "linear-rgb",
-            "linear-rgb-scene-referred",
-        ),
-        "highlight_reconstruction" => raw(id, "reconstruction-raw", "linear-raw-scene-referred"),
-        "white_balance" => raw(id, "linear-raw", "linear-raw-scene-referred"),
-        "raw_black_white_point" => tool(
-            tr,
-            id,
-            "mandatory",
-            "raw",
-            [
-                "linear-raw-scene-referred",
-                "linear-raw",
-                "linear-raw-scene-referred",
-            ],
-        ),
+        "tone_equalizer" | "exposure" | "orientation" | "haze_removal" | "colour_calibration"
+        | "primaries" => scene(id),
+        "highlight_reconstruction" | "white_balance" | "raw_black_white_point" => raw(id),
+        "dynamic_range" => tool(tr, id, "scene-to-display", Tint::SceneToDisplay),
         "scopes" => About {
-            description: tr.text("tool-scopes-description"),
-            kind: Some(tr.text("tool-kind-utility")),
-            place: Some(Place::Measures(tr.text("tool-works-display"))),
-            facts: None,
+            what: tr.text("tool-scopes-description"),
+            when: tr.text("tool-scopes-when"),
+            tag: None,
+            guide: true,
         },
         other => panic!("no tooltip for {other}"),
     };
@@ -134,6 +69,7 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
         "highlight_reconstruction",
         "white_balance",
         "raw_black_white_point",
+        "dynamic_range",
         "scopes",
     ]
     .into_iter()
@@ -148,6 +84,10 @@ struct Scene {
     start: bool,
     ids: Vec<&'static str>,
     peek: bool,
+    /// The tools whose tooltip's link was clicked.
+    guided: Vec<&'static str>,
+    /// Clicks on the photo under the panel and the tooltip.
+    under: usize,
 }
 
 /// A window of `size` with a Tools panel `panel` points wide at its end (or its start), its
@@ -169,6 +109,13 @@ fn scene(
                 let screen = ui.ctx().content_rect();
                 ui.painter()
                     .rect_filled(screen, 0.0, t.colors.photo_surround);
+                // The photo, which takes a click of its own.
+                if ui
+                    .interact(screen, egui::Id::unique("the photo"), egui::Sense::click())
+                    .clicked()
+                {
+                    scene.under += 1;
+                }
                 let rect = if scene.start {
                     Rect::from_min_max(
                         screen.min,
@@ -206,7 +153,10 @@ fn scene(
                     if *id != "scopes" {
                         section = section.edits();
                     }
-                    section.show(&mut child, |_| {});
+                    let out = section.show(&mut child, |_| {});
+                    if out.actions.contains(&SectionAction::Guide) {
+                        scene.guided.push(id);
+                    }
                 }
             },
             Scene {
@@ -214,6 +164,8 @@ fn scene(
                 start,
                 ids: ids.to_vec(),
                 peek: false,
+                guided: Vec::new(),
+                under: 0,
             },
         )
 }
@@ -316,27 +268,101 @@ fn a_sweep_down_the_headers_shows_each_at_once() {
     assert!(drawn(&harness, &tr.text("tool-exposure-description")).is_none());
 }
 
-/// The pointer leaving for the photo takes it away at once, with no frame left waiting.
+/// The pointer leaving for the photo leaves it 0.4 s, long enough to cross to it, and then
+/// takes it away. The harness's frames are a quarter second apart.
 #[test]
-fn it_goes_as_the_pointer_leaves_the_header() {
+fn it_stays_a_moment_after_the_pointer_leaves_the_header_and_then_goes() {
     let tr = english();
     let description = tr.text("tool-exposure-description");
-    let mut harness = scene(
-        Builtin::Dark,
-        vec2(900.0, 300.0),
-        320.0,
-        false,
-        &["tone_equalizer", "exposure", "orientation"],
-    );
-    harness.run();
+    let mut harness = three();
     rest_on(&mut harness, "Exposure", 1.0);
     assert!(drawn(&harness, &description).is_some());
     harness.hover_at(pos2(100.0, 250.0));
-    harness.run();
-    assert!(
-        drawn(&harness, &description).is_none(),
-        "left over the photo"
-    );
+    for (frame, stays) in [(0.0, true), (0.25, true), (0.5, false)] {
+        harness.step();
+        assert_eq!(
+            drawn(&harness, &description).is_some(),
+            stays,
+            "{frame} s after the pointer left"
+        );
+    }
+}
+
+/// Crossing to the tooltip keeps it, for as long as the pointer is in it; it goes 0.4 s
+/// after the pointer has left it.
+#[test]
+fn it_stays_while_the_pointer_is_in_it_and_goes_after_it_leaves() {
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
+    let mut harness = three();
+    rest_on(&mut harness, "Exposure", 1.0);
+    let frame = frame_of(&harness, &description);
+    // Across the gap, within 0.4 s, and in.
+    harness.hover_at(pos2(frame.right() + 4.0, frame.center().y));
+    harness.step();
+    harness.hover_at(frame.center());
+    for _ in 0..12 {
+        harness.step();
+        assert!(
+            drawn(&harness, &description).is_some(),
+            "gone with the pointer in it"
+        );
+    }
+    harness.hover_at(pos2(100.0, 250.0));
+    for (after, stays) in [(0.0, true), (0.25, false)] {
+        harness.step();
+        assert_eq!(
+            drawn(&harness, &description).is_some(),
+            stays,
+            "{after} s after the pointer left it"
+        );
+    }
+}
+
+/// Esc, a click elsewhere, a scroll or a key takes a tooltip the pointer has left away at
+/// once.
+#[test]
+fn it_goes_at_once_on_esc_a_click_elsewhere_a_scroll_or_a_key() {
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
+    let scroll = egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, -20.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Default::default(),
+    };
+    let key = |key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    };
+    let press = egui::Event::PointerButton {
+        pos: pos2(100.0, 250.0),
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Default::default(),
+    };
+    for (what, event) in [
+        ("Esc", key(Key::Escape)),
+        ("a key", key(Key::A)),
+        ("a scroll", scroll),
+        ("a click elsewhere", press),
+    ] {
+        let mut harness = three();
+        rest_on(&mut harness, "Exposure", 1.0);
+        harness.hover_at(pos2(100.0, 250.0));
+        harness.step();
+        assert!(
+            drawn(&harness, &description).is_some(),
+            "{what}: not lingering"
+        );
+        harness.event(event);
+        harness.step();
+        assert!(drawn(&harness, &description).is_none(), "{what}: it stayed");
+    }
 }
 
 #[test]
@@ -617,11 +643,13 @@ fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
         (frame.bottom() - (at.top() - 4.0)).abs() < 1.0,
         "{frame:?} not above {at:?}"
     );
-    assert!((frame.left() - (180.0 + 8.0)).abs() < 1.0, "{frame:?}");
+    assert!((frame.left() - (180.0 + 4.0)).abs() < 1.0, "{frame:?}");
 }
 
+/// What it does, when to reach for it, the tag and the link are heard; the name only where
+/// the header cuts it. A utility has no tag.
 #[test]
-fn screen_readers_hear_its_words_without_the_name() {
+fn screen_readers_hear_what_when_the_tag_and_the_link() {
     let tr = english();
     let mut harness = scene(
         Builtin::Dark,
@@ -642,28 +670,48 @@ fn screen_readers_hear_its_words_without_the_name() {
         said("Exposure"),
         [
             tr.text("tool-exposure-description").as_str(),
-            "Kind: Fixes a problem and shapes the look",
-            "Works on: The light as captured",
-            "Input: linear, RGB, scene-referred",
-            "Process: linear, RGB",
-            "Output: linear, RGB, scene-referred",
+            tr.text("tool-exposure-when").as_str(),
+            "Captured light",
+            "Exposure in the Guide",
         ]
         .join("\n")
     );
-    // A utility: what it measures, and none of darktable's lines.
     assert_eq!(
         said("Scopes"),
         [
             tr.text("tool-scopes-description").as_str(),
-            "Kind: Edits nothing of its own",
-            "Measures: The finished picture",
+            tr.text("tool-scopes-when").as_str(),
+            "Scopes in the Guide",
         ]
         .join("\n")
     );
 }
 
+/// At the Tools panel's narrowest the header cuts Highlight Reconstruction's name, so
+/// screen readers hear it in the tooltip's words; a name the header does not cut is not.
 #[test]
-fn beside_the_panel_its_top_is_level_with_the_header_and_mirrored_on_the_start() {
+fn screen_readers_hear_the_name_only_where_the_header_cuts_it() {
+    let mut harness = scene(
+        Builtin::Dark,
+        vec2(680.0, 300.0),
+        240.0,
+        false,
+        &["exposure", "highlight_reconstruction"],
+    );
+    harness.run();
+    let said = |name: &str| {
+        harness
+            .get_by_role_and_label(Role::Button, name)
+            .accesskit_node()
+            .description()
+            .unwrap_or_default()
+    };
+    assert!(said("Highlight Reconstruction").starts_with("Highlight Reconstruction\n"));
+    assert!(!said("Exposure").contains("Exposure\n"));
+}
+
+#[test]
+fn beside_the_panel_it_is_260_wide_level_with_the_header_and_mirrored_on_the_start() {
     let tr = english();
     let description = tr.text("tool-exposure-description");
     for start in [false, true] {
@@ -676,27 +724,23 @@ fn beside_the_panel_its_top_is_level_with_the_header_and_mirrored_on_the_start()
         );
         harness.run();
         rest_on(&mut harness, "Exposure", 1.0);
-        let text = drawn(&harness, &description).expect("shown");
+        let frame = frame_of(&harness, &description);
         let at = header(&harness, "Exposure");
-        // 8 points of padding at its top, 10 at its sides.
-        assert!(
-            (text.pos.y - 8.0 - at.top()).abs() < 1.0,
-            "{start}: {:?}",
-            text.pos
-        );
+        assert!((frame.width() - 260.0).abs() < 0.5, "{start}: {frame:?}");
+        assert!((frame.top() - at.top()).abs() < 1.0, "{start}: {frame:?}");
         if start {
-            assert!(
-                (text.pos.x - 10.0 - (320.0 + 8.0)).abs() < 1.0,
-                "{:?}",
-                text.pos
-            );
+            assert!((frame.left() - (320.0 + 8.0)).abs() < 1.0, "{frame:?}");
         } else {
-            let right = text.pos.x - 10.0 + 340.0;
-            assert!((right - (900.0 - 320.0 - 8.0)).abs() < 1.0, "{right}");
+            assert!(
+                (frame.right() - (900.0 - 320.0 - 8.0)).abs() < 1.0,
+                "{frame:?}"
+            );
         }
     }
 }
 
+/// Where that side has under 268 points, it hangs 4 points under the header inside the
+/// panel, 4 in from each side: the panel's width less 8, at most the 260 it is beside it.
 #[test]
 fn in_a_narrow_window_it_hangs_under_the_header_inside_the_panel() {
     let tr = english();
@@ -710,19 +754,236 @@ fn in_a_narrow_window_it_hangs_under_the_header_inside_the_panel() {
     );
     harness.run();
     rest_on(&mut harness, "Haze Removal", 1.0);
-    let text = drawn(&harness, &description).expect("shown");
+    let frame = frame_of(&harness, &description);
     let at = header(&harness, "Haze Removal");
-    assert!(
-        (text.pos.x - 10.0 - (180.0 + 8.0)).abs() < 1.0,
-        "{:?}",
-        text.pos
-    );
-    assert!(
-        text.pos.y - 8.0 >= at.bottom(),
-        "{:?} over {at:?}",
-        text.pos
-    );
+    assert!((frame.left() - (180.0 + 4.0)).abs() < 1.0, "{frame:?}");
+    assert!((frame.width() - 260.0).abs() < 1.0, "{frame:?}");
+    assert!((frame.top() - (at.bottom() + 4.0)).abs() < 1.0, "{frame:?}");
     harness.snapshot("section-about-narrow");
+}
+
+/// At the panel's narrowest the window leaves under 268 points beside it, whichever its
+/// width, so it hangs inside the panel at 232.
+#[test]
+fn inside_the_narrowest_panel_it_is_232_wide() {
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
+    let mut harness = scene(
+        Builtin::Dark,
+        vec2(480.0, 360.0),
+        240.0,
+        false,
+        &["tone_equalizer", "exposure", "orientation"],
+    );
+    harness.run();
+    rest_on(&mut harness, "Exposure", 1.0);
+    let frame = frame_of(&harness, &description);
+    assert!((frame.width() - 232.0).abs() < 1.0, "{frame:?}");
+    assert!((frame.left() - (240.0 + 4.0)).abs() < 1.0, "{frame:?}");
+}
+
+/// Top to bottom: the name with its tag at the line's right end, what it does, when to
+/// reach for it, a hairline and the link; the words at 10 points in from the sides.
+#[test]
+fn it_reads_top_to_bottom_the_name_and_tag_what_when_and_the_link() {
+    let tr = english();
+    let what = tr.text("tool-exposure-description");
+    let mut harness = three();
+    rest_on(&mut harness, "Exposure", 1.0);
+    let frame = frame_of(&harness, &what);
+    let words = |text: &str| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(shape)
+                    if shape.galley.text() == text && frame.contains(shape.pos) =>
+                {
+                    Some(shape.clone())
+                }
+                _ => None,
+            })
+            .next()
+            .unwrap_or_else(|| panic!("{text} not drawn in the tooltip"))
+    };
+    let name = words("Exposure");
+    let tag = words("Captured light");
+    let when = words(&tr.text("tool-exposure-when"));
+    let link = words("Exposure in the Guide");
+    let what = words(&what);
+    // The name at the left, the tag on its line at the right, 7 points in its pill.
+    assert!(
+        (name.pos.x - (frame.left() + 10.0)).abs() < 1.0,
+        "{:?}",
+        name.pos
+    );
+    assert!(
+        (name.pos.y - (frame.top() + 8.0)).abs() < 1.0,
+        "{:?}",
+        name.pos
+    );
+    assert!(tag.pos.y > name.pos.y - 1.0 && tag.pos.y < name.pos.y + 18.0);
+    let right = tag.pos.x + tag.galley.size().x + 7.0;
+    assert!((right - (frame.right() - 10.0)).abs() < 1.5, "{right}");
+    // What it does 3 points under the name, when to reach for it under that.
+    assert!(
+        (what.pos.y - (name.pos.y + 18.0 + 3.0)).abs() < 1.0,
+        "{:?}",
+        what.pos
+    );
+    assert!(when.pos.y > what.pos.y + what.galley.size().y);
+    assert!(link.pos.y > when.pos.y + when.galley.size().y);
+    // The link, after its icon, and the foot 9 points under it.
+    assert!(link.pos.x > frame.left() + 10.0 + 12.0);
+    assert!(
+        (frame.bottom() - (link.pos.y + link.galley.size().y) - 9.0).abs() < 1.0,
+        "{frame:?} {:?}",
+        link.pos
+    );
+}
+
+/// A utility has no tag, and says what it does, when to reach for it and the link alone.
+#[test]
+fn a_utility_has_no_tag() {
+    let tr = english();
+    let what = tr.text("tool-scopes-description");
+    let mut harness = scene(
+        Builtin::Dark,
+        vec2(900.0, 300.0),
+        320.0,
+        false,
+        &["scopes", "exposure"],
+    );
+    harness.run();
+    rest_on(&mut harness, "Scopes", 1.0);
+    let frame = frame_of(&harness, &what);
+    assert!((frame.width() - 260.0).abs() < 0.5, "{frame:?}");
+    for tag in ["tool-tag-raw", "tool-tag-scene", "tool-tag-display"] {
+        assert!(drawn(&harness, &tr.text(tag)).is_none(), "{tag}");
+    }
+    assert!(drawn(&harness, &tr.text("tool-scopes-when")).is_some());
+    assert!(drawn(&harness, "Scopes in the Guide").is_some());
+}
+
+/// Where the name and the tag don't both fit on one line, the tag has a line of its own
+/// under the name, still at the right.
+#[test]
+fn the_tag_goes_under_the_name_where_both_do_not_fit() {
+    let tr = english();
+    let what = tr.text("tool-dynamic_range-description");
+    let mut harness = scene(
+        Builtin::Dark,
+        vec2(900.0, 400.0),
+        320.0,
+        false,
+        &["dynamic_range", "exposure"],
+    );
+    harness.run();
+    rest_on(&mut harness, "Dynamic Range", 1.0);
+    let frame = frame_of(&harness, &what);
+    let tag = drawn(&harness, &tr.text("tool-tag-scene-to-display")).expect("the tag");
+    let name = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape)
+                if shape.galley.text() == "Dynamic Range" && frame.contains(shape.pos) =>
+            {
+                Some(shape.clone())
+            }
+            _ => None,
+        })
+        .expect("the name");
+    assert!(
+        tag.pos.y >= name.pos.y + 18.0,
+        "{:?} {:?}",
+        tag.pos,
+        name.pos
+    );
+    let right = tag.pos.x + tag.galley.size().x + 7.0;
+    assert!((right - (frame.right() - 10.0)).abs() < 1.5, "{right}");
+    // The tooltip is the taller for it: the name's line, 4 points, the pill, and 3 more to
+    // what it does.
+    let what = drawn(&harness, &what).expect("what it does");
+    assert!(
+        (what.pos.y - (name.pos.y + 18.0 + 4.0 + 18.0 + 3.0)).abs() < 1.0,
+        "{:?} {:?}",
+        what.pos,
+        name.pos
+    );
+    harness.snapshot("section-about-tag-under-name");
+}
+
+/// The link opens the tool's page in the Guide: a click on it is reported as
+/// `SectionAction::Guide`, reached across the gap from the header, and nothing else in the
+/// tooltip takes a click.
+#[test]
+fn a_click_on_the_link_asks_for_the_guide_and_nothing_else_does() {
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
+    let mut harness = three();
+    rest_on(&mut harness, "Exposure", 1.0);
+    let link = harness
+        .get_by_role_and_label(Role::Link, "Exposure in the Guide")
+        .rect();
+    let frame = frame_of(&harness, &description);
+    let click = |harness: &mut Harness<'_, Scene>, at: egui::Pos2| {
+        harness.hover_at(at);
+        harness.step();
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+            harness.step();
+        }
+    };
+    // Across the gap, as a person's pointer goes, and a click on its words.
+    harness.hover_at(pos2(frame.right() + 4.0, link.center().y));
+    harness.step();
+    click(&mut harness, pos2(frame.center().x, frame.top() + 30.0));
+    assert!(
+        harness.state().guided.is_empty(),
+        "{:?}",
+        harness.state().guided
+    );
+    assert!(
+        drawn(&harness, &description).is_some(),
+        "a click on its words hid it"
+    );
+    // The link.
+    click(&mut harness, link.center());
+    assert_eq!(harness.state().guided, ["exposure"]);
+    // Neither click reached the photo under it.
+    assert_eq!(harness.state().under, 0, "a click went through the tooltip");
+}
+
+/// It never takes the focus: the link is no stop for the keyboard, and asking a screen
+/// reader's focus action of it does nothing.
+#[test]
+fn the_link_is_no_stop_for_the_keyboard() {
+    let mut harness = three();
+    rest_on(&mut harness, "Exposure", 1.0);
+    let link = harness.get_by_role_and_label(Role::Link, "Exposure in the Guide");
+    assert!(
+        !link
+            .accesskit_node()
+            .data()
+            .supports_action(egui::accesskit::Action::Focus),
+        "the link can take the focus"
+    );
+    link.focus();
+    harness.step();
+    assert!(
+        !harness
+            .get_by_role_and_label(Role::Link, "Exposure in the Guide")
+            .accesskit_node()
+            .is_focused()
+    );
 }
 
 #[test]

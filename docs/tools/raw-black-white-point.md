@@ -64,7 +64,7 @@ The tool owns every parameter of `rawprepare`. The levels are darktable's `uint1
 
 Tool `raw_black_white_point`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
 
-Its header's tooltip says what it is for (`tool-raw_black_white_point-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care."
+Its header's tooltip says what it does (`tool-raw_black_white_point-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets where black and white lie in the raw data." It adds when to reach for it (`tool-raw_black_white_point-when`): "Usually left as it is: change it with great care."
 
 It is darktable's raw black/white point in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. It shows its four black levels and its white point in `gui_init`'s order under darktable's labels, then Flat field correction (decision 29).
 

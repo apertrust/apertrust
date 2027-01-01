@@ -34,11 +34,17 @@ pub fn title(tool: &str) -> String {
     format!("tool-{tool}-title")
 }
 
-/// What the tool does and when to reach for it, a sentence or two, first in its header's
-/// tooltip: `tool-<tool>-description`. A utility's, which has no definition, is the same
-/// under its id ([`crate::utility::UTILITIES`]).
+/// What the tool does, one line, after its name in its header's tooltip:
+/// `tool-<tool>-description`. A utility's, which has no definition, is the same under its id
+/// ([`crate::utility::UTILITIES`]).
 pub fn description(tool: &str) -> String {
     format!("tool-{tool}-description")
+}
+
+/// When to reach for the tool, one line, after its photo in its header's tooltip:
+/// `tool-<tool>-when`. A utility's is the same under its id.
+pub fn when(tool: &str) -> String {
+    format!("tool-{tool}-when")
 }
 
 /// One of darktable's input, process and output lines ([`crate::about::Line`]):

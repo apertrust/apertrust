@@ -87,7 +87,7 @@ Each control is one `toneequal` parameter, shown as darktable's slider shows it.
 
 Tool `tone_equalizer`, version 2 (decision 136). It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-tone_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Relights the scene: brightens or darkens areas by how bright they are, as if you had lit it differently. Reach for it to open shadows or hold back a bright sky."
+Its header's tooltip says what it does (`tool-tone_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Relights areas by how bright they are." It adds when to reach for it (`tool-tone_equalizer-when`): "To open the shadows or hold back a bright sky."
 
 It is darktable's tone equalizer in the first pass (decision 2). It is a darktable tool with a page of Apertrust's own (decisions 131 and 137): one page with no tabs, the bands, then Zones, an options group, in photographers' words ([The page](#the-page)). Its processing and stored values are darktable's.
 

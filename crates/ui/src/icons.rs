@@ -985,7 +985,7 @@ struct File {
 /// Textures kept for the session by `K`, made at the display transform's generation, so
 /// that they are made again once it changes (`display_generation`).
 #[derive(Clone)]
-struct Kept<K> {
+pub(crate) struct Kept<K> {
     generation: u64,
     textures: HashMap<K, TextureHandle>,
 }
@@ -1002,7 +1002,7 @@ impl<K> Default for Kept<K> {
 impl<K: Clone + Eq + std::hash::Hash + Send + Sync + 'static> Kept<K> {
     /// The texture kept in `ctx` under `id` for `key`, none where it was made at another
     /// generation, which leaves none kept.
-    fn get(ctx: &egui::Context, id: Id, key: &K) -> Option<TextureHandle> {
+    pub(crate) fn get(ctx: &egui::Context, id: Id, key: &K) -> Option<TextureHandle> {
         let generation = crate::display_generation(ctx);
         ctx.data_mut(|d| {
             let kept = d.get_temp_mut_or_default::<Kept<K>>(id);
@@ -1016,7 +1016,7 @@ impl<K: Clone + Eq + std::hash::Hash + Send + Sync + 'static> Kept<K> {
         })
     }
 
-    fn insert(ctx: &egui::Context, id: Id, key: K, texture: TextureHandle) {
+    pub(crate) fn insert(ctx: &egui::Context, id: Id, key: K, texture: TextureHandle) {
         ctx.data_mut(|d| {
             let kept = d.get_temp_mut_or_default::<Kept<K>>(id);
             kept.textures.insert(key, texture);

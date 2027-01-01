@@ -58,7 +58,7 @@ Each control is one `grain` parameter as darktable's slider shows it. The ranges
 
 Tool `grain`, version 2. It works on the background only, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-grain-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds grain like that of film, fine or coarse. Reach for it to give a photo the texture of film."
+Its header's tooltip says what it does (`tool-grain-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds grain like that of film, fine or coarse." It adds when to reach for it (`tool-grain-when`): "To give a photo the texture of film."
 
 It is darktable's grain in the first pass (decision 2). darktable's page has no tabs, sections or presets. Its three sliders are in `gui_init`'s order under darktable's labels in British spelling (decision 29): Coarseness, Strength and Mid-tones bias. darktable's panel shows them as "1600 ISO", "25.00%" and "100.00%" at darktable's defaults.
 

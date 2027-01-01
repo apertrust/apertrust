@@ -102,6 +102,28 @@ fn a_tool_s_options_end_with_help_opening_its_page() {
     }
 }
 
+/// The link in a header's tooltip, after its 0.6 s at rest, opens the tool's page as its
+/// ⋯'s Help does: a processing tool's under `tools/processing`, a utility's under
+/// `tools/utility`.
+#[test]
+fn a_tool_s_tooltip_link_opens_its_page() {
+    for (header, topic) in [
+        ("White Balance", "tools/processing/white_balance"),
+        ("Scopes", "tools/utility/scopes"),
+    ] {
+        let mut harness = helped(agreed());
+        harness.run();
+        let at = harness.get_by_role_and_label(Role::Button, header).rect();
+        harness.hover_at(egui::pos2(at.left() + 60.0, at.center().y));
+        harness.run_steps(60);
+        harness
+            .get_by_role_and_label(Role::Link, &format!("{header} in the Guide"))
+            .click();
+        harness.run();
+        assert_eq!(harness.state().stand.urls(), [page(topic)], "{header}");
+    }
+}
+
 /// Where Help would ask first and the platform cannot, the item in `opener`'s menu is the
 /// last, drawn disabled saying why, and choosing it opens nothing.
 fn help_drawn_disabled(harness: &mut Harness<'_, Bench>, opener: &str) {
