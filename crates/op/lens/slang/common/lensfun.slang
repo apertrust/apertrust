@@ -351,7 +351,10 @@ Point project(int kind, Point q, float d, float id)
         }
         float t = 4.0 + rh * rh;
         float latitude = trig_asin(clamp(4.0 * ys / t, -1.0, 1.0)) * d;
-        float cosc = fma(-rh, rh, 4.0);
+        // 4 − rh² as (2 − rh)(2 + rh), whose sign is exact and which is 0 only at rh = 2:
+        // as a difference, a driver may round rh² or fuse it, and near rh = 2 the sign
+        // would follow the driver (decision 175).
+        float cosc = (2.0 - rh) * (2.0 + rh);
         if (cosc != 0.0 || abs(xs) >= EPSLN_ABOVE)
             o = float2(angle(4.0 * xs, cosc) * d, latitude);
         else

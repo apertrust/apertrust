@@ -1257,7 +1257,7 @@ fn project_0( kind_0 : i32,  q_8 : Point_0,  d_4 : f32,  id_1 : f32) -> Point_0
                 break;
             }
             var latitude_0 : f32 = trig_asin_0(clamp(4.0f * ys_0 / (4.0f + rh_0 * rh_0), -1.0f, 1.0f)) * d_4;
-            var cosc_0 : f32 = fma(- rh_0, rh_0, 4.0f);
+            var cosc_0 : f32 = (2.0f - rh_0) * (2.0f + rh_0);
             if(cosc_0 != 0.0f)
             {
                 _S70 = true;
