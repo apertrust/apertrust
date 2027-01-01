@@ -267,11 +267,12 @@ pub(crate) fn before_gesture(
 /// session's marks at the terms shown, each as the terms' writes and follow writes leave
 /// it, term after term: so the frame a new crop's first drag starts from is the one shown,
 /// its press read against it, and stays until the session's marks follow; any other marks
-/// as they are. Crop is the last operation that moves pixels, so its frame's shares are the
-/// photo's as the viewport shows it.
+/// as they are, a geometry drag's placement's while it moves the frame shown ahead of them
+/// (decision 181). Crop is the last operation that moves pixels, so its frame's shares are
+/// the photo's as the viewport shows it.
 pub(crate) fn shown_marks<'m>(mirror: &'m Mirror, settings: &ToolSettings) -> Cow<'m, [Mark]> {
     let photo_modes = &mirror.photo_modes;
-    let marks = photo_modes.marks();
+    let marks = photo_modes.marks_placed(mirror.placed());
     let state = mirror.values.tools.iter().find(|state| state.tool == CROP);
     let through = photo_modes.through();
     let terms_ahead = mirror.pending.iter().any(|(number, pending)| {

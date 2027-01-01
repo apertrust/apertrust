@@ -67,6 +67,7 @@ use apertrust_engine::session::{
     PhotoModeOn, PresetState, PreviewSource, Rating, RatingChange, RatingState, ReadoutState,
     Selection, SessionError, ToolState, Values, ViewState, WarningState,
 };
+use apertrust_engine::view::Moved;
 use apertrust_engine::{edit, sidecar};
 use apertrust_library::samples::Release;
 use apertrust_plugin::ImageContext;
@@ -234,7 +235,9 @@ pub struct Mirror {
     /// for, which no frame clears: another program's change to its file that kept no move
     /// of the session's (`SessionError::MoveNotKept`), set by the app's drain in its own words.
     pub notice: Option<String>,
-    /// The latest frame, which the viewport draws.
+    /// The latest frame, which the viewport draws. While a geometry drag is under way it
+    /// carries where the drag's newest step places it ([`Frame::moved`], decision 181),
+    /// which a placement of the session's names it for ([`Event::Moved`]).
     pub frame: Option<Frame>,
     /// What the Viewer shows of the photo until its first live frame (decision 77):
     /// the largest thumbnail the folder held for it as it was asked for, then the
@@ -661,6 +664,21 @@ impl Mirror {
             .map(|at| at + RENDERING_AFTER)
     }
 
+    /// The photo's output image at full resolution as the Viewer draws it: the step a
+    /// geometry drag's placement of the frame shown is for (decision 181), else the values'.
+    /// A step's extent follows the crop, so the photo area follows the moved frame as the
+    /// exact frames will.
+    pub fn drawn_extent(&self) -> [u32; 2] {
+        self.placed()
+            .map_or(self.values.extent, |moved| moved.extent)
+    }
+
+    /// Where a geometry drag's newest step places the frame shown (decision 181); `None`
+    /// where no placement moves it.
+    pub fn placed(&self) -> Option<&Moved> {
+        (self.frame.as_ref()).and_then(|frame| frame.moved.as_ref())
+    }
+
     /// Whether the viewer bar says Rendering… at `now`: the photo still not live
     /// [`RENDERING_AFTER`] after it was asked for, so a fast open shows nothing.
     pub fn rendering(&self, now: Instant) -> bool {
@@ -858,8 +876,13 @@ impl Mirror {
                     reactions.push(Reaction::Swapped { open, generation });
                 }
             }
-            // A geometry drag's placement of the last frame (decision 181): not drawn yet.
-            Event::Moved(_) => {}
+            // A geometry drag's placement of the last frame (decision 181): kept beside the
+            // frame it names, and ignored where that is not the frame shown.
+            Event::Moved(moved) => {
+                if let Some(frame) = self.frame.as_mut().filter(|f| f.through == moved.frame) {
+                    frame.moved = Some(moved);
+                }
+            }
             Event::Scopes(reading) => self.scopes.receive(&reading),
             Event::Readout(reading) => self.readouts.receive(reading),
             // The active picker's reading, or `None` as it turns off.

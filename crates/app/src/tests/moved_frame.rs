@@ -1,0 +1,255 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A geometry drag's placement of the last frame in the Viewer through the app's real frame
+//! (decision 181): the frame is drawn moved at once, a placement naming another frame is
+//! ignored, and the exact frame of a later step replaces it. The placement is never a
+//! frame: nothing says Rendering… for it. An Adjust photo mode's marks follow the
+//! placement's until the fact of its step comes. The drawing's geometry is `viewport`'s and
+//! `moved`'s own tests'.
+
+use super::*;
+use crate::crop::FRAME;
+use crate::testing::tool_panel::{crop, crop_photo};
+use apertrust_engine::session::photo_modes::Mark;
+use apertrust_engine::view::Moved;
+use apertrust_tools::processing::crop::{CROP, on_photo};
+
+const EXTENT: [u32; 2] = [3000, 2000];
+const RED: [f32; 4] = [0.8, 0.2, 0.2, 1.0];
+const BLUE: [f32; 4] = [0.2, 0.2, 0.8, 1.0];
+
+/// The pixels of `harness`'s frame, drawn, within an 8-bit step of `colour`, sRGB-encoded as
+/// a frame's are: their count and the columns they lie in.
+fn painted(harness: &mut Harness<'_, Bench>, colour: [f32; 4]) -> (usize, Option<(u32, u32)>) {
+    let drawn = harness.render().expect("drawn");
+    let width = drawn.width() as usize;
+    let (pixels, _) = drawn.as_raw().as_chunks::<4>();
+    let wanted = [0, 1, 2].map(|c| (colour[c] * 255.0).round() as u8);
+    let near = |pixel: &[u8; 4]| pixel.iter().zip(wanted).all(|(a, b)| a.abs_diff(b) <= 1);
+    let columns: Vec<u32> = (pixels.iter().enumerate())
+        .filter(|(_, pixel)| near(pixel))
+        .map(|(at, _)| (at % width) as u32)
+        .collect();
+    let span = columns.iter().min().zip(columns.iter().max());
+    (columns.len(), span.map(|(a, b)| (*a, *b)))
+}
+
+/// The placement of the frame numbered `frame` at the step after it that shifts it right by
+/// `across` pixels of the photo at full resolution.
+fn shifted(frame: u64, across: f64) -> Moved {
+    let [w, h] = EXTENT.map(f64::from);
+    Moved {
+        through: frame + 1,
+        frame,
+        extent: EXTENT,
+        corners: [
+            [across, 0.0],
+            [w + across, 0.0],
+            [w + across, h],
+            [across, h],
+        ],
+        overview: None,
+        marks: Vec::new(),
+    }
+}
+
+/// `harness`, drawing a red frame of the photo, and that frame's number.
+fn drawn() -> (Harness<'static, Bench>, u64) {
+    let mut harness = bench_drawing_the_photo(egui::vec2(1000.0, 600.0), 1.0);
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_drawn(EXTENT, |_, _| RED);
+    harness.run();
+    let through = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    (harness, through)
+}
+
+#[test]
+fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_not_reach() {
+    let (mut harness, through) = drawn();
+    let (whole, span) = painted(&mut harness, RED);
+    let (first, last) = span.expect("the photo");
+    assert!(whole > 100_000, "the photo drawn: {whole} pixels");
+    // Half of the photo's width to the right: the right half of the photo area shows it,
+    // the left half the surround.
+    harness
+        .state()
+        .queue(Event::Moved(shifted(through, 1500.0)));
+    harness.run();
+    let (moved, span) = painted(&mut harness, RED);
+    let (from, to) = span.expect("the moved frame");
+    let middle = (first + last) / 2;
+    assert!(
+        from >= middle - 2 && to <= last,
+        "columns {from} to {to} of {first} to {last}"
+    );
+    assert!(
+        (moved as f64 - whole as f64 / 2.0).abs() < whole as f64 * 0.03,
+        "{moved} of {whole} pixels: half of the photo"
+    );
+    // It is the frame shown, moved: no new frame, and nothing says Rendering….
+    let frame = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    assert_eq!(frame, through);
+    assert!(harness.query_by_label("Rendering…").is_none());
+}
+
+#[test]
+fn a_placement_of_another_frame_is_ignored() {
+    let (mut harness, through) = drawn();
+    let (whole, _) = painted(&mut harness, RED);
+    for other in [through + 7, through.saturating_sub(1)] {
+        harness.state().queue(Event::Moved(shifted(other, 1500.0)));
+        harness.run();
+        assert!(
+            harness
+                .state()
+                .mirror
+                .frame
+                .as_ref()
+                .unwrap()
+                .moved
+                .is_none()
+        );
+        assert_eq!(
+            painted(&mut harness, RED).0,
+            whole,
+            "placement of frame {other}"
+        );
+    }
+}
+
+#[test]
+fn the_exact_frame_of_a_later_step_replaces_the_moved_one() {
+    let (mut harness, through) = drawn();
+    let (whole, _) = painted(&mut harness, RED);
+    harness
+        .state()
+        .queue(Event::Moved(shifted(through, 1500.0)));
+    harness.run();
+    assert!(painted(&mut harness, RED).0 < whole * 6 / 10);
+    // The step's frame, at its own place: drawn whole, the moved frame gone. Each frame
+    // counts the commands sent before it.
+    harness.state_mut().change_edit();
+    harness.state().frame_drawn(EXTENT, |_, _| BLUE);
+    harness.run();
+    let frame = harness.state().mirror.frame.as_ref().expect("a frame");
+    let (unmoved, next) = (frame.moved.is_none(), frame.through);
+    assert!(unmoved && next > through);
+    assert!(painted(&mut harness, BLUE).0 > whole * 9 / 10);
+    assert_eq!(painted(&mut harness, RED).0, 0);
+    // A frame that lands plain is drawn at its own place until a placement of the session's
+    // names it, and then where that puts it.
+    harness.state_mut().change_edit();
+    harness.state().frame_drawn(EXTENT, |_, _| RED);
+    harness.run();
+    let placed = harness.state().mirror.frame.as_ref().unwrap().through;
+    assert!(placed > next);
+    harness
+        .state()
+        .queue(Event::Moved(shifted(placed, -1500.0)));
+    harness.run();
+    let (left, span) = painted(&mut harness, RED);
+    assert!(left < whole * 6 / 10 && span.is_some());
+}
+
+/// Crop at 3:2, `left` and `right` % in from its sides and 10 % from the top and bottom.
+fn crop_at(left: f32, right: f32) -> [(&'static str, f32); 6] {
+    [
+        ("aspect_first_term", 3.0),
+        ("aspect_second_term", 2.0),
+        ("left", left),
+        ("right", right),
+        ("top", 10.0),
+        ("bottom", 10.0),
+    ]
+}
+
+/// Crop's frame on the photo at `set`, as the session marks it.
+fn crop_marks(set: &[(&str, f32)]) -> Vec<Mark> {
+    let values = crate::mirror::pending::values(&crop(set));
+    on_photo::marks(Some(&values), &crop_photo())
+}
+
+/// The session tells Crop's frame on through the first `through` commands, its marks
+/// `marks`.
+fn told_frame(harness: &mut Harness<'_, Bench>, through: u64, marks: Vec<Mark>) {
+    let on = PhotoModeOn {
+        mode: FRAME,
+        kind: PhotoModeKind::Adjust,
+        marks,
+        reading: None,
+    };
+    let on = Some(on);
+    harness.state().queue(Event::PhotoMode { through, on });
+    harness.run();
+}
+
+/// Crop's frame on the screen: its node's box less the 5 points it reaches past it.
+fn frame_rect(harness: &Harness<'_, Bench>) -> egui::Rect {
+    (harness.get_by_role_and_label(Role::Group, "Crop frame"))
+        .rect()
+        .shrink(5.0)
+}
+
+#[test]
+fn a_placement_s_marks_move_crop_s_frame_until_the_fact_of_its_step_comes() {
+    let (mut harness, through) = drawn();
+    // Crop on at 3:2, 10 % in from each edge, its frame on the photo as the session tells.
+    let mut values = Values {
+        extent: EXTENT,
+        ..photo_values(0.0, through)
+    };
+    let at = values.tools.iter().position(|tool| tool.tool == CROP);
+    values.tools[at.expect("Crop among the tools")] = crop(&crop_at(10.0, 10.0));
+    harness.state().queue(Event::Values(values));
+    told_frame(&mut harness, through, crop_marks(&crop_at(10.0, 10.0)));
+    let before = frame_rect(&harness);
+    // The step places the frame where it lies, and Crop's left edge 30 % in: the frame
+    // follows the placement's marks.
+    let moved = Moved {
+        marks: crop_marks(&crop_at(30.0, 10.0)),
+        ..shifted(through, 0.0)
+    };
+    let step = moved.through;
+    harness.state().queue(Event::Moved(moved));
+    harness.run();
+    let placed = frame_rect(&harness);
+    assert!(
+        placed.left() > before.left() + before.width() * 0.2
+            && (placed.right() - before.right()).abs() < 1.0,
+        "{placed:?} against {before:?}: the left edge a fifth of the photo further in"
+    );
+    // The fact of the step: its own marks, as before the placement.
+    told_frame(&mut harness, step, crop_marks(&crop_at(10.0, 30.0)));
+    let told = frame_rect(&harness);
+    assert!(
+        (told.left() - before.left()).abs() < 1.0
+            && told.right() < before.right() - before.width() * 0.2,
+        "{told:?} against {before:?}: the right edge a fifth of the photo further in"
+    );
+}

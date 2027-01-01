@@ -145,6 +145,7 @@ mod levels_pickers;
 mod lost_device;
 mod menu_bar;
 mod more_line;
+mod moved_frame;
 mod one_shot_pickers;
 mod open_folders;
 mod opening;
