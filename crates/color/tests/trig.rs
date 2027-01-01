@@ -35,7 +35,6 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 
 use common::Random;
@@ -43,10 +42,6 @@ use common::Random;
 mod common;
 
 const WGSL: &str = include_str!("generated/trig_test.wgsl");
-
-/// The invocations of one dispatch, a row of 1024 each, 16 MiB of arguments.
-const WIDTH: usize = 1024;
-const CHUNK: usize = WIDTH * 1024;
 
 /// The domain of sin, cos and tan, `|x| ≤ DOMAIN` (`trig.slang`).
 const DOMAIN: f32 = 4096.0;
@@ -187,25 +182,8 @@ fn atan2_arguments() -> Vec<[f32; 2]> {
 
 /// The test kernel's entry point at each argument pair, on the GPU.
 fn run(gpu: &GpuContext, entry_point: &str, arguments: &[[f32; 2]]) -> Vec<[f32; 4]> {
-    let kernel = pollster::block_on(ImageKernel::with_entry_point(
-        gpu,
-        "trig_test",
-        WGSL,
-        entry_point,
-    ))
-    .unwrap();
-    let mut results = Vec::with_capacity(arguments.len());
-    for chunk in arguments.chunks(CHUNK) {
-        let height = chunk.len().div_ceil(WIDTH);
-        let mut pixels: Vec<[f32; 4]> = chunk.iter().map(|&[x, y]| [x, y, 0.0, 0.0]).collect();
-        pixels.resize(WIDTH * height, [0.0; 4]);
-        let input = GpuImage::upload(gpu, WIDTH as u32, height as u32, &pixels).unwrap();
-        let output = GpuImage::new(gpu, WIDTH as u32, height as u32);
-        kernel.dispatch(gpu, &input, &output, &[], &[]);
-        let output = output.download(gpu).unwrap();
-        results.extend_from_slice(&output[..chunk.len()]);
-    }
-    results
+    let pixels: Vec<[f32; 4]> = arguments.iter().map(|&[x, y]| [x, y, 0.0, 0.0]).collect();
+    common::run(gpu, "trig_test", WGSL, entry_point, &pixels, &[])
 }
 
 /// The largest error of one function over its arguments, in its measure's units, with

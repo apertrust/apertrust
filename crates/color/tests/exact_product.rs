@@ -24,33 +24,22 @@
 //! one Newton step from h gives the hypot within a unit, nearly always correctly rounded;
 //! and the shapes Lens correction's kernel uses them in, one at a time and together.
 
-use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
+
+use common::Random;
+
+mod common;
 
 const WGSL: &str = include_str!("generated/exact_product_test.wgsl");
 
-/// The invocations of one dispatch, a row of 1024 each, 16 MiB of arguments.
-const WIDTH: usize = 1024;
-const CHUNK: usize = WIDTH * 1024;
-
-/// A seeded xorshift, so every run takes the same arguments.
-struct Random(u64);
-
-impl Random {
-    /// A number in [0, 1).
-    fn next(&mut self) -> f64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 11) as f64 / (1u64 << 53) as f64
-    }
-
-    fn within(&mut self, low: f64, high: f64) -> f64 {
-        low + (high - low) * self.next()
-    }
-
+/// A magnitude for the arguments, of either sign.
+trait Magnitude {
     /// A number of magnitude 2^`low` to 2^`high`, spread in the logarithm, of either
     /// sign.
+    fn magnitude(&mut self, low: f64, high: f64) -> f32;
+}
+
+impl Magnitude for Random {
     fn magnitude(&mut self, low: f64, high: f64) -> f32 {
         let sign = if self.next() < 0.5 { -1.0 } else { 1.0 };
         (sign * self.within(low, high).exp2()) as f32
@@ -59,25 +48,7 @@ impl Random {
 
 /// The test kernel's entry point at each argument, on the GPU.
 fn run(gpu: &GpuContext, entry_point: &str, arguments: &[[f32; 4]]) -> Vec<[f32; 4]> {
-    let kernel = pollster::block_on(ImageKernel::with_entry_point(
-        gpu,
-        "exact_product_test",
-        WGSL,
-        entry_point,
-    ))
-    .unwrap();
-    let mut results = Vec::with_capacity(arguments.len());
-    for chunk in arguments.chunks(CHUNK) {
-        let height = chunk.len().div_ceil(WIDTH);
-        let mut pixels = chunk.to_vec();
-        pixels.resize(WIDTH * height, [0.0; 4]);
-        let input = GpuImage::upload(gpu, WIDTH as u32, height as u32, &pixels).unwrap();
-        let output = GpuImage::new(gpu, WIDTH as u32, height as u32);
-        kernel.dispatch(gpu, &input, &output, &[], &[]);
-        let output = output.download(gpu).unwrap();
-        results.extend_from_slice(&output[..chunk.len()]);
-    }
-    results
+    common::run(gpu, "exact_product_test", WGSL, entry_point, arguments, &[])
 }
 
 fn gpu() -> GpuContext {
