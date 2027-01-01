@@ -19,9 +19,11 @@
 // crates/color/tests/exact_product.rs runs against exact arithmetic: each invocation
 // takes its arguments from its input pixel's channels. `main` writes product_error(a, b,
 // a · b); `less` writes product_less(a, b, c) and product_less(d, b, c), two calls that
-// share a factor, as Lens correction's normalized() shares its scale. Each stands alone
-// in its entry point: RADV's compiler, given product_error and product_less of the same
-// factors in one kernel, rearranges their sums, so that product_error was exact nowhere.
+// share a factor, as Lens correction's normalized() shares its scale; `square` writes,
+// for a and b the larger and smaller of |x| and |y| and h the f32 square root of
+// a² + b², square_residual(a, b, h), h and the hypot h + residual / 2h, each as Lens
+// correction's refined hypot computes them. `above` and `lens` take the shapes of Lens
+// correction's own uses, below.
 
 import pass;
 import exact_product;
@@ -56,4 +58,63 @@ void less(uint3 id: SV_DispatchThreadID)
     uint i = id.y * params.pass.width + id.x;
     float4 v = input[i];
     output[i] = float4(product_less(v.x, v.y, v.z), product_less(v.w, v.y, v.z), 0.0, 0.0);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void square(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    uint i = id.y * params.pass.width + id.x;
+    float a = max(abs(input[i].x), abs(input[i].y));
+    float b = min(abs(input[i].x), abs(input[i].y));
+    float h = sqrt(a * a + b * b);
+    float residual = square_residual(a, b, h);
+    output[i] = float4(residual, h, a == 0.0 ? 0.0 : fma(residual, 0.5 / h, h), 0.0);
+}
+
+// exact_above's shape (Lens correction's lensfun.slang): q = a · b, rounded, decides by
+// comparison whether a · b lies above `limit`, its error by product_error where q equals
+// it. Writes the decision, 1 or 0, and the error.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void above(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    uint i = id.y * params.pass.width + id.x;
+    float4 v = input[i];
+    float q = v.x * v.y;
+    float e = product_error(v.x, v.y, q);
+    bool is_above = q > v.z || (q == v.z && e > 0.0);
+    output[i] = float4(is_above ? 1.0 : 0.0, e, 0.0, 0.0);
+}
+
+// Lens correction's uses in one kernel, as lens.wgsl holds them, each on factors of its
+// own: normalized()'s product_less(px, NormScale, CenterX), exact_above's product_error(r,
+// id, r · id) with its comparison, and poly3's residual's three product_errors sharing rd,
+// of rd · rd, rd² · rd and k · rd. An invocation at an even pixel takes the arguments of
+// that pixel and the next, (px, NormScale, CenterX, r) and (id, rd, k, limit), and writes
+// (product_less, the decision, its error) and the three errors to the two.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void lens(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    uint i = id.y * params.pass.width + id.x;
+    if ((i & 1u) != 0u)
+        return;
+    float4 u = input[i];
+    float4 v = input[i + 1u];
+    float less = product_less(u.x, u.y, u.z);
+    float q = u.w * v.x;
+    float e = product_error(u.w, v.x, q);
+    bool is_above = q > v.w || (q == v.w && e > 0.0);
+    float rd = v.y;
+    float p = rd * rd;
+    output[i] = float4(less, is_above ? 1.0 : 0.0, e, 0.0);
+    output[i + 1u] = float4(product_error(rd, rd, p), product_error(p, rd, p * rd),
+        product_error(v.z, rd, v.z * rd), 0.0);
 }

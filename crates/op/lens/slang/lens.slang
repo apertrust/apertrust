@@ -132,12 +132,18 @@ DifferentialPair<float> fused_forward(
 
 // darktable's hypotf_refined (src/common/math.h:195), which returns hypotf, as its
 // OpenCL twin computes it (data/kernels/common.h, hypot_refined), which darktable found
-// bit-identical to hypotf: the squares with their rounding errors, a square root and one
-// Newton step. That holds where the GPU compiler keeps the order; Metal's fast math may
-// fold the compensation away, so the golden cases measure it. The squares' errors come
-// from the masked split, where darktable's come from fma, whose exact error RADV folds to
-// 0 (decision 175). Radii here are of pixel positions, finite and far inside 2⁻⁶⁰ to
-// 2⁶⁰, where darktable's OpenCL falls back to hypot.
+// bit-identical to hypotf: a square root and one Newton step, h + (a² + b² − h²) / 2h.
+// darktable takes the residual from the squares' errors by fma and the sum's by
+// Fast2Sum, exact only where a driver rounds each operation as written, which RADV and
+// NVIDIA do not (decision 175). Here it comes from the masked split, square_residual,
+// which relies on no sum being exact: this function's arithmetic, the step's fma and
+// 0.5 / h included, gives the hypot within a unit in the last place and correctly
+// rounded for all but about 1 in 13,000 of the pairs
+// the_square_residual_gives_the_hypot_within_a_unit (crates/color/tests/exact_product.rs)
+// measures on each driver, the misses where a and b lie just below a power of 2 and close
+// to each other. The split needs a above about 2⁻⁵¹, so that its products stay above
+// 2⁻¹⁰³; radii here are of pixel positions, finite and far inside 2⁻⁵¹ to 2⁶⁰, where
+// darktable's OpenCL also falls back to hypot below 2⁻⁶⁰.
 float hypot_refined(float x, float y)
 {
     float ax = abs(x);
@@ -146,13 +152,8 @@ float hypot_refined(float x, float y)
     float b = min(ax, ay);
     if (a == 0.0)
         return 0.0;
-    float aa = a * a;
-    float bb = b * b;
-    float s = aa + bb;
-    float e = ((aa - s) + bb) + (product_error(a, a, aa) + product_error(b, b, bb));
-    float h = sqrt(s);
-    float residual = fma(-h, h, s) + e;
-    return fma(residual, 0.5 / h, h);
+    float h = sqrt(a * a + b * b);
+    return fma(square_residual(a, b, h), 0.5 / h, h);
 }
 
 // Each slot's derivative of entry `at` of the table, row · 16 + index: the

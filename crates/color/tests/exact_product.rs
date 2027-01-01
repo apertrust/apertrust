@@ -19,8 +19,10 @@
 //! `tests/slang/exact_product_test.slang`: whether each driver keeps what the module
 //! relies on (decision 175). `product_error` must give a · b − p exactly for p the f32
 //! product, where `fma(a, b, −p)` gives 0 on RADV; `product_less`, a · b − c correctly
-//! rounded where a · b nearly cancels c and within 2 units in the last place elsewhere, the
-//! worst measured in strict f32 1.9998.
+//! rounded where c lies within 2⁻¹⁴ of a · b and within 2.5 units in the last place
+//! elsewhere, the worst measured 2.0; `square_residual`, a² + b² − h², close enough that
+//! one Newton step from h gives the hypot within a unit, nearly always correctly rounded;
+//! and the shapes Lens correction's kernel uses them in, one at a time and together.
 
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
@@ -191,4 +193,230 @@ fn the_product_less_is_correctly_rounded_near_cancelling() {
         "{wrong} of {near} near cancelling not correctly rounded, first {first:?}"
     );
     assert!(worst <= 2.5, "{worst} units, more than 2.5: {at}");
+}
+
+/// An f32 as an integer mantissa and a power of 2.
+fn parts(v: f32) -> (i128, i32) {
+    if v == 0.0 {
+        return (0, 0);
+    }
+    let bits = v.to_bits();
+    let exponent = ((bits >> 23) & 0xff) as i32;
+    let fraction = i128::from(bits & 0x7f_ffff);
+    let (mantissa, exponent) = if exponent == 0 {
+        (fraction, -149)
+    } else {
+        (fraction | 0x80_0000, exponent - 150)
+    };
+    (if v < 0.0 { -mantissa } else { mantissa }, exponent)
+}
+
+/// Σ sign · v², exactly, as an integer times 2^`scale`: the factors' exponents must lie
+/// within 39 of each other, the squares' within 78.
+fn sum_of_squares(terms: &[(i128, f32)]) -> (i128, i32) {
+    let squares: Vec<(i128, i32)> = terms
+        .iter()
+        .map(|&(sign, v)| {
+            let (m, e) = parts(v);
+            (sign * m * m, 2 * e)
+        })
+        .filter(|&(m, _)| m != 0)
+        .collect();
+    let scale = squares.iter().map(|&(_, e)| e).min().unwrap_or(0);
+    let sum = squares.iter().map(|&(m, e)| m << (e - scale)).sum();
+    (sum, scale)
+}
+
+fn to_f64((value, scale): (i128, i32)) -> f64 {
+    value as f64 * f64::from(scale).exp2()
+}
+
+/// Whether `h` is √(a² + b²) correctly rounded: the squares of the midpoints to its
+/// neighbours bracket a² + b².
+fn correctly_rounded(h: f32, a: f32, b: f32) -> bool {
+    let below = (f64::from(h) + f64::from(h.next_down())) / 2.0;
+    let above = (f64::from(h) + f64::from(h.next_up())) / 2.0;
+    // Each midpoint has 25 significant bits, so its f32 halves square exactly.
+    let [low, high] = [below, above].map(|m| {
+        let upper = m as f32;
+        (upper, (m - f64::from(upper)) as f32)
+    });
+    let square = |(upper, lower): (f32, f32)| {
+        let (m, e) = parts(upper);
+        let (n, d) = parts(lower);
+        let cross = (m * n, e + d);
+        (m * m, 2 * e, cross, n * n, 2 * d)
+    };
+    let sum = sum_of_squares(&[(1, a), (1, b)]);
+    [(low, true), (high, false)]
+        .into_iter()
+        .all(|(mid, is_below)| {
+            let (mm, me, (c, ce), nn, ne) = square(mid);
+            let terms = [(mm, me), (2 * c, ce), (nn, ne), (-sum.0, sum.1)];
+            let terms: Vec<(i128, i32)> = terms.into_iter().filter(|&(v, _)| v != 0).collect();
+            let scale = terms.iter().map(|&(_, e)| e).min().unwrap_or(0);
+            let difference: i128 = terms.iter().map(|&(v, e)| v << (e - scale)).sum();
+            if is_below {
+                difference < 0
+            } else {
+                difference > 0
+            }
+        })
+}
+
+/// `square_residual(a, b, h)` is a² + b² − h² within 192 units of 2⁻³² · h², a residual
+/// of the order of 2⁻²³ · h², and the GPU's hypot from it, `fma(residual, 0.5 / h, h)` as
+/// Lens correction's refined hypot computes it, is within a unit in the last place and
+/// correctly rounded for all but 256 of 1,572,864 pairs: pixel radii with ratios from 1 to
+/// 2⁻³⁰, pairs within 1% of each other, and pairs just below a power of 2 within 0.5% of
+/// each other, where the misses are. Measured on the RTX 5060, the Radeon 780M on RADV and
+/// lavapipe: at most 128.1 units, and 118 to 122 pairs not correctly rounded, all but 4 of
+/// them just below a power of 2. The squares' errors from `product_error` with
+/// `fma(-h, h, s)` and Fast2Sum, as darktable takes the residual, miss 116,487 on the
+/// RTX 5060 and 237,310 on the Radeon 780M, and none on lavapipe.
+#[test]
+fn the_square_residual_gives_the_hypot_within_a_unit() {
+    let mut random = Random(0x175_0003);
+    let mut arguments: Vec<[f32; 4]> = (0..1 << 20)
+        .map(|_| {
+            let a = random.within(0.0, 8000.0);
+            [
+                a as f32,
+                (a * random.within(-30.0, 0.0).exp2()) as f32,
+                0.0,
+                0.0,
+            ]
+        })
+        .collect();
+    arguments.extend((0..1 << 18).map(|_| {
+        let a = random.within(0.0, 4000.0);
+        [a as f32, (a * random.within(0.99, 1.01)) as f32, 0.0, 0.0]
+    }));
+    arguments.extend((0..1 << 18).map(|_| {
+        let a = random.within(-3.0, 13.0).floor().exp2() * (1.0 - random.within(0.0, 2e-3));
+        [a as f32, (a * random.within(0.995, 1.0)) as f32, 0.0, 0.0]
+    }));
+    let results = run(&gpu(), "square", &arguments);
+    let (mut worst, mut at) = (0f64, String::new());
+    let (mut wrong, mut first) = (0usize, None);
+    for (&[x, y, ..], result) in arguments.iter().zip(&results) {
+        let (a, b) = (x.abs().max(y.abs()), x.abs().min(y.abs()));
+        let [residual, h, hypot, _] = *result;
+        if a == 0.0 {
+            continue;
+        }
+        let exact = to_f64(sum_of_squares(&[(1, a), (1, b), (-1, h)]));
+        let units = (f64::from(residual) - exact).abs() / (f64::from(h).powi(2) * (-32f64).exp2());
+        if units > worst || units.is_nan() {
+            worst = units;
+            at = format!("({a:e}, {b:e}), h {h:e}: {residual:e} against {exact:e}");
+        }
+        if !correctly_rounded(hypot, a, b) {
+            wrong += 1;
+            first.get_or_insert_with(|| {
+                format!("({a:e}, {b:e}): {hypot:e}, residual {residual:e} against {exact:e}")
+            });
+            assert!(
+                correctly_rounded(hypot.next_up(), a, b)
+                    || correctly_rounded(hypot.next_down(), a, b),
+                "({a:e}, {b:e}): {hypot:e} more than a unit from the hypot"
+            );
+        }
+    }
+    println!(
+        "residual at most {worst:.3} units of 2⁻³² · h², {at}; {wrong} hypots not correctly \
+         rounded, first {first:?}"
+    );
+    assert!(
+        worst <= 192.0,
+        "{worst} units of 2⁻³² · h², more than 192: {at}"
+    );
+    assert!(
+        wrong <= 256,
+        "{wrong} hypots not correctly rounded, more than 256, first {first:?}"
+    );
+}
+
+/// Whether `got` is `a · b − p` exactly, for p the f32 product.
+fn exact_error(got: f32, a: f32, b: f32, p: f32) -> bool {
+    f64::from(got) == f64::from(a) * f64::from(b) - f64::from(p)
+}
+
+/// exact_above's shape: q = a · b decides by comparison whether a · b lies above the
+/// limit, and where q equals the limit `product_error` decides, exact. Each limit is q
+/// itself, or a unit either side of it.
+#[test]
+fn exact_above_decides_as_exact_arithmetic() {
+    let mut random = Random(0x175_0004);
+    let arguments: Vec<[f32; 4]> = (0..1 << 20)
+        .map(|_| {
+            let (a, b) = (random.magnitude(-20.0, 20.0), random.magnitude(-20.0, 20.0));
+            let q = a * b;
+            let limit = match (random.next() * 4.0) as u32 {
+                0 => q.next_up(),
+                1 => q.next_down(),
+                _ => q,
+            };
+            [a, b, limit, 0.0]
+        })
+        .collect();
+    let results = run(&gpu(), "above", &arguments);
+    let (mut wrong, mut first) = (0usize, None);
+    for (&[a, b, limit, _], result) in arguments.iter().zip(&results) {
+        let is_above = f64::from(a) * f64::from(b) > f64::from(limit);
+        if (result[0] == 1.0) != is_above || !exact_error(result[1], a, b, a * b) {
+            wrong += 1;
+            first.get_or_insert(format!("{a:e} · {b:e} against {limit:e}: {result:?}"));
+        }
+    }
+    assert_eq!(wrong, 0, "{wrong} wrong, first {first:?}");
+}
+
+/// Lens correction's uses in one kernel, each on factors of its own: `product_less` as
+/// normalized() takes it, correctly rounded near cancelling; exact_above's decision and
+/// error; and poly3's residual's three product errors sharing rd, each exact.
+#[test]
+fn the_lens_kernel_s_uses_together_are_exact() {
+    let mut random = Random(0x175_0005);
+    let mut arguments = Vec::with_capacity(1 << 21);
+    for _ in 0..1 << 20 {
+        let pixel = random.within(0.0, 12000.0).floor() as f32;
+        let scale = random.within(1e-4, 2e-3) as f32;
+        let centre =
+            (f64::from(pixel) * f64::from(scale) * (1.0 + random.within(-1e-6, 1e-6))) as f32;
+        let (r, id) = (
+            random.within(0.0, 4.0) as f32,
+            random.within(0.1, 2.0) as f32,
+        );
+        let rd = random.within(0.0, 4.0) as f32;
+        let k = random.magnitude(-2.0, 2.0);
+        arguments.push([pixel, scale, centre, r]);
+        arguments.push([id, rd, k, r * id]);
+    }
+    let results = run(&gpu(), "lens", &arguments);
+    let (mut wrong, mut first) = ([0usize; 5], None);
+    for (pair, out) in arguments.chunks(2).zip(results.chunks(2)) {
+        let ([pixel, scale, centre, r], [id, rd, k, limit]) = (pair[0], pair[1]);
+        let exact = f64::from(pixel) * f64::from(scale) - f64::from(centre);
+        let p = rd * rd;
+        let checks = [
+            out[0][0] == exact as f32,
+            (out[0][1] == 1.0) == (f64::from(r) * f64::from(id) > f64::from(limit))
+                && exact_error(out[0][2], r, id, r * id),
+            exact_error(out[1][0], rd, rd, p),
+            exact_error(out[1][1], p, rd, p * rd),
+            exact_error(out[1][2], k, rd, k * rd),
+        ];
+        for (n, ok) in checks.into_iter().enumerate() {
+            if !ok {
+                wrong[n] += 1;
+                first.get_or_insert(format!("{pair:?}: {out:?}"));
+            }
+        }
+    }
+    println!("lens shape wrong: {wrong:?}");
+    assert_eq!(
+        wrong, [0; 5],
+        "wrong: product_less, exact_above, rd · rd, rd² · rd, k · rd; first {first:?}"
+    );
 }

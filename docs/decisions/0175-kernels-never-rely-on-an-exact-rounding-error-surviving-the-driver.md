@@ -24,7 +24,7 @@ Lens correction's Newton step relied on `fma`'s exact error and left distortion 
 - **The rounded product is subtracted nowhere else,** since a driver may contract that subtraction into an fma and count the error twice.
 - **No kernel relies on an exact sum error:** TwoSum and Fast2Sum are not exact on every driver, and no kernel needs one.
 - **A kernel that needs an exact error says so in a comment** and names the golden case or test that measures it, run on NVIDIA, RADV and lavapipe.
-- `product_error` and `upper_half` are in `crates/color/slang/exact_product.slang`, shared by every kernel that takes an exact product error.
+- The masked split's helpers are in `crates/color/slang/exact_product.slang`, shared by every kernel that takes an exact product or its error: `upper_half`, `product_error`, `product_less` (`a · b − c` correctly rounded where the product nearly cancels `c`) and `square_residual` (a refined hypot's residual `a² + b² − h²`, the halves' products in a fixed order, not always exact). `crates/color/tests/exact_product.rs` measures them on the GPU.
 
 ## Options considered
 
@@ -35,5 +35,5 @@ Lens correction's Newton step relied on `fma`'s exact error and left distortion 
 ## Consequences
 
 - The rule is in [standards/gpu.md](../../standards/gpu.md#kernels), AGENTS.md's rule 25 and [engine.md](../engine.md#the-gpu). No check enforces it: review and the golden cases on NVIDIA, RADV and lavapipe do.
-- The existing sites are fixed in pull requests of their own (#2372): lens correction's `hypot_refined` and `exact_above` move to `product_error`; the stereographic projection's `cosc` is computed as `(2 - rh)(2 + rh)`; `trig`'s dead cosine compensation is removed.
+- The existing sites are fixed in pull requests of their own (#2372): lens correction's `exact_above` takes its error from `product_error`, its frame's `X · NormScale − CenterX` comes from `product_less`, and its `hypot_refined` takes its residual from `square_residual`; the stereographic projection's `cosc` is computed as `(2 - rh)(2 + rh)`; `trig`'s dead cosine compensation is removed.
 - The agent kit's `slang-kernels` skill gets the same rule, in a pull request to the kit once this lands.

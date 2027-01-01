@@ -120,3 +120,170 @@ fn less(@builtin(global_invocation_id) id_1 : vec3<u32>)
     return;
 }
 
+fn square_residual_0( a_5 : f32,  b_3 : f32,  h_0 : f32) -> f32
+{
+    var x_1 : vec2<f32> = halves_0(a_5);
+    var y_1 : vec2<f32> = halves_0(b_3);
+    var z_0 : vec2<f32> = halves_0(h_0);
+    var _S11 : f32 = x_1.x;
+    var _S12 : f32 = z_0.x;
+    var _S13 : f32 = y_1.x;
+    var _S14 : f32 = x_1.y;
+    var _S15 : f32 = z_0.y;
+    var _S16 : f32 = y_1.y;
+    return _S11 * _S11 - _S12 * _S12 + _S13 * _S13 + (_S11 * (_S14 + _S14) - _S12 * (_S15 + _S15)) + _S13 * (_S16 + _S16) + (_S14 * _S14 - _S15 * _S15 + _S16 * _S16);
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn square(@builtin(global_invocation_id) id_2 : vec3<u32>)
+{
+    var _S17 : u32 = id_2.x;
+    var _S18 : bool;
+    if((_S17 >= (params_0.pass_0.width_0)))
+    {
+        _S18 = true;
+    }
+    else
+    {
+        _S18 = ((id_2.y) >= (params_0.pass_0.height_0));
+    }
+    if(_S18)
+    {
+        return;
+    }
+    var i_2 : u32 = id_2.y * params_0.pass_0.width_0 + _S17;
+    var _S19 : f32 = max(abs(input_0[i_2].x), abs(input_0[i_2].y));
+    var _S20 : f32 = min(abs(input_0[i_2].x), abs(input_0[i_2].y));
+    var h_1 : f32 = sqrt(_S19 * _S19 + _S20 * _S20);
+    var residual_0 : f32 = square_residual_0(_S19, _S20, h_1);
+    var _S21 : f32;
+    if(_S19 == 0.0f)
+    {
+        _S21 = 0.0f;
+    }
+    else
+    {
+        _S21 = fma(residual_0, 0.5f / h_1, h_1);
+    }
+    output_0[i_2] = vec4<f32>(residual_0, h_1, _S21, 0.0f);
+    return;
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn above(@builtin(global_invocation_id) id_3 : vec3<u32>)
+{
+    var _S22 : u32 = id_3.x;
+    var is_above_0 : bool;
+    if((_S22 >= (params_0.pass_0.width_0)))
+    {
+        is_above_0 = true;
+    }
+    else
+    {
+        is_above_0 = ((id_3.y) >= (params_0.pass_0.height_0));
+    }
+    if(is_above_0)
+    {
+        return;
+    }
+    var i_3 : u32 = id_3.y * params_0.pass_0.width_0 + _S22;
+    var v_1 : vec4<f32> = input_0[i_3];
+    var _S23 : f32 = v_1.x;
+    var _S24 : f32 = v_1.y;
+    var q_0 : f32 = _S23 * _S24;
+    var e_0 : f32 = product_error_0(_S23, _S24, q_0);
+    var _S25 : f32 = v_1.z;
+    if((q_0 > _S25))
+    {
+        is_above_0 = true;
+    }
+    else
+    {
+        if(q_0 == _S25)
+        {
+            is_above_0 = (e_0 > 0.0f);
+        }
+        else
+        {
+            is_above_0 = false;
+        }
+    }
+    var _S26 : f32;
+    if(is_above_0)
+    {
+        _S26 = 1.0f;
+    }
+    else
+    {
+        _S26 = 0.0f;
+    }
+    output_0[i_3] = vec4<f32>(_S26, e_0, 0.0f, 0.0f);
+    return;
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn lens(@builtin(global_invocation_id) id_4 : vec3<u32>)
+{
+    var _S27 : u32 = id_4.x;
+    var is_above_1 : bool;
+    if((_S27 >= (params_0.pass_0.width_0)))
+    {
+        is_above_1 = true;
+    }
+    else
+    {
+        is_above_1 = ((id_4.y) >= (params_0.pass_0.height_0));
+    }
+    if(is_above_1)
+    {
+        return;
+    }
+    var i_4 : u32 = id_4.y * params_0.pass_0.width_0 + _S27;
+    if(((i_4 & (u32(1)))) != u32(0))
+    {
+        return;
+    }
+    var u_0 : vec4<f32> = input_0[i_4];
+    var _S28 : u32 = i_4 + u32(1);
+    var v_2 : vec4<f32> = input_0[_S28];
+    var less_0 : f32 = product_less_0(u_0.x, u_0.y, u_0.z);
+    var _S29 : f32 = u_0.w;
+    var _S30 : f32 = v_2.x;
+    var q_1 : f32 = _S29 * _S30;
+    var e_1 : f32 = product_error_0(_S29, _S30, q_1);
+    var _S31 : f32 = v_2.w;
+    if((q_1 > _S31))
+    {
+        is_above_1 = true;
+    }
+    else
+    {
+        if(q_1 == _S31)
+        {
+            is_above_1 = (e_1 > 0.0f);
+        }
+        else
+        {
+            is_above_1 = false;
+        }
+    }
+    var rd_0 : f32 = v_2.y;
+    var p_1 : f32 = rd_0 * rd_0;
+    var _S32 : f32;
+    if(is_above_1)
+    {
+        _S32 = 1.0f;
+    }
+    else
+    {
+        _S32 = 0.0f;
+    }
+    output_0[i_4] = vec4<f32>(less_0, _S32, e_1, 0.0f);
+    var _S33 : f32 = v_2.z;
+    output_0[_S28] = vec4<f32>(product_error_0(rd_0, rd_0, p_1), product_error_0(p_1, rd_0, p_1 * rd_0), product_error_0(_S33, rd_0, _S33 * rd_0), 0.0f);
+    return;
+}
+
