@@ -744,23 +744,22 @@ fn the_two_layouts_have_the_same_passes() {
 
 #[test]
 fn the_filters_whole_image_work_freezes_but_what_they_apply_to() {
-    // The coefficients and the blurs of their means freeze; the passes that make the
-    // image a filter applies to, and those that apply it, never do. A filter's start
-    // freezes only where it does not blur in place, since in place it copies the
-    // chromaticity it then applies to, whose blur reruns too; so do the blurs of the
-    // image's own saturation, gradient and corrections.
+    // The guide's coefficients and the blurs of its means freeze; the passes that make the
+    // image it applies to, and those that apply it, never do. Its start freezes only
+    // where it does not blur in place, since in place it copies the chromaticity it then
+    // applies to, whose blur reruns too; so do the blurs of the image's own saturation,
+    // gradient and corrections. The prefilter, which smooths the chromaticity itself, never
+    // freezes: its `b` carries the colour a drag upstream changes.
     let rerun = [
         "sample",
+        "prefilter_init",
+        "prefilter_coefficients",
         "prefilter_apply",
         "corrections_pass",
         "guide_apply",
         "main",
     ];
-    let frozen = [
-        "prefilter_coefficients",
-        "guide_downsample",
-        "guide_coefficients",
-    ];
+    let frozen = ["guide_downsample", "guide_coefficients"];
     for (settings, whole, scale) in frozen_plans() {
         let plan = format!("{settings:?} at {whole:?}, scale {scale}");
         let setup = Setup::new(&settings, whole, scale, &profile());
@@ -776,20 +775,22 @@ fn the_filters_whole_image_work_freezes_but_what_they_apply_to() {
         let mut buffers: Vec<Option<Value>> = vec![None; prepared.scratch.len()];
         let full = run(&prepared, &mut buffers, false);
         // Whether a blur of what a pass wrote at a binding freezes.
-        let blur_freezes = |(writer, b): (usize, u32)| match b {
-            binding::SATURATION | binding::LIGHTNESS => false,
-            binding::CORRECTIONS | binding::BRIGHTNESS => false,
-            binding::GRID_UV => match prepared.passes[writer].entry_point {
-                "prefilter_init" => !setup.prefilter.in_place,
-                _ => !setup.guide.in_place,
-            },
-            _ => true,
+        let blur_freezes = |(writer, b): (usize, u32)| {
+            let by_prefilter = prepared.passes[writer]
+                .entry_point
+                .starts_with("prefilter_");
+            match b {
+                _ if by_prefilter => false,
+                binding::SATURATION | binding::LIGHTNESS => false,
+                binding::CORRECTIONS | binding::BRIGHTNESS => false,
+                binding::GRID_UV => !setup.guide.in_place,
+                _ => true,
+            }
         };
         for (index, pass) in prepared.passes.iter().enumerate() {
             let name = pass.entry_point;
             let blurred = || full.reads[index].iter().flatten().map(|(_, v)| v.origin());
             let freezes = match name {
-                "prefilter_init" => !setup.prefilter.in_place,
                 "guide_init" => !setup.guide.in_place,
                 name if rerun.contains(&name) => false,
                 name if frozen.contains(&name) => true,
@@ -1002,9 +1003,9 @@ fn no_pass_not_frozen_and_no_reuse_writes_a_frozen_result() {
 }
 
 #[test]
-fn the_frozen_layout_takes_64_bytes_a_pixel_more_at_darktable_s_defaults() {
+fn the_frozen_layout_takes_40_bytes_a_pixel_more_at_darktable_s_defaults() {
     // Both filters blur in place, so every grid is the image: 84 bytes a pixel in the
-    // ordinary layout and 148 in the frozen one, at any scale (docs/ports/colorequal.md,
+    // ordinary layout and 124 in the frozen one, at any scale (docs/ports/colorequal.md,
     // The frozen layout).
     for (whole, scale) in [
         ([2400, 1600], 0.5),
@@ -1015,7 +1016,7 @@ fn the_frozen_layout_takes_64_bytes_a_pixel_more_at_darktable_s_defaults() {
         let [ordinary, frozen] = layouts(&Settings::default(), whole, scale);
         let bytes = |p: &Prepared| p.scratch.iter().map(|s| s.bytes).sum::<u64>();
         assert_eq!(bytes(&ordinary), 84 * pixels, "{whole:?}");
-        assert_eq!(bytes(&frozen), 148 * pixels, "{whole:?}");
+        assert_eq!(bytes(&frozen), 124 * pixels, "{whole:?}");
     }
 }
 

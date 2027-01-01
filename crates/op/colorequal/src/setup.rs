@@ -1276,16 +1276,11 @@ fn laid_out_passes(
         laid,
     ));
 
-    // STEP 2: _prefilter_chromaticity. Its means, covariance and coefficients freeze
-    // through a slow drag, but for its mean of the chromaticity where it blurs in place,
-    // which is what it applies to (decision 176).
+    // STEP 2: _prefilter_chromaticity. None of it freezes through a slow drag: a guided
+    // filter of the chromaticity by itself, its `b` is the local mean chromaticity, which
+    // it gives where the image is flat, so frozen it would keep the first frozen step's
+    // colours through a drag of White Balance (decision 176).
     let weights_table = floats(&[&setup.weights]);
-    let prefilter_means: &[usize] = if prefilter.in_place {
-        &[scratch::P1, scratch::P2]
-    } else {
-        &[scratch::GRID_UV, scratch::P1, scratch::P2]
-    };
-    places.freezing = !prefilter.in_place;
     let init = pass(
         "prefilter_init",
         PassKind::Reduction,
@@ -1300,19 +1295,15 @@ fn laid_out_passes(
             at(binding::P2, places.write(scratch::P2, prefilter2)),
         ],
     );
-    passes.push(laid_out(init, &places));
+    passes.push(init);
     passes.extend(blurs(
         &mut places,
-        (
-            &[scratch::GRID_UV, scratch::P1, scratch::P2],
-            prefilter_means,
-        ),
+        (&[scratch::GRID_UV, scratch::P1, scratch::P2], &[]),
         prefilter.size,
         2,
         prefilter.sigma,
         laid,
     ));
-    places.freezing = true;
     let coefficients = pass(
         "prefilter_coefficients",
         PassKind::Reduction,
@@ -1330,18 +1321,17 @@ fn laid_out_passes(
             at(binding::C1, places.write(scratch::C1, prefilter2)),
         ],
     );
-    passes.push(laid_out(coefficients, &places));
+    passes.push(coefficients);
     // The coefficients: `a` in P1 and P2, `b` in C1.
     let a_and_b = [scratch::P1, scratch::P2, scratch::C1];
     passes.extend(blurs(
         &mut places,
-        (&a_and_b, &a_and_b),
+        (&a_and_b, &[]),
         prefilter.size,
         2,
         prefilter.sigma,
         laid,
     ));
-    places.freezing = false;
     passes.push(pass(
         "prefilter_apply",
         PassKind::Reduction,

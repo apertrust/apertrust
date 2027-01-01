@@ -475,7 +475,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
   - the operation interface and the planner, `Pass::frozen_in_drag`, `ImageContext::drag_freeze` and the frozen key, built;
   - the executor's frozen step, built;
   - the colour equalizer's frozen layout, built;
-  - the session's choice with decision 132's scale, built, with the frozen frame's ΔE2000 against the release's. It freezes only where that keeps the drag sharper than lowering alone. On the M4 a 61 MP raw's Exposure drag at 2400×1600 lowers to 1/2 either way, so it is lowered alone, and `mire1.cr2` at 1424×1899 freezes at the fitted scale, 12.2 ms a step, a mean ΔE2000 of 0.0045; the Radeon 780M and the RTX 5060 are to be measured;
+  - the session's choice with decision 132's scale, built, with the frozen frame's ΔE2000 against the release's. It freezes only where that keeps the drag sharper than lowering alone. On the Radeon 780M a 61 MP raw's Exposure drag at 2400×1600 freezes and is lowered to 1/2, where alone it lowers to 1/(2√2), and `mire1.cr2` at 1424×1899 freezes at the fitted scale, 19.4 ms a step, a mean ΔE2000 of 0.0009; the RTX 5060 takes both within the budget exact, and the M4 is to be measured again;
   - then each other heavy operation where freezing pays.
 - [x] 8. A slow drag's frames blended in the Viewer (decision 177, #2400): each step's frame and the settled one drawn under the step's frame before them, where there is one, which fades out over the time between them, at most 100 ms, in the window alone; a cut for anything else and with reduced motion.
 - [ ] Geometry drags at Fit and zoomed:

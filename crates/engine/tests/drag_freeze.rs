@@ -30,7 +30,8 @@
 //! pipeline: its two layouts render the same frame, a frozen step over an unchanged input
 //! equals the full render, at the fitted scale and lowered to 1/2 as a drag frozen and
 //! lowered is, a frozen step after an exposure change runs only its passes not
-//! frozen, and the exact render after a frozen step equals a fresh one.
+//! frozen, a frozen step after a change of colour upstream follows it or lags only
+//! within its bound of the exact render, and the exact render after a frozen step equals a fresh one.
 
 mod common;
 
@@ -38,12 +39,14 @@ use common::raw::Raw;
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Chunking, Instance, Limits, Pipe, Pipeline, Plan};
+use apertrust_engine::testing::delta_e::delta_e;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{
     Binding, Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, Operation, Param,
     ParamValues, Pass, PassKind, PrepareError, Prepared, Resource, Schema, Scratch, Slot, Stage,
     Value,
 };
+use bytemuck::cast_slice;
 
 const VIEWPORT: Pipe = Pipe::Viewport {
     width: 100,
@@ -667,6 +670,13 @@ fn labels(plan: &Plan, op: usize, frozen: bool) -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether a render whose passes ran as `ran` was a frozen step of an operation whose
+/// passes are `all`: it ran `rerun`, those not frozen, in order, and not `all` in order.
+fn ran_frozen(ran: &[&str], all: &[&str], rerun: &[&str]) -> bool {
+    let runs = |passes: &[&str]| ran.windows(passes.len()).any(|w| w == passes);
+    runs(rerun) && !runs(all)
+}
+
 #[test]
 fn every_freezing_operation_s_two_layouts_render_the_same_frame() {
     let gpu = gpu();
@@ -701,9 +711,8 @@ fn every_freezing_operation_s_frozen_step_over_an_unchanged_input_equals_the_ful
                 let (all, rerun) = (labels(&stepped, op, false), labels(&stepped, op, true));
                 pipeline = step(&gpu, pipeline, stepped);
                 let (frame, ran) = render(&gpu, &mut pipeline);
-                let runs = |passes: &[&str]| ran.windows(passes.len()).any(|w| w == passes);
                 assert!(
-                    runs(&rerun) && !runs(&all),
+                    ran_frozen(&ran, &all, &rerun),
                     "{case} at {exposure} EV: {ran:?}"
                 );
                 if exposure == 0.0 {
@@ -773,4 +782,172 @@ fn every_freezing_operation_s_exact_render_after_a_frozen_step_equals_a_fresh_on
             );
         }
     });
+}
+
+/// A change of colour before the colour equalizer, as a slow drag of White Balance's
+/// Temperature or of Colour Calibration's Hue makes it (issue 2452).
+#[derive(Debug, Clone, Copy)]
+enum Colour {
+    /// `temperature`'s User modified coefficients, red a quarter up and blue a quarter
+    /// down from the photo's own at each step: a warmer white balance.
+    WhiteBalance,
+    /// `channelmixerrgb`'s custom light, its hue turned 90° at each step at a chroma of
+    /// 30 (`apertrust_tools`' `from_hue_chroma`, the view Colour Calibration's Hue
+    /// drags).
+    Hue,
+}
+
+impl Colour {
+    /// `instances` of `raw` with this change at `step`, 0 the gesture's first.
+    fn at(
+        self,
+        raw: &Raw,
+        mut instances: Vec<Instance<'static>>,
+        step: u8,
+    ) -> Vec<Instance<'static>> {
+        use apertrust_tools::processing::colour_calibration::from_hue_chroma;
+        let id = match self {
+            Colour::WhiteBalance => "temperature",
+            Colour::Hue => "channelmixerrgb",
+        };
+        let instance = (instances.iter_mut())
+            .find(|i| i.operation.manifest().id == id)
+            .unwrap_or_else(|| panic!("{id} in the default pipeline"));
+        let choice = |param: &str, name: &str| {
+            let kind = (instance.operation.schema().params.iter())
+                .find(|p| p.name == param)
+                .map(|p| p.kind);
+            let Some(Kind::Choice { choices, .. }) = kind else {
+                panic!("{id}'s {param}: a choice")
+            };
+            (choices.iter()).position(|&c| c == name).unwrap() as u32
+        };
+        match self {
+            Colour::WhiteBalance => {
+                let warmer = 1.25f32.powi(i32::from(step));
+                let user = choice("preset", "user");
+                // The photo's own, which its defaults store and As shot applies.
+                let defaults = instance.operation.defaults(&raw.image());
+                let [red, blue] = ["red", "blue"].map(|c| match instance.params.get(c) {
+                    Some(Value::Float(own)) => own,
+                    _ => defaults.float(c),
+                });
+                instance.params.set("preset", Value::Choice(user));
+                instance.params.set("red", Value::Float(red * warmer));
+                instance.params.set("blue", Value::Float(blue / warmer));
+            }
+            Colour::Hue => {
+                let custom = choice("illuminant", "custom");
+                let [x, y] = from_hue_chroma([30.0 + 90.0 * f64::from(step), 30.0]);
+                instance.params.set("illuminant", Value::Choice(custom));
+                instance.params.set("x", Value::Float(x as f32));
+                instance.params.set("y", Value::Float(y as f32));
+            }
+        }
+        instances
+    }
+}
+
+/// What a frozen step of an operation after a change of colour upstream shows against the
+/// exact render of the same edit, ΔE2000 mean and largest.
+#[derive(Debug, Clone, Copy)]
+enum ColourStep {
+    /// It follows the change: within `bound` of the exact render, which the change itself
+    /// moves by more than `closer` times the step's mean, so a step that kept the first
+    /// step's colours fails.
+    Follows { bound: [f64; 2], closer: f64 },
+    /// It lags behind the change, the frozen guide filter's corrections those of the first
+    /// step's colours: `bound` only limits that lag, and the step need not follow.
+    Lags { bound: [f64; 2] },
+}
+
+/// [`ColourStep`] for the operation `id` after `colour` in `case`.
+///
+/// The colour equalizer's, measured on the RTX 5060, with the change's own ΔE2000 mean
+/// between the first step's frame and the exact render:
+///
+/// - at its defaults, where only the guide filter freezes and its corrections are nil: a
+///   mean of 0.016 and a largest of 0.029 after the white balance, against a change of
+///   4.07, and 0.0042 and 0.036 after the hue, against 13.5;
+/// - at test 0159's, after the white balance: 3.29 and 3.69 against 10.84, the frozen
+///   guide's corrections lagging, so a closeness of 2;
+/// - at test 0159's, after the hue: 5.46 and 7.32, against a change of 3.72. Its hue curve
+///   turns steeply where the raws' colours are, so the frozen guide filter does not follow
+///   the hue at all, and its bound only limits the lag (docs/ports/colorequal.md, The
+///   frozen layout).
+///
+/// With the prefilter frozen, each step is as far from the exact render as the change
+/// itself, 4.1 to 13.5 at the defaults and 10.8 after test 0159's white balance.
+fn colour_step(id: &str, case: &str, colour: Colour) -> ColourStep {
+    let defaults = case.contains(" at defaults,");
+    match (id, defaults, colour) {
+        ("colorequal", true, _) => ColourStep::Follows {
+            bound: [0.05, 0.2],
+            closer: 20.0,
+        },
+        ("colorequal", false, Colour::WhiteBalance) => ColourStep::Follows {
+            bound: [4.0, 4.5],
+            closer: 2.0,
+        },
+        ("colorequal", false, Colour::Hue) => ColourStep::Lags { bound: [6.0, 8.0] },
+        _ => panic!("{id} marks a frozen pass: state its step after a change of colour"),
+    }
+}
+
+#[test]
+fn every_freezing_operation_s_frozen_step_after_a_change_of_colour_upstream_follows_it_or_lags_within_its_bound()
+ {
+    // The first frozen step at the gesture's first colour, then a frozen step at the next,
+    // against the exact render at that colour, as `colour_step` states for the case: where
+    // it follows, within its bound and far nearer the exact render than the first step's
+    // frame; where the frozen guide filter lags, within the bound that limits the lag. A
+    // filter that smooths the image itself, the colour equalizer's prefilter, carries the
+    // first step's colour in its `b` where frozen, so the frozen step would keep the old
+    // colours in flat areas.
+    let gpu = gpu();
+    let mut measured = Vec::new();
+    each_case(true, |case, raw, id, instances| {
+        for colour in [Colour::WhiteBalance, Colour::Hue] {
+            let expected = colour_step(id, case, colour);
+            let case = format!("{case}, {colour:?}");
+            let edit = |step| colour.at(raw, instances(0.0), step);
+            let start = plan(raw, &edit(0), true);
+            let mut pipeline =
+                pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+            let (first, _) = render(&gpu, &mut pipeline);
+            let stepped = plan(raw, &edit(1), true);
+            let op = index(&stepped, id);
+            let (all, rerun) = (labels(&stepped, op, false), labels(&stepped, op, true));
+            pipeline = step(&gpu, pipeline, stepped);
+            let (frame, ran) = render(&gpu, &mut pipeline);
+            assert!(
+                ran_frozen(&ran, &all, &rerun),
+                "{case}: a frozen step: {ran:?}"
+            );
+            let exact = fresh(&gpu, raw, plan(raw, &edit(1), false));
+            let moved = delta_e(cast_slice(&first), cast_slice(&exact));
+            let [mean, max] = delta_e(cast_slice(&frame), cast_slice(&exact));
+            println!(
+                "{case}: ΔE2000 mean {mean:.4}, max {max:.3}; the change moves it {:.4}, {:.3}",
+                moved[0], moved[1]
+            );
+            measured.push((case, expected, [mean, max], moved));
+        }
+    });
+    for (case, expected, [mean, max], moved) in measured {
+        let bound = match expected {
+            ColourStep::Follows { bound, closer } => {
+                assert!(
+                    moved[0] > closer * mean,
+                    "{case}: follows the change: ΔE2000 mean {mean}, the change {moved:?}"
+                );
+                bound
+            }
+            ColourStep::Lags { bound } => bound,
+        };
+        assert!(
+            mean <= bound[0] && max <= bound[1],
+            "{case}: {expected:?}: ΔE2000 mean {mean}, max {max}"
+        );
+    }
 }
