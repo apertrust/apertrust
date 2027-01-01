@@ -14,14 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The Viewer's wait for the exact frame an interim stands in for (decision 99;
+//! The Viewer's wait for the exact frame an interim stands in for (decisions 99 and 179;
 //! `docs/gui.md`, While the view renders).
 //!
 //! Zoomed past Fit, an edit upstream of a whole-image round first brings an interim frame:
 //! the sharp view, pending, with its overview (`Frame::detail_pending` and
 //! `Frame::overview`; a drag's pending frame has none). The Viewer draws it as any zoomed
 //! frame, and the exact frame replaces it in one cut. Only if that has not come about a
-//! second after the edit does the viewer bar say Rendering…, as for a zoom.
+//! second after the edit does the viewer bar say Rendering…, as for a zoom. A frame
+//! rendered while an operation's setup work runs as a job (`Frame::setup_pending`) stands
+//! in the same way, at Fit too, until the exact frame the job's end brings.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -30,14 +32,14 @@ use apertrust_engine::session::Frame;
 
 use crate::mirror::RENDERING_AFTER;
 
-/// The edits sent that no frame has included yet, and when the edit an interim shown
+/// The edits sent that no frame has included yet, and when the edit a frame standing in
 /// answers was sent.
 #[derive(Debug, Default)]
 pub struct Wait {
     /// Each edit's number and when it was sent, oldest first.
     sent: VecDeque<(u64, Instant)>,
-    /// While an interim shows, when the latest edit it includes was sent, or where it
-    /// includes none of those recorded, when it was first seen.
+    /// While a frame standing in shows, when the latest edit it includes was sent, or
+    /// where it includes none of those recorded, when it was first seen.
     since: Option<Instant>,
 }
 
@@ -48,7 +50,7 @@ impl Wait {
     }
 
     /// Follows `frame`, the frame shown, at `now`: whether Rendering… shows for an interim
-    /// still standing in, and how long until it does.
+    /// or a setup-pending frame still standing in, and how long until it does.
     pub fn rendering(&mut self, frame: Option<&Frame>, now: Instant) -> (bool, Option<Duration>) {
         let Some(frame) = frame else {
             self.since = None;
@@ -61,7 +63,7 @@ impl Wait {
             latest = Some(at);
             self.sent.pop_front();
         }
-        self.since = interim(frame).then(|| latest.or(self.since).unwrap_or(now));
+        self.since = standing_in(frame).then(|| latest.or(self.since).unwrap_or(now));
         let Some(since) = self.since else {
             return (false, None);
         };
@@ -73,6 +75,12 @@ impl Wait {
 /// Whether `frame` is an interim: the detail, pending, with its overview.
 pub fn interim(frame: &Frame) -> bool {
     frame.detail_pending && frame.overview.is_some()
+}
+
+/// Whether `frame` stands in for an exact frame to come with no command: an interim, or
+/// a frame rendered while an operation's setup work runs.
+fn standing_in(frame: &Frame) -> bool {
+    interim(frame) || frame.setup_pending
 }
 
 #[cfg(test)]

@@ -126,3 +126,25 @@ fn no_rendering_for_a_drag_s_pending_frame_an_exact_frame_or_no_frame() {
         );
     }
 }
+
+#[test]
+fn a_setup_pending_frame_waits_as_an_interim_does_at_fit_too() {
+    // Lens correction's search running as a job (decision 179): the frame at Fit, no
+    // overview, pending until the job's end brings the exact one, the same `through`.
+    let sent = Instant::now();
+    let mut wait = Wait::default();
+    wait.sent(2, sent);
+    let pending = Frame {
+        setup_pending: true,
+        ..frame(2, false, false)
+    };
+    let at = sent + Duration::from_millis(400);
+    assert_eq!(
+        wait.rendering(Some(&pending), at),
+        (false, Some(Duration::from_millis(600)))
+    );
+    let later = sent + RENDERING_AFTER;
+    assert_eq!(wait.rendering(Some(&pending), later), (true, None));
+    let exact = frame(2, false, false);
+    assert_eq!(wait.rendering(Some(&exact), later), (false, None));
+}

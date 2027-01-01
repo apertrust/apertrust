@@ -108,3 +108,63 @@ fn a_zoomed_drag_finds_the_control_that_sets_the_parameter() {
         }
     }
 }
+
+/// The frame `--png` writes waits past one an operation's setup left pending (decision
+/// 179): on a session whose operation defers its setup to a job that takes a while, the
+/// photo's first frame is pending, and the frame taken is the exact one after it, which
+/// the job's end brings with no command.
+#[test]
+fn the_settled_frame_waits_for_an_operation_s_setup() {
+    use apertrust_engine::gpu::{GpuContext, GpuOptions};
+    use apertrust_engine::session::testing::{self, Deferring};
+
+    let Ok(gpu) = pollster::block_on(GpuContext::new(&GpuOptions::default())) else {
+        eprintln!("no GPU adapter: a session needs one");
+        return;
+    };
+    let deferring = Deferring::new();
+    deferring.taking(Duration::from_millis(300));
+    let (woken, wakes) = mpsc::channel();
+    let operations = deferring.among(OPERATIONS);
+    let session = testing::start(gpu, operations, TOOLS, "0.1.0", move || {
+        let _ = woken.send(());
+    });
+    let mut client = Client {
+        session,
+        wakes,
+        frame: None,
+        frames: Vec::new(),
+        exposure: None,
+        dragged: None,
+        enabled: std::collections::HashMap::new(),
+        opened: false,
+        view_only: false,
+        viewed: 0,
+        told: 0,
+        file: PathBuf::from("a.ARW"),
+        warned: notes::Warned::default(),
+    };
+    let folder = std::env::temp_dir().join(format!("apertrust-cli-settled-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    // The session's raws are synthetic, whatever the file holds.
+    let photo = folder.join("a.ARW");
+    std::fs::write(&photo, b"synthetic").unwrap();
+    client.session.send(Command::Open(photo));
+    let resize = client.session.send(Command::Resize {
+        width: 400,
+        height: 300,
+    });
+    let (settled, _) = client.settled(resize).unwrap();
+    assert!(!settled.setup_pending);
+    assert!(
+        client
+            .frames
+            .first()
+            .is_some_and(|(first, _)| first.setup_pending),
+        "the first frame pending"
+    );
+    assert_eq!(deferring.runs(), 1);
+    drop(client);
+    let _ = std::fs::remove_dir_all(&folder);
+}

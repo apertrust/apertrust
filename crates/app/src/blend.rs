@@ -21,8 +21,9 @@
 //! falling linearly from 1 to 0 over the time since that frame arrived, at most
 //! [`LONGEST`]; the frame that settles the drag blends in the same way. Only those blend,
 //! over a step's frame: a drag's first step but for the case below, an ordinary edit, a
-//! frame whose place moves, a resize, a re-render with nothing new in it, a failed render
-//! and another photo are cuts, and so are two frames less than [`SLOWER`] display frames
+//! frame whose place moves, a resize, a re-render with nothing new in it, a frame pending
+//! on an operation's setup and the exact one after it (decision 179), a failed render and
+//! another photo are cuts, and so are two frames less than [`SLOWER`] display frames
 //! apart. A frame arriving during a blend starts a new one from the frame before it, the
 //! outgoing frame of the one under way dropped. With the system's reduce-motion preference
 //! on ([`apertrust_display::reduce_motion`]), or the theme's motion at zero (egui's
@@ -241,8 +242,9 @@ pub fn alpha(elapsed: f64, length: f64) -> Option<f32> {
 
 /// Where a frame is drawn, and what of the photo it holds: a frame blends only where it
 /// is the open photo's, in the same photo area and view as the frame before it, of the
-/// same extent and origin, and neither has an overview. Its scale may differ, as a
-/// lowered drag's.
+/// same extent and origin, and neither has an overview, nor is pending on an operation's
+/// setup (decision 179) where the other is not. Its scale may differ, as a lowered
+/// drag's. A frame pending on a setup is never copied, so nothing blends from it either.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     open: u64,
@@ -251,6 +253,7 @@ pub struct Place {
     extent: [u32; 2],
     origin: [u32; 2],
     overview: bool,
+    setup_pending: bool,
 }
 
 impl Place {
@@ -264,6 +267,7 @@ impl Place {
             extent: frame.place.extent,
             origin: frame.place.origin,
             overview: frame.overview.is_some(),
+            setup_pending: frame.setup_pending,
         }
     }
 
@@ -371,7 +375,7 @@ impl Blend {
         // Copied as it is first drawn: the session writes its buffer again only after
         // publishing the next frame, which had not been at this window frame's drain, and
         // the window holds the submit gate from the drain through the copy's submission.
-        let copied = motion && kind == Kind::Step && !place.overview;
+        let copied = motion && kind == Kind::Step && !place.overview && !place.setup_pending;
         let copy = copied.then(|| Held::of(&frame.buffer, size, spare));
         self.shown = Some(Shown {
             buffer: frame.buffer.clone(),

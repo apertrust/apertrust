@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::testing::{adapter, adapter_among};
+use crate::testing::{adapter, adapter_among, adapter_of};
 
 /// A photo's file in a folder of the test's own, which the synthetic session opens as a
 /// raw whatever it holds.
@@ -262,6 +262,26 @@ fn a_render_after_an_edit_that_changes_no_pixel_answers() {
     let rendered = render(&mut adapter).unwrap();
     assert!(started.elapsed() < std::time::Duration::from_secs(30));
     assert!(rendered["through"].as_u64() >= edited["through"].as_u64());
+}
+
+/// A render waits past a frame an operation's setup left pending for the exact frame its
+/// job's end brings (decision 179): on a session whose operation defers its setup to a job
+/// that takes half a second, the render answers only once the job has run.
+#[test]
+fn a_render_waits_for_an_operation_s_setup() {
+    use apertrust_engine::session::testing::Deferring;
+
+    let deferring = Deferring::new();
+    deferring.taking(std::time::Duration::from_millis(500));
+    let operations = deferring.among(apertrust_operations::OPERATIONS);
+    let Some(mut adapter) = adapter_of(Level::View, operations, apertrust_tools::TOOLS) else {
+        return;
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let path = photo(folder.path());
+    open(&mut adapter, &path);
+    call(&mut adapter, "render", json!({ "long_edge": 256 })).unwrap();
+    assert_eq!(deferring.runs(), 1, "the render waited for the job");
 }
 
 /// A render's result and get_state's carry the open photo's notes as a result, never an

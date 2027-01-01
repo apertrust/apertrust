@@ -54,6 +54,9 @@ pub enum Failure {
     NoPhoto,
     /// It rendered no frame of the size asked, as after a failed render.
     NoFrame,
+    /// Its frame was still pending on an operation's setup work, running as a job, after
+    /// [`WAIT`] (decision 179).
+    SetupPending,
 }
 
 impl std::fmt::Display for Failure {
@@ -65,6 +68,10 @@ impl std::fmt::Display for Failure {
             Failure::NoFrame => write!(
                 f,
                 "the engine rendered no frame; change the edit or the long edge and try again"
+            ),
+            Failure::SetupPending => write!(
+                f,
+                "an operation's setup was still running after {WAIT:?}, so the frame was not the edit's; render again later"
             ),
         }
     }
@@ -202,7 +209,9 @@ impl Headless {
     /// The open photo rendered within a square of side `long_edge`, as RGBA rows top to
     /// bottom, the fourth channel the gamut mark: its pixels, width and height. The frame
     /// last published is the edit's once the session has settled, as it publishes none
-    /// where a change leaves the image as it was; a failed render is the call's.
+    /// where a change leaves the image as it was, and once it is not pending on an
+    /// operation's setup, whose job's end brings the exact frame with no command (decision
+    /// 179); a failed render is the call's.
     pub fn render(&mut self, long_edge: u32) -> Result<(Vec<[f32; 4]>, u32, u32), Failure> {
         let (_, values, _) = self.open_photo().ok_or(Failure::NoPhoto)?;
         let size = values.viewport_size((long_edge, long_edge));
@@ -214,6 +223,14 @@ impl Headless {
             });
         }
         self.settle()?;
+        let exact = self.until(|headless| {
+            let pending = (headless.frame.as_ref()).is_some_and(|frame| frame.setup_pending);
+            (!pending || headless.unrendered.is_some()).then_some(Ok(()))
+        });
+        if let Err(Failure::TimedOut) = exact {
+            return Err(Failure::SetupPending);
+        }
+        exact?;
         if let Some(error) = self.unrendered.take() {
             return Err(Failure::Session(error));
         }
