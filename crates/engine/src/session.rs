@@ -1050,8 +1050,14 @@ impl Engine {
     /// One turn of the engine thread, a batch of commands or none, as after a timer's
     /// wake: the batch, what an open's job read, a newer sidecar, the scopes' and the
     /// pickers' readings, the thumbnail due, and the frame again where the raw's histogram
-    /// was counted outside a batch since a failure (decision 87).
-    fn turn(&mut self, batch: Vec<(Instant, Command)>, staged: Option<Box<Stage>>) -> Vec<Event> {
+    /// was counted outside a batch since a failure (decision 87). An interim's exact frame
+    /// gives way where `waiting` says a command waits (decision 99).
+    fn turn(
+        &mut self,
+        batch: Vec<(Instant, Command)>,
+        staged: Option<Box<Stage>>,
+        waiting: &mut dyn FnMut() -> bool,
+    ) -> Vec<Event> {
         // Before any plan of the turn's, as other programs take or free memory.
         self.reread_memory();
         // The fitted frame owed before the turn (decision 99).
@@ -1119,11 +1125,14 @@ impl Engine {
             events.extend(followed);
         }
         // The exact frame an interim frame stood in for, in a turn that rendered nothing
-        // else, so the interim is with the client by then (decision 99); before memory is
-        // freed, in the same turn, so the frame shown is exact.
+        // else, so the interim is with the client by then (decision 99), giving way to a
+        // command waiting; before memory is freed, in the same turn, so the frame shown is
+        // exact, then never giving way.
         let published = events.iter().any(|e| matches!(e, Event::Frame(_)));
         if self.view.round_behind.is_some() && (freeing || !published) {
-            let exact = self.guarded(|engine| engine.round_frame());
+            let mut never = || false;
+            let waiting: &mut dyn FnMut() -> bool = if freeing { &mut never } else { waiting };
+            let exact = self.guarded(|engine| engine.round_frame(waiting));
             events.extend(exact);
         }
         if freeing {

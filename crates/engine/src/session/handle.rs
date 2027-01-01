@@ -17,6 +17,7 @@
 //! A client's handle on the session, [`Session`] and its [`Sender`]s, and the engine
 //! thread it starts: what reaches the thread, [`Inbox`], and the loop that takes it.
 
+use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -325,11 +326,13 @@ impl Session {
                 // Once the handle has dropped, an Open still queued, and what follows it,
                 // was for a photo that never opens.
                 let mut past_open = false;
-                // A listing's chunk sent after a command of the batch, taken first next turn.
-                let mut carried = None;
+                // What reached the thread and waits for the next turn, in the order it came:
+                // a listing's chunk sent after a command of the batch, taken first, and what
+                // arrived while a zoomed round ran (`arrived`).
+                let mut carried = VecDeque::new();
                 loop {
-                    // Blocks for the next command, unless a chunk waits from the turn
-                    // before, then takes every other that has arrived; while a scopes or
+                    // Blocks for the next command, unless something carried waits from the
+                    // turn before, then takes every other that has arrived; while a scopes or
                     // picker reading, a readout's, or a GPU task's step is on its way, or a task waits for
                     // one, looks at the GPU between them, as often as `GpuContext::wait`
                     // does.
@@ -365,8 +368,8 @@ impl Session {
                     } else {
                         wait
                     };
-                    let first = if carried.is_some() {
-                        carried.take()
+                    let mut first = if !carried.is_empty() {
+                        None
                     } else if let Some(wait) = wait.filter(|_| !stopping.load(Ordering::Relaxed)) {
                         match received.recv_timeout(wait) {
                             Ok(first) => Some(first),
@@ -384,7 +387,7 @@ impl Session {
                     // What an open's job read, taken after the commands sent before it and
                     // before those after, which wait for the next turn.
                     let mut staged = None;
-                    for item in first.into_iter().chain(received.try_iter()) {
+                    while let Some(item) = take_next(&mut first, &mut carried, &received) {
                         match item {
                             Inbox::Command(at, command) => batch.push((at, *command)),
                             Inbox::Task(waiting) => engine.jobs.background.add(waiting),
@@ -412,7 +415,7 @@ impl Session {
                             // the next turn's first: the selection follows the listing and
                             // the commands in the order they were sent.
                             listing @ (Inbox::Listing(_) | Inbox::Classified { .. }) => {
-                                carried = Some(listing);
+                                carried.push_front(listing);
                                 break;
                             }
                             Inbox::Saved | Inbox::Newer => {}
@@ -447,10 +450,13 @@ impl Session {
                     // The commands the turn takes, which count as applied should it panic.
                     let taken = engine.applied + batch.len() as u64;
                     let lost = engine.gpu.lost().map(str::to_owned);
+                    // An interim's exact frame gives way to a command, an open's stage or the
+                    // stop, taken next turn with what came before it (decision 99).
+                    let mut waiting = || arrived(&received, &mut carried);
                     let work = || match &lost {
                         // Nothing more runs on the device, wgpu panicking at its every call.
                         Some(reason) => engine.device_lost(reason, batch.len(), taken),
-                        None => engine.turn(batch, staged),
+                        None => engine.turn(batch, staged, &mut waiting),
                     };
                     let events = match catch_unwind(AssertUnwindSafe(work)) {
                         Ok(events) => events,
@@ -459,16 +465,10 @@ impl Session {
                     // The batch's events are one burst, one wake.
                     outbox.send_all(events);
                     // Then, the frame sent, one area of the rest of a zoomed round, where
-                    // nothing waits: any arrival gives way, taken first next turn (decision
-                    // 99).
-                    if carried.is_none() && engine.gpu.lost().is_none() {
-                        let mut waiting = || match received.try_recv() {
-                            Ok(item) => {
-                                carried = Some(item);
-                                true
-                            }
-                            Err(_) => false,
-                        };
+                    // nothing waits that a turn answers first, which gives way as the exact
+                    // frame does (decision 99).
+                    if !carried.iter().any(answered_first) && engine.gpu.lost().is_none() {
+                        let mut waiting = || arrived(&received, &mut carried);
                         let work = || engine.background_round(&mut waiting);
                         if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
                             outbox.send_all(engine.recover(panic.as_ref(), taken));
@@ -583,6 +583,57 @@ impl Sender {
     pub fn send(&self, command: Command) -> u64 {
         Counter::lock(&self.0).send(command)
     }
+}
+
+/// Whether something waits that a turn answers before a zoomed round goes on, which the
+/// round gives way to (decision 99): one carried already, or one that has reached the
+/// thread since. What has reached it is carried, in the order it came, for the next turn,
+/// up to the first such item, the rest left in `received`.
+pub(super) fn arrived(received: &mpsc::Receiver<Inbox>, carried: &mut VecDeque<Inbox>) -> bool {
+    if carried.iter().any(answered_first) {
+        return true;
+    }
+    while let Ok(item) = received.try_recv() {
+        let first = answered_first(&item);
+        carried.push_back(item);
+        if first {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether a turn answers `item` before a zoomed round goes on (decision 99): a command,
+/// an open's stage or the handle's stop. The rest waits for the round: a task, the edit
+/// writer's words, and what the library, the batches and a setup job send.
+fn answered_first(item: &Inbox) -> bool {
+    match item {
+        Inbox::Command(..) | Inbox::Open(_) | Inbox::Stop => true,
+        Inbox::Task(_)
+        | Inbox::Evict
+        | Inbox::Saved
+        | Inbox::Newer
+        | Inbox::Listing(_)
+        | Inbox::Classified { .. }
+        | Inbox::Route(_)
+        | Inbox::BatchEnded
+        | Inbox::SetupDone
+        | Inbox::Facts { .. }
+        | Inbox::Fields { .. }
+        | Inbox::Cards { .. } => false,
+    }
+}
+
+/// The next item a turn takes: `first`, the one the thread waited for, then those
+/// `carried`, in the order they came, then those that have reached it since.
+fn take_next(
+    first: &mut Option<Inbox>,
+    carried: &mut VecDeque<Inbox>,
+    received: &mpsc::Receiver<Inbox>,
+) -> Option<Inbox> {
+    (first.take())
+        .or_else(|| carried.pop_front())
+        .or_else(|| received.try_recv().ok())
 }
 
 /// How many commands have been sent and where they go: the number taken and the command

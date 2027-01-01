@@ -832,6 +832,22 @@ impl Results {
         Ok(ran.0)
     }
 
+    /// [`Self::run`], giving way before a tile's next chunk where `waiting` says a command
+    /// waits (decision 99): `None` where it gave way, the tile left undone and the rounds
+    /// after it with it, a whole round's result keyless, so the next plan runs it again.
+    pub async fn run_giving_way(
+        &mut self,
+        gpu: &GpuContext,
+        rounds: Rounds,
+        source: &GpuImage,
+        chunking: Chunking,
+        waiting: &mut dyn FnMut() -> bool,
+    ) -> Result<Option<Timings>, ComputeError> {
+        let (timings, gave_way) =
+            (self.run_with(gpu, rounds, source, chunking, Some(waiting))).await?;
+        Ok((!gave_way).then_some(timings))
+    }
+
     /// [`Self::run`], each round area by area marking its areas done, its result's key
     /// kept once every one is; and where `waiting` is given, giving way before a tile's next
     /// chunk where it says a command waits, the tile left undone and the rest of the rounds
@@ -933,12 +949,13 @@ impl Results {
             let (kernels, own) = tiles.into_spare(&results);
             spare = own;
             self.kernels.merge(&kernels);
-            // Its key once it covers its stage, a round area by area once every area is done.
+            // Its key once it covers its stage: a whole round once its every tile ran, a
+            // round area by area once every area is done.
             let entry = &mut self.held[at];
             if entry
                 .by_area
                 .as_ref()
-                .is_none_or(|by| by.coverage.complete())
+                .map_or(!gave_way, |by| by.coverage.complete())
             {
                 entry.key = Some(key);
                 entry.by_area = None;

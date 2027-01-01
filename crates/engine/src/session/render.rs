@@ -249,15 +249,27 @@ impl Engine {
     /// by tile, then its passes, beside the fitted frame the interim went out with, which
     /// the frame carries again and the scopes and the Colour picker have read already. Its
     /// latency counts from the first command the interim answered. A render that fails
-    /// leaves the exact frame to the next command's.
-    pub(super) fn round_frame(&mut self) -> Vec<Event> {
+    /// leaves the exact frame to the next command's. Where `waiting` says a command, an
+    /// open's stage or the stop has arrived, before the render or before a round's next
+    /// chunk, it gives way: nothing is published and the exact frame is still owed, its
+    /// rounds run again from their first tile at a later idle turn, the areas done of a
+    /// round area by area kept. Anything else that arrives waits for it.
+    pub(super) fn round_frame(&mut self, waiting: &mut dyn FnMut() -> bool) -> Vec<Event> {
         let mut events = Vec::new();
         let Some(since) = self.view.round_behind else {
             return events;
         };
+        if waiting() {
+            tracing::debug!(target: "pipe", "zoom: the exact round gave way to a command, an open or the stop");
+            return events;
+        }
         self.view.exact_round = true;
-        let rendered = self.render(since, false, &mut events);
+        let rendered = self.render_giving_way(since, false, &mut events, Some(waiting));
         self.view.exact_round = false;
+        // Only a render that gave way leaves the exact frame owed: any other takes it over.
+        if self.view.round_behind.is_some() {
+            tracing::debug!(target: "pipe", "zoom: the exact round gave way to a command, an open or the stop");
+        }
         self.view.answer(&rendered, &mut events, 0);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
@@ -331,7 +343,7 @@ impl Engine {
                 }
             }
             (Ok(Background::GaveWay), None) => {
-                tracing::debug!(target: "pipe", "zoom: the rest of the round gave way to a command");
+                tracing::debug!(target: "pipe", "zoom: the rest of the round gave way to a command, an open or the stop");
                 #[cfg(test)]
                 {
                     self.seams.areas.gave_way += 1;
@@ -396,9 +408,22 @@ impl Engine {
         dragging: bool,
         events: &mut Vec<Event>,
     ) -> Result<Option<Frame>, SessionError> {
+        self.render_giving_way(since, dragging, events, None)
+    }
+
+    /// [`Self::render`], the detail's rounds giving way before each chunk where `waiting`
+    /// says a command waits, as the exact frame's do ([`Self::round_frame`]): no frame is
+    /// then made, the detail is kept as it was shown and the exact frame still owed.
+    fn render_giving_way(
+        &mut self,
+        since: Instant,
+        dragging: bool,
+        events: &mut Vec<Event>,
+        waiting: Option<&mut dyn FnMut() -> bool>,
+    ) -> Result<Option<Frame>, SessionError> {
         let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
             .then(|| (Instant::now(), Submissions::so_far()));
-        let rendered = self.render_retrying(since, dragging, events);
+        let rendered = self.render_retrying(since, dragging, events, waiting);
         // The jobs of the setup work its plans left out, and since when the frame shown
         // waits for them (decision 179).
         let planned = std::mem::take(&mut self.setup.planned);
@@ -447,16 +472,19 @@ impl Engine {
         since: Instant,
         dragging: bool,
         events: &mut Vec<Event>,
+        mut waiting: Option<&mut dyn FnMut() -> bool>,
     ) -> Result<Option<Frame>, SessionError> {
         let mut reduced = false;
         // A tool's picker measures nothing while `Hide` hides a tool (decision 78).
         let probe = self.pickers.probing() && !self.hiding();
         if !probe && self.readouts.counting().is_empty() {
-            return self.render_frame(since, dragging, events, false, &mut reduced);
+            return self.render_frame(since, dragging, events, false, &mut reduced, waiting);
         }
         self.readouts.recording = false;
-        let (rendered, error) =
-            self.caught(|engine| engine.render_frame(since, dragging, events, probe, &mut reduced));
+        let (rendered, error) = self.caught(|engine| {
+            let waiting = waiting.as_mut().map(|waiting| &mut **waiting as _);
+            engine.render_frame(since, dragging, events, probe, &mut reduced, waiting)
+        });
         let Some(error) = error else {
             return rendered;
         };
@@ -483,8 +511,9 @@ impl Engine {
         // Without them: only where that one renders were they to blame, and they go off;
         // where it fails too, or errs of its own, the error is the frame's.
         let (again, retry_error) = self.without_readouts(|engine| {
-            engine
-                .caught(|engine| engine.render_frame(since, dragging, events, false, &mut reduced))
+            engine.caught(|engine| {
+                engine.render_frame(since, dragging, events, false, &mut reduced, waiting)
+            })
         });
         if let Some(retry_error) = retry_error {
             start_over(self);
@@ -677,7 +706,8 @@ impl Engine {
     }
 
     /// [`Self::render`]'s one try, measuring at the tool picker's operation with
-    /// `probe`; `reduced` says whether a reduction there went into its submission.
+    /// `probe`; `reduced` says whether a reduction there went into its submission; its
+    /// rounds giving way where `waiting` says a command waits ([`Self::render_giving_way`]).
     #[expect(clippy::too_many_lines, reason = "one try at a frame, step by step")]
     fn render_frame(
         &mut self,
@@ -686,6 +716,7 @@ impl Engine {
         events: &mut Vec<Event>,
         probe: bool,
         reduced: &mut bool,
+        waiting: Option<&mut dyn FnMut() -> bool>,
     ) -> Result<Option<Frame>, SessionError> {
         self.view.zoom_refused = None;
         // What the frame published last shows: the detail's region and scale, or the
@@ -1376,8 +1407,11 @@ impl Engine {
                 }
                 (fitted, _) => fitted,
             };
+            // They give way to a command waiting only where this frame renders no fitted
+            // chunk, as the exact frame after an interim does (`Self::round_frame`).
+            let waiting = waiting.filter(|_| !fitted_due);
             let rounds = if rounds.is_empty() || fitted.is_err() || interim.is_some() {
-                (Ok(Timings::default()), None)
+                (Ok(Some(Timings::default())), None)
             } else {
                 #[cfg(test)]
                 self.seams.in_flight_at_rounds.push(flight.len());
@@ -1390,12 +1424,36 @@ impl Engine {
                 }
                 let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
                 let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
-                let ran = pollster::block_on(results.run(&self.gpu, rounds, &source, chunking));
+                let ran = match waiting {
+                    Some(waiting) => pollster::block_on(
+                        results.run_giving_way(&self.gpu, rounds, &source, chunking, waiting),
+                    ),
+                    None => pollster::block_on(results.run(&self.gpu, rounds, &source, chunking))
+                        .map(Some),
+                };
                 let validation = pollster::block_on(validation.pop());
                 (ran, pollster::block_on(memory.pop()).or(validation))
             };
             let rounds = match rounds {
-                (Ok(rounds), None) => rounds,
+                (Ok(Some(rounds)), None) => rounds,
+                // A command waits: no frame, the detail kept as it was shown, the fitted
+                // frame and the exact one still owed as they were (decision 99).
+                (Ok(None), None) => {
+                    let (region, scale, anticipate, shown, pending) = was_shown;
+                    open.viewport.detail = Some(Detail {
+                        pipeline: detail,
+                        results,
+                        display: detail_display,
+                        region,
+                        scale,
+                        anticipate,
+                        shown,
+                        pending,
+                    });
+                    self.view.overview_behind = behind;
+                    self.view.round_behind = round_behind;
+                    return Ok(None);
+                }
                 (Err(error), _) => {
                     tracing::error!(target: "pipe", "zoom: stays at Fit: a round: {error}");
                     self.view.zoom_refused = Some(SessionError::Zoom(error.to_string()));

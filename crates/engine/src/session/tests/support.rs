@@ -353,7 +353,7 @@ impl Driven {
     /// that follows it, with no command (decision 179).
     pub(super) fn setup_done(&mut self) -> Vec<Event> {
         self.engine.setup_ended();
-        self.engine.turn(Vec::new(), None)
+        self.engine.turn(Vec::new(), None, &mut || false)
     }
 
     /// Takes in what reaches the engine thread, as its loop does, for `time`.
@@ -810,7 +810,13 @@ impl Driven {
     /// A turn with no command, as the engine thread's loop takes one once nothing waits:
     /// the fitted frame a detail frame went out without, if any (decision 99).
     pub(super) fn idle_turn(&mut self) -> Vec<Event> {
-        self.engine.turn(Vec::new(), None)
+        self.idle_turn_waiting(|| false)
+    }
+
+    /// [`Self::idle_turn`], a command waiting where `waiting` says so each time the turn
+    /// asks, as the loop asks its inbox.
+    pub(super) fn idle_turn_waiting(&mut self, mut waiting: impl FnMut() -> bool) -> Vec<Event> {
+        self.engine.turn(Vec::new(), None, &mut waiting)
     }
 
     /// The scopes' readings still on their way, picked up as the thread picks them up,

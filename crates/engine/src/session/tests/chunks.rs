@@ -315,7 +315,7 @@ fn zoomed_the_detail_s_chunks_come_first_and_the_fitted_frame_s_after_them() {
     assert_eq!(driven.gpu.gate.turns(), before + detail.len() as u64);
     // The next turn: the fitted frame's chunks, after the detail's, its every turn.
     let before = driven.gpu.gate.turns();
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(frame(&events).overview.is_some(), "the fitted frame");
     let (fitted, _) = chunk_turns(&driven);
     assert!(fitted.len() > 1, "{fitted:?}");

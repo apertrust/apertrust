@@ -81,7 +81,7 @@ impl Driven {
         let start = Instant::now();
         let mut events = Vec::new();
         loop {
-            events.extend(self.engine.turn(Vec::new(), None));
+            events.extend(self.engine.turn(Vec::new(), None, &mut || false));
             if !self.engine.readouts.reading() {
                 return events;
             }

@@ -640,7 +640,7 @@ fn a_frame_before_the_tick_counts_is_rendered_again_in_the_same_turn() {
             height: 20,
         },
     );
-    let events = driven.engine.turn(vec![resize], None);
+    let events = driven.engine.turn(vec![resize], None, &mut || false);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(
         driven

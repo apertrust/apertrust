@@ -349,26 +349,26 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
         done: true,
     }]);
     // Nothing stale, nothing sent.
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(
         !events
             .iter()
             .any(|e| matches!(e, Event::Values(_) | Event::Frame(_)))
     );
     driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(failures(&events).is_empty(), "{events:?}");
     let computed = values(&events).tools[0].computed[0].value;
     assert!(computed.is_some(), "{events:?}");
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     // Once.
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(!events.iter().any(|e| matches!(e, Event::Frame(_))));
     // A GPU error rendering it: reported, the photo open, the frame still stale; the
     // next turn, healthy, publishes it.
     driven.engine.seams.poison = Some(Poison::Always);
     driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(
         matches!(failures(&events)[..], [SessionError::Gpu(_)]),
         "{events:?}"
@@ -376,7 +376,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     assert!(driven.engine.open.is_some());
     assert!(driven.engine.stale());
     driven.engine.seams.poison = None;
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     assert!(!driven.engine.stale());
@@ -395,7 +395,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
             done: true,
         },
     )];
-    let events = driven.engine.turn(batch, None);
+    let events = driven.engine.turn(batch, None, &mut || false);
     let frames = events
         .iter()
         .filter(|e| matches!(e, Event::Frame(_)))
@@ -407,7 +407,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     );
     assert!(driven.engine.stale());
     driven.engine.seams.poison_refresh = false;
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
     assert!(!driven.engine.stale());
     assert_eq!(driven.engine.stale_wait(), None);
@@ -415,7 +415,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
     driven.engine.seams.poison = Some(Poison::Always);
     driven.engine.open.as_mut().unwrap().histogram.stale_frame = true;
     for turn in 1..=STALE_FRAME_TRIES {
-        let events = driven.engine.turn(Vec::new(), None);
+        let events = driven.engine.turn(Vec::new(), None, &mut || false);
         assert!(
             matches!(failures(&events)[..], [SessionError::Gpu(_)]),
             "{events:?}"
@@ -426,7 +426,7 @@ fn a_stale_frame_is_rendered_again_in_a_turn_with_no_command() {
             "turn {turn}"
         );
     }
-    let events = driven.engine.turn(Vec::new(), None);
+    let events = driven.engine.turn(Vec::new(), None, &mut || false);
     assert!(failures(&events).is_empty(), "{events:?}");
     driven.engine.seams.poison = None;
     driven.writes();
