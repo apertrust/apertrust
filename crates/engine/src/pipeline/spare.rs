@@ -23,7 +23,8 @@ use super::*;
 
 /// The working and scratch buffers a pipeline made of its own, none it was given to hold
 /// ([`Pipeline::into_spare`]), by their places in its plan; the next pipeline built
-/// [`Pipeline::holding_spare`] takes each of the size it makes at the same place.
+/// [`Pipeline::holding_spare`] takes each of the size it makes at the same place, or for
+/// a zoomed round's areas each at least that size.
 #[derive(Default)]
 pub(crate) struct Spare {
     work: Vec<Option<GpuImage>>,
@@ -36,6 +37,18 @@ impl Spare {
         let work = (self.work.iter().flatten()).map(|image| image.buffer().size());
         let scratch = self.scratch.iter().flatten().map(wgpu::Buffer::size);
         work.chain(scratch).sum()
+    }
+
+    /// For a test: the bytes of each working and scratch buffer it keeps, by its place.
+    #[cfg(test)]
+    pub(crate) fn sizes(&self) -> [Vec<Option<u64>>; 2] {
+        let work =
+            (self.work.iter()).map(|image| image.as_ref().map(|image| image.buffer().size()));
+        let scratch = self
+            .scratch
+            .iter()
+            .map(|buffer| buffer.as_ref().map(wgpu::Buffer::size));
+        [work.collect(), scratch.collect()]
     }
 
     /// For a test: the buffers it keeps, in order, working ones first.
@@ -66,10 +79,11 @@ impl Pipeline {
         (kernels, Spare { work, scratch })
     }
 
-    /// [`Self::holding_with`], taking from `spare` each working and scratch buffer of the
-    /// size `plan` makes at the same place, for its memory only, as a rebuild does
-    /// (decision 28): it holds nothing the plan reads, as every pass runs. The rest are
-    /// freed before it makes its own.
+    /// [`Self::holding_with`], taking from `spare` each working and scratch buffer at the
+    /// same place that serves the one `plan` makes there as `reuse` says, of its size, or
+    /// for a zoomed round's areas at least its size (decision 99), for its memory only, as
+    /// a rebuild does (decision 28): it holds nothing the plan reads, as every pass runs.
+    /// The rest are freed before it makes its own.
     pub(crate) async fn holding_spare(
         gpu: &GpuContext,
         plan: Plan,
@@ -77,6 +91,7 @@ impl Pipeline {
         held: &Held,
         kernels: Kernels,
         spare: Spare,
+        reuse: Reuse,
     ) -> Result<Self, ComputeError> {
         let mut kept = Kept::nothing(input, &plan);
         kept.kernels = kernels;
@@ -85,15 +100,23 @@ impl Pipeline {
             mut work,
             mut scratch,
         } = spare;
+        // A larger working image only where it still binds whole, as a rebuild's.
+        let binding = gpu.device.limits().max_storage_buffer_binding_size;
+        let serves = |image: &GpuImage, desc: &ImageDesc| {
+            let (size, made) = (image.buffer().size(), desc.buffer_size());
+            image.desc().format == desc.format
+                && reuse.serves(size, made)
+                && (size <= binding || made > binding)
+        };
         for (index, (slot, desc)) in kept.work.iter_mut().zip(&plan.work).enumerate() {
-            *slot = (work.get_mut(index))
-                .and_then(|spare| spare.take_if(|image| image.sized_for(desc)));
+            *slot =
+                (work.get_mut(index)).and_then(|spare| spare.take_if(|image| serves(image, desc)));
         }
         for (index, (slot, &bytes)) in kept.scratch.iter_mut().zip(&plan.scratch).enumerate() {
             if slot.is_none() {
                 let made = scratch_size(bytes);
                 *slot = (scratch.get_mut(index))
-                    .and_then(|spare| spare.take_if(|buffer| buffer.size() == made));
+                    .and_then(|spare| spare.take_if(|buffer| reuse.serves(buffer.size(), made)));
             }
         }
         drop((work, scratch));

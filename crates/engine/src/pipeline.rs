@@ -588,7 +588,8 @@ impl Pipeline {
         held: &Held,
         kernels: Kernels,
     ) -> Result<Self, ComputeError> {
-        Self::holding_spare(gpu, plan, input, held, kernels, Spare::default()).await
+        let spare = Spare::default();
+        Self::holding_spare(gpu, plan, input, held, kernels, spare, Reuse::Same).await
     }
 
     /// Its compiled kernels, for the next photo's pipeline, the rest freed.
@@ -1171,8 +1172,9 @@ impl Pipeline {
         self.update_reusing(gpu, plan, held, Reuse::Same).await
     }
 
-    /// [`Self::update_holding`], a rebuild keeping old buffers as `reuse` says.
-    async fn update_reusing(
+    /// [`Self::update_holding`], a rebuild keeping old buffers as `reuse` says: a zoomed
+    /// round's areas keep any at least the size their plans make (decision 99).
+    pub(crate) async fn update_reusing(
         mut self,
         gpu: &GpuContext,
         plan: Plan,

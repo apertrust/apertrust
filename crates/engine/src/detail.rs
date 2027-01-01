@@ -60,7 +60,7 @@ use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
 use crate::pipeline::{
     self, AsRegion, Chunking, Deferred, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
-    PlannedOperation, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
+    PlannedOperation, Reuse, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
     takes_a_first_round,
 };
 
@@ -85,7 +85,8 @@ pub struct Results {
     beside: Option<(f64, u64)>,
     /// The last round's own buffers, its tiles' working and scratch buffers but the results
     /// they bind, at the scale it ran at: the next round there takes each of the size it
-    /// makes at the same place (`Pipeline::holding_spare`), so a round after an edit
+    /// makes at the same place, or for a round area by area at least that size
+    /// (`Pipeline::holding_spare`), so a round after an edit
     /// upstream makes none of them again, 2,090 MiB at 57% and up to 3,929 MiB at 100% on a
     /// 61 MP photo with the Colour equalizer. Kept only where they fit beside the detail's
     /// own buffers and the parked results, within what the fitted pipeline and the GPU's
@@ -807,9 +808,10 @@ impl Results {
     /// next (decision 112), after the caller's submissions, which may write that image: a
     /// tile with a round's whole-image passes runs seconds on a 61 MP photo, past a
     /// driver's limit for one submission. Its result is kept under its key. Its tiles take
-    /// the last round's own buffers where they are of the sizes they make, and its own are
-    /// kept for the next round where they fit the room it was planned in
-    /// (`Rounds::room`), else freed after it.
+    /// the last round's own buffers where they are of the sizes they make, or for a round
+    /// area by area at least those sizes, its areas' buffers growing to the largest an
+    /// area needs and staying (decision 99), and its own are kept for the next round where
+    /// they fit the room it was planned in (`Rounds::room`), else freed after it.
     pub async fn run(
         &mut self,
         gpu: &GpuContext,
@@ -871,21 +873,31 @@ impl Results {
             let mut own = self.held[at].buffers.clone();
             own.resize(own.len().max(operation(&largest, id).scratch.len()), None);
             held.push((id, own));
+            // A round area by area keeps any buffer at least the size an area makes, so
+            // its buffers grow to the largest an area needs and stay, where the grids'
+            // windows make an area's a cell larger or smaller than the last's: 26 of 71
+            // areas on a 61 MP photo with the Colour equalizer made buffers again.
+            let reuse = if areas.is_some() {
+                Reuse::Larger
+            } else {
+                Reuse::Same
+            };
             let kernels = self.kernels.clone();
             let taken = std::mem::take(&mut spare);
-            let built =
-                Pipeline::holding_spare(gpu, largest, source.clone(), &held, kernels, taken);
+            let input = source.clone();
+            let built = Pipeline::holding_spare(gpu, largest, input, &held, kernels, taken, reuse);
             let mut tiles = built.await?;
             tiles.set_chunking(chunking);
             // Every scratch buffer of its own held across its tiles, as an export's; a round
             // area by area holds only its result's, its areas' working scratch each laid
-            // out at a size of its own, kept or made again for each (decision 99).
+            // out at a size of its own, kept where at least that size, made larger where an
+            // area needs more (decision 99).
             if areas.is_none() {
                 held[at].1 = tiles.scratch_of(id).into_iter().map(Some).collect();
             }
             let count = plans.len();
             for (tile, plan) in plans.into_iter().enumerate() {
-                tiles = tiles.update_holding(gpu, plan, &held).await?;
+                tiles = tiles.update_reusing(gpu, plan, &held, reuse).await?;
                 let rendered = match waiting.as_deref_mut() {
                     Some(waiting) => tiles.render_giving_way(gpu, waiting)?,
                     None => Some(tiles.render(gpu)?),

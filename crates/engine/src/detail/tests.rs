@@ -256,6 +256,117 @@ fn areas_of_one_round_lay_their_working_scratch_out_at_sizes_of_their_own() {
     );
 }
 
+/// The Colour Equalizer at a chroma radius of 9 and an effect radius of 12 on 1023 by 240,
+/// its round in areas of 32, planned for a region in the top row's areas 20 and 21 as the
+/// test above plans it: its results, the region's plan, the round and the source it reads
+/// on `gpu`.
+fn in_areas_20_and_21(gpu: &GpuContext) -> (Results, Plan, Rounds, GpuImage) {
+    let (width, height) = (1023, 240);
+    let image = ImageContext::full(width, height);
+    let source = ImageDesc::rgba(width, height);
+    let settings = Settings {
+        chroma_size: 9.0,
+        param_size: 12.0,
+        ..Settings::default()
+    };
+    let params = ColorEqual.schema().resolve(&colorequal::values(&settings));
+    let after = [Instance {
+        operation: &ColorEqual,
+        params: params.expect("in range"),
+        number: 0,
+        second_slot: false,
+    }];
+    let limits = Limits::NONE;
+    let region = Pipe::Detail {
+        region: [20 * 32 + 16, 2, 32, 4],
+        scale: 1.0,
+    };
+    let region = pipeline::plan(&after, &image, source, region, &limits).expect("a plan");
+    let mut results = Results::default().with_area_edge(32);
+    let (planned, rounds) = (results.plan(
+        region,
+        0,
+        &after,
+        &image,
+        &limits,
+        limits.budget,
+        None,
+        None,
+        None,
+    ))
+    .expect("a round");
+    assert_eq!(rounds.due[0].areas.as_deref(), Some(&[20, 21][..]));
+    let pixels: Vec<[f32; 4]> = (0..height)
+        .flat_map(|y| (0..width).map(move |x| [x as f32 / 1023.0, y as f32 / 240.0, 0.4, 1.0]))
+        .collect();
+    let input = GpuImage::upload(gpu, width, height, &pixels).expect("it uploads");
+    (results, planned, rounds, input)
+}
+
+/// A round's own buffers, kept from one area for the next, grow to the largest an area
+/// needs and stay (decision 99): the Colour Equalizer as [`in_areas_20_and_21`] plans it,
+/// its part in areas neither of which holds every buffer the other lays out, then the
+/// rest, an area a call. An area needing less than one before it at a place takes the
+/// larger buffer there rather than a smaller one made: after the part each place holds
+/// the larger of the two areas' buffers, then what is kept never falls, and some areas
+/// make none.
+#[test]
+fn an_area_needing_less_than_an_earlier_one_keeps_its_buffers() {
+    let gpu = crate::testing::gpu();
+    let (mut results, planned, rounds, input) = in_areas_20_and_21(&gpu);
+    // What the part's areas make at each place, the larger of the two.
+    let plans = &rounds.due[0].plans;
+    let most = |sizes: fn(&Plan) -> Vec<u64>| {
+        let [first, second] = [&plans[0], &plans[1]].map(sizes);
+        assert_eq!(first.len(), second.len(), "the same places");
+        (first.iter().zip(&second))
+            .map(|(a, b)| *a.max(b))
+            .collect::<Vec<u64>>()
+    };
+    let needed = [
+        most(|plan| plan.work.iter().map(ImageDesc::buffer_size).collect()),
+        most(|plan| {
+            plan.scratch
+                .iter()
+                .map(|&bytes| scratch_size(bytes))
+                .collect()
+        }),
+    ];
+    let built = results.pipeline(&gpu, planned, input.clone(), None);
+    pollster::block_on(built).expect("it builds");
+    pollster::block_on(results.run(&gpu, rounds, &input, Chunking::Whole)).expect("it runs");
+    let sizes = (results.spare.as_ref()).map(|(_, spare)| spare.sizes());
+    let sizes = sizes.expect("the part's buffers kept");
+    for (kept, needed) in sizes.iter().zip(&needed) {
+        assert_eq!(kept.len(), needed.len());
+        for (place, (kept, needed)) in kept.iter().zip(needed).enumerate() {
+            // None at the places of the result the detail holds, never the round's own.
+            let kept = kept.unwrap_or(u64::MAX);
+            assert!(kept >= *needed, "place {place}: {kept} kept for {needed}");
+        }
+    }
+    let bytes = |buffers: &[wgpu::Buffer]| -> u64 { buffers.iter().map(wgpu::Buffer::size).sum() };
+    let mut kept = results.spare();
+    let (mut areas, mut unchanged) = (0, 0);
+    let mut waiting = || false;
+    while results.background_due() {
+        let ran = results.background(&gpu, &input, 0, Chunking::Whole, &mut waiting);
+        let ran = pollster::block_on(ran).expect("it runs");
+        assert!(matches!(ran, Background::Ran { .. }), "{ran:?}");
+        let now = results.spare();
+        let (before, after) = (bytes(&kept), bytes(&now));
+        assert!(
+            after >= before,
+            "area {areas}: {after} bytes kept after {before}"
+        );
+        unchanged += usize::from(now == kept);
+        kept = now;
+        areas += 1;
+    }
+    assert_eq!(areas, 32 * 8 - 2, "the rest, an area a call");
+    assert!(unchanged > 0, "no area kept every buffer");
+}
+
 /// A round tile size that cannot fit is ruled out by its first and last tiles, not by
 /// every tile (issue 771): the Colour equalizer's round at darktable's defaults, its
 /// guided filter on, on a 16 MP photo, within the 345 MiB the fitted pipeline leaves,
