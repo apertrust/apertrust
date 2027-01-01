@@ -47,7 +47,7 @@ The constraints:
 | Whites | `whites` | −2 to +2 EV | 0.01 EV, 2 | 0 |
 | Blacks | `blacks` | −2 to +2 EV | 0.01 EV, 2 | 0 |
 
-- **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound below. That range is to review.
+- **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound below.
 - **In EV,** as Exposure and the Tone Equalizer are: each value is the shift in stops at the tones its slider is named for, so "+1 EV" means the same on every photo.
 - **Each control binds the parameter of its name,** unchanged; the tool owns all four, and none is fixed.
 - **Switched:** any write of a control turns it on, with the values it kept and its defaults for the rest. Resetting one control leaves it on. The header's ↺ turns it off and clears its values. Its rocker turns it off keeping them.
@@ -76,7 +76,8 @@ The constraints:
 **The four shifts:**
 
 - **Each shift is the slider's stops times a weight,** a smooth ramp from 0 to 1 over stops of tone. Every weight reads the guide or the pixel as it came in, and the four shifts add.
-- **Shadows and Highlights** are region shifts, their weights read on the guide at the pixel's place. Shadows is full well below the median and fades to 0 a little above it, 1.5 EV in version 1, so its full move also lifts the median; Highlights is 0 at the median and rises to full above it. Shadows reaching past the median is to review.
+- **Shadows and Highlights** are region shifts, their weights read on the guide at the pixel's place. Shadows is full well below the median and fades to 0 a little above it, 1.5 EV in version 1, so its full move also lifts the median; Highlights is 0 at the median and rises to full above it.
+- **Shadows falls short of the reference edits' mid-shadow lift, and version 1 keeps it so.** At +3 it lifts the median by 0.55 EV, where the reference edits lift it by 1 to 3 EV. Under the bound, a materially stronger Shadows needs wider Highlights and Whites: at 10 EV wide each, Shadows' mean error falls from 0.83 to 0.62 EV, but Highlights −2 shifts a top 5 EV above the median by −1.0 EV, where it shifts it by −1.67 now. Highlights and Whites fit the reference edits within 0.05 EV, so they keep their reach. A stronger mid-shadow lift is the Tone Equalizer's, one level down.
 - **Inside a region** the shift is one gain, so its texture keeps its contrast; across an edge the shift changes over the guide's soft gradient, never as a rim.
 - **Whites and Blacks** are per-pixel shifts on the pixel's own log₂ Y. Whites moves the photo's brightest tones. Its weight is 0 until at least 0.5 EV above the median. It is full from the top, or from further up where the top lies near the median, 7.5 EV above it in version 1 (below; version 1's in [tools/tones.md](../tools/tones.md#version-1s-response)). Tones above that point shift by the full amount, and those between the top and it by part of it. Blacks does the same downwards from the floor: up opens the deepest tones by a gain, with no veil; down deepens them toward the tone mapper's toe.
 - **Never reversing.** Since the shifts add, a tone's slope out against in is 1 plus each slider's stops times its weight's slope, so ramps that overlap are bounded together, all of them wherever they overlap. Above the median Highlights, Whites and the end of Shadows overlap; below it Shadows and Blacks. **The bound,** at every log₂ Y value x, with R each slider's largest shift, the end of its range, summed over every ramp live at x:

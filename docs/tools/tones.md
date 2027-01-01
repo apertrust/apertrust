@@ -54,7 +54,7 @@ The tool has one untitled tab with no groups. Each control binds the `tones` par
   - Auto adjust, which writes all four sliders from the photo's range (decision 147; [Auto adjust](#auto-adjust)), with its rows L12 and L13.
   - Presets.
   - Layers (Phase 4) ([What waits](#what-waits)).
-- **Open:** Shadows' reach of ±3 EV and its shape past the median are to review, as are the tolerances marked proposed in [Invariants](#invariants). Corpus baselines wait for testing.md's question on where the baselines are kept.
+- **Open:** the tolerances marked proposed in [Invariants](#invariants) are to review. Corpus baselines wait for testing.md's question on where the baselines are kept.
 
 ### Where the code and tests are
 
@@ -103,7 +103,7 @@ One untitled tab, no groups, the four sliders in this order. Each control binds 
 | Blacks | `blacks` | −2 to +2 EV | 0.01 EV | 2 | 0 | Opens the photo's deepest tones (+) or deepens them (−) |
 
 - **The unit** is Apertrust's own: the shift in stops at the tones the slider is named for, so "+1 EV" means the same on every photo, as Exposure's and the Tone Equalizer's EV do. The track spans the range; there is no soft range.
-- **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound ([Version 1's response](#version-1s-response)). That range is to review.
+- **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound ([Version 1's response](#version-1s-response)).
 - **Each slider is placed by the photo's own range,** its median, top and floor, read from the smoothed coarse guide. So moving Exposure never changes which tones a slider acts on, above the guide filter's floor some 7.5 EV under middle grey.
 - **Reset:** a double-click or Delete on a row resets that control, the tool staying on; the header's ↺ turns the tool off and clears its values; the rocker keeps them while the tool is off.
 - **Presets:** none in version 1.
@@ -156,7 +156,7 @@ The tuning spike set these constants against the maintainer's reference edits of
 | Whites | the pixel | the top's end − 7 | the top's end, max(t, m + 7.5) | 7 EV | ±2 EV |
 | Blacks | the pixel | the floor's start + 4.75 | the floor's start, min(f, m − 5.25) | 4.75 EV | ±2 EV |
 
-- **Shadows reaches past the median,** to 0 at m + 1.5, so its full move lifts the median as the reference edits do; that shape is to review.
+- **Shadows reaches past the median,** to 0 at m + 1.5, so its full move lifts the median as the reference edits do. Ending it at the median would leave the reference edits out of reach at any range.
 - **The widths share the bound:** Shadows' end above the median overlaps Highlights and Whites, so a steeper Shadows would ask for wider Highlights and Whites. A Highlights much wider than 6.25 EV, or a Whites than 7, no longer reaches the reference edits' full move at a photo's top within ±2. The spike chose the widths that fit the reference edits best with each slider's value held within its range.
 
 - **The bound,** with each slider's largest shift, summed over every ramp live at each tone: 0.968 above the median and 0.944 below it. The operation's CPU test, `every_layout_of_the_anchors_keeps_the_bound` in `crates/op/tones/src/tests.rs`, holds every layout of the anchors, 0.5 to 12 EV from the median in 1/64 EV steps, to it at 1/1,024 EV.
@@ -164,7 +164,7 @@ The tuning spike set these constants against the maintainer's reference edits of
   - Each slider's value is held within its range. Highlights' mean error is 0.041 EV, Whites' 0.022, Shadows' 0.83 and Blacks' 0.78.
   - **Highlights:** the reference's full move fits about −2.1 to −2.9 EV at full weight. Highlights at −2 shifts a top 5 EV above the median by −1.67 EV.
   - **Whites:** at ±2 it shifts such a top by ±1.3 EV.
-  - **Shadows:** the reference's full move lifts the median by 1 to 3 EV and the photo's floor by 2.5 to 2.9 EV. Shadows at +3 lifts the median by 0.55 EV and the floor, 2.3 to 3.5 EV under the median on these raws, by 1.6 to 2.2 EV. A steeper Shadows would need more of the bound than Highlights and Whites leave it.
+  - **Shadows:** the reference's full move lifts the median by 1 to 3 EV and the photo's floor by 2.5 to 2.9 EV. Shadows at +3 lifts the median by 0.55 EV and the floor, 2.3 to 3.5 EV under the median on these raws, by 1.6 to 2.2 EV. A steeper Shadows would need more of the bound than Highlights and Whites leave it. Version 1 keeps this shortfall: with Highlights and Whites 10 EV wide, Shadows' mean error falls to 0.62 EV, but Highlights −2 shifts a top 5 EV above the median by −1.0 EV, against −1.67, a worse trade than the lift it buys. A stronger mid-shadow lift is the Tone Equalizer's.
   - **Blacks:** the reference reaches up toward the median too. Its half move shifts the floor by −1.3 EV down and +1.3 to +1.7 EV up; Blacks at −2 shifts it by −0.7 to −1.3 EV.
 - **Across edges,** at Highlights −2 with Shadows +3, 0.4 % of pixel pairs a stop or more apart going in swap order, 0.02 % of those two stops apart.
 
