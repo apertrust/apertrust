@@ -23,7 +23,8 @@
 # which rustup adds to the pinned toolchain the first time; its build has a folder of its
 # own in target/, about 2 GB. The machine's own platform is checked without --target, so
 # it shares cargo's usual build. With --all every platform is checked, and the script
-# fails if any of them has a warning.
+# fails if any of them has a warning. Android's check allows one lint, which clippy gets
+# wrong when it checks Android from macOS: missing_const_for_thread_local.
 # A build script is compiled for this machine, whatever --target says, so its code for
 # another platform is checked only where cfg!() chooses it at run time, not #[cfg]:
 # crates/app/build.rs's Windows resources (winresource) are, and run on Windows alone.
@@ -64,6 +65,7 @@ fi
 failed=()
 for target in "${targets[@]}"; do
   echo "clippy: $target"
+  lints=(-D warnings)
   if [[ "$target" == "$host" ]]; then
     cargo clippy --workspace --all-targets -- -D warnings || failed+=("$target")
   else
@@ -80,10 +82,14 @@ for target in "${targets[@]}"; do
       export CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang" \
         CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++" \
         AR_aarch64_linux_android="$bin/llvm-ar"
+      # Checked from macOS, clippy 1.99.1 takes every thread local's const initializer
+      # for one that could be const; from Linux, as CI checks it, it does not. The other
+      # three platforms still check the lint. Remove this once clippy stops flagging it.
+      lints+=(-A clippy::missing_const_for_thread_local)
     else
       export "CC_${target//-/_}=$stand_in" "AR_${target//-/_}=$stand_in"
     fi
-    cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
+    cargo clippy --workspace --all-targets --target "$target" -- "${lints[@]}" ||
       failed+=("$target")
   fi
 done
