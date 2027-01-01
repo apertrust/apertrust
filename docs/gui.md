@@ -8070,6 +8070,14 @@ A tooltip appears over a section's header: its title, its empty space and a slot
   The rest are the spacing scale's: 8 from the panel, at its top, above the hairline and between its columns (`spacing.m`); 4 under the header (`spacing.xs`); 2 under a cut name (`spacing.xxs`).
 - **Screen readers.** The header is a button named by the tool's full name, cut or not. Its description is the tooltip's words without the name, a line each: the description, then each row as "label: value" (`section-about-row`). The line "Not applied" comes first only for an always-on tool the photo does not run, else "Always applied" comes first for an always-on tool. Every other tool's state is on its rocker (decision 115). Examples are "Brightens or darkens …", "Kind: Fixes a problem and shapes the look", "Works on: The light as captured", "Input: linear, RGB, scene-referred" and so on. The icons are decoration.
 - **Built** for every tool in `TOOLS`, Scopes and History, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs`. A section with no `About` keeps the plain tooltip, `section-toggle`.
+- **Planned: read at a glance** (decision 180). The tooltip is redrawn so it can be read at a glance, in the same place beside the panel:
+  - top to bottom: the name, always shown and never cut, with a tag at the line's right end for where the tool works (Raw data, Captured light, Captured light → Final tones or Final tones, from the Works on mapping above; none for a utility); what it does, one line; a photo, 240 × 160, 3:2; when to reach for it, one line (`tool-<tool>-when`); and a link to the tool's page in the Guide, in `accent_text`, under a hairline, with no key shown;
+  - the photo is a real sample photo split down the middle, the tool off on the left and on on the right. A tool that changes the frame shows one photo with its shape drawn, and a utility shows none;
+  - where the name and the tag don't both fit, the tag goes on its own line under the name, still at the right. The two text lines may take two lines each in a longer language;
+  - Kind and darktable's Input, Process and Output lines leave it for the tool's page in the Guide;
+  - 260 points wide. Under 268 points beside the panel, it hangs inside the panel, 4 points in from each side, and the photo scales with it, still 3:2;
+  - it stays 0.4 s after the pointer leaves the header and while the pointer is inside it, so the link can be clicked. It goes 0.4 s after the pointer leaves both, or at once on Esc, a click elsewhere, a scroll or a key;
+  - screen readers hear what it does, when to reach for it, the tag and the link, and the name only where the header cuts it.
 
 #### A tool's on state
 

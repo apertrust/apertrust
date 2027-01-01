@@ -8,7 +8,7 @@ A tool's controls keep darktable's labels ([0029](0029-a-tool-is-darktables-page
 
 **A tooltip says what the control does to the photo, in a photographer's words.** This covers a control's, an option's, a tab's, a picker's and a view's tooltip, a cursor's how, and a tool's header description.
 - The effect comes first, then when to use it or which way to move it.
-- It is one or two short sentences, about 30 words at most; a header description is up to three.
+- It is one or two short sentences, about 30 words at most. A header tooltip's description is up to three sentences now, and is planned to become two lines: what the tool does, then when to reach for it, one line each ([0180](0180-the-header-tooltip-at-a-glance.md)).
 - A term that stays because it is the label is explained in passing, or the effect is said without it.
 
 **It stays as close to darktable's meaning and wording as that allows.**
@@ -17,7 +17,7 @@ A tool's controls keep darktable's labels ([0029](0029-a-tool-is-darktables-page
 
 **No tooltip names darktable,** nor gives darktable's word beside a label Apertrust renamed; a label kept from darktable is used as any other word. There is no "(darktable: …)" and no "as darktable does". Two places carry darktable's words instead:
 - darktable's module names and aliases stay in Find Tool's search (`.search`, decision 96);
-- the header tooltip's Input, Process and Output lines stay darktable's facts, word for word, without naming darktable.
+- darktable's Input, Process and Output lines, its facts word for word, without naming darktable. They are in the header tooltip now and are planned to move to the tool's page in the Guide ([0180](0180-the-header-tooltip-at-a-glance.md)).
 
 **Labels are unchanged.** They stay darktable's, but for the words decisions 88, 134, 137, 138, 141, 146 and 163 give.
 
