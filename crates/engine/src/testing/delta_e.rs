@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The ΔE2000 between two frames, as the golden harness computes it
-//! (`crates/golden/src/delta_e.rs`), for the engine's tests.
+//! (`crates/golden/src/delta_e.rs`), for the engine's unit tests and, through the
+//! `testing` feature, its integration tests.
 
 /// sRGB, encoded, clipped to 0 to 1, to CIELAB under D65, white at 1, as the golden
 /// harness reads a frame.

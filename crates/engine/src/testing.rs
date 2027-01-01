@@ -14,21 +14,30 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What the engine's tests share across its modules (decision 119): [`Hold`], which holds a
-//! job's step until the test lets it go; a photo's folder of a test's own, [`scratch`] and
-//! [`remove`]; and an export's path, [`path_in`], and a photo's title in its sidecar,
-//! darktable's or its own ([`darktable_title`], [`sidecar_title`]); a sidecar problem's
-//! name, [`problem_kind`]; and a camera card in a folder of its own, [`Card`].
+//! What the engine's tests share across its modules (decision 119): `Hold`, which holds a
+//! job's step until the test lets it go; a photo's folder of a test's own, `scratch` and
+//! `remove`; and an export's path, `path_in`, and a photo's title in its sidecar,
+//! darktable's or its own (`darktable_title`, `sidecar_title`); a sidecar problem's
+//! name, `problem_kind`; and a camera card in a folder of its own, `Card`. These are
+//! for its unit tests alone. The ΔE2000 between two frames, [`delta_e`], serves its
+//! integration tests too, through the `testing` feature.
 
 pub mod delta_e;
 
+#[cfg(test)]
 use std::io;
+#[cfg(test)]
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::sync::mpsc::{self, Receiver, Sender};
+#[cfg(test)]
 use std::sync::{Arc, Mutex, PoisonError};
+#[cfg(test)]
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
 use crate::gpu::{GpuContext, GpuOptions};
+#[cfg(test)]
 use crate::sidecar;
 
 /// Holds the first step of an export's render, on the engine thread, as a long step
@@ -37,6 +46,7 @@ use crate::sidecar;
 /// GPU refuse every render that reads a tile back. Made [`Hold::telling_strips`], it
 /// also tells the strip each photo's operations before the tiles were planned with.
 #[derive(Debug, Clone)]
+#[cfg(test)]
 pub struct Hold {
     began: Sender<()>,
     permit: Arc<Mutex<Receiver<()>>>,
@@ -45,12 +55,14 @@ pub struct Hold {
     last_chunk: bool,
 }
 
+#[cfg(test)]
 impl PartialEq for Hold {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.permit, &other.permit)
     }
 }
 
+#[cfg(test)]
 impl Hold {
     /// The hold, what it tells as it begins, and its permit.
     pub fn new() -> (Hold, Receiver<()>, Sender<()>) {
@@ -135,6 +147,7 @@ impl Hold {
 }
 
 /// A photo's path in a folder of the test's own, emptied first.
+#[cfg(test)]
 pub fn scratch(name: &str) -> PathBuf {
     let directory =
         std::env::temp_dir().join(format!("apertrust-session-{name}-{}", std::process::id()));
@@ -145,6 +158,7 @@ pub fn scratch(name: &str) -> PathBuf {
 
 /// Removes `path`'s folder, trying again for a while should a write still under way,
 /// the edit writer's temporary file beside the edit, land in it meanwhile.
+#[cfg(test)]
 pub fn remove(path: &Path) {
     let folder = path.parent().unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -163,6 +177,7 @@ pub fn remove(path: &Path) {
 /// A camera card made in a folder of the test's own: a volume called `name` with
 /// `DCIM/100CANON` at its top, taken for a mount point (`apertrust_library::testing::mount`)
 /// until it drops, which unmounts it and removes the folder.
+#[cfg(test)]
 pub struct Card {
     /// The volume's mount point, the folder it is made in.
     pub mount: PathBuf,
@@ -172,6 +187,7 @@ pub struct Card {
     anchor: PathBuf,
 }
 
+#[cfg(test)]
 impl Card {
     /// The card `name`, its folder made under the scratch folder `test`.
     pub fn new(test: &str, name: &str) -> Self {
@@ -188,6 +204,7 @@ impl Card {
     }
 }
 
+#[cfg(test)]
 impl Drop for Card {
     fn drop(&mut self) {
         apertrust_library::testing::unmount(&self.mount);
@@ -197,11 +214,13 @@ impl Drop for Card {
 
 /// An export's path of `rest` in `folder`, its folders written with `/`: a path reads
 /// `\` as an escape, so Windows' own separator would vanish, as in darktable.
+#[cfg(test)]
 pub fn path_in(folder: &Path, rest: &str) -> String {
     format!("{}/{rest}", folder.to_string_lossy().replace('\\', "/"))
 }
 
 /// A darktable sidecar beside `photo` holding the title `title`.
+#[cfg(test)]
 pub fn darktable_title(photo: &Path, title: &str) {
     let xmp = format!(
         r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
@@ -215,6 +234,7 @@ pub fn darktable_title(photo: &Path, title: &str) {
 
 /// An `.apxmp` beside `photo` of `copies` copies with no edit, its first titled
 /// `title`.
+#[cfg(test)]
 pub fn sidecar_title(photo: &Path, title: &str, copies: usize) {
     use apertrust_library::clock::{Clock, MachineId};
     use apertrust_library::fields::{self, FieldValue};
@@ -239,6 +259,7 @@ pub fn sidecar_title(photo: &Path, title: &str, copies: usize) {
 /// What each sidecar [`Problem`](sidecar::Problem) is, by name, as the sidecar's and the
 /// session's tests name it: a new kind of problem fails to compile here, so it is added to
 /// the sidecar's `every_problem_opens_the_edit_for_viewing_only`.
+#[cfg(test)]
 pub(crate) fn problem_kind(problem: &sidecar::Problem) -> &'static str {
     match problem {
         sidecar::Problem::StepClock { .. } => "step clock",
@@ -260,6 +281,7 @@ pub(crate) fn problem_kind(problem: &sidecar::Problem) -> &'static str {
 }
 
 /// The tests' GPU, hardware or software.
+#[cfg(test)]
 pub(crate) fn gpu() -> GpuContext {
     pollster::block_on(GpuContext::new(&GpuOptions::default()))
         .expect("a GPU adapter, hardware or software")

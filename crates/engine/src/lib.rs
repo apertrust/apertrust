@@ -47,6 +47,6 @@ pub mod scopes;
 pub mod session;
 pub mod settings;
 pub mod sidecar;
-#[cfg(test)]
-pub(crate) mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod view;
