@@ -1404,6 +1404,7 @@ impl Engine {
         let Some(&(since, _)) = batch.first() else {
             return Vec::new();
         };
+        let began = Instant::now();
         let mut events = Vec::new();
         let mut turn = Turn::new(self.open_rating(), self.open_beside());
         for (at, command) in batch {
@@ -1780,6 +1781,7 @@ impl Engine {
             turn.values = true;
             turn.render = true;
         }
+        let applied = began.elapsed();
         // Where the batch's commands' failures end and its facts begin: a `View`'s refusal,
         // which only its render finds, goes there.
         let facts = events.len();
@@ -1841,6 +1843,14 @@ impl Engine {
             self.view.asked = None;
         }
         if turn.render {
+            // Its CPU time before the render, for its frame's line under `-d perf`.
+            if let Some(open) = &mut self.open {
+                open.viewport.cpu = render::StepCpu {
+                    applying: Some(applied),
+                    events: Some(began.elapsed() - applied),
+                    ..render::StepCpu::default()
+                };
+            }
             let rendered = self.render(since, dragging, &mut events);
             self.view.answer(&rendered, &mut events, facts);
             match rendered {
