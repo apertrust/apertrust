@@ -2136,11 +2136,12 @@ pub static ACTIONS: &[Action] = &[
         available: grid_toggles,
         emits: Emit::Intent(Intent::BrowserGrid),
     },
-    // The Tools panel hidden or shown, in every state, with no default key.
+    // The Tools panel hidden or shown, in every state and on either side, on Ctrl+Shift+T:
+    // as the Browser's Ctrl+Shift+B, with this panel's first letter.
     Action {
         id: ActionId::TOOLS_PANEL,
         message: "action-tools-panel",
-        keys: Cow::Borrowed(&[]),
+        keys: Cow::Borrowed(&[command_shift(Key::T)]),
         scope: Scope::App,
         trigger: Trigger::Press,
         available: tools_panel_toggles,

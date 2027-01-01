@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Tools panel hidden and shown again (`docs/gui.md`, Hiding the Tools panel): the
-//! Toolbar's Tools and View › Panels › Tools, the `tools-panel` action, and the actions
-//! that reveal a tool showing it first.
+//! Toolbar's Tools, View › Panels › Tools and Ctrl+Shift+T, the `tools-panel` action, and
+//! the actions that reveal a tool showing it first.
 
 use apertrust_ui::components::ToolsPanelPosition;
 use apertrust_ui::testing::tap;
@@ -30,6 +30,7 @@ use super::*;
 enum Way {
     Button,
     Menu,
+    Key,
 }
 
 /// The bench on Linux, whose menus the app draws, with the Tools panel where `settings`
@@ -70,8 +71,14 @@ fn toggle(harness: &mut Harness<'_, Bench>, way: Way) {
             toolbar_tools(harness).click();
         }
         Way::Menu => choose_in_menu(harness),
+        Way::Key => press_key(harness),
     }
     harness.run();
+}
+
+/// Ctrl+Shift+T, the Tools panel's key.
+fn press_key(harness: &mut Harness<'_, Bench>) {
+    harness.key_press_modifiers(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::T);
 }
 
 /// Whether the Tools panel, its tab bar and its edge are drawn.
@@ -94,13 +101,13 @@ fn panel_rect(harness: &Harness<'_, Bench>) -> egui::Rect {
     panel.expect("the Tools panel laid out").outer_rect
 }
 
-/// The Toolbar's Tools and View › Panels › Tools each hide the Tools panel with its tab
-/// bar and edge, the Viewer growing by its width, and show it again, the Viewer as it was;
-/// the button and the item say whether it is shown.
+/// The Toolbar's Tools, View › Panels › Tools and Ctrl+Shift+T each hide the Tools panel
+/// with its tab bar and edge, the Viewer growing by its width, and show it again, the
+/// Viewer as it was; the button says whether it is shown.
 #[test]
-fn the_button_and_the_menu_item_each_hide_and_show_the_tools_panel() {
+fn the_button_the_menu_item_and_the_key_each_hide_and_show_the_tools_panel() {
     for position in [ToolsPanelPosition::Right, ToolsPanelPosition::Left] {
-        for way in [Way::Button, Way::Menu] {
+        for way in [Way::Button, Way::Menu, Way::Key] {
             let case = format!("{position:?}, {way:?}");
             let mut harness = started(&at(position));
             assert!(panel_drawn(&harness), "{case}");
@@ -157,6 +164,29 @@ fn view_panels_tools_is_checked_while_the_tools_panel_shows() {
         harness.run();
         toggle(&mut harness, Way::Button);
     }
+}
+
+/// The Toolbar's Tools' tooltip and View › Panels › Tools show Ctrl+Shift+T.
+#[test]
+fn the_toolbar_s_tools_and_view_panels_tools_show_the_key() {
+    let mut harness = started(&Settings::default());
+    toolbar_tools(&harness).hover();
+    harness.run();
+    let tip = "Tools (Ctrl+Shift+T)\nHide the Tools panel";
+    assert!(harness.query_by_label(tip).is_some(), "{tip}");
+    harness.key_press(Key::F10);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "View")
+        .click();
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Panels")
+        .click();
+    harness.run();
+    let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Tools");
+    let keys = item.accesskit_node().data().keyboard_shortcut();
+    assert_eq!(keys, Some("Ctrl+Shift+T"));
 }
 
 /// The Toolbar's Tools is drawn with the icon of the side Tools Panel Position puts the
@@ -229,8 +259,8 @@ fn a_hidden_tools_panel_is_kept_for_the_next_start() {
 
 /// Where `--conf` sets `tools_panel.shown` for the run, the Tools panel can be neither
 /// hidden nor shown from the Toolbar or View › Panels, as the settings store refuses the
-/// change: the button and the item are disabled, saying why, as a Settings row does
-/// (decision 43).
+/// change: the button and the item are disabled, saying why, as a Settings row does, and
+/// Ctrl+Shift+T changes nothing (decision 43).
 #[test]
 fn a_tools_panel_shown_given_by_conf_draws_its_item_and_button_disabled() {
     let mut harness = bench_given(OperatingSystem::Nix, &["tools_panel.shown=false"]);
@@ -240,6 +270,10 @@ fn a_tools_panel_shown_given_by_conf_draws_its_item_and_button_disabled() {
     let button = toolbar_tools(&harness);
     assert!(button.accesskit_node().is_disabled());
     assert_eq!(button.accesskit_node().description(), why);
+    press_key(&mut harness);
+    harness.run();
+    assert!(!panel_drawn(&harness));
+    assert!(!harness.state().shell.panel_shown);
     harness.key_press(Key::F10);
     harness.run();
     harness
@@ -256,14 +290,14 @@ fn a_tools_panel_shown_given_by_conf_draws_its_item_and_button_disabled() {
 }
 
 /// The Toolbar's Tools fixed by `--conf` says why once, first in its tooltip, then its
-/// name, then what a press would do.
+/// name and keys, then what a press would do.
 #[test]
 fn a_tools_panel_shown_given_by_conf_says_why_once_in_its_tooltip() {
     let mut harness = bench_given(OperatingSystem::Nix, &["tools_panel.shown=false"]);
     harness.run();
     toolbar_tools(&harness).hover();
     harness.run();
-    let tip = "Set by --conf for this run\nTools\nShow the Tools panel";
+    let tip = "Set by --conf for this run\nTools (Ctrl+Shift+T)\nShow the Tools panel";
     assert!(harness.query_by_label(tip).is_some(), "{tip}");
 }
 
@@ -355,7 +389,7 @@ fn f6_skips_the_tools_panel_while_it_is_hidden() {
 /// In Touch mode's portrait the Tools panel is a bottom sheet, shown whether or not it was
 /// hidden before: View › Panels › Tools and the Toolbar's Tools are disabled, saying why,
 /// the item checked and the button on, its icon filled, its tooltip with no Hide or Show,
-/// and the sheet stays as it is.
+/// and the sheet stays as it is; Ctrl+Shift+T changes nothing.
 #[test]
 fn in_portrait_the_tools_panel_s_toggle_is_disabled_saying_why() {
     let why = "Touch mode always shows the Tools panel as a sheet in portrait.";
@@ -382,12 +416,15 @@ fn in_portrait_the_tools_panel_s_toggle_is_disabled_saying_why() {
         // does.
         let at = button.rect().center();
         tap(&mut harness, at);
-        let tip = format!("{why}\nTools");
+        let tip = format!("{why}\nTools (Ctrl+Shift+T)");
         let tips = harness.query_all_by_role(Role::Label);
         let tips: Vec<_> = tips
             .filter_map(|label| label.accesskit_node().value())
             .collect();
         assert!(tips.contains(&tip), "{shown}: {tips:?}");
+        press_key(&mut harness);
+        harness.run();
+        assert_eq!(harness.state().shell.panel_shown, shown);
         choose_in_menu(&mut harness);
         harness.run();
         let item = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Tools");
