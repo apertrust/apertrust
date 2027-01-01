@@ -26,7 +26,7 @@ Their maths is the same in either place: a per-channel table on linear working R
 | Second option | Final tones | `final_tones` | After Dynamic Range, on the tones the screen shows; the histogram then resembles Scopes'. |
 
 - **Ids** follow the labels ([0136](0136-ids-follow-the-interfaces-english-words.md)): `--set curves.works_on=final_tones`. Its messages in British and American English, Ukrainian and Polish.
-- **The header's tooltip follows it** ([gui.md](../gui.md#the-headers-tooltip)): its Works on row says The light as captured for Captured light and The finished picture for Final tones, in place of the row darktable's input and output would give. So one tool never gives two answers to what it works on. darktable's Input, Process and Output lines stay as darktable writes them. The header tooltip planned by [0180](0180-the-header-tooltip-at-a-glance.md) takes its tag from the same choice.
+- **The header's tooltip follows it** ([gui.md](../gui.md#the-headers-tooltip)): its tag says Captured light or Final tones as the choice does, in place of the tag darktable's input and output would give ([0180](0180-the-header-tooltip-at-a-glance.md)). So one tool never gives two answers to what it works on.
 - **A control of the tool alone** ([0126](0126-controls-of-a-tool-alone-and-controls-with-no-row.md)), stored in the edit with the tool's values, with no darktable parameter behind it; a change is one history step ([0078](0078-undo-redo-and-the-edits-history.md)).
 
 **In the engine:**

@@ -30,24 +30,25 @@ A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the 
 **Its size and place:**
 - 260 points wide: the photo and 10 points of padding at each side.
 - Beside the Tools panel, over the photo, its top level with the header's, 8 points from the panel's edge, as now.
-- Where that side has under 268 points, it hangs 4 points under the header inside the panel, 4 points in from each side. There it takes the panel's width less those 8 points, and the photo scales with it, still 3:2: 232 wide and 212 × 141 at the panel's narrowest, 240.
+- Where that side has under 268 points, it hangs 4 points under the header inside the panel, 4 points in from each side. There it takes the panel's width less those 8 points, at most the 260 it has beside the panel, and the photo scales with it, still 3:2: 232 wide and 212 × 141 at the panel's narrowest, 240. The cap keeps a wide panel from making a tooltip so tall that it flips above the header and covers the panel's tab bar.
 
 **The link can be reached:**
 - The tooltip shows after 0.6 s at rest on the header, as now, and moving to the next header within 0.4 s shows the next at once.
 - When the pointer leaves the header, the tooltip stays for 0.4 s, long enough to cross the gap. It stays while the pointer is inside it.
 - It goes 0.4 s after the pointer has left both, or at once on Esc, a click elsewhere, a scroll or a key.
-- The link takes a click. Nothing else in the tooltip does, and it never takes the focus.
+- The link is the one part that acts on a click. A click anywhere else in the tooltip does nothing and doesn't close it, nor reaches the photo under it. The tooltip never takes the focus.
 - From the keys, Help (`help`) opens the Guide page of the tool whose header has the focus, as it does now, with no default key: F1 to F5 are the colour labels.
 
 **Screen readers** hear what it does, when to reach for it, the tag and the link. They hear the name only where the header cuts it, since the header has already said it. The photo is silent, because the first line says what it shows.
 
-All of this is planned.
+All of this is built, in `About` (`crates/ui/src/components/about.rs`) and `tool_photos` (`crates/ui/src/tool_photos.rs`), but the Guide's plate below, which is planned.
 
 ## Options considered
 
 - **The tooltip as it is:** its facts serve people who know darktable, and there is nothing to see at a glance.
 - **Drawn illustrations in place of photos:** a drawing shows what the tool means to do, not what it does to a real photo, and it would need a style of its own to keep up.
 - **Two photos side by side, before and after:** each half is smaller, and the eye has to match two frames. A split keeps one frame.
+- **Inside the panel, the panel's full width less 8 points at any width:** a 540-wide panel makes a 524-wide tooltip with a 504 × 336 photo, which flips above the header and covers the tab bar.
 - **A wider tooltip, or a 340-wide photo:** the tooltip covers more of the photo people are working on, and a 3:2 photo that wide is too large for a tooltip.
 - **The name only when the header cuts it:** the tooltip would be a line shorter, but floating beside the panel it would lose its tie to its header, and the tag would need a line of its own.
 - **The tag on its own line under the name, aligned left:** the tag moves with the name's length, so the eye has to look for it.
@@ -57,9 +58,9 @@ All of this is planned.
 
 - **The tooltip's code:** `Section::about` and `About` (`crates/ui/src/components/about.rs`) draw the new layout. The `about` theme tokens change to the new sizes. The link opens through `help`'s `Guide`, and the tooltip stays while the pointer crosses to it.
 - **The words:** each tool's `tool-<tool>-description` becomes the "what" line. A new `tool-<tool>-when` holds the "when" line. The tags get their own messages. The `tool-kind-…`, `tool-works-…` and `tool-fact-…` messages leave the tooltip. [0172](0172-tooltips-in-photographers-words-never-naming-darktable.md) says where darktable's facts go.
-- **The photos:** a script under `tools/` renders them from their raws, each with its setting. Their credits go with the app's, under [standards/licences.md](../../standards/licences.md). A test holds that every processing tool has a photo or is listed as a tool without one.
-- **The Guide:** each processing tool's page opens with a plate that holds:
+- **The photos:** `tools/render-tool-photos.py` renders them from their raws, each with its settings, as `data/tool-photos/photos.toml` lists them. `apertrust-ui` embeds them and decodes each on first use with `jpeg-decoder`. Their credits go with the app's, under [standards/licences.md](../../standards/licences.md). A test holds that every processing tool has a photo or is listed as a tool without one.
+- **The Guide,** planned: each processing tool's page opens with a plate that holds:
   - the same before-and-after photo;
   - the facts that left the tooltip: Kind, Works on, and darktable's Input, Process and Output lines;
   - the photo's credit, as CC BY-SA 4.0 requires: its author, a link to the original post, the licence with its link, and that the photo is adapted.
-- **The docs:** [gui.md](../gui.md#the-headers-tooltip) describes the tooltip, the built part and this planned change.
+- **The docs:** [gui.md](../gui.md#the-headers-tooltip) describes the tooltip.
