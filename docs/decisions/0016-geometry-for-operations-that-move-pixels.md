@@ -97,7 +97,7 @@ A lower scale for a slow drag ([0132](0132-a-lower-scale-while-a-slow-slider-dra
 - A coordinate map computed on the GPU: planning would read it back.
 - Warps at full resolution before the downscale: a 61 MP warp on every drag.
 - A geometry drag's padded region without the held scale: the scale changes at every step and the downscale's key holds it, so the region would never be reused.
-- Reprojecting the last finished frame during a geometry drag in place of the hold: wrong for vignette, local filters and masks after the warp, and it leaves empty corners, so it cannot replace the exact frames. Planned beside the hold, as an interim the exact frames replace ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)).
+- Reprojecting the last finished frame during a geometry drag in place of the hold: wrong for vignette, local filters and masks after the warp, and it leaves empty corners, so it cannot replace the exact frames. Built beside the hold, as an interim the exact frames replace ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)).
 - A half-size copy of demosaic's image kept for drags: about 245 MB more for about 12 ms a step.
 - Accepting the miss: every rotation drag misses the frame on the M4, by about 3 ms at the median uncropped and 11 ms cropped.
 - Hardware bilinear sampling, or unfiltered textures unless measured faster with identical results on every backend.

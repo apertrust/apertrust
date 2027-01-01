@@ -22,7 +22,7 @@ Three things constrain a blend:
   - a resize, a re-render with nothing new in it, a failed render and another photo;
   - two frames less than about one and a half display frames apart (`blend::SLOWER` times egui's `predicted_dt`), so a fast tool's frames, a display frame apart give or take their jitter, stay cuts; and a new frame written into the buffer the old one is in.
 
-  A lowered frame at the same place blends. Planned, during a geometry drag an exact frame blends in over the moved frame, each drawn through its own placement to the newest step, and so does the release's ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)).
+  A lowered frame at the same place blends. During a geometry drag an exact frame blends in over the moved frame, each drawn through its own placement to the newest step, and so does the release's ([0181](0181-a-geometry-drag-moves-the-last-frame-in-the-viewer.md)), the copy's place following the placements the session sends. It cuts where the Viewer holds no placement of the older frame for the new frame's step; a zoomed detail's frames stay cuts.
 - **How long:** the time since the frame it replaces arrived, at most 100 ms (`blend::LONGEST`), so each blend follows the step's own interval.
 - **How it looks:** the new frame is drawn at full strength, and the old one over it, its alpha falling linearly from 1 to 0. A frame that arrives during a blend starts a new one from the frame before it. The outgoing frame of the earlier blend is dropped.
 - **Reduced motion:** with the system's reduce-motion preference on (`apertrust_display::reduce_motion`), or the theme's motion at zero (`animation_time` at 0), every frame is a cut, as the opening fade is.
