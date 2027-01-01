@@ -60,7 +60,7 @@ use crate::export::{self, ExportError, Round};
 use crate::gpu::GpuContext;
 use crate::pipeline::{
     self, AsRegion, Chunking, Deferred, Instance, Kernels, Limits, Pipe, Pipeline, Plan, PlanError,
-    PlannedOperation, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
+    PlannedOperation, Reuse, SMALLEST_TILE, Spare, bound_scratch, scratch_buffer, scratch_size,
     takes_a_first_round,
 };
 
@@ -85,7 +85,8 @@ pub struct Results {
     beside: Option<(f64, u64)>,
     /// The last round's own buffers, its tiles' working and scratch buffers but the results
     /// they bind, at the scale it ran at: the next round there takes each of the size it
-    /// makes at the same place (`Pipeline::holding_spare`), so a round after an edit
+    /// makes at the same place, or for a round area by area at least that size
+    /// (`Pipeline::holding_spare`), so a round after an edit
     /// upstream makes none of them again, 2,090 MiB at 57% and up to 3,929 MiB at 100% on a
     /// 61 MP photo with the Colour equalizer. Kept only where they fit beside the detail's
     /// own buffers and the parked results, within what the fitted pipeline and the GPU's
@@ -185,7 +186,8 @@ struct ByArea {
 /// What a round's areas are planned from, as [`Tiles`] plans a round's tiles: the
 /// detail's instances after its source, its image context, its source's image and the key
 /// of its content, its scale, how its plans plan their operations as the region's do,
-/// the limits, and the room its own buffers are kept in for the next area.
+/// the limits, the budget an area's own buffers fit, and the room its own buffers are
+/// kept in for the next area.
 struct Planning {
     after: Vec<Instance<'static>>,
     image: ImageContext,
@@ -194,7 +196,26 @@ struct Planning {
     scale: f64,
     as_region: Option<AsRegion>,
     limits: Limits,
+    budget: u64,
     room: u64,
+}
+
+impl Planning {
+    /// The bytes of the largest of `plans`' own buffers, areas of `by`'s round: refused, as
+    /// a round's tiles are, where an area does not bind or its own buffers pass the budget,
+    /// or what the ceiling leaves beside the detail. The areas' size is fixed, so no
+    /// smaller one is tried.
+    fn checked(&self, by: &ByArea, plans: &[Plan]) -> Result<u64, ExportError> {
+        let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, &by.earlier) - by.kept;
+        let biggest = plans.iter().map(own).max().unwrap_or(0);
+        if biggest > self.budget || !plans.iter().all(|plan| plan.binds_within(&self.limits)) {
+            return Err(ExportError::NoTiles {
+                binding: self.limits.binding,
+                budget: self.budget,
+            });
+        }
+        Ok(biggest)
+    }
 }
 
 /// What [`Results::background`] did.
@@ -676,6 +697,7 @@ impl Results {
             scale,
             as_region,
             limits: *limits,
+            budget: fallback.min(limits.budget),
             room: left.saturating_sub(source),
         };
         for at in (0..held.len()).rev() {
@@ -695,19 +717,7 @@ impl Results {
                 continue;
             }
             let plans = area_plans(&planning, id, by, &missing)?;
-            // Refused, as a round's tiles are, where an area does not bind or its own
-            // buffers pass the budget, or what the ceiling leaves beside the detail: the
-            // areas' size is fixed, so no smaller one is tried.
-            let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, &by.earlier) - by.kept;
-            let budget = fallback.min(limits.budget);
-            let biggest = plans.iter().map(own).max().unwrap_or(0);
-            if biggest > budget || !plans.iter().all(|plan| plan.binds_within(limits)) {
-                return Err(ExportError::NoTiles {
-                    binding: limits.binding,
-                    budget,
-                });
-            }
-            largest = largest.max(biggest);
+            largest = largest.max(planning.checked(by, &plans)?);
             due[at] = Some(Due {
                 id,
                 key: result,
@@ -807,9 +817,10 @@ impl Results {
     /// next (decision 112), after the caller's submissions, which may write that image: a
     /// tile with a round's whole-image passes runs seconds on a 61 MP photo, past a
     /// driver's limit for one submission. Its result is kept under its key. Its tiles take
-    /// the last round's own buffers where they are of the sizes they make, and its own are
-    /// kept for the next round where they fit the room it was planned in
-    /// (`Rounds::room`), else freed after it.
+    /// the last round's own buffers where they are of the sizes they make, or for a round
+    /// area by area at least those sizes, its areas' buffers growing to the largest an
+    /// area needs and staying (decision 99), and its own are kept for the next round where
+    /// they fit the room it was planned in (`Rounds::room`), else freed after it.
     pub async fn run(
         &mut self,
         gpu: &GpuContext,
@@ -871,21 +882,31 @@ impl Results {
             let mut own = self.held[at].buffers.clone();
             own.resize(own.len().max(operation(&largest, id).scratch.len()), None);
             held.push((id, own));
+            // A round area by area keeps any buffer at least the size an area makes, so
+            // its buffers grow to the largest an area needs and stay, where the grids'
+            // windows make an area's a cell larger or smaller than the last's: 26 of 71
+            // areas on a 61 MP photo with the Colour equalizer made buffers again.
+            let reuse = if areas.is_some() {
+                Reuse::Larger
+            } else {
+                Reuse::Same
+            };
             let kernels = self.kernels.clone();
             let taken = std::mem::take(&mut spare);
-            let built =
-                Pipeline::holding_spare(gpu, largest, source.clone(), &held, kernels, taken);
+            let input = source.clone();
+            let built = Pipeline::holding_spare(gpu, largest, input, &held, kernels, taken, reuse);
             let mut tiles = built.await?;
             tiles.set_chunking(chunking);
             // Every scratch buffer of its own held across its tiles, as an export's; a round
             // area by area holds only its result's, its areas' working scratch each laid
-            // out at a size of its own, kept or made again for each (decision 99).
+            // out at a size of its own, kept where at least that size, made larger where an
+            // area needs more (decision 99).
             if areas.is_none() {
                 held[at].1 = tiles.scratch_of(id).into_iter().map(Some).collect();
             }
             let count = plans.len();
             for (tile, plan) in plans.into_iter().enumerate() {
-                tiles = tiles.update_holding(gpu, plan, &held).await?;
+                tiles = tiles.update_reusing(gpu, plan, &held, reuse).await?;
                 let rendered = match waiting.as_deref_mut() {
                     Some(waiting) => tiles.render_giving_way(gpu, waiting)?,
                     None => Some(tiles.render(gpu)?),
@@ -967,7 +988,9 @@ impl Results {
     /// as `chunking` says, giving way before each where `waiting` says a command waits, the
     /// area then left to run again from its start. Nothing runs where `source` holds
     /// another content than the last plan's, which the next frame plans again. An area
-    /// that cannot be planned ends the pass, logged; the next plan starts it again.
+    /// that cannot be planned, or whose plan does not bind or passes the budget the part's
+    /// areas were checked against (`Planning::checked`), ends the pass, logged; the next
+    /// plan starts it again.
     pub async fn background(
         &mut self,
         gpu: &GpuContext,
@@ -991,7 +1014,9 @@ impl Results {
             return Ok(Background::Idle);
         };
         let (id, result) = (entry.id, by.coverage.key());
-        let plans = match area_plans(planning, id, by, &[index]) {
+        let planned = area_plans(planning, id, by, &[index]).map_err(ExportError::from);
+        let checked = planned.and_then(|plans| planning.checked(by, &plans).map(|_| plans));
+        let plans = match checked {
             Ok(plans) => plans,
             Err(error) => {
                 tracing::error!(target: "pipe", "zoom: the rest of the round of {id} stops: its area {index}: {error}");
