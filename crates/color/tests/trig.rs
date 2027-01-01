@@ -38,6 +38,10 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 
+use common::Random;
+
+mod common;
+
 const WGSL: &str = include_str!("generated/trig_test.wgsl");
 
 /// The invocations of one dispatch, a row of 1024 each, 16 MiB of arguments.
@@ -82,23 +86,6 @@ fn backward(got: f32, x: f64) -> f64 {
     let principal = f64::from(got).atan();
     let nearest = principal + PI * ((x - principal) / PI).round();
     (nearest - x).abs() / (x.abs() * (-24f64).exp2())
-}
-
-/// A seeded xorshift, so every run sweeps the same arguments.
-struct Random(u64);
-
-impl Random {
-    /// A number in [0, 1).
-    fn next(&mut self) -> f64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 11) as f64 / (1u64 << 53) as f64
-    }
-
-    fn within(&mut self, low: f64, high: f64) -> f64 {
-        low + (high - low) * self.next()
-    }
 }
 
 /// The f32s from `n` units below `x` to `n` above, `x`'s sign kept.
