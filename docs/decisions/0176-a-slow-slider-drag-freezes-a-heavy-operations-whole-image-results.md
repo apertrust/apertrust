@@ -127,7 +127,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - the planner refuses a frozen pass that is not a whole-image pass, or that binds the output;
   - a step freezes only the operations after its first, none where the frozen layout passes the budget, and none the detail borrows while zoomed;
   - the choice gives exact, frozen, frozen and lowered, or lowered alone where freezing would lower no less, from a table of exact and frozen costs;
-  - a frozen and lowered choice's trial is judged on its second frozen step, not its first, against the frozen cost at the fitted scale, and falls back to frozen at the fitted scale where it does not pay (`pipeline/drag_scale.rs`), the tool's next drag taking that verdict with no trial (`pipeline/tests/drag_memory.rs`).
+  - a frozen and lowered choice's trial is judged on its second frozen step, not its first, against the frozen cost at the fitted scale, and falls back to frozen at the fitted scale where it does not pay (`pipeline/drag_scale/tests.rs`), the tool's next drag taking that verdict with no trial (`pipeline/tests/drag_memory.rs`).
 - **In each operation's crate:** its two layouts have the same passes, kinds, flags, sizes, uniforms and tables, at each case's settings.
 - **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass at its defaults, so such a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
   - the frozen layout's render equals the ordinary layout's bit for bit;

@@ -272,7 +272,7 @@ The second drag takes the first's verdict at its first step, with no trial. On t
 
      It reports the measurements above, on the M4 and on the Radeon 780M, and the app's under `-d perf` on the Radeon 780M and the RTX 5060.
   3. **The trial and its memory,** built. A lower scale, frozen or not, is tried before it is kept, and the verdict is kept for the tool's next drags. Tests:
-     - each of the four choices against a trial that pays, one at the edge and one that does not, a frozen trial judged on its second frozen step, and a trial stepping back at most once (`pipeline/drag_scale.rs`);
+     - each of the four choices against a trial that pays, one at the edge and one that does not, a frozen trial judged on its second frozen step, and a trial stepping back at most once (`pipeline/drag_scale/tests.rs`);
      - a verdict taken at once by the tool's next drag, for both lower choices, kept and dropped, where another tool or another choice is tried afresh, and the verdicts kept while the fitted plan's operations and bounds hold and forgotten when either changes (`pipeline/tests/drag_memory.rs`);
      - through the session, a next drag that is not tried again, and a resize and an operation added that each make it tried afresh (`session/tests/drag_scale.rs`, the trial's verdict set by `Seams::trials_fail`);
      - `preview --change` marking a step that took an earlier verdict, and `--drags` refused without a drag, below one, or with `--zoom`.
