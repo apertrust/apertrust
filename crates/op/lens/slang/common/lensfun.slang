@@ -40,6 +40,7 @@
 // and sampling stay in the kernel, lens.slang.
 module lensfun;
 
+import exact_product;
 import trig;
 
 // The models of the maps, as `apertrust_op_lens::lensfun::Table` writes them: the
@@ -567,27 +568,6 @@ struct Inverse
     // e4 and e5.
     float2 high;
 };
-
-// a rounded to its leading 12 significant bits by its bits, Veltkamp's split: a − this
-// half is exact and fits 12 bits too, so the halves' products are exact. A compiler
-// cannot fold the mask, as it may a float identity.
-float upper_half(float a)
-{
-    return asfloat((asuint(a) + 0x800u) & 0xfffff000u);
-}
-
-// a · b − p exactly, for p the f32 product (Dekker's product): the sum of the halves'
-// four exact products less p. Not fma(a, b, −p): RADV splits WGSL's fma into a product
-// and a sum where it may contract them, shares the product with p's and folds the
-// difference to 0, so fma's exact error is 0 there.
-float product_error(float a, float b, float p)
-{
-    float ah = upper_half(a);
-    float al = a - ah;
-    float bh = upper_half(b);
-    float bl = b - bh;
-    return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
-}
 
 // rd³ + A·rd − B, poly3's residual at ru = rd (k: 1 / k1 and A = (1 − k1) / k1; B = rd /
 // k1 as lensfun's float), from terms near rd / k1 that nearly cancel: A − 1 / k1 is

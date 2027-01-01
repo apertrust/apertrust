@@ -29,9 +29,8 @@
 //! there.
 //! Each bound is at least half a unit above the worst of the measurements: the module's
 //! arithmetic restated in Rust's strict f32, fused or not, and with the reduction folded
-//! into one part, the inverse functions' constants' two parts folded into one and cos's
-//! compensation reassociated away (sin 2.4, cos 2.1, tan 2.8, atan 2.5, asin 2.3, atan2
-//! 2.9), and the M4, whose Metal compiles with fast maths (sin 1.9, cos 1.7, tan 3.2,
+//! into one part and the inverse functions' constants' two parts folded into one (sin
+//! 2.4, cos 2.1, tan 2.8, atan 2.5, asin 2.3, atan2 2.9), and the M4, whose Metal compiles with fast maths (sin 1.9, cos 1.7, tan 3.2,
 //! atan 2.5, asin 3.3, atan2 3.1).
 
 use std::f64::consts::{FRAC_PI_2, PI};
