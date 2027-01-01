@@ -90,7 +90,7 @@ The items declared:
 The app's own, with the icons the registry gives them:
 - `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, three thumbnails in its strip, filled while it shows; [0037](0037-one-view-the-photos-tab.md));
 - `browser-grid` (`browser-grid` or `browser-grid-left` as Tools Panel Position puts the Tools panel, a grid of six thumbnails in the room beside its column, filled while Grid is on; View › Grid, Shift+G; [0037](0037-one-view-the-photos-tab.md), [gui.md](../gui.md#grid));
-- `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, no default key; [gui.md](../gui.md#hiding-the-tools-panel));
+- `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, Ctrl+Shift+T; [gui.md](../gui.md#hiding-the-tools-panel));
 - `import` (`import`, until the Import tool);
 - `guides` (`guides`);
 - `clipping` (`clip-warnings`);
