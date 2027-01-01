@@ -48,8 +48,7 @@ It runs locally only; CI cannot run darktable-cli, so a pull request that change
   - on Windows, the installer's (`DARKTABLE_CLI`, `PATH` or the platform's official install location; [docs/testing.md](../docs/testing.md#the-golden-image-harness-during-the-migration)).
 
   A switch of build deletes `target/golden` first.
-- **For operations ported from darktable's master** (decision 27), darktable's official nightly build of that commit, installed apart and named by `DARKTABLE_MASTER_CLI`.
-- **For Lens correction and Rotate and perspective,** which follow darktable 5.8.0 ahead of the reference release (decisions 3 and 166), and for `raw-run --reference next` (decision 166), darktable's official 5.8.0 package, installed apart and named by `DARKTABLE_NEXT_CLI`. Where it holds the package's default location, as `/Applications/darktable.app` on macOS, `DARKTABLE_CLI` names the reference release's.
+- **For Lens correction, Rotate and perspective, White Balance and Colour Calibration,** which follow darktable 5.8.0 ahead of the reference release (decisions 3, 27 and 166), and for `raw-run --reference next` (decision 166), darktable's official 5.8.0 package, installed apart and named by `DARKTABLE_NEXT_CLI`. Where it holds the package's default location, as `/Applications/darktable.app` on macOS, `DARKTABLE_CLI` names the reference release's.
 - **darktable's integration-test images**, named by `APERTRUST_TEST_IMAGES`; `pipeline` also needs the raw.pixls.us corpus (`test-images/raw.pixls.us` or `APERTRUST_RAW_CORPUS`, names `<Make>/<Model>/<file>`), and a case's image may be a corpus raw named so; a raw missing from either is an error that says how to get it.
 
 **What passes:** a port passes when its kernel's output is within the case's ΔE2000 tolerance of darktable's; `gradient` checks the Slang derivatives against finite differences and forward against reverse mode.
@@ -61,7 +60,7 @@ cargo run --release -p apertrust-golden -- render [CASE...]             # cached
 cargo run --release -p apertrust-golden -- run [CASE...] [--heatmaps DIR]   # run our kernels, check, time
 cargo run --release -p apertrust-golden -- gradient [CASE...] [--explain] [--synthetic]
 cargo run --release -p apertrust-golden -- raw-passthrough [IMAGE...]   # darktable vs rawler, no port needed
-cargo run --release -p apertrust-golden -- raw-run [--white-balance defaults|as-shot|camera-reference|user] [--reference release|master|next] [IMAGE...]   # the raw stage and colorin vs darktable: the reference release's build (the default), the master build or 5.8.0's
+cargo run --release -p apertrust-golden -- raw-run [--white-balance defaults|as-shot|camera-reference|user] [--reference release|next] [IMAGE...]   # the raw stage and colorin vs darktable: the reference release's build (the default) or 5.8.0's
 cargo run --release -p apertrust-golden -- raw-defaults [IMAGE...]      # darktable's rawprepare defaults vs ours
 cargo run --release -p apertrust-golden -- pipeline [IMAGE...]          # Phase 1's exit test
 cargo run --release -p apertrust-golden -- pipeline IMAGE... --width W --height H [--hq BOOL --darktable-hq BOOL --upscale BOOL] [--add CASE]

@@ -130,12 +130,13 @@ fn every_case_runs_as_a_plan_on_the_next_release() {
     let is_lens = |case: &Case| case.operation == "lens";
     let lens: Vec<_> = cases::CASES.iter().filter(|case| is_lens(case)).collect();
     assert_eq!(lens.len(), 20);
-    // Lens correction's cases and rotate and perspective's, which follows 5.8.0's warp
-    // interpolator (#2268), and no other.
+    // Lens correction's cases, rotate and perspective's, which follows 5.8.0's warp
+    // interpolator (#2268), and Colour calibration's, which follows 5.8.0's tag (decision
+    // 27), and no other.
     for case in cases::CASES {
         assert_eq!(
             case.reference == Reference::Next,
-            is_lens(case) || case.operation == "ashift",
+            is_lens(case) || ["ashift", "channelmixerrgb"].contains(&case.operation),
             "{}",
             case.name
         );

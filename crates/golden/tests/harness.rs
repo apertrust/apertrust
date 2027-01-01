@@ -34,14 +34,14 @@ fn cpu_exposure_reproduces_darktable() {
     cpu_exposure_reproduces(cases::find("exposure").unwrap());
 }
 
-/// The same check with the case's references rendered by the nightly build of the
-/// master commit (decision 27), which `DARKTABLE_MASTER_CLI` names: its exposure is the
+/// The same check with the case's references rendered by the next release's package
+/// (decisions 27 and 166), which `DARKTABLE_NEXT_CLI` names: its exposure is the
 /// release's.
 #[test]
-#[ignore = "needs darktable-cli, DARKTABLE_MASTER_CLI and APERTRUST_TEST_IMAGES"]
-fn cpu_exposure_reproduces_darktable_master() {
+#[ignore = "needs darktable-cli, DARKTABLE_NEXT_CLI and APERTRUST_TEST_IMAGES"]
+fn cpu_exposure_reproduces_darktable_next() {
     cpu_exposure_reproduces(&Case {
-        reference: Reference::Master,
+        reference: Reference::Next,
         ..*cases::find("exposure").unwrap()
     });
 }

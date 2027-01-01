@@ -19,15 +19,15 @@ During the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-wa
 **A port may take a newer release as its own reference where the maintainer names it,** ahead of the move of the whole project. Lens correction is ported from 5.8.0, tag `release-5.8.0`, commit f3d053079a (0166). This is a bridge until the whole project moves, kept as small as it can be:
 
 - the port's spec header, its manifest's provenance and its golden cases name that release;
-- the harness renders those cases with that release's darktable-cli, `NEXT_VERSION` beside `REFERENCE_VERSION`, and every other case with the reference release's, or a named master commit's nightly for the cases ported from master (below);
+- the harness renders those cases with that release's darktable-cli, `NEXT_VERSION` beside `REFERENCE_VERSION`, and every other case with the reference release's;
 - the shared code it reads stays at the reference release, unless the port needs the newer behaviour and the other ports are unaffected.
 
 When the whole project moves, the newer release becomes the reference release, and the bridge's constant and its cases' separate darktable-cli go.
 
-Two exceptions are ported from darktable's master, at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it ([0103](0103-golden-references-from-darktables-official-build.md)):
+Two exceptions are ported from darktable's master, at a commit their port specs name:
 
-- masks and retouch ([0074](0074-masks-ported-from-darktables-master.md)), until a stable release holds Flexi;
-- White Balance's and Colour Calibration's processing, `temperature` and `channelmixerrgb` and the late correction colorin and highlight reconstruction complete ([0027](0027-both-of-darktables-white-balances.md)), until 5.8.0, whose move checks them against the tag.
+- White Balance's and Colour Calibration's processing, `temperature` and `channelmixerrgb` and the late correction colorin and highlight reconstruction complete ([0027](0027-both-of-darktables-white-balances.md)), from the commit `19b8bd7bcd`, which 5.8.0 holds. It is followed to 5.8.0's tag, and its cases are rendered by 5.8.0's package on the bridge above;
+- masks and retouch ([0074](0074-masks-ported-from-darktables-master.md)), until a stable release holds Flexi. No mask case exists yet. Their cases will be rendered by darktable's official nightly build of the commit ([0103](0103-golden-references-from-darktables-official-build.md)), a master build the harness gains with that port.
 
 **Following a new release is its own piece of work:**
 
@@ -43,7 +43,7 @@ The rule ends with the migration.
 ## Options considered
 
 - A pinned release named everywhere: says one version where the intent is the latest trusted one, and every mention changes at each release.
-- darktable's master for the whole project: moves between releases (new parameter versions the stable release cannot read), so the references would shift under the baselines. A named commit of it serves only the two exceptions above.
+- darktable's master for the whole project: moves between releases (new parameter versions the stable release cannot read), so the references would shift under the baselines. A named commit of it serves only the two exceptions above, the first already held by 5.8.0.
 - One reference release for every port, with no port ahead: a port started after a release would be written to code darktable has already replaced, and rewritten at the move.
 
 ## Consequences

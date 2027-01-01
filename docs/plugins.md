@@ -89,7 +89,7 @@ The engine builds the pipeline from manifests: the operations an unedited photo 
 | Kernels | Slang source, with one entry point per pass and, for an operation with a continuous parameter a gradient flows through, the derivative entry points, which the raw stage's kernels, crop, flip, colorin and colorout have not (decisions 11 and 21), and its generated WGSL |
 | Setup | `prepare`: from the parameters and the image's context to uniforms and tables, as darktable's `commit_params` does |
 | Tests | Golden cases, the gradient check and invariant tests |
-| Provenance | The darktable module, its source files and the release it was ported from |
+| Provenance | The darktable module, its source files and the release its port follows: the one it was ported from, or the release a port from a master commit was followed to, that commit named in its port spec |
 
 The engine builds the pipeline from manifests: the operations an unedited photo runs, and the others while a tool's binding sets them. The UI builds tool panels from tool definitions, and MCP exposes them as MCP tools.
 

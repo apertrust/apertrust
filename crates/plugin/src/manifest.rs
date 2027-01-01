@@ -164,7 +164,9 @@ pub enum Domain {
 pub struct Provenance {
     /// darktable's module, by its operation name.
     pub darktable_module: &'static str,
-    /// The release it was ported from, and that release's commit.
+    /// The release its port follows, and that release's commit: the one it was ported from,
+    /// or, for a port from a commit of darktable's master that release holds, the release it
+    /// was followed to, the master commit named in its port spec.
     pub release: &'static str,
     pub commit: &'static str,
     /// The darktable source files it ports.

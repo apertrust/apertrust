@@ -68,11 +68,13 @@ static MANIFEST: Manifest = Manifest {
     photo_mode_views: &[],
     views: &[],
     readouts: &[],
-    // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
+    // Ported from darktable's master at 19b8bd7bcd, which 5.8.0 holds, and followed to
+    // 5.8.0's tag: channelmixerrgb.c's maths unchanged, its helper headers changed only in
+    // rounding (decision 27).
     provenance: Some(Provenance {
         darktable_module: "channelmixerrgb",
-        release: "5.7.0+2603~g19b8bd7bcd",
-        commit: "19b8bd7bcd",
+        release: "5.8.0",
+        commit: "f3d053079a",
         sources: &[
             "src/iop/channelmixerrgb.c",
             "src/common/chromatic_adaptation.h",

@@ -248,8 +248,8 @@ pub struct RawStage {
     /// pipeline, as shot with the late correction by default (decision 27), written to
     /// the reference release as "as shot to reference", so colorin corrects.
     pub temperature_preset: i32,
-    /// Temperature's `late_correction`, for darktable's master: `Some` writes version 5,
-    /// `temperature_preset` then master's value; `None` writes the reference release's
+    /// Temperature's `late_correction`, for the next release: `Some` writes version 5,
+    /// `temperature_preset` then its value; `None` writes the reference release's
     /// version 4, which has none.
     pub temperature_late_correction: Option<bool>,
     /// colorin's input profile, darktable's value; `None` for linear Rec2020, an
