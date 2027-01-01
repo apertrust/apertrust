@@ -344,6 +344,8 @@ The recursion's row passes, which run above σ 1.75, are staged through workgrou
 
 These exports ran as one submission, and this kernel driver resets a GPU whose submission runs past 2 s (amdgpu's `lockup_timeout`), as the 22 MP DNG's did before staging; an export's renders now run in bounded submissions (decision 112). The exports' pixels before and after staging are the same.
 
+**In the live frame's chunks** (decision 112) each blur of the recursion is a pass of its own, one dispatch of one invocation a line, so the chunks are cut between the blurs by their last times. At Fit on the Radeon 780M at 1680×1528, with an effect radius of 19, `blur_columns2` takes about 1.3 ms and `blur_rows2` about 1.8 ms a pass. By their sizes they would take a fiftieth to a hundredth of that. So a render with no times for them, a rebuilt pipeline's first, groups `guide_init` and the twelve blurs after it into one chunk of about 20 ms. Through a geometry drag, taken in place, they keep their times scaled ([engine.md](../engine.md#the-live-frame-in-bounded-submissions)).
+
 **On the GPU, needing no darktable** (`crates/golden/tests/colorequal.rs`): the operation equals darktable's `process()` restated on the CPU (`apertrust_op_colorequal::reference`, loop by loop with its buffers blurred in place as darktable's are). It agrees within 7.3e-6 of each pixel's largest channel on a 64×60 image of every hue at five saturations and four values, in four settings:
 
 - without the filter;

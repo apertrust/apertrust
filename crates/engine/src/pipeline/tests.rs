@@ -403,22 +403,78 @@ fn an_export_s_chunks_stay_within_the_bound_but_for_a_unit_alone() {
 }
 
 /// A pass whose dispatches change size keeps its last time scaled by their workgroups
-/// under [`Chunking::Measured`], as an export's tile at the 7R V's right edge, 288 of 1024
-/// wide, does after a whole one; under a bound, as the live frame's, or whole, it has no
-/// time until it runs again, and none from no workgroups (decision 112).
+/// under a bound: under [`Chunking::Measured`], as an export's tile at the 7R V's right
+/// edge, 288 of 1024 wide, does after a whole one, and under [`Chunking::Bounded`], as the
+/// live frame's step of a rotation drag does as its held frame grows. In one submission it
+/// has no time until it runs again, and none from no workgroups (decision 112).
 #[test]
-fn a_resized_pass_keeps_its_time_scaled_only_under_measured() {
+fn a_resized_pass_keeps_its_time_scaled_under_a_bound() {
     let (before, after) = (64 * 64, 18 * 64);
-    let measured = Chunking::Measured(CHUNK_BOUND);
-    assert_eq!(
-        measured.resized_time(Some(20.0), before, after),
-        Some(5.625)
-    );
-    assert_eq!(measured.resized_time(None, before, after), None);
-    assert_eq!(measured.resized_time(Some(0.5), 0, after), None);
-    for chunking in [Chunking::Bounded(CHUNK_BOUND), Chunking::Whole] {
-        let time = chunking.resized_time(Some(0.5), before, after);
-        assert_eq!(time, None, "{chunking:?}");
+    for chunking in [
+        Chunking::Measured(CHUNK_BOUND),
+        Chunking::Bounded(CHUNK_BOUND),
+    ] {
+        let resized = |time| chunking.resized_time(time, before, after);
+        assert_eq!(resized(Some(20.0)), Some(5.625), "{chunking:?}");
+        assert_eq!(resized(None), None, "{chunking:?}");
+        assert_eq!(chunking.resized_time(Some(0.5), 0, after), None);
+    }
+    let whole = Chunking::Whole.resized_time(Some(0.5), before, after);
+    assert_eq!(whole, None);
+}
+
+/// A step of a rotation drag with the Colour equalizer's guided filter, by the Radeon
+/// 780M's times at 1680 × 1528 (#2194): its held frame grows a few pixels a step, so
+/// every pass's dispatches change size. Its line passes, the guide's recursive blurs, one
+/// invocation a line each, keep their times scaled, so the live frame's chunks of the
+/// step, taking the time its size gives each pass that has none, stay within the bound
+/// at the step's own times. By their sizes alone the blurs would be a fiftieth of their
+/// times, and the guide's first chunk would take the twelve after `guide_init`, about
+/// 20 ms.
+#[test]
+fn a_geometry_drag_s_resized_passes_stay_within_the_bound() {
+    let groups =
+        |[width, height]: [u32; 2]| u64::from(width.div_ceil(16)) * u64::from(height.div_ceil(16));
+    // Each pass's time and its invocations at a held frame's size: the frame's pixels, or
+    // a line pass's, a column pass's one a column, a row pass's one in 16 dispatch rows a
+    // group of 32 rows.
+    type Size = fn([u32; 2]) -> [u32; 2];
+    let frame: Size = |size| size;
+    let columns: Size = |[width, _]| [16, width.div_ceil(16)];
+    let rows: Size = |[_, height]| [16, 16 * height.div_ceil(32)];
+    let pixels = |times: &[f64]| times.iter().map(|&ms| (ms, frame)).collect::<Vec<_>>();
+    let blurs = |count| [(1.3, columns), (1.85, rows)].repeat(count);
+    // From Rotate and Perspective to output colour, the guide's blurs after `guide_init`
+    // and `guide_coefficients`.
+    let step = [
+        pixels(&[1.4, 0.9, 0.9, 0.9, 0.9, 1.5, 1.3, 1.2, 1.1, 0.7, 1.7]),
+        blurs(6),
+        pixels(&[0.3, 2.0]),
+        blurs(3),
+        pixels(&[1.5, 1.4, 0.9, 0.9]),
+    ]
+    .concat();
+    let (last, next) = ([1680, 1120], [1688, 1153]);
+    let planned: Vec<Timed> = (step.iter())
+        .map(|&(ms, size)| {
+            let (before, after) = (groups(size(last)), groups(size(next)));
+            let time = Chunking::Bounded(CHUNK_BOUND).resized_time(Some(ms), before, after);
+            Timed {
+                time: time.or_else(|| Some(untimed_ms(after))),
+                rows: None,
+            }
+        })
+        .collect();
+    // The step's own times, its passes' at the new size.
+    let taken: Vec<Option<f64>> = (step.iter())
+        .map(|&(ms, size)| Some(ms * groups(size(next)) as f64 / groups(size(last)) as f64))
+        .collect();
+    let (units, times) = units(&planned, CHUNK_BOUND, usize::MAX);
+    assert_eq!(units.len(), step.len(), "no pass in strips");
+    let cut = chunks(&times, CHUNK_BOUND);
+    assert!(cut.len() > 1, "{cut:?}");
+    for (chunk, sum) in cut.iter().zip(sums(&taken, &cut)) {
+        assert!(sum <= CHUNK_BOUND, "{chunk:?}: {sum} ms");
     }
 }
 
@@ -2289,6 +2345,39 @@ fn a_plan_at_another_size_renders() {
     let smaller = synthetic_plan(&gpu, &pipeline.plan().input, 0.0, viewport(30));
     let pipeline = pollster::block_on(pipeline.update(&gpu, smaller)).expect("it updates");
     assert!(!pipeline.rendered());
+}
+
+/// A plan at another viewport size, taken in place, keeps each pass's last time scaled
+/// by its workgroups where its dispatches change size, so the live frame's next render is
+/// chunked by them rather than by the times the passes' sizes give them (decision 112).
+#[test]
+fn a_plan_at_another_size_keeps_its_passes_times_scaled() {
+    let gpu = gpu();
+    let pipeline = rendered_viewport(&gpu);
+    if pipeline.timer.is_none() {
+        // A device without timestamp queries times no pass.
+        return;
+    }
+    let last: Vec<(Option<f64>, u64)> = (pipeline.times.iter().copied())
+        .zip(pipeline.passes.iter().map(CompiledPass::groups))
+        .collect();
+    let smaller = synthetic_plan(&gpu, &pipeline.plan().input, 0.0, viewport(30));
+    assert!(pipeline.accepts(&smaller), "taken in place");
+    let pipeline = pollster::block_on(pipeline.update(&gpu, smaller)).expect("it updates");
+    let mut resized = 0;
+    for (&(time, before), (compiled, &kept)) in
+        last.iter().zip(pipeline.passes.iter().zip(&pipeline.times))
+    {
+        let after = compiled.groups();
+        if before == after {
+            assert_eq!(kept, time, "{}", compiled.label);
+            continue;
+        }
+        let scaled = Chunking::Bounded(CHUNK_BOUND).resized_time(time, before, after);
+        assert_eq!(kept, scaled, "{}", compiled.label);
+        resized += usize::from(kept.is_some());
+    }
+    assert!(resized > 0, "a pass at the new size keeps a time: {last:?}");
 }
 
 /// A detail's plan of another region, as a pan past the margin makes it, still renders;
