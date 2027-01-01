@@ -425,6 +425,111 @@ fn prepare_s_table_holds_the_rim_s_rows_and_thresholds() {
     }
 }
 
+/// Where `ImageContext::defer_setup` is set (decision 179), `prepare` searches nothing: with
+/// no search of its inverses kept, its table holds `Rim::default()`'s decisions, and it
+/// defers one work for each inverse, the search's key; `run_setup` of each runs its search
+/// once, and the next `prepare` holds `Rim::of`'s decisions and defers nothing, as one
+/// without `defer_setup` does. On the M.Zuiko 14-42mm in distort mode at 15 mm, a focal
+/// length no other test reads, so that no other test has searched its inverses: poly3's
+/// distortion and TCA.
+#[test]
+fn a_deferred_prepare_searches_nothing_and_run_setup_keeps_the_search() {
+    use super::super::rim::{self, Search};
+    let lens = LensfunLens {
+        focal: 15.0,
+        ..NEWTON_LENSES[1]
+    };
+    let distort = lensfun_params(&lens, &[("inverse", Value::Choice(DISTORT))]);
+    let image = ImageContext {
+        defer_setup: true,
+        ..ImageContext::full(6000, 4000)
+    };
+    let input = ImageDesc {
+        extent: [6000, 4000],
+        scaled_extent: [6000, 4000],
+        ..ImageDesc::rgba(6000, 4000)
+    };
+    let committed = commit(database(), &distort, &image);
+    let (modifier, _) = committed.modifier([6000.0, 4000.0], false).unwrap();
+    let searches: Vec<Search> = Rim::searches(&modifier).into_iter().flatten().collect();
+    assert_eq!(searches.len(), 3);
+    let runs = || -> Vec<usize> {
+        let searched = |search: &Search| rim::searched(search.inverse, search.top);
+        searches.iter().map(searched).collect()
+    };
+    assert_eq!(runs(), [0, 0, 0], "searched before");
+    // The table with each decision, as `prepare` writes it.
+    let table = |rim: &Rim| {
+        let mut table = Table::of(&modifier).unwrap();
+        table.checks[0] = if committed.nan_checks() { 1.0 } else { 0.0 };
+        table.bytes(None, rim)
+    };
+    let main = |prepared: &Prepared| prepared.passes.last().unwrap().tables[0].clone();
+    let deferred = prepare_with(Ok(database()), &distort, &image, &input).unwrap();
+    assert_eq!(runs(), [0, 0, 0]);
+    let works: Vec<SetupWork> = (searches.iter())
+        .map(|search| SetupWork { key: search.key() })
+        .collect();
+    assert_eq!(deferred.deferred, works);
+    assert_eq!(main(&deferred), table(&Rim::default()));
+    for work in &deferred.deferred {
+        run_setup(work);
+    }
+    assert_eq!(runs(), [1, 1, 1]);
+    let exact = prepare_with(Ok(database()), &distort, &image, &input).unwrap();
+    assert!(exact.deferred.is_empty());
+    let rim = Rim::of(&modifier);
+    assert!(rim.thresholds().next().is_some());
+    assert_eq!(main(&exact), table(&rim));
+    assert_eq!(runs(), [1, 1, 1], "kept");
+    // Without `defer_setup`, as an export plans it: the same, nothing deferred.
+    let waited = ImageContext {
+        defer_setup: false,
+        ..image
+    };
+    let waited = prepare_with(Ok(database()), &distort, &waited, &input).unwrap();
+    assert_eq!((waited.passes, waited.deferred), (exact.passes, Vec::new()));
+}
+
+/// A setup work's key names its search ([`Search::key`]), each kind of inverse read back
+/// as it was, and bytes no search gives name none.
+#[test]
+fn a_search_s_key_names_it() {
+    use super::super::rim::{Inverse, Search};
+    let inverses = [
+        Inverse::Poly3 { inv_k1: -12.5 },
+        Inverse::Poly5 {
+            k1: 0.01,
+            k2: -0.002,
+        },
+        Inverse::PtLens {
+            a: 0.01,
+            b: -0.03,
+            c: 0.02,
+        },
+        Inverse::Tca {
+            v: 1.0001,
+            c: 0.0,
+            b: -0.0002,
+        },
+    ];
+    for inverse in inverses {
+        let search = Search {
+            inverse,
+            top: 1.375,
+        };
+        assert_eq!(Search::of_key(&search.key()), Some(search));
+    }
+    let key = Search {
+        inverse: inverses[0],
+        top: 1.0,
+    }
+    .key();
+    assert_eq!(Search::of_key(&key[..key.len() - 1]), None);
+    assert_eq!(Search::of_key(&[9, 0, 0, 0, 0, 0, 0, 0, 0]), None);
+    assert_eq!(Search::of_key(&[]), None);
+}
+
 /// The passes for each kind of setting (decision 167), and the uniforms every pass takes:
 /// the embedded method's, with no knots and no flags.
 #[test]

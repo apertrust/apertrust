@@ -52,13 +52,18 @@ impl<T> PartialEq for At<T> {
     }
 }
 
-/// What one search found, by its arguments, the latest used last.
-pub(super) struct Kept<K, V>(Mutex<Vec<(K, V)>>);
+/// What one search found, by its arguments, the latest used last, and how many it keeps.
+pub(super) struct Kept<K, V>(Mutex<Vec<(K, V)>>, usize);
 
 impl<K: PartialEq, V: Clone> Kept<K, V> {
-    /// None kept.
+    /// None kept, keeping [`KEPT`].
     pub(super) const fn new() -> Self {
-        Self(Mutex::new(Vec::new()))
+        Self::holding(KEPT)
+    }
+
+    /// None kept, keeping `most`.
+    pub(super) const fn holding(most: usize) -> Self {
+        Self(Mutex::new(Vec::new()), most)
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<(K, V)>> {
@@ -66,7 +71,7 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
     }
 
     /// What `search` finds for `key`, kept or searched now, outside the lock, and kept,
-    /// now the latest used, the oldest of more than [`KEPT`] dropped.
+    /// now the latest used, the oldest of more than it keeps dropped.
     pub(super) fn get(&self, key: K, search: impl FnOnce(&K) -> V) -> V {
         if let Some(value) = self.take(&key) {
             return value;
@@ -77,15 +82,15 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
             return value;
         }
         let mut kept = self.lock();
-        if kept.len() == KEPT {
+        if kept.len() == self.1 {
             kept.remove(0);
         }
         kept.push((key, value.clone()));
         value
     }
 
-    /// What is kept for `key`, now the latest used.
-    fn take(&self, key: &K) -> Option<V> {
+    /// What is kept for `key`, now the latest used, searching nothing.
+    pub(super) fn take(&self, key: &K) -> Option<V> {
         let mut kept = self.lock();
         let at = kept.iter().position(|(kept, _)| kept == key)?;
         let entry = kept.remove(at);

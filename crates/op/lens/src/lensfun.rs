@@ -40,7 +40,7 @@ pub use choices::{text_choices_with, text_chosen_with};
 pub use notes::NOTES;
 pub use setup::{
     Committed, MODIFIER_FLOATS, Table, commit, corrections_done_with, geometry, pipe_size, prepare,
-    prepare_with, shading_overcorrected_with,
+    prepare_with, run_setup, shading_overcorrected_with,
 };
 
 use std::path::{Path, PathBuf};

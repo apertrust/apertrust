@@ -6,7 +6,7 @@ Planning runs on the engine thread and takes 0.06 to 0.3 ms a change ([engine.md
 
 ## Decision
 
-**Setup work that may take long runs as a job where the plan is built on the engine thread, and the live frame is planned again when it ends.** Built: the interface and the session's part. Planned: Lens correction's and the clients'.
+**Setup work that may take long runs as a job where the plan is built on the engine thread, and the live frame is planned again when it ends.** Built: the interface, the session's part and Lens correction's. Planned: the clients'.
 
 **The interface** (`apertrust-plugin`):
 

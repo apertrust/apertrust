@@ -31,12 +31,12 @@ use apertrust_lensfun::{
 };
 use apertrust_plugin::{
     ImageContext, ImageDesc, NotPorted, ParamValues, PrepareError, Prepared, Resource, Scratch,
-    WarpInterpolator,
+    SetupWork, WarpInterpolator,
 };
 
 use super::Unavailable;
 use super::defaults::{lens_type, lensfun_mods};
-use super::rim::Rim;
+use super::rim::{Rim, Search};
 use super::{kept, notes};
 use crate::setup::{ManualVignette, Splines, manual_vignette};
 use crate::{
@@ -539,6 +539,15 @@ pub fn shading_overcorrected_with<'a>(
     MODIFY_FLAG_BITS[done as usize] & VIGNETTING != 0
 }
 
+/// Runs a search of distort mode's decisions that [`prepare_with`] deferred (decision
+/// 179), named by `work`'s key, keeping its result for the next `prepare`; nothing for a key
+/// that names no search.
+pub fn run_setup(work: &SetupWork) {
+    if let Some(search) = Search::of_key(&work.key) {
+        search.run();
+    }
+}
+
 /// The Lensfun method's render ([`prepare_with`]) over lensfun's database, read once.
 ///
 /// # Errors
@@ -566,7 +575,10 @@ pub fn prepare(
 /// `lensfun_main` give 0, and the table [`Table::bytes`]. Where lensfun's database is
 /// unavailable, the render is that bypass, as darktable's empty database finds no camera
 /// (decision 171). Its notes say why it copies and warn where vignetting may be
-/// overcorrected (`notes::notes`); they change no pass.
+/// overcorrected (`notes::notes`); they change no pass. Where `ImageContext::defer_setup`
+/// is set, distort mode takes only the decisions kept ([`Rim::kept`]) and defers each
+/// missing inverse's search, its [`Search::key`] the work's, which [`run_setup`] runs
+/// (decision 179).
 ///
 /// # Errors
 ///
@@ -583,6 +595,8 @@ pub fn prepare_with(
     let notes = notes::notes(database, params, image, &committed);
     let vignette = committed.vignette;
     let size = pipe_size(image.scale, input.extent);
+    // The searches a plan on the engine thread leaves to a job (decision 179).
+    let mut deferred = Vec::new();
     let (table, rim) = if committed.copies() {
         (Table::default(), Rim::default())
     } else {
@@ -593,11 +607,18 @@ pub fn prepare_with(
             "a combination of lensfun's maps the kernel's table does not hold",
         ))?;
         table.checks[0] = if committed.nan_checks() { 1.0 } else { 0.0 };
-        // Distort mode's inverses decide as lensfun does (`rim`).
-        let rim = if table.mode[0] != 0.0 {
-            Rim::of(&modifier)
-        } else {
+        // Distort mode's inverses decide as lensfun does (`rim`); in a plan on the engine
+        // thread, those kept, an inverse with none deciding by the f32 test meanwhile, its
+        // search deferred (decision 179).
+        let rim = if table.mode[0] == 0.0 {
             Rim::default()
+        } else if image.defer_setup {
+            let (rim, missing) = Rim::kept(&modifier);
+            let work = |search: Search| SetupWork { key: search.key() };
+            deferred.extend(missing.into_iter().map(work));
+            rim
+        } else {
+            Rim::of(&modifier)
         };
         (table, rim)
     };
@@ -610,7 +631,7 @@ pub fn prepare_with(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes,
-            deferred: Vec::new(),
+            deferred,
         });
     }
     if warps && image.warp_interpolator != WarpInterpolator::Bicubic {
@@ -652,7 +673,7 @@ pub fn prepare_with(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes,
-            deferred: Vec::new(),
+            deferred,
         });
     }
     let mut passes = Vec::new();
@@ -682,7 +703,7 @@ pub fn prepare_with(
         scratch,
         readouts: Vec::new(),
         notes,
-        deferred: Vec::new(),
+        deferred,
     })
 }
 

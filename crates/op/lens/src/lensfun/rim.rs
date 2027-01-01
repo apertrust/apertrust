@@ -32,9 +32,13 @@
 //! (Newton's method's quadratic convergence, with every rounding of lensfun's double
 //! arithmetic bounded) reaches the test within six steps, every point moves too
 //! ([`Inverse::converges_over`]). Every other f32 radius is tried, one by one, on as many
-//! threads as the machine runs at once. The edges are kept for the last few inverses.
+//! threads as the machine runs at once. The edges are kept for the last 24 searches, and a
+//! plan the engine thread builds takes only those kept ([`Rim::kept`]), leaving each other
+//! [`Search`] to a job (decision 179).
 
 use std::sync::Arc;
+#[cfg(test)]
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use apertrust_lensfun::{CoordMap, Modifier, NEWTON_EPS, SubpixelMap, untca_poly3_radius};
 
@@ -504,12 +508,38 @@ pub fn radii(inverse: Inverse, top: f32) -> Option<Vec<u32>> {
     Some(changes)
 }
 
+/// How many searches, each an inverse to a top, are kept: the viewport's three and an
+/// export's beside it, each at a few frame sizes, with room, so neither pushes out the
+/// other's (decision 179).
+const SEARCHES_KEPT: usize = 24;
+
+/// What the searches found, by inverse and top's bits, for every caller.
+static EDGES: Kept<(Inverse, u32), Option<Arc<Edges>>> = Kept::holding(SEARCHES_KEPT);
+
+/// Each search run, by inverse and top's bits, for the tests that count them.
+#[cfg(test)]
+static SEARCHED: Mutex<Vec<(Inverse, u32)>> = Mutex::new(Vec::new());
+
+/// How many times the search of `inverse` to `top` has run.
+#[cfg(test)]
+pub(crate) fn searched(inverse: Inverse, top: f32) -> usize {
+    let key = (inverse, top.to_bits());
+    searches_run().iter().filter(|run| **run == key).count()
+}
+
+/// [`SEARCHED`], held.
+#[cfg(test)]
+fn searches_run() -> MutexGuard<'static, Vec<(Inverse, u32)>> {
+    SEARCHED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// `inverse`'s [`Edges`] up to the radius `top`, searched now or kept, the latest kept
-/// for each of the last eight; `None` where too many radii are to be tried
-/// ([`radii`]).
+/// for each of the last 24 searches (`SEARCHES_KEPT`); `None` where too many radii are to
+/// be tried ([`radii`]).
 pub fn edges(inverse: Inverse, top: f32) -> Option<Arc<Edges>> {
-    static KEPT: Kept<(Inverse, u32), Option<Arc<Edges>>> = Kept::new();
-    KEPT.get((inverse, top.to_bits()), |&(inverse, top)| {
+    EDGES.get((inverse, top.to_bits()), |&(inverse, top)| {
+        #[cfg(test)]
+        searches_run().push((inverse, top));
         let top = f32::from_bits(top);
         let changes = radii(inverse, top)?;
         let mut thresholds: Vec<f32> = Vec::with_capacity(changes.len());
@@ -527,6 +557,62 @@ pub fn edges(inverse: Inverse, top: f32) -> Option<Arc<Edges>> {
             thresholds,
         }))
     })
+}
+
+/// What a search of `inverse` to `top` found, where one is kept, searching nothing:
+/// `Some(None)` where too many radii were to be tried; `None` where none is kept.
+pub fn kept(inverse: Inverse, top: f32) -> Option<Option<Arc<Edges>>> {
+    EDGES.take(&(inverse, top.to_bits()))
+}
+
+/// One search of distort mode's decisions: an inverse's, up to the radius `top`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Search {
+    pub inverse: Inverse,
+    pub top: f32,
+}
+
+impl Search {
+    /// Its [`Edges`], searched now or kept ([`edges`]).
+    pub fn run(self) -> Option<Arc<Edges>> {
+        edges(self.inverse, self.top)
+    }
+
+    /// The bytes that name it, a setup work's key (decision 179): the inverse's kind, its
+    /// f32 terms and the top, little-endian.
+    pub fn key(self) -> Vec<u8> {
+        let (kind, terms): (u8, &[f32]) = match &self.inverse {
+            Inverse::Poly3 { inv_k1 } => (0, std::slice::from_ref(inv_k1)),
+            Inverse::Poly5 { k1, k2 } => (1, &[*k1, *k2]),
+            Inverse::PtLens { a, b, c } => (2, &[*a, *b, *c]),
+            Inverse::Tca { v, c, b } => (3, &[*v, *c, *b]),
+        };
+        let mut key = vec![kind];
+        for term in terms.iter().chain([&self.top]) {
+            key.extend_from_slice(&term.to_le_bytes());
+        }
+        key
+    }
+
+    /// The search `key` names ([`Self::key`]); `None` for bytes no search gives.
+    pub fn of_key(key: &[u8]) -> Option<Search> {
+        let (&kind, rest) = key.split_first()?;
+        let (floats, []) = rest.as_chunks::<4>() else {
+            return None;
+        };
+        let floats: Vec<f32> = floats
+            .iter()
+            .map(|bytes| f32::from_le_bytes(*bytes))
+            .collect();
+        let (inverse, top) = match (kind, &floats[..]) {
+            (0, &[inv_k1, top]) => (Inverse::Poly3 { inv_k1 }, top),
+            (1, &[k1, k2, top]) => (Inverse::Poly5 { k1, k2 }, top),
+            (2, &[a, b, c, top]) => (Inverse::PtLens { a, b, c }, top),
+            (3, &[v, c, b, top]) => (Inverse::Tca { v, c, b }, top),
+            _ => return None,
+        };
+        Some(Search { inverse, top })
+    }
 }
 
 /// `r` rounded up to an eighth of its binade, so a frame's radius a pixel more or less
@@ -585,12 +671,36 @@ pub struct Rim {
 }
 
 impl Rim {
-    /// The decisions of `modifier`'s Newton inverses: the distortion's up to the frame's
-    /// largest radius, a pixel past its outer pixels, and TCA's up to a sixteenth more
-    /// than the largest radius its inverse meets on the frame's border and a grid inside
-    /// it, at most 16, each rounded up to an eighth of its binade.
+    /// The decisions of `modifier`'s Newton inverses, each searched now or kept
+    /// ([`Rim::searches`]).
     pub fn of(modifier: &Modifier) -> Rim {
-        let mut rim = Rim::default();
+        Rim {
+            edges: Rim::searches(modifier).map(|search| search.and_then(Search::run)),
+        }
+    }
+
+    /// The decisions of `modifier`'s Newton inverses kept, searching nothing, as a plan the
+    /// engine thread builds takes them (decision 179), and the searches of those with none
+    /// kept, whose edges are `None` meanwhile: the f32 test decides there, as
+    /// `Rim::default()`'s does.
+    pub fn kept(modifier: &Modifier) -> (Rim, Vec<Search>) {
+        let mut missing = Vec::new();
+        let edges = Rim::searches(modifier).map(|search| {
+            let search = search?;
+            kept(search.inverse, search.top).unwrap_or_else(|| {
+                missing.push(search);
+                None
+            })
+        });
+        (Rim { edges }, missing)
+    }
+
+    /// The searches of `modifier`'s Newton inverses, where it has each: the distortion's up
+    /// to the frame's largest radius, a pixel past its outer pixels, and TCA's on red and
+    /// blue up to a sixteenth more than the largest radius its inverse meets on the frame's
+    /// border and a grid inside it, at most 16, each rounded up to an eighth of its binade.
+    pub fn searches(modifier: &Modifier) -> [Option<Search>; 3] {
+        let mut searches = [None; 3];
         let distortion = (modifier.coord_maps().iter())
             .find_map(|callback| Inverse::of_coordinates(&callback.map));
         if let Some(inverse) = distortion {
@@ -603,7 +713,10 @@ impl Rim {
                 .iter()
                 .map(|&[x, y]| radius(normalized(modifier, x, y)))
                 .fold(0.0f32, f32::max);
-            rim.edges[0] = edges(inverse, eighths(top));
+            searches[0] = Some(Search {
+                inverse,
+                top: eighths(top),
+            });
         }
         let tca =
             (modifier.subpixel_maps().iter()).find_map(|callback| Inverse::of_tca(&callback.map));
@@ -620,10 +733,10 @@ impl Rim {
                 }
             }
             let top = eighths((top * (1.0 + 1.0 / 16.0)).min(TCA_TOP));
-            rim.edges[1] = edges(red, top);
-            rim.edges[2] = edges(blue, top);
+            searches[1] = Some(Search { inverse: red, top });
+            searches[2] = Some(Search { inverse: blue, top });
         }
-        rim
+        searches
     }
 
     /// The table's two rows for these decisions: how many thresholds each holds, then a
