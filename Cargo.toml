@@ -128,7 +128,8 @@ fluent-bundle = "0.16.0"
 # The machine id drawn at random where the system's cannot be read (apertrust-library).
 getrandom = "0.4.3"
 fluent-syntax = "0.12.0"
-# A JPEG decoder for the export's tests: zune-jpeg, the image crate's, misreads a baseline
+# A JPEG decoder for the tools' header tooltip photos (apertrust-ui) and the export's tests:
+# zune-jpeg, the image crate's, misreads a baseline
 # JPEG with a scan for each component and subsampled chroma (0.5.15), which jpeg-encoder
 # writes with optimised Huffman tables.
 jpeg-decoder = { version = "0.3.2", default-features = false }

@@ -38,6 +38,7 @@ use std::sync::Arc;
 
 use crate::i18n::Args;
 use crate::icons::Kept;
+use crate::tool_photos::{Shows, ToolPhoto};
 use crate::{Icon, Theme, Translator, fonts, popup};
 
 /// What a section's header tooltip says, every word translated.
@@ -51,6 +52,9 @@ pub struct About {
     pub tag: Option<AboutTag>,
     /// Whether the tool has a page in the Guide, which the tooltip's link opens.
     pub guide: bool,
+    /// The photo under what the tool does, for a processing tool that has one. It is silent
+    /// to a screen reader.
+    pub photo: Option<ToolPhoto>,
 }
 
 /// The pill at the right end of the name line: where a tool works, in the words Curves and
@@ -328,6 +332,23 @@ pub(super) fn dismissed(ui: &Ui, peek: bool) -> Dismissed {
     Dismissed { key, other }
 }
 
+/// A photo laid out: its texture, its height at the tooltip's width, and what is drawn on it.
+struct PhotoLaid {
+    texture: TextureHandle,
+    height: f32,
+    marks: Marks,
+}
+
+/// What a photo has drawn over it, by what the tool shows ([`Shows`]).
+enum Marks {
+    /// Nothing.
+    None,
+    /// Two labels in the bottom corners, left and right.
+    Labels(Arc<Galley>, Arc<Galley>),
+    /// The round badge of a quarter turn at the top right.
+    Turn,
+}
+
 /// What [`paint`] has laid out before it draws: the words as galleys and the height they
 /// and their gaps make.
 struct Laid {
@@ -336,6 +357,7 @@ struct Laid {
     tag: Option<(Tint, Arc<Galley>, f32)>,
     together: bool,
     what: Arc<Galley>,
+    photo: Option<PhotoLaid>,
     when: Arc<Galley>,
     /// The link, laid out, and its words.
     link: Option<(Arc<Galley>, String)>,
@@ -469,6 +491,35 @@ fn lay_out(ctx: &egui::Context, t: &Theme, about: &About, title: &str, inner: f3
     };
     let what = wrapped(&about.what, small(), t.colors.text_strong, a.line, inner);
     let when = wrapped(&about.when, small(), t.colors.text_secondary, a.line, inner);
+    let photo = about
+        .photo
+        .and_then(|photo| photo.texture(ctx).map(|texture| (photo.shows, texture)))
+        .map(|(shows, texture)| {
+            let label = |key: &str| {
+                wrapped(
+                    &tr.text(key),
+                    FontId::proportional(a.label_text),
+                    t.colors.about_photo_label_text,
+                    a.label_line,
+                    f32::INFINITY,
+                )
+            };
+            let marks = match shows {
+                Shows::Split => {
+                    Marks::Labels(label("section-about-before"), label("section-about-after"))
+                }
+                Shows::Mosaic => {
+                    Marks::Labels(label("section-about-mosaic"), label("section-about-after"))
+                }
+                Shows::Turn => Marks::Turn,
+                Shows::Photo => Marks::None,
+            };
+            PhotoLaid {
+                texture,
+                height: (inner * a.photo_height / a.photo_width).round(),
+                marks,
+            }
+        });
     let link = about.guide.then(|| {
         let words = link_words(&tr, title);
         let galley = wrapped(
@@ -486,8 +537,15 @@ fn lay_out(ctx: &egui::Context, t: &Theme, about: &About, title: &str, inner: f3
         height += t.spacing.xs + a.tag_height;
     }
     height += a.what_gap + what.size().y;
+    if let Some(photo) = &photo {
+        height += a.photo_gap + photo.height;
+    }
     if !about.when.is_empty() {
-        height += a.what_gap + when.size().y;
+        height += if photo.is_some() {
+            a.when_gap
+        } else {
+            a.what_gap
+        } + when.size().y;
     }
     if let Some((link, _)) = &link {
         height += a.link_gap + a.rule + a.link_top + link.size().y;
@@ -498,6 +556,7 @@ fn lay_out(ctx: &egui::Context, t: &Theme, about: &About, title: &str, inner: f3
         tag,
         together,
         what,
+        photo,
         when,
         link,
         height,
@@ -536,8 +595,15 @@ fn draw(ui: &mut Ui, t: &Theme, id: Id, laid: Laid, rect: Rect) -> bool {
         laid.what,
         t.colors.text_strong,
     );
+    let has_photo = laid.photo.is_some();
+    if let Some(photo) = laid.photo {
+        y += a.photo_gap;
+        let frame = Rect::from_min_max(pos2(x, y), pos2(right, y + photo.height));
+        y += photo.height;
+        paint_photo(&painter, t, frame, photo);
+    }
     if !laid.when.text().is_empty() {
-        y += a.what_gap;
+        y += if has_photo { a.when_gap } else { a.what_gap };
         y += laid.when.size().y;
         painter.galley(
             pos2(x, y - laid.when.size().y),
@@ -579,6 +645,50 @@ fn draw(ui: &mut Ui, t: &Theme, id: Id, laid: Laid, rect: Rect) -> bool {
         );
     }
     response.clicked()
+}
+
+/// A tool's photo in `frame`, rounded, and what its tool shows over it.
+fn paint_photo(painter: &egui::Painter, t: &Theme, frame: Rect, photo: PhotoLaid) {
+    let a = &t.about;
+    painter.add(
+        RectShape::filled(frame, a.photo_radius, Color32::WHITE).with_texture(
+            photo.texture.id(),
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+        ),
+    );
+    match photo.marks {
+        Marks::None => {}
+        Marks::Labels(left, right) => {
+            for (words, at_left) in [(left, true), (right, false)] {
+                let size = vec2(words.size().x + 2.0 * a.label_padding_x, a.label_line);
+                let x = if at_left {
+                    frame.left() + a.label_inset
+                } else {
+                    frame.right() - a.label_inset - size.x
+                };
+                let pill =
+                    Rect::from_min_size(pos2(x, frame.bottom() - a.label_inset - size.y), size);
+                painter.rect_filled(pill, a.label_radius, t.colors.about_photo_label);
+                painter.galley(
+                    pill.center() - words.size() / 2.0,
+                    words,
+                    t.colors.about_photo_label_text,
+                );
+            }
+        }
+        Marks::Turn => {
+            let centre = pos2(
+                frame.right() - a.badge_inset - a.badge / 2.0,
+                frame.top() + a.badge_inset + a.badge / 2.0,
+            );
+            painter.circle_filled(centre, a.badge / 2.0, t.colors.about_photo_label);
+            Icon::RotateRight.paint(
+                painter,
+                Rect::from_center_size(centre, vec2(a.badge_icon, a.badge_icon)),
+                t.colors.about_photo_label_text,
+            );
+        }
+    }
 }
 
 /// A tag's pill: its tint's fill, or for the tag that runs from one place to the other the

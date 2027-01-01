@@ -502,7 +502,8 @@ pub fn rocker(applied: Applied, name: &str, accent: bool) -> Rocker<'_> {
 /// (`messages::description` and `messages::when`), the tag for where it works, `works_on`,
 /// which a processing tool's facts give but where its Works on chooses
 /// (`ProcessingTool::works_on`, decision 151), and whether it has a page in the Guide, which
-/// the tooltip's link opens. A utility, which works on nothing, has no tag.
+/// the tooltip's link opens, and its photo where it has one (`tool_photos`). A utility, which
+/// works on nothing, has no tag and no photo.
 pub fn about(words: &Translator, id: &str, works_on: Option<WorksOn>) -> parts::About {
     parts::About {
         what: words.text(&messages::description(id)),
@@ -517,6 +518,7 @@ pub fn about(words: &Translator, id: &str, works_on: Option<WorksOn>) -> parts::
             },
         }),
         guide: apertrust_tools::help::tool(id).is_some(),
+        photo: apertrust_ui::tool_photos::of(id),
     }
 }
 

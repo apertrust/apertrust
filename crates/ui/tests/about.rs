@@ -39,6 +39,7 @@ fn tool(tr: &Translator, id: &str, tag: &str, tint: Tint) -> About {
             tint,
         }),
         guide: true,
+        photo: None,
     }
 }
 
@@ -49,13 +50,17 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
     let about = |id: &str| match id {
         "tone_equalizer" | "exposure" | "orientation" | "haze_removal" | "colour_calibration"
         | "primaries" => scene(id),
-        "highlight_reconstruction" | "white_balance" | "raw_black_white_point" => raw(id),
+        "highlight_reconstruction" | "white_balance" | "raw_black_white_point" | "demosaic" => {
+            raw(id)
+        }
+        "crop" => tool(tr, id, "display", Tint::Display),
         "dynamic_range" => tool(tr, id, "scene-to-display", Tint::SceneToDisplay),
         "scopes" => About {
             what: tr.text("tool-scopes-description"),
             when: tr.text("tool-scopes-when"),
             tag: None,
             guide: true,
+            photo: None,
         },
         other => panic!("no tooltip for {other}"),
     };
@@ -70,6 +75,8 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
         "white_balance",
         "raw_black_white_point",
         "dynamic_range",
+        "demosaic",
+        "crop",
         "scopes",
     ]
     .into_iter()
@@ -88,6 +95,9 @@ struct Scene {
     guided: Vec<&'static str>,
     /// Clicks on the photo under the panel and the tooltip.
     under: usize,
+    /// Whether the tooltips carry their tool's photo (`tool_photos`), which most of these
+    /// tests leave out so that they look at the words alone.
+    photos: bool,
 }
 
 /// A window of `size` with a Tools panel `panel` points wide at its end (or its start), its
@@ -139,11 +149,14 @@ fn scene(
                 child.spacing_mut().item_spacing.y = 0.0;
                 let all = headers(&tr);
                 for id in &scene.ids {
-                    let about = all
+                    let mut about = all
                         .iter()
                         .find(|(tool, _)| tool == id)
                         .map(|(_, about)| about.clone())
                         .expect("a header the scene knows");
+                    if scene.photos {
+                        about.photo = apertrust_ui::tool_photos::of(id);
+                    }
                     let title = if *id == "scopes" {
                         tr.text("section-scopes")
                     } else {
@@ -166,6 +179,7 @@ fn scene(
                 peek: false,
                 guided: Vec::new(),
                 under: 0,
+                photos: false,
             },
         )
 }
@@ -984,6 +998,251 @@ fn the_link_is_no_stop_for_the_keyboard() {
             .accesskit_node()
             .is_focused()
     );
+}
+
+/// A scene like [`scene`] whose tooltips carry their tool's photo.
+fn with_photos(
+    which: Builtin,
+    size: egui::Vec2,
+    panel: f32,
+    ids: &[&'static str],
+) -> Harness<'static, Scene> {
+    let mut harness = scene(which, size, panel, false, ids);
+    harness.state_mut().photos = true;
+    harness.run();
+    harness
+}
+
+/// The photo the tooltip in `frame` drew: the one rounded rectangle there filled from a
+/// texture that is taller than a tag's pill.
+fn photo_in<State>(harness: &Harness<'_, State>, frame: Rect) -> Option<Rect> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect)
+                if rect.brush.is_some()
+                    && rect.rect.height() > 60.0
+                    && frame.contains_rect(rect.rect) =>
+            {
+                Some(rect.rect)
+            }
+            _ => None,
+        })
+}
+
+/// The text `text` drawn inside `frame`, if it was.
+fn words_in<State>(harness: &Harness<'_, State>, frame: Rect, text: &str) -> Option<TextShape> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape)
+                if shape.galley.text() == text && frame.contains(shape.pos) =>
+            {
+                Some(shape.clone())
+            }
+            _ => None,
+        })
+}
+
+/// The photo is 240 by 160 in the 260 wide tooltip, 8 points under what the tool does, and
+/// when to reach for it is 7 under the photo; the tooltip is that much taller than one
+/// without the photo, which has 3 points between the two.
+#[test]
+fn the_photo_goes_under_what_it_does_and_when_to_reach_for_it_under_the_photo() {
+    let tr = english();
+    let what = tr.text("tool-exposure-description");
+    let when = tr.text("tool-exposure-when");
+    let mut plain = three();
+    rest_on(&mut plain, "Exposure", 1.0);
+    let bare = frame_of(&plain, &what);
+    assert!(photo_in(&plain, bare).is_none(), "a photo nobody asked for");
+
+    let mut harness = with_photos(
+        Builtin::Dark,
+        vec2(900.0, 300.0),
+        320.0,
+        &["tone_equalizer", "exposure", "orientation"],
+    );
+    rest_on(&mut harness, "Exposure", 1.0);
+    let frame = frame_of(&harness, &what);
+    let photo = photo_in(&harness, frame).expect("the photo");
+    assert!((photo.width() - 240.0).abs() < 0.5, "{photo:?}");
+    assert!((photo.height() - 160.0).abs() < 0.5, "{photo:?}");
+    assert!(
+        (photo.left() - (frame.left() + 10.0)).abs() < 0.5,
+        "{photo:?}"
+    );
+    let what = words_in(&harness, frame, &what).expect("what it does");
+    let when = words_in(&harness, frame, &when).expect("when to reach for it");
+    let what_foot = what.pos.y + what.galley.size().y;
+    assert!((photo.top() - (what_foot + 8.0)).abs() < 1.0, "{photo:?}");
+    assert!(
+        (when.pos.y - (photo.bottom() + 7.0)).abs() < 1.0,
+        "{photo:?}"
+    );
+    let grown = frame.height() - bare.height();
+    assert!((grown - (8.0 + 160.0 + (7.0 - 3.0))).abs() < 1.0, "{grown}");
+}
+
+/// Inside a narrow panel the photo keeps its 3:2 shape at the tooltip's width.
+#[test]
+fn inside_the_panel_the_photo_keeps_its_three_to_two_shape() {
+    let tr = english();
+    let what = tr.text("tool-exposure-description");
+    let mut harness = with_photos(
+        Builtin::Dark,
+        vec2(480.0, 400.0),
+        240.0,
+        &["tone_equalizer", "exposure", "orientation"],
+    );
+    rest_on(&mut harness, "Exposure", 1.0);
+    let frame = frame_of(&harness, &what);
+    assert!((frame.width() - 232.0).abs() < 1.0, "{frame:?}");
+    let photo = photo_in(&harness, frame).expect("the photo");
+    assert!((photo.width() - 212.0).abs() < 1.0, "{photo:?}");
+    assert!((photo.height() - 141.0).abs() < 1.0, "{photo:?}");
+}
+
+/// In a wide panel the tooltip inside it is no wider than beside it, so its photo is 240 by
+/// 160 and it does not grow to cover the panel's tabs.
+#[test]
+fn inside_a_wide_panel_the_tooltip_and_its_photo_are_no_larger() {
+    let tr = english();
+    let what = tr.text("tool-orientation-description");
+    let mut harness = with_photos(
+        Builtin::Dark,
+        vec2(560.0, 740.0),
+        540.0,
+        &["tone_equalizer", "exposure", "orientation"],
+    );
+    rest_on(&mut harness, "Orientation", 1.0);
+    let frame = frame_of(&harness, &what);
+    assert!((frame.width() - 260.0).abs() < 1.0, "{frame:?}");
+    let photo = photo_in(&harness, frame).expect("the photo");
+    assert!((photo.width() - 240.0).abs() < 0.5, "{photo:?}");
+    assert!((photo.height() - 160.0).abs() < 0.5, "{photo:?}");
+}
+
+/// A split photo has Before and After in its bottom corners, the sensor's mosaic Mosaic and
+/// After, a turned photo the quarter-turn badge at its top right, and one that only shows
+/// its shape nothing; the words are 5 points in from the photo's edges.
+#[test]
+fn what_the_tool_shows_decides_what_is_drawn_over_its_photo() {
+    let tr = english();
+    let mut harness = with_photos(
+        Builtin::Dark,
+        vec2(900.0, 600.0),
+        320.0,
+        &["exposure", "demosaic", "orientation", "crop"],
+    );
+    let check = |harness: &mut Harness<'static, Scene>, name: &str, id: &str, labels: &[&str]| {
+        rest_on(harness, name, 1.0);
+        let what = tr.text(&format!("tool-{id}-description"));
+        let frame = frame_of(harness, &what);
+        let photo = photo_in(harness, frame).unwrap_or_else(|| panic!("{id}: the photo"));
+        for label in ["Before", "After", "Mosaic"] {
+            let seen = words_in(harness, frame, label);
+            assert_eq!(seen.is_some(), labels.contains(&label), "{id}: {label}");
+            if let Some(seen) = seen {
+                assert!(photo.contains(seen.pos), "{id}: {label} in the photo");
+                assert!(
+                    seen.pos.y > photo.bottom() - 25.0,
+                    "{id}: {label} at the foot"
+                );
+            }
+        }
+        if let [left, right] = labels {
+            let left = words_in(harness, frame, left).expect("the left label");
+            let right = words_in(harness, frame, right).expect("the right label");
+            assert!(
+                (left.pos.x - (photo.left() + 5.0 + 5.0)).abs() < 1.0,
+                "{id}: {:?}",
+                left.pos
+            );
+            let end = right.pos.x + right.galley.size().x + 5.0;
+            assert!((end - (photo.right() - 5.0)).abs() < 1.5, "{id}: {end}");
+        }
+        let badge = harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Circle(circle) if photo.contains(circle.center) => Some(*circle),
+                _ => None,
+            });
+        badge.map(|circle| (photo, circle))
+    };
+    assert!(check(&mut harness, "Exposure", "exposure", &["Before", "After"]).is_none());
+    assert!(check(&mut harness, "Demosaic", "demosaic", &["Mosaic", "After"]).is_none());
+    let (photo, badge) = check(&mut harness, "Orientation", "orientation", &[])
+        .expect("a badge over the turned photo");
+    assert!((badge.radius - 13.0).abs() < 0.1, "{badge:?}");
+    assert!(
+        (badge.center.x - (photo.right() - 6.0 - 13.0)).abs() < 1.0,
+        "{badge:?}"
+    );
+    assert!(
+        (badge.center.y - (photo.top() + 6.0 + 13.0)).abs() < 1.0,
+        "{badge:?}"
+    );
+    assert!(check(&mut harness, "Crop", "crop", &[]).is_none());
+}
+
+/// The photo is silent: a tooltip with it is described to a screen reader as one without.
+#[test]
+fn a_screen_reader_does_not_hear_the_photo() {
+    let ids = ["exposure", "orientation"];
+    let said = |photos: bool| {
+        let mut harness = scene(Builtin::Dark, vec2(900.0, 300.0), 320.0, false, &ids);
+        harness.state_mut().photos = photos;
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Button, "Exposure")
+            .accesskit_node()
+            .description()
+            .unwrap_or_default()
+    };
+    assert_eq!(said(true), said(false));
+}
+
+#[test]
+fn the_tooltip_with_a_split_photo_in_the_dark_theme() {
+    let mut harness = with_photos(
+        Builtin::Dark,
+        vec2(720.0, 520.0),
+        280.0,
+        &["tone_equalizer", "exposure", "orientation"],
+    );
+    rest_on(&mut harness, "Exposure", 1.0);
+    harness.snapshot("section-about-photo-split");
+}
+
+#[test]
+fn the_tooltip_with_the_mosaic_in_the_light_theme() {
+    let mut harness = with_photos(
+        Builtin::Light,
+        vec2(720.0, 520.0),
+        280.0,
+        &["primaries", "demosaic", "exposure"],
+    );
+    rest_on(&mut harness, "Demosaic", 1.0);
+    harness.snapshot("section-about-photo-mosaic");
+}
+
+#[test]
+fn the_tooltip_with_a_turned_photo_in_the_high_contrast_theme() {
+    let mut harness = with_photos(
+        Builtin::HighContrast,
+        vec2(720.0, 520.0),
+        280.0,
+        &["exposure", "orientation", "crop"],
+    );
+    rest_on(&mut harness, "Orientation", 1.0);
+    harness.snapshot("section-about-photo-turn");
 }
 
 #[test]

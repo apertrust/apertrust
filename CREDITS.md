@@ -52,6 +52,33 @@ Most icons are derived from [Lucide](https://lucide.dev), © Lucide Icons and Co
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Photos
+
+The photos in the tools' header tooltips are rendered by Apertrust from raws shared on discuss.pixls.us's Play Raw, each cut to 3:2 and, where the tooltip shows the tool's work, split between the tool off and on. `data/tool-photos/photos.toml` gives each one's raw and settings.
+
+- Raw Black/White Point: a raw by TerryD, [on discuss.pixls.us](https://discuss.pixls.us/t/greek-fishing-boats/60317), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Highlight Reconstruction: a raw by Uli (Popanz), [on discuss.pixls.us](https://discuss.pixls.us/t/lighthouse-against-the-light/42314), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Demosaic: a raw by Petr Valenta (Petr_Valenta), [on discuss.pixls.us](https://discuss.pixls.us/t/highlight-the-insect/60681), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Dynamic Range: a raw by Bao (baongoc124), [on discuss.pixls.us](https://discuss.pixls.us/t/sunset-near-enoshima-island-kanagawa-japan/16975), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- White Balance: a raw by g-man, [on discuss.pixls.us](https://discuss.pixls.us/t/a-colorful-birthday-cake/32258), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Lens Correction: a raw by Hansgeorg Zauner (Sunhillow), [on discuss.pixls.us](https://discuss.pixls.us/t/befreiungshalle-hall-of-liberation-in-kelheim-near-regensburg-bavaria/44938), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Rotate and Perspective: a raw by Jake, [on discuss.pixls.us](https://discuss.pixls.us/t/ooc-jpg-vs-raw-on-a-sunny-day-cathedral-in-aachen-germany/39500), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Orientation: a raw by wrjfoto, [on discuss.pixls.us](https://discuss.pixls.us/t/skallerup-church/60008), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Exposure: a raw by Allister (Fatality_strykes), [on discuss.pixls.us](https://discuss.pixls.us/t/lighthouse-in-greece/58828), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Colour Calibration: a raw by Yannic (mino), [on discuss.pixls.us](https://discuss.pixls.us/t/breakfast-colours/51343), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Tone Equalizer: a raw by Thad_E_Ginathom, [on discuss.pixls.us](https://discuss.pixls.us/t/dark-cat-bright-background/55500), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Tones: a raw by Bazdesh (bazdesh), [on discuss.pixls.us](https://discuss.pixls.us/t/abandoned-motel-doors-in-california/62693), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Colour Balance: a raw by alpinist, [on discuss.pixls.us](https://discuss.pixls.us/t/editing-shots-illuminanted-by-strongly-colored-light/54269), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Curves: a raw by Adam Severeid (AdamFromCanada), [on discuss.pixls.us](https://discuss.pixls.us/t/i-have-to-share-this-with-you-all/48259), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Levels: a raw by Benjamin (piratenpanda), [on discuss.pixls.us](https://discuss.pixls.us/t/foggy-morning-in-the-duvenstedter-brook/54213), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Haze Removal: a raw by Bastian Bechtold (bastibe), [on discuss.pixls.us](https://discuss.pixls.us/t/play-raw-misty-manhattan/14630), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Colour Equalizer: a raw by Sascha Eden (sushey), [on discuss.pixls.us](https://discuss.pixls.us/t/blue-oldtimer-and-green-windows/30175), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Primaries: a raw by Andrea (lightlover), [on discuss.pixls.us](https://discuss.pixls.us/t/peppers-under-ettr-test/34607), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Crop: a raw by Terry Dooher (Terry_Dooher), [on discuss.pixls.us](https://discuss.pixls.us/t/the-ultimate-black-and-white-subject/54757), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Grain: a raw by Max (dnzm), [on discuss.pixls.us](https://discuss.pixls.us/t/misty-gate-with-not-much-else/54001), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Soften: a raw by Rafael (dark_photon), [on discuss.pixls.us](https://discuss.pixls.us/t/paint-this-tulip/52110), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+- Vignetting: a raw by marubin, [on discuss.pixls.us](https://discuss.pixls.us/t/great-horned-owl-with-the-moon/45820), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), adapted.
+
 ## Tools
 
 - The GPU kernels are written in [Slang](https://shader-slang.org) and compiled ahead of time with its compiler, under the Apache License 2.0 with the LLVM exception. The compiler is not part of Apertrust.
@@ -288,6 +315,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - jni-sys 0.3.1: MIT OR Apache-2.0
 - jni-sys 0.4.1: MIT OR Apache-2.0
 - jni-sys-macros 0.4.1: MIT OR Apache-2.0
+- jpeg-decoder 0.3.2: MIT OR Apache-2.0
 - jpeg-encoder 0.7.1: (MIT OR Apache-2.0) AND IJG
 - js-sys 0.3.106: MIT OR Apache-2.0
 - jxl-bitstream 1.1.0: MIT OR Apache-2.0

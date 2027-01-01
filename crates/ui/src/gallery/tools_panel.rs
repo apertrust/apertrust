@@ -126,6 +126,7 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
                 when: tr("tool-scopes-when"),
                 tag: None,
                 guide: true,
+                photo: None,
             };
             let out = Section::new("Scopes", open[0])
                 .about(scopes)
@@ -188,6 +189,7 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
                                 tint: Tint::Scene,
                             }),
                             guide: true,
+                            photo: None,
                         });
                 }
                 let out = section.show(ui, |ui| {

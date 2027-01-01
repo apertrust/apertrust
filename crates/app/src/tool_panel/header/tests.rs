@@ -659,3 +659,34 @@ fn the_wand_is_disabled_with_its_reason() {
     harness.run();
     assert!(harness.state().changes.is_empty());
 }
+
+/// The photos of the header tooltips (decision 180) are the processing tools' and no other:
+/// each tool has a photo or is listed as having none, each table of the photos' manifest and
+/// each tool listed without one names a processing tool, and a tool's tooltip carries its
+/// photo.
+#[test]
+fn every_processing_tool_has_a_tooltip_photo_or_is_listed_as_having_none() {
+    let ids: Vec<&str> = apertrust_tools::TOOLS
+        .iter()
+        .map(|tool| tool.definition().tool.id)
+        .collect();
+    let (photos, without) = apertrust_ui::tool_photos::listed();
+    for id in &ids {
+        assert!(
+            photos.contains(id) != without.contains(id),
+            "{id} has a photo or is listed as having none, not both and not neither"
+        );
+    }
+    for id in photos.iter().chain(&without) {
+        assert!(ids.contains(id), "{id} is no processing tool");
+    }
+    let words = Translator::new(Locale::EnGb);
+    for id in &ids {
+        assert_eq!(
+            about(&words, id, None).photo.is_some(),
+            photos.contains(id),
+            "{id}"
+        );
+    }
+    assert!(about(&words, "scopes", None).photo.is_none());
+}

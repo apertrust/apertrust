@@ -8059,12 +8059,18 @@ A tooltip appears over a section's header: its title, its empty space and a slot
   - `what_gap` 3 under the name and, where there is no photo, under what it does; `photo_gap` 8; `when_gap` 7; `link_gap` 8, `link_top` 7, `rule` 0.5;
   - `link_icon` 12, `link_icon_gap` 5;
   - `tag_height` 18, `tag_radius` 9, `tag_padding_x` 7;
-  - the photo's, `photo_width` 240, `photo_height` 160, `photo_radius` 4, and the labels and badge on it (`label_*`, `badge*`), which no tooltip draws until its photos are in.
+  - the photo's, `photo_width` 240, `photo_height` 160, `photo_radius` 4, and the labels and badge on it (`label_*`, `badge*`).
 
   The rest are the spacing scale's: 8 from the panel (`spacing.m`), and 4 between a tag under the name and the name (`spacing.xs`).
 - **Screen readers.** The header is a button named by the tool's full name, cut or not. Its description is the tooltip's words a line each: what it does, when to reach for it, the tag where there is one, and the link. The name comes first only where the header cuts it, which has said it otherwise. The line "Not applied" comes first only for an always-on tool the photo does not run, else "Always applied" comes first for an always-on tool. Every other tool's state is on its rocker (decision 115). The link is a link node, found only while the tooltip shows.
-- **Built** for every tool in `TOOLS` and every utility, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs` and, in the app, the link opening the page (`tests/help_places.rs`). A section with no `About` keeps the plain tooltip, `section-toggle`.
-- **Planned: a photo** (decision 180). Under what it does, 240 × 160 points, 3:2, with 4-point corners, shows what the tool does to a real photo: split down the middle for a tool that changes the look, the tool off on the left and on on the right with Before and After in its bottom corners; one photo with its shape drawn for a tool that changes the frame; none for a utility. Each tool has a photo of its own, never one of the sample photos, shipped at 480 × 320. Inside the panel the photo scales with the tooltip, still 3:2.
+- **Built** for every tool in `TOOLS` and every utility, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs` and, in the app, the link opening the page (`tests/help_places.rs`) and every tool's photo held to the manifest (`tool_panel/header/tests.rs`). A section with no `About` keeps the plain tooltip, `section-toggle`.
+- **Its photo** (decision 180) is under what the tool does, 240 × 160 points, 3:2, with 4-point corners, 8 under the words and 7 above when to reach for it. It shows what the tool does to a real photo; a processing tool has one, a utility none, and Input and Output Colour Profile none, which change nothing a person can see. Each tool's photo is its own, never one of the sample photos, rendered from a raw shared on discuss.pixls.us's Play Raw under CC BY-SA 4.0 and shipped at 480 × 320 (`data/tool-photos`, [data/README.md](../data/README.md)). `photos.toml` in that folder says, for each, what the tooltip draws over it:
+  - `split`, for a tool that changes the look: the tool off on the left and on on the right, with Before and After in the bottom corners;
+  - `mosaic`, for Demosaic: the sensor's mosaic on the left and the photo on the right, with Mosaic and After;
+  - `turn`, for Orientation: the photo turned, with a round badge holding the quarter-turn icon at its top right;
+  - `photo`, for a tool that changes the frame (Crop, Rotate and Perspective): the photo alone, with its frame or its lines drawn on it.
+
+  The labels are 10-point type on black at 55% with white text, 5 points in from the photo's edges; the badge is 26 across, its icon 16, 6 from the corner. Inside the panel the photo scales with the tooltip, still 3:2: 212 × 141 in the narrowest. It is silent to a screen reader. It is decoded the first time a tooltip shows it (`apertrust_ui::tool_photos`) and kept as a texture for the session.
 
 #### A tool's on state
 

@@ -1,0 +1,300 @@
+# The photos of the tools' header tooltips (decision 180): one table per processing tool,
+# its photo `<tool>.jpg` beside this file, 480 × 320. tools/render-tool-photos.py
+# downloads each raw and renders the photo from it with apertrust-cli, as the table says.
+#
+# author, user   who shared the raw: their name, and their forum name where it differs
+# post           where it was shared, the credit's link
+# licence        the raw's licence, CC BY-SA 4.0 as discuss.pixls.us's Play Raw shares
+#                them. Every photo is adapted: rendered and cut.
+# raw, raw_name  the raw's download link, and its name where the link hides it
+# shows          what the tooltip draws over the photo: "split", Before and After in its
+#                bottom corners; "mosaic", Mosaic and After; "turn", the quarter-turn mark;
+#                "photo", nothing
+# render         how the photo is made, "split" where left out: "split", the before's left
+#                half beside the after's right half; "mosaic", the after's left half as the
+#                sensor records it, one channel a photosite; "one", a single render;
+#                "structure_lines", a single render with Rotate and Perspective's lines,
+#                `lines` of [slope, offset, top, bottom] in a 1200-wide render's pixels, x
+#                = offset + slope × y, in the band [top, bottom] it is cut to;
+#                "crop_frame", a single render with the Crop frame, `frame` [x, y, width]
+#                in the photo's 480 × 320, 3:2; "lens_fault", the render with `barrel`
+#                distortion and `darken` dark corners added on the left half
+# width          the render's width in pixels
+# crop           [x, y, width] of the 3:2 part kept, as fractions of the render, centred
+#                at x, y; the middle of the render where left out
+# before, after  the tools' controls set for each half, apertrust-cli's --set;
+#                before_skip, operations left out of the before, its --skip
+
+without = ["input_colour_profile", "output_colour_profile"]
+
+[raw_black_white_point]
+author = "TerryD"
+post = "https://discuss.pixls.us/t/greek-fishing-boats/60317"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/1FjAKSt8PksR6Z3vxIAeayNgw6j.CR2"
+raw_name = "IMG_9830.CR2"
+shows = "split"
+width = 2000
+before = ["raw_black_white_point.black_level_0=0", "raw_black_white_point.black_level_1=0", "raw_black_white_point.black_level_2=0", "raw_black_white_point.black_level_3=0"]
+after = []
+
+[highlight_reconstruction]
+author = "Uli"
+user = "Popanz"
+post = "https://discuss.pixls.us/t/lighthouse-against-the-light/42314"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/wHRb7Z7Qo2wBumrl9FCQn2lhZK5.cr3"
+raw_name = "20230920-1419-6698.cr3"
+shows = "split"
+width = 3000
+crop = [0.5, 0.2, 0.62]
+before = ["exposure.exposure=-1.5", "tones.shadows=3", "tones.blacks=0.3", "tone_equalizer.ev_minus_7=1.5", "tone_equalizer.ev_minus_6=1.5", "tone_equalizer.ev_minus_5=1.2", "colour_balance.vibrance=30"]
+before_skip = ["highlights"]
+after = ["exposure.exposure=-1.5", "tones.shadows=3", "tones.blacks=0.3", "tone_equalizer.ev_minus_7=1.5", "tone_equalizer.ev_minus_6=1.5", "tone_equalizer.ev_minus_5=1.2", "colour_balance.vibrance=30"]
+
+[demosaic]
+author = "Petr Valenta"
+user = "Petr_Valenta"
+post = "https://discuss.pixls.us/t/highlight-the-insect/60681"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/2C64c8ii6h1TAvWcvOG3Gaq2d9L.CR2"
+raw_name = "FH9A1214.CR2"
+shows = "mosaic"
+render = "mosaic"
+width = 5472
+crop = [0.475, 0.44, 0.3]
+
+[dynamic_range]
+author = "Bao"
+user = "baongoc124"
+post = "https://discuss.pixls.us/t/sunset-near-enoshima-island-kanagawa-japan/16975"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/9icFDl2CgF82La9SLx6hJatVp8m.ARW"
+raw_name = "_DSC5745.ARW"
+shows = "split"
+width = 2800
+crop = [0.55, 0.45, 0.7]
+before = ["exposure.exposure=1", "dynamic_range.sigmoid_contrast=0.85"]
+after = ["exposure.exposure=1"]
+
+[white_balance]
+author = "g-man"
+post = "https://discuss.pixls.us/t/a-colorful-birthday-cake/32258"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/m0Hz9QtfCkkwILcgIxmMJTFtSjk.CR2"
+shows = "split"
+width = 2000
+crop = [0.42, 0.47, 0.84]
+before = ["white_balance.light=fluorescent", "exposure.exposure=1.2", "colour_balance.contrast=20", "colour_balance.vibrance=35", "tones.shadows=1.5", "tones.whites=0.3"]
+after = ["exposure.exposure=1.2", "colour_balance.contrast=20", "colour_balance.vibrance=35", "tones.shadows=1.5", "tones.whites=0.3"]
+
+[lens_correction]
+author = "Hansgeorg Zauner"
+user = "Sunhillow"
+post = "https://discuss.pixls.us/t/befreiungshalle-hall-of-liberation-in-kelheim-near-regensburg-bavaria/44938"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/tXUU0PEzeyMWkcWMK8LekEdS933.RAF"
+raw_name = "2019_06_21-14_41_08_DSCF2068.RAF"
+shows = "split"
+render = "lens_fault"
+width = 2400
+crop = [0.5, 0.5, 0.62]
+barrel = 0.55
+darken = 0.4
+
+[rotate_and_perspective]
+author = "Jake"
+post = "https://discuss.pixls.us/t/ooc-jpg-vs-raw-on-a-sunny-day-cathedral-in-aachen-germany/39500"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/r7IIdSp2JYwOvRbTPhPdFGVm2lo.ORF"
+raw_name = "P7160024 (2023_08_27 19_03_17 UTC).ORF"
+shows = "photo"
+render = "structure_lines"
+width = 2400
+band = [300, 1100]
+lines = [[0.0527639, 770.917, 490, 930], [-0.074, 376.44, 490, 930]]
+
+[orientation]
+author = "wrjfoto"
+post = "https://discuss.pixls.us/t/skallerup-church/60008"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/kxNrZRyXxeiF1RSih3AsH0zmJjA.NEF"
+raw_name = "2406_Skallerup Kirke_0007.NEF"
+shows = "turn"
+render = "one"
+width = 2400
+crop = [0.48, 0.45, 0.88]
+
+[exposure]
+author = "Allister"
+user = "Fatality_strykes"
+post = "https://discuss.pixls.us/t/lighthouse-in-greece/58828"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/m53nrEXWF5VLfCuHvzwGBPp0PWu.CR2"
+raw_name = "IMG_4310.CR2"
+shows = "split"
+width = 3000
+crop = [0.655, 0.55, 0.66]
+before = ["exposure.exposure=-1.5"]
+after = ["exposure.exposure=0.5"]
+
+[colour_calibration]
+author = "Yannic"
+user = "mino"
+post = "https://discuss.pixls.us/t/breakfast-colours/51343"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/7U7oGcKpwR5PMT8MxhVee1sTWdX.ARW"
+shows = "split"
+width = 2000
+crop = [0.5, 0.5, 0.68]
+before = ["colour_calibration.light=black_body", "colour_calibration.temperature=5000", "exposure.exposure=1.3", "colour_balance.contrast=25", "colour_balance.vibrance=35", "tones.shadows=1.5", "tones.whites=0.3"]
+after = ["exposure.exposure=1.3", "colour_balance.contrast=25", "colour_balance.vibrance=35", "tones.shadows=1.5", "tones.whites=0.3"]
+
+[tone_equalizer]
+author = "Thad_E_Ginathom"
+post = "https://discuss.pixls.us/t/dark-cat-bright-background/55500"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/sXA2ihDjl70BKl8wTopdWGLdQWD.ARW"
+raw_name = "A7404802.ARW"
+shows = "split"
+width = 2400
+crop = [0.47, 0.55, 0.8]
+before = []
+after = ["tone_equalizer.ev_minus_8=2", "tone_equalizer.ev_minus_7=2", "tone_equalizer.ev_minus_6=2", "tone_equalizer.ev_minus_5=2", "tone_equalizer.ev_minus_4=2", "tone_equalizer.ev_minus_3=2", "tone_equalizer.ev_minus_2=1.5", "tone_equalizer.ev_minus_1=0.2", "tone_equalizer.ev_0=-0.8"]
+
+[tones]
+author = "Bazdesh"
+user = "bazdesh"
+post = "https://discuss.pixls.us/t/abandoned-motel-doors-in-california/62693"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/yxRFGX7Sjw0F3jfYdnsjPJl3aUE.NEF"
+raw_name = "DSC_0824.NEF"
+shows = "split"
+width = 2400
+crop = [0.6, 0.45, 0.9]
+before = ["exposure.exposure=2.0", "tones.shadows=-1.5"]
+after = ["exposure.exposure=2.0", "tones.highlights=-2", "tones.shadows=2", "tones.blacks=-0.25"]
+
+[colour_balance]
+author = "alpinist"
+post = "https://discuss.pixls.us/t/editing-shots-illuminanted-by-strongly-colored-light/54269"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/4LX4eFF5lPbvqCgqWazaZ4iCe4D.orf"
+raw_name = "141221_164425-cg-orig.orf"
+shows = "split"
+width = 2000
+before = []
+after = ["colour_balance.shadows_hue=220", "colour_balance.shadows_chroma=18", "colour_balance.highlights_hue=50", "colour_balance.highlights_chroma=15", "colour_balance.vibrance=20"]
+
+[curves]
+author = "Adam Severeid"
+user = "AdamFromCanada"
+post = "https://discuss.pixls.us/t/i-have-to-share-this-with-you-all/48259"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/g4orMGeX7npvpF21Ln9M8U6ELVL.ARW"
+raw_name = "DSC07735.ARW"
+shows = "split"
+width = 4000
+crop = [0.72, 0.55, 0.55]
+before = ["exposure.exposure=1.4", "curves.luma=0,0.015 0.05,0.06 0.18,0.18 0.5,0.45 1,0.9"]
+after = ["exposure.exposure=1.4", "curves.luma=0,0 0.02,0.018 0.06,0.06 0.18,0.21 0.5,0.62 1,1"]
+
+[levels]
+author = "Benjamin"
+user = "piratenpanda"
+post = "https://discuss.pixls.us/t/foggy-morning-in-the-duvenstedter-brook/54213"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/bbNSVQM3mTipZZ3hJkcRMNWpjkJ.RAF"
+raw_name = "DSCF1234.RAF"
+shows = "split"
+width = 2000
+before = []
+after = ["levels.luma_black=0.03", "levels.luma_grey=0.3", "levels.luma_white=0.8"]
+
+[haze_removal]
+author = "Bastian Bechtold"
+user = "bastibe"
+post = "https://discuss.pixls.us/t/play-raw-misty-manhattan/14630"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/yXbIM1YSnT0qq75tcRXt5rD4L8t.RAF"
+raw_name = "DSCF8016.RAF"
+shows = "split"
+width = 2400
+crop = [0.5, 0.52, 0.9]
+before = []
+after = ["haze_removal.strength=0.7", "haze_removal.distance=0.6"]
+
+[colour_equalizer]
+author = "Sascha Eden"
+user = "sushey"
+post = "https://discuss.pixls.us/t/blue-oldtimer-and-green-windows/30175"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/u2ovKeMJfLtfBIvI98rByqasxS1.ARW"
+raw_name = "DSC03098.ARW"
+shows = "split"
+width = 4000
+crop = [0.45, 0.72, 0.6]
+before = []
+after = ["colour_equalizer.red_hue=10", "colour_equalizer.orange_saturation=20", "colour_equalizer.orange_lightness=8", "colour_equalizer.yellow_hue=-10", "colour_equalizer.yellow_saturation=10", "colour_equalizer.green_hue=-35", "colour_equalizer.green_saturation=-30", "colour_equalizer.green_lightness=10", "colour_equalizer.cyan_hue=-15", "colour_equalizer.cyan_lightness=15", "colour_equalizer.blue_hue=-30", "colour_equalizer.blue_saturation=-10", "colour_equalizer.blue_lightness=20", "colour_equalizer.purple_saturation=-40", "colour_equalizer.magenta_saturation=-30"]
+
+[primaries]
+author = "Andrea"
+user = "lightlover"
+post = "https://discuss.pixls.us/t/peppers-under-ettr-test/34607"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/5WUbXm94YFIGVKZBtlUQ6QLXSXm.ARW"
+shows = "split"
+width = 2000
+crop = [0.68, 0.5, 0.44]
+before = []
+after = ["primaries.red_hue=12", "primaries.red_purity=80", "primaries.green_hue=20", "primaries.green_purity=-45", "primaries.blue_hue=15", "primaries.tint_hue=40", "primaries.tint_purity=18"]
+
+[crop]
+author = "Terry Dooher"
+user = "Terry_Dooher"
+post = "https://discuss.pixls.us/t/the-ultimate-black-and-white-subject/54757"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/duTCxyP0vsF2YVDeBOSyGIjiDFI.NEF"
+raw_name = "DSC_1734.NEF"
+shows = "photo"
+render = "crop_frame"
+width = 2000
+frame = [75, 50, 285]
+
+[grain]
+author = "Max"
+user = "dnzm"
+post = "https://discuss.pixls.us/t/misty-gate-with-not-much-else/54001"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/jjkCciRP6lSECgs55tK45FKeNsx.NEF"
+raw_name = "DSC_0899.NEF"
+shows = "split"
+width = 4000
+crop = [0.6, 0.6, 0.7]
+before = ["colour_balance.contrast=20"]
+after = ["colour_balance.contrast=20", "grain.strength=70"]
+
+[soften]
+author = "Rafael"
+user = "dark_photon"
+post = "https://discuss.pixls.us/t/paint-this-tulip/52110"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/mXSz0EbbcaTGqihtM7fHhVGDQGP.CR3"
+raw_name = "IMG_3220.CR3"
+shows = "split"
+width = 2400
+crop = [0.5, 0.31, 1.0]
+before = []
+after = ["soften.mix=70"]
+
+[vignetting]
+author = "marubin"
+post = "https://discuss.pixls.us/t/great-horned-owl-with-the-moon/45820"
+licence = "CC BY-SA 4.0"
+raw = "https://discuss.pixls.us/uploads/short-url/cdJQeRIZBboiUutEcmVUmpRLg9K.ARW"
+raw_name = "2024_08_12_0457.ARW"
+shows = "split"
+width = 3000
+crop = [0.55, 0.5, 0.85]
+before = ["exposure.exposure=0.9", "tones.shadows=1.6", "tones.highlights=-0.8", "tones.blacks=-0.2", "colour_balance.contrast=20", "colour_balance.vibrance=30"]
+after = ["exposure.exposure=0.9", "tones.shadows=1.6", "tones.highlights=-0.8", "tones.blacks=-0.2", "colour_balance.contrast=20", "colour_balance.vibrance=30", "vignetting.size=30", "vignetting.feather=120", "vignetting.brightness=-0.7", "vignetting.automatic_ratio=true"]
