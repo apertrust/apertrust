@@ -95,11 +95,60 @@ public float product_error(float a, float b, float p, uint zero)
 // 0x3f3c0cef, one step above, a − q · b is −1.4159655137291338 · 10⁻⁷, no f32. Not
 // fma(−q, b, a), which a driver may split into a rounded product and a sum. The product
 // lies within 2⁻²⁰ of −a for q within 2.5 ulps of a / b, so product_less's every sum but
-// the last is exact. a = 0 gives q = 0 and a remainder of 0. Rotate and perspective's
-// division uses it.
+// the last is exact. a = 0 gives q = 0 and a remainder of 0. nearest_quotient decides
+// by it.
 public float quotient_remainder(float a, float b, float q, uint zero)
 {
     return product_less(-q, b, -a, zero);
+}
+
+// q, or the f32 next to it toward a / b where that lies nearer a / b: one step of
+// nearest_quotient. a / b lies beyond q, away from 0, where r · b · q > 0, by the three
+// signs; the next f32 that way is a unit of q away, toward 0 half that where q is a power
+// of 2. q steps where 2 |r| exceeds that gap times |b|: each side is exact, since the gap
+// is a power of 2 and r is exact wherever q lies within a unit of a / b, and elsewhere q
+// is a unit or more off and the comparison far from close. Where the two are equal q
+// steps if it is odd, ties to even, as a CPU's division rounds; for f32 a and b no
+// quotient lies halfway between two f32s unless it underflows, so that branch is never
+// taken. q of ±0 never steps toward 0, where its bits have no f32 below. Only bits,
+// comparisons and the guarded remainder, so no driver can fuse or regroup it (decision
+// 175). It holds while |a| and |q| stay above about 2⁻¹⁰¹: below that the gap times |b|
+// is subnormal, the gap is held at f32's least normal for |q| under 2⁻¹⁰³, and the
+// remainder is not exact either.
+float nearer_quotient(float a, float b, float q, uint zero)
+{
+    float r = quotient_remainder(a, b, q, zero);
+    uint bits = asuint(q);
+    bool away = ((asuint(r) ^ asuint(b) ^ bits) & 0x80000000u) == 0u;
+    int exponent = int((bits >> 23) & 0xffu);
+    float unit = asfloat(uint(max(exponent - 23, 1)) << 23);
+    bool edge = !away && (bits & 0x7fffffu) == 0u;
+    float limit = (edge ? 0.25 : 0.5) * unit * abs(b);
+    float size = abs(r);
+    bool steps = size > limit || (size == limit && (bits & 1u) != 0u);
+    uint step = steps ? 1u : 0u;
+    return asfloat(away ? bits + step : bits - min(step, bits & 0x7fffffffu));
+}
+
+// The f32 nearest a / b, ties to even, as a CPU's division gives it, from q, a quotient
+// within 2.5 units in the last place of a / b, as WGSL's division is: at most four steps
+// of nearer_quotient, each to the next f32 toward a / b, stopping at the first that
+// leaves q, which is then the nearest. Three are enough within a binade. Below a power of
+// 2 the f32s lie half as far apart, so where a / b lies just above one and q below it,
+// q may be four steps from the nearest: for a = 1228.8002 and b = 1.2, a / b is 1024 and
+// 0.83 of a unit, the nearest 1024 and a unit, and q may be 1024 less 1.5 units. Rotate
+// and perspective divides through it, q its own a / b. It holds while |a| and |q| stay
+// above about 2⁻¹⁰¹, as nearer_quotient.
+public float nearest_quotient(float a, float b, float q, uint zero)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        float next = nearer_quotient(a, b, q, zero);
+        if (asuint(next) == asuint(q))
+            break;
+        q = next;
+    }
+    return q;
 }
 
 // a² + b² − h² for a ≥ b ≥ 0 and h the f32 square root of a² + b², the residual of

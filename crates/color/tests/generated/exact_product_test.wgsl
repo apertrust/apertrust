@@ -331,38 +331,120 @@ fn quotient_remainder_0( a_6 : f32,  b_4 : f32,  q_2 : f32,  zero_8 : u32) -> f3
     return product_less_0(- q_2, b_4, - a_6, zero_8);
 }
 
-fn corrected_0( a_7 : f32,  b_5 : f32,  q_3 : f32,  zero_9 : u32) -> f32
+fn nearer_quotient_0( a_7 : f32,  b_5 : f32,  q_3 : f32,  zero_9 : u32) -> f32
 {
-    return guarded_0(q_3 + quotient_remainder_0(a_7, b_5, q_3, zero_9) / b_5, zero_9);
+    var r_0 : f32 = quotient_remainder_0(a_7, b_5, q_3, zero_9);
+    var bits_0 : u32 = (bitcast<u32>((q_3)));
+    var away_0 : bool = (((((((bitcast<u32>((r_0))) ^ ((bitcast<u32>((b_5)))))) ^ (bits_0))) & (u32(2147483648)))) == u32(0);
+    var unit_0 : f32 = (bitcast<f32>(((u32(max(i32((((bits_0 >> (u32(23)))) & (u32(255)))) - i32(23), i32(1))) << (u32(23))))));
+    var edge_0 : bool;
+    if(!away_0)
+    {
+        edge_0 = ((bits_0 & (u32(8388607)))) == u32(0);
+    }
+    else
+    {
+        edge_0 = false;
+    }
+    var _S37 : f32;
+    if(edge_0)
+    {
+        _S37 = 0.25f;
+    }
+    else
+    {
+        _S37 = 0.5f;
+    }
+    var limit_0 : f32 = _S37 * unit_0 * abs(b_5);
+    var size_0 : f32 = abs(r_0);
+    var steps_0 : bool;
+    if((size_0 > limit_0))
+    {
+        steps_0 = true;
+    }
+    else
+    {
+        if(size_0 == limit_0)
+        {
+            edge_0 = ((bits_0 & (u32(1)))) != u32(0);
+        }
+        else
+        {
+            edge_0 = false;
+        }
+        steps_0 = edge_0;
+    }
+    var step_0 : u32;
+    if(steps_0)
+    {
+        step_0 = u32(1);
+    }
+    else
+    {
+        step_0 = u32(0);
+    }
+    if(away_0)
+    {
+        step_0 = bits_0 + step_0;
+    }
+    else
+    {
+        step_0 = bits_0 - min(step_0, (bits_0 & (u32(2147483647))));
+    }
+    return (bitcast<f32>((step_0)));
+}
+
+fn nearest_quotient_0( a_8 : f32,  b_6 : f32,  q_4 : f32,  zero_10 : u32) -> f32
+{
+    var _S38 : f32 = q_4;
+    var i_6 : i32 = i32(0);
+    loop
+    {
+        if((i_6 < i32(4)))
+        {
+        }
+        else
+        {
+            break;
+        }
+        var next_0 : f32 = nearer_quotient_0(a_8, b_6, _S38, zero_10);
+        if((bitcast<u32>((next_0))) == (bitcast<u32>((_S38))))
+        {
+            break;
+        }
+        var _S39 : i32 = i_6 + i32(1);
+        _S38 = next_0;
+        i_6 = _S39;
+    }
+    return _S38;
 }
 
 @compute
 @workgroup_size(16, 16, 1)
 fn quotient(@builtin(global_invocation_id) id_6 : vec3<u32>)
 {
-    var _S37 : u32 = id_6.x;
-    var _S38 : bool;
-    if((_S37 >= (params_0.pass_0.width_0)))
+    var _S40 : u32 = id_6.x;
+    var _S41 : bool;
+    if((_S40 >= (params_0.pass_0.width_0)))
     {
-        _S38 = true;
+        _S41 = true;
     }
     else
     {
-        _S38 = ((id_6.y) >= (params_0.pass_0.height_0));
+        _S41 = ((id_6.y) >= (params_0.pass_0.height_0));
     }
-    if(_S38)
+    if(_S41)
     {
         return;
     }
-    var i_6 : u32 = id_6.y * params_0.pass_0.width_0 + _S37;
-    var v_4 : vec4<f32> = input_0[i_6];
-    var zero_10 : u32 = params_0.zero_0.x;
-    var _S39 : f32 = v_4.x;
-    var _S40 : f32 = v_4.y;
-    var own_0 : f32 = _S39 / _S40;
-    var _S41 : f32 = v_4.z;
-    var _S42 : f32 = v_4.w;
-    output_0[i_6] = vec4<f32>(quotient_remainder_0(_S39, _S40, _S41, zero_10), corrected_0(_S39, _S40, _S41, zero_10) - _S42, own_0, corrected_0(_S39, _S40, own_0, zero_10) - _S42);
+    var i_7 : u32 = id_6.y * params_0.pass_0.width_0 + _S40;
+    var v_4 : vec4<f32> = input_0[i_7];
+    var zero_11 : u32 = params_0.zero_0.x;
+    var _S42 : f32 = v_4.x;
+    var _S43 : f32 = v_4.y;
+    var own_0 : f32 = _S42 / _S43;
+    var _S44 : f32 = v_4.z;
+    output_0[i_7] = vec4<f32>(quotient_remainder_0(_S42, _S43, _S44, zero_11), nearest_quotient_0(_S42, _S43, _S44, zero_11), own_0, nearest_quotient_0(_S42, _S43, own_0, zero_11) - v_4.w);
     return;
 }
 
