@@ -156,9 +156,11 @@ fn timestamps(driven: &Driven) -> bool {
     (driven.gpu.device.features()).contains(wgpu::Features::TIMESTAMP_QUERY)
 }
 
+/// The open photo's lowering, a trial as the choice it tries: the seam keeps every test
+/// drag's choice whatever the GPU's times.
 fn lowering(driven: &Driven) -> Lowering {
     let open = driven.engine.open.as_ref().expect("a photo open");
-    open.viewport.lowering
+    open.viewport.lowering.choice()
 }
 
 /// The fitted pipeline's plan.

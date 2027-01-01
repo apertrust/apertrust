@@ -20,7 +20,7 @@ Its per-pixel passes scale with the pixels (`sample` 1.39 ms at 1, 0.05 ms at 0.
 
 ## Decision
 
-**At Fit, a slider drag whose step would pass a budget renders its steps through the fitted viewport pipeline at a lower scale.** The scale is chosen once for the gesture, from the passes' last measured times, and held until the gesture ends. Every other render, the release first, is at the fitted scale, so every settled frame is the fitted pipeline's, the same frame as without this decision. Built.
+**At Fit, a slider drag whose step would pass a budget renders its steps through the fitted viewport pipeline at a lower scale.** The scale is chosen once for the gesture, from the passes' last measured times. It is tried on the first lowered step and then held until the gesture ends, or dropped once for the fitted scale where that step does not pay. The trial's verdict holds for the tool's next drags on the photo until the edit's operations, the viewport's bounds or the stage fitted in them change. Every other render, the release first, is at the fitted scale, so every settled frame is the fitted pipeline's, the same frame as without this decision. Built.
 
 **Adaptive resolution while dragging** (`engine.lower_slow_drags`, Settings › Processing, its While dragging group) turns it off: a boolean, on by default, applied at once, so the next drag takes it and a drag under way keeps the scale it has. Off, no drag is lowered, every step renders at the fitted scale however slow its tool is, and nothing else changes. The app sends each change as `Command::LowerSlowDrags`; a session starts with it from `ViewOptions`, and `--conf engine.lower_slow_drags=false` gives it to the CLI, whose `preview --change` then keeps every step at the fitted scale.
 
@@ -28,8 +28,11 @@ Its per-pixel passes scale with the pixels (`sample` 1.39 ms at 1, 0.05 ms at 0.
 stateDiagram-v2
     [*] --> Undecided: a gesture's first step
     Undecided --> Undecided: a pass has no time, the step rendered at the fitted scale
-    Undecided --> Fitted: within 16.7 ms, or no scale would halve it
-    Undecided --> Lowered: past 16.7 ms, a scale that at least halves it
+    Undecided --> Fitted: within 16.7 ms, no scale would halve it, or the tool's last trial of the scale did not pay
+    Undecided --> Trying: past 16.7 ms, a scale that at least halves it
+    Undecided --> Lowered: past 16.7 ms, a scale the tool's last trial kept
+    Trying --> Lowered: its step's GPU time is a quarter or more below the fitted step's
+    Trying --> Fitted: it is not, the gesture returns to the fitted scale
     Fitted --> [*]: any batch that is not the gesture's step
     Lowered --> [*]: any batch that is not the gesture's step, rendered at the fitted scale
 ```
@@ -65,7 +68,9 @@ stateDiagram-v2
 - **Only where it helps:** where even 1/4 would not halve the step, `full + scaled / 16 > (full + scaled) / 2`, the gesture stays at the fitted scale. Its cost is in passes at full resolution that no scale shortens, as a White Balance drag's raw stage and demosaic, about 240 ms at 61 MP on the M4.
 - **The minimum, 1/4:** a 600×400 frame at 2400×1600, enlarged four times, still shows tone and colour for judging the edit, and the colour equalizer, the slowest drag known, gains nothing below about 0.35 (the table).
 - **The model under-predicts latency-bound passes**, the line passes above, which scale nearer the side. The target, below the budget, absorbs part of it; what is left is reported as the drag's remaining fixed cost, the colour equalizer's line passes and setup (#702). On the M4 the colour equalizer's 113 to 121 ms step predicts 1/4, which measures 26 ms of GPU time and about 35 ms to the frame.
-- **Held for the gesture:** chosen once, never changed while it lasts, so the photo's sharpness and place stay steady. A step of another gesture, with no release between, decides afresh.
+- **A trial first:** the scale is a prediction, and the model above under-predicts passes that do not shrink with the pixels. So the first lowered step is a trial: once a step at the scale has times, `DRAG_GAIN` (a quarter) decides, by `pays`. A lowered step whose GPU time is at most three quarters of the fitted step's keeps the scale. Otherwise the gesture returns to the fitted scale for the rest of its steps, since a lower scale that does not pay costs sharpness for nothing. Until the trial's step has times the steps render lowered. A frozen and lowered choice (decision [0176](0176-a-slow-slider-drag-freezes-a-heavy-operations-whole-image-results.md)) is a trial too, judged against the frozen step at the fitted scale, and where it does not pay the gesture stays frozen at the fitted scale.
+- **Remembered:** a trial's verdict holds for the next drags of the same tool on the photo, until the edit's operations, the viewport's bounds or the stage fitted in them change (`DragMemory`, kept in `Viewport::drag_memory`). A scale that did not pay is not tried again, and one that paid is taken at once with no trial, so a drag does not start soft and turn sharp every time. A verdict is kept for the choice it tried, its scale and whether it froze, so a drag whose times give another choice is tried afresh. The memory holds only the verdicts: the steps' times still make the choice.
+- **Held for the gesture:** chosen once, kept or dropped once by the trial and never changed after it, so the photo's sharpness and place stay steady. A step of another gesture, with no release between, decides afresh.
 
 ### Rendering
 
@@ -105,6 +110,7 @@ stateDiagram-v2
 ### Measuring
 
 - **Under `-d perf`** the engine's line for each live frame adds its latency (`Frame::latency_ms`, from the first command it answers to its publication) and its scale, with a lowered one marked. So a drag in the app gives its input-to-frame latency and its frame rate.
+- **`apertrust-cli -d perf preview FILE --changes N --change OPERATION.PARAM=FROM:TO --drags 2`** makes the drag twice from its start, the second taking the first's verdict, and its step line says so (`its earlier trial paid`, or `did not pay`).
 - **`apertrust-cli -d perf preview FILE --zoom 0.1 --changes N --change OPERATION.PARAM=FROM:TO`** drives the drag through the session at Fit (a factor below Fit's is Fit) and prints each step's latency and scale, then the release's.
 - **Each pull request reports,** for the colour equalizer's drag on the 7R V at 2400×1600 and #702's workload at 1424×1899, before and after:
   - the median and 95th percentile input-to-frame latency;
@@ -171,6 +177,16 @@ In the app under `-d perf`, the 7R V at Fit in a 1671×1114 viewport, dragging W
 
 The app sends a value at each display frame, so a value waits for the step before it and then takes its own, and its input-to-frame time is about two steps. `preview --change` waits for each frame before the next value, which hides the wait. Neither GPU meets the bar above. The wait and a step's CPU time are #1868.
 
+**Measured with the trial and its memory** on the M4, the 7R V's raw with no sidecar, three runs each against the build before, interleaved, the new build's with `--drags 2`:
+
+| Drag | Choice | Its trial | To the frame, median, before | First drag | Second drag |
+| --- | --- | --- | --- | --- | --- |
+| Exposure with the colour equalizer held at `sat_red` 1.5, 1900×1266 | frozen and lowered to 1/√2 | paid, on the third step | 11.65 to 11.74 ms | 11.69 to 11.94 ms | 11.67 to 11.75 ms |
+| The same at 2400×1600 | lowered to 1/2 | paid, on the second step | 11.92 to 12.00 ms | 12.00 ms | 11.96 to 11.98 ms |
+| Exposure alone, 2400×1600 | exact at the fitted scale | none | 7.11 to 7.45 ms | 7.42 to 7.47 ms | 7.09 to 7.47 ms |
+
+The second drag takes the first's verdict at its first step, with no trial. On the M4 every trial pays, so neither the trial nor its memory changes a time.
+
 ## Options considered
 
 **The trigger:**
@@ -179,6 +195,11 @@ The app sends a value at each display frame, so a value waits for the step befor
 - **A history of steps across drags,** kept by photo, size, adapter and tool: more state for what the passes' times already hold.
 - **The wall time to the frame:** it includes the gate's wait and the CPU, which a lower scale does not shorten, and it is noisier.
 - **A fixed list of slow tools:** no measurement of this photo, size or GPU; a fast GPU would lose sharpness for nothing.
+
+**The trial:**
+
+- **A new trial at every drag:** each drag of a tool whose scale does not pay would start lowered and turn sharp at its first steady step.
+- **A verdict kept whatever changes:** a tool turned on, or a larger window, changes what a scale costs, so the verdict would no longer be measured.
 
 **The scale:**
 
@@ -211,9 +232,10 @@ The app sends a value at each display frame, so a value waits for the step befor
 
 - **The code, built.** `apertrust-engine`'s pipeline has `pipeline/drag_scale.rs`:
   - `DragCost`, `DRAG_BUDGET`, `DRAG_TARGET`, `DRAG_SCALES` and `drag_scale`, pure, with `Pipeline::drag_cost` beside the chunks' use of the same times;
-  - `Lowering`, the gesture's choice, undecided, fitted or lowered. Its `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it.
+  - `Lowering`, the gesture's choice, undecided, fitted or lowered. Its `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it;
+  - `DragJudge`, what `Lowering::plan` judges a trial with: the step's cost, `pays`, and the tool's verdicts in `pipeline/drag_memory.rs`'s `DragMemory`, which forgets them when the fitted plan's operations or bounds change.
 
-  The session keeps it beside decision 16's `Viewport::holding`. It uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, and counts it in `Engine::holds`. It places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). The setting `engine.lower_slow_drags` is read in `render`, where the scale is chosen, and held in `Engine::lower_slow_drags`, set from `ViewOptions` and `Command::LowerSlowDrags`. The CLI's `drag::Planner` carries it for `preview --change`. No change to the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
+  The session keeps it beside decision 16's `Viewport::holding`, and the verdicts in `Viewport::drag_memory`, which each render's fitted plan is checked against. It uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, and counts it in `Engine::holds`. It places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). The setting `engine.lower_slow_drags` is read in `render`, where the scale is chosen, and held in `Engine::lower_slow_drags`, set from `ViewOptions` and `Command::LowerSlowDrags`. The CLI's `drag::Planner` carries it for `preview --change`, and `--drags N` makes the drag N times, each later one taking the verdicts before it. No change to the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
 - **Decisions it touches:**
   - 112's B is this decision;
   - decision 16's hold is handed the lowered plan;
@@ -221,7 +243,7 @@ The app sends a value at each display frame, so a value waits for the step befor
   - decision 99's zoomed view is unchanged;
   - decision 17's order makes a lowered frame never follow a settled one.
 - **It builds on decision 16's hold** (#1135): its `Holding`, `FramePlace::held`, `Engine::dragging` and `Engine::holds`. Nothing in the hold changes first.
-- **The build, two pull requests, each reviewed before the next:**
+- **The build, three pull requests, each reviewed before the next:**
   1. **The cost and the choice,** built, in the pipeline alone, no behaviour changed. `drag_scale.rs` and `Pipeline::drag_cost`. `preview --change` prints each drag's cost from its start's times and the scale it would choose. Tests:
      - a table of costs to scales:
        - within the budget and at exactly 16.7 ms, the fitted scale;
@@ -248,4 +270,9 @@ The app sends a value at each display frame, so a value waits for the step befor
      - a drag's smaller step rebuilt in the fitted pipeline's buffers at least its size, the smallest that fits, and the release taking every one back, where a step that is not a drag's leaves some to be made again, each frame equal to a fresh pipeline's (`pipeline/tests/reuse.rs`).
 
      It reports the measurements above, on the M4 and on the Radeon 780M, and the app's under `-d perf` on the Radeon 780M and the RTX 5060.
-- **Docs:** [engine.md](../engine.md#the-live-frame-in-bounded-submissions) describes it; the roadmap's Smooth dragging step 6 is these two pull requests.
+  3. **The trial and its memory,** built. A lower scale, frozen or not, is tried before it is kept, and the verdict is kept for the tool's next drags. Tests:
+     - each of the four choices against a trial that pays, one at the edge and one that does not, a frozen trial judged on its second frozen step, and a trial stepping back at most once (`pipeline/drag_scale.rs`);
+     - a verdict taken at once by the tool's next drag, for both lower choices, kept and dropped, where another tool or another choice is tried afresh, and the verdicts kept while the fitted plan's operations and bounds hold and forgotten when either changes (`pipeline/tests/drag_memory.rs`);
+     - through the session, a next drag that is not tried again, and a resize and an operation added that each make it tried afresh (`session/tests/drag_scale.rs`, the trial's verdict set by `Seams::trials_fail`);
+     - `preview --change` marking a step that took an earlier verdict, and `--drags` refused without a drag, below one, or with `--zoom`.
+- **Docs:** [engine.md](../engine.md#the-live-frame-in-bounded-submissions) describes it; the roadmap's Smooth dragging step 6 is these three pull requests.

@@ -16,9 +16,9 @@
 
 //! A slow slider drag at Fit through the session (decision 132; `docs/engine.md`, The live
 //! frame in bounded submissions): its steps render at the lower scale
-//! [`Lowering`](crate::pipeline::Lowering) chose for the gesture, held until a batch that
-//! is not its step renders the fitted frame ([`Engine::holds`]); a tool's picker measures
-//! nothing meanwhile.
+//! [`Lowering`](crate::pipeline::Lowering) chose for the gesture, while its trial lasts and
+//! where it paid, held until a batch that is not its step renders the fitted frame
+//! ([`Engine::holds`]); a tool's picker measures nothing meanwhile.
 
 use apertrust_tools::ProcessingTool;
 

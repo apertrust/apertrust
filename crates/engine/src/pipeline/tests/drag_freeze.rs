@@ -26,7 +26,7 @@ use super::{Fake, TWO_MIB, instance, plan, raw_chain, statistic, tiled_chain};
 use crate::pipeline::drag_freeze::freezing;
 use crate::pipeline::{
     DRAG_BUDGET, DRAG_SCALES, DragCost, Instance, Lowering, Pipe, Plan, PlanError,
-    PlannedOperation, detail_instances, drag_scale,
+    PlannedOperation, detail_instances, drag_scale, frozen_after,
 };
 
 const VIEWPORT: Pipe = Pipe::Viewport {
@@ -121,6 +121,27 @@ fn a_frozen_layout_keys_its_frozen_passes_on_the_operations_own_bytes() {
     assert_eq!(frozen(&chain(true, 1, 0.0, 128)), Some(key));
     // Its own uniforms, a rerun pass's: a drag of its own tool never freezes it.
     assert_ne!(frozen(&chain(true, 2, 0.0, 64)), Some(key));
+}
+
+/// A step's frozen operations, which its cost leaves out: in a plan of the frozen layout
+/// the tone's alone, and only for a drag of an operation before it; none in the ordinary
+/// layout, whatever the drag.
+#[test]
+fn a_step_freezes_the_frozen_operations_after_the_one_dragged() {
+    let chain = chain(true, 1, 0.0, 64);
+    let frozen = planned(&chain, VIEWPORT, true).unwrap();
+    let ordinary = planned(&chain, VIEWPORT, false).unwrap();
+    let at = (frozen.operations.iter())
+        .position(|op| op.id == "tone")
+        .expect("the tone");
+    for from in 0..frozen.operations.len() {
+        let expected = if from < at { vec![at] } else { Vec::new() };
+        assert_eq!(frozen_after(&frozen, from), expected, "frozen, from {from}");
+        assert!(
+            frozen_after(&ordinary, from).is_empty(),
+            "ordinary, from {from}"
+        );
+    }
 }
 
 /// A White balance drag before it moves the white balance and `maximum` its image carries

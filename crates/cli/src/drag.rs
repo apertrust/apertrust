@@ -19,14 +19,17 @@
 //! the release, as a slider sends them. Each step re-plans as the session does at Fit:
 //! holding the fitted viewport's scale through a geometry drag (decision 16), and as a slow
 //! drag chose once its passes had times, frozen, lowered or both (decisions 132 and 176),
-//! the release at the fitted scale; takes the plan, rebuilt or in place, and renders, as
-//! `preview`'s exposure changes do. Each step's time to the frame, the re-plan's apart, its
-//! GPU time, the cost its passes' last times predict, its scale and what it freezes are
-//! printed, then the steps' median, 95th percentile and worst, the release's apart, and the
-//! ΔE2000 between the last step's frame and the release's. Before the steps, the cost of
-//! the first by the start's times, the scale it gives, and the gesture's choice with its
-//! frozen cost.
+//! a lower scale on trial until a steady step at it has times, the release at the fitted
+//! scale; takes the plan, rebuilt or in place, and renders, as `preview`'s exposure changes
+//! do. Each step's time to the frame, the re-plan's apart, its GPU time, the cost its
+//! passes' last times predict, its scale, what it freezes and what it did to the trial are
+//! printed, then the steps' median, 95th percentile and worst, the release's apart, and
+//! the ΔE2000 between the last step's frame and the release's. Before the steps, the cost
+//! of the first by the start's times, the scale it gives, and the gesture's choice with its
+//! frozen cost. With `--drags`, the drag is made again from its start, each later one
+//! taking what the trials before it found, as the session's next drags of a tool do.
 
+use std::cell::Cell;
 use std::path::Path;
 use std::time::Instant;
 
@@ -34,8 +37,8 @@ use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{
-    self, DRAG_BUDGET, DRAG_TARGET, DragChoice, DragChosen, DragCost, Hold, Holding, Instance,
-    Limits, Lowering, Pipe, Pipeline, PlanError, drag_scale, scale_name,
+    self, DRAG_BUDGET, DRAG_TARGET, DragChoice, DragChosen, DragCost, DragJudge, DragMemory, Hold,
+    Holding, Instance, Limits, Lowering, Pipe, Pipeline, PlanError, drag_scale, scale_name,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use golden::delta_e::{self, Tolerance};
@@ -317,45 +320,88 @@ impl<'a> Planner<'a> {
     }
 }
 
-/// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
-/// holds, the raw at `file`, rendered by `pipeline` as `plan` plans it. Its start, each
-/// change at FROM, is rendered first, untimed but for its line, which compiles what joins,
-/// and its operations' notes said on stderr (decision 171); each step then re-plans, held,
+/// The drag `preview --change` times: its `changes`, and how many times it is made,
+/// `drags`, each after the release of the one before.
+pub(crate) struct Drag {
+    pub changes: Vec<Change>,
+    pub drags: u32,
+}
+
+/// Times `drag` in `n` steps and the release, from the photo `base` holds, the raw at
+/// `file`, rendered by `pipeline` as `plan` plans it. Each drag's start, each change at
+/// FROM, is rendered first, untimed but for its line, which compiles what joins, and the
+/// first's operations' notes said on stderr (decision 171); each step then re-plans, held,
 /// frozen and lowered as the session's are at Fit, the release at the fitted scale, takes
 /// the plan and renders, every one timed and printed; then the last step's frame is
-/// compared with the release's.
+/// compared with the release's. A drag after the first takes what the trials before it
+/// found, as the session's next drags of a tool do (decision 132).
 pub(crate) async fn time(
+    gpu: &GpuContext,
+    mut pipeline: Pipeline,
+    base: &[Instance<'static>],
+    plan: &Planner<'_>,
+    drag: &Drag,
+    n: u32,
+    file: &Path,
+) -> Result<()> {
+    // What the drags' trials find, as the session keeps it for the tool's next drags.
+    let mut memory = DragMemory::default();
+    for k in 1..=drag.drags {
+        if drag.drags > 1 {
+            println!("Drag {k} of {}:", drag.drags);
+        }
+        let kernels = pipeline.kernels();
+        let start = Instant::now();
+        let fitted = plan.fitted(&instances(base, &drag.changes, 0.0))?;
+        pipeline = pipeline.update(gpu, fitted).await?;
+        let rebuilt_ms = start.elapsed().as_secs_f64() * 1e3;
+        let timings = pipeline.render(gpu)?;
+        let compiled = pipeline.kernels() - kernels;
+        println!(
+            "The drag's start, {}: {}",
+            named(&drag.changes, 0.0),
+            rebuild(rebuilt_ms, compiled, &timings)
+        );
+        if k == 1 {
+            notes::warn_of_plan(&mut std::io::stderr(), file, pipeline.plan().notes(), TOOLS);
+        }
+        pipeline = gesture(gpu, pipeline, base, plan, &drag.changes, n, &mut memory).await?;
+    }
+    Ok(())
+}
+
+/// Each of `changes` and its value `fraction` of its way.
+fn named(changes: &[Change], fraction: f32) -> String {
+    (changes.iter())
+        .map(|change| format!("{} {:.3}", change.target, change.at(fraction)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What a drag of `changes` keeps its trials' verdicts by in a [`DragMemory`], as the
+/// session keeps them by the tool dragged: the parameters it moves.
+fn dragged(changes: &[Change]) -> String {
+    (changes.iter())
+        .map(|change| change.target.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// One gesture of `changes` in `n` steps from its start, which `pipeline` has just
+/// rendered: the cost and
+/// the choice its start's times give, then each step and the release timed and printed,
+/// what its trial finds added to `memory`, then the steps' times and the last step's frame
+/// against the release's. The pipeline is handed back at the release.
+async fn gesture(
     gpu: &GpuContext,
     mut pipeline: Pipeline,
     base: &[Instance<'static>],
     plan: &Planner<'_>,
     changes: &[Change],
     n: u32,
-    file: &Path,
-) -> Result<()> {
+    memory: &mut DragMemory,
+) -> Result<Pipeline> {
     let ms = |since: Instant| since.elapsed().as_secs_f64() * 1e3;
-    let named = |fraction: f32| {
-        (changes.iter())
-            .map(|change| format!("{} {:.3}", change.target, change.at(fraction)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-
-    let kernels = pipeline.kernels();
-    let start = Instant::now();
-    pipeline = pipeline
-        .update(gpu, plan.fitted(&instances(base, changes, 0.0))?)
-        .await?;
-    let rebuilt_ms = ms(start);
-    let timings = pipeline.render(gpu)?;
-    let compiled = pipeline.kernels() - kernels;
-    println!(
-        "The drag's start, {}: {}",
-        named(0.0),
-        rebuild(rebuilt_ms, compiled, &timings)
-    );
-    notes::warn_of_plan(&mut std::io::stderr(), file, pipeline.plan().notes(), TOOLS);
-
     let steps = steps(n);
     // The scale the drag's first step takes by the start's times (decision 132), and the
     // gesture's choice, frozen or not (decision 176).
@@ -377,12 +423,14 @@ pub(crate) async fn time(
     let mut timed = Vec::new();
     let mut holding = Holding::default();
     let mut lowering = Lowering::default();
+    let tool = dragged(changes);
     // The last step's frame that moved, which the release's is compared with.
     let mut last_step = None;
     for (k, step) in steps.iter().enumerate() {
         let start = Instant::now();
         let stepped = instances(base, changes, step.fraction);
         let fitted = plan.fitted(&stepped)?;
+        memory.within(&fitted);
         let previous = Some(pipeline.plan());
         let dragging = !step.done;
         let mut hold = |planned: pipeline::Plan| {
@@ -394,13 +442,19 @@ pub(crate) async fn time(
         };
         // A step frozen and lowered as the session's are at Fit, the release at the fitted
         // scale in the ordinary layout.
+        let before = lowering;
+        // The choice the step's times gave, where it made one.
+        let chose = Cell::new(None);
         let planned = if dragging {
             let at = |scale, frozen| plan.at(&stepped, scale, frozen);
             let choose = |held: &pipeline::Plan| {
-                let chosen = plan.choice(&pipeline, held, &stepped, changes)?;
-                Some(chosen.lowering)
+                let chosen = plan.choice(&pipeline, held, &stepped, changes);
+                chose.set(chosen.as_ref().map(|chosen| chosen.lowering));
+                chosen
             };
-            lowering.plan(fitted, hold, at, choose)
+            let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
+            let judge = DragJudge::new(cost, pipeline::pays, memory.of(&tool));
+            lowering.plan(fitted, hold, at, choose, judge)
         } else {
             lowering = Lowering::default();
             hold(fitted)
@@ -415,7 +469,17 @@ pub(crate) async fn time(
             [] => String::new(),
             froze => format!(", frozen: {}", froze.join(", ")),
         };
-        let scale = format!("{lowered}{held}{frozen}");
+        // An earlier drag's verdict, where the gesture's choice took it with no trial.
+        let recalled = (before == Lowering::Undecided
+            && !matches!(lowering, Lowering::Trying { .. }))
+        .then(|| chose.get().and_then(|choice| memory.recall(&tool, choice)))
+        .flatten();
+        let trial = if dragging {
+            trial(before, lowering, recalled)
+        } else {
+            String::new()
+        };
+        let scale = format!("{lowered}{held}{frozen}{trial}");
         let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
@@ -439,7 +503,7 @@ pub(crate) async fn time(
             } else {
                 format!("Step {} of {n},", k + 1)
             },
-            named(step.fraction),
+            named(changes, step.fraction),
             step_timed.frame_ms(),
             if in_place {
                 "taken in place"
@@ -457,7 +521,20 @@ pub(crate) async fn time(
             last_step = Some(unheld.then(|| frame(gpu, &pipeline)).transpose()?);
         }
     }
+    summary(gpu, &pipeline, timed, last_step, n)?;
+    Ok(pipeline)
+}
 
+/// The times of a gesture of `n` steps, `timed` with the release last, and its last step's
+/// frame against the release's, which `pipeline` has just rendered, where `last_step` holds
+/// it: `None` where there was no step, `Some(None)` where the step was held.
+fn summary(
+    gpu: &GpuContext,
+    pipeline: &Pipeline,
+    mut timed: Vec<Timed>,
+    last_step: Option<Option<Frame>>,
+    n: u32,
+) -> Result<()> {
     // The steps that moved, apart from the release, which renders at the fitted scale.
     let release = timed.pop();
     let of = |f: fn(&Timed) -> f64| stats(&timed.iter().map(f).collect::<Vec<_>>());
@@ -483,7 +560,7 @@ pub(crate) async fn time(
     match last_step {
         Some(Some(last_step)) => println!(
             "Step {n}'s frame against the release's: {}",
-            compared(&last_step, &frame(gpu, &pipeline)?)?
+            compared(&last_step, &frame(gpu, pipeline)?)?
         ),
         Some(None) => {
             println!("Step {n}'s frame against the release's: not compared, the step was held");
@@ -491,6 +568,27 @@ pub(crate) async fn time(
         None => {}
     }
     Ok(())
+}
+
+/// What a step did to its gesture's trial (decision 132, A trial first), its choice
+/// `before` it and `after`: `, on trial` while it lasts, then whether the step it was
+/// judged on paid, and the choice the gesture keeps; or, where the choice took an earlier
+/// drag's verdict, `recalled`, with no trial, whether that trial paid.
+fn trial(before: Lowering, after: Lowering, recalled: Option<bool>) -> String {
+    match recalled {
+        Some(true) if after.approximate() => return ", its earlier trial paid".to_owned(),
+        Some(false) => return format!(", its earlier trial did not pay: {}", after.name()),
+        Some(true) | None => {}
+    }
+    if matches!(after, Lowering::Trying { .. }) {
+        ", on trial".to_owned()
+    } else if !matches!(before, Lowering::Trying { .. }) {
+        String::new()
+    } else if after == before.choice() {
+        ", its trial paid".to_owned()
+    } else {
+        format!(", its trial did not pay: {}", after.name())
+    }
 }
 
 /// A rendered frame: its size and its pixels, sRGB-encoded.
@@ -554,11 +652,7 @@ fn step_cost(
     changes: &[Change],
 ) -> Option<DragCost> {
     let first = moved_from(planned, changes)?;
-    let frozen = (planned.operations.iter().enumerate())
-        .filter(|(at, op)| *at > first && op.frozen.is_some())
-        .map(|(at, _)| at)
-        .collect::<Vec<_>>();
-    pipeline.drag_cost(planned, first, &frozen)
+    pipeline.drag_cost(planned, first, &pipeline::frozen_after(planned, first))
 }
 
 /// Whether `changes` move a parameter of the operation `id`, from one value to another.
@@ -622,7 +716,10 @@ fn choice_line(chosen: Option<&DragChosen>, frozen: &[&str], freezes: bool) -> S
             "{}, nothing frozen; {:.2} ms a step with {} frozen",
             match lowering {
                 Lowering::Lowered(_) => "freezing would lower it no less",
-                Lowering::Undecided | Lowering::Fitted | Lowering::Frozen(_) => "within the budget",
+                Lowering::Undecided
+                | Lowering::Fitted
+                | Lowering::Trying { .. }
+                | Lowering::Frozen(_) => "within the budget",
             },
             cost.total_ms(),
             frozen.join(", ")

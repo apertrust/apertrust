@@ -247,3 +247,56 @@ fn the_last_step_s_frame_is_compared_with_the_release_s_at_the_same_size() {
         "not compared, 2×1 against 4×2: the step was lowered"
     );
 }
+
+/// A step on trial says so, and the step that ends it whether the step it was judged on
+/// paid, with the choice the gesture keeps where it did not; a step whose choice took an
+/// earlier drag's verdict says whether that trial paid, with the choice it keeps where it
+/// did not, or nothing where its plan failed; a step of no trial says nothing.
+#[test]
+fn a_step_says_what_it_did_to_the_trial() {
+    let trying = Lowering::Trying {
+        scale: 0.25,
+        frozen: true,
+        fitted_ms: 100.0,
+        steady: false,
+    };
+    let (kept, frozen) = (Lowering::Frozen(Some(0.25)), Lowering::Frozen(None));
+    let undecided = Lowering::Undecided;
+    #[rustfmt::skip]
+    let cases = [
+        (undecided, trying, None, ", on trial"),
+        (trying, trying, None, ", on trial"),
+        (trying, kept, None, ", its trial paid"),
+        (trying, frozen, None, ", its trial did not pay: frozen at the fitted scale"),
+        (kept, kept, None, ""),
+        (undecided, Lowering::Fitted, None, ""),
+        (undecided, kept, Some(true), ", its earlier trial paid"),
+        (undecided, Lowering::Lowered(0.5), Some(true), ", its earlier trial paid"),
+        (undecided, frozen, Some(false), ", its earlier trial did not pay: frozen at the fitted scale"),
+        (undecided, Lowering::Fitted, Some(false), ", its earlier trial did not pay: exact at the fitted scale"),
+        // The plan at the scale failed: exact at the fitted scale, no verdict taken.
+        (undecided, Lowering::Fitted, Some(true), ""),
+    ];
+    for (before, after, recalled, said) in cases {
+        assert_eq!(
+            trial(before, after, recalled),
+            said,
+            "{before:?}, {after:?}"
+        );
+    }
+}
+
+/// A drag's trials are kept by the parameters it moves, all of them, as the session keeps
+/// them by the tool dragged: the same changes share them, others do not.
+#[test]
+fn a_drag_s_trials_are_kept_by_what_it_moves() {
+    let exposure = change("exposure.exposure=0:2").unwrap();
+    let other = change("exposure.black=0:0.1").unwrap();
+    let both = [exposure.clone(), other.clone()];
+    let (exposure, other) = ([exposure], [other]);
+    assert_eq!(dragged(&exposure), "exposure.exposure");
+    let again = [change("exposure.exposure=0:2").unwrap()];
+    assert_eq!(dragged(&exposure), dragged(&again));
+    assert_ne!(dragged(&exposure), dragged(&other));
+    assert_eq!(dragged(&both), "exposure.exposure, exposure.black");
+}

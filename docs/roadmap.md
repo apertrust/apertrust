@@ -455,9 +455,10 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
 - [ ] 5. The submit gate after wgpu 31, as soon as it and an egui-wgpu on it are released, whichever step the others have reached:
   - a stress test of resizes during renders on the M4, Linux and Windows;
   - then the gate shrunk or gone and chunks of about 4 ms.
-- [x] 6. A lower scale while a slow slider drag lasts at Fit (B, decision 132), in two pull requests, both built:
+- [x] 6. A lower scale while a slow slider drag lasts at Fit (B, decision 132), in three pull requests, all built:
   - first the step's cost from the passes' last times and the scale it gives, in the pipeline alone;
   - then the session: a drag past 16.7 ms a step is rendered at 1/√2 to 1/4 of the fitted scale. The scale is chosen once and held for the gesture, sharp on release, the scopes following the lowered frame and a tool's picker measuring nothing in it.
+  - then a trial of the lower scale, frozen or not: dropped one level sharper where its first steady step is not a quarter faster, the verdict kept for the tool's next drags.
   - Measured on the M4, the Colour Equalizer's drag at 2400×1600, at the median to the frame:
     - under `preview --change` (`colorequal.sat_red`), 121 to 188 ms a step before and 22 to 31 ms after, at 1/4, its release 137 to 153 ms;
     - through the session (`colorequal.white_level`), 33 to 39 ms a step, its release 161 to 173 ms.

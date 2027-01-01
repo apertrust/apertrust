@@ -126,8 +126,11 @@ pub(super) struct Viewport {
     /// The detail's, its scale the zoom's, through a geometry drag past Fit (decision 16).
     pub(super) detail_holding: pipeline::Holding,
     /// The scale a slider drag at Fit renders at and whether it freezes, chosen once for
-    /// its gesture (decisions 132 and 176).
+    /// its gesture, a lower scale kept only where its trial pays (decisions 132 and 176).
     pub(super) lowering: pipeline::Lowering,
+    /// What the trials of the photo's drags found, for each tool's next drags while the
+    /// edit's operations and the viewport's bounds hold (decision 132).
+    pub(super) drag_memory: pipeline::DragMemory,
     /// The limits the fitted pipeline's plan was made within: the viewport's, or zoomed the
     /// smaller ones that tile it beside the detail (decision 99), which the edit's frame
     /// beside a view is planned within too.
@@ -725,6 +728,7 @@ impl Engine {
         // that tile it beside the detail.
         let mut fitted_limits = limits;
         let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
+        open.viewport.drag_memory.within(&plan);
         let extent = plan.extent();
         let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
         // A geometry drag's step holds the fitted scale and pads the first region, at Fit
@@ -755,13 +759,14 @@ impl Engine {
                 plan_at,
             )
         };
-        // A slider drag's step renders as its gesture chose once its passes had times: at
-        // Fit at a lower scale (decision 132), and at Fit or zoomed frozen (decision 176).
+        // A slider drag's step renders as its gesture chose once its passes had times, and
+        // its trial, or the tool's last drag's, kept: at Fit at a lower scale (decision
+        // 132), and at Fit or zoomed frozen (decision 176).
         // The fitted pipeline beside the detail is never lowered.
         // A geometry drag's step is held at its own padded plan (decision 16).
         let slider_step = dragging && !moves;
         plan = match (open.gesture.as_ref()).filter(|_| dragging) {
-            Some(_) => {
+            Some(gesture) => {
                 let at = |scale: Option<f64>, frozen: bool| {
                     let frozen_image = frozen.then(|| drag_freeze::frozen_image(&live));
                     let image = frozen_image.as_ref().unwrap_or(&live);
@@ -788,17 +793,34 @@ impl Engine {
                 };
                 // Of the plan as it renders, its readouts hosted, as the previous
                 // pipeline's are.
+                let hosted = |held: &Plan| {
+                    let mut hosted = held.clone();
+                    readouts::host(&mut hosted, &reading, self.operations, &bound.order);
+                    hosted
+                };
                 let choose = |held: &Plan| {
                     let from = super::drag_scale::from(held, tool?)?;
-                    let hosted = || {
-                        let mut hosted = held.clone();
-                        readouts::host(&mut hosted, &reading, self.operations, &bound.order);
-                        hosted
-                    };
-                    let chosen = choice.of(previous, held, from, hosted, || at(None, true).ok());
-                    Some(chosen?.lowering)
+                    let frozen = || at(None, true).ok();
+                    choice.of(previous, held, from, || hosted(held), frozen)
                 };
-                (open.viewport.lowering).plan(plan, hold, at, choose)
+                // A step's cost on trial by the times its last step left, its frozen passes
+                // left out, as `preview --change` takes it.
+                let cost = |held: &Plan| {
+                    let from = super::drag_scale::from(held, tool?)?;
+                    let frozen = pipeline::frozen_after(held, from);
+                    previous?.drag_cost(&hosted(held), from, &frozen)
+                };
+                // A test's trial pays or not as it says, whatever the GPU's times.
+                let keep = |fitted_ms, lowered_ms| {
+                    #[cfg(test)]
+                    if self.seams.drag_budget.is_some() {
+                        return !self.seams.trials_fail;
+                    }
+                    pipeline::pays(fitted_ms, lowered_ms)
+                };
+                let trials = open.viewport.drag_memory.of(&gesture.tool);
+                let judge = pipeline::DragJudge::new(cost, keep, trials);
+                (open.viewport.lowering).plan(plan, hold, at, choose, judge)
             }
             None => hold(plan),
         };
