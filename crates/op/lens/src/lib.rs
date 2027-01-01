@@ -550,6 +550,7 @@ pub fn prepare(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         });
     }
     // The gain alone: no knots, no flags for the kernel, so the derivative entry points,
@@ -602,6 +603,7 @@ pub fn prepare(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         });
     }
     let mut passes = Vec::new();
@@ -627,6 +629,7 @@ pub fn prepare(
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

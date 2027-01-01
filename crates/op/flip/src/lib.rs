@@ -258,6 +258,7 @@ impl Operation for Flip {
                 scratch: Vec::new(),
                 readouts: Vec::new(),
                 notes: Vec::new(),
+                deferred: Vec::new(),
             });
         }
         let [width, height] = FlipGeometry(orientation).extent([input.width, input.height]);
@@ -274,6 +275,7 @@ impl Operation for Flip {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 

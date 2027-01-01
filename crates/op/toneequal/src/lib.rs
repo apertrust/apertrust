@@ -255,6 +255,7 @@ impl Operation for ToneEqual {
             scratch: prepared.scratch(),
             readouts: prepared.readouts(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 

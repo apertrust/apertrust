@@ -84,7 +84,7 @@ pub use manifest::{Domain, Manifest, Provenance, Slot, Stage, ViewDef};
 pub use note::{Note, NoteKind};
 pub use operation::{
     Binding, Geometry, Interim, NotPorted, Operation, Pass, PassKind, PrepareError, Prepared,
-    Resource, Scratch, Strips, Unavailable,
+    Resource, Scratch, SetupWork, Strips, Unavailable,
 };
 pub use params::{Kind, Param, ParamError, ParamValues, Schema, Value, text};
 pub use pass::{Kernel, PassHeader};

@@ -610,6 +610,7 @@ pub fn prepare_with(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes,
+            deferred: Vec::new(),
         });
     }
     if warps && image.warp_interpolator != WarpInterpolator::Bicubic {
@@ -651,6 +652,7 @@ pub fn prepare_with(
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes,
+            deferred: Vec::new(),
         });
     }
     let mut passes = Vec::new();
@@ -680,6 +682,7 @@ pub fn prepare_with(
         scratch,
         readouts: Vec::new(),
         notes,
+        deferred: Vec::new(),
     })
 }
 

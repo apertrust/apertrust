@@ -482,6 +482,7 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     }
 }
 
@@ -559,6 +560,7 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
         scratch: vec![Scratch::new(plane_bytes); 6],
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     }
 }
 

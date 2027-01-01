@@ -243,6 +243,7 @@ pub fn prepare(
         scratch: vec![plane; SCRATCH],
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

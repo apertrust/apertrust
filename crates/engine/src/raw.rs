@@ -120,6 +120,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         // The session's, in the viewport plan of a slow drag that freezes alone (decision
         // 176).
         drag_freeze: false,
+        // The session's, in every plan the engine thread builds (decision 179).
+        defer_setup: false,
         // A tool's alone, which the session sets for the tool that reads it.
         stage: None,
         // The planner's, from what the plan's temperature applies (decision 27).

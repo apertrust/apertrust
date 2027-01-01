@@ -326,6 +326,7 @@ pub fn prepare(
         scratch: scratch.into_iter().map(Scratch::new).collect(),
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 

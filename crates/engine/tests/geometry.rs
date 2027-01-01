@@ -159,6 +159,7 @@ impl Operation for Window {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 
@@ -256,6 +257,7 @@ impl Operation for Turn {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 
@@ -2470,6 +2472,7 @@ impl Operation for Rotation {
             scratch: Vec::new(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 

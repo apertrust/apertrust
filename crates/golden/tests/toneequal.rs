@@ -889,6 +889,7 @@ impl apertrust_plugin::Operation for CompensatedUnfiltered {
             scratch: prepared.scratch(),
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 }

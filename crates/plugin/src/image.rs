@@ -296,6 +296,17 @@ pub struct ImageContext {
     /// detail's, a still's, a thumbnail's and the golden harness's.
     #[serde(default)]
     pub drag_freeze: bool,
+    /// For `prepare` alone: whether it leaves out setup work that may take long (decision
+    /// 179), using what its operation has kept, rendering as it can without the rest and
+    /// listing what it left out in [`Prepared::deferred`](crate::Prepared::deferred), which
+    /// a job then runs through [`Operation::run_setup`](crate::Operation::run_setup). Set
+    /// in every plan the engine thread builds: the live viewport's, its tiles', the zoomed
+    /// detail's and its rounds', the live photo's rendered thumbnail's and the values
+    /// report's plan of the notes. `false`, the default, in an export's plans, the golden
+    /// harness's, the CLI's own renders and the tests', whose `prepare` does the work
+    /// itself, so a plan that forgets to set it is slow, never inexact.
+    #[serde(default)]
+    pub defer_setup: bool,
     /// For a tool's pure functions alone, a tool that reads it
     /// (`ProcessingDefinition::reads_stage`): the size at full resolution of the stage its
     /// first operation reads, as the edit's operations before it leave the developed image
@@ -580,6 +591,7 @@ impl ImageContext {
             view: None,
             marks_gamut: false,
             drag_freeze: false,
+            defer_setup: false,
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
             cat_source: CatSource::None,

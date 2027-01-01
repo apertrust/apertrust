@@ -302,6 +302,7 @@ impl Operation for Spread {
             scratch: vec![Scratch::per_pixel(input, 4)],
             readouts: Vec::new(),
             notes: Vec::new(),
+            deferred: Vec::new(),
         })
     }
 }

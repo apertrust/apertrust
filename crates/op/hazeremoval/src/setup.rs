@@ -415,6 +415,7 @@ pub fn prepare(
         scratch,
         readouts: Vec::new(),
         notes: Vec::new(),
+        deferred: Vec::new(),
     })
 }
 
