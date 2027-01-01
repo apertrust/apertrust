@@ -367,6 +367,41 @@ fn an_area_needing_less_than_an_earlier_one_keeps_its_buffers() {
     assert!(unchanged > 0, "no area kept every buffer");
 }
 
+/// An area of the rest is checked as the part's are, against the GPU's binding and the
+/// budget: the Colour Equalizer as [`in_areas_20_and_21`] plans it, its part run, then the
+/// budget a byte under the next area's own buffers. That area is refused, ending the
+/// pass with nothing run, as a planning error does.
+#[test]
+fn an_area_of_the_rest_past_the_budget_ends_the_pass() {
+    let gpu = crate::testing::gpu();
+    let (mut results, planned, rounds, input) = in_areas_20_and_21(&gpu);
+    let built = results.pipeline(&gpu, planned, input.clone(), None);
+    pollster::block_on(built).expect("it builds");
+    pollster::block_on(results.run(&gpu, rounds, &input, Chunking::Whole)).expect("it runs");
+    let next = {
+        let planning = results.planning.as_ref().expect("the rest due");
+        let entry = (results.held.iter()).find(|held| held.by_area.is_some());
+        let entry = entry.expect("a round area by area");
+        let by = entry.by_area.as_ref().expect("its areas");
+        let index = by.areas.nearest(by.centre, &by.coverage)[0];
+        let plans = area_plans(planning, entry.id, by, &[index]).expect("its plan");
+        planning.checked(by, &plans).expect("within the budget")
+    };
+    let planning = results.planning.as_mut().expect("the rest due");
+    planning.budget = next - 1;
+    let mut waiting = || false;
+    let ran = results.background(&gpu, &input, 0, Chunking::Whole, &mut waiting);
+    let ran = pollster::block_on(ran).expect("no GPU error");
+    assert_eq!(ran, Background::Idle, "the area refused");
+    assert!(!results.background_due(), "the pass ended");
+    let by = (results.held.iter()).find_map(|held| held.by_area.as_ref());
+    let by = by.expect("its areas not done");
+    let done: Vec<usize> = (0..by.areas.len())
+        .filter(|&at| by.coverage.done(at))
+        .collect();
+    assert_eq!(done, [20, 21], "only the part's areas done");
+}
+
 /// A round tile size that cannot fit is ruled out by its first and last tiles, not by
 /// every tile (issue 771): the Colour equalizer's round at darktable's defaults, its
 /// guided filter on, on a 16 MP photo, within the 345 MiB the fitted pipeline leaves,

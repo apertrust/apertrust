@@ -186,7 +186,8 @@ struct ByArea {
 /// What a round's areas are planned from, as [`Tiles`] plans a round's tiles: the
 /// detail's instances after its source, its image context, its source's image and the key
 /// of its content, its scale, how its plans plan their operations as the region's do,
-/// the limits, and the room its own buffers are kept in for the next area.
+/// the limits, the budget an area's own buffers fit, and the room its own buffers are
+/// kept in for the next area.
 struct Planning {
     after: Vec<Instance<'static>>,
     image: ImageContext,
@@ -195,7 +196,26 @@ struct Planning {
     scale: f64,
     as_region: Option<AsRegion>,
     limits: Limits,
+    budget: u64,
     room: u64,
+}
+
+impl Planning {
+    /// The bytes of the largest of `plans`' own buffers, areas of `by`'s round: refused, as
+    /// a round's tiles are, where an area does not bind or its own buffers pass the budget,
+    /// or what the ceiling leaves beside the detail. The areas' size is fixed, so no
+    /// smaller one is tried.
+    fn checked(&self, by: &ByArea, plans: &[Plan]) -> Result<u64, ExportError> {
+        let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, &by.earlier) - by.kept;
+        let biggest = plans.iter().map(own).max().unwrap_or(0);
+        if biggest > self.budget || !plans.iter().all(|plan| plan.binds_within(&self.limits)) {
+            return Err(ExportError::NoTiles {
+                binding: self.limits.binding,
+                budget: self.budget,
+            });
+        }
+        Ok(biggest)
+    }
 }
 
 /// What [`Results::background`] did.
@@ -677,6 +697,7 @@ impl Results {
             scale,
             as_region,
             limits: *limits,
+            budget: fallback.min(limits.budget),
             room: left.saturating_sub(source),
         };
         for at in (0..held.len()).rev() {
@@ -696,19 +717,7 @@ impl Results {
                 continue;
             }
             let plans = area_plans(&planning, id, by, &missing)?;
-            // Refused, as a round's tiles are, where an area does not bind or its own
-            // buffers pass the budget, or what the ceiling leaves beside the detail: the
-            // areas' size is fixed, so no smaller one is tried.
-            let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, &by.earlier) - by.kept;
-            let budget = fallback.min(limits.budget);
-            let biggest = plans.iter().map(own).max().unwrap_or(0);
-            if biggest > budget || !plans.iter().all(|plan| plan.binds_within(limits)) {
-                return Err(ExportError::NoTiles {
-                    binding: limits.binding,
-                    budget,
-                });
-            }
-            largest = largest.max(biggest);
+            largest = largest.max(planning.checked(by, &plans)?);
             due[at] = Some(Due {
                 id,
                 key: result,
@@ -979,7 +988,9 @@ impl Results {
     /// as `chunking` says, giving way before each where `waiting` says a command waits, the
     /// area then left to run again from its start. Nothing runs where `source` holds
     /// another content than the last plan's, which the next frame plans again. An area
-    /// that cannot be planned ends the pass, logged; the next plan starts it again.
+    /// that cannot be planned, or whose plan does not bind or passes the budget the part's
+    /// areas were checked against (`Planning::checked`), ends the pass, logged; the next
+    /// plan starts it again.
     pub async fn background(
         &mut self,
         gpu: &GpuContext,
@@ -1003,7 +1014,9 @@ impl Results {
             return Ok(Background::Idle);
         };
         let (id, result) = (entry.id, by.coverage.key());
-        let plans = match area_plans(planning, id, by, &[index]) {
+        let planned = area_plans(planning, id, by, &[index]).map_err(ExportError::from);
+        let checked = planned.and_then(|plans| planning.checked(by, &plans).map(|_| plans));
+        let plans = match checked {
             Ok(plans) => plans,
             Err(error) => {
                 tracing::error!(target: "pipe", "zoom: the rest of the round of {id} stops: its area {index}: {error}");
