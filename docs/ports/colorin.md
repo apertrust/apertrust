@@ -12,7 +12,7 @@ Takes the demosaiced image from the camera's own RGB, its filters' primaries, to
 
 - **darktable position:** after exposure (order 28.0), before color calibration.
 - **Domain:** scene-referred; camera RGB in, working RGB out. darktable outputs Lab and converts to the working space for the next RGB module; Apertrust outputs the working space directly.
-- **Assumes earlier modules:** demosaic; what temperature applied decides the late correction (decision 21). The late correction follows darktable's master at 19b8bd7bcd, ahead of 5.8.0's tag (decision 27; `docs/tools/white-balance.md`, Build, task 10): from what temperature applied (`pipe->wb`, the image context's `applied_white_balance`), D65 over the applied coefficients and only where temperature ran (`dt_dev_wb_late_correction`). colorin's other changes on master, version 8 and the DNG forward matrix, wait for 5.8.0.
+- **Assumes earlier modules:** demosaic; what temperature applied decides the late correction (decision 21). The late correction follows darktable's master at 19b8bd7bcd, which 5.8.0 holds (decision 27; `docs/tools/white-balance.md`, Build, task 10): from what temperature applied (`pipe->wb`, the image context's `applied_white_balance`), D65 over the applied coefficients and only where temperature ran (`dt_dev_wb_late_correction`). colorin's other changes on master, version 8 and the DNG forward matrix, wait for 5.8.0.
 - **Layer support:** background only.
 
 ## Parameters
@@ -90,7 +90,7 @@ The module's own `show`, `reset` and `presets` elements are the node `tool-input
 - **`apertrust-golden raw-run`:** the raw stage and colorin with their defaults, against darktable with the same raw-stage parameters and its own default input profile (the embedded matrix for DNGs, the standard matrix otherwise). Temperature is as Apertrust has it on both sides:
   - its default, as shot with the late correction wherever the camera has a colour matrix (decision 27), "as shot to reference" to the reference release, so the late correction runs too;
   - or with `--white-balance as-shot`, without the late correction;
-  - `--white-balance camera-reference` and `user`, and `--reference master` against darktable's master or `--reference next` against 5.8.0 (`docs/ports/temperature.md`, Test plan).
+  - `--white-balance camera-reference` and `user`, and `--reference next` against 5.8.0 (`docs/ports/temperature.md`, Test plan).
 - **`apertrust-golden run colorin-*`:** one case per clipping profile and one with blue mapping on, test 0001-exposure's sidecar with colorin set to the standard matrix and the option. darktable cannot switch colorin off. So each case's input renders it at linear Rec2020 in with neither option, an identity. The case's temperature gives no late correction.
 - **GPU tests** (`crates/golden/tests/colorin.rs`): the clamp at its edges, just below 0, at 0, at 1 and just above 1, in each clipping profile, and blue mapping against its formula on the CPU.
 - **Unit tests:**

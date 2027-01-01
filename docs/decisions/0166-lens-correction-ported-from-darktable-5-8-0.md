@@ -2,7 +2,7 @@
 
 ## Context
 
-Lens correction is the first port taken from darktable 5.8.0 (tag `release-5.8.0`, commit f3d053079a) while the other ports stay on the reference release, 5.6.2, but for decision 3's exceptions ported from a named commit of darktable's master ([0003](0003-the-reference-is-darktables-latest-stable-release.md)). The whole project moves to 5.8.0 later. 5.8.0 changed what the port reads:
+Lens correction is the first port taken from darktable 5.8.0 (tag `release-5.8.0`, commit f3d053079a) while the other ports stay on the reference release, 5.6.2, but for White Balance's and Colour Calibration's, ported from a commit of darktable's master that 5.8.0 holds and checked against 5.8.0 ([0027](0027-both-of-darktables-white-balances.md), [0003](0003-the-reference-is-darktables-latest-stable-release.md)). The whole project moves to 5.8.0 later. 5.8.0 changed what the port reads:
 
 - a fifth embedded type, Panasonic's RW2 distortion;
 - `hypotf` in place of `sqrtf(x² + y²)`, explicit `fmaf` in the spline and the positions, and the embedded method's fast-math section gone;
@@ -19,17 +19,17 @@ The questions are: how the harness renders lens cases, how a raw-stage change th
 
 ## Decision
 
-**The golden harness renders lens cases with 5.8.0's darktable-cli,** and the raw stage where asked (`crates/golden/src/darktable.rs`):
+**The golden harness renders lens cases, and White Balance's and Colour Calibration's, with 5.8.0's darktable-cli,** and the raw stage where asked (`crates/golden/src/darktable.rs`):
 
-- `NEXT_VERSION = "5.8.0"` beside `REFERENCE_VERSION`, and a third `Reference` variant, `Next`, beside `Release` and `Master`;
-- its darktable-cli is darktable's official 5.8.0 package ([0103](0103-golden-references-from-darktables-official-build.md)), named by `DARKTABLE_NEXT_CLI` alone, as `DARKTABLE_MASTER_CLI` names the nightly. A fresh render checks its version against `NEXT_VERSION`, and `NEXT_VERSION` is hashed into each case's cache key, so a cached render is reused without the check;
-- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`, as rotate and perspective's `ashift-*` cases do (below). Every other case keeps its reference, `Release` or, as `channelmixerrgb`'s on darktable's master build does, `Master`, and the whole-pipeline test keeps the release;
-- `raw-run --reference next` compares the raw stage with 5.8.0, for a raw-stage change that follows 5.8.0 ahead of the project's move (decision 3's bridge). `temperature` is written at version 5, as for `master`, and highlight reconstruction is off on both sides, its version 5 and inpaint opposed fixes not ported ([0027](0027-both-of-darktables-white-balances.md)). `raw-run` compares with the release unless asked;
+- `NEXT_VERSION = "5.8.0"` beside `REFERENCE_VERSION`, and a second `Reference` variant, `Next`, beside `Release`;
+- its darktable-cli is darktable's official 5.8.0 package ([0103](0103-golden-references-from-darktables-official-build.md)), named by `DARKTABLE_NEXT_CLI` alone. A fresh render checks its version against `NEXT_VERSION`, and `NEXT_VERSION` is hashed into each case's cache key, so a cached render is reused without the check;
+- every `lens-*` and `lensfun-*` case has `reference: Reference::Next`, as rotate and perspective's `ashift-*` cases and Colour Calibration's `channelmixerrgb-*` cases do (below). Every other case keeps `Release`, and the whole-pipeline test keeps the release;
+- `raw-run --reference next` compares the raw stage with 5.8.0, for a raw-stage change that follows 5.8.0 ahead of the project's move (decision 3's bridge). `temperature` is written at version 5, as for White Balance, whose raw-stage checks use it, and highlight reconstruction is off on both sides, its version 5 and inpaint opposed fixes not ported ([0027](0027-both-of-darktables-white-balances.md)). `raw-run` compares with the release unless asked;
 - a machine with 5.8.0 at the package's default location names 5.6.2's darktable-cli with `DARKTABLE_CLI`.
 
-This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens and ashift cases become `Release`, and `Next`, with `raw-run`'s `next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
+This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION` becomes 5.8.0, the lens, ashift and `channelmixerrgb` cases become `Release`, and `Next`, with `raw-run`'s `next`, `NEXT_VERSION` and `DARKTABLE_NEXT_CLI` are removed.
 
-**Provenance:** `apertrust-op-lens`'s manifest says `release: "5.8.0"`, `commit: "f3d053079a"`, and its specs' headers name the tag and the commit. Ported files keep darktable's copyright line.
+**Provenance:** `apertrust-op-lens`'s manifest says `release: "5.8.0"`, `commit: "f3d053079a"`, and its specs' headers name the tag and the commit. `temperature`'s and `channelmixerrgb`'s manifests say the same, as their processing was ported from a commit 5.8.0 holds ([0027](0027-both-of-darktables-white-balances.md)). Ported files keep darktable's copyright line.
 
 **The shared warp interpolator follows 5.8.0** (`apertrust_color::interpolation`, [0123](0123-the-warp-interpolator-a-setting.md)), one module for every warp:
 
@@ -61,8 +61,8 @@ This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION
 
 - **The whole project on 5.8.0 now:** every case rendered again, and every port's upstream diff reviewed, which is the move's own work.
 - **Lens correction on 5.6.2:** the port would be written to code 5.8.0 has replaced (the grid, the spline's `fmaf`, the corrections done, Panasonic, the page's states), then rewritten at the move.
-- **`raw-run` on the release and master alone:** a raw-stage change that follows 5.8.0 would be compared with code 5.8.0 has replaced, or with a master build older than the tag.
-- **A separate darktable-cli found by version on `PATH` or at the install location:** two installs share those, and a wrong one would render silently. A variable of its own fails loudly, as the nightly's does.
+- **`raw-run` on the release alone:** a raw-stage change that follows 5.8.0 would be compared with code 5.8.0 has replaced.
+- **A separate darktable-cli found by version on `PATH` or at the install location:** two installs share those, and a wrong one would render silently. A variable of its own fails loudly.
 - **The interpolator kept on 5.6.2 until the move:** rotate and perspective's edge pixels, from −1 to 0, would stay one pixel off, and its cases could not be checked against 5.8.0 before the move.
 - **A variant of the interpolator per caller:** two behaviours to keep where lens correction needs neither.
 - **darktable's grid copied, on the CPU in `prepare`:** a million points of lensfun's maps per plan at 60 MP, on the CPU, for each viewport region and tile, the per-pixel work rule 23 keeps on the GPU.
@@ -73,4 +73,4 @@ This is a bridge until the whole project moves. At that move, `REFERENCE_VERSION
 - `docs/ports/lens.md` and `docs/ports/lens-lensfun.md` cite 5.8.0, the tag, the commit, its functions and lines. Their slices add Panasonic, the shading flag and the warning, and mark what the built Fujifilm setup changes.
 - `crates/golden/src/darktable.rs` gains `NEXT_VERSION`, `Reference::Next` and `DARKTABLE_NEXT_CLI` with the first lens golden case (Slices, 5). `docs/testing.md` and `standards/testing.md` say how to install it.
 - `standards/darktable.md` names Lens correction's release beside the reference release.
-- The move of the whole project to 5.8.0 is planned. It takes the interpolator's `floorf` and its −1 bound, White Balance's and Colour Calibration's processing from master to the tag ([0027](0027-both-of-darktables-white-balances.md)), the OpcodeList3 GainMap for demosaic and rawprepare, and removes the bridge.
+- The move of the whole project to 5.8.0 is planned. It takes the interpolator's `floorf` and its −1 bound, White Balance's and Colour Calibration's cases and the equivalences of their processing from the bridge to the release ([0027](0027-both-of-darktables-white-balances.md)), the OpcodeList3 GainMap for demosaic and rawprepare, and removes the bridge.

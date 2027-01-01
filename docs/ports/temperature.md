@@ -2,7 +2,7 @@
 
 ## Source
 
-darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag (decisions 3 and 27); at 5.8.0's tag the spec is checked against the release with the port-module skill's steps for an upstream change. The reference is darktable's CPU path.
+darktable's master at commit 19b8bd7bcd, which 5.8.0 holds, checked against 5.8.0 (tag `release-5.8.0`, commit f3d053079a; decisions 3 and 27): `temperature.c` is unchanged between them. The reference is darktable's CPU path.
 
 - `src/iop/temperature.c`: `legacy_params()`, `reload_defaults()` (with `_find_coeffs` and `_calculate_bogus_daylight_wb`), `_own_coeffs()`, `_params_mode()`, `_wb_from_params()`, `commit_params()`, `_update_preset()`, `gui_update()` and `process()`.
 - `src/common/colorspaces.c`: `dt_colorspaces_conversion_matrices_rgb`.
@@ -22,7 +22,7 @@ Ported. The kernel is `slang/temperature.slang` in `crates/op/temperature`, with
   - As shot and Camera reference applying the photo's own coefficients (`_own_coeffs`, `_params_mode`);
   - what it applied carried in the image context as `pipe->wb` (`_wb_from_params`).
 
-  `raw-run --reference master` renders with darktable's nightly build of that commit, and `--reference next` with 5.8.0's package (decision 166); every other check, the exit test included, stays on the reference release, which gets As shot with the late correction as "as shot to reference".
+  `raw-run --reference next` renders with 5.8.0's package (decision 166); every other check, the exit test included, stays on the reference release, which gets As shot with the late correction as "as shot to reference".
 - **Off** (decision 115): a plain skip, coefficients 1 and no late correction, as master's disabled module is (Setup).
 
 ## Purpose
@@ -173,7 +173,7 @@ None: the raw stage exports no derivatives (decision 21).
 
 ## Test plan
 
-- **`apertrust-golden raw-run`:** the raw stage and colorin on the GPU with their defaults, against darktable's render with the same parameters, Apertrust's mode and late correction included. `--white-balance` sets the state on both sides: `defaults`, As shot with the late correction (decision 27); `as-shot`, without it, so colorin applies none; `camera-reference`, on master and 5.8.0 alone, since the reference release applies the stored coefficients in Camera reference where they apply the camera's D65 ones, so the harness refuses it there; `user`, the as-shot coefficients times 1.1, 1 and 0.9, user modified, with it. The reference release takes As shot with the late correction as "as shot to reference", a camera preset one position higher, and has no `user` with it. `--reference master` renders with master's darktable-cli and `--reference next` with 5.8.0's (decision 166), version 5 written as it is, highlight reconstruction off on both sides, its other changes since the reference release not ported.
+- **`apertrust-golden raw-run`:** the raw stage and colorin on the GPU with their defaults, against darktable's render with the same parameters, Apertrust's mode and late correction included. `--white-balance` sets the state on both sides: `defaults`, As shot with the late correction (decision 27); `as-shot`, without it, so colorin applies none; `camera-reference`, on 5.8.0 alone, since the reference release applies the stored coefficients in Camera reference where they apply the camera's D65 ones, so the harness refuses it there; `user`, the as-shot coefficients times 1.1, 1 and 0.9, user modified, with it. The reference release takes As shot with the late correction as "as shot to reference", a camera preset one position higher, and has no `user` with it. `--reference next` renders with 5.8.0's darktable-cli (decision 166), version 5 written as it is, highlight reconstruction off on both sides, its other changes since the reference release not ported.
 - **`apertrust-golden raw-defaults`:** darktable's own coefficients, from a render in the display-referred workflow with temperature removed from the history and Apertrust's rawprepare parameters written in, as each colour's slope against rawprepare's output computed from the raw.
 - **Engine test** (`crates/engine/tests/pipeline.rs`): rawprepare then temperature on a sensor cropped at odd coordinates, where red and blue would swap if the colours came from the crop.
 - **Unit tests:**
@@ -200,13 +200,13 @@ Apple M4, darktable's five test raws and the 40 raw.pixls.us samples.
 - **`raw-run`:** rawprepare then temperature with their defaults match darktable within 9.5e-7 on 30 of the 33 mosaics both decoders read, Bayer and X-Trans. The three that differ, by up to 3.0e-3, are Sony's lossy ARWs, whose decoders seed their dither differently (decision 23).
 - **`raw-defaults`:** darktable's default coefficients equal Apertrust's on all 33, within the 4 decimals compared (rawler's and rawspeed's as-shot multipliers agree).
 - **`raw-run`, the whole raw stage and colorin, on the reference release:** 27 of the 29 corpus mosaics darktable-cli 5.6.2 loads pass, as before version 5. This holds at the defaults, As shot with the late correction written as "as shot to reference", and at As shot without it. The two lossy ARWs fail for their decoders. Of darktable's test raws the X-T4 and X-T3 pass; the 40D's mean of 4.0e-5 is its camera matrix (`docs/ports/colorin.md`) and the RX100 III's ARW is lossy.
-- **`raw-run --reference master`**, darktable's master at 19b8bd7bcd, version 5 written as it is, highlight reconstruction off on both sides: 28 of the 30 corpus mosaics its darktable-cli loads pass in each of four states. The states are:
+- **`raw-run --reference next`**, darktable 5.8.0, version 5 written as it is, highlight reconstruction off on both sides: 28 of the 30 corpus mosaics its darktable-cli loads pass in each of four states. The states are:
   - the defaults (As shot with the late correction);
   - As shot without it;
   - Camera reference;
   - user coefficients (as shot times 1.1, 1, 0.9) with it.
 
-  The worst mean of a pass is the Pixel 4a's, 7.0e-7 to 8.6e-7. The two failures are the lossy ARWs again; master's darktable-cli also loads the X-E4's lossy RAF, which passes. The test raws as on the reference release.
+  The worst mean of a pass is the Pixel 4a's, 7.0e-7 to 8.5e-7. The two failures are the lossy ARWs again; 5.8.0's darktable-cli also loads the X-E4's lossy RAF, which passes. The test raws as on the reference release.
 - **Test 0174's migration on master:** darktable's master renders the sidecar as it is, version 4 at "as shot to reference". The render is byte for byte the same as with that entry at version 5, As shot with the late correction. Without the late correction it renders differently; `from_version_4` gives the same.
 - **The exit test** (`pipeline`, on the reference release): 27 of 29 pass, as before.
 - **`chroma_grid`'s cost** at 61 MP, a 9504 × 6336 Bayer mosaic, 603,000 cells at k = 5. The time is its entry point's GPU time by timestamps, the median of 50 after 10 to warm up, measured twice (`cargo test --release -p apertrust-engine chroma_grid_s_cost -- --ignored --nocapture`):

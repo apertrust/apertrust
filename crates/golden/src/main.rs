@@ -127,16 +127,15 @@ enum Command {
         /// applies none and highlight reconstruction does not weigh by it;
         /// `camera-reference`, the D65 coefficients; `user`, the as-shot coefficients
         /// tinted, user modified, with the late correction. Both of the last run on
-        /// `master` and `next` alone: the reference release has no `user` with the late
+        /// `next` alone: the reference release has no `user` with the late
         /// correction, and applies the stored coefficients in Camera reference.
         #[arg(long, value_enum, default_value = "defaults")]
         white_balance: WhiteBalanceState,
         /// The darktable-cli darktable's side renders with: `release`, the reference
-        /// release's; `master`, the nightly build of the master commit White balance's
-        /// processing is ported from, which `DARKTABLE_MASTER_CLI` names (decision 27);
-        /// or `next`, the next release's, which `DARKTABLE_NEXT_CLI` names (decision
-        /// 166). With `master` or `next`, highlight reconstruction is off on both sides,
-        /// as its other changes since the reference release are not ported.
+        /// release's; or `next`, the next release's, which White balance's processing
+        /// follows and `DARKTABLE_NEXT_CLI` names (decisions 27 and 166). With `next`,
+        /// highlight reconstruction is off on both sides, as its other changes since the
+        /// reference release are not ported.
         #[arg(long, default_value = "release")]
         reference: Reference,
     },
@@ -1438,8 +1437,8 @@ fn darktable_stage(
 }
 
 /// Temperature's preset and late correction as `reference` stores them, so colorin and
-/// highlight reconstruction take the same late correction on both sides. darktable's
-/// master and the next release store both as Apertrust does, in version 5; the reference
+/// highlight reconstruction take the same late correction on both sides. The next release
+/// stores both as Apertrust does, in version 5; the reference
 /// release's version 4 has as shot
 /// with the late correction as "as shot to reference", the camera's presets one higher
 /// after it, and Camera reference never takes it, but has no other preset with it.
@@ -1451,7 +1450,7 @@ fn temperature_preset(
     use apertrust_operations::temperature::{AS_SHOT, D65, DARKTABLE_PRESETS};
     let value = DARKTABLE_PRESETS[preset as usize];
     Ok(match reference {
-        Reference::Master | Reference::Next => (value, Some(late_correction)),
+        Reference::Next => (value, Some(late_correction)),
         Reference::Release => match (preset, late_correction) {
             (AS_SHOT, true) => (AS_SHOT_TO_REFERENCE, None),
             (D65, _) | (_, false) if value >= AS_SHOT_TO_REFERENCE => (value + 1, None),
@@ -2300,10 +2299,10 @@ fn raw_run(
     reference: Reference,
 ) -> Result<ExitCode> {
     // The reference release applies the stored coefficients whatever the preset, where
-    // master's and the next release's Camera reference applies the camera's D65 ones.
+    // the next release's Camera reference applies the camera's D65 ones.
     if white_balance == WhiteBalanceState::CameraReference && reference == Reference::Release {
         bail!(
-            "--white-balance camera-reference needs --reference master or next: darktable {} \
+            "--white-balance camera-reference needs --reference next: darktable {} \
              applies the stored coefficients in Camera reference",
             Reference::Release.version()
         );
@@ -2813,18 +2812,16 @@ mod tests {
         }
     }
 
-    /// The next release stores temperature as master does, in version 5: as shot keeps its
-    /// own preset beside the late correction, and Camera reference is darktable's D65.
+    /// The next release stores temperature as Apertrust does, in version 5: as shot keeps
+    /// its own preset beside the late correction, and Camera reference is darktable's D65.
     #[test]
-    fn the_next_release_stores_temperature_as_master_does() {
+    fn the_next_release_stores_temperature_in_version_5() {
         use apertrust_operations::temperature::{AS_SHOT, D65, DARKTABLE_PRESETS};
         for preset in [AS_SHOT, D65] {
             for late in [false, true] {
                 let stored = (DARKTABLE_PRESETS[preset as usize], Some(late));
-                for reference in [Reference::Master, Reference::Next] {
-                    let found = temperature_preset(preset, late, reference).unwrap();
-                    assert_eq!(found, stored, "{reference:?}, preset {preset}, {late}");
-                }
+                let found = temperature_preset(preset, late, Reference::Next).unwrap();
+                assert_eq!(found, stored, "preset {preset}, {late}");
             }
         }
     }

@@ -1,18 +1,18 @@
 # Port spec: color calibration (channelmixerrgb)
 
-Source: darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag (decisions 3 and 27), `src/iop/channelmixerrgb.c`: `legacy_params()`, `init_presets()`, `init()`, `reload_defaults()`, `commit_params()` and `process()` through `_get_pipe_illuminant()`, `_loop_switch()`, `_gamut_mapping()` and `_luma_chroma()`, with `_get_d65_correction_ratios()`, `_illuminant_xy_from_wb_or_D50()`, `_is_usable_illuminant_xy()`, `_check_if_close_to_daylight()`, `_auto_set_illuminant()` (the picker), `_extract_color_checker()` and `_extract_patches()` (the colour checker) and `_auto_detect_WB()` (illuminant detection, compiled out). Helpers from `src/common/chromatic_adaptation.h`, `src/common/illuminants.h` (`find_illuminant_xy_from_wb_coeffs`, `find_illuminant_xy_from_as_shot_coeffs`), `src/common/colorchecker.h`, `src/iop/gaussian_elimination.h`, `src/common/math.h` and `src/common/colorspaces_inline_conversions.h`; what White balance applied from `src/iop/temperature.c` (`_wb_from_params`, `pipe->wb`) and `src/develop/develop.c` (`dt_dev_equal_chroma`, auto-applied presets). OpenCL: `data/kernels/channelmixer.cl` (program 32). The reference is darktable's CPU path. Until the move it was ported from the reference release, commit 20891f6c6f; at 5.8.0's tag this spec is checked against the release.
+Source: darktable's master at commit 19b8bd7bcd, which 5.8.0 holds, checked against 5.8.0 (tag `release-5.8.0`, commit f3d053079a; decisions 3 and 27), `src/iop/channelmixerrgb.c`: `legacy_params()`, `init_presets()`, `init()`, `reload_defaults()`, `commit_params()` and `process()` through `_get_pipe_illuminant()`, `_loop_switch()`, `_gamut_mapping()` and `_luma_chroma()`, with `_get_d65_correction_ratios()`, `_illuminant_xy_from_wb_or_D50()`, `_is_usable_illuminant_xy()`, `_check_if_close_to_daylight()`, `_auto_set_illuminant()` (the picker), `_extract_color_checker()` and `_extract_patches()` (the colour checker) and `_auto_detect_WB()` (illuminant detection, compiled out). Helpers from `src/common/chromatic_adaptation.h`, `src/common/illuminants.h` (`find_illuminant_xy_from_wb_coeffs`, `find_illuminant_xy_from_as_shot_coeffs`), `src/common/colorchecker.h`, `src/iop/gaussian_elimination.h`, `src/common/math.h` and `src/common/colorspaces_inline_conversions.h`; what White balance applied from `src/iop/temperature.c` (`_wb_from_params`, `pipe->wb`) and `src/develop/develop.c` (`dt_dev_equal_chroma`, auto-applied presets). OpenCL: `data/kernels/channelmixer.cl` (program 32). The reference is darktable's CPU path. Between the commit and 5.8.0's tag, `channelmixerrgb.c` only switches to `sum3f` and `mean3f`, the same sums, and the OpenCL kernels change, which the CPU path never runs.
 
 Status: **ported** (checks pass on the Apple M4; the Radeon 780M's results below are the reference release's, before the move), in `crates/op/channelmixerrgb` with the shared maths in `crates/color` (`adaptation.rs`, `illuminants.rs`, and the illuminants section of `slang/color.slang`). Params version 4 with the `V_3` colourfulness, every adaptation, every illuminant darktable offers, From White balance among them.
 
 - **Default pipeline:** in `OPERATIONS` with `default_enabled` on, so every colour raw runs it (architecture decision 27), from darktable master's own defaults: From White balance, unsnapped, where the camera's light resolves (Defaults).
 - **Tool:** Colour calibration owns every parameter, its Adaptation tab's included (`docs/tools/colour-calibration.md`).
-- **The move from darktable's master** (decision 27; `docs/tools/white-balance.md`, Build, task 13), built: version 4, with the colour checker's frame (`checker_box`); "from the white balance module" (`DT_ILLUMINANT_FROM_WB`) its default illuminant, unsnapped, its light from what White balance applied each run (`_get_pipe_illuminant`, `_illuminant_xy_from_wb_or_D50`); As shot in camera resolved each run the same way; CAT16 forced for both; gamut compression at 1 the plain distance. Its cases render with darktable's nightly build of that commit (`Reference::Master`). With it, Colour calibration's temperature slider steps by 1 mired (task 14).
+- **The move from darktable's master** (decision 27; `docs/tools/white-balance.md`, Build, task 13), built: version 4, with the colour checker's frame (`checker_box`); "from the white balance module" (`DT_ILLUMINANT_FROM_WB`) its default illuminant, unsnapped, its light from what White balance applied each run (`_get_pipe_illuminant`, `_illuminant_xy_from_wb_or_D50`); As shot in camera resolved each run the same way; CAT16 forced for both; gamut compression at 1 the plain distance. Its cases render with darktable's 5.8.0 package (`Reference::Next`). With it, Colour calibration's temperature slider steps by 1 mired (task 14).
 - **Planned:**
   - the derivatives beyond x and y and with respect to the input, with reference matching (Gradients);
   - the colour checker and the picker's readout (Illuminant detection, picker and colour checker);
   - the CAT on a layer and where the grey runs, with layers (Pipeline; Tool binding notes).
 
-Golden result (Apple M4, fourteen cases rendered by darktable's master at 19b8bd7bcd, Results): every case within `Tolerance::DARKTABLE`, ΔE2000 mean at most 0.0001 and max at most 0.0036. The two `-from-wb` cases at White balance's own coefficients are the exception, mean 0.023 and max 0.070. There rawler's Canon 40D matrix is four decimals from darktable's. The gradient check passes for x and y on every case. It also passes on the synthetic sweep, but for `-from-wb-unprepared`'s x, a kink at the clip, which `gradient --synthetic` skips as sweep-blind (Gradients). The defaults are darktable master's on the 29 raw.pixls.us samples the exit test compares: From White balance on every one, x and y within 8.9e-8, the temperature within 0.003 K (Results, The defaults).
+Golden result (Apple M4, fourteen cases rendered by darktable 5.8.0, Results): every case within `Tolerance::DARKTABLE`, ΔE2000 mean at most 0.0001 and max at most 0.0036. The two `-from-wb` cases at White balance's own coefficients are the exception, mean 0.023 and max 0.070. There rawler's Canon 40D matrix is four decimals from darktable's. The gradient check passes for x and y on every case. It also passes on the synthetic sweep, but for `-from-wb-unprepared`'s x, a kink at the clip, which `gradient --synthetic` skips as sweep-blind (Gradients). The defaults are darktable master's on the 29 raw.pixls.us samples the exit test compares: From White balance on every one, x and y within 8.9e-8, the temperature within 0.003 K (Results, The defaults).
 
 ## Purpose
 
@@ -402,7 +402,7 @@ The module's own `show`, `reset` and `presets` elements are the node `tool-colou
   - the guards' clamps (Deliberate differences).
 
   Each is beyond any photo's values, where its derivative is 0 or the guarded value's. One more is a singular spot. At a neutral pixel `δ = 0`. There `Δ^(1/gamut)`, with `Δ ∝ |δ|²`, has a derivative with respect to the pixel's chromaticity, and so to `x` and `y`, that grows like `|δ|^(2/gamut − 1)`, unbounded when gamut exceeds 2. Per-pixel gradients there are large. The check's sum over the image should stay finite, but the synthetic sweep's grey column needs watching at gamut above 2.
-- **Results** (Apple M4, the sum of the output's RGB as the loss, step 1e-3, the cases rendered by darktable's master): every case passes for both, the bypass case aside. In it no adaptation runs and the illuminant reaches nothing, so both derivatives are 0 and `ports/channelmixerrgb.rs` names no parameter for it.
+- **Results** (Apple M4, the sum of the output's RGB as the loss, step 1e-3, the cases rendered by darktable 5.8.0): every case passes for both, the bypass case aside. In it no adaptation runs and the illuminant reaches nothing, so both derivatives are 0 and `ports/channelmixerrgb.rs` names no parameter for it.
 
   | Case | x: relative error | y: relative error | Forward against reverse, per pixel | Synthetic sweep: x, y |
   | --- | --- | --- | --- | --- |
@@ -443,7 +443,7 @@ From darktable's integration tests (darktable-tests commit 3f2d1ab, the checkout
 | The same with linear Bradford, non-linear Bradford, XYZ | 0126, 0127, 0128 | mire1.cr2 |
 | Adaptation none, `pipe`, red row (1, 0.011, −0.012), colourfulness (0.229, 0.27, −0.237), brightness (0, 0.117, 0.096), `V_1` | 0103 (almost all modules) | mire1.cr2 |
 
-No test uses grey, adaptation none with `V_3`, clip off, gamut other than 1, `camera`, `from_wb`, `A`, `E`, `F` or `LED`. The cases, all with `Tolerance::DARKTABLE` and rendered by darktable's master at 19b8bd7bcd (`Reference::Master`); the edited ones change only the active channelmixerrgb entry, and the `-from-wb` ones the `temperature` entry too:
+No test uses grey, adaptation none with `V_3`, clip off, gamut other than 1, `camera`, `from_wb`, `A`, `E`, `F` or `LED`. The cases, all with `Tolerance::DARKTABLE` and rendered by darktable 5.8.0 (`Reference::Next`); the edited ones change only the active channelmixerrgb entry, and the `-from-wb` ones the `temperature` entry too:
 
 | Case | From | What it exercises | `disable` |
 | --- | --- | --- | --- |
@@ -466,7 +466,7 @@ The cases `camera` and `-from-wb` are the ones where Apertrust's metadata enters
 
 ### Results
 
-Apple M4 (Metal), `run`, every case at full resolution, against darktable's master at 19b8bd7bcd; the module's own effect is `render`'s ΔE2000 between darktable's input and expected output. Against the reference release, before the cases moved, the eleven gave the same means and maxima to the fourth decimal, the camera case's max 0.0003.
+Apple M4 (Metal), `run`, every case at full resolution, against darktable 5.8.0; the module's own effect is `render`'s ΔE2000 between darktable's input and expected output. Against the reference release, before the cases moved, the eleven gave the same means and maxima to the fourth decimal, the camera case's max 0.0003.
 
 | Case | Size | Module effect, mean / max | ΔE2000 mean | p95 | max | Pixels over 2.3 | Time per pass |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -558,7 +558,7 @@ All pass on the Apple M4; the GPU tests run on CI's software GPUs too.
 
 ## Changes after the reference release
 
-The port follows master at 19b8bd7bcd (decision 27). Its processing changes from the reference release are this spec's:
+The port follows master at 19b8bd7bcd, which 5.8.0 holds (decision 27). Its processing changes from the reference release are this spec's:
 
 - version 4 and the colour checker's frame;
 - `from_wb` and its light from `pipe->wb` each run;
