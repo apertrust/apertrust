@@ -703,8 +703,10 @@ impl Uniforms {
 
     /// The bytes, little-endian: `w2`, `h2`, `r` and `1 / scale_md`; both origins; the
     /// input's size, `nc` and the flags; the bounds; the interpolator, the manual
-    /// vignette's strength and two words of padding; then for each slot the derivatives of the distortion's knots, red's,
-    /// green's and blue's values and the vignetting's values, rows of 16 floats.
+    /// vignette's strength, 0, which the kernel reads as the masked split's run-time zero
+    /// (`exact_product.slang`), and a word of padding; then for each slot the derivatives
+    /// of the distortion's knots, red's, green's and blue's values and the vignetting's
+    /// values, rows of 16 floats.
     pub fn bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(1360);
         for value in [self.w2, self.h2, self.r, self.inv_scale_md] {
@@ -723,6 +725,7 @@ impl Uniforms {
         for word in words.into_iter().chain(self.bounds).chain([
             self.interpolator,
             self.strength.to_bits(),
+            // The masked split's run-time zero, then padding.
             0,
             0,
         ]) {

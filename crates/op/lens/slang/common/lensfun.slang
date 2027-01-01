@@ -124,7 +124,8 @@ public struct Modifier
     // `lensfun_main` runs, else 0.
     public float4 mode;
     // How many thresholds of the squared radius the distortion's inverse, red's TCA
-    // inverse and blue's hold (Rim), then 0, read as an opaque zero (squared_radius).
+    // inverse and blue's hold (Rim), then 0, read as an opaque zero (squared_radius) and
+    // as the masked split's run-time zero (exact_product.slang).
     public float4 rim;
     // The largest squared radius each decides, 0 where it decides none, then 0.
     public float4 rim_top;
@@ -165,10 +166,10 @@ bool sums(float a, float b)
 // product of two floats is: the product rounded to f32 and its exact error from the
 // masked split (decision 175), which the_product_error_is_exact
 // (crates/color/tests/exact_product.rs) measures on each driver.
-bool exact_above(float a, float b, float limit)
+bool exact_above(float a, float b, float limit, uint zero)
 {
     float q = a * b;
-    float e = product_error(a, b, q);
+    float e = product_error(a, b, q, zero);
     return q > limit || (q == limit && e > 0.0);
 }
 
@@ -190,8 +191,9 @@ float angle(float y, float x)
 // measures product_less on each driver.
 public float2 normalized(float2 pixel, Modifier m)
 {
-    float2 high = float2(product_less(pixel.x, m.frame.x, m.frame.y),
-        product_less(pixel.y, m.frame.x, m.frame.z));
+    uint zero = asuint(m.rim.w);
+    float2 high = float2(product_less(pixel.x, m.frame.x, m.frame.y, zero),
+        product_less(pixel.y, m.frame.x, m.frame.z, zero));
     return high + (pixel * m.rounding.x - m.rounding.yz);
 }
 
@@ -235,7 +237,7 @@ float2 to_erect(float sin_theta, float cos_theta, float2 p, float r, float d)
 // `id`: finite false where lensfun's result is not (OrthographicERect's and
 // EquisolidERect's asin of a ratio above 1, ERectStereographic's division by 0), far
 // where it gives its stand-in for infinity.
-Point project(int kind, Point q, float d, float id)
+Point project(int kind, Point q, float d, float id, uint zero)
 {
     float x = q.p.x;
     float y = q.p.y;
@@ -324,7 +326,7 @@ Point project(int kind, Point q, float d, float id)
     {
         // θ = asin(r / dist): sin θ = r · inv_dist and cos θ = √(1 − sin² θ).
         float r = sqrt(x * x + y * y);
-        q.finite = !(r < d && exact_above(r, id, 1.0));
+        q.finite = !(r < d && exact_above(r, id, 1.0, zero));
         float s = 1.0;
         float c = COS_HALF_PI;
         if (r < d)
@@ -382,7 +384,7 @@ Point project(int kind, Point q, float d, float id)
         // θ = 2 asin(r / 2dist): with q = sin(θ/2), sin θ = 2q · cos(θ/2), cos θ = 1 −
         // 2q², and sin θ · x / r = x · inv_dist · cos(θ/2).
         float r = sqrt(x * x + y * y);
-        q.finite = !(r < d * 2.0 && exact_above(r, id, 2.0));
+        q.finite = !(r < d * 2.0 && exact_above(r, id, 2.0, zero));
         if (r < d * 2.0)
         {
             float h = min(r * id * 0.5, 1.0);
@@ -468,7 +470,7 @@ Point projections(Point q, Modifier m)
     int first = int(m.projection.x);
     int second = int(m.projection.y);
     if (first != 0)
-        q = project(first, q, m.projection.z, m.projection.w);
+        q = project(first, q, m.projection.z, m.projection.w, asuint(m.rim.w));
     bool constant = q.far && (first == THOBY_ERECT || (first == STEREOGRAPHIC_ERECT && q.p.x == 0.0));
     if (second != 0 && constant)
     {
@@ -477,7 +479,7 @@ Point projections(Point q, Modifier m)
         q.p = m.stand_in.xy;
     }
     else if (second != 0 && q.finite && !q.far)
-        q = project(second, q, m.projection.z, m.projection.w);
+        q = project(second, q, m.projection.z, m.projection.w, asuint(m.rim.w));
     return q;
 }
 
@@ -581,14 +583,18 @@ struct Inverse
 // exact where both lie within a factor of 2, as they do for |k1| below a half, and B's
 // rounding error is Dekker's; rd³ carries its rounding errors. On the rim of what six
 // steps solve the seventh residual can lie within 10⁻⁷ of the test, so without B's and
-// rd³'s errors the test decides a pixel there on the other side from lensfun's.
-float poly3_c0(float rd, float4 k)
+// rd³'s errors the test decides a pixel there on the other side from lensfun's. rd³
+// enters the sum guarded (exact_product.slang): fused into it, as RADV and lavapipe do,
+// its product would be exact there and its error counted twice. So does its sum with
+// A·rd, which nearly cancels: Metal's fast math otherwise adds the errors to A·rd first,
+// where they round away.
+float poly3_c0(float rd, float4 k, uint zero)
 {
     float b = rd * k.x;
     float p = rd * rd;
-    float q = p * rd;
-    float cube_lo = product_error(rd, rd, p) * rd + product_error(p, rd, q);
-    return (q + (k.y - k.x) * rd) + (product_error(k.x, rd, b) + cube_lo);
+    float q = guarded(p * rd, zero);
+    float cube_lo = product_error(rd, rd, p, zero) * rd + product_error(p, rd, q, zero);
+    return guarded(q + (k.y - k.x) * rd, zero) + (product_error(k.x, rd, b, zero) + cube_lo);
 }
 
 // The residual's Taylor coefficients at ru = rd, each model's as lensfun writes the
@@ -601,14 +607,14 @@ float poly3_c0(float rd, float4 k)
 // its rounding is magnified into the radius: as a polynomial in the step, which f32
 // holds far finer than ru, the terms that cancel are each rounded once, where the
 // residual's in ru would carry ru's rounding times the slope of all but its linear term.
-Inverse inverse_of(int model, float rd, float4 k)
+Inverse inverse_of(int model, float rd, float4 k, uint zero)
 {
     Inverse s;
     s.rd = rd;
     s.high = float2(0.0);
     float r2 = rd * rd;
     if (model == UNDIST_POLY3)
-        s.low = float4(poly3_c0(rd, k), fma(3.0 * rd, rd, k.y), 3.0 * rd, 1.0);
+        s.low = float4(poly3_c0(rd, k, zero), fma(3.0 * rd, rd, k.y), 3.0 * rd, 1.0);
     else if (model == UNDIST_POLY5)
     {
         // rd³ · (k1 + k2 rd²), 1 + 3k1 rd² + 5k2 rd⁴, 3k1 rd + 10k2 rd³, k1 + 10k2 rd²,
@@ -692,7 +698,7 @@ float2 invert<T : IThresholds>(float2 p, int model, float4 k, bool positive, int
     if (decided == STAYS)
         return p;
     float d;
-    if (!newton(inverse_of(model, rd, k), decided == MOVES, d))
+    if (!newton(inverse_of(model, rd, k, asuint(m.rim.w)), decided == MOVES, d))
         return p;
     if (positive ? d <= -rd : d < -rd)
         return p;

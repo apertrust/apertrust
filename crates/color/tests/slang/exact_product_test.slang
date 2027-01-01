@@ -31,6 +31,8 @@ import exact_product;
 struct Params
 {
     PassHeader pass;
+    // 0, the masked split's run-time zero (exact_product.slang), then padding.
+    uint4 zero;
 };
 
 [[vk::binding(0, 0)]] StructuredBuffer<float4> input;
@@ -46,7 +48,22 @@ void main(uint3 id: SV_DispatchThreadID)
     uint i = id.y * params.pass.width + id.x;
     float a = input[i].x;
     float b = input[i].y;
-    output[i] = float4(product_error(a, b, a * b), 0.0, 0.0, 0.0);
+    output[i] = float4(product_error(a, b, a * b, params.zero.x), 0.0, 0.0, 0.0);
+}
+
+// product_error(a, b, a · b) and product_less(a, b, c) on the same factors in one
+// kernel, the shape RADV rearranged without the masked split's guard: writes both.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void both(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    uint i = id.y * params.pass.width + id.x;
+    float4 v = input[i];
+    uint zero = params.zero.x;
+    output[i] = float4(
+        product_error(v.x, v.y, v.x * v.y, zero), product_less(v.x, v.y, v.z, zero), 0.0, 0.0);
 }
 
 [shader("compute")]
@@ -57,7 +74,8 @@ void less(uint3 id: SV_DispatchThreadID)
         return;
     uint i = id.y * params.pass.width + id.x;
     float4 v = input[i];
-    output[i] = float4(product_less(v.x, v.y, v.z), product_less(v.w, v.y, v.z), 0.0, 0.0);
+    uint zero = params.zero.x;
+    output[i] = float4(product_less(v.x, v.y, v.z, zero), product_less(v.w, v.y, v.z, zero), 0.0, 0.0);
 }
 
 [shader("compute")]
@@ -70,7 +88,7 @@ void square(uint3 id: SV_DispatchThreadID)
     float a = max(abs(input[i].x), abs(input[i].y));
     float b = min(abs(input[i].x), abs(input[i].y));
     float h = sqrt(a * a + b * b);
-    float residual = square_residual(a, b, h);
+    float residual = square_residual(a, b, h, params.zero.x);
     output[i] = float4(residual, h, a == 0.0 ? 0.0 : fma(residual, 0.5 / h, h), 0.0);
 }
 
@@ -86,17 +104,18 @@ void above(uint3 id: SV_DispatchThreadID)
     uint i = id.y * params.pass.width + id.x;
     float4 v = input[i];
     float q = v.x * v.y;
-    float e = product_error(v.x, v.y, q);
+    float e = product_error(v.x, v.y, q, params.zero.x);
     bool is_above = q > v.z || (q == v.z && e > 0.0);
     output[i] = float4(is_above ? 1.0 : 0.0, e, 0.0, 0.0);
 }
 
 // Lens correction's uses in one kernel, as lens.wgsl holds them, each on factors of its
 // own: normalized()'s product_less(px, NormScale, CenterX), exact_above's product_error(r,
-// id, r · id) with its comparison, and poly3's residual's three product_errors sharing rd,
-// of rd · rd, rd² · rd and k · rd. An invocation at an even pixel takes the arguments of
-// that pixel and the next, (px, NormScale, CenterX, r) and (id, rd, k, limit), and writes
-// (product_less, the decision, its error) and the three errors to the two.
+// id, r · id) with its comparison, and poly3's residual, poly3_c0(rd, (k, A)), with its
+// three product_errors sharing rd, of rd · rd, rd² · rd and k · rd. An invocation at
+// each fourth pixel takes the arguments of that pixel and the next two, (px, NormScale,
+// CenterX, r), (id, rd, k, limit) and (A, 0, 0, 0), and writes (product_less, the
+// decision, its error) and (the three errors, the residual) to the first two.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void lens(uint3 id: SV_DispatchThreadID)
@@ -104,17 +123,25 @@ void lens(uint3 id: SV_DispatchThreadID)
     if (id.x >= params.pass.width || id.y >= params.pass.height)
         return;
     uint i = id.y * params.pass.width + id.x;
-    if ((i & 1u) != 0u)
+    if ((i & 3u) != 0u)
         return;
     float4 u = input[i];
     float4 v = input[i + 1u];
-    float less = product_less(u.x, u.y, u.z);
+    uint zero = params.zero.x;
+    float less = product_less(u.x, u.y, u.z, zero);
     float q = u.w * v.x;
-    float e = product_error(u.w, v.x, q);
+    float e = product_error(u.w, v.x, q, zero);
     bool is_above = q > v.w || (q == v.w && e > 0.0);
-    float rd = v.y;
-    float p = rd * rd;
     output[i] = float4(less, is_above ? 1.0 : 0.0, e, 0.0);
-    output[i + 1u] = float4(product_error(rd, rd, p), product_error(p, rd, p * rd),
-        product_error(v.z, rd, v.z * rd), 0.0);
+    float rd = v.y;
+    float k = v.z;
+    float b = rd * k;
+    float p = rd * rd;
+    float cube = guarded(p * rd, zero);
+    float p_error = product_error(rd, rd, p, zero);
+    float cube_error = product_error(p, rd, cube, zero);
+    float b_error = product_error(k, rd, b, zero);
+    float residual =
+        guarded(cube + (input[i + 2u].x - k) * rd, zero) + (b_error + (p_error * rd + cube_error));
+    output[i + 1u] = float4(p_error, cube_error, b_error, residual);
 }

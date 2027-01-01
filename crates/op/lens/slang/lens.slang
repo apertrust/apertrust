@@ -95,8 +95,9 @@ struct LensParams
     uint interpolator;
     // The manual vignette's factor, darktable's 2 · v_strength, or 0 where it is off.
     float strength;
-    uint reserved0;
-    uint reserved1;
+    // 0, read as the masked split's run-time zero (exact_product.slang), and padding.
+    uint zero;
+    uint reserved;
     // Each slot's derivative of the table's rows but the vignetting's knots, in the
     // slots' order: the distortion's knots, red's, green's and blue's values and the
     // vignetting's values, 16 floats a row, four to an element.
@@ -143,8 +144,9 @@ DifferentialPair<float> fused_forward(
 // measures on each driver, the misses where a and b lie just below a power of 2 and close
 // to each other. The split needs a above about 2⁻⁵¹, so that its products stay above
 // 2⁻¹⁰³; radii here are of pixel positions, finite and far inside 2⁻⁵¹ to 2⁶⁰, where
-// darktable's OpenCL also falls back to hypot below 2⁻⁶⁰.
-float hypot_refined(float x, float y)
+// darktable's OpenCL also falls back to hypot below 2⁻⁶⁰. `zero` is the masked split's
+// run-time 0, the uniforms' `zero`.
+float hypot_refined(float x, float y, uint zero)
 {
     float ax = abs(x);
     float ay = abs(y);
@@ -153,7 +155,7 @@ float hypot_refined(float x, float y)
     if (a == 0.0)
         return 0.0;
     float h = sqrt(a * a + b * b);
-    return fma(square_residual(a, b, h), 0.5 / h, h);
+    return fma(square_residual(a, b, h, zero), 0.5 / h, h);
 }
 
 // Each slot's derivative of entry `at` of the table, row · 16 + index: the
@@ -249,7 +251,7 @@ float brightness(no_diff int x, no_diff int y, float4 slots, no_diff LensParams 
 {
     float cx = float(x) - p.w2;
     float cy = float(y) - p.h2;
-    float radius = p.r * no_diff hypot_refined(cx, cy);
+    float radius = p.r * no_diff hypot_refined(cx, cy, p.zero);
     return max(VIG_FLOOR, spline(KNOTS_VIG, VIG, p.nc, radius, slots));
 }
 
@@ -274,7 +276,7 @@ float manual_gain(int x, int y, LensParams p)
 {
     float dx = float(x) - p.w2;
     float dy = float(y) - p.h2;
-    float radius = hypot_refined(dx, dy) * p.r;
+    float radius = hypot_refined(dx, dy, p.zero) * p.r;
     return max(0.0, p.strength * vignette_spline(radius));
 }
 
@@ -372,7 +374,7 @@ float4 lens(no_diff uint2 id, float4 slots, no_diff LensParams p, no_diff bool t
     float2 centred = float2(
         (float(at.x) - p.w2) * p.inv_scale_md,
         (float(at.y) - p.h2) * p.inv_scale_md);
-    float radius = p.r * hypot_refined(centred.x, centred.y);
+    float radius = p.r * hypot_refined(centred.x, centred.y, p.zero);
     float red = sample(position(centred, radius, 0, slots, p), slots, p, tangents).r;
     float4 green = sample(position(centred, radius, 1, slots, p), slots, p, tangents);
     float blue = sample(position(centred, radius, 2, slots, p), slots, p, tangents).b;

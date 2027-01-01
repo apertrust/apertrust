@@ -48,7 +48,15 @@ impl Magnitude for Random {
 
 /// The test kernel's entry point at each argument, on the GPU.
 fn run(gpu: &GpuContext, entry_point: &str, arguments: &[[f32; 4]]) -> Vec<[f32; 4]> {
-    common::run(gpu, "exact_product_test", WGSL, entry_point, arguments, &[])
+    // The masked split's run-time zero, then padding.
+    common::run(
+        gpu,
+        "exact_product_test",
+        WGSL,
+        entry_point,
+        arguments,
+        &[0; 16],
+    )
 }
 
 fn gpu() -> GpuContext {
@@ -90,6 +98,54 @@ fn the_product_error_is_exact() {
     assert_eq!(
         wrong, 0,
         "{wrong} product errors not exact, first {first:?}"
+    );
+}
+
+/// `product_error` and `product_less` on the same factors in one kernel: the product
+/// error exact and `product_less` correctly rounded near cancelling, as each alone. RADV
+/// rearranged this shape's sums without the guard, so that the product error was exact
+/// nowhere (1,309,577 of 1,310,720 wrong on the Radeon 780M).
+#[test]
+fn product_error_and_product_less_together_are_exact() {
+    let mut random = Random(0x175_0006);
+    let mut factors: Vec<[f32; 2]> = (0..1 << 20)
+        .map(|_| [random.magnitude(-30.0, 30.0), random.magnitude(-30.0, 30.0)])
+        .collect();
+    factors.extend((0..1 << 18).map(|_| {
+        let pixel = random.within(0.0, 12000.0).floor() as f32;
+        [pixel, random.within(1e-4, 2e-3) as f32]
+    }));
+    let arguments: Vec<[f32; 4]> = factors
+        .into_iter()
+        .map(|[a, b]| {
+            let product = f64::from(a) * f64::from(b);
+            [
+                a,
+                b,
+                (product * (1.0 + random.within(-1e-6, 1e-6))) as f32,
+                0.0,
+            ]
+        })
+        .collect();
+    let results = run(&gpu(), "both", &arguments);
+    let (mut wrong, mut first) = ([0usize; 2], None);
+    for (&[a, b, c, _], result) in arguments.iter().zip(&results) {
+        let less = f64::from(a) * f64::from(b) - f64::from(c);
+        let checks = [
+            exact_error(result[0], a, b, a * b),
+            result[1] == less as f32,
+        ];
+        for (n, ok) in checks.into_iter().enumerate() {
+            if !ok {
+                wrong[n] += 1;
+                first.get_or_insert(format!("{a:e} · {b:e}, {c:e}: {result:?}"));
+            }
+        }
+    }
+    println!("shared shape wrong: {wrong:?}");
+    assert_eq!(
+        wrong, [0; 2],
+        "wrong: product_error, product_less; first {first:?}"
     );
 }
 
@@ -241,8 +297,8 @@ fn correctly_rounded(h: f32, a: f32, b: f32) -> bool {
 /// correctly rounded for all but 256 of 1,572,864 pairs: pixel radii with ratios from 1 to
 /// 2⁻³⁰, pairs within 1% of each other, and pairs just below a power of 2 within 0.5% of
 /// each other, where the misses are. Measured on the RTX 5060, the Radeon 780M on RADV and
-/// lavapipe: at most 128.1 units, and 118 to 122 pairs not correctly rounded, all but 4 of
-/// them just below a power of 2. The squares' errors from `product_error` with
+/// lavapipe: at most 128.1 units, and 117 to 118 pairs not correctly rounded, nearly all
+/// of them just below a power of 2. The squares' errors from `product_error` with
 /// `fma(-h, h, s)` and Fast2Sum, as darktable takes the residual, miss 116,487 on the
 /// RTX 5060 and 237,310 on the Radeon 780M, and none on lavapipe.
 #[test]
@@ -345,11 +401,15 @@ fn exact_above_decides_as_exact_arithmetic() {
 
 /// Lens correction's uses in one kernel, each on factors of its own: `product_less` as
 /// normalized() takes it, correctly rounded near cancelling; exact_above's decision and
-/// error; and poly3's residual's three product errors sharing rd, each exact.
+/// error; and poly3's residual, rd³ + (A − k) · rd + k · rd − B for B = rd · k in f32,
+/// with its three product errors sharing rd, each exact. A is drawn so that rd³ nearly
+/// cancels (A − k) · rd, as near a root, and the residual is held within a few units of
+/// its exact value, with (A − k) · rd rounded or fused: rd³'s error counted twice, as a
+/// driver that fused rd³ into that sum would, lies far outside.
 #[test]
 fn the_lens_kernel_s_uses_together_are_exact() {
     let mut random = Random(0x175_0005);
-    let mut arguments = Vec::with_capacity(1 << 21);
+    let mut arguments = Vec::with_capacity(1 << 22);
     for _ in 0..1 << 20 {
         let pixel = random.within(0.0, 12000.0).floor() as f32;
         let scale = random.within(1e-4, 2e-3) as f32;
@@ -361,13 +421,18 @@ fn the_lens_kernel_s_uses_together_are_exact() {
         );
         let rd = random.within(0.0, 4.0) as f32;
         let k = random.magnitude(-2.0, 2.0);
+        let near_root = f64::from(rd) * f64::from(rd) * (1.0 + random.within(-1e-3, 1e-3));
+        let a = (f64::from(k) - near_root) as f32;
         arguments.push([pixel, scale, centre, r]);
         arguments.push([id, rd, k, r * id]);
+        arguments.push([a, 0.0, 0.0, 0.0]);
+        arguments.push([0.0; 4]);
     }
     let results = run(&gpu(), "lens", &arguments);
-    let (mut wrong, mut first) = ([0usize; 5], None);
-    for (pair, out) in arguments.chunks(2).zip(results.chunks(2)) {
-        let ([pixel, scale, centre, r], [id, rd, k, limit]) = (pair[0], pair[1]);
+    let (mut wrong, mut first) = ([0usize; 6], None);
+    for (group, out) in arguments.chunks(4).zip(results.chunks(4)) {
+        let ([pixel, scale, centre, r], [id, rd, k, limit], [a, ..]) =
+            (group[0], group[1], group[2]);
         let exact = f64::from(pixel) * f64::from(scale) - f64::from(centre);
         let p = rd * rd;
         let checks = [
@@ -377,17 +442,41 @@ fn the_lens_kernel_s_uses_together_are_exact() {
             exact_error(out[1][0], rd, rd, p),
             exact_error(out[1][1], p, rd, p * rd),
             exact_error(out[1][2], k, rd, k * rd),
+            poly3_residual_holds(out[1][3], rd, k, a),
         ];
         for (n, ok) in checks.into_iter().enumerate() {
             if !ok {
                 wrong[n] += 1;
-                first.get_or_insert(format!("{pair:?}: {out:?}"));
+                first.get_or_insert(format!("{group:?}: {out:?}"));
             }
         }
     }
     println!("lens shape wrong: {wrong:?}");
     assert_eq!(
-        wrong, [0; 5],
-        "wrong: product_less, exact_above, rd · rd, rd² · rd, k · rd; first {first:?}"
+        wrong, [0; 6],
+        "wrong: product_less, exact_above, rd · rd, rd² · rd, k · rd, poly3's residual; \
+         first {first:?}"
     );
+}
+
+/// Whether `got` is poly3's residual rd³ + (A − k) · rd + k · rd − B, B = rd · k in f32,
+/// within the rounding of its three sums, a few units each, for A − k in f32 and its
+/// product with rd rounded to f32 or exact (fused into the sum).
+fn poly3_residual_holds(got: f32, rd: f32, k: f32, a: f32) -> bool {
+    let unit = |x: f64| {
+        let rounded = (x.abs() as f32).max(f32::MIN_POSITIVE);
+        f64::from(rounded.next_up() - rounded)
+    };
+    let rd64 = f64::from(rd);
+    let cube = rd64 * rd64 * rd64;
+    let p = rd * rd;
+    let b_error = f64::from(k) * rd64 - f64::from(rd * k);
+    let errors = b_error.abs() + (f64::from(p) * rd64 - f64::from(p * rd)).abs();
+    [f64::from(a - k) * rd64, f64::from((a - k) * rd)]
+        .into_iter()
+        .any(|linear| {
+            let residual = cube + linear + b_error;
+            let bound = 4.0 * unit(residual) + 2.0 * unit(cube + linear) + 2.0 * unit(errors);
+            (f64::from(got) - residual).abs() <= bound + cube * 2f64.powi(-44)
+        })
 }
