@@ -17,7 +17,7 @@ A tool's controls keep darktable's labels ([0029](0029-a-tool-is-darktables-page
 
 **No tooltip names darktable,** nor gives darktable's word beside a label Apertrust renamed; a label kept from darktable is used as any other word. There is no "(darktable: …)" and no "as darktable does". Two places carry darktable's words instead:
 - darktable's module names and aliases stay in Find Tool's search (`.search`, decision 96);
-- darktable's Input, Process and Output lines, its facts word for word, without naming darktable. They are in the header tooltip now and are planned to move to the tool's page in the Guide ([0180](0180-the-header-tooltip-at-a-glance.md)).
+- darktable's Input, Process and Output lines, its facts word for word, without naming darktable. They are in the header tooltip now and are planned to move to the plate at the top of the tool's page in the Guide ([0180](0180-the-header-tooltip-at-a-glance.md)).
 
 **Labels are unchanged.** They stay darktable's, but for the words decisions 88, 134, 137, 138, 141, 146 and 163 give.
 

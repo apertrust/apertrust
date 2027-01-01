@@ -21,7 +21,7 @@ A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the 
    - **one photo with its shape drawn on it** for a tool that changes the frame: Crop's frame, Rotate and Perspective's lines;
    - **none** for a utility.
 
-   The photos are real, from the Apertrust sample photos (CC BY-SA 4.0, credited with them). A script renders them with `apertrust-cli`, at the strength of the tool's default or a typical edit, and joins the halves. They are committed with the app, about 25 KB each, so they show offline.
+   Each tool has a photo of its own, the real photo that shows its work best, never one of the Apertrust sample photos. The photos come from discuss.pixls.us's Play Raw, each under CC BY-SA 4.0. A script renders them with `apertrust-cli`, at the strength of the tool's default or a typical edit, and joins the halves. The app ships each at 480 × 320, about 25 KB, so it shows offline. The Guide shows the same picture at 960 × 640. A tool with no photo yet that shows its work shows none until one is found.
 5. **When to reach for it,** one line in `text_secondary`, at most two.
 6. **A link** to the tool's page in the Apertrust Guide, "‹Tool› in the Guide", in `accent_text`, under a hairline. It opens the page as Help does ([0097](0097-help-topics-and-the-apertrust-guide.md)). No key is shown.
 
@@ -57,6 +57,9 @@ All of this is planned.
 
 - **The tooltip's code:** `Section::about` and `About` (`crates/ui/src/components/about.rs`) draw the new layout. The `about` theme tokens change to the new sizes. The link opens through `help`'s `Guide`, and the tooltip stays while the pointer crosses to it.
 - **The words:** each tool's `tool-<tool>-description` becomes the "what" line. A new `tool-<tool>-when` holds the "when" line. The tags get their own messages. The `tool-kind-…`, `tool-works-…` and `tool-fact-…` messages leave the tooltip. [0172](0172-tooltips-in-photographers-words-never-naming-darktable.md) says where darktable's facts go.
-- **The photos:** a script under `tools/` renders them from the sample photos. Their credits go with the app's, under [standards/licences.md](../../standards/licences.md). A test holds that every processing tool has a photo or is listed as a tool without one.
-- **The Guide:** each tool's page carries darktable's Input, Process and Output lines.
+- **The photos:** a script under `tools/` renders them from their raws, each with its setting. Their credits go with the app's, under [standards/licences.md](../../standards/licences.md). A test holds that every processing tool has a photo or is listed as a tool without one.
+- **The Guide:** each processing tool's page opens with a plate that holds:
+  - the same before-and-after photo;
+  - the facts that left the tooltip: Kind, Works on, and darktable's Input, Process and Output lines;
+  - the photo's credit, as CC BY-SA 4.0 requires: its author, a link to the original post, the licence with its link, and that the photo is adapted.
 - **The docs:** [gui.md](../gui.md#the-headers-tooltip) describes the tooltip, the built part and this planned change.
