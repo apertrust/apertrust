@@ -2162,20 +2162,8 @@ impl Engine {
                 let mut fell = FellBack::new();
                 let changed =
                     self.change_holding(|edit, held, tools, operations, photo, base| {
-                        let tool = edit::tool(tools, &tool)?;
-                        let image = &values::for_tool(tool, edit, tools, operations, photo, base);
-                        let before = edit.clone();
-                        if tool.definition().coordinate(&control).is_some() {
-                            edit.set_coordinate(held, tool, &control, value, image, base)?;
-                        } else {
-                            edit.set_control(tool, &control, value, image, base)?;
-                            // A name chosen writes what its operation gives for it (decision 171).
-                            let chosen = (tool, control.as_str());
-                            let photo = (photo, &**image, base);
-                            text_choices::chosen(edit, chosen, tools, operations, photo)?;
-                        }
-                        let written = edit::written(tool, &control);
-                        fell = edit.follow(&before, tool, written, image, base)?;
+                        let setting = (tool.as_str(), control.as_str(), value);
+                        fell = set_control(edit, held, (tools, operations, photo, base), setting)?;
                         Ok(())
                     })?;
                 self.remember_moved(&tool, &control, changed);
@@ -2665,14 +2653,7 @@ impl Open {
     /// it were reset, off where switched and at its defaults where every photo runs it, its
     /// operation still planned (decision 78); the edit itself where none is hidden.
     fn shown(&self) -> Cow<'_, Edit> {
-        if self.hidden.is_empty() {
-            return Cow::Borrowed(&self.edit);
-        }
-        let mut edit = self.edit.clone();
-        for tool in &self.hidden {
-            edit.tools.remove(*tool);
-        }
-        Cow::Owned(edit)
+        shown(&self.edit, &self.hidden)
     }
 
     /// The sidecar as `build` writes it: the log and its end, with the copy's clock vector,
@@ -2728,6 +2709,53 @@ impl Open {
         self.memories = gesture.memories;
         Some(changed)
     }
+}
+
+/// What the open photo's edits are worked out with: the session's tools and operations,
+/// the photo's image context and its operations' defaults.
+type Working<'a> = (
+    &'a [&'a dyn ProcessingTool],
+    &'a [&'a dyn Operation],
+    &'a ImageContext,
+    &'a Base,
+);
+
+/// [`Command::SetControl`]'s change of `edit` with `held`, the coordinates held through
+/// gestures on lossless views, `(tool, control, value)` as the command gives them: the
+/// control, or the coordinate, set; a name chosen's writes (decision 171); then the follow
+/// writes, whose fallbacks it returns.
+fn set_control(
+    edit: &mut Edit,
+    held: &mut Held,
+    (tools, operations, photo, base): Working<'_>,
+    (tool, control, value): (&str, &str, ControlValue),
+) -> Result<FellBack, EditError> {
+    let tool = edit::tool(tools, tool)?;
+    let image = &values::for_tool(tool, edit, tools, operations, photo, base);
+    let before = edit.clone();
+    if tool.definition().coordinate(control).is_some() {
+        edit.set_coordinate(held, tool, control, value, image, base)?;
+    } else {
+        edit.set_control(tool, control, value, image, base)?;
+        // A name chosen writes what its operation gives for it (decision 171).
+        let photo = (photo, &**image, base);
+        text_choices::chosen(edit, (tool, control), tools, operations, photo)?;
+    }
+    let written = edit::written(tool, control);
+    edit.follow(&before, tool, written, image, base)
+}
+
+/// `edit` as the live frame shows it, with `hidden` the tools `Hide` hides: each as if it
+/// were reset ([`Open::shown`]); `edit` itself where none is hidden.
+fn shown<'a>(edit: &'a Edit, hidden: &BTreeSet<&'static str>) -> Cow<'a, Edit> {
+    if hidden.is_empty() {
+        return Cow::Borrowed(edit);
+    }
+    let mut edit = edit.clone();
+    for tool in hidden {
+        edit.tools.remove(*tool);
+    }
+    Cow::Owned(edit)
 }
 
 /// A session whose raws are synthetic, for the tests of its clients (the `testing`
