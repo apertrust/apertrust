@@ -566,3 +566,45 @@ fn a_picture_letterboxed_off_the_area_shows_nothing() {
         assert_eq!(shown, shows, "{centre:?}");
     }
 }
+
+/// A batch's notice over the photo stays above the caption at the Viewer's foot, clear of
+/// its rating, whatever the photo's shape.
+#[test]
+fn a_batch_s_notice_stays_above_the_caption() {
+    for extent in [[6000, 4000], [4000, 6000], [4000, 4000], [9000, 2000]] {
+        let mut harness = bench(OperatingSystem::Windows);
+        harness.state().open_sized(extent);
+        harness.run();
+        // Its rating told, so the caption shows the stars.
+        let through = harness.state().record.count();
+        harness
+            .state()
+            .queue(Event::Rating(apertrust_engine::session::RatingState {
+                through,
+                photo: crate::testing::paths::rooted(OPEN_PHOTO),
+                rating: Default::default(),
+            }));
+        harness.run();
+        let time = harness.ctx.input(|i| i.time);
+        let batch = Some(apertrust_engine::session::BatchId(1));
+        harness.state_mut().batch_notice = Some(("Applied to 3 photos".to_owned(), batch, time));
+        harness.run();
+        let rating = harness
+            .get_by_role_and_label(Role::RadioGroup, "Rating")
+            .rect();
+        let said = harness
+            .get_by_role_and_label(Role::Status, "Applied to 3 photos")
+            .rect();
+        // The notice's Undo, in its row, not the window's.
+        let undo = (harness.get_all_by_role_and_label(Role::Button, "Undo"))
+            .map(|node| node.rect())
+            .find(|undo| undo.y_range().contains(said.center().y))
+            .expect("the notice's Undo");
+        for notice in [said, undo] {
+            assert!(
+                notice.bottom() <= rating.top(),
+                "{extent:?}: {notice:?}, {rating:?}"
+            );
+        }
+    }
+}

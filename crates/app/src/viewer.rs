@@ -566,7 +566,9 @@ impl App {
                 .request_repaint_after_secs((at + STATUS_FOR - time) as f32);
             let words = translator(ui.ctx());
             let shown = (said.as_str(), undo.is_some());
-            if batch_notice::show_batch_notice(ui, slot, shown, &words)
+            // Over the photo, above the caption at its foot: clear of the rating.
+            let above = (placed.as_ref()).map_or(slot, |p| slot.with_max_y(p.caption.top()));
+            if batch_notice::show_batch_notice(ui, above, shown, &words)
                 && let Some(batch) = undo
             {
                 self.session.send(Command::UndoBatch { batch });
