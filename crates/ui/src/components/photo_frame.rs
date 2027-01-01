@@ -17,16 +17,15 @@
 //! The photo frame (`docs/gui.md`, The photo frame): how the Viewer shows a photo
 //! and its caption, for looking and comparing. Nothing is drawn on the photo.
 //!
-//! **The slot and the block.** The Viewer's area under the viewer bar is the
-//! photo's slot. The photo and its caption are one block in it, laid out by [`PhotoFrame`]:
+//! **The slot.** The Viewer's area under the viewer bar is the photo's slot, laid out by
+//! [`PhotoFrame`]:
 //!
 //! 1. the slot loses the margin on every side;
-//! 2. the caption's height, [`CAPTION_HEIGHT`] and the [`CAPTION_GAP`] above it, counts
-//!    inside what is left;
-//! 3. the photo is fitted at its own aspect in the rest, by whoever renders it: the room
-//!    is [`PhotoFrame::bounds`];
-//! 4. the caption is exactly as wide as the photo;
-//! 5. the block is centred in the slot.
+//! 2. the caption, [`CAPTION_HEIGHT`] high, is fixed at the foot of what is left, as wide
+//!    as it, so it stays put whatever the photo's shape;
+//! 3. the photo is fitted at its own aspect in the room above it, less the [`CAPTION_GAP`],
+//!    by whoever renders it: the room is [`PhotoFrame::bounds`];
+//! 4. the photo is centred in that room.
 //!
 //! **The margin** is [`Margin::Points`], the default, or [`Margin::Proof`] while Proof
 //! margin is on: a fraction of the slot's smaller side, darktable's colour assessment
@@ -37,7 +36,7 @@
 //! **The caption** ([`PhotoCaption`]) is one line, never wrapped: the file name with its
 //! marks at the start, the centre for the reject, the rating and the colour labels, which
 //! the person sets there ([`PhotoCaption::rating`], reported as a [`CellAction`]), the
-//! exposure values at the end. It drops parts as the photo narrows ([`fit`]), folding the
+//! exposure values at the end. It drops parts as the Viewer narrows ([`fit`]), folding the
 //! labels into dots and the stars into one star and the number before the name is cut.
 
 use egui::{
@@ -70,7 +69,7 @@ const DOT_GAP: f32 = 3.0;
 /// The least contrast a label's colour, or a control's outline, needs on the surround.
 const CONTROL: f32 = 3.0;
 
-/// The margin round a block.
+/// The margin round the photo and its caption.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Margin {
     /// The default margin, in points.
@@ -83,7 +82,7 @@ pub enum Margin {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PhotoFrame {
     slot: Rect,
-    /// The margin round the block, in points.
+    /// The margin round the photo and the caption, in points.
     margin: f32,
 }
 
@@ -100,7 +99,8 @@ impl PhotoFrame {
         PhotoFrame { slot, margin }
     }
 
-    /// The margin round the block, in points: Proof margin's worked out for the slot.
+    /// The margin round the photo and the caption, in points: Proof margin's worked out
+    /// for the slot.
     pub fn margin(&self) -> f32 {
         self.margin
     }
@@ -115,26 +115,31 @@ impl PhotoFrame {
         )
     }
 
-    /// The block for a photo drawn at `photo` (which fits in [`bounds`](Self::bounds)),
-    /// centred in the slot with the photo's corner on the pixel grid at `ppp`.
+    /// The caption at the slot's foot, inside the margin, and a photo drawn at `photo`
+    /// (which fits in [`bounds`](Self::bounds)) centred in the room above it, the
+    /// caption's corner and the photo's on the pixel grid at `ppp`.
     pub fn place(&self, photo: Vec2, ppp: f32) -> Placed {
-        let block = vec2(photo.x, photo.y + CAPTION_GAP + CAPTION_HEIGHT);
-        let corner = Rect::from_center_size(self.slot.center(), block).min;
-        let photo = Rect::from_min_size(corner.round_to_pixels(ppp), photo);
+        let left = self.slot.left() + self.margin;
+        let bottom = self.slot.bottom() - self.margin;
+        // On the pixel grid, as the photo's corner is: text drawn between pixels comes
+        // out differently on each GPU.
         let caption = Rect::from_min_size(
-            pos2(photo.left(), photo.bottom() + CAPTION_GAP),
-            vec2(photo.width(), CAPTION_HEIGHT),
+            pos2(left, bottom - CAPTION_HEIGHT).round_to_pixels(ppp),
+            vec2(self.bounds().x, CAPTION_HEIGHT),
         );
+        let room = Rect::from_min_size(pos2(left, self.slot.top() + self.margin), self.bounds());
+        let corner = Rect::from_center_size(room.center(), photo).min;
+        let photo = Rect::from_min_size(corner.round_to_pixels(ppp), photo);
         Placed { photo, caption }
     }
 }
 
-/// A placed block.
+/// A placed photo and its caption.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
     /// Where the photo is drawn.
     pub photo: Rect,
-    /// The caption's line, as wide as the photo.
+    /// The caption's line at the slot's foot, as wide as the slot less its margin.
     pub caption: Rect,
 }
 
@@ -385,7 +390,7 @@ pub struct CaptionOutput {
     pub action: Option<CellAction>,
 }
 
-/// A photo's caption: one line under it, as wide as the photo.
+/// A photo's caption: one line at the slot's foot, under it, as wide as the slot.
 pub struct PhotoCaption<'a> {
     name: &'a str,
     copy: Option<u32>,
@@ -991,21 +996,30 @@ mod tests {
     }
 
     #[test]
-    fn the_slot_loses_the_margin_and_the_caption_and_the_block_is_centred() {
+    fn the_caption_is_fixed_at_the_foot_and_the_photo_centred_above_it() {
         let frame = PhotoFrame::new(slot(800.0, 600.0), Margin::Points(10.0));
         assert_eq!(frame.bounds(), vec2(780.0, 600.0 - 20.0 - 24.0));
-        // Landscape: the width limits, so the block is centred up and down.
+        // Landscape: the width limits, so the photo is centred up and down in the room
+        // above the caption.
         let photo = fitted(frame.bounds(), 1.5);
         let placed = frame.place(photo, 1.0);
         assert_eq!(placed.photo.width(), 780.0);
         assert_eq!(placed.photo.height(), 520.0);
         assert_eq!(placed.photo.left(), 110.0);
-        let block_height = placed.photo.height() + CAPTION_GAP + CAPTION_HEIGHT;
-        assert_eq!(placed.photo.top(), 50.0 + (600.0 - block_height) / 2.0);
-        // The caption is as wide as the photo, under it, the gap between.
-        assert_eq!(placed.caption.x_range(), placed.photo.x_range());
-        assert_eq!(placed.caption.top(), placed.photo.bottom() + CAPTION_GAP);
+        assert_eq!(placed.photo.top(), 60.0 + (556.0 - 520.0) / 2.0);
+        // The caption at the foot inside the margin, as wide as the slot less it.
+        let foot = Rect::from_min_max(pos2(110.0, 620.0), pos2(890.0, 640.0));
+        assert_eq!(placed.caption, foot);
         assert_eq!(placed.caption.height(), CAPTION_HEIGHT);
+        // Photos of every shape, at every size up to the room, share one caption.
+        for aspect in [0.5, 2.0 / 3.0, 1.0, 1.5, 3.0] {
+            for share in [0.25, 0.5, 1.0] {
+                let placed = frame.place(fitted(frame.bounds(), aspect) * share, 1.0);
+                assert_eq!(placed.caption, foot, "{aspect} at {share}");
+                assert!(placed.photo.bottom() <= foot.top() - CAPTION_GAP + 0.5);
+                assert!((placed.photo.center().x - 500.0).abs() <= 0.5);
+            }
+        }
     }
 
     #[test]
@@ -1014,11 +1028,17 @@ mod tests {
         let portrait = frame.place(fitted(frame.bounds(), 2.0 / 3.0), 1.0);
         assert_eq!(portrait.photo.height(), 556.0);
         assert!((portrait.photo.width() - 556.0 * 2.0 / 3.0).abs() < 0.01);
-        // Centred sideways; the block as high as the slot less its margins.
+        // Centred sideways; the photo and the caption as high as the slot less its
+        // margins, the caption as wide as the slot less them, wider than the photo.
         let centre = 100.0 + 400.0;
         assert!((portrait.photo.center().x - centre).abs() < 0.5);
         assert_eq!(portrait.photo.top(), 60.0);
         assert_eq!(portrait.caption.bottom(), 50.0 + 600.0 - 10.0);
+        assert_eq!(
+            portrait.caption.top(),
+            portrait.photo.bottom() + CAPTION_GAP
+        );
+        assert_eq!(portrait.caption.width(), 780.0);
         let square = frame.place(fitted(frame.bounds(), 1.0), 1.0);
         assert_eq!(
             (square.photo.width(), square.photo.height()),
@@ -1036,12 +1056,12 @@ mod tests {
             vec2(800.0 - 2.0 * 120.0, 600.0 - 2.0 * 120.0 - 24.0)
         );
         let placed = frame.place(fitted(frame.bounds(), 1.5), 1.0);
-        // The caption right under the photo; the block centred.
-        assert_eq!(placed.caption.top(), placed.photo.bottom() + 4.0);
-        assert_eq!(placed.caption.x_range(), placed.photo.x_range());
-        let block = placed.photo.union(placed.caption);
-        assert!((block.center().x - 500.0).abs() < 0.5);
-        assert!((block.center().y - 350.0).abs() < 0.5);
+        // The caption at the foot inside the margin; the photo, which the height limits,
+        // right above it, centred sideways.
+        assert_eq!(placed.caption.bottom(), 50.0 + 600.0 - 120.0);
+        assert_eq!(placed.caption.x_range(), egui::Rangef::new(220.0, 780.0));
+        assert_eq!(placed.caption.top(), placed.photo.bottom() + CAPTION_GAP);
+        assert!((placed.photo.center().x - 500.0).abs() < 0.5);
         // The smaller side counts, and the photo keeps the whole margin from the slot's
         // edge: 60 on a 300 wide slot.
         let tall = PhotoFrame::new(slot(300.0, 800.0), Margin::Proof(0.2));
@@ -1066,12 +1086,24 @@ mod tests {
     }
 
     #[test]
-    fn the_photo_stays_on_the_physical_pixel_grid() {
-        let frame = PhotoFrame::new(slot(801.0, 601.0), Margin::Points(10.0));
-        let placed = frame.place(vec2(777.3, 518.2), 2.0);
-        let min = placed.photo.min;
-        assert_eq!((min.x * 2.0).fract(), 0.0);
-        assert_eq!((min.y * 2.0).fract(), 0.0);
+    fn the_photo_and_the_caption_stay_on_the_physical_pixel_grid() {
+        // Text drawn between pixels comes out differently on each GPU, so the caption's
+        // corner is on the grid as the photo's is, whatever the slot and the margin.
+        let on_grid = |v: f32, ppp: f32| ((v * ppp).round() - v * ppp).abs() < 1e-3;
+        let slot = Rect::from_min_size(pos2(100.25, 50.4), vec2(801.3, 601.7));
+        for margin in [Margin::Points(10.0), Margin::Proof(0.13)] {
+            for ppp in [1.0, 1.5, 2.0] {
+                let frame = PhotoFrame::new(slot, margin);
+                let placed = frame.place(vec2(777.3, 418.2).min(frame.bounds()), ppp);
+                for (what, corner) in [("photo", placed.photo.min), ("caption", placed.caption.min)]
+                {
+                    assert!(
+                        on_grid(corner.x, ppp) && on_grid(corner.y, ppp),
+                        "{what} at {corner:?}, {margin:?} at {ppp}"
+                    );
+                }
+            }
+        }
     }
 
     fn widths() -> Widths {

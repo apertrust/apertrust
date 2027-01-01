@@ -486,26 +486,20 @@ fn placed_in(slot: egui::Rect, small: bool) -> Placed {
 }
 
 #[test]
-fn small_centres_the_block_at_half_with_its_caption() {
+fn small_centres_the_photo_at_half_above_the_fixed_caption() {
     let slot = egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(1000.0, 700.0));
     let (fit, small) = (placed_in(slot, false), placed_in(slot, true));
     // Half the fitted frame in physical pixels, an odd side rounded up.
     assert_eq!(fit.photo.size() * 2.0, egui::vec2(1960.0, 1307.0));
     assert_eq!(small.photo.size() * 2.0, egui::vec2(980.0, 654.0));
-    // The block centred in the slot as at Fit, its corner on the physical pixel grid.
-    let block = |p: &Placed| p.photo.union(p.caption);
-    let apart = block(&small).center() - slot.center();
+    // The photo centred where Fit's is, its corner on the physical pixel grid.
+    let apart = small.photo.center() - fit.photo.center();
     assert!(apart.abs().max_elem() <= 0.5, "{apart:?}");
     let corner = small.photo.min * 2.0;
     assert_eq!(corner, corner.round());
-    // The caption as wide as the smaller photo, under it.
-    assert_eq!(small.caption.width(), small.photo.width());
-    assert_eq!(small.caption.left(), small.photo.left());
+    // The caption where Fit's is, at the slot's foot, whatever the photo's size.
+    assert_eq!(small.caption, fit.caption);
     assert!(small.caption.top() > small.photo.bottom());
-    assert_eq!(
-        small.caption.top() - small.photo.bottom(),
-        fit.caption.top() - fit.photo.bottom()
-    );
 }
 
 #[test]

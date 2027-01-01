@@ -140,7 +140,7 @@ fn framed(width: f32, margin: Margin) -> Harness<'static> {
                 .details("Leica Q3 · 9 520 × 6 336")
                 .show(ui, placed.caption)
                 .response;
-            // Whatever the caption dropped, it keeps its width as the photo's.
+            // Whatever the caption dropped, it keeps its placed width.
             assert_eq!(response.rect, placed.caption);
             let _ = ui.allocate_rect(slot, Sense::hover());
         })

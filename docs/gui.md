@@ -4501,7 +4501,7 @@ The model's words:
 | Toolbar | The window's title bar, from its top edge ([The window frame and menus](#the-window-frame-and-menus)). At its start: the traffic lights' place on the Mac; the menu button, the app's icon or ☰, on Windows and Linux; the common actions (Browser, Grid, Import, Export, Cull, Reset, Undo, Redo, Copy, Apply). At its end: the jobs spinner, an assistant's connection and the save state; the caption buttons on Windows and Linux. No layout switcher and no Settings button ([below](#the-toolbar)) |
 | Viewer | The current layout ([below](#the-viewers-layouts)): in Photo, the active photo or the selected photos side by side; later in Map, the photos on a map. "No photo selected" when no photo is active. Floating panels lie over it (decision 83, planned), and notices over the photo, an echo at its top and results and problems at its foot, never its middle (decision 118, planned; [below](#notices-and-states)). Covered by the Browser, with its viewer bar, while Grid is on, and no region then ([below](#grid)) |
 | Viewer bar | The thin bar along the Viewer's top ([below](#the-viewer-bar)). In Photo: the photo's toggles, ending with Overlays (decision 133); immediately after them the Map toggle (later); the layer menu, the values under the cursor, the scale. In Map: the photo's toggles where they are, drawn disabled, the Map toggle where it is, then Map's own controls |
-| Caption | One line under the photo, on the surround, as wide as the photo and part of its block in the Viewer's slot ([below](#the-photo-frame)): the file name with its marks at its start; the photo's reject, rating and colour labels in its middle; the exposure at its end ([below](#the-caption-under-the-photo)) |
+| Caption | One line at the foot of the Viewer's slot, under the photo, on the surround, as wide as the slot less its margin ([below](#the-photo-frame)): the file name with its marks at its start; the photo's reject, rating and colour labels in its middle; the exposure at its end ([below](#the-caption-under-the-photo)) |
 | Tools panel | The current workspace's icon tabs, the Photos tab first, the same whatever the Viewer shows; then pinned sections, then sections that scroll; on the right or the left; as wide as the user drags its edge ([below](#the-tools-panel)); shown unless the person hides it ([below](#hiding-the-tools-panel)) |
 | Second Tools panel | Planned (decision 121), optional, off by default: the workspace's tabs moved to it, with their sections as in the Tools panel; on the side opposite the Tools panel; as wide as the user drags its edge ([below](#the-second-tools-panel)) |
 | Browser | The current folder's or album's thumbnails along the bottom, except under the Tools panel, or in a column at the window's left or right, with the browser bar at its left end at the bottom and along its top at a side ([below](#the-browser-bar)). Shown in every layout, Map too, unless the person hides it ([below](#hiding-it)); one line of thumbnails or several ([below](#the-browser)); over the Viewer and the viewer bar, the browser bar along its top, while Grid is on ([below](#grid)) |
@@ -6429,19 +6429,18 @@ The [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#artboard-In
 
 #### The photo frame
 
-The Viewer's photo is for looking: nothing is drawn on it, and its marks and controls sit in a caption under it. Built for the one photo the app shows; several photos are Phase 3's.
+The Viewer's photo is for looking: nothing is drawn on it, and its marks and controls sit in a caption at the Viewer's foot, under it. Built for the one photo the app shows; several photos are Phase 3's.
 
 `PhotoFrame` and `PhotoCaption` in `apertrust-ui` (`components/photo_frame.rs`) lay it out and draw the caption; the app (`viewer`) places the engine's frame in it.
 
-- **The slot and the block.** The slot is the Viewer's area under the viewer bar. The photo and its caption are one block in it:
+- **The slot.** The slot is the Viewer's area under the viewer bar. The photo and its caption are laid out in it:
   1. the slot loses the margin on every side;
-  2. the caption's 20 points and the 4-point gap above it count inside what is left;
-  3. the photo is fitted at its own aspect in the rest. That room, in physical pixels, is what the engine is asked to render (`Command::Resize`, held while the window or the Tools panel's edge resizes). The engine never renders larger than the photo;
-  4. the caption is exactly as wide as the photo, never as the slot;
-  5. the block, photo and caption together, is centred in the slot, the photo's corner on the physical pixel grid.
+  2. the caption, 20 points high, is fixed at the foot of what is left and as wide as it, so it stays put whatever the photo's shape, turn or zoom;
+  3. the photo is fitted at its own aspect in the room above it, less a 4-point gap. That room, in physical pixels, is what the engine is asked to render (`Command::Resize`, held while the window or the Tools panel's edge resizes). The engine never renders larger than the photo;
+  4. the photo is centred in that room, its corner on the physical pixel grid.
 
-  A narrow panel leaves the photo what remains of the width, and a margin larger than the slot leaves it nothing. The messages over the photo (no photo, opening, a failed render) are centred in the slot. Zoomed past Fit (built; [The zoom](#the-zoom)), the photo area is the part of the photo shown. Where the photo is larger than that room on an axis, the photo area fills the slot less the margin and the caption on that axis, and the rest of the photo is outside it. The caption stays under it at the photo area's width. At Small (built) the block is centred as at Fit. The photo is half the fitted frame in physical pixels, an odd side rounded up, and the caption is as wide as the smaller photo. While zoomed, the margin holds the position marks ([Where the view is](#where-the-view-is)).
-- **The margin** round the block is a setting kept only in `settings.toml`, with no page in the Settings dialog (decision 45's `page`-less settings, as the window's place is). It is live on the next frame, and settable for one run by `--conf viewer.margin=16`:
+  A narrow panel leaves the photo what remains of the width, and a margin larger than the slot leaves it nothing. The messages over the photo (no photo, opening, a failed render) are centred in the slot. Zoomed past Fit (built; [The zoom](#the-zoom)), the photo area is the part of the photo shown. Where the photo is larger than that room on an axis, the photo area fills the slot less the margin and the caption on that axis, and the rest of the photo is outside it. At Small (built) the photo is centred as at Fit, half the fitted frame in physical pixels, an odd side rounded up. The caption stays at the foot at every zoom. While zoomed, the margin holds the position marks ([Where the view is](#where-the-view-is)).
+- **The margin** round the photo and its caption is a setting kept only in `settings.toml`, with no page in the Settings dialog (decision 45's `page`-less settings, as the window's place is). It is live on the next frame, and settable for one run by `--conf viewer.margin=16`:
 
   | Key, in `[viewer]` | Default | Range | darktable's |
   | --- | --- | --- | --- |
@@ -6851,7 +6850,7 @@ Phase 2, each one pull request usable on its own, after the engine's part of dec
 
 #### The caption under the photo
 
-The row under the photo has three zones: the file name at its start, the photo's rating controls in its middle, which the person sets there, and the exposure at its end. With a single photo shown it is that photo's and part of its block, one line under the photo as wide as it, never wrapped ([The photo frame](#the-photo-frame)). Only with several frames (Phase 3) does a line at the Viewer's foot hold the active photo's name and the count.
+The row under the photo has three zones: the file name at its start, the photo's rating controls in its middle, which the person sets there, and the exposure at its end. With a single photo shown it is that photo's, one line fixed at the Viewer's foot as wide as the slot less its margin, never wrapped ([The photo frame](#the-photo-frame)). It stays put as the photo turns, zooms or changes shape. With several frames (Phase 3) the same line holds the active photo's name and the count.
 
 **Built:**
 
@@ -6918,7 +6917,7 @@ A photo open for viewing only shows the centre empty.
   - With several selected it is the active photo's, and the cells in Photo show each photo's stars, read only.
   - A write that fails shows as a failed edit's does, until one succeeds: the Toolbar's Not saved and, today, the message over the photo (planned, the problem notice in the bottom lane, decision 118). The control keeps showing what was set.
   - Ratings come with the photo's sidecar, so there is no loading state.
-- **Narrowing,** as the photo narrows (the caption is as wide as it), by measuring each frame at the language and scale in use, one step at a time (`photo_frame::fit`, `CaptionFit`):
+- **Narrowing,** as the Viewer narrows (the caption is as wide as its slot), by measuring each frame at the language and scale in use, one step at a time (`photo_frame::fit`, `CaptionFit`):
   1. the exposure values go from the last: ISO, then focal length, aperture and shutter;
   2. the status mark's word becomes its icon ("View only" a lock), and Rendering…, planned, becomes "…";
   3. the edited mark goes (not built);
