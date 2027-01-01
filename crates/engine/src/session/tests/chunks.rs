@@ -19,7 +19,8 @@
 //! equal to the one submission's, each chunk a turn at the submit gate, the copy and the
 //! timestamps in the last; a tool picker's reading equal to the one submission's; and a
 //! command sent between a frame's chunks rendered in the next frame, with the window's
-//! turn at the gate between the chunks. In the zoomed view (decision 99), a change's
+//! turn at the gate between the chunks, and of the values a drag sends meanwhile only the
+//! newest rendered. In the zoomed view (decision 99), a change's
 //! detail chunks first and the fitted frame's in the next frame, and where the two join
 //! the fitted chunks first, one frame, every fitted chunk done before a round's first tile;
 //! `view.rs` checks its frames in chunks. A raw-stage change's passes past the bound cut
@@ -257,6 +258,57 @@ fn a_command_sent_between_a_frame_s_chunks_renders_in_the_next_frame() {
         second == alone(0.9, "chunks-between-later"),
         "the later edit's"
     );
+}
+
+/// Through a session's thread, a drag: the values sent while a frame's chunks are submitted
+/// wait in the channel, and the next turn takes them as one batch, so only the newest
+/// renders. The frames are the earlier value's and the newest's, nothing between, the
+/// second as a session that took the newest alone renders it.
+#[test]
+fn values_sent_during_a_frame_s_chunks_render_only_the_newest() {
+    let gpu = gpu();
+    let path = scratch("chunks-newest");
+    let (session, wakes) = start_with(&gpu, &[&Sample], synthetic);
+    session.send(Command::Resize {
+        width: 40,
+        height: 40,
+    });
+    let opened = open_live(&session, &wakes, &path);
+    if !opened.iter().any(|e| matches!(e, Event::Frame(_))) {
+        until(&session, &wakes, |e| matches!(e, Event::Frame(_)));
+    }
+    let (hold, begun, permit) = crate::testing::Hold::new();
+    session.send(Command::Test(TestCommand::HoldChunks(hold)));
+    let brightness = |value| set("brightness", ControlValue::Number(value), false);
+    let earlier = session.send(brightness(0.3));
+    begun
+        .recv_timeout(TEST_WAIT)
+        .expect("the frame's first chunk submitted");
+    session.send(brightness(0.5));
+    session.send(brightness(0.7));
+    let newest = session.send(brightness(0.9));
+    permit.send(()).expect("the engine waits");
+    let last = |e: &Event| matches!(e, Event::Frame(frame) if frame.through == newest);
+    let events = until(&session, &wakes, last);
+    let frames: Vec<&Frame> = (events.iter())
+        .filter_map(|event| match event {
+            Event::Frame(frame) => Some(frame),
+            _ => None,
+        })
+        .collect();
+    let through: Vec<u64> = frames.iter().map(|frame| frame.through).collect();
+    assert_eq!(through, [earlier, newest], "{events:?}");
+    let shown = read_buffer(&gpu, &frames[1].buffer, frames[1].buffer.size()).unwrap();
+    drop(session);
+    remove(&path);
+
+    let alone = scratch("chunks-newest-alone");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&alone);
+    let events = driven.run([brightness(0.9)]);
+    let bytes = frame(&driven.gpu, &events);
+    remove(&alone);
+    assert!(shown == bytes, "the newest value's frame");
 }
 
 /// The submit gate's turns the last render of the open photo's fitted pipeline and of its
