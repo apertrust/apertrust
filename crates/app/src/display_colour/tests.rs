@@ -168,12 +168,16 @@ fn a_window_takes_a_new_transform_as_its_next_pass_begins() {
     assert!(conversion(&ctx).is_some());
 }
 
-/// Display P3's LUT, built from its profile as the app builds it.
+/// Display P3's LUT, built from its profile as the app builds it, once: the tests that
+/// use it run in parallel, and each building it would race on its one folder.
 fn p3_lut() -> &'static Lut {
-    let folder = Folder::new("display-colour-lut");
-    let display = Display::default();
-    followed(&display, &display_p3(&folder.0).to_string_lossy());
-    display.applied().conversion.expect("a LUT")
+    static LUT: std::sync::OnceLock<&'static Lut> = std::sync::OnceLock::new();
+    LUT.get_or_init(|| {
+        let folder = Folder::new("display-colour-lut");
+        let display = Display::default();
+        followed(&display, &display_p3(&folder.0).to_string_lossy());
+        display.applied().conversion.expect("a LUT")
+    })
 }
 
 #[test]
