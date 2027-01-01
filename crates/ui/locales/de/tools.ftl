@@ -6,7 +6,8 @@
 
 tool-raw_black_white_point-title = RAW-Schwarz-/Weißpunkt
     .search = raw schwarzpunkt weißpunkt schwarzwert
-tool-raw_black_white_point-description = Legt fest, wo Schwarz und Weiß in den RAW-Daten der Kamera liegen, so wie der Sensor sie aufgezeichnet hat. Meist bleibt es, wie es ist: nur mit großer Vorsicht ändern.
+tool-raw_black_white_point-description = Legt fest, wo Schwarz und Weiß in den RAW-Daten liegen.
+tool-raw_black_white_point-when = Meist unverändert lassen: nur mit großer Vorsicht ändern.
 tool-raw_black_white_point-control-black_level_0-label = Schwarzwert 0
 tool-raw_black_white_point-control-black_level_0-full = Schwarzwert 0
 tool-raw_black_white_point-control-black_level_0-promise = Der RAW-Wert, der bei den Sensorpixeln oben links in jedem 2×2-Block als Schwarz gilt. Höhere Werte dunkeln die Schatten ab.
@@ -34,7 +35,8 @@ tool-raw_black_white_point-warning-invalid_white_point-promise = Der Weißpunkt 
 
 tool-highlight_reconstruction-title = Spitzlicht-Rekonstruktion
     .search = spitzlicht rekonstruktion lichter ausgebrannt
-tool-highlight_reconstruction-description = Verhindert, dass beschnittene Lichter magenta werden, und versucht, ihre Farbe zurückzugewinnen. Nutzung wenn die hellsten Bereiche flach oder farbstichig aussehen.
+tool-highlight_reconstruction-description = Verhindert, dass ausgefressene Lichter magenta werden.
+tool-highlight_reconstruction-when = Wenn die hellsten Bereiche flach oder getönt aussehen.
 tool-highlight_reconstruction-enable = { tool-highlight_reconstruction-title } ein- oder ausschalten
 tool-highlight_reconstruction-control-method-label = Methode
 tool-highlight_reconstruction-control-method-full = Methode
@@ -95,7 +97,8 @@ tool-highlight_reconstruction-control-diameter_of_reconstruction-option-px_4096 
 
 tool-demosaic-title = Entrastern
     .search = entrastern demosaic demosaicing
-tool-demosaic-description = Verwandelt das Mosaik des Sensors aus Rot, Grün und Blau in Pixel mit voller Farbe. Meist bleibt es, wie es ist: ändern, wenn feine Details Labyrinthmuster oder falsche Farben zeigen.
+tool-demosaic-description = Macht aus dem Mosaik des Sensors vollfarbige Pixel.
+tool-demosaic-when = Meist unverändert lassen.
 tool-demosaic-control-method-label = Methode
 tool-demosaic-control-method-full = Entrasterungsmethode
 tool-demosaic-control-method-promise = Wie aus dem Farbmuster des Sensors farbige Pixel werden.
@@ -170,7 +173,8 @@ tool-demosaic-control-sharp_centre-promise = Wie weit die scharfe Mitte des Foto
 
 tool-dynamic_range-title = Dynamikbereich
     .search = AgX|Sigmoid|Filmic|Tone-Mapping|Tone Mapping|Tone-Mapper|Tone Mapper|Ansichtstransformation|Anzeigetransformation|Profil|Look|Film|Lichter retten
-tool-dynamic_range-description = Passt den großen Helligkeitsumfang der Szene an das an, was ein Bildschirm oder Druck zeigen kann, sodass Lichter sanft auslaufen und Farben natürlich wirken. Zwei Methoden: Sigmoid, die einfachere, und AgX, inspiriert von der in Blender.
+tool-dynamic_range-description = Bringt das Licht der Szene in das, was ein Bildschirm zeigen kann.
+tool-dynamic_range-when = Immer an: Es gibt dem Foto seinen Grundlook.
 tool-dynamic_range-auto_adjust = Weißpunkt und Schwarzpunkt an das Foto anpassen
 tool-dynamic_range-auto_adjust-method = Nur AgX kann sich an das Foto anpassen
 tool-dynamic_range-enable = { tool-dynamic_range-title } ein- oder ausschalten
@@ -404,7 +408,8 @@ tool-dynamic_range-control-sigmoid_output_black-promise = Die dunkelste Stufe, d
 ## Eingabefarbprofil (docs/tools/input-colour-profile.md): darktables Eingabefarbprofil, seine Beschriftungen und die Namen seiner Profile auf Deutsch. darktables Kurzinfos zu den zwei Profilen nennen die Ordner, aus denen es ICC-Dateien lädt, die Apertrust nicht liest.
 tool-input_colour_profile-title = Eingabefarbprofil
     .search = eingabefarbprofil farbprofil eingabe
-tool-input_colour_profile-description = Überführt die Farben der Kamera in den Farbraum, in dem jedes spätere Werkzeug arbeitet. Meist bleibt es bei der eigenen Matrix der Kamera.
+tool-input_colour_profile-description = Bringt die Farben der Kamera in den Arbeitsfarbraum.
+tool-input_colour_profile-when = Meist bei der eigenen Matrix der Kamera belassen.
 tool-input_colour_profile-control-input_profile-label = Eingabeprofil
 tool-input_colour_profile-control-input_profile-full = Eingabeprofil
 tool-input_colour_profile-control-input_profile-promise = Wie die RAW-Farben der Kamera gedeutet werden. Die eigene Matrix des Fotos ist die übliche Wahl; ein anderes Profil ändert, wie jede Farbe aussieht.
@@ -450,7 +455,8 @@ tool-input_colour_profile-control-gamut_clipping-option-linear_rec2020_rgb = Lin
 ## Ausgabefarbprofil (docs/tools/output-colour-profile.md): darktables Ausgabefarbprofil, seine Beschriftung und die Namen seiner Profile auf Deutsch. darktables Kurzinfo nennt die Ordner, aus denen es ICC-Dateien lädt, die Apertrust noch nicht liest.
 tool-output_colour_profile-title = Ausgabefarbprofil
     .search = ausgabefarbprofil farbprofil ausgabe export
-tool-output_colour_profile-description = Wandelt das fertige Bild in die Farben der Datei um, die du exportierst. Meist bleibt es bei sRGB, das für Bildschirme und das Web passt.
+tool-output_colour_profile-description = Wandelt das fertige Bild in die Farben der exportierten Datei um.
+tool-output_colour_profile-when = Meist bei sRGB belassen.
 tool-output_colour_profile-control-export_profile-label = Exportprofil
 tool-output_colour_profile-control-export_profile-full = Exportprofil
 tool-output_colour_profile-control-export_profile-promise = Der Farbraum der exportierten Datei. sRGB eignet sich für Bildschirme und das Web.
@@ -469,7 +475,8 @@ tool-output_colour_profile-control-export_profile-option-brg = BRG (zum Testen)
 ## Weißabgleich (docs/tools/white-balance.md): darktables Weißabgleich, seine Beschriftungen und Kurzinfos auf Deutsch.
 tool-white_balance-title = Weißabgleich
     .search = weißabgleich farbtemperatur tönung
-tool-white_balance-description = Die Farbe des Lichts, in dem das Foto aufgenommen wurde, damit Weiß weiß wird. Die Farbkalibrierung folgt ihm, außer du setzt das Licht dort.
+tool-white_balance-description = Legt die Farbe des Lichts fest, in dem das Foto entstand.
+tool-white_balance-when = Wenn Weiß nicht weiß aussieht.
 tool-white_balance-auto_adjust = Den Weißabgleich aus dem Foto setzen
 tool-white_balance-auto_adjust-too_large = Kein Licht gemessen: Das Foto ist zu groß für die Grafikkarte
 tool-white_balance-auto_adjust-no_neutral = Im Foto wurde kein neutraler Bereich gefunden; einen mit der Pipette wählen
@@ -719,7 +726,8 @@ tool-white_balance-cursor-spot-how = Auf etwas klicken, das weiß oder grau sein
 ## Objektivkorrektur (docs/tools/lens-correction.md): darktables Objektivkorrektur, ihre Beschriftungen und Kurzinfos auf Deutsch, für die eingebettete Methode und die manuelle Vignettierung.
 tool-lens_correction-title = Objektivkorrektur
     .search = objektivkorrektur|vignette|vignettierung|chromatische aberration|farbsäume|verzeichnung|verzerrung
-tool-lens_correction-description = Korrigiert Verzeichnung, Farbsäume und dunkle Ecken des Objektivs anhand der Korrekturdaten, die das RAW mitbringt.
+tool-lens_correction-description = Korrigiert Verzeichnung, Farbsäume und dunkle Ecken des Objektivs.
+tool-lens_correction-when = Meist an: Die RAW-Datei bringt ihre Korrekturen mit.
 tool-lens_correction-enable = { tool-lens_correction-title } ein- oder ausschalten
 tool-lens_correction-control-method-label = Korrekturmethode
 tool-lens_correction-control-method-full = Korrekturmethode
@@ -841,7 +849,8 @@ tool-lens_correction-warning-shading_overcorrected-promise = Der Shading-Ausglei
 ## Drehen und Perspektive (docs/tools/rotate-and-perspective.md): darktables Drehen und Perspektive, seine Beschriftungen und Kurzinfos auf Deutsch. Die Ränder, die keine Zeile zeigt, und die Worte von Geraderichten und der Struktur-Cursor sind die von Apertrust.
 tool-rotate_and_perspective-title = Drehen und Perspektive
     .search = drehen perspektive rotation stürzende linien verzerrung zuschnitt neu ausrichten
-tool-rotate_and_perspective-description = Richtet ein schiefes Foto aus und begradigt zusammenlaufende Linien. Nützlich bei einem schiefen Horizont oder wenn Gebäude nach hinten kippen.
+tool-rotate_and_perspective-description = Richtet stürzende Linien auf und den Horizont gerade.
+tool-rotate_and_perspective-when = Wenn Gebäude nach hinten kippen oder der Horizont schief ist.
 tool-rotate_and_perspective-enable = { tool-rotate_and_perspective-title } ein- oder ausschalten
 tool-rotate_and_perspective-control-rotation-label = Drehung
 tool-rotate_and_perspective-control-rotation-full = Drehung
@@ -910,7 +919,8 @@ tool-rotate_and_perspective-control-bottom_edge-promise = Wo die untere Kante de
 ## Ausrichtung (docs/tools/orientation.md): darktables Ausrichtung, seine Beschriftung, seine Knöpfe und seine Ausrichtungen unter darktables Namen auf Deutsch. darktable zeigt die gespeicherte Ausrichtung unter seiner Beschriftung Transformieren nur als das Foto selbst.
 tool-orientation-title = Ausrichtung
     .search = ausrichtung drehen rotation spiegeln
-tool-orientation-description = Dreht das Foto jeweils um eine Vierteldrehung oder spiegelt es.
+tool-orientation-description = Dreht das Foto in Vierteldrehungen oder spiegelt es.
+tool-orientation-when = Wenn ein Foto auf der Seite liegt.
 tool-orientation-enable = { tool-orientation-title } ein- oder ausschalten
 tool-orientation-control-transform-label = Transformieren
 tool-orientation-control-transform-full = Transformieren
@@ -949,7 +959,8 @@ tool-orientation-action-flip_vertically-promise = Das Bild von oben nach unten s
 ## Belichtung (docs/tools/exposure.md): darktables Belichtung, seine Beschriftungen und Kurzinfos auf Deutsch. Die Kurzinfos von Belichtung und Belichtungskorrektur aufheben sind die seiner Invariantentabelle, die von Schwarzwert-Anpassung die der Neugestaltung (Entscheidung 88).
 tool-exposure-title = Belichtung
     .search = belichtung
-tool-exposure-description = Macht das Foto heller oder dunkler, als hätte man es in der Kamera anders belichtet, und behält seine Farben. Meist das erste Werkzeug, zu dem man greift.
+tool-exposure-description = Macht das Foto heller oder dunkler, als wäre es in der Kamera anders belichtet.
+tool-exposure-when = Meist das erste Werkzeug, zu dem man greift.
 tool-exposure-enable = { tool-exposure-title } ein- oder ausschalten
 tool-exposure-auto_adjust = Die Belichtung aus dem Foto setzen
 tool-exposure-auto_adjust-automatic = Der Automatikmodus setzt die Belichtung bereits
@@ -1014,7 +1025,8 @@ tool-exposure-cursor-reference-how = Auf einen Bereich klicken, der als Referenz
 ## Farbkalibrierung (docs/tools/colour-calibration.md): darktables Farbkalibrierung, über zwei Reiter, Adaption und Mixer. Ihre Worte sind darktables, die Kurzinfos der Adaption und der Flächenfarbzuordnung seine Kurzinfos; darktable gibt seinen anderen CAT-Reglern keine, daher sagen ihre Kurzinfos, was jeder beschreibt.
 tool-colour_calibration-title = Farbkalibrierung
     .search = farbkalibrierung kanalmixer weißabgleich monochrom
-tool-colour_calibration-description = Legt die Farbe des Lichts fest, mischt die Farbkanäle oder macht das Foto schwarzweiß wie ein Film. Nützlich um einen Farbstich zu entfernen.
+tool-colour_calibration-description = Passt das Foto an die Farbe des Lichts an.
+tool-colour_calibration-when = Um einen Farbstich zu entfernen, etwa unter Straßenlaternen.
 tool-colour_calibration-auto_adjust = Das Licht aus dem Foto setzen
 tool-colour_calibration-auto_adjust-no_reading = Kein Licht gemessen: Der Weißabgleich ist aus, oder das Foto ist zu groß für die Grafikkarte
 tool-colour_calibration-auto_adjust-no_neutral = Im Foto wurde kein neutraler Bereich gefunden; einen mit der Pipette wählen
@@ -1250,7 +1262,8 @@ tool-colour_calibration-setting-patch_scale-promise = Wie viel jedes Felds geles
 ## Tonwert-Equalizer (docs/tools/tone-equalizer.md): darktables Tonwert-Equalizer, seine Beschriftungen und Kurzinfos auf Deutsch. Der volle Name eines Bandes fügt darktables Wort für seine Töne hinzu; darktable gibt einem Band keine Kurzinfo, daher sagt seine, welche Töne es korrigiert.
 tool-tone_equalizer-title = Tonwert-Equalizer
     .search = tonwert equalizer tonkurve tone-mapping tone mapping neu ausleuchten hintergrundlicht schatten lichter
-tool-tone_equalizer-description = Leuchtet die Szene neu aus: macht Bereiche je nach Helligkeit heller oder dunkler, als hättest du sie anders beleuchtet. Nützlich um Schatten zu öffnen oder einen hellen Himmel abzudunkeln.
+tool-tone_equalizer-description = Belichtet Bereiche nach ihrer Helligkeit neu.
+tool-tone_equalizer-when = Um Schatten zu öffnen oder einen hellen Himmel zu zügeln.
 tool-tone_equalizer-enable = { tool-tone_equalizer-title } ein- oder ausschalten
 tool-tone_equalizer-collapsible-zones = Zonen
 tool-tone_equalizer-control-ev_minus_8-label = −8 EV
@@ -1347,7 +1360,8 @@ tool-tone_equalizer-mark-none = –
 ## Farbbalance (docs/tools/colour-balance.md): darktables Farbbalance RGB als eigene Seite von Apertrust, ihre Beschriftungen und Kurzinfos auf Deutsch. Ein voller Name sagt, in welcher Gruppe eine kurze Beschriftung steht, wie es darktables Tastenkürzel tun.
 tool-colour_balance-title = Farbbalance
     .search = farbbalance rgb offset power slope cdl color grading farbkorrektur kontrast farbton lebendigkeit dynamik sättigung
-tool-colour_balance-description = Color Grading: tönt Schatten, Mitteltöne und Lichter getrennt voneinander, jeweils nach ihrer Zone, und stellt Lebendigkeit, Sättigung und Helligkeit des ganzen Fotos ein. Nützlich, um einem Foto eine Farbstimmung zu geben.
+tool-colour_balance-description = Tönt Schatten, Mitteltöne und Lichter getrennt.
+tool-colour_balance-when = Um einem Foto seine Farbstimmung zu geben.
 tool-colour_balance-enable = { tool-colour_balance-title } ein- oder ausschalten
 tool-colour_balance-tab-master = Allgemein
 tool-colour_balance-tab-colour_grading = Color Grading
@@ -1498,7 +1512,8 @@ tool-colour_balance-cursor-highlights_hue-how = Klicken oder einen Bereich aufzi
 ## Kurven (docs/tools/curves.md): darktables RGB-Kurve auf fünf Reitern, die gleichzeitig angewendet werden, ihre Beschriftungen und Kurzinfos auf Deutsch. Ein voller Name sagt, auf welchem Reiter eine kurze Beschriftung steht.
 tool-curves-title = Kurven
     .search = rgb kurve rgb-kurve tonkurve kurve kontrast
-tool-curves-description = Formt die Töne und Farben des Fotos mit Kurven um und macht jeden Bereich heller oder dunkler. Nützlich um den Kontrast zu verfeinern oder einen bestimmten Tonumfang einzufärben.
+tool-curves-description = Formt die Töne des Fotos mit einer Kurve um.
+tool-curves-when = Um den Kontrast fein abzustimmen oder einen Tonbereich zu tönen.
 tool-curves-enable = { tool-curves-title } ein- oder ausschalten
 tool-curves-tab-luma = Luma
 tool-curves-tab-rgb = RGB
@@ -1587,7 +1602,8 @@ tool-curves-picker-area-promise = Einen Bereich des Fotos aufziehen, um seine T�
 ## Werte (docs/tools/levels.md): darktables RGB-Werte auf vier Reitern, die gleichzeitig angewendet werden, ihre Beschriftungen und Kurzinfos auf Deutsch. Ein voller Name sagt, auf welchem Reiter eine kurze Beschriftung steht.
 tool-levels-title = Werte
     .search = rgb werte rgb-werte schwarzpunkt weißpunkt kontrast
-tool-levels-description = Legt fest, wo Schwarz, Mittelgrau und Weiß liegen, dehnt die Töne des Fotos oder verschiebt seine Mitteltöne, auf der Luminanz oder auf jedem Farbkanal. Nützlich um ein flaues Foto zum Leben zu erwecken oder einen Farbstich zu korrigieren.
+tool-levels-description = Legt fest, wo Schwarz, mittleres Grau und Weiß liegen.
+tool-levels-when = Um ein flaues Foto zu beleben.
 tool-levels-enable = { tool-levels-title } ein- oder ausschalten
 tool-levels-tab-luma = Luma
 tool-levels-tab-red = Rot
@@ -1672,7 +1688,8 @@ tool-levels-picker-whole_photo-promise = Setzt Schwarz und Weiß auf die dunkels
 ## Dunstentfernung (docs/tools/haze-removal.md): darktables Dunstentfernung, ihre Beschriftungen und Kurzinfos auf Deutsch.
 tool-haze_removal-title = Dunstentfernung
     .search = dunstentfernung dunst nebel rauch smog
-tool-haze_removal-description = Entfernt Dunst und Nebel und bringt Kontrast und Farbe in entfernten Teilen der Szene zurück. Dafür bei Landschaften greifen, die ausgewaschen aussehen.
+tool-haze_removal-description = Entfernt Dunst und Nebel und bringt Kontrast und Farbe zurück.
+tool-haze_removal-when = Für eine Landschaft, die verwaschen wirkt.
 tool-haze_removal-enable = { tool-haze_removal-title } ein- oder ausschalten
 tool-haze_removal-control-strength-label = Stärke
 tool-haze_removal-control-strength-full = Stärke
@@ -1683,7 +1700,8 @@ tool-haze_removal-control-distance-promise = Wie weit die Entfernung in die Szen
 ## Farb-Equalizer (docs/tools/colour-equalizer.md): darktables Farb-Equalizer, seine Beschriftungen und Kurzinfos auf Deutsch. Ein voller Name sagt, auf welchem Reiter eine kurze Beschriftung steht, wie es darktables Tastenkürzel tun.
 tool-colour_equalizer-title = Farb-Equalizer
     .search = farb equalizer farbzonen hsl
-tool-colour_equalizer-description = Ändert Farbton, Sättigung und Helligkeit jedes Farbtonbereichs für sich. Nützlich um Grüntöne nach Gelb zu verschieben, Blau abzudunkeln oder Hauttöne aufzuhellen.
+tool-colour_equalizer-description = Ändert Farbton, Sättigung und Helligkeit jeder Farbe.
+tool-colour_equalizer-when = Um Grün zu verschieben, Blau zu vertiefen oder nur eine Farbe zu behalten.
 tool-colour_equalizer-enable = { tool-colour_equalizer-title } ein- oder ausschalten
 tool-colour_equalizer-tab-hue = Farbton
 tool-colour_equalizer-tab-saturation = Sättigung
@@ -1791,7 +1809,8 @@ tool-colour_equalizer-picker-white_point-promise = Setzt den Weißpunkt aus der 
 ## Primärfarben (docs/tools/primaries.md): darktables RGB-Primärfarben, ihre Beschriftungen und Kurzinfos auf Deutsch.
 tool-primaries-title = Primärfarben
     .search = rgb primärfarben rgb-primärfarben primaries
-tool-primaries-description = Verschiebt das Rot, Grün und Blau, aus denen die Farben des Fotos aufgebaut sind, und damit jede daraus gemischte Farbe. Nützlich für breites, sanftes Color Grading.
+tool-primaries-description = Verschiebt Rot, Grün und Blau, aus denen jede Farbe besteht.
+tool-primaries-when = Für breite, weiche Farbkorrekturen.
 tool-primaries-enable = { tool-primaries-title } ein- oder ausschalten
 tool-primaries-control-red_hue-label = Farbton Rot
 tool-primaries-control-red_hue-full = Farbton Rot
@@ -1820,7 +1839,8 @@ tool-primaries-control-tint_purity-promise = Wie stark Grau und Weiß die Farbe 
 ## Körnung (docs/tools/grain.md): darktables Körnung, ihre Beschriftungen und Kurzinfos auf Deutsch.
 tool-grain-title = Körnung
     .search = körnung korn grain
-tool-grain-description = Fügt Korn wie das von Film hinzu, fein oder grob. Nützlich um einem Foto die Textur von Film zu verleihen.
+tool-grain-description = Fügt Korn wie bei Film hinzu, fein oder grob.
+tool-grain-when = Um einem Foto die Struktur von Film zu geben.
 tool-grain-enable = { tool-grain-title } ein- oder ausschalten
 tool-grain-control-coarseness-label = Korngröße
 tool-grain-control-coarseness-full = Korngröße
@@ -1834,7 +1854,8 @@ tool-grain-control-mid_tones_bias-promise = Hält das Korn vor allem in den Mitt
 ## Weichzeichnen (docs/tools/soften.md): darktables Weichzeichnen, seine Beschriftungen und Kurzinfos auf Deutsch.
 tool-soften-title = Weichzeichnen
     .search = weichzeichnen soften
-tool-soften-description = Fügt einen weichen Schein hinzu, indem eine unscharfe, hellere Kopie über das Foto gelegt wird. Dafür für einen verträumten Look greifen.
+tool-soften-description = Fügt ein weiches Leuchten aus einer unscharfen, helleren Kopie hinzu.
+tool-soften-when = Für einen verträumten Look.
 tool-soften-enable = { tool-soften-title } ein- oder ausschalten
 tool-soften-control-size-label = Größe
 tool-soften-control-size-full = Größe
@@ -1851,7 +1872,8 @@ tool-soften-control-mix-promise = Wie stark das Leuchten über dem Foto zu sehen
 ## Vignettierung (docs/tools/vignetting.md): darktables Vignettierung, ihre Beschriftungen und Kurzinfos auf Deutsch.
 tool-vignetting-title = Vignettierung
     .search = vignettierung vignette
-tool-vignetting-description = Dunkelt das Foto zu seinen Rändern hin ab oder hellt es auf, wie es ein Objektiv tut. Nützlich um den Blick zur Mitte zu lenken.
+tool-vignetting-description = Dunkelt das Foto zu den Rändern hin ab oder hellt es auf.
+tool-vignetting-when = Um den Blick zur Mitte zu lenken.
 tool-vignetting-enable = { tool-vignetting-title } ein- oder ausschalten
 tool-vignetting-control-size-label = Größe
 tool-vignetting-control-size-full = Größe
@@ -1891,7 +1913,8 @@ tool-vignetting-control-dithering-option-output_16_bit = 16-Bit-Ausgabe
 ## Größe, die Kurzinfo von Hilfslinien anzeigen und die zwei Zustände der Ausrichtung des Rahmens sind die von Apertrust.
 tool-crop-title = Zuschneiden
     .search = zuschneiden ausschnitt bildausschnitt crop
-tool-crop-description = Ändert den Bildausschnitt: behält den Teil des Fotos, den du wählst, in einem Seitenverhältnis oder frei.
+tool-crop-description = Behält den Teil des Fotos, den Sie wählen.
+tool-crop-when = Um die Ränder zu beschneiden oder das Format zu ändern.
 tool-crop-enable = { tool-crop-title } ein- oder ausschalten
 tool-crop-preset-aspect_ratio-label = Seitenverhältnis
 tool-crop-preset-aspect_ratio-full = Seitenverhältnis
@@ -1978,7 +2001,8 @@ tool-crop-control-aspect_second_term-promise = Die kleinere Zahl des Seitenverh�
 ## Töne (docs/tools/tones.md): Apertrusts eigenes Werkzeug (Entscheidung 131).
 tool-tones-title = Töne
     .search = töne lichter schatten weißtöne schwarztöne ton hell dunkel
-tool-tones-description = Macht die Lichter, Schatten, Weißtöne und Schwarztöne des Fotos heller oder dunkler, jeweils nach dem eigenen Bereich des Fotos platziert. Dafür nach der Belichtung greifen.
+tool-tones-description = Macht Lichter, Schatten, Weiß- und Schwarztöne heller oder dunkler.
+tool-tones-when = Nach der Belichtung, um das Licht auszugleichen.
 tool-tones-enable = { tool-tones-title } ein- oder ausschalten
 tool-tones-control-highlights-label = Lichter
 tool-tones-control-highlights-full = Lichter
@@ -1993,12 +2017,22 @@ tool-tones-control-blacks-label = Schwarztöne
 tool-tones-control-blacks-full = Schwarztöne
 tool-tones-control-blacks-promise = Öffnet die tiefsten Töne des Fotos (+) oder vertieft sie (−).
 ## Wofür jedes Hilfswerkzeug da ist, und die Worte der Kurzinfo einer Kopfzeile (docs/gui.md, The header's tooltip): der Satz eines Hilfswerkzeugs, tool-<utility>-description; wofür ein Werkzeug da ist und worauf es arbeitet, nach darktables Zweck, Eingabe und Ausgabe, tool-kind-<kind> und tool-works-<place>; und darktables Eingabe-, Verarbeitungs- und Ausgabezeilen Wort für Wort, tool-fact-<darktables Worte>, jede einer von darktables eigenen Texten.
-tool-scopes-description = Zeigt, wie die Töne und Farben des Fotos verteilt sind: Histogramm, Waveform, RGB-Parade oder Vektorskop. Nützlich um Belichtung und Farbe beim Bearbeiten zu beurteilen.
-tool-history-description = Listet jede Änderung an der Bearbeitung des Fotos auf, die neueste zuerst. Nützlich um zu einem früheren Schritt zurückzugehen.
-tool-metadata-description = Zeigt, was die Kamera zu den ausgewählten Fotos aufgezeichnet hat, und lässt dich Titel, Beschreibung, Urheber, Rechte und Ort dazu schreiben.
-tool-info-description = Name, Datum, Kamera und Belichtung des aktiven Fotos auf einen Blick.
-tool-styles-description = Listet die Stile des Fotos auf, dann jeden Stil, den du erstellt hast. Ein Stil ist ein gespeicherter Satz von Bearbeitungen; nützlich, um einem Foto mit einem Klick einen Look zu geben.
-tool-import-description = Kopiert Fotos von einer Karte oder aus einem Ordner in einen Ordner von dir und lässt die Quelle, wie sie ist.
+tool-scopes-description = Zeigt, wie sich Töne und Farben des Fotos verteilen.
+tool-scopes-when = Um Belichtung und Farbe beim Bearbeiten zu beurteilen.
+tool-history-description = Listet jede Änderung der Bearbeitung auf, die neueste zuerst.
+tool-history-when = Um zu einem früheren Schritt zurückzukehren.
+tool-metadata-description = Zeigt, was die Kamera über die ausgewählten Fotos aufgezeichnet hat.
+tool-metadata-when = Um ihnen Titel, Urheber, Rechte oder Ort zu geben.
+tool-info-description = Name, Datum, Kamera und Belichtung des aktiven Fotos.
+tool-info-when = Um zu prüfen, wie ein Foto entstand.
+tool-styles-description = Listet die Stile auf dem Foto und alle Stile auf, die Sie erstellt haben.
+tool-styles-when = Um einem Foto mit einem Klick einen gespeicherten Look zu geben.
+tool-import-description = Kopiert Fotos von einer Karte oder einem Ordner in einen Ordner von Ihnen.
+tool-import-when = Um neue Fotos hinzuzufügen, ohne die Quelle zu ändern.
+tool-collections-description = Wählt, welche Fotos der Browser zeigt.
+tool-collections-when = Um einen Ordner mit Fotos zu öffnen.
+tool-export-description = Speichert die ausgewählten Fotos als Bilddateien.
+tool-export-when = Um Ihre Fotos zu teilen, zu drucken oder zu versenden.
 tool-kind-corrective = Behebt ein Problem
 tool-kind-creative = Schafft einen Look
 tool-kind-corrective-and-creative = Behebt ein Problem und formt den Look
@@ -2010,6 +2044,10 @@ tool-works-scene = Das Licht, wie aufgenommen
 tool-works-scene-to-display = Vom Licht, wie aufgenommen, bis zum fertigen Bild
 
 tool-works-display = Das fertige Bild
+tool-tag-raw = RAW-Daten
+tool-tag-scene = Aufgenommenes Licht
+tool-tag-scene-to-display = Aufgenommenes Licht → Endgültige Töne
+tool-tag-display = Endgültige Töne
 tool-fact-linear-raw-scene-referred = linear, RAW, szenenbezogen
 tool-fact-linear-raw = linear, RAW
 tool-fact-reconstruction-raw = Rekonstruktion, RAW

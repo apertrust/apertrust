@@ -28,7 +28,8 @@
 
 tool-raw_black_white_point-title = Raw Black/White Point
     .search = raw black/white point
-tool-raw_black_white_point-description = Sets where black and white lie in the camera’s raw data, as the sensor recorded them. Usually left as it is: change it only with great care.
+tool-raw_black_white_point-description = Sets where black and white lie in the raw data.
+tool-raw_black_white_point-when = Usually left as it is: change it with great care.
 tool-raw_black_white_point-control-black_level_0-label = Black level 0
 tool-raw_black_white_point-control-black_level_0-full = Black level 0
 tool-raw_black_white_point-control-black_level_0-promise = The raw value counted as black for the sensor pixels at the top left of each 2 by 2 block. Raising it darkens the shadows.
@@ -57,7 +58,8 @@ tool-raw_black_white_point-warning-invalid_white_point-promise = The white point
 
 tool-highlight_reconstruction-title = Highlight Reconstruction
     .search = highlight reconstruction
-tool-highlight_reconstruction-description = Keeps clipped highlights from turning magenta and tries to recover their colour. Reach for it when the brightest areas look flat or tinted.
+tool-highlight_reconstruction-description = Keeps clipped highlights from turning magenta.
+tool-highlight_reconstruction-when = When the brightest areas look flat or tinted.
 tool-highlight_reconstruction-enable = Turn { tool-highlight_reconstruction-title } on or off
 tool-highlight_reconstruction-control-method-label = Method
 tool-highlight_reconstruction-control-method-full = Method
@@ -119,7 +121,8 @@ tool-highlight_reconstruction-control-diameter_of_reconstruction-option-px_4096 
 
 tool-demosaic-title = Demosaic
     .search = demosaic
-tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue into full-colour pixels. Usually left as it is: change it when fine detail shows mazes or false colour.
+tool-demosaic-description = Turns the sensor’s mosaic into full-colour pixels.
+tool-demosaic-when = Usually left as it is.
 tool-demosaic-control-method-label = Method
 tool-demosaic-control-method-full = Demosaicing method
 tool-demosaic-control-method-promise = How the sensor's pattern is turned into colour pixels.
@@ -197,7 +200,8 @@ tool-demosaic-control-sharp_centre-promise = How far the sharp middle of the pho
 
 tool-dynamic_range-title = Dynamic Range
     .search = AgX|sigmoid|filmic|tone mapping|tone mapper|view transform|display transform|profile|look|film|highlight recovery
-tool-dynamic_range-description = Fits the scene’s wide range of light into what a screen or print can show, so highlights roll off smoothly and colours look natural. Two methods: Sigmoid, the simpler, and AgX, inspired by Blender’s.
+tool-dynamic_range-description = Fits the scene’s light into what a screen can show.
+tool-dynamic_range-when = Always on: it gives the photo its base look.
 tool-dynamic_range-auto_adjust = Fit the White point and Black point to the photo
 tool-dynamic_range-auto_adjust-method = Only AgX can fit itself to the photo
 tool-dynamic_range-enable = Turn { tool-dynamic_range-title } on or off
@@ -442,7 +446,8 @@ tool-dynamic_range-control-sigmoid_output_black-promise = The darkest level the 
 
 tool-input_colour_profile-title = Input Colour Profile
     .search = input color profile
-tool-input_colour_profile-description = Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix.
+tool-input_colour_profile-description = Takes the camera’s colours into the working space.
+tool-input_colour_profile-when = Usually left at the camera’s own matrix.
 tool-input_colour_profile-control-input_profile-label = Input profile
 tool-input_colour_profile-control-input_profile-full = Input profile
 tool-input_colour_profile-control-input_profile-promise = How the camera's raw colours are interpreted. The photo's own matrix is the usual choice; another profile changes how every colour looks.
@@ -492,7 +497,8 @@ tool-input_colour_profile-control-gamut_clipping-option-linear_rec2020_rgb = Lin
 
 tool-output_colour_profile-title = Output Colour Profile
     .search = output color profile
-tool-output_colour_profile-description = Converts the finished picture into the colours of the file you export. Usually left at sRGB, which suits screens and the web.
+tool-output_colour_profile-description = Converts the finished picture into the colours of the file you export.
+tool-output_colour_profile-when = Usually left at sRGB.
 tool-output_colour_profile-control-export_profile-label = Export profile
 tool-output_colour_profile-control-export_profile-full = Export profile
 tool-output_colour_profile-control-export_profile-promise = The colour space of the exported file. sRGB suits screens and the web.
@@ -514,7 +520,8 @@ tool-output_colour_profile-control-export_profile-option-brg = BRG (for testing)
 
 tool-white_balance-title = White Balance
     .search = white balance
-tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white. Colour Calibration follows it unless you set the light there.
+tool-white_balance-description = Sets the colour of the light the photo was taken in.
+tool-white_balance-when = When white does not look white.
 tool-white_balance-auto_adjust = Set the white balance from the photo
 tool-white_balance-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
 tool-white_balance-auto_adjust-too_large = No light measured: the photo is too large for the graphics card
@@ -776,7 +783,8 @@ tool-white_balance-cursor-spot-how = Click something that should be white or gre
 
 tool-lens_correction-title = Lens Correction
     .search = lens correction|vignette|chromatic aberrations|distortion
-tool-lens_correction-description = Corrects the lens’s distortion, colour fringes and dark corners, from the corrections the raw carries.
+tool-lens_correction-description = Corrects the lens’s distortion, colour fringes and dark corners.
+tool-lens_correction-when = Usually on: the raw carries its corrections.
 tool-lens_correction-enable = Turn { tool-lens_correction-title } on or off
 tool-lens_correction-control-method-label = Correction method
 tool-lens_correction-control-method-full = Correction method
@@ -902,7 +910,8 @@ tool-lens_correction-warning-shading_overcorrected-promise = The camera’s shad
 
 tool-rotate_and_perspective-title = Rotate and Perspective
     .search = rotate and perspective|rotation|keystone|distortion|crop|reframe
-tool-rotate_and_perspective-description = Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back.
+tool-rotate_and_perspective-description = Straightens converging lines and levels the horizon.
+tool-rotate_and_perspective-when = When buildings lean back, or a horizon slopes.
 tool-rotate_and_perspective-enable = Turn { tool-rotate_and_perspective-title } on or off
 tool-rotate_and_perspective-control-rotation-label = Rotation
 tool-rotate_and_perspective-control-rotation-full = Rotation
@@ -975,7 +984,8 @@ tool-rotate_and_perspective-control-bottom_edge-promise = Where the crop's botto
 
 tool-orientation-title = Orientation
     .search = orientation|rotation|flip|mirror
-tool-orientation-description = Turns the photo a quarter turn at a time, or mirrors it. Reach for it when a photo shows on its side.
+tool-orientation-description = Turns the photo a quarter turn at a time, or mirrors it.
+tool-orientation-when = When a photo shows on its side.
 tool-orientation-enable = Turn { tool-orientation-title } on or off
 tool-orientation-control-transform-label = Transform
 tool-orientation-control-transform-full = Transform
@@ -1024,7 +1034,8 @@ tool-orientation-cursor-flip_vertically-how = Click the photo to mirror it top t
 
 tool-exposure-title = Exposure
     .search = exposure
-tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colours. Usually the first tool to reach for.
+tool-exposure-description = Brightens or darkens the photo, as if exposed differently in the camera.
+tool-exposure-when = Usually the first tool to reach for.
 tool-exposure-enable = Turn { tool-exposure-title } on or off
 tool-exposure-auto_adjust = Set the exposure from the photo
 tool-exposure-auto_adjust-automatic = Automatic mode already sets the exposure
@@ -1115,7 +1126,8 @@ tool-exposure-cursor-reference-how = Click an area to keep as the reference, or 
 
 tool-colour_calibration-title = Colour Calibration
     .search = color calibration|channel mixer|white balance|monochrome
-tool-colour_calibration-description = Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast.
+tool-colour_calibration-description = Adapts the photo to the colour of the light.
+tool-colour_calibration-when = To remove a colour cast, as under street lights.
 tool-colour_calibration-auto_adjust = Set the light from the photo
 tool-colour_calibration-auto_adjust-no_reading = No light measured: White Balance is off, or the photo is too large for the graphics card
 tool-colour_calibration-auto_adjust-no_neutral = No neutral area found in the photo; pick one with the picker
@@ -1369,7 +1381,8 @@ tool-colour_calibration-setting-patch_scale-promise = How much of each patch is 
 
 tool-tone_equalizer-title = Tone Equalizer
     .search = tone equalizer|tone curve|tone mapping|relight|background light|shadows highlights
-tool-tone_equalizer-description = Relights the scene: brightens or darkens areas by how bright they are, as if you had lit it differently. Reach for it to open shadows or hold back a bright sky.
+tool-tone_equalizer-description = Relights areas by how bright they are.
+tool-tone_equalizer-when = To open the shadows or hold back a bright sky.
 tool-tone_equalizer-enable = Turn { tool-tone_equalizer-title } on or off
 tool-tone_equalizer-collapsible-zones = Zones
 tool-tone_equalizer-control-ev_minus_8-label = −8 EV
@@ -1472,7 +1485,8 @@ tool-tone_equalizer-mark-none = –
 
 tool-colour_balance-title = Colour Balance
     .search = color balance rgb|colour balance rgb|offset power slope|cdl|color grading|colour grading|contrast|hue|vibrance|saturation
-tool-colour_balance-description = Grades colour: tints the shadows, mid-tones and highlights separately, each picked out by its zone, and sets the whole photo's vibrance, saturation and brightness. Reach for it to give a photo its colour mood.
+tool-colour_balance-description = Tints the shadows, mid-tones and highlights apart.
+tool-colour_balance-when = To give a photo its colour mood.
 tool-colour_balance-enable = Turn { tool-colour_balance-title } on or off
 tool-colour_balance-tab-master = Master
 tool-colour_balance-tab-colour_grading = Colour grading
@@ -1626,7 +1640,8 @@ tool-colour_balance-cursor-highlights_hue-how = Click, or drag over an area, to 
 
 tool-curves-title = Curves
     .search = rgb curve|tone curve|curve|contrast
-tool-curves-description = Reshapes the photo’s tones and colours with curves, brightening or darkening any range of them. Reach for it to fine-tune contrast or tint a range of tones.
+tool-curves-description = Reshapes the photo’s tones with a curve.
+tool-curves-when = To fine-tune contrast, or tint a range of tones.
 tool-curves-enable = Turn { tool-curves-title } on or off
 tool-curves-tab-luma = Luma
 tool-curves-tab-rgb = RGB
@@ -1723,7 +1738,8 @@ tool-curves-picker-area-promise = Drag over an area of the photo to shade its to
 
 tool-levels-title = Levels
     .search = rgb levels|levels|black point|white point|contrast
-tool-levels-description = Sets where black, middle grey and white fall, stretching the photo’s tones or shifting its mid-tones, on luminance or on each colour channel. Reach for it to bring a flat photo to life or to correct a colour cast.
+tool-levels-description = Sets where black, middle grey and white fall.
+tool-levels-when = To bring a flat photo to life.
 tool-levels-enable = Turn { tool-levels-title } on or off
 tool-levels-tab-luma = Luma
 tool-levels-tab-red = Red
@@ -1813,7 +1829,8 @@ tool-levels-picker-whole_photo-promise = Sets black and white to the photo’s d
 
 tool-haze_removal-title = Haze Removal
     .search = haze removal|dehaze|defog|smoke|smog
-tool-haze_removal-description = Removes haze and fog, bringing back contrast and colour in distant parts of the scene. Reach for it on landscapes that look washed out.
+tool-haze_removal-description = Clears haze and fog, bringing back contrast and colour.
+tool-haze_removal-when = For a landscape that looks washed out.
 tool-haze_removal-enable = Turn { tool-haze_removal-title } on or off
 tool-haze_removal-control-strength-label = Strength
 tool-haze_removal-control-strength-full = Strength
@@ -1828,7 +1845,8 @@ tool-haze_removal-control-distance-promise = How far into the scene the removal 
 
 tool-colour_equalizer-title = Colour Equalizer
     .search = color equalizer|color zones|hsl
-tool-colour_equalizer-description = Changes the hue, saturation and lightness of each range of hues on its own. Reach for it to turn greens towards yellow, deepen blues or brighten skin.
+tool-colour_equalizer-description = Changes the hue, saturation and lightness of each colour.
+tool-colour_equalizer-when = To turn greens, deepen blues, or keep one colour alone.
 tool-colour_equalizer-enable = Turn { tool-colour_equalizer-title } on or off
 tool-colour_equalizer-tab-hue = Hue
 tool-colour_equalizer-tab-saturation = Saturation
@@ -1938,7 +1956,8 @@ tool-colour_equalizer-picker-white_point-promise = Sets White point from the bri
 
 tool-primaries-title = Primaries
     .search = rgb primaries
-tool-primaries-description = Shifts the red, green and blue the photo's colours are built from, which moves every colour made of them. Reach for it for broad, smooth colour grading.
+tool-primaries-description = Shifts the red, green and blue every colour is made of.
+tool-primaries-when = For broad, smooth colour grading.
 tool-primaries-enable = Turn { tool-primaries-title } on or off
 tool-primaries-control-red_hue-label = Red hue
 tool-primaries-control-red_hue-full = Red hue
@@ -1970,7 +1989,8 @@ tool-primaries-control-tint_purity-promise = How strongly greys and whites take 
 
 tool-grain-title = Grain
     .search = grain
-tool-grain-description = Adds grain like that of film, fine or coarse. Reach for it to give a photo the texture of film.
+tool-grain-description = Adds grain like that of film, fine or coarse.
+tool-grain-when = To give a photo the texture of film.
 tool-grain-enable = Turn { tool-grain-title } on or off
 tool-grain-control-coarseness-label = Coarseness
 tool-grain-control-coarseness-full = Coarseness
@@ -1987,7 +2007,8 @@ tool-grain-control-mid_tones_bias-promise = Keeps the grain mostly in the mid-to
 
 tool-soften-title = Soften
     .search = soften
-tool-soften-description = Adds a soft glow by blending a blurred, brighter copy over the photo. Reach for it for a dreamy look.
+tool-soften-description = Adds a soft glow from a blurred, brighter copy.
+tool-soften-when = For a dreamy look.
 tool-soften-enable = Turn { tool-soften-title } on or off
 tool-soften-control-size-label = Size
 tool-soften-control-size-full = Size
@@ -2007,7 +2028,8 @@ tool-soften-control-mix-promise = How strongly the glow shows over the photo. At
 
 tool-vignetting-title = Vignetting
     .search = vignetting
-tool-vignetting-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the centre.
+tool-vignetting-description = Darkens or lightens the photo towards its edges.
+tool-vignetting-when = To draw the eye to the centre.
 tool-vignetting-enable = Turn { tool-vignetting-title } on or off
 tool-vignetting-control-size-label = Size
 tool-vignetting-control-size-full = Size
@@ -2051,7 +2073,8 @@ tool-vignetting-control-dithering-option-output_16_bit = 16-bit output
 
 tool-crop-title = Crop
     .search = crop|reframe|distortion
-tool-crop-description = Changes the framing: keeps the part of the photo you choose, at an aspect or freehand.
+tool-crop-description = Keeps the part of the photo you choose.
+tool-crop-when = To trim the edges, or change the shape.
 tool-crop-enable = Turn { tool-crop-title } on or off
 tool-crop-preset-aspect_ratio-label = Aspect ratio
 tool-crop-preset-aspect_ratio-full = Aspect ratio
@@ -2144,7 +2167,8 @@ tool-crop-control-aspect_second_term-promise = The smaller number of the aspect,
 
 tool-tones-title = Tones
     .search = tones|highlights|shadows|whites|blacks|tone|light|dark
-tool-tones-description = Brightens or darkens the photo's highlights, shadows, whites and blacks, each placed by the photo's own range. Reach for it after Exposure.
+tool-tones-description = Brightens or darkens the highlights, shadows, whites and blacks.
+tool-tones-when = After Exposure, to balance the light.
 tool-tones-enable = Turn { tool-tones-title } on or off
 tool-tones-control-highlights-label = Highlights
 tool-tones-control-highlights-full = Highlights
@@ -2165,12 +2189,22 @@ tool-tones-control-blacks-promise = Opens the photo's deepest tones (+) or deepe
 ## and tool-works-<place>; and darktable's input, process and output lines word for
 ## word, tool-fact-<darktable's words>, each one of darktable's own strings.
 
-tool-scopes-description = Shows how the photo’s tones and colours are spread: histogram, waveform, RGB parade or vectorscope. Reach for it to judge exposure and colour as you edit.
-tool-history-description = Lists every change to the photo’s edit, newest first. Reach for it to go back to an earlier step.
-tool-metadata-description = Shows what the camera recorded about the selected photos, and lets you write a title, description, creator, rights and place for them.
-tool-info-description = The active photo’s name, date, camera and exposure at a glance.
-tool-styles-description = Lists the styles on the photo, then every style you have made. A style is a saved set of edits; reach for one to give a photo a look in one click.
-tool-import-description = Copies photos from a card or a folder into a folder of yours, leaving the source as it is.
+tool-scopes-description = Shows how the photo’s tones and colours are spread.
+tool-scopes-when = To judge exposure and colour as you edit.
+tool-history-description = Lists every change to the photo’s edit, newest first.
+tool-history-when = To go back to an earlier step.
+tool-metadata-description = Shows what the camera recorded about the selected photos.
+tool-metadata-when = To give them a title, creator, rights or place.
+tool-info-description = The active photo’s name, date, camera and exposure.
+tool-info-when = To check how a photo was taken.
+tool-styles-description = Lists the styles on the photo, and every style you have made.
+tool-styles-when = To give a photo a saved look in one click.
+tool-import-description = Copies photos from a card or a folder into a folder of yours.
+tool-import-when = To bring new photos in, leaving the source as it is.
+tool-collections-description = Chooses which photos the Browser shows.
+tool-collections-when = To open a folder of photos.
+tool-export-description = Saves the selected photos as image files.
+tool-export-when = To share, print or send your photos.
 
 tool-kind-corrective = Fixes a problem
 tool-kind-creative = Creates a look
@@ -2183,6 +2217,10 @@ tool-works-raw = The camera’s raw data
 tool-works-scene = The light as captured
 tool-works-scene-to-display = From the light as captured to the finished picture
 tool-works-display = The finished picture
+tool-tag-raw = Raw data
+tool-tag-scene = Captured light
+tool-tag-scene-to-display = Captured light → Final tones
+tool-tag-display = Final tones
 
 tool-fact-linear-raw-scene-referred = linear, raw, scene-referred
 tool-fact-linear-raw = linear, raw

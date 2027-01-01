@@ -183,6 +183,10 @@ section-about-input = Input
 section-about-process = Process
 section-about-output = Output
 section-about-row = { $label }: { $value }
+section-about-before = Before
+section-about-after = After
+section-about-mosaic = Mosaic
+section-about-guide = { $tool } in the Guide
 # The tooltip of a choice's option drawn disabled, as one darktable lists that is not
 # ported yet.
 choice-option-later = Coming in a later version
