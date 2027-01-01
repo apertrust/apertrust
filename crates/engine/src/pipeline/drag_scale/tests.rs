@@ -77,13 +77,15 @@ fn viewport((width, height): (u32, u32)) -> Plan {
 
 /// A case: the state before, the gesture's choice where a step's passes have times,
 /// the cost of the step planned by them, whether `at` plans, then the bounds planned,
-/// whether in the frozen layout, the state after, and its name.
+/// whether in the frozen layout, whether the fitted plan was made, the state after, and
+/// its name.
 type Case = (
     Lowering,
     Option<Lowering>,
     Option<DragCost>,
     bool,
     (u32, u32),
+    bool,
     bool,
     Lowering,
     &'static str,
@@ -93,7 +95,8 @@ type Case = (
 /// scale, a choice at the lowered one on trial, frozen or not, a trial kept where its
 /// step pays and left for the fitted scale where it does not, a decided scale at the
 /// lowered one, frozen in the frozen layout at its scale, and a plan that fails exact
-/// at the fitted scale from then on.
+/// at the fitted scale from then on. A step that keeps a lower scale or the frozen
+/// layout never makes the fitted plan; every other does.
 #[test]
 fn a_lowering_plans_each_step_as_it_chose() {
     let (undecided, fitted, low) = (
@@ -114,6 +117,12 @@ fn a_lowering_plans_each_step_as_it_chose() {
         fitted_ms: 100.0,
         steady: false,
     };
+    let frozen_steady = Lowering::Trying {
+        scale: 0.25,
+        frozen: true,
+        fitted_ms: 100.0,
+        steady: true,
+    };
     let quarter = lowered(BOUNDS, 0.25);
     let ms = |scaled_ms| {
         Some(DragCost {
@@ -123,26 +132,27 @@ fn a_lowering_plans_each_step_as_it_chose() {
     };
     #[rustfmt::skip]
     let cases: &[Case] = &[
-        (undecided, None, None, true, BOUNDS, false, undecided, "no times yet"),
-        (undecided, Some(low), None, true, quarter, false, trying, "the choice, on trial"),
-        (undecided, Some(fitted), None, true, BOUNDS, false, fitted, "chosen exact"),
-        (undecided, Some(frozen), None, true, BOUNDS, true, frozen, "chosen frozen"),
-        (undecided, Some(frozen_low), None, true, quarter, true, frozen_trying, "frozen, lowered, on trial"),
-        (fitted, Some(low), None, true, BOUNDS, false, fitted, "decided fitted"),
-        (trying, None, None, true, quarter, false, trying, "a trial with no times yet"),
-        (trying, None, ms(75.0), true, quarter, false, low, "a trial that pays, at its edge"),
-        (trying, None, ms(75.1), true, BOUNDS, false, fitted, "a trial that does not pay"),
-        (trying, None, ms(100.0), true, BOUNDS, false, fitted, "a pass no scale shortens"),
-        (low, None, ms(100.0), true, quarter, false, low, "decided lowered, held"),
-        (frozen, None, None, true, BOUNDS, true, frozen, "decided frozen, held"),
-        (frozen_low, None, None, true, quarter, true, frozen_low, "frozen, lowered, held"),
-        (undecided, Some(low), None, false, BOUNDS, false, fitted, "the choice fails"),
-        (undecided, Some(frozen), None, false, BOUNDS, false, fitted, "the freeze fails"),
-        (low, None, None, false, BOUNDS, false, fitted, "a held scale fails"),
-        (trying, None, None, false, BOUNDS, false, fitted, "a trial's scale fails"),
-        (frozen_low, None, None, false, BOUNDS, false, fitted, "a held freeze fails"),
+        (undecided, None, None, true, BOUNDS, false, true, undecided, "no times yet"),
+        (undecided, Some(low), None, true, quarter, false, true, trying, "the choice, on trial"),
+        (undecided, Some(fitted), None, true, BOUNDS, false, true, fitted, "chosen exact"),
+        (undecided, Some(frozen), None, true, BOUNDS, true, true, frozen, "chosen frozen"),
+        (undecided, Some(frozen_low), None, true, quarter, true, true, frozen_trying, "frozen, lowered, on trial"),
+        (fitted, Some(low), None, true, BOUNDS, false, true, fitted, "decided fitted"),
+        (trying, None, None, true, quarter, false, false, trying, "a trial with no times yet"),
+        (frozen_trying, None, None, true, quarter, true, false, frozen_steady, "a frozen trial's first step"),
+        (trying, None, ms(75.0), true, quarter, false, false, low, "a trial that pays, at its edge"),
+        (trying, None, ms(75.1), true, BOUNDS, false, true, fitted, "a trial that does not pay"),
+        (trying, None, ms(100.0), true, BOUNDS, false, true, fitted, "a pass no scale shortens"),
+        (low, None, ms(100.0), true, quarter, false, false, low, "decided lowered, held"),
+        (frozen, None, None, true, BOUNDS, true, false, frozen, "decided frozen, held"),
+        (frozen_low, None, None, true, quarter, true, false, frozen_low, "frozen, lowered, held"),
+        (undecided, Some(low), None, false, BOUNDS, false, true, fitted, "the choice fails"),
+        (undecided, Some(frozen), None, false, BOUNDS, false, true, fitted, "the freeze fails"),
+        (low, None, None, false, BOUNDS, false, true, fitted, "a held scale fails"),
+        (trying, None, None, false, BOUNDS, false, true, fitted, "a trial's scale fails"),
+        (frozen_low, None, None, false, BOUNDS, false, true, fitted, "a held freeze fails"),
     ];
-    for &(from, choice, cost, plans, bounds, in_frozen_layout, to, case) in cases {
+    for &(from, choice, cost, plans, bounds, in_frozen_layout, made, to, case) in cases {
         let mut lowering = from;
         let frozen_layout = Cell::new(false);
         let at = |scale: Option<f64>, frozen: bool| match plans {
@@ -164,9 +174,17 @@ fn a_lowering_plans_each_step_as_it_chose() {
         };
         let mut memory = DragMemory::default();
         let judge = DragJudge::new(|_| cost, pays, memory.of("sample"));
-        let plan = lowering.plan(viewport(BOUNDS), |plan| plan, at, choose, judge);
+        let fitted_made = Cell::new(false);
+        let fitted = || {
+            fitted_made.set(true);
+            Ok(viewport(BOUNDS))
+        };
+        let plan = lowering
+            .plan(fitted, |plan| plan, at, choose, judge)
+            .unwrap();
         assert_eq!(viewport_bounds(plan.pipe), Some(bounds), "{case}");
         assert_eq!(frozen_layout.get(), in_frozen_layout, "{case}");
+        assert_eq!(fitted_made.get(), made, "{case}");
         assert_eq!(lowering, to, "{case}");
     }
 }
@@ -215,7 +233,8 @@ fn gesture(
             })
         };
         let judge = DragJudge::new(step, pays, memory.of("sample"));
-        let plan = state.plan(viewport(BOUNDS), |plan| plan, at, choose, judge);
+        let fitted = || Ok(viewport(BOUNDS));
+        let plan = state.plan(fitted, |plan| plan, at, choose, judge).unwrap();
         states.push(state);
         last = (viewport_bounds(plan.pipe).unwrap(), frozen_layout.get());
     }

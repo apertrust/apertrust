@@ -429,10 +429,16 @@ async fn gesture(
     for (k, step) in steps.iter().enumerate() {
         let start = Instant::now();
         let stepped = instances(base, changes, step.fraction);
-        let fitted = plan.fitted(&stepped)?;
-        memory.within(&fitted);
-        let previous = Some(pipeline.plan());
         let dragging = !step.done;
+        // A lowered or frozen step plans at its own scale and in its layout alone, as the
+        // session's does: the fitted plan only where it falls back to it.
+        let keeps = dragging && lowering.approximate();
+        let fitted = (!keeps).then(|| plan.fitted(&stepped)).transpose()?;
+        if let Some(fitted) = &fitted {
+            memory.within(fitted);
+        }
+        let fitted = || fitted.map_or_else(|| plan.fitted(&stepped), Ok);
+        let previous = Some(pipeline.plan());
         let mut hold = |planned: pipeline::Plan| {
             // At the plan's own bounds, a lowered drag's too, in its layout.
             let pipe = planned.pipe;
@@ -454,10 +460,10 @@ async fn gesture(
             };
             let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
             let judge = DragJudge::new(cost, pipeline::pays, memory.of(&tool));
-            lowering.plan(fitted, hold, at, choose, judge)
+            lowering.plan(fitted, hold, at, choose, judge)?
         } else {
             lowering = Lowering::default();
-            hold(fitted)
+            hold(fitted()?)
         };
         let plan_ms = ms(start);
         let held = (holding.scale()).map_or(String::new(), |scale| format!(", held at {scale:.4}"));

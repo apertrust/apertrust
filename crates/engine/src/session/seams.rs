@@ -173,6 +173,12 @@ pub(super) struct Seams {
     /// Whether a test's drag's trials fail, whatever the GPU's times, as a lower scale
     /// that does not pay; else, with a budget set, they pay (decision 132).
     pub(super) trials_fail: bool,
+    /// Whether every render plans the fitted viewport first, a lowered or frozen drag's
+    /// step too: the session whose frames a step that keeps to its own plan is checked
+    /// against (decisions 132 and 176).
+    pub(super) plans_fitted: bool,
+    /// How many fitted plans of the viewport the live renders have made.
+    pub(super) fitted_plans: usize,
     /// Where the sample photos' releases are looked up and got, in place of
     /// `samples::DOWNLOADS`.
     pub(super) samples_downloads: Option<String>,

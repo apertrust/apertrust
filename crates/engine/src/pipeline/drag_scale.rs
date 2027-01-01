@@ -271,33 +271,36 @@ impl Lowering {
         self.scale().is_some() || self.frozen()
     }
 
-    /// The plan a step of the gesture renders, `fitted` the plan of the viewport's bounds:
+    /// The plan a step of the gesture renders, `fitted` making the plan of the viewport's
+    /// bounds:
     ///
     /// - decided lowered or frozen, the plan `at` makes at its scale, the viewport's bounds
     ///   times it ([`lowered`]), `None` the fitted scale, in the frozen layout where frozen;
     ///   while a lower scale is a trial whose last step was steady, once `judge`'s `cost`
     ///   gives the cost of that plan as `hold` takes it, its `keep` is asked with the GPU
     ///   time of the step one level sharper and this one's, and where it says no the
-    ///   gesture goes one level sharper for good, to `fitted` or, frozen, to its plan in
-    ///   the frozen layout; the verdict is added to its `trials`;
-    /// - undecided, `fitted`, unless `choose` gives the gesture's choice for it, `fitted`
-    ///   as `hold` takes it, by the step's cost by its passes' last times
+    ///   gesture goes one level sharper for good, to `fitted`'s plan or, frozen, to its
+    ///   plan in the frozen layout; the verdict is added to its `trials`;
+    /// - undecided, `fitted`'s plan, unless `choose` gives the gesture's choice for it, that
+    ///   plan as `hold` takes it, by the step's cost by its passes' last times
     ///   ([`Lowering::choose`]); `None` while a pass has no time; a lower scale it gives,
     ///   frozen or not, is a trial, unless `judge`'s `trials` hold its verdict, which the
     ///   gesture then takes at once;
-    /// - otherwise `fitted`.
+    /// - otherwise `fitted`'s plan.
     ///
     /// Each plan goes through `hold`, decision 16's hold through a geometry drag, which is
     /// handed the lowered plan as the fitted one, so one scale is held. Where `at` fails,
-    /// the gesture stays exact at the fitted scale.
+    /// the gesture stays exact at the fitted scale. `fitted` is called only for a plan the
+    /// step renders or chooses from: a lowered or frozen step that keeps its scale and
+    /// layout never makes the fitted plan. Its error is the step's.
     pub fn plan(
         &mut self,
-        fitted: Plan,
+        fitted: impl FnOnce() -> Result<Plan, PlanError>,
         mut hold: impl FnMut(Plan) -> Plan,
         at: impl Fn(Option<f64>, bool) -> Result<Plan, PlanError>,
         choose: impl FnOnce(&Plan) -> Option<DragChosen>,
         judge: DragJudge<'_, impl FnOnce(&Plan) -> Option<DragCost>, impl FnOnce(f64, f64) -> bool>,
-    ) -> Plan {
+    ) -> Result<Plan, PlanError> {
         let DragJudge {
             cost,
             keep,
@@ -313,7 +316,7 @@ impl Lowering {
         };
         if self.approximate() {
             let Some(plan) = planned(self) else {
-                return hold(fitted);
+                return Ok(hold(fitted()?));
             };
             let held = hold(plan);
             let Lowering::Trying {
@@ -323,7 +326,7 @@ impl Lowering {
                 steady,
             } = *self
             else {
-                return held;
+                return Ok(held);
             };
             // The first frozen step runs every pass to fill the frozen results: the step
             // after it is the steady one its trial is judged on.
@@ -334,29 +337,29 @@ impl Lowering {
                     fitted_ms,
                     steady: true,
                 };
-                return held;
+                return Ok(held);
             }
             let Some(step_ms) = cost(&held).map(DragCost::total_ms) else {
-                return held;
+                return Ok(held);
             };
             let paid = keep(fitted_ms, step_ms);
             trials.remember(Lowering::judged(scale, frozen, true), paid);
             *self = Lowering::judged(scale, frozen, paid);
             tracing::debug!(target: "pipe", "drag: {step_ms:.2} ms a step on trial, {fitted_ms:.2} ms one level sharper: {}", self.name());
             if paid {
-                return held;
+                return Ok(held);
             }
-            return match self.approximate().then(|| planned(self)).flatten() {
+            return Ok(match self.approximate().then(|| planned(self)).flatten() {
                 Some(plan) => hold(plan),
-                None => hold(fitted),
-            };
+                None => hold(fitted()?),
+            });
         }
-        let held = hold(fitted);
+        let held = hold(fitted()?);
         if *self != Lowering::Undecided {
-            return held;
+            return Ok(held);
         }
         let Some(chosen) = choose(&held) else {
-            return held;
+            return Ok(held);
         };
         let choice = Lowering::trial(&chosen);
         *self = match choice {
@@ -373,12 +376,12 @@ impl Lowering {
             }
         };
         if !self.approximate() {
-            return held;
+            return Ok(held);
         }
-        match planned(self) {
+        Ok(match planned(self) {
             Some(plan) => hold(plan),
             None => held,
-        }
+        })
     }
 
     /// How it is written in a log line: `exact at the fitted scale`, `lowered to 1/4 of the

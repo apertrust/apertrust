@@ -766,15 +766,36 @@ impl Engine {
         // The limits the fitted plan is made within: these, or zoomed the smaller ones
         // that tile it beside the detail.
         let mut fitted_limits = limits;
-        let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
-        open.viewport.drag_memory.within(&plan);
-        let extent = plan.extent();
-        let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
+        let sensor = open.raw.sensor;
+        #[cfg(test)]
+        let fitted_plans = std::cell::Cell::new(0);
+        // The fitted plan: the viewport's bounds, in the ordinary layout.
+        let plan_fitted = || {
+            #[cfg(test)]
+            fitted_plans.set(fitted_plans.get() + 1);
+            pipeline::plan(&bound.instances, &live, sensor, pipe, &limits)
+        };
+        // A lowered or frozen gesture's step plans at its own scale and in its layout alone,
+        // as an ordinary drag's step plans once: the fitted plan only where the step falls
+        // back to it (decisions 132 and 176). Every other render plans the fitted plan first.
+        let keeps = dragging && open.gesture.is_some() && open.viewport.lowering.approximate();
+        #[cfg(test)]
+        let keeps = keeps && !self.seams.plans_fitted;
+        let fitted = (!keeps).then(plan_fitted).transpose()?;
+        // The trials' verdicts hold while the fitted plan's operations and bounds do; a kept
+        // step leaves them as its gesture's first step, which planned it, checked them.
+        if let Some(fitted) = &fitted {
+            open.viewport.drag_memory.within(fitted);
+        }
+        // The photo's extent at full resolution, the same in a lowered or frozen plan, which
+        // places the view.
+        let fitted_extent = fitted.as_ref().map(Plan::extent);
+        let zoomed_at = |extent| crate::view::zoomed(extent, (width, height), &self.view.zoom);
         // A geometry drag's step holds the fitted scale and pads the first region, at Fit
         // and zoomed; any other render ends the hold (decision 16). The plan it holds is
-        // kept for a detail beside it to fall back to.
-        let unheld = dragging.then(|| plan.clone());
-        let (sensor, previous) = (open.raw.sensor, open.viewport.pipeline.as_ref());
+        // kept for a detail beside it to fall back to, a kept step's made where it does.
+        let unheld = fitted.as_ref().filter(|_| dragging).cloned();
+        let previous = open.viewport.pipeline.as_ref();
         // A geometry drag never freezes (decision 176), its hold under way or not.
         let tool =
             (open.gesture.as_ref()).and_then(|gesture| edit::tool(&self.tools, &gesture.tool).ok());
@@ -804,7 +825,7 @@ impl Engine {
         // The fitted pipeline beside the detail is never lowered.
         // A geometry drag's step is held at its own padded plan (decision 16).
         let slider_step = dragging && !moves;
-        plan = match (open.gesture.as_ref()).filter(|_| dragging) {
+        let mut plan = match (open.gesture.as_ref()).filter(|_| dragging) {
             Some(gesture) => {
                 let at = |scale: Option<f64>, frozen: bool| {
                     let frozen_image = frozen.then(|| drag_freeze::frozen_image(&live));
@@ -824,7 +845,7 @@ impl Engine {
                 #[cfg(not(test))]
                 let budget = Some([pipeline::DRAG_BUDGET, pipeline::DRAG_TARGET]);
                 let choice = pipeline::DragChoice {
-                    zoomed: placed.is_some(),
+                    zoomed: fitted_extent.and_then(zoomed_at).is_some(),
                     freezes: self.freeze_slow_drags && !moves,
                     lowers: self.lower_slow_drags,
                     budget,
@@ -859,10 +880,13 @@ impl Engine {
                 };
                 let trials = open.viewport.drag_memory.of(&gesture.tool);
                 let judge = pipeline::DragJudge::new(cost, keep, trials);
-                (open.viewport.lowering).plan(plan, hold, at, choose, judge)
+                let fitted = || fitted.map_or_else(plan_fitted, Ok);
+                (open.viewport.lowering).plan(fitted, hold, at, choose, judge)?
             }
-            None => hold(plan),
+            None => hold(fitted.map_or_else(plan_fitted, Ok)?),
         };
+        let extent = fitted_extent.unwrap_or_else(|| plan.extent());
+        let placed = zoomed_at(extent);
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
         // stage's output it keeps (decision 99). Where it cannot render yet, with an
@@ -922,6 +946,12 @@ impl Engine {
             // within it, gives way to that one, tiled or not: a hold never tiles the
             // viewport nor passes the budget beside the detail (decision 16).
             let over = |fitted: &Plan| fitted.bytes() + own > limits.budget;
+            // A kept step's fitted plan, made where its own passes the budget beside the
+            // detail.
+            let unheld = match unheld {
+                None if dragging && over(&plan) => Some(plan_fitted()?),
+                unheld => unheld,
+            };
             // A frozen plan the detail takes past the budget gives way to the plan of the
             // ordinary layout, and the gesture no longer freezes, so the frozen layout's
             // scratch never takes the memory the detail needs (decision 176).
@@ -959,6 +989,10 @@ impl Engine {
                 fitted_limits = within;
                 detail = plan_detail(&plan);
             }
+        }
+        #[cfg(test)]
+        {
+            self.seams.fitted_plans += fitted_plans.get();
         }
         // The fitted scale held through a geometry drag, which the frame carries.
         let held = (plan.fitting).and_then(|fitting| fitting.held.then_some(fitting.scale));
