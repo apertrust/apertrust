@@ -42,6 +42,11 @@ name = "Shell"
 reason = "The workspace's, Import's, the zoom's, the customise mode's, Collections' and the cursors' state are parts of their own; what is left is a field per setting kept and the window's and the menus' own, the menus' the next to gather"
 
 [[struct]]
+path = "crates/engine/src/session/seams.rs"
+name = "Seams"
+reason = "Tests only: one concept, a field per seam a session test holds, counts or fails, each set by the test that needs it; the zoomed round's area seams are a part of their own, AreaSeams, and the drag's budget and trial the next to gather"
+
+[[struct]]
 path = "crates/app/src/actions.rs"
 name = "State"
 reason = "One concept, the facts the actions' availability and check marks read, each shared by several actions or choosing one of a set; whether an action can run or shows checked is its id in can or checked, never a field"
