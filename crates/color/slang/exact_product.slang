@@ -14,8 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-// An f32 product's exact rounding error, the masked split: the one way a kernel takes
-// it (decision 175). Lens correction's lensfun maps use it.
+// f32 products with no rounding error, the masked split (decision 175): each factor split
+// into 12-bit halves by a bit mask, so every product of two halves is exact, and the same
+// whether a driver fuses it into a sum or not. The sums of those products add the large
+// ones first, where they cancel, and rely on no sum's exact error (TwoSum or Fast2Sum),
+// which drivers fold. The one way a kernel takes a product's exact error; Lens
+// correction's lensfun maps use them, and crates/color/tests/exact_product.rs measures
+// them on a GPU adapter against exact arithmetic. Each holds while the products stay
+// above about 2⁻¹⁰³ (10⁻³¹): a half product's lowest bit is 2^(e_a + e_b − 46), for e_a
+// and e_b the factors' exponents, and below that it falls under f32's least subnormal,
+// 2⁻¹⁴⁹. Image-scale values always lie above it; a kernel that takes smaller ones handles
+// them itself.
 module exact_product;
 
 // a rounded to its leading 12 significant bits by its bits, Veltkamp's split: a − this
@@ -26,19 +35,30 @@ float upper_half(float a)
     return asfloat((asuint(a) + 0x800u) & 0xfffff000u);
 }
 
-// a · b − p exactly, for p the f32 product (Dekker's product): the sum of the halves'
-// four exact products less p. Not fma(a, b, −p): RADV splits WGSL's fma into a product
-// and a sum where it may contract them, shares the product with p's and folds the
-// difference to 0, so fma's exact error is 0 there. Exact while |a · b| stays above
-// about 2⁻¹⁰³ (10⁻³¹): the error's lowest bit is 2^(e_a + e_b − 46), for e_a and e_b
-// the factors' exponents, and below that it falls under f32's least subnormal, 2⁻¹⁴⁹.
-// Image-scale values always lie above it; a kernel that takes smaller ones handles
-// them itself.
+// a as its upper half and the exact remainder.
+float2 halves(float a)
+{
+    float high = upper_half(a);
+    return float2(high, a - high);
+}
+
+// a · b − c for c near a · b, from the halves' four exact products, the largest first.
+// Where c lies within 2⁻¹⁴ of a · b, every sum but the last is exact: the first by
+// Sterbenz, the next two since each result fits 24 bits on the grid of the term it adds,
+// so the result is correctly rounded there. Elsewhere it is within 2.5 units in the last
+// place, as crates/color/tests/exact_product.rs holds it; the worst measured is 2.0.
+public float product_less(float a, float b, float c)
+{
+    float2 x = halves(a);
+    float2 y = halves(b);
+    return ((x.x * y.x - c) + x.x * y.y) + x.y * y.x + x.y * y.y;
+}
+
+// a · b − p exactly, for p the f32 product (Dekker's product): p lies within a unit of
+// a · b, so product_less's every sum is exact. Not fma(a, b, −p): RADV splits WGSL's fma
+// into a product and a sum where it may contract them, shares the product with p's and
+// folds the difference to 0, so fma's exact error is 0 there.
 public float product_error(float a, float b, float p)
 {
-    float ah = upper_half(a);
-    float al = a - ah;
-    float bh = upper_half(b);
-    float bl = b - bh;
-    return ((ah * bh - p) + ah * bl + al * bh) + al * bl;
+    return product_less(a, b, p);
 }

@@ -18,7 +18,9 @@
 //! hardware or software, against exact arithmetic, through the test kernel
 //! `tests/slang/exact_product_test.slang`: whether each driver keeps what the module
 //! relies on (decision 175). `product_error` must give a · b − p exactly for p the f32
-//! product, where `fma(a, b, −p)` gives 0 on RADV.
+//! product, where `fma(a, b, −p)` gives 0 on RADV; `product_less`, a · b − c correctly
+//! rounded where a · b nearly cancels c and within 2 units in the last place elsewhere, the
+//! worst measured in strict f32 1.9998.
 
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
@@ -53,13 +55,13 @@ impl Random {
     }
 }
 
-/// The test kernel at each argument, on the GPU.
-fn run(gpu: &GpuContext, arguments: &[[f32; 4]]) -> Vec<[f32; 4]> {
+/// The test kernel's entry point at each argument, on the GPU.
+fn run(gpu: &GpuContext, entry_point: &str, arguments: &[[f32; 4]]) -> Vec<[f32; 4]> {
     let kernel = pollster::block_on(ImageKernel::with_entry_point(
         gpu,
         "exact_product_test",
         WGSL,
-        "main",
+        entry_point,
     ))
     .unwrap();
     let mut results = Vec::with_capacity(arguments.len());
@@ -101,7 +103,7 @@ fn the_product_error_is_exact() {
         let pixel = random.within(0.0, 12000.0).floor() as f32;
         [pixel, random.within(1e-4, 2e-3) as f32, 0.0, 0.0]
     }));
-    let results = run(&gpu(), &arguments);
+    let results = run(&gpu(), "main", &arguments);
     let mut wrong = 0usize;
     let mut first = None;
     for (&[a, b, ..], result) in arguments.iter().zip(&results) {
@@ -116,4 +118,77 @@ fn the_product_error_is_exact() {
         wrong, 0,
         "{wrong} product errors not exact, first {first:?}"
     );
+}
+
+/// The size of a unit in the last place of the f32s around `exact`, the subnormals'
+/// below the least normal.
+fn ulp(exact: f64) -> f64 {
+    let exponent = exact.abs().log2().floor().max(-126.0);
+    (exponent - 23.0).exp2()
+}
+
+/// `product_less(a, b, c)` is a · b − c correctly rounded where c lies within 2⁻¹⁴ of
+/// a · b, as the centre does a pixel's position times lensfun's scale near it, and within
+/// 2.5 units in the last place where c lies further, for factors of magnitude 2⁻²⁰ to
+/// 2²⁰ and pixel positions times a normalising scale; so is `product_less(d, b, c)` in
+/// the same invocation, for d a few units from a. f64 holds a · b exactly, and a · b − c
+/// exactly where c lies within a factor of 2 of it.
+#[test]
+fn the_product_less_is_correctly_rounded_near_cancelling() {
+    let mut random = Random(0x175_0002);
+    let mut arguments: Vec<[f32; 4]> = (0..1 << 20)
+        .map(|_| {
+            [
+                random.magnitude(-20.0, 20.0),
+                random.magnitude(-20.0, 20.0),
+                0.0,
+                0.0,
+            ]
+        })
+        .collect();
+    arguments.extend((0..1 << 18).map(|_| {
+        let pixel = random.within(0.0, 12000.0).floor() as f32;
+        [pixel, random.within(1e-4, 2e-3) as f32, 0.0, 0.0]
+    }));
+    for argument in &mut arguments {
+        let product = f64::from(argument[0]) * f64::from(argument[1]);
+        let apart = if random.next() < 0.5 {
+            random.within(-12.0, -3.0)
+        } else {
+            random.within(-3.0, 0.5)
+        };
+        let sign = if random.next() < 0.5 { -1.0 } else { 1.0 };
+        argument[2] = (product * (1.0 + sign * 10f64.powf(apart))) as f32;
+        let units = (random.next() * 64.0) as u32 + 1;
+        argument[3] = f32::from_bits(argument[0].to_bits() + units);
+    }
+    let results = run(&gpu(), "less", &arguments);
+    let (mut near, mut wrong, mut first) = (0usize, 0usize, None);
+    let (mut worst, mut at) = (0f64, String::new());
+    for (&[a, b, c, d], result) in arguments.iter().zip(&results) {
+        for (a, got) in [(a, result[0]), (d, result[1])] {
+            let product = f64::from(a) * f64::from(b);
+            let exact = product - f64::from(c);
+            let what = || format!("{a:e} · {b:e} − {c:e}: {got:e} against {exact:e}");
+            if exact.abs() <= product.abs() * (-14f64).exp2() {
+                near += 1;
+                if got != exact as f32 {
+                    wrong += 1;
+                    first.get_or_insert_with(what);
+                }
+            } else {
+                let units = (f64::from(got) - exact).abs() / ulp(exact);
+                if units > worst || units.is_nan() {
+                    worst = units;
+                    at = what();
+                }
+            }
+        }
+    }
+    println!("{near} near cancelling; elsewhere at most {worst:.3} units, {at}");
+    assert_eq!(
+        wrong, 0,
+        "{wrong} of {near} near cancelling not correctly rounded, first {first:?}"
+    );
+    assert!(worst <= 2.5, "{worst} units, more than 2.5: {at}");
 }

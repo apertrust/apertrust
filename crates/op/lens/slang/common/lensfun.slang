@@ -181,16 +181,18 @@ float angle(float y, float x)
 // A pixel of the image at the pipe's scale in lensfun's first coordinate system, where 1
 // is half the shorter side of the calibration's sensor: X · NormScale − CenterX, which
 // lensfun computes in double and rounds once. Here each double is two floats, its
-// rounding and what that left: the fused product of the first, exact where it nearly
-// cancels, plus the second's. On the image's centre lines, where it does, a projection
-// near its pole multiplies the result by millions, so its rounding from f32's frame alone
-// would move the pixel by tens of pixels.
+// rounding and what that left: the first's X · NormScale − CenterX from the masked split,
+// product_less, correctly rounded where the product nearly cancels CenterX however a
+// driver fuses it, plus the second's, a correction small enough that its own rounding
+// does not matter. On the image's centre lines, where the product does cancel, a
+// projection near its pole multiplies the result by millions, so its rounding from f32's
+// frame alone would move the pixel by tens of pixels. crates/color/tests/exact_product.rs
+// measures product_less on each driver.
 public float2 normalized(float2 pixel, Modifier m)
 {
-    float2 high = float2(fma(pixel.x, m.frame.x, -m.frame.y), fma(pixel.y, m.frame.x, -m.frame.z));
-    float2 low = float2(fma(pixel.x, m.rounding.x, -m.rounding.y),
-        fma(pixel.y, m.rounding.x, -m.rounding.z));
-    return high + low;
+    float2 high = float2(product_less(pixel.x, m.frame.x, m.frame.y),
+        product_less(pixel.y, m.frame.x, m.frame.z));
+    return high + (pixel * m.rounding.x - m.rounding.yz);
 }
 
 // A point of the first coordinate system as a pixel: (u + CenterX) · NormUnScale, not
