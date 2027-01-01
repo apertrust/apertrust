@@ -623,10 +623,10 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - xkeysym 0.2.1: MIT OR Apache-2.0 OR Zlib
 - yoke 0.8.4: Unicode-3.0
 - yoke-derive 0.8.4: Unicode-3.0
-- zbus 5.19.2: MIT
+- zbus 5.19.3: MIT
 - zbus-lockstep 0.5.2: MIT
 - zbus-lockstep-macros 0.5.2: MIT
-- zbus_macros 5.19.2: MIT
+- zbus_macros 5.19.3: MIT
 - zbus_names 4.3.5: MIT
 - zbus_xml 5.2.1: MIT
 - zcheapstr 1.1.0: MIT
