@@ -167,6 +167,7 @@ impl Sent {
             | Command::Scopes(_)
             | Command::Readouts(_)
             | Command::LowerSlowDrags(_)
+            | Command::MoveGeometryDrags(_)
             | Command::ToneMapper(_)
             | Command::CancelJob { .. }
             | Command::RetryJob { .. }

@@ -446,13 +446,7 @@ impl Engine {
     fn around(&self, operation: &str) -> Result<Around, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let live = open.live_image();
-        let photo = Photo {
-            tools: &self.tools,
-            operations: self.operations,
-            image: &open.image,
-            live: &live,
-            base: &open.base,
-        };
+        let photo = Photo::of(&self.tools, self.operations, open, &live);
         around(&open.shown(), &photo, operation)
     }
 
@@ -470,13 +464,7 @@ impl Engine {
             return Vec::new();
         };
         let live = open.live_image();
-        let photo = Photo {
-            tools: &self.tools,
-            operations: self.operations,
-            image: &open.image,
-            live: &live,
-            base: &open.base,
-        };
+        let photo = Photo::of(&self.tools, self.operations, open, &live);
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
         let on = AdjustOn {
             id,
@@ -485,6 +473,21 @@ impl Engine {
             reading: reading.cloned(),
         };
         marks(&open.edit, &open.shown(), &photo, &on)
+    }
+
+    /// The Adjust photo mode on, with its drag under way and a reading mode's reading as
+    /// last told, for the marks of an edit other than the open photo's, a geometry drag's
+    /// waiting step's (decision 181); none while none is on.
+    pub(super) fn adjust_now(&self) -> Option<AdjustOn> {
+        let (id, adjust) = self.photo_modes.adjust?;
+        let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
+        let told = self.photo_modes.told.as_ref();
+        Some(AdjustOn {
+            id,
+            adjust,
+            under_way,
+            reading: told.and_then(|told| told.reading.clone()),
+        })
     }
 
     /// `tool`'s Adjust photo mode `mode`, with its tool's id as the session holds it; none
@@ -759,21 +762,41 @@ impl Open {
 /// What a photo mode's geometries and marks are worked out from, besides the edit: the
 /// session's tools and operations, and the open photo's image context, the live frame's
 /// ([`live`]) and its operations' defaults.
-struct Photo<'a> {
-    tools: &'a [&'static dyn ProcessingTool],
-    operations: &'static [&'static dyn Operation],
-    image: &'a ImageContext,
-    live: &'a ImageContext,
-    base: &'a Base,
+pub(super) struct Photo<'a> {
+    pub(super) tools: &'a [&'static dyn ProcessingTool],
+    pub(super) operations: &'static [&'static dyn Operation],
+    pub(super) image: &'a ImageContext,
+    pub(super) live: &'a ImageContext,
+    pub(super) base: &'a Base,
+}
+
+impl<'a> Photo<'a> {
+    /// The open photo `open`'s, with the session's `tools` and `operations`, its live frame's
+    /// image context `live`.
+    pub(super) fn of(
+        tools: &'a [&'static dyn ProcessingTool],
+        operations: &'static [&'static dyn Operation],
+        open: &'a Open,
+        live: &'a ImageContext,
+    ) -> Self {
+        Self {
+            tools,
+            operations,
+            image: &open.image,
+            live,
+            base: &open.base,
+        }
+    }
 }
 
 /// The Adjust photo mode on, by its tool's id and its declaration, with its drag under way
 /// and a reading mode's reading, which its marks are given.
-struct AdjustOn {
-    id: &'static str,
-    adjust: &'static AdjustDef,
-    under_way: Option<OperationGesture>,
-    reading: Option<ModeReading>,
+#[derive(Clone)]
+pub(super) struct AdjustOn {
+    pub(super) id: &'static str,
+    pub(super) adjust: &'static AdjustDef,
+    pub(super) under_way: Option<OperationGesture>,
+    pub(super) reading: Option<ModeReading>,
 }
 
 /// The live frame's geometries around `operation`, a photo mode's, as `shown`, the edit as
@@ -809,7 +832,7 @@ fn around(shown: &Edit, photo: &Photo, operation: &str) -> Result<Around, Sessio
 /// (`ProcessingTool::marks`) of `edit`, whose live frame shows `shown`, given a reading
 /// mode's places as its reading has them ([`Around::read`]), mapped forward to the photo as
 /// the viewport shows it, a point that is not a number leaving its mark out.
-fn marks(edit: &Edit, shown: &Edit, photo: &Photo, on: &AdjustOn) -> Vec<Mark> {
+pub(super) fn marks(edit: &Edit, shown: &Edit, photo: &Photo, on: &AdjustOn) -> Vec<Mark> {
     let (Ok(tool), Ok(around)) = (
         edit::tool(photo.tools, on.id),
         around(shown, photo, on.adjust.operation),

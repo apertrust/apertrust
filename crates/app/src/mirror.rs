@@ -858,6 +858,8 @@ impl Mirror {
                     reactions.push(Reaction::Swapped { open, generation });
                 }
             }
+            // A geometry drag's placement of the last frame (decision 181): not drawn yet.
+            Event::Moved(_) => {}
             Event::Scopes(reading) => self.scopes.receive(&reading),
             Event::Readout(reading) => self.readouts.receive(reading),
             // The active picker's reading, or `None` as it turns off.

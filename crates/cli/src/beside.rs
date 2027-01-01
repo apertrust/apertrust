@@ -350,7 +350,9 @@ pub(crate) fn told(event: &Event) -> u64 {
     match event {
         Event::Frame(frame) => frame.through,
         Event::Values(values) => values.through,
-        Event::OpenPreview(_)
+        // A geometry drag's placement answers a step read, not applied (decision 181).
+        Event::Moved(_)
+        | Event::OpenPreview(_)
         | Event::Opened(_)
         | Event::Scopes(_)
         | Event::Readout(_)

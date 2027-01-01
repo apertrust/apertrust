@@ -547,6 +547,8 @@ fn a_lowered_geometry_drag_holds_the_lowered_scale() {
     let path = scratch("drag-scale-geometry");
     let mut driven = slow(&[&RotateAndPerspective]);
     driven.open(&path);
+    // A geometry drag whose frames move is never lowered (decision 181): this one's do not.
+    driven.run([Command::MoveGeometryDrags(false)]);
     let events = driven.run([rotate(1.0, true)]);
     let on_screen = placed(&events).scale;
     if !timestamps(&driven) {

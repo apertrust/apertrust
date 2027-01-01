@@ -53,6 +53,7 @@ fn frame(through: u64, pending: bool, overview: bool) -> Frame {
         }),
         detail_pending: pending,
         setup_pending: false,
+        moved: None,
     }
 }
 
@@ -136,6 +137,7 @@ fn a_setup_pending_frame_waits_as_an_interim_does_at_fit_too() {
     wait.sent(2, sent);
     let pending = Frame {
         setup_pending: true,
+        moved: None,
         ..frame(2, false, false)
     };
     let at = sent + Duration::from_millis(400);

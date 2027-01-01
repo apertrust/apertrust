@@ -64,7 +64,7 @@ use crate::export_preview::{
     ActiveSize, Fate, FolderCheck, OutputSize, PathProblem, PhotoName, SizeProblem,
 };
 use crate::scopes::{Histogram, Totals, Vectorscope, Waveform};
-use crate::view::View;
+use crate::view::{Moved, View};
 
 /// A value read from its JSON, for the types whose fields are private: a job's id and a
 /// machine id.
@@ -320,6 +320,7 @@ pub(super) fn every_command() -> Vec<Command> {
         },
         Command::WarpInterpolator(WarpInterpolator::Lanczos3),
         Command::LowerSlowDrags(false),
+        Command::MoveGeometryDrags(false),
         Command::ToneMapper(Method::Sigmoid),
         Command::PhotoMode(PhotoModeCommand::On {
             mode: PhotoModeRef::ColourPicker,
@@ -514,7 +515,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 51;
+pub(super) const COMMAND_VARIANTS: usize = 52;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -571,6 +572,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::ToneMapper(_) => 48,
         Command::DownloadUpdate { .. } => 49,
         Command::TextChoices { .. } => 50,
+        Command::MoveGeometryDrags(_) => 51,
         Command::Test(_) => return None,
     })
 }
@@ -1010,6 +1012,39 @@ fn every_event() -> Vec<Event> {
             through: 11,
             reading: None,
         },
+        // A rotation step's placement of frame 10, zoomed, with a crop frame's mark.
+        Event::Moved(Moved {
+            through: 12,
+            frame: 10,
+            extent: [6000, 4000],
+            corners: [
+                [-12.5, 30.25],
+                [5987.5, -10.0],
+                [6012.5, 3969.75],
+                [12.5, 4010.0],
+            ],
+            overview: Some([
+                [-20.0, 40.0],
+                [5980.0, -20.0],
+                [6020.0, 3960.0],
+                [20.0, 4020.0],
+            ]),
+            marks: vec![photo_modes::Mark {
+                shape: photo_modes::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
+                style: photo_modes::Style::Normal,
+                grabs: false,
+                label: None,
+                tones: None,
+            }],
+        }),
+        Event::Moved(Moved {
+            through: 3,
+            frame: 2,
+            extent: [1200, 800],
+            corners: [[0.0, 0.0], [1200.0, 0.0], [1200.0, 800.0], [0.0, 800.0]],
+            overview: None,
+            marks: Vec::new(),
+        }),
         Event::PhotoMode {
             through: 11,
             on: Some(PhotoModeOn {
@@ -1877,7 +1912,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 25;
+const EVENT_VARIANTS: usize = 26;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1909,6 +1944,7 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::Notice { .. } => 22,
         Event::UpdateDownload { .. } => 23,
         Event::TextChoices { .. } => 24,
+        Event::Moved(_) => 25,
     })
 }
 
@@ -2501,6 +2537,7 @@ fn every_command_states_its_access() {
             Access::Organise,
         ),
         (Command::LowerSlowDrags(false), Access::Organise),
+        (Command::MoveGeometryDrags(false), Access::Organise),
         (Command::ToneMapper(Method::Sigmoid), Access::Organise),
         (
             Command::PhotoMode(PhotoModeCommand::On {

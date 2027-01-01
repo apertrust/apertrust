@@ -192,6 +192,7 @@ fn kind(event: &Event) -> &'static str {
         Event::Opened(_) => "Opened",
         Event::Values(_) => "Values",
         Event::Frame(_) => "Frame",
+        Event::Moved(_) => "Moved",
         Event::Scopes(_) => "Scopes",
         Event::Readout(_) => "Readout",
         Event::Picker { .. } => "Picker",
@@ -282,6 +283,7 @@ impl fmt::Display for Line<'_> {
                 selection.photos.len()
             )?,
             Event::Frame(frame) => write!(f, ", through {}", frame.through)?,
+            Event::Moved(moved) => write!(f, ", through {}, frame {}", moved.through, moved.frame)?,
             Event::View(state) => write!(f, ", through {}", state.through)?,
             Event::Rating(state) => write!(f, ", through {}", state.through)?,
             Event::Metadata(state) => write!(f, ", through {}", state.through)?,

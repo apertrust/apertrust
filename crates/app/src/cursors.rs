@@ -420,6 +420,7 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -488,6 +489,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }

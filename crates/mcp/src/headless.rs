@@ -318,8 +318,9 @@ impl Headless {
             Event::Cache(_) => self.settled += 1,
             Event::Saved { through, .. } => self.saved = self.saved.max(through),
             Event::Failed(error) => return self.failed(error),
-            // What no MCP tool reads.
+            // What no MCP tool reads, a geometry drag's placement among it (decision 181).
             Event::OpenPreview(_)
+            | Event::Moved(_)
             | Event::Scopes(_)
             | Event::Readout(_)
             | Event::Picker { .. }
