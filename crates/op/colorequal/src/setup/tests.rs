@@ -202,7 +202,15 @@ fn a_smaller_view_blurs_in_place_only_where_the_export_does() {
 
 fn prepared(settings: &Settings, width: u32, height: u32) -> Prepared {
     let input = ImageDesc::rgba(width, height);
-    prepare(settings, &input, [width, height], 1.0, &profile(), false).unwrap()
+    prepare(
+        settings,
+        &input,
+        [width, height],
+        1.0,
+        &profile(),
+        (false, None),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -312,7 +320,7 @@ fn plans() -> Vec<(Settings, [u32; 2], f32)> {
 
 fn prepared_at(settings: &Settings, whole: [u32; 2], scale: f32) -> Prepared {
     let input = ImageDesc::rgba(whole[0], whole[1]);
-    prepare(settings, &input, whole, scale, &profile(), false).unwrap()
+    prepare(settings, &input, whole, scale, &profile(), (false, None)).unwrap()
 }
 
 /// A pass's uniforms' `mode.y`: a short blur's radius.
@@ -691,7 +699,15 @@ fn frozen_plans() -> Vec<(Settings, [u32; 2], f32)> {
 fn layouts(settings: &Settings, whole: [u32; 2], scale: f32) -> [Prepared; 2] {
     let input = ImageDesc::rgba(whole[0], whole[1]);
     [false, true].map(|drag_freeze| {
-        prepare(settings, &input, whole, scale, &profile(), drag_freeze).unwrap()
+        prepare(
+            settings,
+            &input,
+            whole,
+            scale,
+            &profile(),
+            (drag_freeze, None),
+        )
+        .unwrap()
     })
 }
 
@@ -1043,4 +1059,38 @@ fn the_zoomed_interim_resamples_what_main_reads_and_nothing_else() {
             }
         }
     }
+}
+
+#[test]
+fn the_whole_image_reach_sums_the_filters_blurs() {
+    // darktable's defaults at 100%: the saturation's and the gradient's blurs at σ 1, a
+    // radius of 11 each, the gradient a pixel more; the prefilter's two at σ 0.75 on the
+    // image, 8 each; the guide's two at σ 0.5, 5 each, and its brightness's at 0.05, none.
+    // The corrections reach 16 and the guide 10 more; the gradient 23.
+    let defaults = Settings::default();
+    assert_eq!(whole_image_reach(&defaults, 1.0), Some(26));
+    // At 57% every σ shrinks with the scale, and the reach with it.
+    assert_eq!(whole_image_reach(&defaults, 0.57), Some(14));
+    // Both grids a third of the image: each grid's blurs at σ 5 / 3, 18 cells, counted
+    // at four pixels a cell with three more cells, 156 for each filter.
+    let thirds = Settings {
+        chroma_size: 10.0,
+        param_size: 10.0,
+        ..Settings::default()
+    };
+    assert_eq!(whole_image_reach(&thirds, 1.0), Some(312));
+    // Test 0159's guide, an effect radius of 25, blurs by the recursion at 100%: the
+    // stage is rounded whole.
+    let guide = Settings {
+        chroma_size: 2.0,
+        param_size: 25.0,
+        ..Settings::default()
+    };
+    assert_eq!(whole_image_reach(&guide, 1.0), None);
+    // Without the filter there is nothing to reach.
+    let per_pixel = Settings {
+        use_filter: false,
+        ..Settings::default()
+    };
+    assert_eq!(whole_image_reach(&per_pixel, 1.0), Some(0));
 }

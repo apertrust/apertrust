@@ -325,6 +325,48 @@ pub struct ImageContext {
     /// plan: `prepare`, `defaults` and `geometry` never read it.
     #[serde(default)]
     pub cat_source: CatSource,
+    /// For `prepare` alone, in a zoomed detail's round run area by area (decision 99), for
+    /// the operation whose round it is, which declares a whole-image reach
+    /// ([`Operation::whole_image_reach`](crate::Operation::whole_image_reach)): the area of
+    /// its stage, or of its window, at the pipe's scale, x, y, width and height, whose
+    /// values its whole-image passes compute. They write the held results, the buffers its
+    /// later passes bind, only within the area and at their places in the layout of the
+    /// whole stage or window, as without an area. Its input is the area grown by the reach
+    /// on every side and by the first round's overlap to the right and below, as large for
+    /// every area of the round, moved rather than shrunk at the stage's or the window's
+    /// edges ([`round_window`]), and its working scratch, every other buffer, is laid out
+    /// as that input. The planner tells it to the round's operation alone, the last of the
+    /// round's plan. `None` everywhere else, a round over the whole stage at once among
+    /// them, and in every pipe but the detail's rounds.
+    #[serde(default)]
+    pub round_area: Option<[u32; 4]>,
+}
+
+/// The input of an area's round (decision 99, [`ImageContext::round_area`]): an area of
+/// `edge` pixels a side at most, `area`, grown by `reach` on every side and by `overlap`
+/// to the right and below, as large for every area of the round however small the area,
+/// and moved rather than shrunk to lie inside `within`, the stage or its window, all x, y,
+/// width and height at the pipe's scale. It holds every pixel the area's values read.
+pub fn round_window(
+    area: [u32; 4],
+    edge: u32,
+    reach: u32,
+    overlap: u32,
+    within: [u32; 4],
+) -> [u32; 4] {
+    let axis = |start: u32, from: u32, length: u32| {
+        let grown = edge.saturating_add(reach.saturating_mul(2));
+        let size = grown.saturating_add(overlap).min(length);
+        let at = start
+            .saturating_sub(reach)
+            .clamp(from, from + length - size);
+        (at, size)
+    };
+    let [x, y, ..] = area;
+    let [wx, wy, width, height] = within;
+    let (left, columns) = axis(x, wx, width);
+    let (top, rows) = axis(y, wy, height);
+    [left, top, columns, rows]
 }
 
 /// Where Colour calibration takes the light it adapts from, darktable's
@@ -541,6 +583,7 @@ impl ImageContext {
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
             cat_source: CatSource::None,
+            round_area: None,
         }
     }
 
@@ -827,6 +870,32 @@ pub struct Pattern<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An area's input: grown by its reach on every side and its overlap to the right and
+    /// below, as large for a small area at the far edge as for a whole one, and moved, not
+    /// shrunk, at the edges of what it lies within, a window here; a stage no larger than
+    /// that is the input whole.
+    #[test]
+    fn an_areas_input_is_grown_by_its_reach_and_moved_at_the_edges() {
+        let within = [10, 20, 300, 200];
+        // In the middle: grown by 5 on every side and by 1 more to the right and below.
+        assert_eq!(
+            round_window([110, 84, 64, 64], 64, 5, 1, within),
+            [105, 79, 75, 75]
+        );
+        // At the window's corner: moved inside it, as large.
+        assert_eq!(
+            round_window([10, 20, 64, 64], 64, 5, 1, within),
+            [10, 20, 75, 75]
+        );
+        // A narrower last area at the far edges: as large again, ending at the edges.
+        assert_eq!(
+            round_window([266, 212, 44, 8], 64, 5, 1, within),
+            [235, 145, 75, 75]
+        );
+        // A reach past the window: the window whole.
+        assert_eq!(round_window([10, 20, 64, 64], 64, 200, 1, within), within);
+    }
 
     /// A camera's data read without `user_crop`, as written before it was added, has none.
     #[test]

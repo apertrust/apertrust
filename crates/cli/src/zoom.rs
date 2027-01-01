@@ -23,8 +23,10 @@
 //! pending until the drag's end, whose round's tiles, each in chunks of its own, and
 //! detail are timed, or with `--change` a drag of a tool's number control, its release
 //! timed too. A change that reruns a round outside a drag brings an interim frame first,
-//! its exact frame after it, each timed from the command (decision 99). It writes the
-//! zoomed frame with `--png`, never a pending one. The photo is opened
+//! its exact frame after it, each timed from the command (decision 99); with
+//! `--pan-after` a pan one view across follows each at once, timed to its exact frame.
+//! `--idle` then sends nothing for a while, so a round run area by area can finish its
+//! rest. It writes the zoomed frame with `--png`, never a pending one. The photo is opened
 //! through a link in a folder of its own, so its edit is never written beside it.
 
 use std::path::{Path, PathBuf};
@@ -65,6 +67,10 @@ pub(crate) struct Options {
     /// Whether each change is sent done, as a slider's release, each running the
     /// detail's rounds, rather than as a drag's steps.
     pub done: bool,
+    /// Whether a pan one view across follows each done change's exact frame at once.
+    pub pan_after: bool,
+    /// How long to send nothing after the changes, for the work of idle turns.
+    pub idle: Duration,
     /// The tool to turn off and on again `toggles` times after the changes.
     pub toggle: Option<String>,
     pub toggles: u32,
@@ -93,6 +99,8 @@ impl Options {
             changes: args.changes,
             drag,
             done: args.done,
+            pan_after: args.pan_after,
+            idle: Duration::try_from_secs_f64(args.idle).context("--idle: seconds, 0 or more")?,
             toggle: args.toggle,
             toggles: args.toggles,
             png: args.png,
@@ -521,6 +529,55 @@ fn pan(client: &mut Client, view: View, entered: &Frame, options: &Options) -> R
     Ok(View { centre, ..view })
 }
 
+/// `--pan-after`: from `view`, whose latest frame is `shown`, the centre moved across by
+/// one view in `direction`, back the other way at the photo's edge, sent at once: its time
+/// to its exact frame, past an interim, and that frame's GPU time, the interim's with it;
+/// `None` where the photo's width fits the bounds, which no pan across moves, or where the
+/// region `shown` holds covers the visible rectangle, a pan that renders nothing, its view
+/// fact waited for. Leaves `view` where it moved.
+fn pan_after(
+    client: &mut Client,
+    view: &mut View,
+    direction: f64,
+    shown: &Frame,
+    options: &Options,
+) -> Result<Option<(f64, f64)>> {
+    let extent = shown.place.extent;
+    let placed = apertrust_engine::view::place(extent, options.bounds, view);
+    let step = placed.visible[2] / f64::from(placed.size[0]);
+    let mut to = *view;
+    let moves = [direction, -direction].into_iter().any(|direction| {
+        to.centre = [
+            (f64::from(placed.centre[0]) + direction * step) as f32,
+            placed.centre[1],
+        ];
+        apertrust_engine::view::place(extent, options.bounds, &to).centre != placed.centre
+    });
+    if !moves {
+        return Ok(None);
+    }
+    client.frames.clear();
+    let sent = client.session.send(Command::View(to));
+    *view = to;
+    let region = [
+        shown.place.origin[0],
+        shown.place.origin[1],
+        shown.width,
+        shown.height,
+    ];
+    let visible = apertrust_engine::view::place(extent, options.bounds, &to).visible;
+    if apertrust_engine::view::covers(region, visible) {
+        client.view(sent)?;
+        return Ok(None);
+    }
+    let (frame, _) = client.frame(sent)?;
+    let exact = exact_after(client, sent, &frame)?;
+    Ok(Some(match exact {
+        Some(exact) => (exact.latency_ms, gpu_ms(&frame) + gpu_ms(&exact)),
+        None => (frame.latency_ms, gpu_ms(&frame)),
+    }))
+}
+
 /// `--pinch`: from `view`, whose frame is `entered`, the zoom stepped by 2% `options.pinch`
 /// times, towards 100% and back from it where a step would reach it, or from Fit where a
 /// step would show the fitted frame, each waited for, as a pinch sends them: each new
@@ -758,6 +815,7 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
     let (mut latency, mut times) = (Vec::new(), Vec::new());
     let (mut fitted_latency, mut fitted_times) = (Vec::new(), Vec::new());
     let (mut exact_latency, mut exact_times) = (Vec::new(), Vec::new());
+    let mut pans_after = (Vec::new(), Vec::new());
     // The latest frame's: the zoomed one, or at Fit any.
     let mut last = if zoomed.is_some() { viewed } else { 0 };
     // The drag's last value, and whether its last frame stood in for a pending detail.
@@ -840,6 +898,19 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
             exact_latency.push(exact.latency_ms);
             exact_times.push(gpu_ms(&exact));
         }
+        let direction = if change % 2 == 1 { 1.0 } else { -1.0 };
+        if options.pan_after
+            && render.is_some()
+            && let Some((latency, gpu)) =
+                pan_after(&mut client, &mut left, direction, &frame, options)?
+        {
+            tracing::debug!(
+                target: "perf",
+                "zoom: change {change}: a pan right after it: {latency:.2} ms to its exact frame, GPU {gpu:.2} ms"
+            );
+            pans_after.0.push(latency);
+            pans_after.1.push(gpu);
+        }
     }
     if !times.is_empty() {
         let what = match &options.drag {
@@ -872,6 +943,16 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
             exact_times.len(),
             beside::stats(&exact_latency),
             beside::stats(&exact_times)
+        );
+        tracing::debug!(target: "perf", "{line}");
+        println!("{line}");
+    }
+    if !pans_after.1.is_empty() {
+        let line = format!(
+            "zoom: {} pans right after a change: to the exact frame {}; GPU {}",
+            pans_after.1.len(),
+            beside::stats(&pans_after.0),
+            beside::stats(&pans_after.1)
         );
         tracing::debug!(target: "perf", "{line}");
         println!("{line}");
@@ -936,6 +1017,11 @@ fn zoom(path: &Path, photo: &Path, options: &Options, engine: engine::Options) -
             tracing::debug!(target: "perf", "{line}");
             println!("{line}");
         }
+    }
+
+    // --idle: nothing sent, the engine's idle turns at work.
+    if !options.idle.is_zero() {
+        std::thread::sleep(options.idle);
     }
 
     // --toggle: off and on again, each waited for, the tool on since before the changes.

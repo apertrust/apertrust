@@ -83,6 +83,19 @@ pub enum TestCommand {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TestCommand {}
 
+/// The tests' seams of a zoomed round's areas (decision 99).
+#[cfg(test)]
+#[derive(Default)]
+pub(super) struct AreaSeams {
+    /// The longest side of an area, in place of [`crate::detail`]'s own: areas small
+    /// enough that the test photos take several.
+    pub(super) edge: Option<u32>,
+    /// How many areas the background pass has run.
+    pub(super) ran: usize,
+    /// How often the background pass gave way to a command.
+    pub(super) gave_way: usize,
+}
+
 /// The tests' seams in the session: the holds their own commands set, each taken by the
 /// next of its kind of work, the faults and the chunking they inject, and what the session
 /// counts and records for them.
@@ -129,6 +142,8 @@ pub(super) struct Seams {
     /// Whether the zoomed view makes no interim frame (decision 99): a session the
     /// interim's exact frame is checked against.
     pub(super) no_interim: bool,
+    /// A zoomed round's areas (decision 99).
+    pub(super) areas: AreaSeams,
     /// The opens whose decode began, and those whose mosaic was uploaded, in order.
     pub(super) decoding: Vec<u64>,
     pub(super) uploaded: Vec<u64>,

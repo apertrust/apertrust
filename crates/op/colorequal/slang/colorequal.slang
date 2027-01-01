@@ -28,7 +28,10 @@
 //
 // The scratch buffers are laid out as the whole image at the pipe's scale, or as a
 // filter's grid, a float2 or a float a pixel. A pass binds each where its role says
-// (bindings 10 to 30); the setup binds the buffer each pass gives that role.
+// (bindings 10 to 30); the setup binds the buffer each pass gives that role. A zoomed
+// round's area (decision 99) lays its working buffers out as the area's window from
+// `corner` on, the whole image `whole`, and `store` copies the area into the three held
+// buffers `main` reads, laid out as the whole image.
 
 import bilinear;
 import color;
@@ -59,8 +62,8 @@ static const uint TABLE_CORRECTION_WEIGHTS = 3 * LUT_SIZE;
 
 struct ColorEqualParams
 {
-    // x, y: the whole image at the pipe's scale, the scratch's layout; z, w: the grid a
-    // grid pass or a line pass covers.
+    // x, y: the scratch's layout, the whole image at the pipe's scale or a zoomed round
+    // area's window of it; z, w: the grid a grid pass or a line pass covers, or its window.
     uint4 size;
     // x: a line pass's axis; y: the grid is resized (smaller than the image), or a short
     // blur's radius; z: main applies the guided corrections it reads; w: the filter blurs
@@ -84,6 +87,13 @@ struct ColorEqualParams
     float4 xyz_to_rgb_r0;
     float4 xyz_to_rgb_r1;
     float4 xyz_to_rgb_r2;
+    // x, y: the whole image at the pipe's scale; z, w: the whole grid.
+    uint4 whole;
+    // Where the layout starts: x, y in the whole image, z, w in the whole grid; 0 but in
+    // a zoomed round's area (decision 99).
+    uint4 corner;
+    // The area `store` writes, x, y, width and height in the whole image.
+    uint4 area;
 };
 
 struct Params
@@ -139,11 +149,20 @@ float3x3 xyz_to_rgb_of(ColorEqualParams p)
     return float3x3(p.xyz_to_rgb_r0.xyz, p.xyz_to_rgb_r1.xyz, p.xyz_to_rgb_r2.xyz);
 }
 
-// The pixel's index in the scratch, laid out as the whole image: the pass's origin plus
-// its coordinates, so a tile of an export reads and writes its own part (decision 15).
+// The pixel's index in the scratch, laid out as the whole image or an area's window of
+// it: the pass's origin plus its coordinates, less the layout's corner, so a tile of an
+// export reads and writes its own part (decisions 15 and 99).
 uint place(uint3 id, ColorEqualParams p)
 {
-    return (params.pass.origin_y + id.y) * p.size.x + params.pass.origin_x + id.x;
+    return (params.pass.origin_y + id.y - p.corner.y) * p.size.x + params.pass.origin_x + id.x - p.corner.x;
+}
+
+// A place `at` of the whole image or grid along one axis, in the layout that starts at
+// `corner` and is `size` long, kept inside it: only past an area's reach does a place
+// fall outside its window, and nothing read there reaches the area (decision 99).
+uint laid(uint at, uint corner, uint size)
+{
+    return min(max(at, corner) - corner, size - 1);
 }
 
 // darktable process() STEP 1 for one pixel: its chromaticity, its lightness L* and its
@@ -1076,9 +1095,12 @@ float2 uv_on_grid(uint2 at, ColorEqualParams p)
     uint w = p.size.x;
     if (p.mode.y == 0)
         return uv[at.y * w + at.x];
-    Taps t = bilinear(at, p.size.xy, p.size.zw);
-    return interpolate(t, uv[t.y_prev * w + t.x_prev], uv[t.y_prev * w + t.x_next], uv[t.y_next * w + t.x_prev],
-        uv[t.y_next * w + t.x_next]);
+    Taps t = bilinear(at + p.corner.zw, p.whole.xy, p.whole.zw);
+    uint x_prev = laid(t.x_prev, p.corner.x, p.size.x);
+    uint x_next = laid(t.x_next, p.corner.x, p.size.x);
+    uint y_prev = laid(t.y_prev, p.corner.y, p.size.y) * w;
+    uint y_next = laid(t.y_next, p.corner.y, p.size.y) * w;
+    return interpolate(t, uv[y_prev + x_prev], uv[y_prev + x_next], uv[y_next + x_prev], uv[y_next + x_next]);
 }
 
 // A filter's coefficients a and b at a pixel of the image: the grid's own where it is
@@ -1100,11 +1122,15 @@ Coefficients coefficients_at(uint2 at, uint k, ColorEqualParams p)
         return c;
     }
     uint w = p.size.z;
-    Taps t = bilinear(at, p.size.zw, p.size.xy);
-    uint nw = t.y_prev * w + t.x_prev;
-    uint ne = t.y_prev * w + t.x_next;
-    uint sw = t.y_next * w + t.x_prev;
-    uint se = t.y_next * w + t.x_next;
+    Taps t = bilinear(at + p.corner.xy, p.whole.zw, p.whole.xy);
+    uint x_prev = laid(t.x_prev, p.corner.z, p.size.z);
+    uint x_next = laid(t.x_next, p.corner.z, p.size.z);
+    uint y_prev = laid(t.y_prev, p.corner.w, p.size.w) * w;
+    uint y_next = laid(t.y_next, p.corner.w, p.size.w) * w;
+    uint nw = y_prev + x_prev;
+    uint ne = y_prev + x_next;
+    uint sw = y_next + x_prev;
+    uint se = y_next + x_next;
     c.a = float4(interpolate(t, p1[nw], p1[ne], p1[sw], p1[se]), interpolate(t, p2[nw], p2[ne], p2[sw], p2[se]));
     c.b = interpolate(t, c1[nw], c1[ne], c1[sw], c1[se]);
     return c;
@@ -1182,19 +1208,20 @@ void prefilter_apply(uint3 id: SV_DispatchThreadID)
     uv[k] = w * (cv - base) + base;
 }
 
-// darktable's scharr_gradient() of the blurred saturation around (row, col), its
-// neighbours clamped to the image, which they always are but on an image under three
-// pixels across or down, where darktable reads outside it.
+// darktable's scharr_gradient() of the blurred saturation around (row, col) of the whole
+// image, its neighbours clamped to the image, which they always are but on an image under
+// three pixels across or down, where darktable reads outside it.
 float scharr_at(int row, int col, ColorEqualParams p)
 {
-    int w = int(p.size.x);
-    int h = int(p.size.y);
-    int up = clamp(row - 1, 0, h - 1) * w;
-    int mid = clamp(row, 0, h - 1) * w;
-    int down = clamp(row + 1, 0, h - 1) * w;
-    int left = clamp(col - 1, 0, w - 1);
-    int centre = clamp(col, 0, w - 1);
-    int right = clamp(col + 1, 0, w - 1);
+    int w = int(p.whole.x);
+    int h = int(p.whole.y);
+    uint stride = p.size.x;
+    uint up = laid(uint(clamp(row - 1, 0, h - 1)), p.corner.y, p.size.y) * stride;
+    uint mid = laid(uint(clamp(row, 0, h - 1)), p.corner.y, p.size.y) * stride;
+    uint down = laid(uint(clamp(row + 1, 0, h - 1)), p.corner.y, p.size.y) * stride;
+    uint left = laid(uint(clamp(col - 1, 0, w - 1)), p.corner.x, p.size.x);
+    uint centre = laid(uint(clamp(col, 0, w - 1)), p.corner.x, p.size.x);
+    uint right = laid(uint(clamp(col + 1, 0, w - 1)), p.corner.x, p.size.x);
     float nw = saturation[up + left];
     float n = saturation[up + centre];
     float ne = saturation[up + right];
@@ -1222,8 +1249,8 @@ void corrections_pass(uint3 id: SV_DispatchThreadID)
     float3 jch = luv_to_jch(lightness[k], p.white.x, uv[k]);
     float3 hsb = ucs_jch_to_hsb(jch);
 
-    int vrow = min(int(p.size.y) - 2, max(1, int(id.y)));
-    int vcol = min(int(p.size.x) - 2, max(1, int(id.x)));
+    int vrow = min(int(p.whole.y) - 2, max(1, int(id.y + p.corner.y)));
+    int vcol = min(int(p.whole.x) - 2, max(1, int(id.x + p.corner.x)));
     float gradient = max(0.0, scharr_at(vrow, vcol, p) - 0.02);
     lightness[k] = p.shifts.w * (gradient * gradient);
 
@@ -1258,11 +1285,15 @@ void guide_downsample(uint3 id: SV_DispatchThreadID)
         return;
     }
     uint w = p.size.x;
-    Taps t = bilinear(id.xy, p.size.xy, p.size.zw);
-    uint nw = t.y_prev * w + t.x_prev;
-    uint ne = t.y_prev * w + t.x_next;
-    uint sw = t.y_next * w + t.x_prev;
-    uint se = t.y_next * w + t.x_next;
+    Taps t = bilinear(id.xy + p.corner.zw, p.whole.xy, p.whole.zw);
+    uint x_prev = laid(t.x_prev, p.corner.x, p.size.x);
+    uint x_next = laid(t.x_next, p.corner.x, p.size.x);
+    uint y_prev = laid(t.y_prev, p.corner.y, p.size.y) * w;
+    uint y_next = laid(t.y_next, p.corner.y, p.size.y) * w;
+    uint nw = y_prev + x_prev;
+    uint ne = y_prev + x_next;
+    uint sw = y_next + x_prev;
+    uint se = y_next + x_next;
     grid_corrections[d] = interpolate(t, corrections[nw], corrections[ne], corrections[sw], corrections[se]);
     grid_brightness[d] = interpolate(t, brightness[nw], brightness[ne], brightness[sw], brightness[se]);
 }
@@ -1338,4 +1369,23 @@ void guide_apply(uint3 id: SV_DispatchThreadID)
     corrections[k] = float2(corrections[k].x, 1.0 + (cv.x - 1.0) * w.x);
     float gradient_weight = 1.0 - clamp(lightness[k], 0.0, 1.0);
     brightness[k] = cv.y * gradient_weight * w.y;
+}
+
+// A zoomed round's area (decision 99): the three results `main` reads, the prefiltered
+// chromaticity, the corrections and the brightness correction, copied from the area's
+// window, where its passes left them, to their places in the whole image's layout of the
+// buffers the detail holds, the area alone.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void store(uint3 id: SV_DispatchThreadID)
+{
+    ColorEqualParams p = params.ce;
+    if (id.x >= p.area.z || id.y >= p.area.w)
+        return;
+    uint2 at = p.area.xy + id.xy;
+    uint k = (at.y - p.corner.y) * p.size.x + at.x - p.corner.x;
+    uint held = at.y * p.whole.x + at.x;
+    line2_out[held] = line2_in[k];
+    line2_out_b[held] = line2_in_b[k];
+    line1_out[held] = line1_in[k];
 }

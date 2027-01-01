@@ -132,6 +132,29 @@ pub trait Operation: Send + Sync {
         1
     }
 
+    /// How far beyond a place, in pixels at the pipe's scale, the results the whole-image
+    /// passes `params` prepare give their later passes there reach into the input, all
+    /// those passes together, on `image` (decision 99): with one, a zoomed detail's round
+    /// runs area by area, the part the detail reads first and the rest in the background.
+    /// `None`, the default, says they depend on the whole stage, and its round covers it at
+    /// once. Asked only of an operation that tiles its whole-image passes
+    /// ([`Self::tiles_whole_image_passes`]), since each area is a first round's tile, which
+    /// still reads past its right and bottom edges by [`Self::first_round_overlap`]. Apart
+    /// from the reach of its other passes, which decides every pipe's tiles.
+    ///
+    /// An operation answers only for the parameters and scales at which its kernels hold
+    /// three things: each value reads only input within the reach; grids, lengths and
+    /// branches come from the whole stage or the window ([`ImageContext::whole_image`],
+    /// [`ImageContext::window`]), never from the area; and each value is computed in an
+    /// order fixed relative to its own place, never by a running sum or a recursion along
+    /// a line, whose rounding depends on where the line starts. Told an area
+    /// ([`ImageContext::round_area`]), its whole-image passes then write every value of the
+    /// area bit for bit as over the whole stage. A statistic of the whole image rules it
+    /// out: such an operation answers `None`.
+    fn whole_image_reach(&self, _params: &ParamValues, _image: &ImageContext) -> Option<u32> {
+        None
+    }
+
     /// Whether the viewport computes the whole-image results `params` prepare at full
     /// resolution (decision 15), for an operation whose estimate is not scale-invariant,
     /// as haze removal's is: where it can, the planner then gives `prepare` the

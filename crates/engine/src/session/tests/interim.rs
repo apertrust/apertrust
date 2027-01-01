@@ -39,7 +39,7 @@ use crate::view::ViewScale;
 
 /// Sample, whose brightness drives Exposure, before the Colour Equalizer; the Colour
 /// Equalizer; and Orientation, which turns the photo.
-static TOOLS: [&dyn ProcessingTool; 3] = [&Sample, &ColourEqualizer, &Orientation];
+pub(super) static TOOLS: [&dyn ProcessingTool; 3] = [&Sample, &ColourEqualizer, &Orientation];
 
 /// The Colour Equalizer's operation.
 const COLOREQUAL: &str = "colorequal";
@@ -48,7 +48,7 @@ const COLOREQUAL: &str = "colorequal";
 const PHOTOS: [&str; 2] = ["synthetic.ARW", "xtrans.ARW"];
 
 /// Where the view is centred, off the middle on both axes.
-const CENTRE: [f32; 2] = [0.4, 0.6];
+pub(super) const CENTRE: [f32; 2] = [0.4, 0.6];
 
 /// The most the interim's ΔE2000 may reach against the exact frame on the table's photos,
 /// its mean and its largest: a quarter over the largest measured, 0.49 and 4.79, both on
@@ -57,26 +57,26 @@ const BOUND: [f64; 2] = [0.6, 6.0];
 
 /// How many tiles a case's round takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Tiles {
+pub(super) enum Tiles {
     One,
     Several,
 }
 
 /// One case of the table.
 #[derive(Debug, Clone, Copy)]
-struct Case {
-    photo: &'static str,
-    scale: f32,
-    turned: bool,
-    tiles: Tiles,
+pub(super) struct Case {
+    pub(super) photo: &'static str,
+    pub(super) scale: f32,
+    pub(super) turned: bool,
+    pub(super) tiles: Tiles,
 }
 
 impl Case {
-    fn view(&self) -> Command {
+    pub(super) fn view(&self) -> Command {
         zoom(ViewScale::Factor(self.scale), CENTRE)
     }
 
-    fn name(&self) -> String {
+    pub(super) fn name(&self) -> String {
         format!("{self:?}")
     }
 }
@@ -85,7 +85,7 @@ impl Case {
 /// photo at 100%, upright and turned, in rounds of several, the representative subset of
 /// their product. A round cut into tiles comes only from a GPU's free memory, and the one
 /// that cuts it at 100% cannot hold the detail at 57%.
-fn cases() -> Vec<Case> {
+pub(super) fn cases() -> Vec<Case> {
     let mut cases = Vec::new();
     for photo in PHOTOS {
         for scale in [1.0, 0.57, 0.5] {
@@ -120,7 +120,7 @@ fn fewer() -> Vec<Case> {
 }
 
 /// A control of the Colour Equalizer's, a change done.
-fn colour_equalizer(control: &str, value: f32) -> Command {
+pub(super) fn colour_equalizer(control: &str, value: f32) -> Command {
     Command::SetControl {
         tool: "colour_equalizer".to_owned(),
         control: control.to_owned(),
@@ -130,7 +130,7 @@ fn colour_equalizer(control: &str, value: f32) -> Command {
 }
 
 /// Sample's brightness, Exposure's, upstream of the Colour Equalizer's round.
-fn brightness(value: f32, done: bool) -> Command {
+pub(super) fn brightness(value: f32, done: bool) -> Command {
     set("brightness", ControlValue::Number(value), done)
 }
 
@@ -147,7 +147,7 @@ fn quarter_turn() -> Command {
 
 /// The idle turns after a frame, until one renders nothing: the exact frame after an
 /// interim, the fitted frame after a detail.
-fn settle(driven: &mut Driven) {
+pub(super) fn settle(driven: &mut Driven) {
     for _ in 0..4 {
         if !kinds(&driven.idle_turn()).contains(&"frame") {
             return;
@@ -160,7 +160,7 @@ fn settle(driven: &mut Driven) {
 /// as they go or in one submission where `no_interim`, its GPU's free memory `ceiling`:
 /// the photo `path` opened with the Colour Equalizer on and moved off its defaults, turned
 /// where the case turns it, zoomed to its view, every frame rendered.
-fn session(case: &Case, path: &Path, no_interim: bool, ceiling: Option<u64>) -> Driven {
+pub(super) fn session(case: &Case, path: &Path, no_interim: bool, ceiling: Option<u64>) -> Driven {
     let view = ViewOptions {
         ceiling,
         ..ViewOptions::default()
@@ -197,7 +197,7 @@ fn session(case: &Case, path: &Path, no_interim: bool, ceiling: Option<u64>) -> 
 
 /// `photo`'s path in a folder of its own for the session `what` of a test: each session
 /// opens it fresh, never with an edit another left beside it.
-fn photo_in(what: &str, photo: &str) -> PathBuf {
+pub(super) fn photo_in(what: &str, photo: &str) -> PathBuf {
     scratch(&format!("interim-{what}-{photo}")).with_file_name(photo)
 }
 
@@ -220,7 +220,7 @@ fn ceiling(case: &Case, what: &str) -> Option<u64> {
 /// What a never-interim session of `case` renders after `changes`, each done: the
 /// detail's frame, its bytes and those of the fitted frame beside it. `what` names the
 /// test.
-fn reference(
+pub(super) fn reference(
     case: &Case,
     what: &str,
     ceiling: Option<u64>,
@@ -255,7 +255,7 @@ fn frames(events: &[Event]) -> Vec<&Frame> {
 }
 
 /// The one frame among `events`.
-fn one_frame<'a>(events: &'a [Event], case: &str) -> &'a Frame {
+pub(super) fn one_frame<'a>(events: &'a [Event], case: &str) -> &'a Frame {
     match frames(events)[..] {
         [frame] => frame,
         ref other => panic!("{case}: one frame, not {}: {events:?}", other.len()),
@@ -263,12 +263,12 @@ fn one_frame<'a>(events: &'a [Event], case: &str) -> &'a Frame {
 }
 
 /// The rounds the session has run so far.
-fn rounds(driven: &Driven) -> usize {
+pub(super) fn rounds(driven: &Driven) -> usize {
     driven.engine.seams.rounds_ran.len()
 }
 
 /// The open photo's detail.
-fn detail(driven: &mut Driven) -> &mut Detail {
+pub(super) fn detail(driven: &mut Driven) -> &mut Detail {
     let open = driven.engine.open.as_mut().expect("a photo open");
     open.viewport.detail.as_mut().expect("the detail")
 }

@@ -28,7 +28,8 @@
 mod common;
 
 use apertrust_engine::compute::{GpuImage, Timings};
-use apertrust_engine::detail::Results;
+use apertrust_engine::detail::box_sum::{BOX_SUM, BOX_SUM_AFTER, BOX_SUM_SHORT, BoxSum};
+use apertrust_engine::detail::{Background, Results};
 use apertrust_engine::export::{ExportError, Tiling};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
@@ -78,18 +79,18 @@ trait Scene {
         operation: &'static dyn Operation,
         params: ParamValues,
     ) -> Vec<Instance<'static>>;
-    fn plan(&self, instances: &[Instance], pipe: Pipe) -> Result<Plan, PlanError>;
+    fn plan(&self, instances: &[Instance<'static>], pipe: Pipe) -> Result<Plan, PlanError>;
     /// The fitted viewport pipeline of `instances` for `viewport` within `limits`,
     /// rendered: in tiles where they ask (decision 14).
     fn fitted_within(
         &self,
         gpu: &GpuContext,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         limits: &Limits,
         viewport: Pipe,
     ) -> Pipeline;
     /// The fitted viewport pipeline of `instances` in 40 × 40, untiled, rendered.
-    fn fitted(&self, gpu: &GpuContext, instances: &[Instance]) -> Pipeline {
+    fn fitted(&self, gpu: &GpuContext, instances: &[Instance<'static>]) -> Pipeline {
         let fitted = self.fitted_within(gpu, instances, &Limits::NONE, VIEWPORT);
         assert!(fitted.plan().tiled.is_none());
         fitted
@@ -101,7 +102,7 @@ trait Scene {
         &self,
         results: &mut Results,
         fitted: &Pipeline,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         scale: f64,
         limits: &Limits,
@@ -111,7 +112,7 @@ trait Scene {
         &self,
         results: &mut Results,
         fitted: &Pipeline,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         limits: &Limits,
     ) -> Result<(Plan, apertrust_engine::detail::Rounds, GpuImage), ExportError> {
@@ -126,7 +127,7 @@ trait Scene {
         gpu: &GpuContext,
         fitted: &Pipeline,
         old: Option<Detail>,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         scale: f64,
         limits: &Limits,
@@ -137,7 +138,7 @@ trait Scene {
         gpu: &GpuContext,
         fitted: &Pipeline,
         old: Option<Detail>,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         limits: &Limits,
     ) -> Detail {
@@ -148,13 +149,13 @@ trait Scene {
         &self,
         gpu: &GpuContext,
         fitted: &Pipeline,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
     ) -> Detail {
         self.render(gpu, fitted, None, instances, region, &Limits::NONE)
     }
     /// The untiled export of `instances`: its width and pixels.
-    fn whole(&self, gpu: &GpuContext, instances: &[Instance]) -> (u32, Vec<[f32; 4]>);
+    fn whole(&self, gpu: &GpuContext, instances: &[Instance<'static>]) -> (u32, Vec<[f32; 4]>);
 }
 
 impl Scene for Raw {
@@ -178,14 +179,14 @@ impl Scene for Raw {
         instances
     }
 
-    fn plan(&self, instances: &[Instance], pipe: Pipe) -> Result<Plan, PlanError> {
+    fn plan(&self, instances: &[Instance<'static>], pipe: Pipe) -> Result<Plan, PlanError> {
         pipeline::plan(instances, &self.image(), self.sensor(), pipe, &Limits::NONE)
     }
 
     fn fitted_within(
         &self,
         gpu: &GpuContext,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         limits: &Limits,
         viewport: Pipe,
     ) -> Pipeline {
@@ -200,7 +201,7 @@ impl Scene for Raw {
         &self,
         results: &mut Results,
         fitted: &Pipeline,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         scale: f64,
         limits: &Limits,
@@ -229,41 +230,65 @@ impl Scene for Raw {
         gpu: &GpuContext,
         fitted: &Pipeline,
         old: Option<Detail>,
-        instances: &[Instance],
+        instances: &[Instance<'static>],
         region: [u32; 4],
         scale: f64,
         limits: &Limits,
     ) -> Detail {
-        let (mut results, old) = match old {
+        let (results, old) = match old {
             Some(old) => (old.results, Some(old.pipeline)),
             None => (Results::default(), None),
         };
-        let (plan, rounds, source) = self
-            .detail_plan_at(&mut results, fitted, instances, region, scale, limits)
-            .unwrap();
-        let built = results.pipeline(gpu, plan, source.clone(), old);
-        let mut pipeline = pollster::block_on(built).unwrap();
-        let ran = rounds.operations();
-        // Every pass of a round a submission of its own, the most cut a round can be: its
-        // result the export's, bit for bit, as a whole tile's is (decision 112).
-        let every_pass = Chunking::Bounded(0.0);
-        let run = results.run(gpu, rounds, &source, every_pass);
-        let round_timings = pollster::block_on(run).unwrap();
-        let timings = pipeline.render(gpu).unwrap();
-        Detail {
-            results,
-            pipeline,
-            rounds: ran,
-            round_passes: (round_timings.passes.iter())
-                .map(|(name, _)| *name)
-                .collect(),
-            timings,
-        }
+        render_from(
+            self,
+            gpu,
+            fitted,
+            (results, old),
+            instances,
+            region,
+            scale,
+            limits,
+        )
     }
 
-    fn whole(&self, gpu: &GpuContext, instances: &[Instance]) -> (u32, Vec<[f32; 4]>) {
+    fn whole(&self, gpu: &GpuContext, instances: &[Instance<'static>]) -> (u32, Vec<[f32; 4]>) {
         let exported = self.export(gpu, instances, Tiling::Whole);
         (exported.desc.width, exported.pixels)
+    }
+}
+
+/// [`Scene::render_at`] from `results` and the detail pipeline `old` to update.
+#[expect(clippy::too_many_arguments, reason = "a detail's whole description")]
+fn render_from(
+    scene: &Raw,
+    gpu: &GpuContext,
+    fitted: &Pipeline,
+    (mut results, old): (Results, Option<Pipeline>),
+    instances: &[Instance<'static>],
+    region: [u32; 4],
+    scale: f64,
+    limits: &Limits,
+) -> Detail {
+    let (plan, rounds, source) = scene
+        .detail_plan_at(&mut results, fitted, instances, region, scale, limits)
+        .unwrap();
+    let built = results.pipeline(gpu, plan, source.clone(), old);
+    let mut pipeline = pollster::block_on(built).unwrap();
+    let ran = rounds.operations();
+    // Every pass of a round a submission of its own, the most cut a round can be: its
+    // result the export's, bit for bit, as a whole tile's is (decision 112).
+    let every_pass = Chunking::Bounded(0.0);
+    let run = results.run(gpu, rounds, &source, every_pass);
+    let round_timings = pollster::block_on(run).unwrap();
+    let timings = pipeline.render(gpu).unwrap();
+    Detail {
+        results,
+        pipeline,
+        rounds: ran,
+        round_passes: (round_timings.passes.iter())
+            .map(|(name, _)| *name)
+            .collect(),
+        timings,
     }
 }
 
@@ -328,7 +353,7 @@ fn assert_region(
 fn equals_the_exports_regions_within(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     limits: &Limits,
     rounds: &[&str],
 ) {
@@ -347,7 +372,7 @@ fn equals_the_exports_regions_within(
 fn equals_the_exports_regions(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     rounds: &[&str],
 ) {
     equals_the_exports_regions_within(gpu, scene, instances, &Limits::NONE, rounds);
@@ -679,7 +704,7 @@ fn change(
     scene: &Raw,
     fitted: Pipeline,
     detail: Detail,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     region: [u32; 4],
 ) -> (Pipeline, Detail) {
     let plan = scene.plan(instances, VIEWPORT).unwrap();
@@ -1061,7 +1086,7 @@ fn at_scale(extent: [u32; 2], scale: f64) -> [u32; 2] {
 fn fitted_at(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     scale: f64,
 ) -> (u32, Vec<[f32; 4]>) {
     let extent = scene.plan(instances, Pipe::Export).unwrap().extent();
@@ -1074,7 +1099,7 @@ fn fitted_at(
 fn fitted_in(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     [width, height]: [u32; 2],
     size: [u32; 2],
 ) -> (u32, Vec<[f32; 4]>) {
@@ -1110,7 +1135,7 @@ const BELOW_100: [f64; 2] = [0.5, 0.37];
 fn equals_the_fitted_regions_within(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     scale: f64,
     limits: &Limits,
     rounds: &[&str],
@@ -1125,7 +1150,7 @@ fn equals_the_fitted_regions_within(
 fn equals_the_regions_within(
     gpu: &GpuContext,
     scene: &Raw,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     scale: f64,
     (width, expected): &(u32, Vec<[f32; 4]>),
     limits: &Limits,
@@ -1352,7 +1377,12 @@ fn a_detail_below_100_with_haze_removal_equals_the_fitted_viewport_at_its_scale(
 /// The largest budget, a sixteenth smaller each time from far more than the whole image
 /// takes, at which every round of a detail of `instances` at `scale` takes more than one
 /// tile.
-fn tiling_budget(gpu: &GpuContext, scene: &Raw, instances: &[Instance], scale: f64) -> Limits {
+fn tiling_budget(
+    gpu: &GpuContext,
+    scene: &Raw,
+    instances: &[Instance<'static>],
+    scale: f64,
+) -> Limits {
     let fitted = scene.fitted(gpu, instances);
     let tiled = |budget: u64| {
         let limits = Limits {
@@ -1470,7 +1500,7 @@ fn tiled_regions(width: u32, height: u32) -> Vec<[u32; 4]> {
 }
 
 /// The fitted viewport of `instances` on `small`, in tiles, its raw stage in row strips.
-fn tiled_fitted(small: &GpuContext, scene: &Raw, instances: &[Instance]) -> Pipeline {
+fn tiled_fitted(small: &GpuContext, scene: &Raw, instances: &[Instance<'static>]) -> Pipeline {
     let fitted = scene.fitted_within(small, instances, &Limits::of(small), VIEWPORT);
     let plan = fitted.plan();
     let tiles = plan.tiled.clone().expect("a tiled viewport");
@@ -1486,7 +1516,7 @@ fn tiled_detail(
     scene: &Raw,
     fitted: &Pipeline,
     old: Option<Detail>,
-    instances: &[Instance],
+    instances: &[Instance<'static>],
     region: [u32; 4],
 ) -> Detail {
     let limits = Limits::of(small);
@@ -1891,5 +1921,290 @@ fn a_round_of_one_tile_that_cannot_bind_refuses_the_view() {
     match at(80) {
         Err(ExportError::NoTiles { binding, .. }) => assert_eq!(binding, 80 << 10),
         other => panic!("refused, not {:?}", other.map(|(plan, _, _)| plan.pipe)),
+    }
+}
+
+/// The longest side of an area in the tests of rounds area by area: a few areas a side on
+/// the small raws.
+const AREA_EDGE: u32 = 16;
+
+/// The box sum, `operation`, at its default gain.
+fn box_sum(operation: &'static BoxSum) -> Instance<'static> {
+    Instance {
+        operation,
+        params: ParamValues::new(),
+        number: 0,
+        second_slot: false,
+    }
+}
+
+/// Runs the rest of `detail`'s rounds area by area as the background pass does, every
+/// pass a submission of its own, until none is left: how many areas it ran.
+fn complete(gpu: &GpuContext, fitted: &Pipeline, detail: &mut Detail) -> usize {
+    let (source, key) = fitted.detail_source().expect("the viewport's source, held");
+    let mut ran = 0;
+    loop {
+        let (every_pass, mut waiting) = (Chunking::Bounded(0.0), || false);
+        let background = detail
+            .results
+            .background(gpu, &source, key, every_pass, &mut waiting);
+        match pollster::block_on(background).unwrap() {
+            Background::Ran { complete } => {
+                ran += 1;
+                if complete {
+                    return ran;
+                }
+            }
+            Background::Idle => return ran,
+            Background::GaveWay => unreachable!("no command waits"),
+        }
+    }
+}
+
+/// For a few regions of the image `instances` make at `scale`, at two corners and the
+/// middle, a fresh detail whose rounds run area by area, areas of `edge`, the rounds of
+/// `rounds`, the part's areas alone first: whether its frame is the export's region at
+/// 100% and the fitted viewport's at its scale below, bit for bit, and, once the rest has
+/// run in the background, so is the whole image, a pan that runs no round, so every held
+/// value is the whole round's; and whether some region's part left areas to the
+/// background.
+fn by_area_equals(
+    gpu: &GpuContext,
+    scene: &Raw,
+    instances: &[Instance<'static>],
+    (scale, edge): (f64, u32),
+    rounds: &[&str],
+) -> (bool, bool) {
+    let fitted = scene.fitted(gpu, instances);
+    let (width, expected) = if scale == 1.0 {
+        scene.whole(gpu, instances)
+    } else {
+        fitted_at(gpu, scene, instances, scale)
+    };
+    let height = (expected.len() / width as usize) as u32;
+    let all = if scale == 1.0 {
+        regions(width, height)
+    } else {
+        regions_below_100(width, height)
+    };
+    let whole = [0, 0, width, height];
+    let mut left = false;
+    let mut same = true;
+    for region in [all[0], all[3], all[4]] {
+        let results = (Results::default().with_area_edge(edge), None);
+        let none = &Limits::NONE;
+        let mut detail = render_from(scene, gpu, &fitted, results, instances, region, scale, none);
+        let pixels = detail.pipeline.output().download(gpu).unwrap();
+        same &= first_difference(&pixels, &cut(&expected, width, region)).is_none();
+        assert_eq!(detail.rounds, rounds, "region {region:?} at {scale}");
+        left |= complete(gpu, &fitted, &mut detail) > 0;
+        let kept = (detail.results, Some(detail.pipeline));
+        let pan = render_from(scene, gpu, &fitted, kept, instances, whole, scale, none);
+        assert!(pan.rounds.is_empty(), "a pan once complete runs no round");
+        let pixels = pan.pipeline.output().download(gpu).unwrap();
+        same &= first_difference(&pixels, &expected).is_none();
+    }
+    (same, left)
+}
+
+/// [`by_area_equals`] with areas of [`AREA_EDGE`], where some part leaves areas to the
+/// background: whether every frame is exact.
+fn by_small_areas_equals(
+    gpu: &GpuContext,
+    scene: &Raw,
+    instances: &[Instance<'static>],
+    scale: f64,
+    rounds: &[&str],
+) -> bool {
+    let (same, left) = by_area_equals(gpu, scene, instances, (scale, AREA_EDGE), rounds);
+    assert!(left, "some part leaves areas to the background at {scale}");
+    same
+}
+
+#[test]
+fn a_round_area_by_area_equals_the_whole_round() {
+    // The box sum, Bayer and X-Trans, upright and with orientation's quarter turn before
+    // it, at 100% and below.
+    let gpu = gpu();
+    for scene in [bayer(), x_trans()] {
+        for settings in [&[][..], &[("flip", "orientation", 7.0)]] {
+            let mut instances = scene.with(settings);
+            instances.push(box_sum(&BOX_SUM));
+            for scale in [1.0, 0.5] {
+                let same = by_small_areas_equals(&gpu, &scene, &instances, scale, &["box_sum"]);
+                assert!(same, "{settings:?} at {scale}");
+            }
+        }
+    }
+}
+
+#[test]
+fn rounds_area_by_area_in_a_row_and_before_a_crop_equal_the_whole_rounds() {
+    // The second box sum's part reads the first's beyond its own areas, by its reach; and
+    // before crop's window the areas cut the window alone.
+    let gpu = gpu();
+    let scene = bayer();
+    let mut two = scene.with(&[]);
+    two.extend([box_sum(&BOX_SUM), box_sum(&BOX_SUM_AFTER)]);
+    let mut cropped = scene.with(&[]);
+    cropped.extend([box_sum(&BOX_SUM), crop_off_the_corner()]);
+    for scale in [1.0, 0.5] {
+        let rounds = ["box_sum", "box_sum_after"];
+        assert!(
+            by_small_areas_equals(&gpu, &scene, &two, scale, &rounds),
+            "two at {scale}"
+        );
+        let cropped_same = by_small_areas_equals(&gpu, &scene, &cropped, scale, &["box_sum"]);
+        assert!(cropped_same, "before a crop at {scale}");
+    }
+}
+
+#[test]
+fn a_reach_declared_a_pixel_short_makes_some_area_differ() {
+    // The test above fails where the reach is wrong: an area's window then misses a
+    // column or row its edge's boxes read.
+    let gpu = gpu();
+    let scene = bayer();
+    let mut instances = scene.with(&[]);
+    instances.push(box_sum(&BOX_SUM_SHORT));
+    let same = by_small_areas_equals(&gpu, &scene, &instances, 1.0, &["box_sum"]);
+    assert!(!same);
+}
+
+/// The Colour Equalizer with curves and its guided filter at a chroma radius of `chroma`
+/// and an effect radius of `param`.
+fn colour_equalizer_at([chroma, param]: [f32; 2]) -> colorequal::Settings {
+    colorequal::Settings {
+        param_size: param,
+        chroma_size: chroma,
+        saturation: [1.3, 1.0, 0.7, 1.0, 1.3, 1.0, 0.7, 1.0],
+        hue: [40.0, -20.0, 0.0, 0.0, 40.0, 0.0, -45.0, 0.0],
+        brightness: [1.0, 1.2, 1.0, 0.8, 1.0, 1.3, 1.0, 0.7],
+        ..colorequal::Settings::default()
+    }
+}
+
+#[test]
+fn a_round_area_by_area_with_the_colour_equalizer_equals_the_whole_round() {
+    // Its radii at darktable's defaults, 1.5 and 1, its grids the image; at 10, both grids
+    // a third of it at 100%; and the effect radius at 14, the largest whose blurs are all
+    // short there, its grid a quarter; each where its blurs are all short. Bayer upright
+    // at 100%, 57% and 50%, X-Trans turned at 100% and 50%, in areas of 128, its windows
+    // inside the image and at its edges; and a stage of one area, the whole round.
+    let gpu = gpu();
+    let cases = [
+        (medium_bayer(), &[][..], &[1.0, 0.57, 0.5][..]),
+        (
+            medium_x_trans(),
+            &[("flip", "orientation", 7.0)],
+            &[1.0, 0.5],
+        ),
+    ];
+    for (scene, turn, scales) in cases {
+        for size in [[1.5, 1.0], [10.0, 10.0], [10.0, 14.0]] {
+            let settings = colour_equalizer_at(size);
+            let params = colorequal::values(&settings);
+            let instances = scene.adding(turn, &colorequal::ColorEqual, params);
+            for &scale in scales {
+                // Below 100% a blur off its grid may pass the short blur's σ, its round
+                // then whole, as `an_operation_without_a_whole_image_reach_rounds_the_whole_stage`
+                // checks.
+                let reach = colorequal::whole_image_reach(&settings, scale as f32);
+                if reach.is_none() && scale < 1.0 {
+                    continue;
+                }
+                assert!(reach.is_some(), "every blur short at {size:?} and {scale}");
+                let at = (scale, 128);
+                let (same, left) = by_area_equals(&gpu, &scene, &instances, at, &["colorequal"]);
+                assert!(same && left, "{turn:?} at {size:?} and {scale}");
+            }
+        }
+    }
+    let scene = medium_bayer();
+    let params = colorequal::values(&colour_equalizer_at([10.0, 10.0]));
+    let instances = scene.adding(&[], &colorequal::ColorEqual, params);
+    let one = by_area_equals(&gpu, &scene, &instances, (1.0, 1024), &["colorequal"]);
+    assert_eq!(one, (true, false), "one area, the whole round");
+}
+
+#[test]
+fn areas_whose_working_scratch_differs_in_size_run_in_one_round() {
+    // The Colour Equalizer at a chroma radius of 9 and an effect radius of 12 on a stage of
+    // 1023 by 240 in areas of 32, the region in the top row's areas 20 and 21: the
+    // prefilter's grid window is a column wider in the first, the guide's in the second,
+    // so neither area's working scratch holds the other's. The round holds only its
+    // result's buffers across them, the part's frame the export's region, bit for bit.
+    let gpu = gpu();
+    let scene = Raw::bayer((1040, 260), [2, 3, 1034, 254], [5, 6, 1023, 240]);
+    let settings = colour_equalizer_at([9.0, 12.0]);
+    assert!(colorequal::whole_image_reach(&settings, 1.0).is_some());
+    let params = colorequal::values(&settings);
+    let instances = scene.adding(&[], &colorequal::ColorEqual, params);
+    let fitted = scene.fitted(&gpu, &instances);
+    let (width, expected) = scene.whole(&gpu, &instances);
+    assert_eq!(
+        [width, (expected.len() / width as usize) as u32],
+        [1023, 240]
+    );
+    let region = [20 * 32 + 16, 2, 32, 4];
+    let results = (Results::default().with_area_edge(32), None);
+    let none = &Limits::NONE;
+    let detail = render_from(
+        &scene, &gpu, &fitted, results, &instances, region, 1.0, none,
+    );
+    assert_eq!(detail.rounds, ["colorequal"]);
+    assert!(detail.results.background_due(), "the rest left");
+    let pixels = detail.pipeline.output().download(&gpu).unwrap();
+    let first = first_difference(&pixels, &cut(&expected, width, region));
+    assert_eq!(first, None);
+}
+
+#[test]
+fn an_operation_without_a_whole_image_reach_rounds_the_whole_stage() {
+    // The tone equalizer, bloom, haze removal turned, Tones and the Colour Equalizer at
+    // test 0159's effect radius of 25, whose guide blurs by the recursion: none declares
+    // a reach, so each round runs its whole stage at once, however small the areas, its
+    // frame the export's region and nothing left to the background.
+    let gpu = gpu();
+    let scene = bayer();
+    let shifts = tones::Shifts {
+        highlights: -1.0,
+        shadows: 1.0,
+        ..tones::Shifts::default()
+    };
+    let guide = colorequal::values(&colour_equalizer_at([2.0, 25.0]));
+    let turn = [("flip", "orientation", 7.0)];
+    let eigf = tone_equalizer(toneequal::Filter::Eigf);
+    let bloomed = bloom::values(&bloom::Settings::default());
+    let cases = [
+        (scene.adding(&[], &toneequal::ToneEqual, eigf), "toneequal"),
+        (scene.adding(&[], &bloom::Bloom, bloomed), "bloom"),
+        (
+            scene.adding(&turn, &hazeremoval::HazeRemoval, haze_removal()),
+            "hazeremoval",
+        ),
+        (
+            scene.adding(&[], &tones::Tones, tones::values(&shifts)),
+            "tones",
+        ),
+        (
+            scene.adding(&[], &colorequal::ColorEqual, guide),
+            "colorequal",
+        ),
+    ];
+    for (instances, id) in cases {
+        let fitted = scene.fitted(&gpu, &instances);
+        let (width, expected) = scene.whole(&gpu, &instances);
+        let region = regions(width, (expected.len() / width as usize) as u32)[3];
+        let results = (Results::default().with_area_edge(AREA_EDGE), None);
+        let none = &Limits::NONE;
+        let detail = render_from(
+            &scene, &gpu, &fitted, results, &instances, region, 1.0, none,
+        );
+        assert_eq!(detail.rounds, [id]);
+        assert!(!detail.results.background_due(), "{id} leaves no area");
+        let pixels = detail.pipeline.output().download(&gpu).unwrap();
+        let first = first_difference(&pixels, &cut(&expected, width, region));
+        assert_eq!(first, None, "{id}");
     }
 }

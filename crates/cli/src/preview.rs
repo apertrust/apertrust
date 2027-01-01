@@ -142,6 +142,16 @@ pub struct Args {
     /// the detail pending until the drag ends.
     #[arg(long, requires = "zoom")]
     pub done: bool,
+    /// With --done, after each change's exact frame, move the centre one view across at
+    /// once, right and left in turn, and print its time to its exact frame: past the
+    /// areas a round run area by area has done, its part runs first (decision 99).
+    #[arg(long, requires = "done")]
+    pub pan_after: bool,
+    /// With --zoom, after the changes, send nothing for this many seconds, so the rest of
+    /// a round run area by area can finish at the engine's idle turns, its time logged
+    /// under -d perf (decision 99).
+    #[arg(long, value_name = "SECONDS", default_value_t = 0.0, requires = "zoom")]
+    pub idle: f64,
     /// With --zoom, turn this tool on before the changes, then after them off and on
     /// again --toggles times, each waited for, and print how long each took to its frame,
     /// off and on apart: a tool with whole-image passes runs its round as it comes on.

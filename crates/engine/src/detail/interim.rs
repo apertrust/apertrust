@@ -205,6 +205,18 @@ impl Results {
         }))
     }
 
+    /// Marks the results of `passes`, an interim's that ran, as holding its values in
+    /// their areas not done, for a round area by area (decision 99).
+    pub(crate) fn interim_ran(&mut self, passes: &Passes) {
+        for held in &mut self.held {
+            if let Some(by) = &mut held.by_area
+                && passes.ids.contains(&held.id)
+            {
+                by.interim = true;
+            }
+        }
+    }
+
     /// Each buffer [`Self::interim`] writes, or `None` where it makes no interim.
     fn interim_writes(&self, rounds: &Rounds, fitted: &Pipeline) -> Option<Vec<Write>> {
         if rounds.is_empty() {
@@ -213,6 +225,15 @@ impl Results {
         let mut writes = Vec::new();
         for due in &rounds.due {
             let held = self.held.iter().find(|held| held.id == due.id)?;
+            // A round area by area whose buffers hold some areas of this key already, as a
+            // pan's to areas not done: the interim's values where it wrote them, which
+            // stand, the exact areas left as they are; else no interim (decision 99).
+            if !due.fresh {
+                if held.by_area.as_ref().is_some_and(|by| by.interim) {
+                    continue;
+                }
+                return None;
+            }
             let (fitted, from) = fitted.whole_image_result(due.id)?;
             writes.extend(held_writes(held, &Declared::of(fitted), &from)?);
         }

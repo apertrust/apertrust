@@ -18,6 +18,8 @@
 //! (`support`).
 
 mod auto_adjust;
+/// The rest of a zoomed round run area by area, at idle turns (decision 99).
+mod background;
 mod batch;
 mod chunks;
 mod classifiers;

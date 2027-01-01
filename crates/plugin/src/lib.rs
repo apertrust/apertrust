@@ -78,7 +78,7 @@ pub use image::{
     AppliedWhiteBalance, Camera, CatSource, Checkerboard, DngCorrection, ExifLens, Extent, Format,
     FujifilmCorrection, ImageContext, ImageDesc, LensCorrection, OlympusCorrection, OperationView,
     OutputProfile, PanasonicCorrection, Pattern, PhotoModeView, PipeKind, SonyCorrection,
-    WarpInterpolator, WhiteBalancePreset,
+    WarpInterpolator, WhiteBalancePreset, round_window,
 };
 pub use manifest::{Domain, Manifest, Provenance, Slot, Stage, ViewDef};
 pub use note::{Note, NoteKind};
