@@ -243,13 +243,23 @@ impl Client {
         tools: &'static [&'static dyn ProcessingTool],
         view: ViewOptions,
     ) -> Self {
+        Client::among(gpu, OPERATIONS, tools, view)
+    }
+
+    /// [`Client::with`], with `operations` in place of every operation's.
+    fn among(
+        gpu: &GpuContext,
+        operations: &'static [&'static dyn Operation],
+        tools: &'static [&'static dyn ProcessingTool],
+        view: ViewOptions,
+    ) -> Self {
         let (woken, wakes) = mpsc::channel();
         let wake = move || {
             let _ = woken.send(());
         };
         let session = Session::spawn(
             gpu.clone(),
-            OPERATIONS,
+            operations,
             tools,
             BUILD,
             view,
@@ -442,6 +452,33 @@ fn three_photos_the_live_one_among_them_export_beside_a_viewport() {
         assert!(bytes == expected(&gpu, value), "{name} differs");
     }
     assert_eq!(listed(&out), ["a.png", "b.png", "live.png"]);
+    drop(client);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// An export plans on its job's worker with `ImageContext::defer_setup` false (decision
+/// 179): its operations' `prepare` does the setup work itself, the photo written from
+/// it, and no setup job runs.
+#[test]
+fn an_export_does_its_operations_setup_itself() {
+    use crate::session::testing::Deferring;
+    let gpu = gpu();
+    let folder = scratch("setup");
+    let photo = folder.join("a.ARW");
+    let out = folder.join("out");
+    let deferring = Deferring::new();
+    let operations = deferring.among(OPERATIONS);
+    let mut client = Client::among(&gpu, operations, TOOLS, ViewOptions::default());
+    let command = client.send(export(&[&photo], &out));
+    let job = client.job(command);
+    client.ended(job);
+    let written = Summary {
+        written: 1,
+        ..Summary::default()
+    };
+    assert_eq!(summary(&client.exported(job)), written);
+    assert!(deferring.inline() > 0);
+    assert_eq!((deferring.deferred(), deferring.runs()), (0, 0));
     drop(client);
     let _ = std::fs::remove_dir_all(&folder);
 }

@@ -808,9 +808,10 @@ impl Open {
 
 /// The image context the live frame is planned with: the photo's `image`, with the Adjust
 /// photo mode on's operation and view as `photo_mode`, the View on as `view` (decision
-/// 107), and colorout marking the colours outside the output profile's gamut for the
-/// Viewer's overlay (`ImageContext::marks_gamut`). Of the open photo's fields alone, so a
-/// render can borrow them beside its others.
+/// 107), colorout marking the colours outside the output profile's gamut for the Viewer's
+/// overlay (`ImageContext::marks_gamut`), and setup work that may take long left to a job,
+/// as in every plan the engine thread builds (`ImageContext::defer_setup`, decision 179).
+/// Of the open photo's fields alone, so a render can borrow them beside its others.
 pub(super) fn live(
     image: &ImageContext,
     photo_mode: Option<&PhotoModeView>,
@@ -820,6 +821,7 @@ pub(super) fn live(
         photo_mode: photo_mode.cloned(),
         view: view.map(ViewOn::operation_view),
         marks_gamut: true,
+        defer_setup: true,
         ..image.clone()
     }
 }

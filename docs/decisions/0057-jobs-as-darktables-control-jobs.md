@@ -35,7 +35,7 @@ A body returns its failure, and a panic is caught as one. Messages are ids with 
 - export `UserExport` ([0056](0056-export-as-an-engine-job.md)) and its preview `UserForeground` with no progress;
 - a folder's reading `UserBackground`, cancellable, and the listing of a subfolder's subfolders for Collections' tree beside it, cancellable, with no progress;
 - thumbnails and stills `SystemForeground`, deduplicated by photo, size and edit;
-- an operation's setup work that a plan on the engine thread left out, as Lens correction's search for distort mode's decisions (kind `operation-setup`), `SystemForeground`, deduplicated by operation and key, with no progress, its end planning the live frame again ([0179](0179-slow-setup-work-runs-as-a-job-not-on-the-engine-thread.md), planned);
+- an operation's setup work that a plan on the engine thread left out, as Lens correction's search for distort mode's decisions (kind `operation-setup`), `SystemForeground`, deduplicated by operation and key, with no progress, its end planning the live frame again ([0179](0179-slow-setup-work-runs-as-a-job-not-on-the-engine-thread.md));
 - the thumbnail crawler `SystemBackground`, paused by an export;
 - move, copy, rename and Import… (kind `import`) `UserForeground`, cancellable, delete not cancellable, and Import's preview `UserForeground` with no progress;
 - the listing of Import's source and its check against the destination (kind `import-source`) `UserBackground`, cancellable, with no progress;

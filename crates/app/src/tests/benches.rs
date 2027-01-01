@@ -928,6 +928,7 @@ impl Bench {
                 height,
             }),
             detail_pending: detail == Some(true),
+            setup_pending: false,
         }));
         buffer
     }

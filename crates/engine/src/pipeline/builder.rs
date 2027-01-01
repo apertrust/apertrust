@@ -145,6 +145,7 @@ pub(super) fn build(
             resample: None,
             fitting: None,
             left_out_notes: Vec::new(),
+            deferred: Vec::new(),
         },
         reserved: Vec::new(),
         limits: *limits,
@@ -555,6 +556,17 @@ impl Builder {
             ..self.current_desc
         };
         let mut prepared = operation.prepare(&params, &context, &input)?;
+        // The setup work it left out stays with the plan, once however many tiles prepare
+        // it, whether it runs or has nothing to do (decision 179).
+        for work in std::mem::take(&mut prepared.deferred) {
+            let deferred = Deferred {
+                operation: id,
+                work,
+            };
+            if !self.plan.deferred.contains(&deferred) {
+                self.plan.deferred.push(deferred);
+            }
+        }
         // An operation that moves no pixel and runs no pass, keeping its input as it is,
         // has nothing to do with these parameters: it leaves the plan, as darktable's
         // `commit_params` disables its piece (orientation at no rotation, decision 16).

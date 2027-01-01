@@ -61,6 +61,7 @@ mod saving;
 mod scopes;
 mod selection;
 mod set_tool;
+mod setup_work;
 mod styles;
 mod summary;
 mod support;

@@ -52,6 +52,7 @@ fn frame(through: u64, pending: bool, overview: bool) -> Frame {
             height: 4,
         }),
         detail_pending: pending,
+        setup_pending: false,
     }
 }
 

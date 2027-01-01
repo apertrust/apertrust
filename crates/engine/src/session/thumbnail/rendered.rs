@@ -37,6 +37,7 @@ use crate::jobs::{self, Context, JobId, Queue, Tasks};
 use crate::pipeline::{self, Pipe, Pipeline, Plan, Sources, Still, StillError};
 use crate::session::open::EmbeddedRead;
 use crate::session::{Engine, Event, Load, Open, Outbox};
+use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::dynamic_range::Method;
 
 /// How long after the last successful write of the live photo's sidecar its thumbnail is
@@ -572,7 +573,13 @@ impl Engine {
             width: 1024,
             height: 1024,
         };
-        pipeline::plan(&instances, &open.image, open.raw.sensor, pipe, &self.limits)
+        // Planned on the engine thread, so setup work that may take long is left to a job,
+        // which the thumbnail waits for (decision 179).
+        let image = ImageContext {
+            defer_setup: true,
+            ..open.image.clone()
+        };
+        pipeline::plan(&instances, &image, open.raw.sensor, pipe, &self.limits)
             .map(|plan| ThumbnailPlan {
                 plan: Box::new(plan),
                 unaltered: unchanged,
@@ -667,6 +674,20 @@ impl Engine {
             self.thumbnails
                 .rendered
                 .finish(&path, done_with(open, hash));
+            return;
+        }
+        // A plan with setup work left out waits for its jobs, whose ends make it due again:
+        // nothing inexact reaches the disk cache (decision 179).
+        if let Ok(ThumbnailPlan { plan, .. }) = &plan
+            && !plan.deferred.is_empty()
+        {
+            self.add_setup(&plan.deferred);
+            tracing::debug!(target: "pipe", "thumbnail of {photo}: waits for its operations' setup");
+            let retry = Instant::now() + RETRY_AFTER;
+            self.thumbnails
+                .rendered
+                .not_before
+                .insert(path, (hash, retry));
             return;
         }
         let (plan, unaltered) = match plan {

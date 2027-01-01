@@ -217,6 +217,7 @@ fn framed(buffer: wgpu::Buffer, size: [u32; 2], through: u64) -> Frame {
         },
         overview: None,
         detail_pending: false,
+        setup_pending: false,
     }
 }
 

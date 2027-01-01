@@ -329,6 +329,7 @@ impl Driven {
                     events.extend(self.engine.take_routes());
                 }
                 Inbox::BatchEnded => events.extend(self.engine.start_batches()),
+                Inbox::SetupDone => events.extend(self.setup_done()),
                 Inbox::Command(..)
                 | Inbox::Evict
                 | Inbox::Saved
@@ -346,6 +347,13 @@ impl Driven {
             }
         }
         events
+    }
+
+    /// A setup job's end taken in, as the engine thread's loop takes it, and the turn
+    /// that follows it, with no command (decision 179).
+    pub(super) fn setup_done(&mut self) -> Vec<Event> {
+        self.engine.setup_ended();
+        self.engine.turn(Vec::new(), None)
     }
 
     /// Takes in what reaches the engine thread, as its loop does, for `time`.
@@ -371,6 +379,7 @@ impl Driven {
                     events.extend(self.engine.take_routes());
                 }
                 Ok(Inbox::BatchEnded) => events.extend(self.engine.start_batches()),
+                Ok(Inbox::SetupDone) => events.extend(self.setup_done()),
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }

@@ -77,6 +77,9 @@ pub(crate) enum Inbox {
     Route(Box<batch::Route>),
     /// A batch job ended: the engine thread starts the next ([`Engine::start_batches`]).
     BatchEnded,
+    /// An operation's setup job ended (decision 179): the engine thread plans the live
+    /// frame again where the frame shown waits for one ([`Engine::setup_ended`]).
+    SetupDone,
     /// Facts a summary's job read of photos of the collection the library command
     /// numbered `open` opened, each by its path ([`summary::job`]), which the selection
     /// keeps for the next summary.
@@ -416,6 +419,7 @@ impl Session {
                             Inbox::Route(route) => engine.batches.routes.push(*route),
                             // The turn starts the next batch job.
                             Inbox::BatchEnded => {}
+                            Inbox::SetupDone => engine.setup_ended(),
                             // The handle's last word: the tasks after it are the end's.
                             Inbox::Stop => {
                                 stop = true;

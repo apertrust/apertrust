@@ -1709,6 +1709,13 @@ pub struct Frame {
     ///
     /// A client never takes a pending frame as the view's last word. `false` otherwise.
     pub detail_pending: bool,
+    /// Whether it was rendered from a plan with setup work left out (decision 179), as Lens
+    /// correction's search for distort mode's decisions after a photo opens or its lens
+    /// settings change, at Fit or zoomed: it stands in for the exact frame, which follows
+    /// with no command once that work's jobs end. A client never takes it as the photo's
+    /// last word: the app draws it and then the exact frame, each in one cut, and the CLI
+    /// and MCP wait past it. `false` otherwise.
+    pub setup_pending: bool,
 }
 
 /// The fitted viewport's frame beside a zoomed one ([`Frame::overview`]): RGBA `f32`, its
