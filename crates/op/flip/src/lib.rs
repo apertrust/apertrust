@@ -204,6 +204,11 @@ impl Geometry for FlipGeometry {
         true
     }
 
+    /// Yes: a turn or a mirror is a homography (decision 181).
+    fn projective(&self) -> bool {
+        true
+    }
+
     /// No: its output is exactly the pixels it reads turned. The planner hands a turn
     /// the whole stage after it instead (decision 153).
     fn makes_any_region(&self, _input: [u32; 2]) -> bool {

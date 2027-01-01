@@ -183,6 +183,11 @@ impl Geometry for CropGeometry {
         Some([x + left, y + top])
     }
 
+    /// Yes: a translation, whatever its window (decision 181).
+    fn projective(&self) -> bool {
+        true
+    }
+
     /// No: a window runs no pass, its output its input region moved (decision 153).
     fn makes_any_region(&self, _input: [u32; 2]) -> bool {
         false
