@@ -20,6 +20,8 @@
 //! darktable's or its own ([`darktable_title`], [`sidecar_title`]); a sidecar problem's
 //! name, [`problem_kind`]; and a camera card in a folder of its own, [`Card`].
 
+pub mod delta_e;
+
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
