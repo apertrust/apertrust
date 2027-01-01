@@ -144,7 +144,6 @@ pub struct ViewOptions {
     /// Whether a geometry drag's steps place the last frame in their geometry, which a
     /// client draws moved while the step's exact frame renders (decision 181):
     /// `engine.move_geometry_drags`, [`Command::MoveGeometryDrags`] changing it at once.
-    /// Off by default until the Viewer draws placements.
     pub move_geometry_drags: bool,
     /// The method Dynamic range starts on in a photo with no edit, its default steps
     /// recording it (decision 142): `engine.tone_mapper`, [`Command::ToneMapper`] changing
@@ -154,8 +153,8 @@ pub struct ViewOptions {
 
 impl Default for ViewOptions {
     /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`],
-    /// bicubic, slow drags lowered and frozen, geometry drags not moving the last frame
-    /// until the Viewer draws it (decision 181), and `engine.tone_mapper`'s, Sigmoid.
+    /// bicubic, slow drags lowered and frozen, geometry drags moving the last frame
+    /// (decision 181), and `engine.tone_mapper`'s, Sigmoid.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
@@ -165,7 +164,7 @@ impl Default for ViewOptions {
             warp_interpolator: WarpInterpolator::default(),
             lower_slow_drags: true,
             freeze_slow_drags: true,
-            move_geometry_drags: false,
+            move_geometry_drags: true,
             tone_mapper: crate::settings::registry::ENGINE_TONE_MAPPER.default(),
         }
     }
