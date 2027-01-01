@@ -435,7 +435,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
   - with Mesa's overlay (`acquire_timing`) on Linux and the Metal HUD on macOS, showing the cause during a Colour Equalizer drag on the Radeon 780M. With it, a hand check on the 780M: whether the whole desktop stutters during a long render.
 - [ ] 2. The live frame at Fit in bounded submissions:
   - chunks of about 12 ms of GPU time by the passes' last measured times;
-  - a pass with no time taken to cost what its size says;
+  - a pass with no time taken to cost what its size says, a rebuilt pipeline's times taken from the pipelines before it;
   - a pass longer than the bound a chunk of its own;
   - at most two in flight;
   - the copy and the timestamps in the last chunk;
