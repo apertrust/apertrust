@@ -61,8 +61,8 @@ impl App {
     ) -> (egui::Rect, Option<egui::Rect>, Vec<ActionId>) {
         ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
         // The photo's slot, everything under the viewer bar, first. The photo and its
-        // caption are one block in it, inside the margin (`PhotoFrame`, `docs/gui.md`, The
-        // photo frame).
+        // caption go in it, inside the margin, the caption at its foot (`PhotoFrame`,
+        // `docs/gui.md`, The photo frame).
         let top = ui.cursor().min;
         let rest = ui.available_rect_before_wrap();
         let slot = egui::Rect::from_min_max(
@@ -76,7 +76,7 @@ impl App {
             Margin::Points(margins.margin)
         };
         let block = PhotoFrame::new(slot, margin);
-        // The engine renders the photo to fit the room the block leaves it, in physical
+        // The engine renders the photo to fit the room the frame leaves it, in physical
         // pixels, whatever the photo's shape.
         let ppp = ui.pixels_per_point();
         let room = block.bounds();
@@ -529,7 +529,7 @@ impl App {
             let [across, down] = zoom::spans(placement);
             // No language is right to left yet (`crates/ui/locales/README.md`).
             ViewMarks::new(placed.photo, block.margin())
-                .caption(components::CAPTION_GAP + components::CAPTION_HEIGHT)
+                .caption(placed.caption.bottom() - placed.photo.bottom())
                 .across(across)
                 .down(down)
                 .opacity(opacity)
@@ -1208,7 +1208,7 @@ pub fn view_rendering(
 /// values or [`photo_room`], the photo area at `zoomed` ([`area_size`]): at Fit the size
 /// the engine renders the edit at, so a frame rendered for it is shown pixel for pixel and
 /// one rendered for another size, as while the window resizes, scaled to the size its
-/// successor will have; at Small half of it, the block centred as at Fit; zoomed past Fit
+/// successor will have; at Small half of it, centred as at Fit; zoomed past Fit
 /// the photo at its scale, or the room where it overflows it. Else an opening photo's
 /// `picture` in its own shape, scaled to fit `bounds` as the live frame will be (decision
 /// 77). `None` with neither.

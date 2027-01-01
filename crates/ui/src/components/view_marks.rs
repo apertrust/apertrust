@@ -58,8 +58,8 @@ impl ViewMarks {
         }
     }
 
-    /// The caption's line and its gap under the area, in points, which the bottom bar goes
-    /// below: it lies in the margin, never on the caption.
+    /// How far under the area's bottom the caption's bottom lies, in points, which the
+    /// bottom bar goes below: it lies in the margin, never on the caption.
     pub fn caption(mut self, height: f32) -> Self {
         self.caption = height.max(0.0);
         self
