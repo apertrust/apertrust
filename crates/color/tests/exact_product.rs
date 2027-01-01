@@ -22,7 +22,9 @@
 //! rounded where c lies within 2⁻¹⁴ of a · b and within 2.5 units in the last place
 //! elsewhere, the worst measured 2.0; `square_residual`, a² + b² − h², close enough that
 //! one Newton step from h gives the hypot within a unit, nearly always correctly rounded;
-//! and the shapes Lens correction's kernel uses them in, one at a time and together.
+//! `quotient_remainder`, a − q · b exactly wherever it is an f32, and the quotient it
+//! corrects the nearest, as Rotate and perspective's division takes it; and the shapes
+//! Lens correction's kernel uses them in, one at a time and together.
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 
@@ -479,4 +481,131 @@ fn poly3_residual_holds(got: f32, rd: f32, k: f32, a: f32) -> bool {
             let bound = 4.0 * unit(residual) + 2.0 * unit(cube + linear) + 2.0 * unit(errors);
             (f64::from(got) - residual).abs() <= bound + cube * 2f64.powi(-44)
         })
+}
+
+/// The f32 `k` units from `x` away from 0 (toward it for a negative `k`), 0 kept.
+fn step(x: f32, k: i32) -> f32 {
+    if x == 0.0 {
+        return x;
+    }
+    f32::from_bits(x.to_bits().wrapping_add_signed(k))
+}
+
+/// `quotient`'s arguments (a, b, q, d): pairs of magnitudes 2⁻⁴⁰ to 2⁴⁰ over 2⁻²⁰ to
+/// 2²⁰, a of ±0, and b at Rotate and perspective's floor of 10⁻⁶ with a up to a photo's
+/// size, each with every quotient from 3 ulps below the nearest to 3 above, standing in
+/// for WGSL's division, which may be 2.5 off, and a whole corner d below 4096.
+fn quotient_arguments() -> Vec<[f32; 4]> {
+    let mut random = Random(0x175_0007);
+    let mut pairs: Vec<[f32; 2]> = (0..1 << 18)
+        .map(|_| [random.magnitude(-40.0, 40.0), random.magnitude(-20.0, 20.0)])
+        .collect();
+    for b in [1.0f32, -3.0, 1e-6, 7.5e5] {
+        pairs.extend([[0.0, b], [-0.0, b]]);
+    }
+    pairs.extend((0..1 << 14).map(|_| {
+        [
+            random.magnitude(-10.0, 15.0),
+            random.magnitude(-19.94, -19.93),
+        ]
+    }));
+    pairs
+        .into_iter()
+        .flat_map(|[a, b]| {
+            let corner = random.within(0.0, 4096.0).floor() as f32;
+            (-3..=3).map(move |k| [a, b, step(a / b, k), corner])
+        })
+        .collect()
+}
+
+/// Wherever a − q · b is an f32, `quotient_remainder` is it, for every quotient from 3
+/// ulps below the nearest to 3 above: always so for the nearest, whose remainder is
+/// always an f32. f64 holds q · b exactly and its difference from a, as close as it is.
+/// A remainder from a rounded product fails: `a − q · b` as written, which lavapipe does
+/// not contract, at nearly every argument.
+#[test]
+fn the_quotient_remainder_is_exact_wherever_it_is_an_f32() {
+    let arguments = quotient_arguments();
+    let results = run(&gpu(), "quotient", &arguments);
+    let (mut exact, mut wrong, mut first) = (0usize, 0usize, None);
+    for (&[a, b, q, _], result) in arguments.iter().zip(&results) {
+        let expected = f64::from(a) - f64::from(q) * f64::from(b);
+        if f64::from(expected as f32) != expected {
+            assert_ne!(
+                q,
+                a / b,
+                "a − q · b not an f32 at the nearest quotient of {a:e} / {b:e}"
+            );
+            continue;
+        }
+        exact += 1;
+        if f64::from(result[0]) != expected {
+            wrong += 1;
+            first.get_or_insert(format!(
+                "{a:e} / {b:e}, q {q:e}: {:e} against {expected:e}",
+                result[0]
+            ));
+        }
+    }
+    assert_eq!(
+        wrong, 0,
+        "{wrong} of {exact} remainders not exact, first {first:?}"
+    );
+}
+
+/// Whether a / b lies within 2⁻¹⁶ of a unit of halfway between its nearest f32 and the
+/// next one on its side, where the correction's own division, within 2.5 units, may round
+/// the sum either way. f64's quotient lies within 2⁻⁵³ of it, far closer.
+fn near_halfway(a: f32, b: f32) -> bool {
+    let nearest = a / b;
+    let exact = f64::from(a) / f64::from(b);
+    let next = if exact > f64::from(nearest) {
+        nearest.next_up()
+    } else {
+        nearest.next_down()
+    };
+    let gap = (f64::from(next) - f64::from(nearest)).abs();
+    ((exact - f64::from(nearest)).abs() - gap / 2.0).abs() < gap * (-16f64).exp2()
+}
+
+/// Every quotient from 3 ulps below the nearest to 3 above, corrected as Rotate and
+/// perspective's divide corrects it and less a whole corner, is the nearest less the
+/// corner, Rust's a / b − d, wherever a / b lies further than 2⁻¹⁶ of a unit from
+/// halfway. RADV factors the two divisions by b into one, (a + r) / b, and a quotient
+/// came out a unit off at 4% of a photo's positions; Metal's fast math regrouped the
+/// unguarded sum as (q − d) + r / b, a unit off at 74,016 of 1,949,717 arguments. It
+/// measures, without holding them to it, WGSL's own a / b and that corrected in one
+/// kernel less the corner.
+#[test]
+fn the_corrected_quotient_is_the_nearest() {
+    let arguments = quotient_arguments();
+    let results = run(&gpu(), "quotient", &arguments);
+    let (mut checked, mut wrong, mut first) = (0usize, 0usize, None);
+    let (mut own_off, mut own_corrected_off) = (0usize, 0usize);
+    for (&[a, b, q, d], result) in arguments.iter().zip(&results) {
+        let nearest = a / b;
+        own_off += usize::from(result[2] != nearest);
+        own_corrected_off += usize::from(result[3] != nearest - d);
+        if near_halfway(a, b) {
+            continue;
+        }
+        checked += 1;
+        if result[1] != nearest - d {
+            wrong += 1;
+            first.get_or_insert(format!(
+                "{a:e} / {b:e}, q {q:e}, less {d}: {:e} against {:e}",
+                result[1],
+                nearest - d
+            ));
+        }
+    }
+    println!(
+        "WGSL's a / b is not the nearest at {own_off} of {} arguments, and corrected at \
+         {own_corrected_off}",
+        arguments.len()
+    );
+    assert_eq!(
+        wrong, 0,
+        "{wrong} of {checked} corrected quotients not the nearest, first {first:?}"
+    );
 }

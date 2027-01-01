@@ -20,9 +20,10 @@
 // zero (guarded), so that no driver fuses, reassociates or folds the sums. The sums add
 // the large products first, where they cancel, and rely on no sum's exact error (TwoSum
 // or Fast2Sum), which drivers fold. The one way a kernel takes a product's exact error;
-// Lens correction's lensfun maps and its refined hypot use them, and
-// crates/color/tests/exact_product.rs measures them on a GPU adapter against exact
-// arithmetic, in the shapes Lens correction's kernel uses them in. Each holds while the
+// Lens correction's lensfun maps and its refined hypot use them, and Rotate and
+// perspective's division its remainder. crates/color/tests/exact_product.rs measures
+// them on a GPU adapter against exact arithmetic, in the shapes those kernels use them
+// in. Each holds while the
 // products stay above about 2⁻¹⁰³ (10⁻³¹): a half product's lowest bit is
 // 2^(e_a + e_b − 46), for e_a and e_b the factors' exponents, and below that it falls
 // under f32's least subnormal, 2⁻¹⁴⁹. Image-scale values always lie above it; a kernel
@@ -85,6 +86,20 @@ public float product_less(float a, float b, float c, uint zero)
 public float product_error(float a, float b, float p, uint zero)
 {
     return product_less(a, b, p, zero);
+}
+
+// a − q · b for q the f32 quotient a / b a few ulps from the nearest: product_less of −q
+// and b less −a, correctly rounded, and exact only where the remainder is an f32. It is
+// one where q lies within an ulp of a / b, as the nearest quotient always does, but a
+// quotient a step from the nearest may not: for a = 0x3f9f16d3, b = 0x3fd892e9 and q =
+// 0x3f3c0cef, one step above, a − q · b is −1.4159655137291338 · 10⁻⁷, no f32. Not
+// fma(−q, b, a), which a driver may split into a rounded product and a sum. The product
+// lies within 2⁻²⁰ of −a for q within 2.5 ulps of a / b, so product_less's every sum but
+// the last is exact. a = 0 gives q = 0 and a remainder of 0. Rotate and perspective's
+// division uses it.
+public float quotient_remainder(float a, float b, float q, uint zero)
+{
+    return product_less(-q, b, -a, zero);
 }
 
 // a² + b² − h² for a ≥ b ≥ 0 and h the f32 square root of a² + b², the residual of

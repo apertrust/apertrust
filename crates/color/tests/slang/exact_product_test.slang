@@ -24,7 +24,7 @@
 // larger and smaller of |x| and |y| and h the f32 square root of a² + b²,
 // square_residual(a, b, h), h and the hypot h + residual / 2h, each as Lens correction's
 // refined hypot computes them. `above` and `lens` take the shapes of Lens correction's
-// own uses, below.
+// own uses, below, and `quotient` Rotate and perspective's division.
 
 import pass;
 import exact_product;
@@ -145,4 +145,29 @@ void lens(uint3 id: SV_DispatchThreadID)
     float residual =
         guarded(cube + (input[i + 2u].x - k) * rd, zero) + (b_error + (p_error * rd + cube_error));
     output[i + 1u] = float4(p_error, cube_error, b_error, residual);
+}
+
+// Rotate and perspective's divide (ashift.slang): q + quotient_remainder(a, b, q) / b,
+// guarded, which Metal's fast math otherwise regroups with the corner subtracted after it.
+float corrected(float a, float b, float q, uint zero)
+{
+    return guarded(q + quotient_remainder(a, b, q, zero) / b, zero);
+}
+
+// Rotate and perspective's division in the shape its warp uses it, a whole corner d
+// subtracted after it. From (a, b, q, d), with q a quotient a / b given a few ulps from
+// the nearest, writes quotient_remainder(a, b, q), q corrected less d, WGSL's own a / b,
+// and that corrected less d, as divide corrects it.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void quotient(uint3 id: SV_DispatchThreadID)
+{
+    if (id.x >= params.pass.width || id.y >= params.pass.height)
+        return;
+    uint i = id.y * params.pass.width + id.x;
+    float4 v = input[i];
+    uint zero = params.zero.x;
+    float own = v.x / v.y;
+    output[i] = float4(quotient_remainder(v.x, v.y, v.z, zero),
+        corrected(v.x, v.y, v.z, zero) - v.w, own, corrected(v.x, v.y, own, zero) - v.w);
 }

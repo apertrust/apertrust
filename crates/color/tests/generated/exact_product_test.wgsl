@@ -326,3 +326,43 @@ fn lens(@builtin(global_invocation_id) id_5 : vec3<u32>)
     return;
 }
 
+fn quotient_remainder_0( a_6 : f32,  b_4 : f32,  q_2 : f32,  zero_8 : u32) -> f32
+{
+    return product_less_0(- q_2, b_4, - a_6, zero_8);
+}
+
+fn corrected_0( a_7 : f32,  b_5 : f32,  q_3 : f32,  zero_9 : u32) -> f32
+{
+    return guarded_0(q_3 + quotient_remainder_0(a_7, b_5, q_3, zero_9) / b_5, zero_9);
+}
+
+@compute
+@workgroup_size(16, 16, 1)
+fn quotient(@builtin(global_invocation_id) id_6 : vec3<u32>)
+{
+    var _S37 : u32 = id_6.x;
+    var _S38 : bool;
+    if((_S37 >= (params_0.pass_0.width_0)))
+    {
+        _S38 = true;
+    }
+    else
+    {
+        _S38 = ((id_6.y) >= (params_0.pass_0.height_0));
+    }
+    if(_S38)
+    {
+        return;
+    }
+    var i_6 : u32 = id_6.y * params_0.pass_0.width_0 + _S37;
+    var v_4 : vec4<f32> = input_0[i_6];
+    var zero_10 : u32 = params_0.zero_0.x;
+    var _S39 : f32 = v_4.x;
+    var _S40 : f32 = v_4.y;
+    var own_0 : f32 = _S39 / _S40;
+    var _S41 : f32 = v_4.z;
+    var _S42 : f32 = v_4.w;
+    output_0[i_6] = vec4<f32>(quotient_remainder_0(_S39, _S40, _S41, zero_10), corrected_0(_S39, _S40, _S41, zero_10) - _S42, own_0, corrected_0(_S39, _S40, own_0, zero_10) - _S42);
+    return;
+}
+

@@ -43,7 +43,7 @@ struct AshiftParams_std140_0
     @align(8) input_origin_0 : vec2<u32>,
     @align(16) input_size_0 : vec2<u32>,
     @align(8) interpolator_0 : u32,
-    @align(4) reserved_0 : u32,
+    @align(4) zero_0 : u32,
     @align(16) bounds_0 : vec4<u32>,
     @align(16) tangents_0 : array<vec4<f32>, i32(12)>,
 };
@@ -784,33 +784,54 @@ fn _d_abs_0( dpx_2 : DiffPair_float_0) -> DiffPair_float_0
     return _S127;
 }
 
-fn _d_fma_0( dpx_3 : DiffPair_float_0,  dpy_1 : DiffPair_float_0,  dpz_1 : DiffPair_float_0) -> DiffPair_float_0
-{
-    var _S128 : DiffPair_float_0 = DiffPair_float_0( fma(dpx_3.primal_0, dpy_1.primal_0, dpz_1.primal_0), dpy_1.primal_0 * dpx_3.differential_0 + dpx_3.primal_0 * dpy_1.differential_0 + dpz_1.differential_0 );
-    return _S128;
-}
-
 fn mat3mulv_0( r0_0 : vec4<f32>,  r1_0 : vec4<f32>,  r2_0 : vec4<f32>,  v_0 : vec3<f32>) -> vec3<f32>
 {
-    var _S129 : f32 = v_0.y;
-    var _S130 : f32 = v_0.x;
-    return vec3<f32>(fma(_S129, r0_0.y, fma(_S130, r0_0.x, r0_0.z)), fma(r1_0.y, _S129, r1_0.x * _S130) + r1_0.z, fma(r2_0.y, _S129, r2_0.x * _S130) + r2_0.z);
+    var _S128 : f32 = v_0.y;
+    var _S129 : f32 = v_0.x;
+    return vec3<f32>(fma(_S128, r0_0.y, fma(_S129, r0_0.x, r0_0.z)), fma(r1_0.y, _S128, r1_0.x * _S129) + r1_0.z, fma(r2_0.y, _S128, r2_0.x * _S129) + r2_0.z);
 }
 
-fn divide_0( a_0 : f32,  b_0 : f32) -> f32
+fn upper_half_0( a_0 : f32) -> f32
 {
-    var q_0 : f32 = a_0 / b_0;
-    return q_0 + fma(- q_0, b_0, a_0) / b_0;
+    return (bitcast<f32>(((((bitcast<u32>((a_0))) + u32(2048)) & (u32(4294963200))))));
 }
 
-fn s_fwd_divide_0( dpa_0 : DiffPair_float_0,  dpb_0 : DiffPair_float_0) -> DiffPair_float_0
+fn halves_0( a_1 : f32) -> vec2<f32>
 {
-    var q_1 : f32 = dpa_0.primal_0 / dpb_0.primal_0;
-    var s_diff_q_0 : f32 = (dpa_0.differential_0 * dpb_0.primal_0 - dpa_0.primal_0 * dpb_0.differential_0) / (dpb_0.primal_0 * dpb_0.primal_0);
-    var _S131 : DiffPair_float_0 = DiffPair_float_0( - q_1, - s_diff_q_0 );
-    var _S132 : DiffPair_float_0 = DiffPair_float_0( dpb_0.primal_0, dpb_0.differential_0 );
-    var _S133 : DiffPair_float_0 = DiffPair_float_0( dpa_0.primal_0, dpa_0.differential_0 );
-    var _S134 : DiffPair_float_0 = DiffPair_float_0( q_1 + _d_fma_0(_S131, _S132, _S133).primal_0 / dpb_0.primal_0, s_diff_q_0 );
+    var high_0 : f32 = upper_half_0(a_1);
+    return vec2<f32>(high_0, a_1 - high_0);
+}
+
+fn guarded_0( p_1 : f32,  zero_1 : u32) -> f32
+{
+    return (bitcast<f32>((((bitcast<u32>((p_1))) | (zero_1)))));
+}
+
+fn product_less_0( a_2 : f32,  b_0 : f32,  c_0 : f32,  zero_2 : u32) -> f32
+{
+    var x_1 : vec2<f32> = halves_0(a_2);
+    var y_1 : vec2<f32> = halves_0(b_0);
+    var _S130 : f32 = x_1.x;
+    var _S131 : f32 = y_1.x;
+    var _S132 : f32 = y_1.y;
+    var _S133 : f32 = x_1.y;
+    return guarded_0(guarded_0(guarded_0(guarded_0(_S130 * _S131, zero_2) - guarded_0(c_0, zero_2), zero_2) + guarded_0(_S130 * _S132, zero_2), zero_2) + guarded_0(_S133 * _S131, zero_2), zero_2) + guarded_0(_S133 * _S132, zero_2);
+}
+
+fn quotient_remainder_0( a_3 : f32,  b_1 : f32,  q_0 : f32,  zero_3 : u32) -> f32
+{
+    return product_less_0(- q_0, b_1, - a_3, zero_3);
+}
+
+fn divide_0( a_4 : f32,  b_2 : f32,  zero_4 : u32) -> f32
+{
+    var q_1 : f32 = a_4 / b_2;
+    return guarded_0(q_1 + quotient_remainder_0(a_4, b_2, q_1, zero_4) / b_2, zero_4);
+}
+
+fn divide_forward_0( a_5 : DiffPair_float_0,  b_3 : DiffPair_float_0,  zero_5 : u32) -> DiffPair_float_0
+{
+    var _S134 : DiffPair_float_0 = DiffPair_float_0( divide_0(a_5.primal_0, b_3.primal_0, zero_5), (a_5.differential_0 * b_3.primal_0 - a_5.primal_0 * b_3.differential_0) / (b_3.primal_0 * b_3.primal_0) );
     return _S134;
 }
 
@@ -848,13 +869,13 @@ fn s_fwd_bilinear_0( dpv_0 : DiffPair_float_0) -> DiffPair_float_0
 
 fn bicubic_0( v_2 : f32) -> f32
 {
-    var a_1 : f32 = abs(v_2);
+    var a_6 : f32 = abs(v_2);
     var t2_0 : f32 = v_2 * v_2;
-    var t5_0 : f32 = 5.0f * a_1;
-    var r12_0 : f32 = (a_1 * (t5_0 - 8.0f - t2_0) + 4.0f) * 0.5f;
-    var r01_0 : f32 = ((3.0f * t2_0 - t5_0) * a_1 + 2.0f) * 0.5f;
+    var t5_0 : f32 = 5.0f * a_6;
+    var r12_0 : f32 = (a_6 * (t5_0 - 8.0f - t2_0) + 4.0f) * 0.5f;
+    var r01_0 : f32 = ((3.0f * t2_0 - t5_0) * a_6 + 2.0f) * 0.5f;
     var _S138 : f32;
-    if((a_1 <= 1.0f))
+    if((a_6 <= 1.0f))
     {
         _S138 = r01_0;
     }
@@ -896,20 +917,20 @@ fn s_fwd_bicubic_0( dpv_1 : DiffPair_float_0) -> DiffPair_float_0
     return _S149;
 }
 
-fn sin_fast_0( x_1 : f32) -> f32
+fn sin_fast_0( x_2 : f32) -> f32
 {
-    var scaled_0 : f32 = 0.40528470277786255f * x_1 * (3.1415927410125732f - abs(x_1));
+    var scaled_0 : f32 = 0.40528470277786255f * x_2 * (3.1415927410125732f - abs(x_2));
     return scaled_0 * (0.22499999403953552f * (abs(scaled_0) - 1.0f) + 1.0f);
 }
 
-fn s_fwd_sin_fast_0( dpx_4 : DiffPair_float_0) -> DiffPair_float_0
+fn s_fwd_sin_fast_0( dpx_3 : DiffPair_float_0) -> DiffPair_float_0
 {
-    var _S150 : f32 = 0.40528470277786255f * dpx_4.primal_0;
-    var _S151 : DiffPair_float_0 = DiffPair_float_0( dpx_4.primal_0, dpx_4.differential_0 );
+    var _S150 : f32 = 0.40528470277786255f * dpx_3.primal_0;
+    var _S151 : DiffPair_float_0 = DiffPair_float_0( dpx_3.primal_0, dpx_3.differential_0 );
     var _S152 : DiffPair_float_0 = _d_abs_0(_S151);
     var _S153 : f32 = 3.1415927410125732f - _S152.primal_0;
     var scaled_1 : f32 = _S150 * _S153;
-    var s_diff_scaled_0 : f32 = dpx_4.differential_0 * 0.40528470277786255f * _S153 + (0.0f - _S152.differential_0) * _S150;
+    var s_diff_scaled_0 : f32 = dpx_3.differential_0 * 0.40528470277786255f * _S153 + (0.0f - _S152.differential_0) * _S150;
     var _S154 : DiffPair_float_0 = DiffPair_float_0( scaled_1, s_diff_scaled_0 );
     var _S155 : DiffPair_float_0 = _d_abs_0(_S154);
     var _S156 : f32 = 0.22499999403953552f * (_S155.primal_0 - 1.0f) + 1.0f;
@@ -919,10 +940,10 @@ fn s_fwd_sin_fast_0( dpx_4 : DiffPair_float_0) -> DiffPair_float_0
 
 fn lanczos_0( w_0 : f32,  v_3 : f32) -> f32
 {
-    var a_2 : i32 = i32(v_3);
-    var r_0 : f32 = v_3 - f32(a_2);
+    var a_7 : i32 = i32(v_3);
+    var r_0 : f32 = v_3 - f32(a_7);
     var sign_0 : f32;
-    if(((a_2 & (i32(1)))) != i32(0))
+    if(((a_7 & (i32(1)))) != i32(0))
     {
         sign_0 = -1.0f;
     }
@@ -935,10 +956,10 @@ fn lanczos_0( w_0 : f32,  v_3 : f32) -> f32
 
 fn s_fwd_lanczos_0( w_1 : f32,  dpv_2 : DiffPair_float_0) -> DiffPair_float_0
 {
-    var a_3 : i32 = i32(dpv_2.primal_0);
-    var r_1 : f32 = dpv_2.primal_0 - f32(a_3);
+    var a_8 : i32 = i32(dpv_2.primal_0);
+    var r_1 : f32 = dpv_2.primal_0 - f32(a_8);
     var sign_1 : f32;
-    if(((a_3 & (i32(1)))) != i32(0))
+    if(((a_8 & (i32(1)))) != i32(0))
     {
         sign_1 = -1.0f;
     }
@@ -1250,27 +1271,27 @@ fn s_fwd_taps_0( itor_4 : i32,  dpt_0 : DiffPair_float_0,  dpk_0 : ptr<function,
 fn pixel4c_0( itor_5 : i32,  at_0 : vec2<f32>,  size_0 : vec2<u32>) -> Pixel4c_0
 {
     var _S223 : f32 = at_0.x;
-    var p_1 : Pixel4c_0;
-    var _S224 : array<f32, i32(6)> = p_1.kx_0;
+    var p_2 : Pixel4c_0;
+    var _S224 : array<f32, i32(6)> = p_2.kx_0;
     var first_x_0 : i32;
     var normh_0 : f32 = taps_0(itor_5, _S223, &(_S224), &(first_x_0));
-    p_1.kx_0 = _S224;
+    p_2.kx_0 = _S224;
     var _S225 : f32 = at_0.y;
-    var _S226 : array<f32, i32(6)> = p_1.ky_0;
+    var _S226 : array<f32, i32(6)> = p_2.ky_0;
     var first_y_0 : i32;
     var normv_0 : f32 = taps_0(itor_5, _S225, &(_S226), &(first_y_0));
-    p_1.ky_0 = _S226;
-    p_1.scale_1 = 1.0f / (normh_0 * normv_0);
+    p_2.ky_0 = _S226;
+    p_2.scale_1 = 1.0f / (normh_0 * normv_0);
     var w_4 : i32 = width_2(itor_5);
-    p_1.x0_0 = first_x_0;
-    p_1.y0_0 = first_y_0;
+    p_2.x0_0 = first_x_0;
+    p_2.y0_0 = first_y_0;
     var ix_0 : i32 = first_x_0 + w_4 - i32(1);
     var iy_0 : i32 = first_y_0 + w_4 - i32(1);
     var _S227 : i32 = i32(size_0.x);
-    p_1.last_x_0 = _S227 - i32(1);
+    p_2.last_x_0 = _S227 - i32(1);
     var _S228 : i32 = i32(size_0.y);
-    p_1.last_y_0 = _S228 - i32(1);
-    p_1.count_0 = i32(2) * w_4;
+    p_2.last_y_0 = _S228 - i32(1);
+    p_2.count_0 = i32(2) * w_4;
     var _S229 : bool;
     if((ix_0 < i32(-1)))
     {
@@ -1296,8 +1317,8 @@ fn pixel4c_0( itor_5 : i32,  at_0 : vec2<f32>,  size_0 : vec2<u32>) -> Pixel4c_0
     {
         _S229 = (iy_0 >= _S228);
     }
-    p_1.outside_0 = _S229;
-    return p_1;
+    p_2.outside_0 = _S229;
+    return p_2;
 }
 
 fn s_fwd_pixel4c_0( itor_6 : i32,  dpat_0 : DiffPair_vectorx3Cfloatx2C2x3E_0,  size_1 : vec2<u32>) -> DiffPair_Pixel4c_0
@@ -1394,7 +1415,7 @@ fn warp_0( _S262 : vec3<f32>) -> vec4<f32>
         w_6 = 1.0f;
     }
     var _S264 : vec2<u32> = params_0.ashift_0.bounds_0.zw;
-    var taps_1 : Pixel4c_0 = pixel4c_0(i32(params_0.ashift_0.interpolator_0), clamp(vec2<f32>(divide_0(params_0.ashift_0.scale_in_0 * _S262.x, w_6), divide_0(params_0.ashift_0.scale_in_0 * _S262.y, w_6)) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(-8.0f), vec2<f32>(_S264) + vec2<f32>(8.0f)), _S264);
+    var taps_1 : Pixel4c_0 = pixel4c_0(i32(params_0.ashift_0.interpolator_0), clamp(vec2<f32>(divide_0(params_0.ashift_0.scale_in_0 * _S262.x, w_6, params_0.ashift_0.zero_0), divide_0(params_0.ashift_0.scale_in_0 * _S262.y, w_6, params_0.ashift_0.zero_0)) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(-8.0f), vec2<f32>(_S264) + vec2<f32>(8.0f)), _S264);
     if(!divides_0)
     {
         return vec4<f32>(0.0f);
@@ -1456,9 +1477,9 @@ fn s_fwd_warp_0( _S269 : DiffPair_vectorx3Cfloatx2C3x3E_0) -> DiffPair_vectorx3C
     }
     var _S273 : DiffPair_float_0 = DiffPair_float_0( params_0.ashift_0.scale_in_0 * _S269.primal_0.x, _S269.differential_0.x * params_0.ashift_0.scale_in_0 );
     var _S274 : DiffPair_float_0 = DiffPair_float_0( w_7, s_diff_w_0 );
-    var _S275 : DiffPair_float_0 = s_fwd_divide_0(_S273, _S274);
+    var _S275 : DiffPair_float_0 = divide_forward_0(_S273, _S274, params_0.ashift_0.zero_0);
     var _S276 : DiffPair_float_0 = DiffPair_float_0( params_0.ashift_0.scale_in_0 * _S269.primal_0.y, _S269.differential_0.y * params_0.ashift_0.scale_in_0 );
-    var _S277 : DiffPair_float_0 = s_fwd_divide_0(_S276, _S274);
+    var _S277 : DiffPair_float_0 = divide_forward_0(_S276, _S274, params_0.ashift_0.zero_0);
     var _S278 : vec2<u32> = params_0.ashift_0.bounds_0.zw;
     var _S279 : vec2<f32> = vec2<f32>(0.0f);
     var _S280 : DiffPair_vectorx3Cfloatx2C2x3E_0 = DiffPair_vectorx3Cfloatx2C2x3E_0( vec2<f32>(_S275.primal_0, _S277.primal_0) - vec2<f32>(params_0.ashift_0.bounds_0.xy), vec2<f32>(_S275.differential_0, _S277.differential_0) );

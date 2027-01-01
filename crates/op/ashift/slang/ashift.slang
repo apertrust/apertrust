@@ -30,6 +30,7 @@
 
 import pass;
 import interpolation;
+import exact_product;
 
 // Where |w| is at most this, darktable's position, divided by w, lies more than a
 // million pixels away, outside the bounds, and its pixel is 0 (docs/ports/ashift.md,
@@ -59,7 +60,8 @@ struct AshiftParams
     uint2 input_size;
     // The warp interpolator, apertrust_color::interpolation::Interpolator's index.
     uint interpolator;
-    uint reserved;
+    // 0, read as the masked split's run-time zero (exact_product.slang).
+    uint zero;
     // The bounds, x, y, width and height in the input stage at the pipe's scale.
     uint4 bounds;
     // Each slot's tangent of the inverse homography, three rows each, in the
@@ -123,15 +125,48 @@ Input input_of(AshiftParams p)
     return pixels;
 }
 
-// a / b correctly rounded, as darktable's CPU divides: WGSL's division may be up to 2.5
-// ulps off, which at a photo's edge decides whether a position falls inside it. One
-// step of Newton's method on the remainder, which the fused multiply-add gives exactly;
-// its correction carries no derivative, the quotient's own.
-[Differentiable]
-float divide(float a, float b)
+// a / b correctly rounded, as darktable's CPU divides, but on RADV (below): WGSL's
+// division may be up to 2.5 ulps off, which at a photo's edge decides whether a position
+// falls inside it. One step of Newton's method on the remainder a − q · b, which the
+// masked split gives correctly rounded whether or not a driver fuses or regroups its
+// products (decision 175; quotient_remainder in exact_product.slang), while |a| stays
+// above about 2⁻¹⁰³. It is exact only where the remainder is an f32, as it is for q
+// within an ulp of a / b but may not be for a quotient a step from the nearest; rounded,
+// it still corrects the quotient to the nearest away from halfway between two f32s. The
+// caller's W_FLOOR keeps |b| above 10⁻⁶, so the quotient stays far from overflow. `zero`
+// is the masked split's run-time 0, the uniforms' `zero`. The corrected sum passes
+// through it too (decision 175): Metal's fast math regrouped it with the corner the
+// caller subtracts, (q − d) + r / b, which rounds twice, so that 74,016 of 1,949,717
+// quotients tested came out a unit off. The test crates/color/tests/exact_product.rs
+// measures it in this shape, the bounds' corner subtracted after it, on the RTX 5060,
+// the Radeon 780M on RADV, lavapipe and the M4 on Metal, and the ashift golden cases on
+// all but lavapipe. RADV factors the two divisions by b into one, (a + remainder) / b,
+// which rounds much of the correction away: on a 3908 × 2602 photo a quotient is still
+// an ulp off at about 4% of the positions there, against 28% uncorrected. The correction
+// carries no derivative, and the guard is not differentiable, so divide gives its own:
+// the quotient's, (a′ b − a b′) / b², in both modes, though only forward mode reaches
+// it.
+[ForwardDerivative(divide_forward)]
+[BackwardDerivative(divide_backward)]
+float divide(float a, float b, uint zero)
 {
     float q = a / b;
-    return q + detach(fma(-q, b, a) / b);
+    return guarded(q + quotient_remainder(a, b, q, zero) / b, zero);
+}
+
+DifferentialPair<float> divide_forward(
+    DifferentialPair<float> a, DifferentialPair<float> b, uint zero)
+{
+    return diffPair(divide(a.p, b.p, zero), (a.d * b.p - a.p * b.d) / (b.p * b.p));
+}
+
+void divide_backward(
+    inout DifferentialPair<float> a, inout DifferentialPair<float> b, uint zero, float d_out)
+{
+    float da = d_out / b.p;
+    float db = -d_out * a.p / (b.p * b.p);
+    a = diffPair(a.p, da);
+    b = diffPair(b.p, db);
 }
 
 // The per-pixel function: `pin`, the point in the original image before its projective
@@ -145,7 +180,8 @@ float4 warp(float3 pin, no_diff AshiftParams p)
 {
     bool divides = abs(detach(pin.z)) > W_FLOOR;
     float w = divides ? pin.z : 1.0;
-    float2 at = float2(divide(p.scale_in * pin.x, w), divide(p.scale_in * pin.y, w))
+    float2 at = float2(
+        divide(p.scale_in * pin.x, w, p.zero), divide(p.scale_in * pin.y, w, p.zero))
         - float2(p.bounds.xy);
     float2 size = float2(p.bounds.zw);
     at = clamp(at, float2(-OUTSIDE), size + OUTSIDE);
