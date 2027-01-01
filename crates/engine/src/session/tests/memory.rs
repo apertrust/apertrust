@@ -34,7 +34,7 @@ fn turn(driven: &mut Driven, commands: impl IntoIterator<Item = Command>) -> Vec
     let batch = (commands.into_iter())
         .map(|command| (Instant::now(), command))
         .collect();
-    driven.engine.turn(batch, None)
+    driven.engine.turn(batch, None, &mut || false)
 }
 
 /// The frames among `events`, by their buffers' bytes, an overview's after its frame's.

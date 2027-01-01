@@ -1328,7 +1328,9 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     assert!(the_frame(&events).overview.is_none());
     driven.engine.seams.poison = Some(Poison::Always);
     let change = set("brightness", ControlValue::Number(0.7), false);
-    let events = driven.engine.turn(vec![(Instant::now(), change)], None);
+    let events = driven
+        .engine
+        .turn(vec![(Instant::now(), change)], None, &mut || false);
     assert!(
         failures(&events).len() == 2,
         "the change's and the fitted frame's: {events:?}"

@@ -358,7 +358,7 @@ fn zoomed_and_tiled() {
     assert!(failures(&events).is_empty(), "{events:?}");
     if last_frame(&events).overview.is_none() {
         // The fitted frame follows the detail in a turn of its own.
-        tight.engine.turn(Vec::new(), None);
+        tight.engine.turn(Vec::new(), None, &mut || false);
     }
     assert_eq!(the_reading(&mut tight), want);
     paths.iter().for_each(|path| remove(path));
@@ -466,7 +466,7 @@ fn a_change_the_view_plans_out_is_read_on_the_edit() {
         if let Some(zoom) = zoom {
             viewed.run([zoom]);
             // The fitted frame follows the detail in a turn of its own.
-            viewed.engine.turn(Vec::new(), None);
+            viewed.engine.turn(Vec::new(), None, &mut || false);
         }
         viewed.readings();
         viewed.picked();

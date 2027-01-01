@@ -33,7 +33,10 @@ use super::view::{
     cut, exported_region, frame_bytes, haze_removal, kinds, overview, tone_equalizer, whole,
     with_overview, zoom,
 };
+use std::collections::VecDeque;
+
 use super::*;
+use crate::session::handle::arrived;
 use crate::session::{Detail, DetailPending};
 use crate::testing::delta_e::delta_e;
 use crate::view::ViewScale;
@@ -554,6 +557,67 @@ fn a_command_waiting_after_an_interim_runs_one_round_its_own() {
         let exact = one_frame(&events, &name);
         assert!(!exact.detail_pending, "{name}");
         assert_eq!(rounds(&driven), ran + 1, "{name}: one round");
+        assert!(frame_bytes(&driven.gpu, exact) == expected, "{name}");
+        remove(&path);
+    }
+}
+
+/// An idle turn whose exact round gives way after its first chunk: no frame, the exact
+/// frame still owed.
+fn gives_way_mid_round(driven: &mut Driven, name: &str) {
+    let ran = rounds(driven);
+    let mut asked = 0;
+    let events = driven.idle_turn_waiting(|| {
+        asked += 1;
+        asked > 2
+    });
+    assert!(!kinds(&events).contains(&"frame"), "{name}: {events:?}");
+    assert_eq!(rounds(driven), ran + 1, "{name}: the round begun");
+    assert!(driven.engine.view.round_behind.is_some(), "{name}: owed");
+    let pending = detail(driven).pending;
+    assert_eq!(pending, Some(DetailPending::Interim), "{name}");
+}
+
+#[test]
+fn the_exact_round_gives_way_to_a_command_and_runs_at_a_later_idle_turn() {
+    // A command waiting as the exact frame's turn begins, then one after its round's first
+    // chunk: no frame either time, the exact frame still owed. The command's own frame
+    // comes first, its interim; its exact round gives way too; then at an idle turn with
+    // only the writer's word arriving, which it never gives way to, the exact frame, its
+    // round run whole again, a never-interim session's frame of it, nothing of the rounds
+    // left half done taken as exact, and the word carried for the next turn.
+    for case in fewer() {
+        let name = case.name();
+        let path = photo_in("gives-way", case.photo);
+        let changes = [brightness(0.8, true), brightness(0.6, true)];
+        let (_, expected, _) = reference(&case, "gives-way", None, &changes[1..]);
+        let mut driven = session(&case, &path, false, None);
+        let ran = rounds(&driven);
+        let events = driven.run([changes[0].clone()]);
+        assert!(
+            one_frame(&events, &name).detail_pending,
+            "{name}: the interim"
+        );
+        let events = driven.idle_turn_waiting(|| true);
+        assert!(!kinds(&events).contains(&"frame"), "{name}: {events:?}");
+        assert_eq!(rounds(&driven), ran, "{name}: no round before a command");
+        gives_way_mid_round(&mut driven, &name);
+        let events = driven.run([changes[1].clone()]);
+        let interim = one_frame(&events, &name).clone();
+        assert!(interim.detail_pending, "{name}: the command's interim");
+        gives_way_mid_round(&mut driven, &name);
+        let (arrivals, received) = mpsc::channel();
+        arrivals.send(Inbox::Saved).expect("the inbox takes it");
+        let mut carried = VecDeque::new();
+        let events = driven.idle_turn_waiting(|| arrived(&received, &mut carried));
+        assert!(
+            matches!(carried.make_contiguous(), [Inbox::Saved]),
+            "{name}: carried"
+        );
+        let exact = one_frame(&events, &name);
+        assert!(!exact.detail_pending, "{name}: the exact frame after it");
+        assert_eq!(exact.through, interim.through, "{name}");
+        assert_eq!(rounds(&driven), ran + 3, "{name}: the round again");
         assert!(frame_bytes(&driven.gpu, exact) == expected, "{name}");
         remove(&path);
     }

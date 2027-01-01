@@ -65,8 +65,9 @@ pub(super) struct State {
     pub(super) overview_retry: Option<(u32, Instant)>,
     /// Since when an interim frame has stood in for the detail's exact frame (decision 99),
     /// the first command it answers reaching the session: the engine thread's next turn
-    /// with no command waiting renders the exact one (`Engine::round_frame`), and any render
-    /// before it takes it over; `None` while none stands in.
+    /// with no command waiting renders the exact one (`Engine::round_frame`), still owed
+    /// where a command comes meanwhile, and any render before it takes it over; `None`
+    /// while none stands in.
     pub(super) round_behind: Option<Instant>,
     /// Whether the render under way is that exact frame's, which runs the detail's rounds,
     /// makes no interim and shows the fitted frame the interim's scopes count already.
