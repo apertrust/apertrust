@@ -18,12 +18,13 @@
 // A test kernel for the masked split (crates/color/slang/exact_product.slang), which
 // crates/color/tests/exact_product.rs runs against exact arithmetic: each invocation
 // takes its arguments from its input pixel's channels. `main` writes product_error(a, b,
-// a · b); `less` writes product_less(a, b, c) and product_less(d, b, c), two calls that
-// share a factor, as Lens correction's normalized() shares its scale; `square` writes,
-// for a and b the larger and smaller of |x| and |y| and h the f32 square root of
-// a² + b², square_residual(a, b, h), h and the hypot h + residual / 2h, each as Lens
-// correction's refined hypot computes them. `above` and `lens` take the shapes of Lens
-// correction's own uses, below.
+// a · b); `both` writes it and product_less(a, b, c) on the same factors; `less` writes
+// product_less(a, b, c) and product_less(d, b, c), two calls that share a factor, as
+// Lens correction's normalized() shares its scale; `square` writes, for a and b the
+// larger and smaller of |x| and |y| and h the f32 square root of a² + b²,
+// square_residual(a, b, h), h and the hypot h + residual / 2h, each as Lens correction's
+// refined hypot computes them. `above` and `lens` take the shapes of Lens correction's
+// own uses, below.
 
 import pass;
 import exact_product;
