@@ -239,6 +239,10 @@ pub struct Mirror {
     /// carries where the drag's newest step places it ([`Frame::moved`], decision 181),
     /// which a placement of the session's names it for ([`Event::Moved`]).
     pub frame: Option<Frame>,
+    /// Where the newest step of the drag placed the frame the latest one replaced, as the
+    /// session last gave it: what a blend needs of the frame fading out, which the window
+    /// may not have drawn at that placement before the latest frame came.
+    pub replaced: Option<Moved>,
     /// What the Viewer shows of the photo until its first live frame (decision 77):
     /// the largest thumbnail the folder held for it as it was asked for, then the
     /// session's picture where it is larger or rendered.
@@ -364,6 +368,7 @@ impl Mirror {
             failure: None,
             notice: None,
             frame: None,
+            replaced: None,
             picture: None,
             picture_generation: 0,
             live: false,
@@ -866,6 +871,7 @@ impl Mirror {
             }
             // The first live frame takes the picture's place in one swap.
             Event::Frame(frame) => {
+                self.replaced = self.frame.take().and_then(|before| before.moved);
                 self.frame = Some(frame);
                 self.failure = None;
                 if self.live

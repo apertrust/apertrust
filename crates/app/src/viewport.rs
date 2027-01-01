@@ -222,7 +222,7 @@ fn axis_aligned(source: [f32; 2], scale: [f32; 2]) -> [[f32; 4]; 3] {
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
 /// rounded and at least a pixel, as the engine rounds it (`FramePlace::scale`).
-fn at_scale(extent: [u32; 2], scale: f64) -> [f64; 2] {
+pub(crate) fn at_scale(extent: [u32; 2], scale: f64) -> [f64; 2] {
     extent.map(|side| (f64::from(side) * scale).round().max(1.0))
 }
 

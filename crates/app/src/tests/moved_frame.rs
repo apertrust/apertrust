@@ -253,3 +253,208 @@ fn a_placement_s_marks_move_crop_s_frame_until_the_fact_of_its_step_comes() {
         "{told:?} against {before:?}: the right edge a fifth of the photo further in"
     );
 }
+
+const GREEN: [f32; 4] = [0.2, 0.8, 0.2, 1.0];
+
+/// The pixel of `harness`'s frame drawn at the row through the middle of the window and at
+/// `column`.
+fn pixel(harness: &mut Harness<'_, Bench>, column: u32) -> [u8; 4] {
+    let drawn = harness.render().expect("drawn");
+    let row = drawn.height() / 2;
+    drawn.get_pixel(column, row).0
+}
+
+/// Whether `count` is about half of `whole`: the slider's tooltip may cover a part of the
+/// photo while it is dragged.
+fn half(count: usize, whole: usize) -> bool {
+    (count * 20 >= whole * 7) && (count * 20 <= whole * 11)
+}
+
+/// Whether `pixel` is nearer the blue frame than the green one.
+fn bluer(pixel: [u8; 4]) -> bool {
+    pixel[2] > pixel[1]
+}
+
+#[test]
+fn an_exact_frame_blends_in_lined_up_with_the_moved_one_and_the_copy_follows_the_next_placement() {
+    // Each step of the window is 30 ms, so a blend's 100 ms takes several.
+    let mut harness = bench_drawing_the_photo_stepping(egui::vec2(1000.0, 600.0), 1.0, 0.03);
+    harness
+        .ctx
+        .global_style_mut(|style| style.animation_time = 0.1);
+    harness.state_mut().shell.set_section_open("exposure", true);
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_drawn(EXTENT, |_, _| RED);
+    harness.run();
+    let (whole, span) = painted(&mut harness, RED);
+    let (first, last) = span.expect("the photo");
+    let width = last - first;
+    let at = |fraction: f64| first + (f64::from(width) * fraction) as u32;
+    assert!(whole > 100_000);
+    // A drag of a control: its first step's frame is a cut, and is copied as it is drawn.
+    let slider = (harness.get_by_role_and_label(Role::Slider, "Exposure"))
+        .rect()
+        .center();
+    harness.hover_at(slider);
+    harness.run();
+    harness.event(pointer(slider, true));
+    harness.run();
+    harness.event(egui::Event::PointerMoved(slider + egui::vec2(40.0, 0.0)));
+    harness.run();
+    harness.state().frame_drawn(EXTENT, |_, _| BLUE);
+    harness.step();
+    assert!(painted(&mut harness, BLUE).0 > whole * 9 / 10, "a cut");
+    let blue = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    // Time passes, and the next step: the session places the blue frame for it, moved right
+    // by half of the photo's width.
+    for _ in 0..4 {
+        harness.step();
+    }
+    harness.event(egui::Event::PointerMoved(slider + egui::vec2(80.0, 0.0)));
+    harness.run();
+    let step = harness.state().record.count();
+    harness.state().queue(Event::Moved(Moved {
+        through: step,
+        ..shifted(blue, 1500.0)
+    }));
+    harness.step();
+    let (_, span) = painted(&mut harness, BLUE);
+    assert!(
+        span.is_some_and(|(from, _)| from >= at(0.5) - 2),
+        "the moved frame: {span:?}"
+    );
+    // The step's exact frame lands at its own place, over the moved frame, which fades out
+    // where it was: the right half, in blue at its full strength, and the green frame under.
+    harness.state().frame_drawn(EXTENT, |_, _| GREEN);
+    harness.step();
+    let green = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    assert!(green > blue && green == step);
+    let now = harness.ctx.input(|input| input.time);
+    assert!(harness.state().blend.outgoing(now).is_some(), "it blends");
+    let (count, span) = painted(&mut harness, BLUE);
+    assert!(
+        span.is_some_and(|(from, _)| from >= at(0.5) - 2),
+        "lined up: {span:?}"
+    );
+    let alpha = harness.state().blend.outgoing(now).map(|out| out.alpha);
+    assert!(half(count, whole), "{count} of {whole} at alpha {alpha:?}");
+    let (count, span) = painted(&mut harness, GREEN);
+    assert!(
+        span.is_some_and(|(_, to)| to < at(0.5) + 2),
+        "under the left half: {span:?}"
+    );
+    assert!(half(count, whole), "green {count} of {whole}");
+    // The green frame is then placed for the next step, a sixth of the photo to the right.
+    // The copy moves with it by the same homography: from 0.5 to two thirds.
+    harness.state().queue(Event::Moved(Moved {
+        through: step + 1,
+        ..shifted(green, 500.0)
+    }));
+    harness.step();
+    let now = harness.ctx.input(|input| input.time);
+    assert!(
+        harness.state().blend.outgoing(now).is_some(),
+        "it still blends"
+    );
+    let middle = pixel(&mut harness, at(0.58));
+    assert!(
+        !bluer(middle),
+        "green where the copy no longer reaches: {middle:?}"
+    );
+    let right = pixel(&mut harness, at(0.85));
+    assert!(
+        bluer(right),
+        "the copy, a third of the way across: {right:?}"
+    );
+    let surround = pixel(&mut harness, at(0.05));
+    assert!(
+        surround[1] < 100 && surround[2] < 100,
+        "the surround: {surround:?}"
+    );
+}
+
+/// A drag of Exposure's slider whose first step's frame, blue, is drawn, and then placed
+/// for the next step, moved right by half of the photo's width: the harness, and that step's
+/// number.
+fn blue_frame_placed() -> (Harness<'static, Bench>, u64) {
+    let mut harness = bench_drawing_the_photo_stepping(egui::vec2(1000.0, 600.0), 1.0, 0.03);
+    harness
+        .ctx
+        .global_style_mut(|style| style.animation_time = 0.1);
+    harness.state_mut().shell.set_section_open("exposure", true);
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_drawn(EXTENT, |_, _| RED);
+    harness.run();
+    let slider = (harness.get_by_role_and_label(Role::Slider, "Exposure"))
+        .rect()
+        .center();
+    harness.hover_at(slider);
+    harness.run();
+    harness.event(pointer(slider, true));
+    harness.run();
+    harness.event(egui::Event::PointerMoved(slider + egui::vec2(40.0, 0.0)));
+    harness.run();
+    harness.state().frame_drawn(EXTENT, |_, _| BLUE);
+    harness.step();
+    // Rendered, so the copy of the frame is made as its window frame paints.
+    assert!(painted(&mut harness, BLUE).0 > 100_000);
+    let blue = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    for _ in 0..4 {
+        harness.step();
+    }
+    harness.event(egui::Event::PointerMoved(slider + egui::vec2(80.0, 0.0)));
+    harness.run();
+    let step = harness.state().record.count();
+    harness.state().queue(Event::Moved(Moved {
+        through: step,
+        ..shifted(blue, 1500.0)
+    }));
+    harness.step();
+    assert!(painted(&mut harness, BLUE).0 > 0);
+    (harness, step)
+}
+
+#[test]
+fn a_frame_that_lands_for_a_newer_step_than_the_older_frame_was_placed_for_is_a_cut() {
+    // The control: the step's own frame blends in over the moved one.
+    let (mut harness, _) = blue_frame_placed();
+    harness.state().frame_drawn(EXTENT, |_, _| GREEN);
+    harness.step();
+    let now = harness.ctx.input(|input| input.time);
+    assert!(harness.state().blend.outgoing(now).is_some(), "it blends");
+    // The frame of that step landing with its own placement, for a later step the older
+    // frame was never placed for: nothing to line the copy up with, a cut.
+    let (mut harness, step) = blue_frame_placed();
+    harness.state().frame_drawn(EXTENT, |_, _| GREEN);
+    let green = harness.state().record.count();
+    harness.state().queue(Event::Moved(Moved {
+        through: step + 3,
+        ..shifted(green, 500.0)
+    }));
+    harness.step();
+    let now = harness.ctx.input(|input| input.time);
+    assert!(harness.state().blend.outgoing(now).is_none(), "a cut");
+    assert_eq!(
+        painted(&mut harness, BLUE).0,
+        0,
+        "no blue over the green frame"
+    );
+}

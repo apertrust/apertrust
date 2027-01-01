@@ -25,9 +25,9 @@
 //! placement beside the frame it names ([`Frame::moved`]).
 
 use apertrust_engine::session::Frame;
-use apertrust_engine::view::{Moved, Placement};
+use apertrust_engine::view::{FramePlace, Moved, Placement};
 
-use crate::viewport::{self, Matrix, Shown, homography};
+use crate::viewport::{self, Matrix, Shown, homography, inverse, multiply};
 
 /// Where a frame's pixels lie in the output image at full resolution of the step its
 /// placement is for: a map from a frame pixel to a point of that image.
@@ -47,6 +47,27 @@ fn rectangle(size: [u32; 2]) -> [[f64; 2]; 4] {
     [[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]]
 }
 
+/// The corners of a frame of `size` pixels at `place`, in its own step's output image at
+/// full resolution, as the engine gives them where a frame has no placement: the whole
+/// photo's for a frame of all of it, a detail's region else.
+fn own_corners(place: &FramePlace, size: [u32; 2]) -> [[f64; 2]; 4] {
+    let whole = rectangle(place.extent);
+    if place.origin == [0, 0]
+        && viewport::at_scale(place.extent, place.scale) == size.map(f64::from)
+    {
+        return whole;
+    }
+    let scale = place.scale.max(f64::MIN_POSITIVE);
+    let [x, y] = place.origin.map(|at| f64::from(at) / scale);
+    let [width, height] = size.map(|side| f64::from(side) / scale);
+    [
+        [x, y],
+        [x + width, y],
+        [x + width, y + height],
+        [x, y + height],
+    ]
+}
+
 impl Lie {
     /// The lie of the pixels of a frame of `size` that `moved` places. `None` where its
     /// corners make no map.
@@ -55,6 +76,38 @@ impl Lie {
             step: moved.through,
             extent: moved.extent,
             map: homography(rectangle(size), moved.corners)?,
+        })
+    }
+
+    /// The lie of `frame` at its own step, where no placement moves it.
+    fn own(frame: &Frame) -> Option<Lie> {
+        let size = [frame.width, frame.height];
+        Some(Lie {
+            step: frame.through,
+            extent: frame.place.extent,
+            map: homography(rectangle(size), own_corners(&frame.place, size))?,
+        })
+    }
+
+    /// The lie of `frame` at the newest step it is placed for, else at its own.
+    pub fn of(frame: &Frame) -> Option<Lie> {
+        match &frame.moved {
+            Some(moved) => Lie::placed(moved, [frame.width, frame.height]),
+            None => Lie::own(frame),
+        }
+    }
+
+    /// This lie, of an older frame at the step `from` is for, carried to the step `to` is
+    /// for, where `from` and `to` are one newer frame's lies at the two steps: the
+    /// homography between them takes the output image of the first step to that of the
+    /// second, and both frames are images of one plane, so it moves the older frame exactly.
+    /// `None` where it has no inverse.
+    pub fn carried(&self, from: &Lie, to: &Lie) -> Option<Lie> {
+        let between = multiply(&to.map, &inverse(&from.map)?);
+        Some(Lie {
+            step: to.step,
+            extent: to.extent,
+            map: multiply(&between, &self.map),
         })
     }
 

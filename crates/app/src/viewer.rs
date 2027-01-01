@@ -444,6 +444,7 @@ impl App {
             let place = blend::Place::of(open, placed.photo, *placement, frame);
             let failed = self.mirror.failure.is_some();
             let platform = &self.platform;
+            self.blend.replaced = self.mirror.replaced.clone();
             (self.blend).follow(ui, frame, place, failed, || platform.reduce_motion());
             self.photo_at(ui, slot, placed.photo, whole, frame, placement);
             // The first picture fading out over the first live frame, until it ends, where

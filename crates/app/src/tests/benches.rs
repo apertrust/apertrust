@@ -1203,10 +1203,21 @@ pub(super) fn helped_on(
 /// The bench `size` points large, at `scale` pixels a point, its renderer drawing the
 /// photo as the window's does (`viewport::install`): for a snapshot of the photo.
 pub(super) fn bench_drawing_the_photo(size: egui::Vec2, scale: f32) -> Harness<'static, Bench> {
+    bench_drawing_the_photo_stepping(size, scale, 1.0 / 4.0)
+}
+
+/// [`bench_drawing_the_photo`], each `step` of the harness taking `dt` seconds of egui's
+/// time: for a test of what happens within a blend's 100 ms.
+pub(super) fn bench_drawing_the_photo_stepping(
+    size: egui::Vec2,
+    scale: f32,
+    dt: f32,
+) -> Harness<'static, Bench> {
     let os = OperatingSystem::Nix;
     let given = Overrides::default();
     let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let builder = apertrust_ui::testing::harness_installing(crate::viewport::install);
+    let builder =
+        apertrust_ui::testing::harness_installing(crate::viewport::install).with_step_dt(dt);
     let settings = (&Settings::default(), &given, Recents::nowhere());
     bench_from(
         builder,
