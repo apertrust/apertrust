@@ -1020,7 +1020,7 @@ fn erect_direction_0( p_8 : vec2<f32>,  id_0 : f32) -> vec3<f32>
 fn exact_above_0( a_6 : f32,  b_5 : f32,  limit_0 : f32) -> bool
 {
     var q_7 : f32 = a_6 * b_5;
-    var e_0 : f32 = fma(a_6, b_5, - q_7);
+    var e_0 : f32 = product_error_0(a_6, b_5, q_7);
     var _S66 : bool;
     if((q_7 > limit_0))
     {

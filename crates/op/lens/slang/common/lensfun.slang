@@ -162,11 +162,13 @@ bool sums(float a, float b)
 }
 
 // Whether a · b, both f32, is above `limit` in exact arithmetic, as lensfun's double
-// product of two floats is: the product rounded to f32 and its exact error from fma.
+// product of two floats is: the product rounded to f32 and its exact error from the
+// masked split (decision 175), which the_product_error_is_exact
+// (crates/color/tests/exact_product.rs) measures on each driver.
 bool exact_above(float a, float b, float limit)
 {
     float q = a * b;
-    float e = fma(a, b, -q);
+    float e = product_error(a, b, q);
     return q > limit || (q == limit && e > 0.0);
 }
 
