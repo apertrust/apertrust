@@ -178,7 +178,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - core-graphics-types 0.1.3: MIT OR Apache-2.0
 - core_maths 0.1.1: MIT
 - cpufeatures 0.3.1: MIT OR Apache-2.0
-- crc32fast 1.5.3: MIT OR Apache-2.0
+- crc32fast 1.5.6: MIT OR Apache-2.0
 - crossbeam-channel 0.5.17: MIT OR Apache-2.0
 - crossbeam-deque 0.8.8: MIT OR Apache-2.0
 - crossbeam-epoch 0.9.21: MIT OR Apache-2.0
@@ -233,7 +233,7 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - filtra_types 0.1.1: Apache-2.0 OR MIT
 - fixed_decimal 0.7.3: Unicode-3.0
 - fixedbitset 0.5.7: MIT OR Apache-2.0
-- flate2 1.1.11: MIT OR Apache-2.0
+- flate2 1.2.0: MIT OR Apache-2.0
 - float-cmp 0.9.0: MIT
 - fluent-bundle 0.16.0: Apache-2.0 OR MIT
 - fluent-langneg 0.13.1: Apache-2.0 OR MIT
@@ -563,8 +563,8 @@ The libraries Apertrust, its command line and its MCP server are built from, on 
 - unicode-segmentation 1.13.3: MIT OR Apache-2.0
 - unicode-width 0.2.3: MIT OR Apache-2.0
 - untrusted 0.9.0: ISC
-- ureq 3.6.0: MIT OR Apache-2.0
-- ureq-proto 0.7.2: MIT OR Apache-2.0
+- ureq 3.6.1: MIT OR Apache-2.0
+- ureq-proto 0.7.3: MIT OR Apache-2.0
 - url 2.5.9: MIT OR Apache-2.0
 - usvg 0.51.0: Apache-2.0 OR MIT
 - utf8-zero 0.8.1: MIT OR Apache-2.0
