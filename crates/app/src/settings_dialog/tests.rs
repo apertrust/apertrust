@@ -1217,6 +1217,43 @@ fn the_processing_page_shows_adaptive_resolution_under_while_dragging() {
     assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
 }
 
+/// Processing's While dragging group, after Adaptive resolution while dragging: Instant
+/// geometry preview while dragging, a switch on by default, its help saying what it does,
+/// set at once (decision 181). Set by `--conf`, it is dimmed and says so.
+#[test]
+fn the_processing_page_shows_instant_geometry_preview_under_while_dragging() {
+    const ROW: &str = "Instant geometry preview while dragging";
+    let mut harness = dialog();
+    processing(&mut harness);
+    let adaptive =
+        harness.get_by_role_and_label(Role::Switch, "Adaptive resolution while dragging");
+    let adaptive = adaptive.rect();
+    let switch = harness.get_by_role_and_label(Role::Switch, ROW);
+    assert!(adaptive.top() < switch.rect().top());
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::True));
+    harness.get_by_role_and_label(Role::Label, ROW).hover();
+    harness.run_steps(30);
+    harness.get_by_label(
+        "While you drag a rotation, a perspective or a crop, the photo follows the pointer \
+         at once, and the exact render replaces it as it finishes.",
+    );
+    harness.event(Event::PointerGone);
+    harness.get_by_role_and_label(Role::Switch, ROW).click();
+    harness.run();
+    let set = Change::Set("engine.move_geometry_drags", Value::Boolean(false));
+    assert_eq!(harness.state().changes.last(), Some(&set));
+    let switch = harness.get_by_role_and_label(Role::Switch, ROW);
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
+
+    let conf = ["engine.move_geometry_drags=false".to_owned()];
+    let (keeper, _) = Keeper::open_in(None, &settings::overrides(&conf).expect("read"));
+    let mut harness = dialog_of(&keeper, Builtin::Dark);
+    processing(&mut harness);
+    let switch = harness.get_by_role_and_label(Role::Switch, ROW);
+    assert!(switch.accesskit_node().is_disabled());
+    assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
+}
+
 /// Processing's New edits group, after While dragging: Default tone mapper, a choice of
 /// the methods ported in the Method row's order, Sigmoid by default, its help saying what it
 /// changes (decisions 33 and 142). Set by `--conf`, it is dimmed and says so.
@@ -1366,6 +1403,7 @@ fn the_graphics_rows_are_not_drawn_on_android() {
         let kept = [
             "processing.warp_interpolator",
             "engine.lower_slow_drags",
+            "engine.move_geometry_drags",
             "engine.tone_mapper",
         ];
         !kept.contains(&row.id)

@@ -75,6 +75,7 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
             "engine.memory_budget",
             "processing.warp_interpolator",
             "engine.lower_slow_drags",
+            "engine.move_geometry_drags",
             "engine.freeze_slow_drags",
             "engine.tone_mapper",
             "cache.limited",
@@ -309,6 +310,24 @@ fn lowering_slow_drags_is_on_unless_conf_or_the_file_turns_it_off() {
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
     assert!(!conf.view(&gpu).lower_slow_drags);
     assert!(read("", Flags::default()).view(&gpu).lower_slow_drags);
+}
+
+/// `engine.move_geometry_drags` (decision 181): on by default, `--conf` over the file, into
+/// the session's view options; applied at once, on Settings' Processing page.
+#[test]
+fn moving_geometry_drags_is_on_unless_conf_or_the_file_turns_it_off() {
+    assert!(ENGINE_MOVE_GEOMETRY_DRAGS.default());
+    assert_eq!(ENGINE_MOVE_GEOMETRY_DRAGS.applies, Applies::AtOnce);
+    assert!(read("", Flags::default()).move_geometry_drags);
+    let off = "version = 1\n[engine]\nmove_geometry_drags = false\n";
+    assert!(!read(off, Flags::default()).move_geometry_drags);
+    let on = read_with(off, &["engine.move_geometry_drags=true"], Flags::default());
+    assert!(on.move_geometry_drags);
+    let conf = read_with("", &["engine.move_geometry_drags=false"], Flags::default());
+    assert!(!conf.move_geometry_drags);
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
+    assert!(!conf.view(&gpu).move_geometry_drags);
+    assert!(read("", Flags::default()).view(&gpu).move_geometry_drags);
 }
 
 /// `engine.freeze_slow_drags` (decision 176): on by default, `--conf` over the file, into

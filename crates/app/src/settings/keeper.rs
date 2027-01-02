@@ -274,6 +274,14 @@ impl Keeper {
         self.store.get(&engine::registry::ENGINE_LOWER_SLOW_DRAGS)
     }
 
+    /// Whether a geometry drag moves the last frame in the Viewer, as
+    /// `engine.move_geometry_drags` gives it now, which the session takes as it starts and
+    /// again each time it changes (decision 181).
+    pub fn move_geometry_drags(&self) -> bool {
+        self.store
+            .get(&engine::registry::ENGINE_MOVE_GEOMETRY_DRAGS)
+    }
+
     /// The method Dynamic Range starts on in a photo with no edit, as `engine.tone_mapper`
     /// gives it now, which the session takes as it starts and again each time it changes
     /// (decisions 33 and 142).

@@ -957,6 +957,38 @@ fn adaptive_resolution_set_in_settings_reaches_the_session_once() {
     assert_eq!(sent(&mut harness), [Command::LowerSlowDrags(true)]);
 }
 
+/// Instant geometry preview while dragging, set in Settings, reaches the session at once,
+/// once, as `Command::MoveGeometryDrags`; its reset sends on again (decision 181).
+#[test]
+fn instant_geometry_preview_set_in_settings_reaches_the_session_once() {
+    use settings_dialog::Change;
+    const ID: &str = "engine.move_geometry_drags";
+    let host = FakeHost::default();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.state_mut().forget_sent();
+    let sent = |harness: &mut Harness<'_, Dialogged>| {
+        let sent = harness.state_mut().take_commands().into_iter();
+        let sent = sent.filter(|command| matches!(command, Command::MoveGeometryDrags(_)));
+        sent.collect::<Vec<_>>()
+    };
+    let off = || {
+        let off = Change::Set(ID, toml::Value::Boolean(false));
+        vec![dialog_host::Output::Settings(off)]
+    };
+    host.0.borrow_mut().outputs = off();
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::MoveGeometryDrags(false)]);
+    harness.step();
+    host.0.borrow_mut().outputs = off();
+    harness.step();
+    assert_eq!(sent(&mut harness), []);
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(ID))];
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::MoveGeometryDrags(true)]);
+}
+
 /// The Default tone mapper set in Settings reaches the session at once, once, as
 /// `Command::ToneMapper`; the same choice again sends nothing, and its reset sends Sigmoid,
 /// its default (decisions 33 and 142).

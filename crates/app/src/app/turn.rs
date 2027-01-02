@@ -67,6 +67,15 @@ impl App {
         }
     }
 
+    /// Gives the session whether a geometry drag moves the last frame where Settings
+    /// changed it, applied from the next step (decision 181).
+    pub(crate) fn follow_move_geometry_drags(&mut self) {
+        let now = self.keeper.move_geometry_drags();
+        if let Some(on) = changed(&mut self.move_geometry_drags, now) {
+            self.session.send(Command::MoveGeometryDrags(on));
+        }
+    }
+
     /// Gives the session the Default tone mapper where Settings changed it, applied to the
     /// next photo with no edit (decisions 33 and 142).
     pub(crate) fn follow_tone_mapper(&mut self) {

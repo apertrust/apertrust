@@ -1040,6 +1040,20 @@ applies = "at-once"
 page = "processing"
 group = "while_dragging"
 
+# Whether a geometry drag, a rotation, a perspective or a crop, moves the last frame in the
+# Viewer at once (decision 181): each step places the last exact frame at the step's
+# geometry, and the exact frames replace it as they land. Off, the Viewer shows the exact
+# frames alone, as a drag of any other tool does. A change takes effect from the next step.
+# The session takes it as it starts and each change of it (`Command::MoveGeometryDrags`);
+# the CLI reads it from this file and --conf.
+[engine.move_geometry_drags]
+owner = "engine"
+kind = "boolean"
+default = true
+applies = "at-once"
+page = "processing"
+group = "while_dragging"
+
 # Whether a slider drag whose step is slow freezes a heavy operation's whole-image results
 # (decision 176): a drag of a tool before such an operation, the colour equalizer first,
 # keeps those results from the drag's first frozen step and reruns only its other passes,
