@@ -17,8 +17,10 @@
 //! A placement's rules on edits of test operations (decision 181): the four-point solve
 //! and the convex check; a placement only where every geometry from the first that changed
 //! on is projective, an unchanged one before it cancelling out; none where a parameter of
-//! an operation that moves no pixel changed, nor where a corner falls past the horizon.
-//! The session's placements of real tools are `session::tests::moved`'s.
+//! an operation that moves no pixel changed, nor where a corner falls past the horizon; a
+//! projective instance only one edit plans placed as the identity map at the other, but
+//! none where it bends lines or moves no pixel, or two are added. The session's placements
+//! of real tools are `session::tests::moved`'s.
 
 use apertrust_plugin::{
     Domain, Extent, Geometry, ImageDesc, Kernel, Kind, Manifest, Param, ParamValues, PrepareError,
@@ -338,4 +340,75 @@ fn the_outline_is_the_input_of_the_last_projective_run_through_the_whole_run() {
             }
         }
     }
+}
+
+/// Whether `a`'s corners are `b`'s within `tolerance` on each axis.
+fn near(a: &[[f64; 2]; 4], b: &[[f64; 2]; 4], tolerance: f64) -> bool {
+    (a.iter().zip(b)).all(|(a, b)| (0..2).all(|axis| (a[axis] - b[axis]).abs() < tolerance))
+}
+
+#[test]
+fn a_projective_instance_one_edit_leaves_out_is_the_identity_map_there() {
+    let bend = operation("bend", 10.0, Moves::Bend);
+    let tilt = operation("tilt", 20.0, Moves::Tilt);
+    let colour = operation("colour", 30.0, Moves::Nothing);
+    let (none, zero, tilted) = (
+        bound(&[(bend, 30.0), (colour, 0.0)]),
+        bound(&[(bend, 30.0), (tilt, 0.0), (colour, 0.0)]),
+        bound(&[(bend, 30.0), (tilt, -0.0005), (colour, 0.0)]),
+    );
+    // The first step from the default adds the tilt: placed as a step from a tilt of 0.
+    let added = placed(&none, &tilted).expect("placed");
+    let explicit = placed(&zero, &tilted).expect("placed");
+    assert!(
+        near(&added.corners, &explicit.corners, 1e-9),
+        "{:?} {:?}",
+        added.corners,
+        explicit.corners
+    );
+    assert_eq!(added.extent, explicit.extent);
+    assert_ne!(added.corners, rectangle([0.0, 0.0], [400.0, 300.0]));
+    // A step back to the default drops it: the inverse placement.
+    let dropped = placed(&tilted, &none).expect("placed");
+    let explicit = placed(&tilted, &zero).expect("placed");
+    assert!(
+        near(&dropped.corners, &explicit.corners, 1e-9),
+        "{:?} {:?}",
+        dropped.corners,
+        explicit.corners
+    );
+    let whole = rectangle([0.0, 0.0], [400.0, 300.0]);
+    let there = homography(whole, added.corners).expect("a map");
+    let back = dropped
+        .corners
+        .map(|corner| project(&there, corner).expect("placed"));
+    assert!(near(&back, &whole, 1e-3), "{back:?}");
+}
+
+#[test]
+fn an_instance_added_that_bends_lines_or_moves_no_pixel_or_two_added_place_nothing() {
+    let shift = operation("shift", 10.0, Moves::Shift);
+    let bend = operation("bend", 20.0, Moves::Bend);
+    let tilt = operation("tilt", 30.0, Moves::Tilt);
+    let colour = operation("colour", 40.0, Moves::Nothing);
+    let late = operation("late_shift", 50.0, Moves::Shift);
+    let from = bound(&[(shift, 0.0)]);
+    // A geometry that bends lines, added or dropped.
+    let bent = bound(&[(shift, 0.0), (bend, 30.0)]);
+    assert!(placed(&from, &bent).is_none());
+    assert!(placed(&bent, &from).is_none());
+    // An operation that moves no pixel.
+    assert!(placed(&from, &bound(&[(shift, 0.0), (colour, 1.0)])).is_none());
+    // Two projective instances, added or dropped.
+    let two = bound(&[(shift, 0.0), (tilt, -0.0005), (late, 25.0)]);
+    assert!(placed(&from, &two).is_none());
+    assert!(placed(&two, &from).is_none());
+    // One of them alone, beside a change of the shift, is placed.
+    assert!(placed(&from, &bound(&[(shift, 25.0), (tilt, -0.0005)])).is_some());
+    // The same instances reordered.
+    let (ordered, reordered) = (
+        bound(&[(shift, 0.0), (tilt, 0.0)]),
+        bound(&[(tilt, -0.0005), (shift, 0.0)]),
+    );
+    assert!(placed(&ordered, &reordered).is_none());
 }
