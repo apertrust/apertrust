@@ -26,7 +26,7 @@
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::haze_removal::HazeRemoval;
 use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
-use apertrust_tools::processing::orientation::{ORIENTATION, Orientation, TRANSFORM, turn};
+use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
 use super::view::{
@@ -138,17 +138,6 @@ pub(super) fn brightness(value: f32, done: bool) -> Command {
     set("brightness", ControlValue::Number(value), done)
 }
 
-/// A quarter turn clockwise, as Orientation's button turns the photo.
-pub(super) fn quarter_turn() -> Command {
-    let bits = turn("rotate_90_clockwise", 0).expect("a turn");
-    Command::SetControl {
-        tool: ORIENTATION.to_owned(),
-        control: TRANSFORM.to_owned(),
-        value: ControlValue::Choice(u32::from(bits) + 1),
-        done: true,
-    }
-}
-
 /// The idle turns after a frame, until one renders nothing: the exact frame after an
 /// interim, the fitted frame after a detail.
 pub(super) fn settle(driven: &mut Driven) {
@@ -188,7 +177,7 @@ pub(super) fn session(case: &Case, path: &Path, no_interim: bool, ceiling: Optio
         colour_equalizer("red_saturation", -50.0),
     ];
     if case.turned {
-        edit.push(quarter_turn());
+        edit.push(crate::testing::quarter_turn());
     }
     let events = driven.run(edit);
     assert!(failures(&events).is_empty(), "{}: {events:?}", case.name());

@@ -286,3 +286,17 @@ pub(crate) fn gpu() -> GpuContext {
     pollster::block_on(GpuContext::new(&GpuOptions::default()))
         .expect("a GPU adapter, hardware or software")
 }
+
+/// A quarter turn clockwise, as Orientation's button turns the photo, for the session's
+/// tests that need a turned photo.
+#[cfg(test)]
+pub(crate) fn quarter_turn() -> crate::session::Command {
+    let bits =
+        apertrust_tools::processing::orientation::turn("rotate_90_clockwise", 0).expect("a turn");
+    crate::session::Command::SetControl {
+        tool: apertrust_tools::processing::orientation::ORIENTATION.to_owned(),
+        control: apertrust_tools::processing::orientation::TRANSFORM.to_owned(),
+        value: crate::session::ControlValue::Choice(u32::from(bits) + 1),
+        done: true,
+    }
+}

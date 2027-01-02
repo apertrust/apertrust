@@ -237,7 +237,7 @@ fn a_placement_s_outline_is_where_the_step_s_geometries_put_the_photo_s_corners(
         (
             "rotation of a turned photo, no cropping",
             vec![
-                super::interim::quarter_turn(),
+                crate::testing::quarter_turn(),
                 automatic_cropping(off),
                 rotate(1.0, true),
             ],
