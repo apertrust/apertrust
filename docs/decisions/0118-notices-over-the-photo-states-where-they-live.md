@@ -74,7 +74,7 @@ A problem shrinks meanwhile to the warning sign alone, 16 points, where its plat
 
 **Plates.**
 
-- **Solid,** never translucent: `raised`, with `menu_edge`, `menu_shadow` and `popup_radius`, the words in `text`, padded by `spacing.m`. A problem's warning sign in `warning` stands before its words, so its kind shows by shape as well as colour.
+- **Solid,** never translucent: `raised`, with `menu_edge`, `menu_shadow` and `popup_radius`, the words in `text`, with `spacing.m` above and below them and `spacing.l` before them, and `spacing.xs` after a button or ✕ at the plate's end. A problem's warning sign in `warning` stands before its words, so its kind shows by shape as well as colour.
 - **One line,** at most `notice_width` (480) points and never wider than the photo area less 16 points each side. Words that do not fit are cut at their end, with the action and ✕ kept whole. The full words are in the plate's tooltip and its screen reader's name.
 - **The action** is a text button, ✕ an `IconButton` with the Close icon.
 - **Motion:** a fade in over `notice_in_ms` (120 ms) and out over `notice_out_ms` (200 ms), no slide; a replaced echo changes its words with no fade; a cut with reduced motion on or the motion tokens at zero.
@@ -82,7 +82,7 @@ A problem shrinks meanwhile to the warning sign alone, 16 points, where its plat
 
 **Accessibility.**
 
-- One live node per lane, always in the tree and empty while its lane is, with `Role::Status`.
+- Live nodes with `Role::Status`, always in the tree and empty while there is nothing to say: one per lane, and two for the bottom lane, a polite one for results and an assertive one for problems.
 - The focus never moves as a notice is posted.
 - The bottom lane is a stop of F6's cycle while it shows a result or a problem, Tab reaching its action and its ✕.
 

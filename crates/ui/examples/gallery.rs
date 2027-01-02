@@ -33,7 +33,7 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             apertrust_ui::install(&cc.egui_ctx, Theme::builtin(Builtin::default()));
             Ok(Box::new(App {
-                gallery: Gallery::new(Builtin::default()),
+                gallery: Gallery::new(Builtin::default()).with_notices(),
             }))
         }),
     )

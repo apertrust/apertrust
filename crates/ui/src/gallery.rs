@@ -23,6 +23,7 @@ mod cells;
 mod controls;
 mod curves;
 mod learn;
+mod notices;
 mod overlays;
 mod pointers;
 mod rows;
@@ -67,6 +68,8 @@ pub struct Gallery {
     /// The controls' values: the gallery stands in for the session, applying what the
     /// components report.
     demo: Demo,
+    /// Whether the page ends in the Notices section.
+    notices: bool,
 }
 
 impl Gallery {
@@ -76,7 +79,22 @@ impl Gallery {
             locale: Locale::default(),
             translators: Locale::ALL.into_iter().map(Translator::new).collect(),
             demo: Demo::default(),
+            notices: false,
         }
+    }
+
+    /// Ends the page with the Notices section, as the gallery run by hand does. The page's
+    /// snapshots leave it out: the section has its own ([`Gallery::show_notices`]).
+    pub fn with_notices(mut self) -> Self {
+        self.notices = true;
+        self
+    }
+
+    /// Draws the Notices section alone, as the snapshot tests photograph it in each theme
+    /// and in the pseudo-locale.
+    pub fn show_notices(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        notices::notices(ui, &t, &mut self.demo.last);
     }
 
     /// Opens the menu button's menu on the first frame, with View expanded, as the snapshot
@@ -463,6 +481,11 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Tone marks");
         tone_marks(ui, &t);
+        if self.notices {
+            ui.add_space(t.spacing.l);
+            heading(ui, "Notices");
+            notices::notices(ui, &t, &mut self.demo.last);
+        }
     }
 }
 

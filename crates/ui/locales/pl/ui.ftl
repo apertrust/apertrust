@@ -360,6 +360,13 @@ batch-skipped =
         [0] { "" }
        *[other] , i jeszcze { $more }
     }
+notice-more =
+    { $count ->
+        [one] +{ $count } inne
+        [few] +{ $count } inne
+        [many] +{ $count } innych
+       *[other] +{ $count } innego
+    }
 styles-rename = Zmień nazwę stylu…
 styles-delete = Usuń styl…
 styles-mode = Tryb

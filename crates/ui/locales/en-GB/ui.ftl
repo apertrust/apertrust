@@ -461,6 +461,8 @@ batch-skipped =
         [0] { "" }
        *[other] , and { $more } more
     }
+# The notices over the photo: $count is how many wait behind the two plates shown.
+notice-more = +{ $count } more
 styles-rename = Rename Style…
 styles-delete = Delete Style…
 # The tool's ⋯: how a click applies a style, and what comes later.

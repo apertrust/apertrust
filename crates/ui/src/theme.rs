@@ -686,6 +686,10 @@ pub struct Sizes {
     /// centred in the handle's strip ([`SheetHandle`](crate::components::SheetHandle)).
     pub grip_width: f32,
     pub grip_height: f32,
+    /// The most a notice's plate is wide, and how far the notices' lanes stand in from the
+    /// photo area's edge ([`NoticeLanes`](crate::components::NoticeLanes), decision 118).
+    pub notice_width: f32,
+    pub notice_inset: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -825,6 +829,9 @@ pub struct Motion {
     pub open_ms: f32,
     /// The Toolbar's wiggle as its customise mode starts (decision 92).
     pub wiggle_ms: f32,
+    /// A notice's plate fading in, and out (decision 118).
+    pub notice_in_ms: f32,
+    pub notice_out_ms: f32,
 }
 
 #[derive(Debug, thiserror::Error)]

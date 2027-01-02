@@ -330,6 +330,7 @@ batch-skipped =
         [0] { "" }
        *[other] , und { $more } weitere
     }
+notice-more = +{ $count } weitere
 styles-rename = Stil umbenennen…
 styles-delete = Stil löschen…
 styles-mode = Modus
