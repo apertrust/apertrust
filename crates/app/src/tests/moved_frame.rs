@@ -15,11 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A geometry drag's placement of the last frame in the Viewer through the app's real frame
-//! (decision 181): the frame is drawn moved at once, a placement naming another frame is
-//! ignored, and the exact frame of a later step replaces it. The placement is never a
-//! frame: nothing says Rendering… for it. An Adjust photo mode's marks follow the
-//! placement's until the fact of its step comes. The drawing's geometry is `viewport`'s and
-//! `moved`'s own tests'.
+//! (decision 181): the frame is drawn moved at once, black outside the photo's outline and
+//! its edge pixels in a sliver it does not reach inside it, a placement naming another
+//! frame is ignored, and the exact frame of a later step replaces it, drawn as before. The
+//! placement is never a frame: nothing says Rendering… for it. An Adjust photo mode's marks
+//! follow the placement's until the fact of its step comes. The drawing's geometry is
+//! `viewport`'s and `moved`'s own tests'.
 
 use super::*;
 use crate::crop::FRAME;
@@ -31,6 +32,7 @@ use apertrust_tools::processing::crop::{CROP, on_photo};
 const EXTENT: [u32; 2] = [3000, 2000];
 const RED: [f32; 4] = [0.8, 0.2, 0.2, 1.0];
 const BLUE: [f32; 4] = [0.2, 0.2, 0.8, 1.0];
+const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// The pixels of `harness`'s frame, drawn, within an 8-bit step of `colour`, sRGB-encoded as
 /// a frame's are: their count and the columns they lie in.
@@ -49,20 +51,22 @@ fn painted(harness: &mut Harness<'_, Bench>, colour: [f32; 4]) -> (usize, Option
 }
 
 /// The placement of the frame numbered `frame` at the step after it that shifts it right by
-/// `across` pixels of the photo at full resolution.
+/// `across` pixels of the photo at full resolution, the photo's outline with it.
 fn shifted(frame: u64, across: f64) -> Moved {
     let [w, h] = EXTENT.map(f64::from);
+    let corners = [
+        [across, 0.0],
+        [w + across, 0.0],
+        [w + across, h],
+        [across, h],
+    ];
     Moved {
         through: frame + 1,
         frame,
         extent: EXTENT,
-        corners: [
-            [across, 0.0],
-            [w + across, 0.0],
-            [w + across, h],
-            [across, h],
-        ],
+        corners,
         overview: None,
+        outline: corners,
         marks: Vec::new(),
     }
 }
@@ -84,13 +88,14 @@ fn drawn() -> (Harness<'static, Bench>, u64) {
 }
 
 #[test]
-fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_not_reach() {
+fn a_placement_draws_the_last_frame_moved_and_black_outside_the_photo_where_it_does_not_reach() {
     let (mut harness, through) = drawn();
     let (whole, span) = painted(&mut harness, RED);
     let (first, last) = span.expect("the photo");
     assert!(whole > 100_000, "the photo drawn: {whole} pixels");
-    // Half of the photo's width to the right: the right half of the photo area shows it,
-    // the left half the surround.
+    let (unmoved, _) = painted(&mut harness, BLACK);
+    // Half of the photo's width to the right, its outline with it: the right half of the
+    // photo area shows it, the left half black, as the exact frame has it, not the surround.
     harness
         .state()
         .queue(Event::Moved(shifted(through, 1500.0)));
@@ -106,6 +111,15 @@ fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_n
         (moved as f64 - whole as f64 / 2.0).abs() < whole as f64 * 0.03,
         "{moved} of {whole} pixels: half of the photo"
     );
+    let (black, span) = painted(&mut harness, BLACK);
+    let black = black - unmoved;
+    assert!(
+        (black as f64 - whole as f64 / 2.0).abs() < whole as f64 * 0.03,
+        "{black} of {whole} pixels more black: the other half, at {span:?}"
+    );
+    let surround = apertrust_ui::theme(&harness.ctx).colors.photo_surround;
+    let left = pixel(&mut harness, first + (middle - first) / 2);
+    assert_eq!(left[..3], [0, 0, 0], "black, not the surround {surround:?}");
     // It is the frame shown, moved: no new frame, and nothing says Rendering….
     let frame = harness
         .state()
@@ -116,6 +130,88 @@ fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_n
         .through;
     assert_eq!(frame, through);
     assert!(harness.query_by_label("Rendering…").is_none());
+}
+
+/// `harness`'s frame, drawn, its pixels from `first` to `last` on every row.
+fn columns(harness: &mut Harness<'_, Bench>, (first, last): (u32, u32)) -> Vec<[u8; 4]> {
+    let drawn = harness.render().expect("drawn");
+    (0..drawn.height())
+        .flat_map(|row| (first..=last).map(move |column| (column, row)))
+        .map(|(column, row)| drawn.get_pixel(column, row).0)
+        .collect()
+}
+
+#[test]
+fn a_sliver_the_moved_frame_does_not_reach_inside_the_photo_takes_its_edge_pixels() {
+    // The frame red, but for its left column, green.
+    let mut harness = bench_drawing_the_photo(egui::vec2(1000.0, 600.0), 1.0);
+    harness.state().open_sized(EXTENT);
+    let edged = |x: u32, _: u32| if x == 0 { GREEN } else { RED };
+    harness.state().frame_drawn(EXTENT, edged);
+    harness.run();
+    let through = harness
+        .state()
+        .mirror
+        .frame
+        .as_ref()
+        .expect("a frame")
+        .through;
+    let (whole, span) = painted(&mut harness, RED);
+    let (first, last) = span.expect("the photo");
+    let (unmoved, _) = painted(&mut harness, BLACK);
+    // The frame moved a quarter of the photo to the right, the photo's outline the whole
+    // output, as a crop reaching where the frame was cut: the quarter on the left is the
+    // frame's left edge, green, never black nor the surround.
+    let moved = Moved {
+        outline: shifted(through, 0.0).corners,
+        ..shifted(through, 750.0)
+    };
+    harness.state().queue(Event::Moved(moved));
+    harness.run();
+    let (green, span) = painted(&mut harness, GREEN);
+    let (from, to) = span.expect("the sliver");
+    let quarter = first + (last - first) / 4;
+    assert!(
+        from <= first + 1 && to.abs_diff(quarter) <= 3,
+        "green from {from} to {to}, the photo {first} to {last}"
+    );
+    assert!(
+        (green as f64 - whole as f64 / 4.0).abs() < whole as f64 * 0.03,
+        "{green} of {whole} pixels green: a quarter"
+    );
+    assert_eq!(painted(&mut harness, BLACK).0, unmoved, "no more black");
+    let surround = apertrust_ui::theme(&harness.ctx).colors.photo_surround;
+    let left = pixel(&mut harness, first + (quarter - first) / 2);
+    assert_ne!(left[..3], surround.to_array()[..3], "not the surround");
+}
+
+#[test]
+fn a_frame_with_no_placement_draws_as_before_a_moved_one() {
+    let (mut harness, through) = drawn();
+    let (_, span) = painted(&mut harness, RED);
+    let span = span.expect("the photo");
+    let before = columns(&mut harness, span);
+    harness
+        .state()
+        .queue(Event::Moved(shifted(through, 1500.0)));
+    harness.run();
+    assert_ne!(columns(&mut harness, span), before, "the frame moved");
+    // The exact frame of the step, the same pixels, at its own place: drawn bit for bit as
+    // the frame before the placement.
+    harness.state_mut().change_edit();
+    harness.state().frame_drawn(EXTENT, |_, _| RED);
+    harness.run();
+    assert!(columns(&mut harness, span) == before, "drawn as before");
+    assert!(
+        harness
+            .state()
+            .mirror
+            .frame
+            .as_ref()
+            .unwrap()
+            .moved
+            .is_none()
+    );
 }
 
 #[test]
@@ -446,10 +542,10 @@ fn an_exact_frame_blends_in_lined_up_with_the_moved_one_and_the_copy_follows_the
         bluer(right),
         "the copy, a third of the way across: {right:?}"
     );
-    let surround = pixel(&mut harness, at(0.05));
+    let outside = pixel(&mut harness, at(0.05));
     assert!(
-        surround[1] < 100 && surround[2] < 100,
-        "the surround: {surround:?}"
+        outside[1] < 100 && outside[2] < 100,
+        "outside the photo: {outside:?}"
     );
 }
 

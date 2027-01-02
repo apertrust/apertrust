@@ -60,6 +60,7 @@ fn the_view_matches_the_shader_s_layout() {
             ("shadows", std::mem::offset_of!(View, shadows) as u32),
             ("gamut", std::mem::offset_of!(View, gamut) as u32),
             ("alpha", std::mem::offset_of!(View, alpha) as u32),
+            ("fill", std::mem::offset_of!(View, fill) as u32),
             (
                 "highlight_colour",
                 std::mem::offset_of!(View, highlight_colour) as u32
@@ -72,6 +73,7 @@ fn the_view_matches_the_shader_s_layout() {
                 "gamut_colour",
                 std::mem::offset_of!(View, gamut_colour) as u32
             ),
+            ("outline", std::mem::offset_of!(View, outline) as u32),
         ]
     );
     assert_eq!(*span as usize, size_of::<View>());
@@ -295,6 +297,7 @@ fn stretched(size: [u32; 2], shown: [u32; 2]) -> Shown {
         scale: [0, 1].map(|axis| shown[axis] as f32 / size[axis] as f32),
         filter: Filter::Smooth,
         moved: None,
+        outline: None,
     }
 }
 
@@ -305,6 +308,7 @@ fn exact(source: [f32; 2]) -> Shown {
         scale: [1.0, 1.0],
         filter: Filter::Exact,
         moved: None,
+        outline: None,
     }
 }
 
@@ -399,6 +403,7 @@ fn from_200_percent_each_frame_pixel_is_a_square() {
         scale: [3.0, 3.0],
         filter: Filter::Nearest,
         moved: None,
+        outline: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [4, 4], [9, 6], view, value);
     assert_target(&target, (3..12, 2..8), |x, y| {
@@ -417,6 +422,7 @@ fn between_100_and_200_percent_it_is_smooth() {
         scale: [1.5, 1.5],
         filter: Filter::Smooth,
         moved: None,
+        outline: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [6, 4], [9, 6], view, ramp);
     for y in 2..8 {
@@ -437,6 +443,7 @@ fn box2_averages_each_two_by_two_block() {
         scale: [0.5, 0.5],
         filter: Filter::Box2,
         moved: None,
+        outline: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [4, 4], [2, 2], view, pixel);
     assert_target(&target, (3..5, 2..4), |x, y| {
@@ -644,6 +651,7 @@ fn the_scaled_paths_mark_each_frame_pixel_before_mixing() {
         scale: [0.5, 0.5],
         filter: Filter::Box2,
         moved: None,
+        outline: None,
     };
     for (format, step) in FORMATS {
         let target = render_shown(format, [4, 2], [2, 1], view, both, pixel);
@@ -1534,7 +1542,7 @@ fn a_frame_moved_by_its_own_corners_is_drawn_where_it_is_drawn_unmoved() {
             [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
         };
         let map = homography(frame_corners(size), corners).expect(name);
-        let moved = moved_shown(&map, EXTENT, &placement).expect(name);
+        let moved = moved_shown(&map, EXTENT, &placement, None).expect(name);
         assert_eq!(moved.filter, Filter::Smooth, "{name}: drawn smoothly");
         for at in [[0, 0], [3, 7], [100, 20], [959, 639]] {
             let centre = at.map(|v| f64::from(v) + 0.5);
@@ -1591,7 +1599,7 @@ fn a_moved_frame_s_corners_land_where_the_placement_puts_them() {
     for (quad, corners) in quads {
         let map = homography(frame_corners(size), corners).expect(quad);
         for (view, placement) in &views {
-            let moved = moved_shown(&map, EXTENT, placement).expect(quad);
+            let moved = moved_shown(&map, EXTENT, placement, None).expect(quad);
             for (corner, frame) in corners.into_iter().zip(frame_corners(size)) {
                 let got = read(&moved, on_screen(corner, placement));
                 assert!(
@@ -1616,7 +1624,15 @@ fn a_moved_frame_s_corners_land_where_the_placement_puts_them() {
 #[test]
 fn a_map_without_an_inverse_draws_no_moved_frame() {
     let collapsed = [[0.0; 3]; 3];
-    assert!(moved_shown(&collapsed, EXTENT, &placed(ViewScale::Fit, [0.5, 0.5])).is_none());
+    assert!(
+        moved_shown(
+            &collapsed,
+            EXTENT,
+            &placed(ViewScale::Fit, [0.5, 0.5]),
+            None
+        )
+        .is_none()
+    );
 }
 
 /// A 4 × 4 frame, its left half red and its right half blue.
@@ -1628,23 +1644,128 @@ fn halves(x: u32, _: u32) -> [f32; 4] {
     }
 }
 
-/// The frame drawn in the 6 × 6 area at (3, 2) of the 12 × 10 target with its corners at
-/// `quad`, in the area's physical pixels.
-fn render_moved(quad: [[f64; 2]; 4]) -> Vec<[u8; 4]> {
+/// The frame drawn moved in the 6 × 6 area at (3, 2) of the 12 × 10 target with its corners
+/// at `quad`, in the area's physical pixels, filling the area by `outline` where given.
+fn moved_view(quad: [[f64; 2]; 4], outline: Option<[[f32; 2]; 4]>) -> Shown {
     let matrix = homography(quad, frame_corners([4, 4])).expect("a quad");
-    let view = Shown {
+    Shown {
         source: [0.0, 0.0],
         scale: [1.0, 1.0],
         filter: Filter::Smooth,
         moved: Some(matrix),
-    };
+        outline,
+    }
+}
+
+/// [`moved_view`]'s frame, [`halves`], drawn alone with no outline.
+fn render_moved(quad: [[f64; 2]; 4]) -> Vec<[u8; 4]> {
     render_frame(
         wgpu::TextureFormat::Rgba8Unorm,
         [4, 4],
         [6, 6],
-        view,
+        moved_view(quad, None),
         halves,
     )
+}
+
+/// [`moved_view`]'s frame, [`halves`], drawn over a green frame that covers the area, as
+/// the surround would show, filling the area by `outline` where given.
+fn render_moved_over_green(quad: [[f64; 2]; 4], outline: Option<[[f32; 2]; 4]>) -> Vec<[u8; 4]> {
+    let gpu = gpu();
+    let drawn = |buffer, size, view| Drawn {
+        buffer,
+        held: None,
+        size,
+        origin: [3, 2],
+        shown: [6, 6],
+        view,
+        conversion: None,
+        clipping: Clipping::default(),
+    };
+    let green = frame(&gpu, [6, 6], |_, _| [0.2, 0.8, 0.2, 1.0]);
+    let moved = frame(&gpu, [4, 4], halves);
+    let draws = [
+        drawn(green, [6, 6], exact([0.0, 0.0])),
+        drawn(moved, [4, 4], moved_view(quad, outline)),
+    ];
+    render_unorm(wgpu::TextureFormat::Rgba8Unorm, &draws, &gpu)
+}
+
+#[test]
+fn a_moved_frame_filling_the_area_is_black_outside_the_outline_and_its_edge_inside_it() {
+    let red = [unorm(0.8), unorm(0.2), unorm(0.2), 255];
+    let blue = [unorm(0.2), unorm(0.2), unorm(0.8), 255];
+    let green = [unorm(0.2), unorm(0.8), unorm(0.2), 255];
+    let black = [0, 0, 0, 255];
+    // The frame over columns 2 to 5 of the area, one frame pixel to a physical pixel; the
+    // photo's outline from column 1 on, and its rows 0 to 4. Each case: the outline, then
+    // the colour of each column on row 2, and of each column on row 5.
+    let quad = [[2.0, 0.0], [6.0, 0.0], [6.0, 6.0], [2.0, 6.0]];
+    let outline = [[1.0, 0.0], [6.0, 0.0], [6.0, 5.0], [1.0, 5.0]];
+    let mirrored = [[6.0, 0.0], [1.0, 0.0], [1.0, 5.0], [6.0, 5.0]];
+    let cases = [
+        (
+            "no outline: what is under it where the quad does not reach",
+            None,
+            [green, green, red, red, blue, blue],
+            [green, green, red, red, blue, blue],
+        ),
+        (
+            "an outline: black outside it, the frame's left edge in the sliver",
+            Some(outline),
+            [black, red, red, red, blue, blue],
+            [black; 6],
+        ),
+        (
+            "the outline mirrored, its corners turning the other way",
+            Some(mirrored),
+            [black, red, red, red, blue, blue],
+            [black; 6],
+        ),
+    ];
+    for (name, outline, middle, bottom) in cases {
+        let target = render_moved_over_green(quad, outline);
+        let at = |x: usize, y: usize| target[(y + 2) * 12 + x + 3];
+        for x in 0..6 {
+            assert_eq!(at(x, 2), middle[x], "{name}: row 2, column {x}");
+            assert_eq!(at(x, 5), bottom[x], "{name}: row 5, column {x}");
+        }
+        // Outside the area, nothing is drawn: the target's own black.
+        assert_eq!(target[3], black, "{name}: above the area");
+    }
+}
+
+#[test]
+fn a_moved_frame_s_outline_lands_in_the_area_where_the_photo_s_points_do() {
+    let size = [2400, 1600];
+    let map = homography(frame_corners(size), turned(whole(), 7.5)).expect("a map");
+    let outline = turned(whole(), 7.5);
+    let views = [
+        ("Fit", placed(ViewScale::Fit, [0.5, 0.5])),
+        ("Small", placed(ViewScale::Small, [0.5, 0.5])),
+        (
+            "200% off centre",
+            placed(ViewScale::Factor(2.0), [0.3, 0.7]),
+        ),
+    ];
+    for (view, placement) in &views {
+        let moved = moved_shown(&map, EXTENT, placement, Some(outline)).expect(view);
+        let drawn = moved.outline.expect("an outline");
+        for (got, corner) in drawn.iter().zip(outline) {
+            let wanted = on_screen(corner, placement);
+            for a in 0..2 {
+                assert!(
+                    (f64::from(got[a]) - wanted[a]).abs() < 0.01,
+                    "{view}: {got:?} against {wanted:?}"
+                );
+            }
+        }
+        assert_eq!(
+            moved_shown(&map, EXTENT, placement, None).map(|shown| shown.outline),
+            Some(None),
+            "{view}: no outline, no fill"
+        );
+    }
 }
 
 #[test]

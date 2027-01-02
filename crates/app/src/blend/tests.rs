@@ -498,17 +498,19 @@ fn a_failed_render_or_no_frame_forgets_the_frame_shown() {
 /// The placement of the frame `frame` at the step `through`: the whole photo, 6000 × 4000,
 /// moved right by `across` pixels of it.
 fn shifted(frame: u64, through: u64, across: f64) -> Moved {
+    let corners = [
+        [across, 0.0],
+        [6000.0 + across, 0.0],
+        [6000.0 + across, 4000.0],
+        [across, 4000.0],
+    ];
     Moved {
         through,
         frame,
         extent: [6000, 4000],
-        corners: [
-            [across, 0.0],
-            [6000.0 + across, 0.0],
-            [6000.0 + across, 4000.0],
-            [across, 4000.0],
-        ],
+        corners,
         overview: None,
+        outline: corners,
         marks: Vec::new(),
     }
 }

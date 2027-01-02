@@ -238,12 +238,9 @@ impl Projective {
             chain(&self.after, self.first),
         );
         let extent = (self.after.last()).map_or(self.developed, |(_, (input, g))| g.extent(*input));
-        // The step's output in the input of the first geometry that differs, whose maps
-        // before it the two edits share: the inverse of `forward`, fitted by its output's
-        // corners.
-        let output = rectangle([0.0, 0.0], extent.map(f64::from));
-        let taken_back = output.map(|corner| backward(&forward, corner));
-        let into = homography(fitted(taken_back)?, output)?;
+        // From the input of the first geometry that differs, whose maps before it the two
+        // edits share, to the step's output.
+        let into = onto(&forward, extent)?;
         let place = |corners: [[f64; 2]; 4]| -> Option<[[f64; 2]; 4]> {
             let mut placed = [[0.0; 2]; 4];
             for (to, corner) in placed.iter_mut().zip(corners) {
@@ -260,9 +257,41 @@ impl Projective {
                 Some(whole) => Some(place(whole)?),
                 None => None,
             },
+            outline: self.outline(extent)?,
             marks,
         })
     }
+
+    /// Where the photo's own edges land in the step's output, `extent` at full resolution:
+    /// the input of the first geometry of the step's last run of projective ones, mapped
+    /// through that run, unclamped. So with Lens correction before Rotate and Perspective,
+    /// its output is the photo's edge. `None` where the run's maps make no homography.
+    fn outline(&self, extent: [u32; 2]) -> Option<[[f64; 2]; 4]> {
+        let run = (self.after.iter().rev())
+            .take_while(|(_, (_, g))| g.projective())
+            .count();
+        let maps: Vec<&Map> = self.after[self.after.len() - run..]
+            .iter()
+            .map(|(_, map)| map)
+            .collect();
+        let input = maps.first().map_or(extent, |(input, _)| *input);
+        let photo = rectangle([0.0, 0.0], input.map(f64::from));
+        let through = onto(&maps, extent)?;
+        let mut outline = [[0.0; 2]; 4];
+        for (to, corner) in outline.iter_mut().zip(photo) {
+            *to = project(&through, corner)?;
+        }
+        Some(outline)
+    }
+}
+
+/// The homography from the input of `maps`, a chain of projective geometries, to its
+/// output, `extent` at full resolution: the output's corners taken back through the chain,
+/// fitted to them. The identity for no map.
+fn onto(maps: &[&Map], extent: [u32; 2]) -> Option<Matrix> {
+    let output = rectangle([0.0, 0.0], extent.map(f64::from));
+    let taken_back = output.map(|corner| backward(maps, corner));
+    homography(fitted(taken_back)?, output)
 }
 
 /// The maps of `maps`' instances from the `first`th on.

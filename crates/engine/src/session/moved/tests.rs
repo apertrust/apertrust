@@ -298,3 +298,44 @@ fn a_step_that_puts_a_corner_past_the_horizon_places_nothing() {
     // The horizon at x = 200, through the middle of the frame.
     assert!(placed(&from, &bound(&[(tilt, -0.005)])).is_none());
 }
+
+#[test]
+fn the_outline_is_the_input_of_the_last_projective_run_through_the_whole_run() {
+    let bend = operation("bend", 10.0, Moves::Bend);
+    let shift = operation("shift", 20.0, Moves::Shift);
+    let late = operation("late_shift", 30.0, Moves::Shift);
+    // Each case: the edits before and after the step, and the photo's left edge in the
+    // step's output.
+    let cases = [
+        (
+            "a bend before the run: its output is the photo's edge",
+            [(bend, 30.0), (shift, 0.0)],
+            [(bend, 30.0), (shift, 25.0)],
+            25.0,
+        ),
+        (
+            "an unchanged shift before the one that changed, in the run",
+            [(shift, 10.0), (late, 0.0)],
+            [(shift, 10.0), (late, 25.0)],
+            35.0,
+        ),
+        (
+            "nothing changed",
+            [(shift, 10.0), (late, 5.0)],
+            [(shift, 10.0), (late, 5.0)],
+            15.0,
+        ),
+    ];
+    for (name, from, to, left) in cases {
+        let moved = placed(&bound(&from), &bound(&to)).expect(name);
+        let wanted = rectangle([left, 0.0], [left + 400.0, 300.0]);
+        for (corner, wanted) in moved.outline.iter().zip(wanted) {
+            for a in 0..2 {
+                assert!(
+                    (corner[a] - wanted[a]).abs() < 1e-3,
+                    "{name}: {corner:?}, not {wanted:?}"
+                );
+            }
+        }
+    }
+}
