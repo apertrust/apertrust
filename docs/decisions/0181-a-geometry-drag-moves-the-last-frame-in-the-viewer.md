@@ -25,7 +25,7 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 ## Decision
 
-**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** The engine's part and the Viewer's drawing are built; the setting's row is planned.
+**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** All of it is built: the engine's part, the Viewer's drawing and the setting.
 
 ### What moves and what stays
 
@@ -211,7 +211,7 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 
 - **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, on by default; and a geometry drag's steps left out of decision 132's lowering while the setting is on. A slider's drag and Freehand rotation's drag are both read between chunks ([engine.md](../engine.md#geometry)).
 - **The app** (built): the placement in the Viewer's state (`Frame::moved` in the mirror, `mirror.replaced` for the frame before), the projective matrix in `viewport.rs` and `viewport.wgsl`, the outgoing copy and the incoming frame each drawn through the matrix of its own placement, and the blend of decision 177 for a geometry drag's frames.
-- **The settings** (planned): `engine.move_geometry_drags` in the registry and its row in Settings › Processing.
+- **The settings** (built): `engine.move_geometry_drags` in the schema, so in the registry, read into `Options` and `ViewOptions` for the session and the CLI's `--conf`, and its row in Settings › Processing; the app's `Keeper::move_geometry_drags` and `follow_move_geometry_drags` send each change.
 - **Tests** (the engine's built, in `session/moved/tests.rs` and `session/tests/moved.rs`; the app's in `viewport/tests.rs`, `viewport/homography/tests.rs`, `blend/tests.rs` and `tests/moved_frame.rs`):
   - the placement of a rotation, a lens shift and a crop margin step puts each corner where the step's geometries put the same source point, against `Geometries` at both edits;
   - no placement for a step that changes a non-projective geometry or any other parameter, nor with the setting off;

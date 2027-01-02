@@ -464,6 +464,7 @@ fn export_to(
         warp_interpolator: WarpInterpolator::default(),
         lower_slow_drags: false,
         freeze_slow_drags: false,
+        move_geometry_drags: true,
         tone_mapper: Method::default(),
         sources: [Source::Default; 3],
     };

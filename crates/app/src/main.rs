@@ -420,6 +420,9 @@ struct App {
     /// Whether a slow slider drag is lowered, as the session was last given it (decision
     /// 132).
     lower_slow_drags: bool,
+    /// Whether a geometry drag moves the last frame, as the session was last given it
+    /// (decision 181).
+    move_geometry_drags: bool,
     /// The method a photo with no edit starts on, as the session was last given it
     /// (decisions 33 and 142).
     tone_mapper: Method,
@@ -1297,6 +1300,7 @@ impl App {
         // The session started with it, from the same settings.
         let warp_interpolator = keeper.warp_interpolator();
         let lower_slow_drags = keeper.lower_slow_drags();
+        let move_geometry_drags = keeper.move_geometry_drags();
         let tone_mapper = keeper.tone_mapper();
         session.send(Command::Library(LibraryCommand::RawThumbnails(
             raw_thumbnails,
@@ -1371,6 +1375,7 @@ impl App {
             raw_thumbnails,
             warp_interpolator,
             lower_slow_drags,
+            move_geometry_drags,
             tone_mapper,
             cards_watched: None,
             focused: true,
@@ -2562,6 +2567,7 @@ impl App {
             self.follow_raw_thumbnails();
             self.follow_warp_interpolator();
             self.follow_lower_slow_drags();
+            self.follow_move_geometry_drags();
             self.follow_tone_mapper();
         }
         for asked in std::mem::take(&mut taken.storage) {
