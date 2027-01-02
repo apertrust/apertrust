@@ -147,17 +147,10 @@ void lens(uint3 id: SV_DispatchThreadID)
     output[i + 1u] = float4(p_error, cube_error, b_error, residual);
 }
 
-// Rotate and perspective's divide (ashift.slang): q + quotient_remainder(a, b, q) / b,
-// guarded, which Metal's fast math otherwise regroups with the corner subtracted after it.
-float corrected(float a, float b, float q, uint zero)
-{
-    return guarded(q + quotient_remainder(a, b, q, zero) / b, zero);
-}
-
-// Rotate and perspective's division in the shape its warp uses it, a whole corner d
-// subtracted after it. From (a, b, q, d), with q a quotient a / b given a few ulps from
-// the nearest, writes quotient_remainder(a, b, q), q corrected less d, WGSL's own a / b,
-// and that corrected less d, as divide corrects it.
+// Rotate and perspective's division. From (a, b, q, d), with q a quotient a / b given a
+// few units from the nearest, writes quotient_remainder(a, b, q), nearest_quotient(a, b,
+// q), WGSL's own a / b, and nearest_quotient from it less a whole corner d, in the shape
+// the warp uses divide.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void quotient(uint3 id: SV_DispatchThreadID)
@@ -169,5 +162,6 @@ void quotient(uint3 id: SV_DispatchThreadID)
     uint zero = params.zero.x;
     float own = v.x / v.y;
     output[i] = float4(quotient_remainder(v.x, v.y, v.z, zero),
-        corrected(v.x, v.y, v.z, zero) - v.w, own, corrected(v.x, v.y, own, zero) - v.w);
+        nearest_quotient(v.x, v.y, v.z, zero), own,
+        nearest_quotient(v.x, v.y, own, zero) - v.w);
 }

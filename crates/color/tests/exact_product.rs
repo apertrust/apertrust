@@ -22,9 +22,11 @@
 //! rounded where c lies within 2⁻¹⁴ of a · b and within 2.5 units in the last place
 //! elsewhere, the worst measured 2.0; `square_residual`, a² + b² − h², close enough that
 //! one Newton step from h gives the hypot within a unit, nearly always correctly rounded;
-//! `quotient_remainder`, a − q · b exactly wherever it is an f32, and the quotient it
-//! corrects the nearest, as Rotate and perspective's division takes it; and the shapes
+//! `quotient_remainder`, a − q · b exactly wherever it is an f32, and `nearest_quotient`,
+//! the nearest f32 to a / b, as Rotate and perspective's division takes it; and the shapes
 //! Lens correction's kernel uses them in, one at a time and together.
+
+use std::cmp::Ordering;
 
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 
@@ -491,10 +493,45 @@ fn step(x: f32, k: i32) -> f32 {
     f32::from_bits(x.to_bits().wrapping_add_signed(k))
 }
 
+/// Every f32 within 2.5 units in the last place of a / b, as WGSL's division may give it:
+/// its unit is the gap between the two f32s around a / b, or at an f32 the smaller gap
+/// beside it, so below a power of 2 the quotients lie half a unit apart. f64's quotient
+/// lies within 2⁻⁵³ of a / b, far closer than any of them to the bound.
+fn within_wgsl(a: f32, b: f32) -> Vec<f32> {
+    let exact = f64::from(a) / f64::from(b);
+    let nearest = a / b;
+    let (low, high) = match f64::from(nearest).partial_cmp(&exact) {
+        Some(Ordering::Less) => (nearest, nearest.next_up()),
+        Some(Ordering::Greater) => (nearest.next_down(), nearest),
+        _ => (nearest, nearest),
+    };
+    let unit = if low == high {
+        (nearest - nearest.next_down()).min(nearest.next_up() - nearest)
+    } else {
+        high - low
+    };
+    let bound = 2.5 * f64::from(unit);
+    let mut quotients = vec![];
+    let mut q = low;
+    while exact - f64::from(q) <= bound {
+        quotients.push(q);
+        q = q.next_down();
+    }
+    let mut q = if low == high { high.next_up() } else { high };
+    while f64::from(q) - exact <= bound {
+        quotients.push(q);
+        q = q.next_up();
+    }
+    quotients
+}
+
 /// `quotient`'s arguments (a, b, q, d): pairs of magnitudes 2⁻⁴⁰ to 2⁴⁰ over 2⁻²⁰ to
 /// 2²⁰, a of ±0, and b at Rotate and perspective's floor of 10⁻⁶ with a up to a photo's
-/// size, each with every quotient from 3 ulps below the nearest to 3 above, standing in
-/// for WGSL's division, which may be 2.5 off, and a whole corner d below 4096.
+/// size, each with every quotient from 3 ulps below the nearest to 3 above, and a whole
+/// corner d below 4096. Then pairs whose quotient lies within 3 units of a power of 2,
+/// 1228.8002 / 1.2 among them, each with every quotient WGSL's division may give
+/// (`within_wgsl`): one 2.5 units below a / b just above a power of 2 lies four f32s
+/// from the nearest, where the f32s below lie half as far apart.
 fn quotient_arguments() -> Vec<[f32; 4]> {
     let mut random = Random(0x175_0007);
     let mut pairs: Vec<[f32; 2]> = (0..1 << 18)
@@ -509,17 +546,29 @@ fn quotient_arguments() -> Vec<[f32; 4]> {
             random.magnitude(-19.94, -19.93),
         ]
     }));
-    pairs
+    let mut arguments: Vec<[f32; 4]> = pairs
         .into_iter()
         .flat_map(|[a, b]| {
             let corner = random.within(0.0, 4096.0).floor() as f32;
             (-3..=3).map(move |k| [a, b, step(a / b, k), corner])
         })
-        .collect()
+        .collect();
+    let mut powers = vec![[1228.8002f32, 1.2]];
+    powers.extend((0..1 << 14).map(|_| {
+        let b = random.magnitude(-20.0, 20.0);
+        let power = random.within(-40.0, 40.0).floor().exp2();
+        let quotient = power * (1.0 + random.within(-3.0, 3.0) * (-23f64).exp2());
+        [(quotient * f64::from(b)) as f32, b]
+    }));
+    for [a, b] in powers {
+        let corner = random.within(0.0, 4096.0).floor() as f32;
+        arguments.extend(within_wgsl(a, b).into_iter().map(|q| [a, b, q, corner]));
+    }
+    arguments
 }
 
-/// Wherever a − q · b is an f32, `quotient_remainder` is it, for every quotient from 3
-/// ulps below the nearest to 3 above: always so for the nearest, whose remainder is
+/// Wherever a − q · b is an f32, `quotient_remainder` is it, for every quotient
+/// `quotient_arguments` gives: always so for the nearest, whose remainder is
 /// always an f32. f64 holds q · b exactly and its difference from a, as close as it is.
 /// A remainder from a rounded product fails: `a − q · b` as written, which lavapipe does
 /// not contract, at nearly every argument.
@@ -553,59 +602,40 @@ fn the_quotient_remainder_is_exact_wherever_it_is_an_f32() {
     );
 }
 
-/// Whether a / b lies within 2⁻¹⁶ of a unit of halfway between its nearest f32 and the
-/// next one on its side, where the correction's own division, within 2.5 units, may round
-/// the sum either way. f64's quotient lies within 2⁻⁵³ of it, far closer.
-fn near_halfway(a: f32, b: f32) -> bool {
-    let nearest = a / b;
-    let exact = f64::from(a) / f64::from(b);
-    let next = if exact > f64::from(nearest) {
-        nearest.next_up()
-    } else {
-        nearest.next_down()
-    };
-    let gap = (f64::from(next) - f64::from(nearest)).abs();
-    ((exact - f64::from(nearest)).abs() - gap / 2.0).abs() < gap * (-16f64).exp2()
-}
-
-/// Every quotient from 3 ulps below the nearest to 3 above, corrected as Rotate and
-/// perspective's divide corrects it and less a whole corner, is the nearest less the
-/// corner, Rust's a / b − d, wherever a / b lies further than 2⁻¹⁶ of a unit from
-/// halfway. RADV factors the two divisions by b into one, (a + r) / b, and a quotient
-/// came out a unit off at 4% of a photo's positions; Metal's fast math regrouped the
-/// unguarded sum as (q − d) + r / b, a unit off at 74,016 of 1,949,717 arguments. It
-/// measures, without holding them to it, WGSL's own a / b and that corrected in one
-/// kernel less the corner.
+/// `nearest_quotient` is the nearest, Rust's a / b, ties to even, at every argument:
+/// from every given quotient, each within 2.5 units as WGSL's division is, and from
+/// WGSL's own a / b in one kernel less a whole corner, as Rotate and perspective's divide
+/// takes it, against a / b − d. A Newton step, q + r / b, missed at 40,348 of the
+/// arguments from WGSL's own a / b on the Radeon 780M, which regrouped it with the
+/// corner's difference. Three steps miss where a / b lies just above a power of 2.
 #[test]
-fn the_corrected_quotient_is_the_nearest() {
+fn the_nearest_quotient_is_the_nearest() {
     let arguments = quotient_arguments();
     let results = run(&gpu(), "quotient", &arguments);
-    let (mut checked, mut wrong, mut first) = (0usize, 0usize, None);
-    let (mut own_off, mut own_corrected_off) = (0usize, 0usize);
+    let (mut given, mut own, mut own_off, mut first) = (0usize, 0usize, 0usize, None);
     for (&[a, b, q, d], result) in arguments.iter().zip(&results) {
-        let nearest = a / b;
-        own_off += usize::from(result[2] != nearest);
-        own_corrected_off += usize::from(result[3] != nearest - d);
-        if near_halfway(a, b) {
-            continue;
-        }
-        checked += 1;
-        if result[1] != nearest - d {
-            wrong += 1;
-            first.get_or_insert(format!(
-                "{a:e} / {b:e}, q {q:e}, less {d}: {:e} against {:e}",
-                result[1],
-                nearest - d
-            ));
+        own_off += usize::from(result[2] != a / b);
+        for (wrong, got, expected) in [
+            (&mut given, result[1], a / b),
+            (&mut own, result[3], a / b - d),
+        ] {
+            // Zeros of either sign alike: WGSL need not keep a zero's sign.
+            if got.to_bits() != expected.to_bits() && !(got == 0.0 && expected == 0.0) {
+                *wrong += 1;
+                first.get_or_insert(format!(
+                    "{a:e} / {b:e}, q {q:e}, corner {d}: {got:e} against {expected:e}"
+                ));
+            }
         }
     }
     println!(
-        "WGSL's a / b is not the nearest at {own_off} of {} arguments, and corrected at \
-         {own_corrected_off}",
+        "WGSL's a / b is not the nearest at {own_off} of {} arguments",
         arguments.len()
     );
     assert_eq!(
-        wrong, 0,
-        "{wrong} of {checked} corrected quotients not the nearest, first {first:?}"
+        (given, own),
+        (0, 0),
+        "quotients not the nearest, from the given quotients and from WGSL's own, first \
+         {first:?}"
     );
 }

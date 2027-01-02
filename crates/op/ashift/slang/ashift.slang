@@ -125,33 +125,24 @@ Input input_of(AshiftParams p)
     return pixels;
 }
 
-// a / b correctly rounded, as darktable's CPU divides, but on RADV (below): WGSL's
-// division may be up to 2.5 ulps off, which at a photo's edge decides whether a position
-// falls inside it. One step of Newton's method on the remainder a − q · b, which the
-// masked split gives correctly rounded whether or not a driver fuses or regroups its
-// products (decision 175; quotient_remainder in exact_product.slang), while |a| stays
-// above about 2⁻¹⁰³. It is exact only where the remainder is an f32, as it is for q
-// within an ulp of a / b but may not be for a quotient a step from the nearest; rounded,
-// it still corrects the quotient to the nearest away from halfway between two f32s. The
-// caller's W_FLOOR keeps |b| above 10⁻⁶, so the quotient stays far from overflow. `zero`
-// is the masked split's run-time 0, the uniforms' `zero`. The corrected sum passes
-// through it too (decision 175): Metal's fast math regrouped it with the corner the
-// caller subtracts, (q − d) + r / b, which rounds twice, so that 74,016 of 1,949,717
-// quotients tested came out a unit off. The test crates/color/tests/exact_product.rs
-// measures it in this shape, the bounds' corner subtracted after it, on the RTX 5060,
-// the Radeon 780M on RADV, lavapipe and the M4 on Metal, and the ashift golden cases on
-// all but lavapipe. RADV factors the two divisions by b into one, (a + remainder) / b,
-// which rounds much of the correction away: on a 3908 × 2602 photo a quotient is still
-// an ulp off at about 4% of the positions there, against 28% uncorrected. The correction
-// carries no derivative, and the guard is not differentiable, so divide gives its own:
-// the quotient's, (a′ b − a b′) / b², in both modes, though only forward mode reaches
-// it.
+// a / b correctly rounded, ties to even, as darktable's CPU divides: WGSL's division may
+// be up to 2.5 ulps off, which at a photo's edge decides whether a position falls inside
+// it. WGSL's quotient is stepped on its bits to the nearest, at most four steps,
+// nearest_quotient in exact_product.slang, which decides each step by comparing the
+// masked split's remainder with the gap to the next f32 (decision 175). It adds nothing
+// to the quotient, so no driver can fuse, factor or regroup the correction, and it holds
+// while |a| and |q| stay above about 2⁻¹⁰¹. The caller's W_FLOOR keeps |b| above 10⁻⁶, so
+// the quotient stays far from overflow. `zero` is the masked split's run-time 0, the
+// uniforms' `zero`. The test crates/color/tests/exact_product.rs measures it in this
+// shape, the bounds' corner subtracted after it, on the RTX 5060, the Radeon 780M on
+// RADV, lavapipe and the M4 on Metal, and the ashift golden cases on all but lavapipe.
+// The steps carry no derivative: its derivative is the quotient's, (a′ b − a b′) / b²,
+// in both modes, though only forward mode reaches it.
 [ForwardDerivative(divide_forward)]
 [BackwardDerivative(divide_backward)]
 float divide(float a, float b, uint zero)
 {
-    float q = a / b;
-    return guarded(q + quotient_remainder(a, b, q, zero) / b, zero);
+    return nearest_quotient(a, b, a / b, zero);
 }
 
 DifferentialPair<float> divide_forward(
