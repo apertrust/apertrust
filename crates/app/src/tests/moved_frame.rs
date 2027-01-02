@@ -119,6 +119,27 @@ fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_n
 }
 
 #[test]
+fn a_placement_that_changes_the_extent_sends_no_view() {
+    let (mut harness, through) = drawn();
+    harness.state_mut().take_commands();
+    // A step of a crop narrowing the photo: the placement gives the step's own extent.
+    for (step, width) in [2400u32, 1800, 1200].into_iter().enumerate() {
+        let mut moved = shifted(through, 0.0);
+        moved.through = through + 1 + step as u64;
+        moved.extent = [width, EXTENT[1]];
+        harness.state().queue(Event::Moved(moved));
+        harness.run();
+        let placed = harness.state().mirror.placed().map(|moved| moved.extent);
+        assert_eq!(placed, Some([width, EXTENT[1]]), "step {step}");
+        let sent = harness.state_mut().take_commands();
+        assert!(
+            !sent.iter().any(|c| matches!(c, Command::View(_))),
+            "step {step}: {sent:?}"
+        );
+    }
+}
+
+#[test]
 fn a_placement_of_another_frame_is_ignored() {
     let (mut harness, through) = drawn();
     let (whole, _) = painted(&mut harness, RED);

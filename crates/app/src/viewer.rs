@@ -115,6 +115,10 @@ impl App {
         }
         let mut run = Vec::new();
         let viewer_bar = self.viewer_bar(ui, top, open, now, state, &mut run);
+        // The view is kept in step with the photo's confirmed extent, never a placement's:
+        // a view sent for a drag step's extent would stop the session reading the drag's
+        // steps ahead (decision 181).
+        let extent = room.map(|room| room.extent);
         // The photo as the frame shown draws it: a geometry drag's placement of the frame
         // gives the step's own extent (decision 181).
         let room = room.map(|room| zoom::Room {
@@ -151,7 +155,6 @@ impl App {
         // live.
         let session = &self.session;
         let send = &mut |command| session.send(command);
-        let extent = room.map(|room| room.extent);
         let view = self.shell.zoom.zoomed.view();
         self.view_sync.end(view, extent, open, now, send);
         self.carry_out(asked, ui.ctx());
