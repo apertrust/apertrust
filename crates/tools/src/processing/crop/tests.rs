@@ -98,6 +98,7 @@ fn its_photo_mode_has_a_cursor_and_a_button() {
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Area],
             guides: Some("show_guides"),
+            level_grid: false,
             reads: None,
             scroll: false,
         }]

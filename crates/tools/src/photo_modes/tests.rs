@@ -23,6 +23,7 @@ const NONE: AdjustDef = AdjustDef {
     gestures: &[],
     secondary: &[],
     guides: None,
+    level_grid: false,
     reads: None,
     scroll: false,
 };

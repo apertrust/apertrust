@@ -350,6 +350,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Area],
         guides: Some(SHOW_GUIDES),
+        level_grid: false,
         reads: None,
         scroll: false,
     }],

@@ -1171,6 +1171,7 @@ fn a_readout_of_a_reading_shows_a_reading_photo_mode_s() {
         gestures: &[Gesture::Click],
         secondary: &[],
         guides: None,
+        level_grid: false,
         reads: Some("mask_at"),
         scroll: false,
     };
@@ -2065,6 +2066,7 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
         gestures: &[],
         secondary: &[],
         guides: None,
+        level_grid: false,
         reads: None,
         scroll: false,
     };
@@ -2096,6 +2098,7 @@ fn a_reading_adjust_photo_mode_takes_a_click_alone() {
             gestures,
             secondary,
             guides: None,
+            level_grid: false,
             reads: Some("mask_at"),
             scroll: true,
         };
@@ -2133,6 +2136,7 @@ fn an_adjust_photo_mode_that_takes_the_scroll_reads() {
             gestures,
             secondary: &[],
             guides: None,
+            level_grid: false,
             reads,
             scroll,
         };
@@ -3172,6 +3176,7 @@ fn rows_follow_a_view_of_a_tab_that_offers_show_as() {
         gestures: &[],
         secondary: &[],
         guides: None,
+        level_grid: false,
         reads: None,
         scroll: false,
     };
@@ -4010,6 +4015,7 @@ fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
         gestures: &[],
         secondary: &[],
         guides: None,
+        level_grid: false,
         reads: None,
         scroll: false,
     };

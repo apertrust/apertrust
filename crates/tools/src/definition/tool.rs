@@ -548,6 +548,10 @@ pub struct AdjustDef {
     /// that setting or the Toolbar's Guides are on. None for one that leaves the guides
     /// over the whole photo, as Freehand rotation.
     pub guides: Option<&'static str>,
+    /// Whether the level grid shows over the photo for as long as it is on, as Freehand
+    /// rotation's does (decision 182): the Toolbar's Guides are not drawn while it does.
+    /// False for every other.
+    pub level_grid: bool,
     /// The readout it reads at its places, the pointer's and the point a click fixes
     /// (decision 139): one its operation's manifest lists as taking places, by its id,
     /// which [`crate::check::accept`] holds it to, the Tone Equalizer's `mask_at`. A mode
