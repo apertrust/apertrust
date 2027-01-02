@@ -40,7 +40,7 @@ use apertrust_plugin::{Geometry, ImageContext, Operation, PhotoModeView, PlaceSt
 use apertrust_tools::photo_modes::{
     At, Keys, Mark, OperationGesture, PlaceRead, Placed, Shape, Stage,
 };
-use apertrust_tools::{AdjustDef, Base, Controls, ProcessingTool};
+use apertrust_tools::{AdjustDef, Base, ControlValue, Controls, ProcessingTool};
 
 use super::history::Target;
 use super::pickers::PickerEffect;
@@ -330,77 +330,22 @@ impl Engine {
             .filter(|(_, adjust)| adjust.takes(&gesture))
             .ok_or(SessionError::NoGesture)?;
         self.gesture_allowed()?;
-        let (press, to, secondary, keys, border) = match gesture {
-            PhotoGesture::Drag {
-                from,
-                to,
-                secondary,
-                keys,
-                border,
-            } => (from, to, secondary, keys, border),
-            PhotoGesture::Scroll {
-                at: point,
-                steps,
-                size,
-            } => {
-                return self.scroll(id, adjust, point, (steps, size), at);
-            }
-        };
-        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-        let tool = edit::tool(&self.tools, id)?;
-        let around = self.around(adjust.operation)?;
-        // A step from the same press goes on with the drag, its press where it was mapped as
-        // it began, before its steps moved the geometry, with the keys held then; any other
-        // begins one, from the tool's values, or what it shows while it is off.
-        let (began, from, stage, keys) = match self.photo_modes.drag.take() {
-            Some(Drag {
-                press: pressed,
-                began,
-                from,
-                stage,
-                keys,
-                under_way: OperationGesture::Drag { secondary: was, .. },
-            }) if pressed == press && was == secondary => (began, from, stage, keys),
-            _ => (
-                match open.edit.every(tool, &open.image, &open.base) {
-                    every if open.edit.is_on(tool) => every,
-                    every => tool.off_values(&every, &open.image, &open.base),
-                },
-                around.at(press),
-                around.stage,
-                keys,
-            ),
-        };
-        let mapped = OperationGesture::Drag {
-            from: restaged(from, stage, around.stage),
-            pressed: from,
-            to: around.at(to),
-            secondary,
-            keys,
-            border: around.border(border),
-            done,
-        };
-        // The photo's context as the tool's code is handed it, with its stage.
-        let image = values::for_tool(
-            tool,
-            &open.edit,
-            &self.tools,
-            self.operations,
-            &open.image,
-            &open.base,
-        );
-        let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &image);
-        let gesture_on = (open.gesture.as_ref()).is_some_and(|under_way| under_way.tool == id);
-        if !done {
-            self.photo_modes.drag = Some(Drag {
-                press,
-                began,
-                from,
-                stage,
-                keys,
-                under_way: mapped,
-            });
+        if let PhotoGesture::Scroll {
+            at: point,
+            steps,
+            size,
+        } = gesture
+        {
+            return self.scroll(id, adjust, point, (steps, size), at);
         }
+        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
+        let live = open.live_image();
+        let photo = Photo::of(&self.tools, self.operations, open, &live);
+        let drag = self.photo_modes.drag.as_ref();
+        let edits = (&open.edit, &*open.shown());
+        let (writes, drag) = dragged((id, adjust), drag, (gesture, done), edits, &photo)?;
+        self.photo_modes.drag = drag;
+        let gesture_on = (open.gesture.as_ref()).is_some_and(|under_way| under_way.tool == id);
         let commands = set_controls(id, writes.as_ref(), done);
         if commands.is_empty() {
             // The release of a drag whose steps wrote completes them as one step.
@@ -637,21 +582,105 @@ impl Engine {
     }
 }
 
-/// What a tool's gesture `writes` of the tool `id`, as `SetControl`s, `done` or not: a
-/// number it gives that is not finite left out.
+/// What a tool's gesture `writes` of the tool `id`, as `SetControl`s, `done` or not
+/// ([`written`]).
 fn set_controls(id: &str, writes: Option<&Controls>, done: bool) -> Vec<Command> {
-    (writes.into_iter().flat_map(Controls::iter))
-        .filter(|(_, value)| match value {
-            apertrust_tools::ControlValue::Number(number) => number.is_finite(),
-            _ => true,
-        })
+    (written(writes).into_iter())
         .map(|(control, value)| Command::SetControl {
             tool: id.to_owned(),
             control: control.to_owned(),
-            value: value.clone(),
+            value,
             done,
         })
         .collect()
+}
+
+/// The controls a tool's gesture `writes`, with their values: a number it gives that is
+/// not finite left out.
+fn written(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue)> {
+    (writes.into_iter().flat_map(Controls::iter))
+        .filter(|(_, value)| match value {
+            ControlValue::Number(number) => number.is_finite(),
+            _ => true,
+        })
+        .map(|(control, value)| (control, value.clone()))
+        .collect()
+}
+
+/// A step of a drag of the Adjust photo mode `(id, adjust)`, `gesture` and `done` as the
+/// client sent them, on `edit`, whose live frame shows `shown`, on `photo`, `drag` the drag
+/// its steps before it left: what the mode's tool writes for it, and the drag as it goes
+/// on, none once it is released. A step from the same press goes on with the drag, its
+/// press where it was mapped as it began, before its steps moved the geometry, with the
+/// keys held then; any other begins one, from the tool's values, or what it shows while it
+/// is off, as the session's gesture maps it ([`Engine::photo_mode_gesture`]); a scroll is
+/// no drag ([`SessionError::NoGesture`]).
+fn dragged(
+    (id, adjust): (&'static str, &'static AdjustDef),
+    drag: Option<&Drag>,
+    (gesture, done): (PhotoGesture, bool),
+    (edit, shown): (&Edit, &Edit),
+    photo: &Photo,
+) -> Result<(Option<Controls>, Option<Drag>), SessionError> {
+    let PhotoGesture::Drag {
+        from: press,
+        to,
+        secondary,
+        keys,
+        border,
+    } = gesture
+    else {
+        return Err(SessionError::NoGesture);
+    };
+    let tool = edit::tool(photo.tools, id)?;
+    let around = around(shown, photo, adjust.operation)?;
+    let (began, from, stage, keys) = match drag {
+        Some(Drag {
+            press: pressed,
+            began,
+            from,
+            stage,
+            keys,
+            under_way: OperationGesture::Drag { secondary: was, .. },
+        }) if *pressed == press && *was == secondary => (began.clone(), *from, *stage, *keys),
+        _ => (
+            match edit.every(tool, photo.image, photo.base) {
+                every if edit.is_on(tool) => every,
+                every => tool.off_values(&every, photo.image, photo.base),
+            },
+            around.at(press),
+            around.stage,
+            keys,
+        ),
+    };
+    let mapped = OperationGesture::Drag {
+        from: restaged(from, stage, around.stage),
+        pressed: from,
+        to: around.at(to),
+        secondary,
+        keys,
+        border: around.border(border),
+        done,
+    };
+    // The photo's context as the tool's code is handed it, with its stage.
+    let image = values::for_tool(
+        tool,
+        edit,
+        photo.tools,
+        photo.operations,
+        photo.image,
+        photo.base,
+    );
+    let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &image);
+    let drag = (!done).then_some(Drag {
+        press,
+        began,
+        from,
+        stage,
+        keys,
+        under_way: mapped,
+    });
+    Ok((writes, drag))
 }
 
 /// The live frame's geometries around a photo mode's operation: what maps a point between

@@ -2031,17 +2031,16 @@ fn together(commands: Vec<Command>, tools: &[&dyn ProcessingTool]) -> Vec<Comman
     let Some(Command::SetControl { tool: first, .. }) = commands.first() else {
         return commands;
     };
-    let tool = tools
-        .iter()
-        .find(|tool| tool.definition().tool.id == first.as_str());
-    let plain = |command: &Command| {
-        matches!(command, Command::SetControl { tool: id, control, .. }
-        if id == first && tool.is_some_and(|tool| {
-            let definition = tool.definition();
-            definition.control(control).is_some() && definition.coordinate(control).is_none()
-        }))
-    };
-    if commands.len() < 2 || !commands.iter().all(plain) {
+    // Each a `SetControl` of the first's tool, by its control.
+    let controls: Option<Vec<&str>> = (commands.iter())
+        .map(|command| {
+            let Command::SetControl { tool, control, .. } = command else {
+                return None;
+            };
+            (tool == first).then_some(control.as_str())
+        })
+        .collect();
+    if !controls.is_some_and(|controls| written_together(first, &controls, tools)) {
         return commands;
     }
     let tool = first.clone();
@@ -2052,6 +2051,24 @@ fn together(commands: Vec<Command>, tools: &[&dyn ProcessingTool]) -> Vec<Comman
         }
     }
     vec![Command::SetControls { tool, values }]
+}
+
+/// Whether an Adjust photo mode's gesture's writes of `controls` on the tool `tool` are set
+/// together, as [`together`] sets them: two or more, each a control the tool declares, none
+/// a view's coordinate.
+pub(super) fn written_together(
+    tool: &str,
+    controls: &[&str],
+    tools: &[&dyn ProcessingTool],
+) -> bool {
+    let Some(tool) = (tools.iter()).find(|found| found.definition().tool.id == tool) else {
+        return false;
+    };
+    let definition = tool.definition();
+    let plain = |control: &&str| {
+        definition.control(control).is_some() && definition.coordinate(control).is_none()
+    };
+    controls.len() >= 2 && controls.iter().all(plain)
 }
 
 /// Whether a `Step` may hold `command`: the edit's own commands alone.
