@@ -229,6 +229,7 @@ Each is declared as data by its owner, and the session holds the one on. Its cur
   - a drag inside the crop area moves it in Original format, darktable's `crop_adjust`;
   - a drag elsewhere, over the photo or the Viewer around it, rotates the photo about its centre, live; in Largest area and Off, where the crop area cannot move, a drag anywhere rotates it;
   - a right-drag (Control-drag on the Mac, a long press then a drag on touch) draws a line, and its release sets the rotation so that the line is level or upright, as darktable's right-drag on the photo does (`ashift.c:6064-6066`).
+  - a level grid shows over the photo for as long as it is on, not only during a drag, declared by `AdjustDef::level_grid` (decision 182, [gui.md](gui.md#the-level-grid)); the Toolbar's Guides are not drawn while it does.
 
   A drag's steps are one change and its release one history step, merging with the change before it as any control's change does ([the tool's page](tools/rotate-and-perspective.md#freehand-rotation)). Screen readers find the crop area and the line by name, where each lies in percent of the photo. A polite live region says what a drag's release changed, "Rotation +3.40°". Built: turning it on and off from its button and its cursor, its uncropped view, its gestures and marks in the session, and in the app its drags and right press sent and its marks drawn.
 - **Crop's frame** is the second Adjust photo mode, its cursor in the Crop group, that group's one face, on C, its button at the end of Crop's Aspect row. Choosing it, by either door, reveals Crop: its tab chosen and its section opened. Besides what ends every one, Enter with nothing focused but the photo or the frame, and a double-click inside the frame, end it.
@@ -491,6 +492,8 @@ pub struct AdjustDef {
     /// The tool's boolean setting, by its name, that puts the Toolbar's guides inside its
     /// `Frame` mark while it is on, or none.
     pub guides: Option<&'static str>,
+    /// Whether the level grid shows over the photo while it is on (decision 182).
+    pub level_grid: bool,
     /// A readout its operation's manifest lists as taking places (decision 139), measured
     /// at the mode's places, the pointer's and the point a click fixes; none for a mode
     /// that reads nothing.
@@ -502,7 +505,7 @@ pub struct AdjustDef {
 ```
 
 - **`ProcessingDefinition::adjust: &'static [AdjustDef]`** (decision 124; built with #523) declares a tool's Adjust photo modes beside its pickers. `ProcessingDefinition::photo_modes()` gives both kinds, their ids unique across them.
-  - Rotate and Perspective's is Freehand rotation, `{ id: "freehand_rotation", operation: "ashift", view: Some("uncropped") }`.
+  - Rotate and Perspective's is Freehand rotation, `{ id: "freehand_rotation", operation: "ashift", view: Some("uncropped"), level_grid: true }`.
   - An `End::Mode` names one of them. Its button sends its `On`, and `Off` pressed again, and is lit while it is on. One marked `unported` is drawn disabled, as the Structure line's are until #526.
   - **The tool's two pure functions for it,** built with #524:
     - `ProcessingTool::gesture(mode, gesture, stage, values, image)` gives the controls a gesture writes. Its points are given in the photo mode's operation's input and output (`photo_modes::OperationGesture`), whose sizes `stage` gives. It works from the values as the drag began, or while the tool is off from `ProcessingTool::off_values`, its defaults, Crop's with its aspect's terms.
@@ -510,6 +513,7 @@ pub struct AdjustDef {
     - A `Frame`'s grab zones are `photo_modes::frame_grab`, darktable's `_gui_get_grab`, which the app's pointer and the tool's drag both read, a drag carrying the zone's 30 points as its `border`.
   - **`AdjustDef::gestures` and `AdjustDef::secondary`** are the `Gesture`s a press and a secondary press make, which `AdjustDef::takes` checks a `PhotoGesture` against.
   - **`AdjustDef::guides`** is the name of the tool's boolean setting that puts the Toolbar's guides inside its `Frame` mark rather than over the whole photo, shown there where it or the Toolbar's Guides are on (none for Freehand rotation).
+  - **`AdjustDef::level_grid`** says whether the level grid shows over the photo for as long as the mode is on, Freehand rotation's alone (decision 182).
   - **`AdjustDef::draws_line`** says whether a press's drag draws a line, which a client lets go as a drag of no length under `photo_modes::LEAST_LINE`, 25 points.
   - Where a view's word is listed is held by the engine's tests, since `apertrust-tools` depends on no operation crate.
 
