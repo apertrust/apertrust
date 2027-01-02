@@ -63,6 +63,7 @@ fn shifted(frame: u64, across: f64) -> Moved {
             [across, h],
         ],
         overview: None,
+        outline: [[across, 0.0], [w + across, 0.0], [w + across, h], [across, h]],
         marks: Vec::new(),
     }
 }

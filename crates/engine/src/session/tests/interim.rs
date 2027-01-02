@@ -139,7 +139,7 @@ pub(super) fn brightness(value: f32, done: bool) -> Command {
 }
 
 /// A quarter turn clockwise, as Orientation's button turns the photo.
-fn quarter_turn() -> Command {
+pub(super) fn quarter_turn() -> Command {
     let bits = turn("rotate_90_clockwise", 0).expect("a turn");
     Command::SetControl {
         tool: ORIENTATION.to_owned(),

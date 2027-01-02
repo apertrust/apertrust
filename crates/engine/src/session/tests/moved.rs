@@ -25,6 +25,7 @@
 
 use apertrust_tools::processing::crop::{CROP, Crop};
 use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::processing::rotate_and_perspective::{
     FREEHAND_ROTATION, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
@@ -35,7 +36,7 @@ use crate::pipeline::Lowering;
 use crate::session::moved::{homography, project, rectangle};
 use crate::view::Moved;
 
-static MOVING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Crop, &Exposure];
+static MOVING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Crop, &Exposure, &Orientation];
 
 /// An engine of the moving tools with the setting on.
 fn moving() -> Driven {
@@ -137,14 +138,16 @@ struct Stepped {
     before: Geometries,
     after: Geometries,
     moved: Moved,
+    /// The developed image at full resolution, the input of the first geometry.
+    developed: [u32; 2],
 }
 
 /// The step `step` of a drag begun at `from`, after a frame of `from` settled.
-fn stepped(name: &str, from: Command, step: Command) -> Stepped {
+fn stepped(name: &str, from: impl IntoIterator<Item = Command>, step: Command) -> Stepped {
     let path = scratch(name);
     let mut driven = moving();
     driven.open(&path);
-    let events = driven.run([from]);
+    let events = driven.run(from);
     assert!(failures(&events).is_empty(), "{events:?}");
     let frame = last_frame(&events).clone();
     let before = geometries(&driven);
@@ -154,6 +157,12 @@ fn stepped(name: &str, from: Command, step: Command) -> Stepped {
     let own = last_frame(&events).clone();
     let after = geometries(&driven);
     let moved = only_placement(name, &driven.saved.events());
+    let live = driven
+        .engine
+        .open
+        .as_ref()
+        .expect("a photo open")
+        .live_image();
     remove(&path);
     Stepped {
         frame,
@@ -161,6 +170,119 @@ fn stepped(name: &str, from: Command, step: Command) -> Stepped {
         before,
         after,
         moved,
+        developed: [live.width, live.height],
+    }
+}
+
+/// The map the step's `after` geometries make from the developed image, `developed` at
+/// full resolution, to the step's output, `extent`: fitted to the four points furthest out
+/// of a grid of the output taken back through them that land inside the developed image, so
+/// neither a clamp nor crop's `forward`, which gives no place outside its window, moves one.
+fn through_points(after: &Geometries, developed: [u32; 2], extent: [u32; 2]) -> [[f64; 3]; 3] {
+    let (source, output) = (developed.map(f64::from), extent.map(f64::from));
+    let mut pairs = Vec::new();
+    for i in 1..16 {
+        for j in 1..16 {
+            let at = [f64::from(i) / 16.0, f64::from(j) / 16.0];
+            let back = after.back(at.map(|v| v as f32));
+            if back.iter().any(|v| !(0.02..0.98).contains(v)) {
+                continue;
+            }
+            let from = [0, 1].map(|a| f64::from(back[a]) * source[a]);
+            pairs.push((from, [at[0] * output[0], at[1] * output[1]]));
+        }
+    }
+    assert!(pairs.len() > 20, "{} points inside the photo", pairs.len());
+    let furthest = |score: &dyn Fn([f64; 2]) -> f64| {
+        (pairs.iter().copied())
+            .max_by(|a, b| score(a.0).total_cmp(&score(b.0)))
+            .expect("points checked")
+    };
+    let quad = [
+        furthest(&|[x, y]| -x - y),
+        furthest(&|[x, y]| x - y),
+        furthest(&|[x, y]| x + y),
+        furthest(&|[x, y]| y - x),
+    ];
+    homography(quad.map(|(from, _)| from), quad.map(|(_, to)| to)).expect("a map")
+}
+
+fn automatic_cropping(option: u32) -> Command {
+    Command::SetControl {
+        tool: ROTATE_AND_PERSPECTIVE.to_owned(),
+        control: "automatic_cropping".to_owned(),
+        value: ControlValue::Choice(option),
+        done: true,
+    }
+}
+
+#[test]
+fn a_placement_s_outline_is_where_the_step_s_geometries_put_the_photo_s_corners() {
+    let (off, largest_area) = (0, 1);
+    let steps = [
+        (
+            "rotation, no cropping",
+            vec![automatic_cropping(off), rotate(1.0, true)],
+            rotate(3.0, false),
+            true,
+        ),
+        (
+            "rotation, largest area",
+            vec![automatic_cropping(largest_area), rotate(1.0, true)],
+            rotate(3.0, false),
+            false,
+        ),
+        // Orientation's turn in the run: the outline starts at the photo's top left, where
+        // the turn puts it, not at the output's.
+        (
+            "rotation of a turned photo, no cropping",
+            vec![
+                super::interim::quarter_turn(),
+                automatic_cropping(off),
+                rotate(1.0, true),
+            ],
+            rotate(3.0, false),
+            true,
+        ),
+        (
+            "crop margin",
+            vec![change(CROP, "left", 5.0, true)],
+            change(CROP, "left", 15.0, false),
+            false,
+        ),
+    ];
+    for (name, from, step, inside) in steps {
+        let Stepped {
+            own,
+            after,
+            moved,
+            developed,
+            ..
+        } = stepped(&format!("moved-outline-{name}"), from, step);
+        assert_eq!(moved.extent, own.place.extent, "{name}: the step's output");
+        let map = through_points(&after, developed, moved.extent);
+        let photo = rectangle([0.0, 0.0], developed.map(f64::from));
+        for (corner, source) in moved.outline.iter().zip(photo) {
+            let wanted = project(&map, source).expect("placed");
+            for a in 0..2 {
+                assert!(
+                    (corner[a] - wanted[a]).abs() < 0.05,
+                    "{name}: the photo's corner {source:?} at {corner:?}, not {wanted:?}"
+                );
+            }
+        }
+        // With no cropping the photo lies inside the output, its corners on its edges;
+        // cropped, they lie past it.
+        let [w, h] = moved.extent.map(f64::from);
+        let within =
+            |[x, y]: [f64; 2]| (-0.5..=w + 0.5).contains(&x) && (-0.5..=h + 0.5).contains(&y);
+        assert_eq!(
+            moved.outline.iter().all(|&corner| within(corner)),
+            inside,
+            "{name}: {:?} in {:?}",
+            moved.outline,
+            moved.extent
+        );
     }
 }
 
@@ -186,7 +308,8 @@ fn a_rotation_a_lens_shift_and_a_crop_margin_step_place_the_frame_where_their_ge
             before,
             after,
             moved,
-        } = stepped(&format!("moved-{name}"), from, step);
+            ..
+        } = stepped(&format!("moved-{name}"), [from], step);
         assert_eq!(moved.frame, frame.through, "{name}");
         assert_eq!(moved.through, frame.through + 1, "{name}");
         assert_eq!(moved.overview, None, "{name}: at Fit");

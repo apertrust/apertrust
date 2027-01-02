@@ -1029,6 +1029,12 @@ fn every_event() -> Vec<Event> {
                 [6020.0, 3960.0],
                 [20.0, 4020.0],
             ]),
+            outline: [
+                [-40.5, 60.0],
+                [5960.0, -30.25],
+                [6040.0, 3940.0],
+                [40.0, 4030.5],
+            ],
             marks: vec![photo_modes::Mark {
                 shape: photo_modes::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
                 style: photo_modes::Style::Normal,
@@ -1043,6 +1049,7 @@ fn every_event() -> Vec<Event> {
             extent: [1200, 800],
             corners: [[0.0, 0.0], [1200.0, 0.0], [1200.0, 800.0], [0.0, 800.0]],
             overview: None,
+            outline: [[0.0, 0.0], [1200.0, 0.0], [1200.0, 800.0], [0.0, 800.0]],
             marks: Vec::new(),
         }),
         Event::PhotoMode {

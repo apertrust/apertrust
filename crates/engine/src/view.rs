@@ -246,6 +246,13 @@ pub struct Moved {
     /// Zoomed past Fit, the whole photo's corners the same way, where the overview beside
     /// the detail is drawn; `None` at Fit.
     pub overview: Option<[[f64; 2]; 4]>,
+    /// Where the photo's own edges land in the step's output image at full resolution,
+    /// unclamped: the corners of the input of the step's last run of projective geometries,
+    /// top left first, mapped through it. An Orientation turn or mirror in the run changes
+    /// where they start and which way they wind. A client draws black outside it, as the
+    /// exact frame has it, and the frame's nearest pixels where the frame does not reach
+    /// inside it. One for the frame and the overview alike, which share that image.
+    pub outline: [[f64; 2]; 4],
     /// While an Adjust photo mode is on, its marks as the step gives them, mapped as
     /// `Event::PhotoMode`'s are, 0 to 1 across the step's output image, so the marks move
     /// with the photo; empty otherwise.
