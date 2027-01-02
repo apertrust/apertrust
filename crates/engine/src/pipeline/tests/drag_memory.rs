@@ -116,13 +116,15 @@ fn dragged(memory: &mut DragMemory, tool: &str, choice: Lowering, step_ms: f64) 
             })
         };
         let judge = DragJudge::new(|_| Some(ms(step_ms)), pays, memory.of(tool));
-        state.plan(
-            fitted(false, 6),
-            |plan| plan,
-            |_, _| Ok(fitted(false, 6)),
-            choose,
-            judge,
-        );
+        state
+            .plan(
+                || Ok(fitted(false, 6)),
+                |plan| plan,
+                |_, _| Ok(fitted(false, 6)),
+                choose,
+                judge,
+            )
+            .unwrap();
         states.push(state);
     }
     states

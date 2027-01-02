@@ -436,6 +436,74 @@ fn every_end_of_a_lowered_drag_renders_the_fitted_frame_a_fresh_render_gives() {
     }
 }
 
+/// What a drag's three steps and its release gave.
+struct Stepped {
+    /// The fitted plans each step made.
+    made: Vec<usize>,
+    /// Each step's frame: its place and its pixels read back.
+    frames: Vec<(FramePlace, Vec<u8>)>,
+    /// The release's frame.
+    settled: Vec<u8>,
+}
+
+/// A lowered drag of `photo`, in a session that plans the fitted viewport at every step
+/// where `plans_fitted`; `None` without the GPU's timestamps, where no drag is lowered.
+fn lowered_drag(photo: &str, plans_fitted: bool) -> Option<Stepped> {
+    let path = scratch(&format!("drag-scale-kept-{plans_fitted}")).with_file_name(photo);
+    let mut driven = slow(&[&Sample]);
+    driven.engine.seams.plans_fitted = plans_fitted;
+    driven.open(&path);
+    driven.run([brightness(0.5, true)]);
+    if !timestamps(&driven) {
+        remove(&path);
+        return None;
+    }
+    let (mut made, mut frames) = (Vec::new(), Vec::new());
+    for value in [0.6, 0.7, 0.8] {
+        let before = driven.engine.seams.fitted_plans;
+        let events = driven.run([brightness(value, false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_eq!(lowering(&driven), Lowering::Lowered(QUARTER), "{value}");
+        made.push(driven.engine.seams.fitted_plans - before);
+        frames.push((placed(&events), last_pixels(&driven.gpu, &events)));
+    }
+    let events = driven.run([brightness(0.8, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(placed(&events).scale, fitted(&events, BOUNDS));
+    let settled = last_pixels(&driven.gpu, &events);
+    remove(&path);
+    Some(Stepped {
+        made,
+        frames,
+        settled,
+    })
+}
+
+#[test]
+fn a_lowered_step_keeps_to_its_own_plan_and_renders_what_planning_the_fitted_one_renders() {
+    // Bayer and X-Trans: the first step chooses from the fitted plan, and each later one
+    // plans at the lowered scale alone, where a session that plans the fitted viewport at
+    // every step renders every frame the same, at the same place, bit for bit. The release
+    // renders a fresh session's frame.
+    for photo in ["synthetic.ARW", "xtrans.ARW"] {
+        let Some(kept) = lowered_drag(photo, false) else {
+            return;
+        };
+        assert_eq!(kept.made, [1, 0, 0], "{photo}");
+        let planned = lowered_drag(photo, true).expect("the GPU's timestamps");
+        assert_eq!(planned.made, [1, 1, 1], "{photo}");
+        assert!(kept.frames == planned.frames, "{photo}");
+        assert!(kept.settled == planned.settled, "{photo}");
+        let path = scratch("drag-scale-kept-fresh").with_file_name(photo);
+        let mut driven = Driven::new(&[&Sample]);
+        driven.open(&path);
+        let events = driven.run([brightness(0.8, true)]);
+        assert!(failures(&events).is_empty(), "{photo}: {events:?}");
+        assert!(kept.settled == last_pixels(&driven.gpu, &events), "{photo}");
+        remove(&path);
+    }
+}
+
 #[test]
 fn two_drags_in_a_row_each_lower_and_a_release_batched_with_the_next_renders_fitted() {
     let path = scratch("drag-scale-twice");

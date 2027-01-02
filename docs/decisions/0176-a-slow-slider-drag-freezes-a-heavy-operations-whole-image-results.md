@@ -64,7 +64,7 @@ Freezing comes before lowering where it keeps the photo sharper. Its approximati
 
 ### Rendering
 
-- **The first frozen step re-plans** the viewport at the gesture's scale, with `ImageContext::drag_freeze` true. It runs every pass, so its frame is exact at its scale and the frozen results are from its input. Each later step runs only the unfrozen passes of the frozen operations. The first frozen step's rebuild keeps the fitted pipeline's buffers at least the size it needs, as decision 132's lowered rebuild does, so the release takes them back. The frozen layout's extra scratch, and any buffer no old one serves, is new, and wgpu clears it at its first use. What that saves the first step and the release is not measured with the colour equalizer's prefilter rerun.
+- **The first frozen step re-plans** the viewport at the gesture's scale, with `ImageContext::drag_freeze` true. It runs every pass, so its frame is exact at its scale and the frozen results are from its input. Each later step runs only the unfrozen passes of the frozen operations, and plans the frozen layout alone, with no fitted plan beside it, as a lowered step does (decision 132). The first frozen step's rebuild keeps the fitted pipeline's buffers at least the size it needs, as decision 132's lowered rebuild does, so the release takes them back. The frozen layout's extra scratch, and any buffer no old one serves, is new, and wgpu clears it at its first use. What that saves the first step and the release is not measured with the colour equalizer's prefilter rerun.
 - **A change of the gesture's scale** re-plans the frozen layout at the new scale (decision 132). That step runs every pass of the frozen operations again, so one scale is frozen, never a second.
 - **Memory:** the frozen layout's extra scratch is counted in the plan's budget, as all scratch is. Where the frozen plan does not fit the budget, the gesture does not freeze, logged under `-d memory`, and decision 132 chooses from the exact cost. The colour equalizer's frozen layout takes 40 bytes a pixel more than its ordinary 84 where both filters blur in place, darktable's defaults, as measured. That is about 154 MB at 2400×1600 and a sixteenth of it at a quarter of the side. At Fit, near the budget, a frozen plan may free the detail kept at Fit, as any larger plan does, and zooming in then renders it again.
 - **The settle:** every batch that is not a drag's step ends the freezing (`Engine::holds` counts a frozen gesture). These are the release, even at the last step's value, a cancel, any other command, a resize, a `View` that moves, and another photo. The settle re-plans the ordinary layout at the fitted scale and runs every pass. Its frame is the fitted pipeline's frame of the final edit, bit-identical to a fresh render of it.
@@ -127,7 +127,7 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - the planner refuses a frozen pass that is not a whole-image pass, or that binds the output;
   - a step freezes only the operations after its first, none where the frozen layout passes the budget, and none the detail borrows while zoomed;
   - the choice gives exact, frozen, frozen and lowered, or lowered alone where freezing would lower no less, from a table of exact and frozen costs;
-  - a frozen and lowered choice's trial is judged on its second frozen step, not its first, against the frozen cost at the fitted scale, and falls back to frozen at the fitted scale where it does not pay (`pipeline/drag_scale.rs`), the tool's next drag taking that verdict with no trial (`pipeline/tests/drag_memory.rs`).
+  - a frozen and lowered choice's trial is judged on its second frozen step, not its first, against the frozen cost at the fitted scale, and falls back to frozen at the fitted scale where it does not pay (`pipeline/drag_scale/tests.rs`), the tool's next drag taking that verdict with no trial (`pipeline/tests/drag_memory.rs`).
 - **In each operation's crate:** its two layouts have the same passes, kinds, flags, sizes, uniforms and tables, at each case's settings.
 - **On a GPU** (`crates/engine/tests/drag_freeze.rs`), for every operation of `apertrust-operations` whose `prepare` marks a frozen pass at its defaults, so such a new one is checked without a test of its own. Each is run at its golden cases' settings, on the synthetic Bayer and X-Trans raws:
   - the frozen layout's render equals the ordinary layout's bit for bit;
@@ -142,7 +142,8 @@ The colour equalizer is first. Every other operation is planned, one pull reques
   - a drag that freezing would lower no less is lowered alone, and nothing freezes;
   - the release at the last step's value and a cancel each render a frame equal to a fresh session's bit for bit;
   - a tool's picker measures nothing in a frozen render, and the scopes count it;
-  - zoomed, the detail stays pending and borrows no frozen result.
+  - zoomed, the detail stays pending and borrows no frozen result;
+  - a frozen step after the first makes no fitted plan, at Fit and zoomed, on Bayer and X-Trans, and its frames and the release's are the same, bit for bit, as a session's that plans the fitted viewport at every step.
 
 ## Options considered
 

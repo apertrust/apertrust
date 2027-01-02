@@ -438,6 +438,71 @@ fn the_release_and_a_cancel_of_a_frozen_drag_render_a_fresh_session_s_frame() {
     }
 }
 
+/// What a drag's three steps and its release gave.
+struct Stepped {
+    /// The fitted plans each step made.
+    made: Vec<usize>,
+    /// Each step's frame, its pixels read back.
+    frames: Vec<Vec<u8>>,
+    /// The release's frame.
+    settled: Vec<u8>,
+}
+
+/// A frozen drag of `photo` at `zoom_to`, in a session that plans the fitted viewport at
+/// every step where `plans_fitted`; `None` without the GPU's timestamps, where no drag
+/// freezes.
+fn frozen_drag(photo: &str, zoom_to: ViewScale, plans_fitted: bool) -> Option<Stepped> {
+    let path = scratch(&format!("drag-freeze-kept-{plans_fitted}")).with_file_name(photo);
+    let mut driven = slow(false, true);
+    driven.engine.seams.plans_fitted = plans_fitted;
+    opened(&mut driven, &path, zoom_to);
+    if !timestamps(&driven) {
+        remove(&path);
+        return None;
+    }
+    let (mut made, mut frames) = (Vec::new(), Vec::new());
+    for value in [0.6, 0.7, 0.8] {
+        let before = driven.engine.seams.fitted_plans;
+        let events = driven.run([brightness(value, false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_eq!(lowering(&driven), Lowering::Frozen(None), "{value}");
+        made.push(driven.engine.seams.fitted_plans - before);
+        frames.push(pixels(&driven.gpu, first_frame(&events)));
+    }
+    let mut events = driven.run([brightness(0.8, true)]);
+    events.extend(driven.idle_turn());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let settled = last_frame(&events);
+    assert!(!settled.detail_pending);
+    let settled = pixels(&driven.gpu, settled);
+    remove(&path);
+    Some(Stepped {
+        made,
+        frames,
+        settled,
+    })
+}
+
+#[test]
+fn a_frozen_step_keeps_to_its_own_plan_and_renders_what_planning_the_fitted_one_renders() {
+    // At the fitted scale, at Fit and zoomed: the first step chooses from the fitted plan,
+    // and each later one plans the frozen layout alone, where a session that plans the
+    // fitted viewport at every step renders every frame the same, bit for bit. The release
+    // renders a fresh session's frame.
+    for (photo, zoom_to, case) in cases() {
+        let Some(kept) = frozen_drag(photo, zoom_to, false) else {
+            return;
+        };
+        assert_eq!(kept.made, [1, 0, 0], "{case}");
+        let planned = frozen_drag(photo, zoom_to, true).expect("the GPU's timestamps");
+        assert_eq!(planned.made, [1, 1, 1], "{case}");
+        assert!(kept.frames == planned.frames, "{case}");
+        assert!(kept.settled == planned.settled, "{case}");
+        let fresh = fresh("drag-freeze-kept", photo, zoom_to, 0.8);
+        assert!(kept.settled == fresh, "{case}");
+    }
+}
+
 /// The tool picker's readings in `events`.
 fn tool_readings(events: &[Event]) -> Vec<&ToolReading> {
     (events.iter())
