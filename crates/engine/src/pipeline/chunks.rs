@@ -303,13 +303,15 @@ pub(super) fn untimed_alone(units: &[Unit], times: &mut [Option<f64>], timed: &[
     }
 }
 
-/// The GPU times an export's rounds of tiles measured, by pass, which the next round's
-/// pipeline takes for the passes it shares with them (decision 112), so its first tile is
-/// cut by them rather than a chunk a pass: kept within one export, whose rounds run the
-/// same operations on the same device. A pass is known by its operation's id and instance
-/// and its entry point, the nth of those in its operation, since a round leaves some of an
-/// operation's passes out, and keeps its workgroups, by which a round of another size
-/// scales its time ([`Chunking::resized_time`]).
+/// The GPU times a pipeline's passes measured, by pass, which another pipeline takes for
+/// the passes it shares with them (decision 112): the next round of an export's tiles, so
+/// its first tile is cut by them rather than a chunk a pass, kept within one export, whose
+/// rounds run the same operations on the same device; and a rebuilt pipeline, from the one
+/// it replaces and those before it ([`Pipeline`]'s `carried`), so its first render is cut
+/// by them rather than by its passes' sizes. A pass is known by its operation's id and
+/// instance and its entry point, the nth of those in its operation, since a round or a new
+/// plan leaves some of an operation's passes out, and keeps its workgroups, by which a pass
+/// of another size scales its time ([`Chunking::resized_time`]).
 #[derive(Default)]
 pub(crate) struct PassTimes(HashMap<PassKey, (f64, u64)>);
 
@@ -357,7 +359,7 @@ impl Pipeline {
     }
 
     /// Keeps in `times` each of its passes' last GPU times, for the next round of an
-    /// export's tiles ([`PassTimes`]).
+    /// export's tiles or the pipeline rebuilt in its place ([`PassTimes`]).
     pub(crate) fn keep_pass_times(&self, times: &mut PassTimes) {
         let timed = (self.pass_keys().into_iter())
             .zip(&self.passes)
@@ -367,9 +369,10 @@ impl Pipeline {
     }
 
     /// Gives each of its passes with no time of its own the one an earlier round of the
-    /// export measured for it in `times` ([`PassTimes`]), scaled by their workgroups as
-    /// [`Chunking::resized_time`] scales a tile's of another size: for an export's
-    /// pipelines, under [`Chunking::Measured`].
+    /// export, or the pipelines it was rebuilt from, measured for it in `times`
+    /// ([`PassTimes`]), scaled by their workgroups as [`Chunking::resized_time`] scales a
+    /// pass of another size: under a bound alone, so one submission takes none. A pass
+    /// with no match keeps none, and takes the time its size gives it.
     pub(crate) fn take_pass_times(&mut self, times: &PassTimes) {
         let keys = self.pass_keys();
         let chunking = self.chunking;
