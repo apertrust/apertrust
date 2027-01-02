@@ -62,6 +62,10 @@ pub struct Limits {
     pub offset_alignment: u32,
     /// The GPU memory a render may take before an export tiles (decision 12).
     pub budget: u64,
+    /// Whether a viewport tiles whatever its plan's size (decision 14): a slow drag's
+    /// lowered or frozen step where the fitted plan tiles, so the step never runs
+    /// demosaic's scratch at full resolution the fitted plan gave up (decision 132).
+    pub tile_viewport: bool,
 }
 
 impl Limits {
@@ -71,6 +75,7 @@ impl Limits {
         buffer: u64::MAX,
         offset_alignment: 256,
         budget: u64::MAX,
+        tile_viewport: false,
     };
 
     /// The device's limits, with the engine's budget.
@@ -81,6 +86,7 @@ impl Limits {
             buffer: limits.max_buffer_size,
             offset_alignment: limits.min_storage_buffer_offset_alignment,
             budget: BUDGET,
+            tile_viewport: false,
         }
     }
 }
@@ -1217,8 +1223,9 @@ fn planned(
         return Ok(whole);
     };
     // The largest tiles, halving from 8192 pixels of the image, whose plan the GPU can
-    // run and whose own buffers stay within the budget; the smallest tried otherwise,
-    // which the pipeline then refuses with the binding that does not fit.
+    // run and whose own buffers stay within what the plan's others leave of the budget,
+    // but never less than a sixteenth of demosaic's image (`tiles_floor`); the smallest
+    // tried otherwise, which the pipeline then refuses with the binding that does not fit.
     let source = [full.width, full.height];
     let output = [fitted_width, fitted_height];
     // The viewport's own size, for its errors: with geometry, the frame, not the
@@ -1280,9 +1287,11 @@ fn planned(
                 smaller_fits: false,
             });
         }
+        let others = plan.bytes() - plan.tile_bytes();
+        let within = tiles_floor(limits.budget.saturating_sub(others), full.buffer_size());
         if outside.is_some()
             || edge <= SMALLEST_TILE
-            || (plan.binds_within(limits) && plan.tile_bytes() <= limits.budget)
+            || (plan.binds_within(limits) && plan.tile_bytes() <= within)
         {
             log(&plan, &lines);
             if plan.binds_within(limits) {

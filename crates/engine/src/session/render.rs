@@ -849,6 +849,14 @@ impl Engine {
         // kept for a detail beside it to fall back to, a kept step's made where it does.
         let unheld = fitted.as_ref().filter(|_| dragging).cloned();
         let previous = open.viewport.pipeline.as_ref();
+        // Whether the fitted plan tiles, or for a kept step, which plans none, the step
+        // before it did: a lowered or frozen step then tiles too, though its smaller
+        // buffers would fit, so it never runs demosaic's scratch at full resolution
+        // (decision 14).
+        let fitted_tiles = match &fitted {
+            Some(fitted) => fitted.tiled.is_some(),
+            None => previous.is_some_and(|previous| previous.plan().tiled.is_some()),
+        };
         // A geometry drag never freezes (decision 176), its hold under way or not.
         let tool =
             (open.gesture.as_ref()).and_then(|gesture| edit::tool(&self.tools, &gesture.tool).ok());
@@ -888,6 +896,10 @@ impl Engine {
                     });
                     let (width, height) = bounds;
                     let pipe = Pipe::Viewport { width, height };
+                    let limits = pipeline::Limits {
+                        tile_viewport: limits.tile_viewport || fitted_tiles,
+                        ..limits
+                    };
                     pipeline::plan(&bound.instances, image, sensor, pipe, &limits)
                 };
                 // A test's drag lowers or freezes only with the budget it sets, whatever
@@ -991,9 +1003,8 @@ impl Engine {
         };
         // One budget for both pipelines (decision 99): where the detail takes them past it,
         // the fitted pipeline gives up demosaic's full-resolution image first, its plan
-        // tiled within the budget less the detail and its other buffers, and the detail
-        // starts from the raw stage's output it keeps; what passes the budget still is
-        // logged.
+        // tiled within the budget less the detail, and the detail starts from the raw
+        // stage's output it keeps; what passes the budget still is logged.
         if let Ok(Some((_, _, planned))) = &detail {
             // With the results its detail keeps parked, the tools turned off, at least as it
             // was counted with them on.
@@ -1259,8 +1270,8 @@ impl Engine {
             // bind, as an export's, leaves the frame at Fit. Its rounds' tiles are sized within
             // what the fitted pipeline and the detail's own buffers, made before them, leave of
             // the budget first, the source they read counted as theirs, as an export's tiles
-            // count their input; where the fitted pipeline passes the budget alone, within the
-            // budget, as at Fit, and never past the ceiling below.
+            // count their input; where the fitted pipeline passes the budget alone, tiled
+            // still, within the budget, and never past the ceiling below.
             let instances = &after;
             // As made: a plan taken in place may use less of its buffers than they hold.
             let fitted_bytes = pipeline.bytes();

@@ -83,7 +83,7 @@ use readouts::{CompiledReadout, CountedKeys};
 use regions::ViewportTile;
 use regions::{
     Regions, Staged, Tiling, detail_fitted, detail_scale, detail_tiles, footprints, inside,
-    region_tiles, regions, viewport_split, viewport_tiles, within,
+    region_tiles, regions, tiles_floor, viewport_split, viewport_tiles, within,
 };
 pub(crate) use regions::{
     SMALLEST_TILE, at_scale, detail_bytes, detail_within, fit, fit_scale, fitted_beside,

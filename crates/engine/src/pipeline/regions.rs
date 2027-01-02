@@ -200,60 +200,53 @@ pub(crate) fn detail_within(fitted: &Plan, detail: &Plan, limits: &Limits) -> Li
 
 /// The limits an untiled fitted viewport's plan, `fitted`, is planned again within beside
 /// a detail taking `detail` bytes of its own (decision 99): where the detail is what takes
-/// them past the budget, the budget less the detail and every buffer of `fitted` but
-/// demosaic's full-resolution image, so that image gives way first and the viewport tiles,
-/// its tiles within what is left (decision 12), never less than [`tiles_floor`] gives. `None` where both fit; where `fitted` alone
-/// passes the budget, as it then does at Fit, its tiling decided by demosaic's image
-/// alone (decision 14), and keeps its plan; where it tiles already; and where an
-/// operation keeps a whole-image result at full resolution, which a tiled viewport
-/// estimates at its own scale (decision 15), so that the fitted frame, and
-/// the scopes and pickers reading it, would change with the zoom.
+/// them past the budget, the budget less the detail, which `fitted` then passes, so
+/// demosaic's full-resolution image gives way first and the viewport tiles, its plan
+/// within what is left, its tiles never less than [`tiles_floor`] gives (decision 14).
+/// `None` where both fit; where it tiles already, as it does wherever it passes the
+/// budget alone; and where an operation keeps a whole-image result at full resolution,
+/// which a tiled viewport estimates at its own scale (decision 15), so that the fitted
+/// frame, and the scopes and pickers reading it, would change with the zoom.
 pub(crate) fn fitted_beside(fitted: &Plan, detail: u64, limits: &Limits) -> Option<Limits> {
-    let over = fitted.bytes() <= limits.budget && fitted.bytes() + detail > limits.budget;
     let full_resolution = fitted
         .operations
         .iter()
         .any(|op| op.full_resolution.is_some());
-    if !over || fitted.tiled.is_some() || full_resolution {
+    if fitted.bytes() + detail <= limits.budget || fitted.tiled.is_some() || full_resolution {
         return None;
     }
     let &first = fitted.cached.first()?;
-    let full = fitted.operations[first].output_desc;
-    if full.format != Format::Rgba {
+    if fitted.operations[first].output_desc.format != Format::Rgba {
         return None;
     }
-    let others = fitted.bytes() - full.buffer_size();
-    let budget = limits.budget.saturating_sub(detail + others);
     Some(Limits {
-        budget: tiles_floor(budget, full.buffer_size()),
+        budget: limits.budget.saturating_sub(detail),
         ..*limits
     })
 }
 
-/// The share of demosaic's full-resolution image a fitted viewport's tiles beside a
-/// detail always get, a sixteenth: 70 tiles of about 950 pixels on a 61 MP photo, where
+/// The share of demosaic's full-resolution image a tiled viewport's tiles always get, a
+/// sixteenth: beside a detail, 70 tiles of about 950 pixels on a 61 MP photo, where
 /// nothing left made 14,751 of 66 pixels, 191,821 passes a frame (#839). It adds at most
-/// that to what the detail takes past the budget, which is logged.
+/// that to what the budget leaves them, which is logged.
 const TILES_FLOOR_SHARE: u64 = 16;
 
-/// `budget` for a fitted viewport's tiles beside a detail, of an image of `full` bytes:
-/// at least [`TILES_FLOOR_SHARE`] of it, and under it, so that the viewport still tiles.
-fn tiles_floor(budget: u64, full: u64) -> u64 {
-    budget
-        .max(full / TILES_FLOOR_SHARE)
-        .min(full.saturating_sub(1))
+/// `budget` for a tiled viewport's tiles, of an image of `full` bytes: at least
+/// [`TILES_FLOOR_SHARE`] of it.
+pub(super) fn tiles_floor(budget: u64, full: u64) -> u64 {
+    budget.max(full / TILES_FLOOR_SHARE)
 }
 
 /// Whether a viewport needs tiles (decision 14): when its full-resolution part needs a
-/// binding or a buffer the GPU lacks, or demosaic's full-resolution image, its first
-/// cache point, would take more than the budget, decision 12's. Then where the tiles
-/// begin, and the full-resolution image they make between them.
+/// binding or a buffer the GPU lacks, the untiled plan's buffers, demosaic's
+/// full-resolution image, its first cache point, and its scratch among them, would take
+/// more than the budget, decision 12's, or `limits` say it tiles
+/// ([`Limits::tile_viewport`]). Then where the tiles begin, and the full-resolution image
+/// they make between them.
 pub(super) fn viewport_split(whole: &Plan, limits: &Limits) -> Option<(usize, ImageDesc)> {
     let &last = whole.cached.first()?;
     let full = whole.operations[last].output_desc;
-    if full.format != Format::Rgba
-        || (whole.binds_within(limits) && full.buffer_size() <= limits.budget)
-    {
+    if full.format != Format::Rgba || (!limits.tile_viewport && whole.fits(limits)) {
         return None;
     }
     // Only the raw stage's reductions matter: one after demosaic, at the viewport's

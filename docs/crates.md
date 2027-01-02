@@ -235,7 +235,7 @@ Where an image is larger than the GPU binds at once (decision 14):
 
 - passes run in row strips over windows, as the raw stage's do on lavapipe;
 - a pass that binds only scratch (highlights' dilation) runs in bands of its rows, with no window;
-- the viewport's demosaic and downscale run in tiles where its full resolution does not fit;
+- the viewport's demosaic and downscale run in tiles where its full resolution does not bind, or its untiled plan's buffers, demosaic's scratch among them, pass the budget;
 - `Limits` and `GpuOptions` force a smaller binding.
 
 #### Geometry

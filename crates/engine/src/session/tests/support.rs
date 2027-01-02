@@ -39,11 +39,14 @@ pub(super) const BUILD: &str = "0.4.0+12~g1a2b3c4";
 /// by a highlight-preserving mode, one called `iso.ARW` records ISO 1600, which
 /// [`Sample`]'s look lists options for, one called `xtrans.ARW` has an X-Trans filter, one
 /// called `wide.ARW` is 1100 photosites wide, its image 1088 × 62, one called
-/// `wide-xtrans.ARW` is both, and one called `shaded.ARW` records that the camera applied
-/// its own shading compensation.
+/// `wide-xtrans.ARW` is both, one called `portrait-xtrans.ARW` has an X-Trans filter and
+/// is taken upright, as `portrait.ARW` below, and one called `shaded.ARW` records that the
+/// camera applied its own shading compensation.
 pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
     let mut image = testing::image();
-    let x_trans = path.ends_with("xtrans.ARW") || path.ends_with("wide-xtrans.ARW");
+    let x_trans = ["xtrans.ARW", "wide-xtrans.ARW", "portrait-xtrans.ARW"]
+        .iter()
+        .any(|name| path.ends_with(name));
     if let (true, Some(camera)) = (x_trans, &mut image.camera) {
         #[rustfmt::skip]
         let values = vec![
@@ -96,7 +99,8 @@ pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError>
     }
     // A photo taken upright, its EXIF orientation rotate 270° clockwise, darktable's
     // rotate 90° anticlockwise.
-    if let (true, Some(camera)) = (path.ends_with("portrait.ARW"), &mut image.camera) {
+    let portrait = path.ends_with("portrait.ARW") || path.ends_with("portrait-xtrans.ARW");
+    if let (true, Some(camera)) = (portrait, &mut image.camera) {
         camera.orientation = 6;
     }
     Ok(open::testing::photo(image, [96, 72], testing::mosaic()))

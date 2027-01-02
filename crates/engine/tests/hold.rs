@@ -361,22 +361,37 @@ fn a_hold_past_the_budget_falls_back_to_the_fitted_plan() {
 
 #[test]
 fn a_hold_beside_a_fitted_plan_already_past_the_budget_still_holds() {
-    // A viewport tiles by demosaic's image alone, so its plan may pass the budget, as a
-    // large raw's does at an unmeasured budget: the hold's headroom is then no reason to
+    // A viewport whose plan passes the budget tiles, but its tiled plan may pass it still,
+    // where the raw stage at full resolution fills the budget alone, as a 1 MiB budget
+    // against this photo's 3.9 MB float mosaic: the hold's headroom is then no reason to
     // fall back.
     let (gpu, raw) = (gpu(), photo());
-    let start = fitted(&raw, &instances(&raw, 0.5, true, 0.0));
-    let pipeline = pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
-    let stepped = instances(&raw, 1.0, true, 0.0);
-    let today = fitted(&raw, &stepped);
     let limits = Limits {
-        budget: today.bytes() - 1,
+        budget: 1 << 20,
         ..Limits::NONE
     };
+    let within = |instances: &[Instance]| {
+        pipeline::plan(instances, &raw.image(), raw.sensor(), VIEWPORT, &limits).unwrap()
+    };
+    let start = within(&instances(&raw, 0.5, true, 0.0));
+    let pipeline = pollster::block_on(Pipeline::new(&gpu, start, raw.upload(&gpu))).unwrap();
+    let stepped = instances(&raw, 1.0, true, 0.0);
+    let today = within(&stepped);
+    assert!(today.tiled.is_some() && today.bytes() > limits.budget);
+    let plan_at = |hold| {
+        pipeline::plan_held(
+            &stepped,
+            &raw.image(),
+            raw.sensor(),
+            VIEWPORT,
+            &limits,
+            hold,
+        )
+    };
     let mut holding = Holding::default();
-    let plan = step(&raw, &mut holding, &pipeline, &stepped, &limits);
+    let plan = holding.plan(true, Some(pipeline.plan()), today, &limits, plan_at);
     assert!(plan.fitting.unwrap().held);
-    assert!(plan.tiled.is_none());
+    assert!(plan.tiled.is_some());
     assert!(holding.scale().is_some());
 }
 

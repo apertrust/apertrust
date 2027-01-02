@@ -231,7 +231,7 @@ Every pass but `image_copy` and `main` runs over the whole image at the pipe's s
 | --- | --- |
 | Export | the whole image at scale 1: darktable-cli's untiled export exactly, tiled or not |
 | Untiled viewport | the full-resolution image the downscale read, with no copy of it; then `plane_downscale` and `main` at the viewport's scale |
-| Tiled viewport (as on lavapipe above 8.4 MP) | after the downscale, at the viewport's scale |
+| Tiled viewport (on lavapipe above 8.4 MP, and on any GPU where the untiled plan passes the budget, decision 14) | after the downscale, at the viewport's scale |
 
 **darktable's pipes** (`process()`) differ:
 
