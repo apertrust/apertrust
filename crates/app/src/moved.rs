@@ -23,6 +23,11 @@
 //! ([`crate::viewport::homography()`]) and the view's own fit ([`viewport::moved_shown`]) are
 //! all it needs. Moved, a frame is never a `Frame` of its own: the mirror holds the
 //! placement beside the frame it names ([`Frame::moved`]).
+//!
+//! The layer of the whole photo, the frame at Fit or the overview under a zoomed detail,
+//! fills the step's whole output by the placement's outline of the photo ([`layers`]):
+//! black outside it, as the exact frame is, and the frame's nearest pixels where the frame
+//! does not reach inside it, until the next exact frame lands.
 
 use apertrust_engine::session::Frame;
 use apertrust_engine::view::{FramePlace, Moved, Placement};
@@ -111,23 +116,34 @@ impl Lie {
         })
     }
 
-    /// How the lie draws in the view `placement` shows.
+    /// How the lie draws in the view `placement` shows, only where the frame reaches, so
+    /// what is under it shows elsewhere.
     pub fn shown(&self, placement: &Placement) -> Option<Shown> {
-        viewport::moved_shown(&self.map, self.extent, placement)
+        viewport::moved_shown(&self.map, self.extent, placement, None)
     }
 }
 
 /// What the Viewer draws of `frame` where its placement moves it, in the view `placement`
 /// shows: the overview under it, where the frame is a zoomed detail, moved by its own
-/// corners, then the frame. `None` where the frame has no placement or it makes no map: the
-/// frame is then drawn where it lies ([`crate::viewer::photo_layers`]).
+/// corners, then the frame. The whole photo's layer, the overview or else the frame, fills
+/// the step's output by the placement's outline. `None` where the frame has no placement or
+/// it makes no map: the frame is then drawn where it lies ([`crate::viewer::photo_layers`]).
 pub fn layers(frame: &Frame, placement: &Placement) -> Option<(Option<Shown>, Shown)> {
     let moved = frame.moved.as_ref()?;
-    let shown = Lie::placed(moved, [frame.width, frame.height])?.shown(placement)?;
+    let lie = Lie::placed(moved, [frame.width, frame.height])?;
+    // The frame is of the whole photo where the placement gives no overview's corners.
+    let whole = moved.overview.is_none().then_some(moved.outline);
+    let shown = viewport::moved_shown(&lie.map, lie.extent, placement, whole)?;
     let under = match (&frame.overview, moved.overview) {
         (Some(overview), Some(corners)) => {
             let map = homography(rectangle([overview.width, overview.height]), corners)?;
-            Some(viewport::moved_shown(&map, moved.extent, placement)?)
+            let outline = Some(moved.outline);
+            Some(viewport::moved_shown(
+                &map,
+                moved.extent,
+                placement,
+                outline,
+            )?)
         }
         // A detail the session placed with no corners for its overview: as it lies.
         (Some(overview), None) => Some(viewport::overview_shown(
@@ -138,3 +154,6 @@ pub fn layers(frame: &Frame, placement: &Placement) -> Option<(Option<Shown>, Sh
     };
     Some((under, shown))
 }
+
+#[cfg(test)]
+mod tests;

@@ -36,8 +36,11 @@
 //! A frame a geometry drag moves (decision 181) is drawn through a projective map of its
 //! own ([`moved_shown`]): the shader divides by the third component of a 3 × 3 matrix from
 //! the area's physical pixels to frame pixels, and the axis-aligned draw above is its special
-//! case. Moved, a frame is sampled smoothly, and where the quad does not reach nothing is
-//! drawn, so what is under it shows.
+//! case. Moved, a frame is sampled smoothly. The layer that stands for the whole photo, the
+//! frame at Fit or the overview past it, fills the area, which is the step's output: black
+//! outside the photo's outline, as the exact frame is, and inside it the frame's nearest
+//! pixels where the frame does not reach. A detail over it, and a frame fading out, draw
+//! only where their quad reaches, so what is under them shows.
 //!
 //! A frame fading out over the next while a slow drag blends (decision 177) is drawn from
 //! a copy of the Viewer's own ([`Held`]), at its alpha over what is under it: the session
@@ -127,13 +130,16 @@ impl Filter {
 /// top-left corner, and `scale`, the physical pixels a frame pixel spans, across and down;
 /// or, `moved`, the map from the centre of each physical pixel of the area to the frame
 /// pixel it falls on, a frame a geometry drag moves (decision 181), which `source` and
-/// `scale` then leave unused.
+/// `scale` then leave unused. `outline`, where a moved frame fills the whole area: the
+/// photo's edges in the area's physical pixels, black drawn outside them and the frame's
+/// nearest pixels inside them where the frame does not reach.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shown {
     pub source: [f32; 2],
     pub scale: [f32; 2],
     pub filter: Filter,
     pub moved: Option<Matrix>,
+    pub outline: Option<[[f32; 2]; 4]>,
 }
 
 /// The clipping overlays drawn on a frame, each in its colour while it is on: a frame
@@ -189,11 +195,13 @@ struct View {
     gamut: u32,
     /// How much of the frame covers what is under it: 1, but for a frame fading out.
     alpha: f32,
-    /// The colours that follow start on a `vec4`'s alignment.
-    _padding: u32,
+    /// 1 where a moved frame fills the area by `outline`.
+    fill: u32,
     highlight_colour: [f32; 4],
     shadow_colour: [f32; 4],
     gamut_colour: [f32; 4],
+    /// The photo's outline in the area's physical pixels, two corners to a `vec4`.
+    outline: [[f32; 4]; 2],
 }
 
 /// `m` as a `mat3x3`'s columns, scaled so its last entry is 1 where it can be.
@@ -284,16 +292,24 @@ pub fn frame_shown(place: &FramePlace, placement: &Placement) -> Shown {
         scale,
         filter,
         moved: None,
+        outline: None,
     }
 }
 
 /// How a frame is drawn moved (decision 181), its pixels reaching the output image at full
 /// resolution, `extent` pixels, through `map` (a frame pixel to a point of that image), in
 /// the view `placement` shows: smoothly, through the matrix from each physical pixel of the
-/// area to the frame pixel it falls on, so the frame stands as the moved quad and what is
-/// under it shows elsewhere. The photo's offset is the whole physical pixels of
-/// [`corner`], as any frame's. `None` where the map has no inverse.
-pub fn moved_shown(map: &Matrix, extent: [u32; 2], placement: &Placement) -> Option<Shown> {
+/// area to the frame pixel it falls on. With no `outline`, the frame stands as the moved
+/// quad and what is under it shows elsewhere. With the photo's `outline`, points of that
+/// image, the frame fills the area: black outside the outline, the frame's nearest pixels
+/// inside it where the quad does not reach. The photo's offset is the whole physical
+/// pixels of [`corner`], as any frame's. `None` where the map has no inverse.
+pub fn moved_shown(
+    map: &Matrix,
+    extent: [u32; 2],
+    placement: &Placement,
+    outline: Option<[[f64; 2]; 4]>,
+) -> Option<Shown> {
     // Physical pixels per physical pixel of the image at the scale rendered.
     let enlarged = placement.shown / placement.render;
     // From the output image at full resolution to the area's physical pixels, on each axis.
@@ -304,11 +320,13 @@ pub fn moved_shown(map: &Matrix, extent: [u32; 2], placement: &Placement) -> Opt
     let ((across, left), (down, top)) = (along(0), along(1));
     let screen = [[across, 0.0, left], [0.0, down, top], [0.0, 0.0, 1.0]];
     let to_frame = inverse(&multiply(&screen, map))?;
+    let on_screen = |[x, y]: [f64; 2]| [(across * x + left) as f32, (down * y + top) as f32];
     Some(Shown {
         source: [0.0, 0.0],
         scale: [1.0, 1.0],
         filter: Filter::Smooth,
         moved: Some(to_frame),
+        outline: outline.map(|corners| corners.map(on_screen)),
     })
 }
 
@@ -328,6 +346,7 @@ pub fn overview_shown(size: [u32; 2], placement: &Placement) -> Shown {
         scale,
         filter: Filter::Smooth,
         moved: None,
+        outline: None,
     }
 }
 
@@ -475,6 +494,7 @@ impl Resources {
         let (highlights, highlight_colour) = overlay(clipping.highlights);
         let (shadows, shadow_colour) = overlay(clipping.shadows);
         let (gamut, gamut_colour) = overlay(clipping.gamut);
+        let [a, b, c, d] = view.outline.unwrap_or_default();
         View {
             matrix: view
                 .moved
@@ -491,10 +511,11 @@ impl Resources {
             shadows,
             gamut,
             alpha: *alpha,
-            _padding: 0,
+            fill: u32::from(view.outline.is_some()),
             highlight_colour,
             shadow_colour,
             gamut_colour,
+            outline: [[a[0], a[1], b[0], b[1]], [c[0], c[1], d[0], d[1]]],
         }
     }
 
