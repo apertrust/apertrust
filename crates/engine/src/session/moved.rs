@@ -44,9 +44,12 @@ use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::photo_modes::Mark;
 use apertrust_tools::{Base, ControlValue, ProcessingTool};
 
-use super::photo_mode::{self, AdjustOn, Photo};
-use super::{Command, Engine, Event, Frame, Inbox, Outbox, Working, set_control, shown};
-use crate::edit::{self, Edit, EditError, Held};
+use super::photo_mode::{self, AdjustOn, Drag, Photo};
+use super::{
+    Command, Engine, Event, Frame, Inbox, Outbox, Working, history, set_control, set_together,
+    shown,
+};
+use crate::edit::{self, Edit, EditError, FellBack, Held};
 use crate::picker::{PhotoGesture, PhotoModeCommand};
 use crate::pipeline::{self, InFlight, Instance, Map};
 use crate::view::{FramePlace, Moved};
@@ -396,11 +399,20 @@ impl Moving {
     }
 }
 
+/// What a drag's steps are, as a [`Stepper`] applies them: a slider's, changes of its tool's
+/// controls, or the Adjust photo mode on's gesture's, mapped to its tool's controls from the
+/// drag as its steps before leave it.
+enum Steps {
+    Slider,
+    Gesture(Drag),
+}
+
 /// A drag's edit as its steps leave it, applied to a copy of the open photo's, with what
 /// its change, its binding and its marks are worked out from.
 struct Stepper {
     /// The drag's tool.
     tool: String,
+    steps: Steps,
     edit: Edit,
     held: Held,
     /// Whether its release has been applied: nothing after it is the drag's.
@@ -411,7 +423,8 @@ struct Stepper {
     live: ImageContext,
     base: Base,
     hidden: BTreeSet<&'static str>,
-    /// The Adjust photo mode on, whose marks a placement carries.
+    /// The Adjust photo mode on, whose marks a placement carries, with its drag under way
+    /// as the steps leave it.
     adjust: Option<AdjustOn>,
 }
 
@@ -426,10 +439,12 @@ struct Start<'a> {
 }
 
 impl Stepper {
-    /// A drag of `tool` from `start`, the open photo as the turn leaves it.
-    fn new(tool: &str, start: &Start) -> Self {
+    /// A drag of `tool`, its steps `steps`, from `start`, the open photo as the turn leaves
+    /// it.
+    fn new(tool: &str, steps: Steps, start: &Start) -> Self {
         Self {
             tool: tool.to_owned(),
+            steps,
             edit: start.edit.clone(),
             held: start.held.clone(),
             released: false,
@@ -453,27 +468,88 @@ impl Stepper {
         }
     }
 
-    /// Applies `command` where it is a step of the drag, a change of its tool's control or a
-    /// `Step` of them, its release included: `None` where it is not, or the drag has been
-    /// released; else whether its change applied.
+    /// Applies `command` where it is a step of the drag, its release included: `None` where
+    /// it is not, or the drag has been released; else whether its change applied.
     fn take(&mut self, command: &Command) -> Option<Result<(), EditError>> {
         if self.released {
             return None;
         }
+        match self.steps {
+            Steps::Slider => self.slid(command),
+            Steps::Gesture(_) => self.dragged(command),
+        }
+    }
+
+    /// [`Self::take`] for a slider's drag: a change of its tool's control or a `Step` of
+    /// them, each of a `Step`'s commands on its own.
+    fn slid(&mut self, command: &Command) -> Option<Result<(), EditError>> {
         let (sets, done) = steps(command, &self.tool)?;
-        let working: Working<'_> = (&self.tools, self.operations, &self.image, &self.base);
-        // Each change clamped and its held coordinates pruned as the session's own is, each
-        // of a `Step`'s commands on its own (decision 30).
+        let tool = self.tool.clone();
         let applied = (sets.into_iter()).try_for_each(|(control, value)| {
-            let before = self.edit.clone();
-            let setting = (self.tool.as_str(), control, value.clone());
-            let applied = set_control(&mut self.edit, &mut self.held, working, setting)
-                .and_then(|_| (self.edit).clamp(&before, &self.tools, &self.image, &self.base));
-            self.held.prune(&self.edit);
-            applied
+            let setting = (tool.as_str(), control, value.clone());
+            self.change(|edit, held, working| set_control(edit, held, working, setting))
         });
         self.released = done;
         Some(applied)
+    }
+
+    /// [`Self::take`] for the Adjust photo mode's drag: a `Gesture` of it, taken as the
+    /// session takes it and refused where the session refuses it, a tool hidden among it.
+    /// Its writes mapped from the drag as the steps before it leave it
+    /// ([`photo_mode::dragged`]) and set as the session sets them, together where
+    /// [`history::written_together`] says so; the drag and its marks' gesture then as the
+    /// step leaves them.
+    fn dragged(&mut self, command: &Command) -> Option<Result<(), EditError>> {
+        let Command::PhotoMode(PhotoModeCommand::Gesture { gesture, done }) = command else {
+            return None;
+        };
+        let (Steps::Gesture(drag), Some(on)) = (&self.steps, &self.adjust) else {
+            return None;
+        };
+        if !on.adjust.takes(gesture) || !self.hidden.is_empty() {
+            return None;
+        }
+        let mode = (on.id, on.adjust);
+        let edits = (&self.edit, &*shown(&self.edit, &self.hidden));
+        let mapped = photo_mode::dragged(mode, Some(drag), (*gesture, *done), edits, &self.photo());
+        let (writes, drag) = mapped.ok()?;
+        let sets = photo_mode::written(writes.as_ref());
+        if let Some(on) = &mut self.adjust {
+            on.under_way = drag.as_ref().map(Drag::under_way);
+        }
+        if let Some(drag) = drag {
+            self.steps = Steps::Gesture(drag);
+        }
+        self.released = *done;
+        let tool = self.tool.clone();
+        let controls: Vec<&str> = sets.iter().map(|(control, _)| *control).collect();
+        if history::written_together(&tool, &controls, &self.tools) {
+            let values: Vec<(String, ControlValue)> = (sets.into_iter())
+                .map(|(control, value)| (control.to_owned(), value))
+                .collect();
+            return Some(
+                self.change(|edit, _, working| set_together(edit, working, (&tool, &values))),
+            );
+        }
+        let applied = (sets.into_iter()).try_for_each(|(control, value)| {
+            let setting = (tool.as_str(), control, value);
+            self.change(|edit, held, working| set_control(edit, held, working, setting))
+        });
+        Some(applied)
+    }
+
+    /// `change` applied to the edit, with its held coordinates, clamped and those pruned as
+    /// the session's own change is (decision 30).
+    fn change(
+        &mut self,
+        change: impl FnOnce(&mut Edit, &mut Held, Working<'_>) -> Result<FellBack, EditError>,
+    ) -> Result<(), EditError> {
+        let before = self.edit.clone();
+        let working: Working<'_> = (&self.tools, self.operations, &self.image, &self.base);
+        let applied = change(&mut self.edit, &mut self.held, working)
+            .and_then(|_| (self.edit).clamp(&before, &self.tools, &self.image, &self.base));
+        self.held.prune(&self.edit);
+        applied
     }
 
     /// The edit as the steps leave it, bound as the live frame plans it.
@@ -625,8 +701,8 @@ impl Reading {
 /// and when the last reached the session.
 #[derive(Default)]
 pub(super) struct BatchStep {
-    /// The drag's tool, and whether its steps are a slider's, which a reading between a
-    /// frame's chunks can apply.
+    /// The drag's tool, and whether its steps are a slider's, or else the Adjust photo
+    /// mode's gesture's.
     tool: Option<(String, bool)>,
     /// When the last step reached the session.
     at: Option<Instant>,
@@ -734,9 +810,10 @@ impl Engine {
 
     /// Where the batch `step` is a geometry drag's step, sends where the last frame the
     /// client was sent lies in its geometry, before the turn renders it, and returns the
-    /// reading of the drag's steps that arrive meanwhile, a slider's drag still under way
-    /// (decision 181). A drag under way whose step changes only projective geometries moves
-    /// its frames, placed or not, so it is never lowered. Nothing with the setting off.
+    /// reading of the drag's steps that arrive meanwhile, a slider's drag or the Adjust
+    /// photo mode's still under way (decision 181). A drag under way whose step changes
+    /// only projective geometries moves its frames, placed or not, so it is never lowered.
+    /// Nothing with the setting off.
     pub(super) fn place_step(&mut self, step: BatchStep) -> Option<Arc<Mutex<Reading>>> {
         let open = self.open.as_ref()?;
         let under_way = (open.gesture.as_ref()).map(|gesture| gesture.tool.as_str());
@@ -763,25 +840,32 @@ impl Engine {
         let moved = change?.place(&sent, self.applied, marks)?;
         log(&moved, at, started, false);
         self.jobs.outbox.send(Event::Moved(moved));
-        // A slider's drag under way has its next steps read between the chunks.
-        (slider && under_way == Some(tool.as_str())).then(|| {
-            let start = Start {
-                edit: &open.edit,
-                held: &open.held,
-                photo,
-                hidden: &open.hidden,
-                adjust,
-            };
-            let step = Stepper::new(&tool, &start);
-            let reading = Reading::new(
-                self.moving.inlet.clone(),
-                self.jobs.outbox.clone(),
-                Arc::clone(&sent),
-                step,
-                self.applied,
-            );
-            Arc::new(Mutex::new(reading))
-        })
+        // A drag under way has its next steps read between the chunks: a slider's, or the
+        // Adjust photo mode's from its drag as the turn leaves it.
+        if under_way != Some(tool.as_str()) {
+            return None;
+        }
+        let steps = if slider {
+            Steps::Slider
+        } else {
+            Steps::Gesture(self.adjust_drag()?.clone())
+        };
+        let start = Start {
+            edit: &open.edit,
+            held: &open.held,
+            photo,
+            hidden: &open.hidden,
+            adjust,
+        };
+        let step = Stepper::new(&tool, steps, &start);
+        let reading = Reading::new(
+            self.moving.inlet.clone(),
+            self.jobs.outbox.clone(),
+            Arc::clone(&sent),
+            step,
+            self.applied,
+        );
+        Some(Arc::new(Mutex::new(reading)))
     }
 
     /// Keeps `frame`, the live frame rendered, for the placements of a geometry drag's

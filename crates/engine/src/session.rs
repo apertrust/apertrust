@@ -2778,7 +2778,8 @@ fn set_control(
 
 /// [`Command::SetControls`]'s change of `edit`, `(tool, values)` as the command gives them:
 /// every control set together, then the follow writes once over them all, whose fallbacks it
-/// returns.
+/// returns. The session's change and an Adjust photo mode's gesture's writes in a geometry
+/// drag's waiting step, applied to a copy (decision 181), alike.
 fn set_together(
     edit: &mut Edit,
     (tools, operations, photo, base): Working<'_>,

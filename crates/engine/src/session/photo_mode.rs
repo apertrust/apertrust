@@ -105,7 +105,8 @@ impl PhotoModes {
 }
 
 /// A drag of the Adjust photo mode on, under way.
-struct Drag {
+#[derive(Clone)]
+pub(super) struct Drag {
     /// Its press as sent, the photo's coordinates, which tells its steps from another drag's.
     press: [f32; 2],
     /// Its tool's every control as it began, which each of its steps is worked from.
@@ -118,6 +119,13 @@ struct Drag {
     keys: Keys,
     /// As its tool last read it.
     under_way: OperationGesture,
+}
+
+impl Drag {
+    /// The drag as its tool last read it, which its marks are given.
+    pub(super) fn under_way(&self) -> OperationGesture {
+        self.under_way
+    }
 }
 
 impl Engine {
@@ -435,6 +443,12 @@ impl Engine {
         })
     }
 
+    /// The Adjust photo mode's drag under way, whose waiting steps a geometry drag's
+    /// reading maps on a copy between a frame's chunks (decision 181); none while none is.
+    pub(super) fn adjust_drag(&self) -> Option<&Drag> {
+        self.photo_modes.drag.as_ref()
+    }
+
     /// `tool`'s Adjust photo mode `mode`, with its tool's id as the session holds it; none
     /// where the tool lacks one so called, its picker's or none at all.
     fn adjust_declared(
@@ -597,7 +611,7 @@ fn set_controls(id: &str, writes: Option<&Controls>, done: bool) -> Vec<Command>
 
 /// The controls a tool's gesture `writes`, with their values: a number it gives that is
 /// not finite left out.
-fn written(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue)> {
+pub(super) fn written(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue)> {
     (writes.into_iter().flat_map(Controls::iter))
         .filter(|(_, value)| match value {
             ControlValue::Number(number) => number.is_finite(),
@@ -613,9 +627,10 @@ fn written(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue)> {
 /// on, none once it is released. A step from the same press goes on with the drag, its
 /// press where it was mapped as it began, before its steps moved the geometry, with the
 /// keys held then; any other begins one, from the tool's values, or what it shows while it
-/// is off, as the session's gesture maps it ([`Engine::photo_mode_gesture`]); a scroll is
-/// no drag ([`SessionError::NoGesture`]).
-fn dragged(
+/// is off. The session's gesture ([`Engine::photo_mode_gesture`]) and a geometry drag's
+/// waiting step, mapped on a copy between a frame's chunks (decision 181), alike; a scroll
+/// is no drag ([`SessionError::NoGesture`]).
+pub(super) fn dragged(
     (id, adjust): (&'static str, &'static AdjustDef),
     drag: Option<&Drag>,
     (gesture, done): (PhotoGesture, bool),
