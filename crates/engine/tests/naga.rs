@@ -182,6 +182,11 @@ fn engine_kernels() -> Vec<&'static Kernel> {
 /// imports it is checked here before then.
 const SHARED_MODULE_TESTS: &[Kernel] = &[
     Kernel {
+        name: "exact_product_test",
+        wgsl: include_str!("../../color/tests/generated/exact_product_test.wgsl"),
+        derivatives: false,
+    },
+    Kernel {
         name: "interpolation_test",
         wgsl: include_str!("../../color/tests/generated/interpolation_test.wgsl"),
         derivatives: false,

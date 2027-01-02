@@ -60,8 +60,9 @@ fn rows(matrix: &Matrix<f32>) -> impl Iterator<Item = u8> + '_ {
 
 impl Uniforms {
     /// The bytes, little-endian: three rows of four floats, the fourth 0; the clip
-    /// offset and the two scales; both origins; the input's size, the interpolator and a
-    /// word of padding; the bounds; then each slot's tangent, three rows of four floats.
+    /// offset and the two scales; both origins; the input's size, the interpolator and 0,
+    /// the kernel's run-time zero for the masked split (decision 175); the bounds; then
+    /// each slot's tangent, three rows of four floats.
     pub fn bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(304);
         bytes.extend(rows(&self.inverse));
@@ -76,6 +77,7 @@ impl Uniforms {
             self.input_size[0],
             self.input_size[1],
             self.interpolator,
+            // The masked split's run-time zero.
             0,
         ];
         for word in words.into_iter().chain(self.bounds) {
