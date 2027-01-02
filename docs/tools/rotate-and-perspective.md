@@ -92,7 +92,7 @@ Each gesture is one change, its release one history step. A rotation merges with
 
 Tool `rotate_and_perspective`, version 1. It works on the background only and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-rotate_and_perspective-description`, [gui.md](../gui.md#the-headers-tooltip)): "Levels a tilted photo and straightens lines that converge. Reach for it when a horizon slopes or buildings lean back." An Apertrust draft; darktable's module description is "rotate or distort perspective", "corrective or creative".
+Its header's tooltip says what it does (`tool-rotate_and_perspective-description`, [gui.md](../gui.md#the-headers-tooltip)): "Straightens converging lines and levels the horizon." It adds when to reach for it (`tool-rotate_and_perspective-when`): "When buildings lean back, or a horizon slopes." An Apertrust draft; darktable's module description is "rotate or distort perspective", "corrective or creative".
 
 It is darktable's rotate and perspective in the first pass (decision 2), one page with no tabs in its own order, a deliberate departure from `gui_init`'s: the structure a person draws first, the sliders it sets after. Its tab is Geometry in both built-in workspaces, first, before Crop, Orientation and Lens Correction, in the one order they share (decisions 38 and 96). Find Tool matches darktable's aliases too, "rotation|keystone|distortion|crop|reframe" (`ashift.c:116-119`).
 

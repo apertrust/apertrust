@@ -161,7 +161,7 @@ An options group (decision 100), closed and last under Fit to photo on every tab
 - **Works on**, a drop-down: Captured light, the default, before Dynamic Range at darktable's place, working 43, or Final tones, right after Dynamic Range, at `rgblevels`' second slot, working 46.3, after Curves' second (46.2).
   - Both instances move together, and a change rebuilds the plan.
   - Wherever they run, the histogram reads at the tool's input and each picker at its tab's instance's input, where it runs or would run. So on Final tones the histogram resembles Scopes'.
-  - The header's tooltip says Works on · The light as captured or The finished picture, as the row chooses.
+  - The header's tooltip tags Captured light or Final tones, as the row chooses.
   - Its ids and options are Curves' (`levels::WORKS_ON`, `levels::PLACES`, Curves' own), its words Curves', each option with its own tooltip in the list:
   - the row: "What the tool works on: the light the camera captured, before Dynamic Range, or the final tones you see, after it."
   - Captured light: "Before Dynamic Range, on the light as captured; highlights above the graph's top continue the curve."

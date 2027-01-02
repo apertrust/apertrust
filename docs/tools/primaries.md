@@ -64,7 +64,7 @@ Each control is one `primaries` parameter, shown as darktable's slider shows it,
 
 Tool `primaries`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-primaries-description`, [gui.md](../gui.md#the-headers-tooltip)): "Shifts the red, green and blue the photo's colours are built from, which moves every colour made of them. Reach for it for broad, smooth colour grading."
+Its header's tooltip says what it does (`tool-primaries-description`, [gui.md](../gui.md#the-headers-tooltip)): "Shifts the red, green and blue every colour is made of." It adds when to reach for it (`tool-primaries-when`): "For broad, smooth colour grading."
 
 It is darktable's rgb primaries in the first pass (decision 2). darktable's page has no tabs, sections or presets, only eight sliders, here in `gui_init`'s order under darktable's labels in British spelling (decision 29).
 

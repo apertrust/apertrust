@@ -503,7 +503,7 @@ Every colour, size and duration a component uses is a token: a named value in th
 | Spacing | A scale: 2, 4, 6, 8, 12, 16, 24; between a section header's buttons 4 (`section_button_gap`) | Density picks the scale |
 | Sizes | Row 26, a drawn menu's or list's line 26 (`menu_line`), control 22, a tool row's field 18, the least side of a target 0 (`target`, [Touch mode's sizes](#touch-modes-sizes)), icons 14 and 16, section header 34, its buttons 14 wide (`section_button`), its slot 24 wide (`section_slot`) and a rocker 18 × 12 in it (`rocker_width`, `rocker_height`), panel line 26, Toolbar 44 and 62 with labels (`toolbar_labelled`), a labelled item 56 high (`toolbar_item`), its parts' buttons 30 (`toolbar_button`), customise mode's Done 22 high (`toolbar_done`), the viewer and browser bars 36 (`bar`) with buttons 28 (`bar_button`), Linux's caption buttons 24 (`caption_button`), the cursors' well 30 (`cursor_well`), its faces 22 wide, 24 alone and 26 high (`cursor_face`, `cursor_face_alone`, `cursor_face_height`) with chevrons 11 (`cursor_chevron`), the Tools panel 320 wide at first (`tools_panel`) and 240 at least (`tools_panel_least`), slider row 39, its track strip 16, marker 16, value 54; the Settings dialog's row 32 (`setting_row`), its controls 24 (`setting_control`) in a 260 column (`setting_column`), its switch 32 × 18 with a 12 knob (`setting_switch_width`, `_height`, `_knob`), Touch mode's in [Touch mode's sizes](#touch-modes-sizes); a bottom sheet's grip 36 × 4 (`grip_width`, `grip_height`); planned, a notice's plate at most 480 wide (`notice_width`) and its lane 12 in from the photo area's edge (`notice_inset`) (decision 118) | [How the rows are laid out](#how-the-rows-are-laid-out); `control` stays for the bars, the headers, segmented controls and egui's own widgets, `field` is the rows' |
 | Shape | Radii 3, 4 and 5; menus and the popup service's lists, a choice's included, 8 (`menu_radius`), tooltips and About 6 (`popup_radius`); hairlines 1, a popup's faint edge a half point (`popup_hairline`), a full point in the high-contrast theme; panel separators 2 (`separator_width`); slider track 4; the ground between a checkbox, a text button or an icon button and its focus ring, 1 (`focus_gap`), and the ring, 1.5 (`focus_width`, read by the components' shared ring and the on-photo overlay's) | |
-| Header tooltip | Its widths, the room it needs beside the panel, its padding, line heights and grid (`about`) | [The header's tooltip](#the-headers-tooltip) |
+| Header tooltip | Its width, the room it needs beside the panel, its padding, the gaps between its parts, its tag, photo and link (`about`); the tags' tints (`about_tag_*`), its hairline and the labels on its photo | [The header's tooltip](#the-headers-tooltip) |
 | On-photo overlay | The line 1, the black under it 3, a dash and its gap 4, a square handle 10, the least half-pixel 4, a frame's handles 2 over 6, held 3 over 8, reaching 12 (`overlay`) | [On-photo overlays](#on-photo-overlays) |
 | Elevation | A soft shadow and faint edge for menus, drawn popups, tooltips and About; `menu_shadow` and `menu_edge`, offset, blur and spread in `elevation` | A dialog's window on Wayland has the host's drawn border and shadow (decision 41), and the main window the same shadow from `apertrust-display` with its hairline drawn inside its edge (decision 39); elsewhere the system's shadow; the high-contrast theme's popup edge is full-strength and a full point |
 | Motion | Durations for hover, opening and closing, and the Toolbar's wiggle as its customise mode starts, `wiggle_ms` (360 ms); planned, a notice's fade in and out, `notice_in_ms` (120 ms) and `notice_out_ms` (200 ms) (decision 118) | Zero when the user or the system asks for reduced motion; a notice's reading times are the setting Messages stay's, never a theme's |
@@ -7954,7 +7954,7 @@ Compact rows, from the wireframe's ModulePanel board, with darktable's sliders t
     - It is disabled too where its picker cannot start, as its picker button is, but for the reason a hand-back ends (`HandBack`): White Balance's wand stays enabled while Colour Calibration holds the light, its ◎ disabled, and hands the light back first.
     - Exposure's, White Balance's, Colour Calibration's and Dynamic Range's are the built-in tools' ([tools/exposure.md](tools/exposure.md#auto-adjust), [tools/white-balance.md](tools/white-balance.md#auto-adjust), [tools/colour-calibration.md](tools/colour-calibration.md#auto-adjust), [tools/agx.md](tools/agx.md#auto-adjust)).
   - Over its title, its empty space and a slot that is no button, never its buttons or a rocker that is one, the header's tooltip says what the section is for ([The header's tooltip](#the-headers-tooltip)).
-  - A title that would run under the header's buttons is cut at its end with …, as labels are. The header's tooltip gives it whole, in bold, first, and screen readers hear it whole. At the Tools panel's narrowest, 240 points, a tool's title has about 139 points. Three English titles are cut: Highlight Reconstruction (166 points), Raw Black/White Point (154) and Output Colour Profile (143). More Polish and Ukrainian ones are cut, Usuwanie zamglenia (141) and Balans kolorów RGB (139) among them, Відновлення переекспонованого (238) the longest.
+  - A title that would run under the header's buttons is cut at its end with …, as labels are. The header's tooltip gives it whole, first, and screen readers hear it whole. At the Tools panel's narrowest, 240 points, a tool's title has about 139 points. Three English titles are cut: Highlight Reconstruction (166 points), Raw Black/White Point (154) and Output Colour Profile (143). More Polish and Ukrainian ones are cut, Usuwanie zamglenia (141) and Balans kolorów RGB (139) among them, Відновлення переекспонованого (238) the longest.
 - **A section's tabs** (`Tabs`, drawn by `Section::tabs`) sit right under the header, the strip 26 points high, as the wireframe's board has them. The first tab's name is on the content's 12-point edge (the strip starts 8 points, the tabs' padding, before it and its line from the edge).
   - A tab's tooltip, where the tool's words have one, is its promise (`tool-<tool>-tab-<tab>-promise`, `Section::tab_tips`, `Tabs::tips`), as Dynamic Range's do, in a photographer's words (decision 172). A tab whose name is cut shows its name whole first. A tab that cannot be chosen shows why instead.
   - A tab the tool says holds something set (`ProcessingTool::tab_set`, from the values shown, a change pending included) shows a dot after its name, as a closed group shows after its title, the tab widened by it. Screen readers hear "Set" as its description. Curves' tab whose curve is off the straight line is its one user.
@@ -8023,63 +8023,54 @@ Compact rows, from the wireframe's ModulePanel board, with darktable's sliders t
 
 #### The header's tooltip
 
-A tooltip appears over a section's header: its title, its empty space and a slot that is no button. It never appears over its buttons or a rocker that is one, which keep their own tooltips. It says what the tool is for in plain words, then darktable's facts about it. It is drawn by `Section::about`, which takes an `About` (`crates/ui/src/components/about.rs`): plain words, no tool types.
+A tooltip appears over a section's header: its title, its empty space and a slot that is no button. It never appears over its buttons or a rocker that is one, which keep their own tooltips. It can be read at a glance, and it links to the tool's page in the Guide ([decision 180](decisions/0180-the-header-tooltip-at-a-glance.md)). It is drawn by `Section::about`, which takes an `About` (`crates/ui/src/components/about.rs`): plain words, no tool types.
 
-- **What it says.** First, only where the header cuts the title, the full name in 13-point Medium. Then the description, `tool-<tool>-description`: a sentence or two on what the tool does and when to reach for it, in the user's words, never darktable's. Then a hairline (`divider`) and a grid of labelled rows, each with a small icon, Lucide's stroke (`Icon::Kind`, `WorksOn`, `Measures`, `Input`, `Process`, `Output`):
+- **What it says,** top to bottom:
+  1. **The name,** always, in 13-point Medium, wrapping where it is long and never cut. It ties the tooltip to its header from across the gap beside the panel.
+  2. **A tag,** a pill at the right end of the name line, saying where the tool works. Where the name and the tag don't both fit, the tag goes on its own line under the name, still at the right. A utility has none.
+  3. **What it does,** `tool-<tool>-description`, one line in `text_strong`, two in a longer language.
+  4. **When to reach for it,** `tool-<tool>-when`, one line in `text_secondary`, two in a longer language.
+  5. **A link,** "‹Tool› in the Guide" (`section-about-guide`), in `accent_text` with the book icon (`Icon::Learn`), under a hairline. No key is shown.
 
-  | Row | Says | Words |
+  Every tool and utility has its words, Collections' and Export's among them, in every language. `crates/tools/tests/about.rs` holds each to a sentence or two and to no darktable word.
+- **The tag** follows from the tool's facts through one mapping in `apertrust_tools::about` (`Facts::works_on`, `WorksOn::tag_message`), so every tool says it alike, in the words Curves and Levels use for where they run ([decision 151](decisions/0151-curves-and-levels-work-on-captured-light-or-final-tones.md)):
+
+  | darktable's fact | The tag | Its tint |
   | --- | --- | --- |
-  | Kind | What the tool is for, from darktable's purpose | `tool-kind-<kind>` |
-  | Works on | What it acts on, from darktable's input and output | `tool-works-<place>` |
-  | Input, Process, Output | darktable's lines, word for word, quieter: 11 points, `text_secondary`, 5 points more above them | `tool-fact-<darktable's words>` |
+  | input raw | Raw data (`tool-tag-raw`) | a neutral grey |
+  | input and output scene-referred | Captured light (`tool-tag-scene`) | blue green |
+  | input scene-referred, output display-referred | Captured light → Final tones (`tool-tag-scene-to-display`) | the blue green running into the violet |
+  | input and output display-referred | Final tones (`tool-tag-display`) | violet |
 
-  A utility shows Kind "Edits nothing of its own" and, where it measures something, Measures in place of Works on (Scopes: the finished picture; History: none), and never darktable's lines. A tool of Apertrust's own (decision 131) gives its own facts in darktable's words, so its tooltip has the same rows: Tones', a gain on linear RGB, Exposure's.
-- **One mapping.** Each built tool's definition holds darktable's facts as data (`ProcessingDefinition::facts`, `apertrust_tools::about::Facts`): its purpose, and its input, process and output, each a `Line`. Kind and Works on follow from them through one mapping in `apertrust_tools::about`, so every tool says them alike:
-
-  | darktable's fact | The row it becomes |
-  | --- | --- |
-  | corrective | Kind · Fixes a problem |
-  | creative | Kind · Creates a look |
-  | corrective and creative | Kind · Fixes a problem and shapes the look |
-  | corrective or creative | Kind · Fixes a problem or creates a look |
-  | mandatory | Kind · Needed by every photo |
-  | input raw | Works on · The camera’s raw data |
-  | input and output scene-referred | Works on · The light as captured |
-  | input scene-referred, output display-referred | Works on · From the light as captured to the finished picture |
-  | input and output display-referred | Works on · The finished picture |
-
-  A tool whose Works on row chooses where it runs, Curves and Levels (decision 151), takes this row from the choice instead: The light as captured for Captured light, The finished picture for Final tones; darktable's Input, Process and Output lines stay as darktable writes them.
-
-  The utilities, which have no `ProcessingDefinition`, are listed in `apertrust_tools::utility::UTILITIES`, each a `UtilityDefinition` ([One tool model](#one-tool-model)). In darktable each of its lines is translated whole, so each is a message of its own, its English darktable's `msgid` and its Ukrainian and Polish darktable's own `msgstr` (`po/uk.po`, `po/pl.po` at the reference release). `crates/tools/tests/about.rs` holds every built tool's facts to darktable's `description()`, each line to darktable's words and translations, and every tool's and utility's sentence to every language.
-- **Where.** Beside the Tools panel, over the photo, its top level with the header's, 8 points from the panel's edge. It is on the side with more room, so it is mirrored when the panel is on the start side, and moved up to stay inside the window. It is 340 points wide at most, with 10 points of padding at its sides and 8 and 9 at its top and bottom. Where that side has under 336 points (a window near its 500-point minimum), it hangs 4 points under the header inside the panel, 8 points in from each side and 304 wide at most. Near the window's foot it goes above the header. This is an exception to the tooltips' placement.
-- **When.** These timings are this tooltip's own; egui's tooltips, which the rest of the app draws, keep egui's 0.5 s. After 0.6 s at rest on the header; moving to the next header within 0.4 s of one going shows the next at once, so a sweep down the panel reads the tools one by one. Gone on a click, a key, a scroll, a drag (a header's, a slider's), the peek keys held, or a menu open, until the pointer leaves the header. A header focused by a key shows it after the same 0.6 s, placed the same way, the Tab or Shift+Tab that brought the focus hiding nothing; Esc, or any later key, hides it until the focus moves. It is a tooltip, not a popover: painted on the tooltip layer, it never takes the focus or a click. One shows at a time, the pointer's over the focus's.
-- **Its look.** `raised`, the menus' edge and shadow (`menu_edge`, `menu_shadow`, `popup_hairline`) and `popup_radius`; `text_strong` for the name, the description and the rows' values, `text_secondary` for the labels, the icons and darktable's lines. The labels' column is as wide as the widest of the six labels in the language, so every tooltip lines its values up alike. It is at least 64 points, between a 13-point icon column and the values, 8 points apart. Rows are 3 points apart. No accent.
+  The tints differ in their lightness as well as their hue. A tool whose Works on chooses where it runs, Curves and Levels, takes its tag from the choice (`ProcessingTool::works_on`): Captured light or Final tones. Darktable's facts themselves, with Kind (`tool-kind-<kind>`) and darktable's Input, Process and Output lines (`tool-fact-<darktable's words>`, each a message of its own with darktable's own translations), are data of the definition (`ProcessingDefinition::facts`) the Guide's page for the tool will show. The tooltip shows none of them. The utilities, which have no `ProcessingDefinition`, are listed in `apertrust_tools::utility::UTILITIES` ([One tool model](#one-tool-model)).
+- **Where.** Beside the Tools panel, over the photo, its top level with the header's, 8 points from the panel's edge. It is on the side with more room, so it is mirrored when the panel is on the start side, and moved up to stay inside the window. It is 260 points wide, with 10 points of padding at its sides and 8 and 9 at its top and bottom. Where that side has under 268 points (a window near its 500-point minimum, or the panel wide), it hangs 4 points under the header inside the panel, 4 points in from each side, so its width is the panel's less 8, 232 at the panel's narrowest, and at most 260 in a wider panel. Near the window's foot it goes above the header. This is an exception to the tooltips' placement.
+- **When.** These timings are this tooltip's own; egui's tooltips, which the rest of the app draws, keep egui's 0.5 s.
+  - It shows after 0.6 s at rest on the header. Moving to the next header within 0.4 s of one going shows the next at once, so a sweep down the panel reads the tools one by one.
+  - It stays 0.4 s after the pointer leaves its header, and while the pointer is in it, so the link can be reached across the gap. It goes 0.4 s after the pointer has left both.
+  - It goes at once on Esc, a click elsewhere (a press on the tooltip itself is no click elsewhere), a scroll, a key, a drag (a header's, a slider's), the peek keys held, or a menu open. A header hidden that way shows its tooltip again once the pointer has left it and come back.
+  - A header focused by a key shows it after the same 0.6 s, placed the same way, the Tab or Shift+Tab that brought the focus hiding nothing; Esc, or any later key, hides it until the focus moves.
+  - One shows at a time, the pointer's over the focus's.
+- **Its link** takes a click, which opens the tool's page in the Guide as its ⋯'s Help does (`SectionAction::Guide`, carried out as `section-help` on the tool, [Help](#help-and-the-apertrust-guide)). Nothing else in the tooltip takes a click, and none reaches the photo under it. It is an egui area on the tooltip layer, never given the focus: the link is no stop for the keyboard. Touch mode holds it as before (decision 94).
+- **Its look.** `raised`, the menus' edge and shadow (`menu_edge`, `menu_shadow`, `popup_hairline`) and `popup_radius`; `text_strong` for the name and what it does, `text_secondary` for when to reach for it, `accent_text` for the link. The tag is 18 high with a 9 radius, 7 points of padding and 11-point Medium type, in the theme's `about_tag_*` colours; the hairline is `about_rule`. No other accent.
 - **Its sizes** are the theme's `about` tokens (`Theme::about`, `[about]` in each theme file):
-  - `width` 340;
-  - `narrow_width` 304;
-  - `room` 336;
-  - `padding_x` 10;
-  - `padding_bottom` 9;
-  - `line` 17;
-  - `name_line` 18;
-  - `quiet_line` 15;
-  - `rule_below` 7;
-  - `row_gap` 3;
-  - `quiet_gap` 5;
-  - `icon_column` 13;
-  - `label_column` 64.
+  - `width` 260, `room` 268, `inside` 4;
+  - `padding_x` 10, `padding_top` 8, `padding_bottom` 9;
+  - `line` 17, `name_line` 18;
+  - `what_gap` 3 under the name and, where there is no photo, under what it does; `photo_gap` 8; `when_gap` 7; `link_gap` 8, `link_top` 7, `rule` 0.5;
+  - `link_icon` 12, `link_icon_gap` 5;
+  - `tag_height` 18, `tag_radius` 9, `tag_padding_x` 7;
+  - the photo's, `photo_width` 240, `photo_height` 160, `photo_radius` 4, and the labels and badge on it (`label_*`, `badge*`).
 
-  The rest are the spacing scale's: 8 from the panel, at its top, above the hairline and between its columns (`spacing.m`); 4 under the header (`spacing.xs`); 2 under a cut name (`spacing.xxs`).
-- **Screen readers.** The header is a button named by the tool's full name, cut or not. Its description is the tooltip's words without the name, a line each: the description, then each row as "label: value" (`section-about-row`). The line "Not applied" comes first only for an always-on tool the photo does not run, else "Always applied" comes first for an always-on tool. Every other tool's state is on its rocker (decision 115). Examples are "Brightens or darkens …", "Kind: Fixes a problem and shapes the look", "Works on: The light as captured", "Input: linear, RGB, scene-referred" and so on. The icons are decoration.
-- **Built** for every tool in `TOOLS`, Scopes and History, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs`. A section with no `About` keeps the plain tooltip, `section-toggle`.
-- **Planned: read at a glance** (decision 180). The tooltip is redrawn so it can be read at a glance, in the same place beside the panel:
-  - top to bottom: the name, always shown and never cut, with a tag at the line's right end for where the tool works (Raw data, Captured light, Captured light → Final tones or Final tones, from the Works on mapping above; none for a utility); what it does, one line; a photo, 240 × 160, 3:2; when to reach for it, one line (`tool-<tool>-when`); and a link to the tool's page in the Guide, in `accent_text`, under a hairline, with no key shown;
-  - the photo is a real photo of its own for each tool, never a sample photo, split down the middle, the tool off on the left and on on the right. A tool that changes the frame shows one photo with its shape drawn, and a utility shows none;
-  - where the name and the tag don't both fit, the tag goes on its own line under the name, still at the right. The two text lines may take two lines each in a longer language;
-  - Kind and darktable's Input, Process and Output lines leave it for the tool's page in the Guide;
-  - 260 points wide. Under 268 points beside the panel, it hangs inside the panel, 4 points in from each side, and the photo scales with it, still 3:2;
-  - it stays 0.4 s after the pointer leaves the header and while the pointer is inside it, so the link can be clicked. It goes 0.4 s after the pointer leaves both, or at once on Esc, a click elsewhere, a scroll or a key;
-  - screen readers hear what it does, when to reach for it, the tag and the link, and the name only where the header cuts it.
+  The rest are the spacing scale's: 8 from the panel (`spacing.m`), and 4 between a tag under the name and the name (`spacing.xs`).
+- **Screen readers.** The header is a button named by the tool's full name, cut or not. Its description is the tooltip's words a line each: what it does, when to reach for it, the tag where there is one, and the link. The name comes first only where the header cuts it, which has said it otherwise. The line "Not applied" comes first only for an always-on tool the photo does not run, else "Always applied" comes first for an always-on tool. Every other tool's state is on its rocker (decision 115). The link is a link node, found only while the tooltip shows.
+- **Built** for every tool in `TOOLS` and every utility, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs` and, in the app, the link opening the page (`tests/help_places.rs`) and every tool's photo held to the manifest (`tool_panel/header/tests.rs`). A section with no `About` keeps the plain tooltip, `section-toggle`.
+- **Its photo** (decision 180) is under what the tool does, 240 × 160 points, 3:2, with 4-point corners, 8 under the words and 7 above when to reach for it. It shows what the tool does to a real photo; a processing tool has one, a utility none, and Input and Output Colour Profile none, which change nothing a person can see. Each tool's photo is its own, never one of the sample photos, rendered from a raw shared on discuss.pixls.us's Play Raw under CC BY-SA 4.0 and shipped at 480 × 320 (`data/tool-photos`, [data/README.md](../data/README.md)). `photos.toml` in that folder says, for each, what the tooltip draws over it:
+  - `split`, for a tool that changes the look: the tool off on the left and on on the right, with Before and After in the bottom corners;
+  - `mosaic`, for Demosaic: the sensor's mosaic on the left and the photo on the right, with Mosaic and After;
+  - `turn`, for Orientation: the photo turned, with a round badge holding the quarter-turn icon at its top right;
+  - `photo`, for a tool that changes the frame (Crop, Rotate and Perspective): the photo alone, with its frame or its lines drawn on it.
+
+  The labels are 10-point type on black at 55% with white text, 5 points in from the photo's edges; the badge is 26 across, its icon 16, 6 from the corner. Inside the panel the photo scales with the tooltip, still 3:2: 212 × 141 in the narrowest. It is silent to a screen reader. It is decoded the first time a tooltip shows it (`apertrust_ui::tool_photos`) and kept as a texture for the session.
 
 #### A tool's on state
 

@@ -66,7 +66,7 @@ Each control is one `vignette` parameter. The ranges are darktable's hard ranges
 
 Tool `vignetting`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-vignetting-description`, [gui.md](../gui.md#the-headers-tooltip)): "Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the centre."
+Its header's tooltip says what it does (`tool-vignetting-description`, [gui.md](../gui.md#the-headers-tooltip)): "Darkens or lightens the photo towards its edges." It adds when to reach for it (`tool-vignetting-when`): "To draw the eye to the centre."
 
 It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo, built in. Its controls are in `gui_init`'s order, the first two named Size and Feather for what they do to the photo (darktable: fall-off start and fall-off radius; decision 163), the rest under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
 

@@ -340,8 +340,15 @@ pub fn section<T: UtilityTool>(
     let (mut changes, mut actions) = (Vec::new(), Vec::new());
     let presets = (head.presets.as_ref()).and_then(|menu| tool.presets(menu));
     let later = tool.presets_later(cx.words);
-    let mut section =
-        tool_panel::header::header(definition, &title, &reset, &name, resettable, about, head);
+    let mut section = tool_panel::header::header(
+        definition,
+        &title,
+        &reset,
+        &name,
+        resettable,
+        Some(about),
+        head,
+    );
     if let Some(slot) = slot(tool.definition()) {
         section = section.slot(slot);
     }
@@ -608,8 +615,15 @@ pub fn header(
     let [title, reset, name] = titles(&words, definition);
     let about = about(&words, definition);
     let (photo, layout) = (head.photo, head.layout);
-    let mut section =
-        tool_panel::header::header(definition, &title, &reset, &name, resettable, about, head);
+    let mut section = tool_panel::header::header(
+        definition,
+        &title,
+        &reset,
+        &name,
+        resettable,
+        Some(about),
+        head,
+    );
     if let Some(slot) = slot(utility) {
         section = section.slot(slot);
     }
@@ -640,13 +654,10 @@ pub fn resettable(
     }
 }
 
-/// What the utility `definition`'s header's tooltip says, where its words hold its
-/// sentence: that it edits nothing, and what it measures. Collections, whose sentence is
-/// still a design question, says nothing, as before.
-fn about(words: &Translator, definition: &ToolDefinition) -> Option<parts::About> {
-    let id = definition.id;
-    (words.has(&messages::description(id)))
-        .then(|| tool_panel::header::about(words, id, None, None))
+/// What the utility `definition`'s header's tooltip says: what it does and when to reach
+/// for it, with no tag, as it works on nothing.
+fn about(words: &Translator, definition: &ToolDefinition) -> parts::About {
+    tool_panel::header::about(words, definition.id, None)
 }
 
 /// The utility `definition`'s title, its ↺'s name, and its presets button's name where it

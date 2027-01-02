@@ -62,7 +62,7 @@ The operation's two scratch images, 24 bytes a pixel of the whole image, are hel
 
 Tool `soften`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-soften-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds a soft glow by blending a blurred, brighter copy over the photo. Reach for it for a dreamy look."
+Its header's tooltip says what it does (`tool-soften-description`, [gui.md](../gui.md#the-headers-tooltip)): "Adds a soft glow from a blurred, brighter copy." It adds when to reach for it (`tool-soften-when`): "For a dreamy look."
 
 It is darktable's soften in the first pass (decision 2). darktable's page has no tabs, sections or presets, only four sliders, here in `gui_init`'s order under darktable's labels in British spelling (decision 29): Size, Saturation, Brightness and Mix. darktable's panel shows them as "50.00%", "100.00%", "+0.33 EV" and "50.00%" at its defaults.
 

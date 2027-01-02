@@ -99,7 +99,7 @@ tool-white_balance-control-prepare_for_colour_calibration-promise = Lets Color C
 
 ## Lens correction
 
-tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners, from the corrections the raw carries.
+tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners.
 tool-lens_correction-control-corrections-promise = Which flaws to correct: distortion (bent lines), color fringes and dark corners, alone or together.
 tool-lens_correction-control-distortion-promise = Fine-tunes the straightening of bent lines and the removal of color fringes. 1 applies the correction as stored, 0 none, above 1 more.
 tool-lens_correction-control-fine_tune_tca_red-promise = Fine-tunes the correction of the red color fringe towards the edges. 1 applies it as stored, 0 none.
@@ -187,7 +187,6 @@ tool-colour_calibration-setting-patch_scale-promise = How much of each patch is 
 
 tool-colour_balance-title = Color Balance
     .search = color balance rgb|offset power slope|cdl|color grading|contrast|hue|vibrance|saturation
-tool-colour_balance-description = Grades color: tints the shadows, mid-tones and highlights separately, each picked out by its zone, and sets the whole photo's vibrance, saturation and brightness. Reach for it to give a photo its color mood.
 tool-colour_balance-tab-colour_grading = Color grading
 tool-colour_balance-control-vibrance-promise = Raises or lowers colorfulness mostly in dull colors and spares vivid ones. Raise it to liven a flat photo.
 tool-colour_balance-control-chroma-promise = Raises or lowers colorfulness across the whole photo, keeping lightness.
@@ -236,7 +235,6 @@ tool-colour_equalizer-control-saturation_threshold-promise = How colorful an are
 
 ## Curves
 
-tool-curves-description = Reshapes the photo’s tones and colors with curves, brightening or darkening any range of them. Reach for it to fine-tune contrast or tint a range of tones.
 tool-curves-control-luma-promise = Moves each tone up (brighter) or down (darker) to where you draw the curve. Keeps colors. A straight line leaves the photo untouched.
 tool-curves-control-rgb-promise = Applies the same curve to red, green and blue, so colors get richer where you add contrast. A straight line leaves the photo untouched.
 tool-curves-control-luma_curve_shape-promise = How the curve runs between its points. Smooth is the smoothest but can oscillate when points are close; Balanced avoids that but is less smooth; No overshoot never goes beyond the neighboring points.
@@ -259,7 +257,7 @@ tool-curves-control-preserve_colours-promise = Keeps each pixel's color while th
 
 ## Levels
 
-tool-levels-description = Sets where black, middle gray and white fall, stretching the photo’s tones or shifting its mid-tones, on luminance or on each color channel. Reach for it to bring a flat photo to life or to correct a color cast.
+tool-levels-description = Sets where black, middle gray and white fall.
 tool-levels-control-luma_black-promise = The tone that becomes black; anything darker turns black too. Keeps colors.
 tool-levels-control-luma_grey-label = Gray
 tool-levels-control-luma_grey-full = Luma gray
@@ -298,30 +296,26 @@ tool-vignetting-control-vertical_centre-promise = Moves the middle of the vignet
 
 ## What each tool and utility is for (docs/gui.md, The header's tooltip)
 
-tool-highlight_reconstruction-description = Keeps clipped highlights from turning magenta and tries to recover their color. Reach for it when the brightest areas look flat or tinted.
 tool-highlight_reconstruction-control-method-promise = How the color of clipped highlights is rebuilt. Inpaint opposed restores it from the colors the sensor still recorded.
-tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue into full-color pixels. Usually left as it is: change it when fine detail shows mazes or false color.
+tool-demosaic-description = Turns the sensor’s mosaic into full-color pixels.
 tool-demosaic-control-method-promise = How the sensor's pattern is turned into color pixels.
-tool-dynamic_range-description = Fits the scene’s wide range of light into what a screen or print can show, so highlights roll off smoothly and colors look natural. Two methods: Sigmoid, the simpler, and AgX, inspired by Blender’s.
 tool-dynamic_range-control-method-promise = Which tone mapper turns the scene’s light into the picture: Sigmoid is the simpler, AgX gives finer control of highlights and colors
-tool-input_colour_profile-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
-tool-output_colour_profile-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
-tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color Calibration follows it unless you set the light there.
-tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
+tool-input_colour_profile-description = Takes the camera’s colors into the working space.
+tool-output_colour_profile-description = Converts the finished picture into the colors of the file you export.
+tool-white_balance-description = Sets the color of the light the photo was taken in.
 tool-exposure-control-exposure-promise = Brightens (+) or darkens (−) the whole photo, as if exposed differently in the camera, keeping colors and contrast. Raise it when the photo looks dark.
 tool-exposure-control-black_level_correction-promise = Recovers clipped near-black colors when lowered slightly. Do not use it to deepen blacks: use Black point in Dynamic Range with AgX.
 tool-exposure-setting-picker_target-promise = What the picker aims for when you pick an area: a middle gray, a lightness you set, or the brightness of an area from another photo.
-tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
-tool-haze_removal-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
-tool-primaries-description = Shifts the red, green and blue the photo's colors are built from, which moves every color made of them. Reach for it for broad, smooth color grading.
+tool-colour_calibration-description = Adapts the photo to the color of the light.
+tool-haze_removal-description = Clears haze and fog, bringing back contrast and color.
+tool-primaries-description = Shifts the red, green and blue every color is made of.
 tool-primaries-control-red_purity-promise = Makes colors built from red more saturated (+) or paler (−).
 tool-primaries-control-green_purity-promise = Makes colors built from green more saturated (+) or paler (−).
 tool-primaries-control-blue_purity-promise = Makes colors built from blue more saturated (+) or paler (−).
 tool-primaries-control-tint_hue-promise = The color that grays and whites are tinted towards. It changes nothing while Tint purity is 0.
 tool-primaries-control-tint_purity-promise = How strongly grays and whites take the tint's color.
 tool-soften-control-saturation-promise = How colorful the glow is. Lower it for a more muted glow.
-tool-vignetting-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the center.
-tool-scopes-description = Shows how the photo’s tones and colors are spread: histogram, waveform, RGB parade or vectorscope. Reach for it to judge exposure and color as you edit.
+tool-scopes-description = Shows how the photo’s tones and colors are spread.
 
 ## The Metadata tool.
 
@@ -331,3 +325,12 @@ tool-metadata-fact-date_digitised-label = Date digitized
 tool-metadata-fact-date_digitised-none = The camera recorded no date digitized
 tool-metadata-fact-colour_labels-label = Color labels
 tool-crop-cursor-crop-how = Drag a corner or edge to resize; Shift resizes about the center, keeping the proportions. Drag inside to move; Shift moves only vertically, { $command } only horizontally. Right-click resets the frame to the largest the aspect allows.
+
+## The header's tooltip: what a tool does and when to reach for it.
+tool-colour_calibration-when = To remove a color cast, as under street lights.
+tool-colour_balance-when = To give a photo its color mood.
+tool-colour_equalizer-description = Changes the hue, saturation and lightness of each color.
+tool-colour_equalizer-when = To turn greens, deepen blues, or keep one color alone.
+tool-primaries-when = For broad, smooth color grading.
+tool-vignetting-when = To draw the eye to the center.
+tool-scopes-when = To judge exposure and color as you edit.

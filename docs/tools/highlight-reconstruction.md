@@ -67,7 +67,7 @@ The tool owns every parameter of the operation: the method and the clipping thre
 
 Tool `highlight_reconstruction`, version 1. It works on the background only, as the whole raw stage does, and has no Auto.
 
-Its header's tooltip says what it is for (`tool-highlight_reconstruction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Keeps clipped highlights from turning magenta and tries to recover their colour. Reach for it when the brightest areas look flat or tinted."
+Its header's tooltip says what it does (`tool-highlight_reconstruction-description`, [gui.md](../gui.md#the-headers-tooltip)): "Keeps clipped highlights from turning magenta." It adds when to reach for it (`tool-highlight_reconstruction-when`): "When the brightest areas look flat or tinted."
 
 It is darktable's highlight reconstruction in the first pass (decision 2). darktable's page has no tabs, sections or presets of its own. Every control is in `gui_init`'s order under darktable's labels, each shown for the methods darktable shows it for (decision 29). Its tab is the Complete workspace's Raw, after Raw Black/White Point and before Demosaic, in processing order (decision 38; [README.md](README.md), Raw).
 

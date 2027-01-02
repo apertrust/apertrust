@@ -6,8 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 # The code is GPL; the fonts in assets/fonts are IBM Plex Sans, under the OFL; most icons
 # in assets/icons are derived from Lucide's, under the ISC License, and MIT for those
-# Lucide derived from Feather (assets/icons/LICENSE-Lucide).
-license = "GPL-3.0-or-later AND OFL-1.1 AND ISC AND MIT"
+# Lucide derived from Feather (assets/icons/LICENSE-Lucide); the tools' photos in
+# data/tool-photos are renders of raws under CC BY-SA 4.0.
+license = "GPL-3.0-or-later AND OFL-1.1 AND ISC AND MIT AND CC-BY-SA-4.0"
 repository.workspace = true
 publish.workspace = true
 
@@ -27,6 +28,9 @@ icu_decimal.workspace = true
 icu_locale_core.workspace = true
 icu_normalizer.workspace = true
 icu_provider.workspace = true
+# Decodes the photos of the tools' header tooltips, JPEG, on first use, with the
+# decoder the exporter uses.
+jpeg-decoder.workspace = true
 resvg.workspace = true
 serde.workspace = true
 thiserror.workspace = true

@@ -60,7 +60,7 @@ The tool drives one operation, `colorin` (camera RGB 28, [../ports/colorin.md](.
 
 Tool `input_colour_profile`, version 1. It works on the background only and has no Auto.
 
-Its header's tooltip says what it is for (`tool-input_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Takes the camera’s colours into the colour space every later tool works in. Usually left at the camera’s own matrix."
+Its header's tooltip says what it does (`tool-input_colour_profile-description`, [gui.md](../gui.md#the-headers-tooltip)): "Takes the camera’s colours into the working space." It adds when to reach for it (`tool-input_colour_profile-when`): "Usually left at the camera’s own matrix."
 
 It is darktable's input color profile in the first pass (decision 2). darktable's page has no tabs, sections or presets. It shows three controls in its `gui_init`'s order: Input profile, Working profile and Gamut clipping. Here they carry their labels in British English (decision 29). Its tab is the Complete workspace's Raw, after Demosaic and before Output Colour Profile (decision 38; [README.md](README.md), Raw). Essentials hides it.
 

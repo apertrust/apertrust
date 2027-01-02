@@ -77,7 +77,7 @@ The tool owns all 32 parameters of the operation `colorequal` ([../ports/coloreq
 
 Tool `colour_equalizer`, version 1. It works on layers, has no Auto and is switched (decision 32).
 
-Its header's tooltip says what it is for (`tool-colour_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the hue, saturation and lightness of each range of hues on its own. Reach for it to turn greens towards yellow, deepen blues or brighten skin."
+Its header's tooltip says what it does (`tool-colour_equalizer-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the hue, saturation and lightness of each colour." It adds when to reach for it (`tool-colour_equalizer-when`): "To turn greens, deepen blues, or keep one colour alone."
 
 It is darktable's color equalizer in the first pass (decision 2): darktable's page in its default layout, each curve's nodes on its graph, its controls in `gui_init`'s order, under labels in photographers' words.
 

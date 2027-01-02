@@ -102,7 +102,7 @@ mod viewer_bar;
 mod warning_row;
 mod wheel;
 
-pub use about::{About, Place};
+pub use about::{About, AboutTag, Tint};
 pub use action_row::ActionRow;
 pub use agx_curve::{AgxCurve, CurveEnd};
 pub use alert::{AlertBody, AlertResponse, ButtonOrder};

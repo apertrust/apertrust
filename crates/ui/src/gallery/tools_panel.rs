@@ -20,10 +20,10 @@ use egui::{Sense, Ui, vec2};
 
 use crate::Icon;
 use crate::components::{
-    About, Choice, ChoiceStyle, CollapsibleGroup, EndItem, FindBar, FindBarAction, LineRow,
-    LineStart, Mark, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, PickerButton, Place,
+    About, AboutTag, Choice, ChoiceStyle, CollapsibleGroup, EndItem, FindBar, FindBarAction,
+    LineRow, LineStart, Mark, PanelBody, PanelEdge, PanelEdgeAction, PanelTab, PickerButton,
     PlainGroup, Quad, Rocker, RockerForm, Section, SectionAction, SliderRow, Slot, TabBar,
-    TabBarAction, ToggleRow,
+    TabBarAction, Tint, ToggleRow,
 };
 use crate::popup::{Entry, Item, Submenu};
 use crate::theme::Theme;
@@ -122,10 +122,11 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
         .pinned(|ui| {
             let tr = |id: &str| crate::tr(ui.ctx(), id);
             let scopes = About {
-                description: tr("tool-scopes-description"),
-                kind: Some(tr("tool-kind-utility")),
-                place: Some(Place::Measures(tr("tool-works-display"))),
-                facts: None,
+                what: tr("tool-scopes-description"),
+                when: tr("tool-scopes-when"),
+                tag: None,
+                guide: true,
+                photo: None,
             };
             let out = Section::new("Scopes", open[0])
                 .about(scopes)
@@ -178,19 +179,17 @@ pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
                 if title == "Exposure" {
                     // Its header's tooltip, as the app gives every tool's.
                     let tr = |id: &str| crate::tr(ui.ctx(), id);
-                    let facts = [
-                        "linear-rgb-scene-referred",
-                        "linear-rgb",
-                        "linear-rgb-scene-referred",
-                    ]
-                    .map(|fact| tr(&format!("tool-fact-{fact}")));
                     section = section
                         .tabs(&["Basic", "Advanced"], exposure_tab)
                         .about(About {
-                            description: tr("tool-exposure-description"),
-                            kind: Some(tr("tool-kind-corrective-and-creative")),
-                            place: Some(Place::WorksOn(tr("tool-works-scene"))),
-                            facts: Some(facts),
+                            what: tr("tool-exposure-description"),
+                            when: tr("tool-exposure-when"),
+                            tag: Some(AboutTag {
+                                text: tr("tool-tag-scene"),
+                                tint: Tint::Scene,
+                            }),
+                            guide: true,
+                            photo: None,
                         });
                 }
                 let out = section.show(ui, |ui| {

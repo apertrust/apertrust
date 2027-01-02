@@ -831,6 +831,7 @@ dependencies = [
  "icu_normalizer",
  "icu_provider",
  "image",
+ "jpeg-decoder",
  "resvg",
  "serde",
  "thiserror 2.0.27",

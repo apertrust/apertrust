@@ -78,6 +78,8 @@ rin = "rin"
 thr = "thr"
 # Fractions: 1420ths, 65536ths.
 ths = "ths"
+# A photographer's name, in data/tool-photos/photos.toml.
+severeid = "severeid"
 # Slugs drop the apostrophe: the library's code, the first pass's picker.
 librarys = "librarys"
 passs = "passs"

@@ -479,6 +479,35 @@ pub struct Colors {
     /// edit file that could not be read.
     #[serde(with = "hex")]
     pub warning_on_thumb_scrim: Color32,
+    /// The hairline above a header tooltip's link: white at 14% in the dark themes, the
+    /// light theme's `divider`.
+    #[serde(with = "hex")]
+    pub about_rule: Color32,
+    /// A header tooltip's tags, the pill saying where a tool works, told apart by their
+    /// lightness as well as their hue: Raw data a neutral grey, Captured light a blue
+    /// green, Final tones a violet, and Captured light → Final tones the one running into
+    /// the other (`about_tag_scene` to `about_tag_display`). Each with its text.
+    #[serde(with = "hex")]
+    pub about_tag_raw: Color32,
+    #[serde(with = "hex")]
+    pub about_tag_raw_text: Color32,
+    #[serde(with = "hex")]
+    pub about_tag_scene: Color32,
+    #[serde(with = "hex")]
+    pub about_tag_scene_text: Color32,
+    #[serde(with = "hex")]
+    pub about_tag_display: Color32,
+    #[serde(with = "hex")]
+    pub about_tag_display_text: Color32,
+    /// The text of the tag that runs from Captured light to Final tones, on both its ends.
+    #[serde(with = "hex")]
+    pub about_tag_scene_to_display_text: Color32,
+    /// Under the Before and After labels and the turn badge a header tooltip's photo
+    /// carries: black at 55% in every theme, with its text.
+    #[serde(with = "hex")]
+    pub about_photo_label: Color32,
+    #[serde(with = "hex")]
+    pub about_photo_label_text: Color32,
     /// darktable's colour labels, in its order (red, yellow, green, blue, purple): the
     /// circle under a thumbnail and the marks of its list. Readable as a control on the
     /// panels in each theme.
@@ -724,34 +753,59 @@ pub struct OverlaySizes {
 }
 
 /// A section header's tooltip's own sizes, in points (`docs/gui.md`, The header's
-/// tooltip): its widths and where it goes, its padding, and its grid of rows. Its other
-/// sizes are the scale's: 8 points from the panel and between its columns
-/// (`spacing.m`), 4 under the header (`spacing.xs`), 2 under a cut name (`spacing.xxs`).
+/// tooltip): its width and where it goes, its padding, the gaps between its parts, its
+/// tag, its photo and its link. Its other sizes are the scale's: 8 points from the panel
+/// (`spacing.m`), 4 under the header inside it (`spacing.xs`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AboutSizes {
-    /// The widest it is beside the Tools panel, about 55 characters a line: 340.
+    /// How wide it is beside the Tools panel: its photo and the padding at each side, 260.
     pub width: f32,
-    /// The widest it is under the header, in a narrow window: 304.
-    pub narrow_width: f32,
-    /// The room beside the panel under which it goes under the header: 336.
+    /// The room beside the panel under which it goes inside the panel: its width and the
+    /// 8 points from the panel, 268.
     pub room: f32,
-    /// Its padding at its sides, 10, and at its foot, 9; at its top `spacing.m`.
+    /// Inside the panel, how far in from each side it hangs, and under the header: 4.
+    pub inside: f32,
+    /// Its padding at its sides, 10, its top, 8, and its foot, 9.
     pub padding_x: f32,
+    pub padding_top: f32,
     pub padding_bottom: f32,
-    /// The line height of its description and rows, 17, of a cut name, 18, and of
-    /// darktable's quieter lines, 15.
+    /// The line height of its words, 17, and of the name, 18.
     pub line: f32,
     pub name_line: f32,
-    pub quiet_line: f32,
-    /// Between the hairline and the first row, 7; between rows, 3; and more above
-    /// darktable's lines, 5. Above the hairline, `spacing.m`.
-    pub rule_below: f32,
-    pub row_gap: f32,
-    pub quiet_gap: f32,
-    /// The icons' column, 13, and the labels' least width, 64.
-    pub icon_column: f32,
-    pub label_column: f32,
+    /// What it does 3 under the name; the photo 8 under that; when to reach for it 7 under
+    /// the photo, and 3 under what it does where it has no photo; the hairline 8 under that.
+    pub what_gap: f32,
+    pub photo_gap: f32,
+    pub when_gap: f32,
+    pub link_gap: f32,
+    /// Under the hairline, 7, and the hairline's own width, 0.5.
+    pub link_top: f32,
+    pub rule: f32,
+    /// The link's icon, 12, and the gap after it, 5.
+    pub link_icon: f32,
+    pub link_icon_gap: f32,
+    /// The tag's height, 18, its corner, 9, and its padding at its sides, 7.
+    pub tag_height: f32,
+    pub tag_radius: f32,
+    pub tag_padding_x: f32,
+    /// The photo's width and height, 240 and 160, and its corners, 4.
+    pub photo_width: f32,
+    pub photo_height: f32,
+    pub photo_radius: f32,
+    /// The labels on the photo, Before and After: the type's size, 10, its line, 14, the
+    /// padding at their sides, 5, their corners, 3, and their distance from the photo's
+    /// edges, 5.
+    pub label_text: f32,
+    pub label_line: f32,
+    pub label_padding_x: f32,
+    pub label_radius: f32,
+    pub label_inset: f32,
+    /// The round badge of a photo that is turned: its size, 26, its icon, 16, and its
+    /// distance from the photo's top right corner, 6.
+    pub badge: f32,
+    pub badge_icon: f32,
+    pub badge_inset: f32,
 }
 
 /// The shadow beneath menus, drawn popups and tooltips, in points.
@@ -1222,6 +1276,43 @@ impl Theme {
                 CONTROL,
             ),
             ("frame_ring", c.frame_ring, "surface", c.surface, CONTROL),
+            // A header tooltip's tags: their text on each tint, the one that runs from
+            // Captured light to Final tones on both of its ends.
+            (
+                "about_tag_raw_text",
+                c.about_tag_raw_text,
+                "about_tag_raw",
+                c.about_tag_raw,
+                self.text_ratio(),
+            ),
+            (
+                "about_tag_scene_text",
+                c.about_tag_scene_text,
+                "about_tag_scene",
+                c.about_tag_scene,
+                self.text_ratio(),
+            ),
+            (
+                "about_tag_display_text",
+                c.about_tag_display_text,
+                "about_tag_display",
+                c.about_tag_display,
+                self.text_ratio(),
+            ),
+            (
+                "about_tag_scene_to_display_text",
+                c.about_tag_scene_to_display_text,
+                "about_tag_scene",
+                c.about_tag_scene,
+                self.text_ratio(),
+            ),
+            (
+                "about_tag_scene_to_display_text",
+                c.about_tag_scene_to_display_text,
+                "about_tag_display",
+                c.about_tag_display,
+                self.text_ratio(),
+            ),
             ("label_red", c.label_red, "surface", c.surface, CONTROL),
             (
                 "label_yellow",
@@ -1528,6 +1619,19 @@ impl Theme {
             ("thumb_scrim", c.thumb_scrim),
             ("text_on_thumb_scrim", c.text_on_thumb_scrim),
             ("warning_on_thumb_scrim", c.warning_on_thumb_scrim),
+            ("about_rule", c.about_rule),
+            ("about_tag_raw", c.about_tag_raw),
+            ("about_tag_raw_text", c.about_tag_raw_text),
+            ("about_tag_scene", c.about_tag_scene),
+            ("about_tag_scene_text", c.about_tag_scene_text),
+            ("about_tag_display", c.about_tag_display),
+            ("about_tag_display_text", c.about_tag_display_text),
+            (
+                "about_tag_scene_to_display_text",
+                c.about_tag_scene_to_display_text,
+            ),
+            ("about_photo_label", c.about_photo_label),
+            ("about_photo_label_text", c.about_photo_label_text),
             ("label_red", c.label_red),
             ("label_yellow", c.label_yellow),
             ("label_green", c.label_green),

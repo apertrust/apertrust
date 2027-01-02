@@ -43,6 +43,7 @@ pub mod testing;
 mod textures;
 pub mod theme;
 mod tip;
+pub mod tool_photos;
 pub mod touch;
 
 use std::sync::Arc;

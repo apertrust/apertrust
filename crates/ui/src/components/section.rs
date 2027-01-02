@@ -88,6 +88,9 @@ pub enum SectionAction {
     /// ([`Section::movable`]): one place up or down in its list, the app's to carry out.
     MoveUp,
     MoveDown,
+    /// A click on the link of the header's tooltip ([`Section::about`]): open the tool's
+    /// page in the Guide, as Help does, the app's to carry out.
+    Guide,
 }
 
 /// What the section reports: the user's actions, and whether the photo should show
@@ -830,12 +833,15 @@ impl<'a> Section<'a> {
                 Asked::No
             };
             let dismiss = about::dismissed(ui, self.peek);
-            if about::shows(ui, id, asked, dismiss) || held {
-                about::paint(ui, id, about, cut.then_some(self.title), header);
+            if (about::shows(ui, id, asked, dismiss) || held)
+                && about::paint(ui, id, about, self.title, header)
+            {
+                output.actions.push(SectionAction::Guide);
             }
             // Worded only while a screen reader listens: the builder runs only then.
-            ui.ctx()
-                .accesskit_node_builder(id, |node| node.set_description(about.said(&tr)));
+            ui.ctx().accesskit_node_builder(id, |node| {
+                node.set_description(about.said(&tr, self.title, cut));
+            });
         } else {
             let tip = say("section-toggle");
             drop(toggle.tip(if cut {

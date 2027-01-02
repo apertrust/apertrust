@@ -6,7 +6,7 @@
 
 Tones is the tool `tones`, version 1, over `tones`, an operation of Apertrust's own in `crates/op/tones` (decision 131; [Status](#status)). It is not a darktable module. The person gets four sliders, Highlights, Shadows, Whites and Blacks, usable without setup and the same on every photo. The Tone Equalizer stays for the depth one level down.
 
-- **What it is for:** its header's tooltip (`tool-tones-description`) says: "Brightens or darkens the photo's highlights, shadows, whites and blacks, each placed by the photo's own range. Reach for it after Exposure."
+- **What it is for:** its header's tooltip (`tool-tones-description`, `tool-tones-when`) says: "Brightens or darkens the highlights, shadows, whites and blacks." After Exposure, to balance the light.
 - **Where it runs:** at working space 44.5, after RGB levels and before the tone mapper, scene-referred, so every slider acts on what the tone mapper receives. An unedited photo does not run it: it is planned while the tool is on.
 - **Where it is shown:** in the Adjust tab, after Dynamic Range, in the one order the built-in workspaces share. Essentials shows it and hides the Tone Equalizer; Complete hides it and shows the Tone Equalizer ([README.md](README.md#adjust)).
 - **Switched** (decision 32): it is off on a new photo and renders nothing. Any write of a control turns it on, whatever the value. `Enable` turns it off and keeps its values. The tool's reset turns it off and clears them. Resetting one control leaves it on.
@@ -76,7 +76,7 @@ The tool has one untitled tab with no groups. Each control binds the `tones` par
 
 Tool `tones`, version 1. It is switched (decision 131). Its auto adjust writes all four sliders from the photo's range, planned ([Auto adjust](#auto-adjust); decision 147).
 
-Its header's tooltip says what it is for (`tool-tones-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo's highlights, shadows, whites and blacks, each placed by the photo's own range. Reach for it after Exposure."
+Its header's tooltip says what it does (`tool-tones-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the highlights, shadows, whites and blacks." It adds when to reach for it (`tool-tones-when`): "After Exposure, to balance the light."
 
 It is a tool over an operation of Apertrust's own in the first pass, not a darktable module (decision 131): Highlights, Shadows, Whites and Blacks, four sliders a person uses without setup, the same on every photo. The Tone Equalizer stays for the depth one level down.
 

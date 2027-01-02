@@ -85,7 +85,7 @@ Light is a preset row with the picker ◎ at its end. Temperature and Tint sit u
 
 Tool `white_balance`, version 2. Background only. Its auto adjust is a compute over an estimator of Apertrust's own, the light along the daylight locus under which the most of the photo comes out grey ([Auto adjust](#auto-adjust); decision 156); Light's Auto comes with the page over darktable 5.8.
 
-Its header's tooltip says what it is for (`tool-white_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "The colour of the light the photo was taken in, so white comes out white."
+Its header's tooltip says what it does (`tool-white_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets the colour of the light the photo was taken in." It adds when to reach for it (`tool-white_balance-when`): "When white does not look white."
 
 It is darktable's white balance module as its page has it, over the raw-stage `temperature` operation (raw 3, `docs/ports/temperature.md`; decision 27). Every raw runs the operation, so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
