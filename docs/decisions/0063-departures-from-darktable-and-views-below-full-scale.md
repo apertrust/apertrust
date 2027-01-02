@@ -13,6 +13,7 @@ During the migration a port renders what darktable's export renders ([0061](0061
 
 - Where an agreed difference changes what the export renders, darktable's behaviour stays behind a setting only the golden harness reaches, never in a schema, an edit or a tool, so the cases still check everything else against darktable. The difference's size is measured and stated in the spec and the published results.
 - Differences within a case's tolerance (fp32 redesigns, guards, evaluation order), and choices where darktable's own result is not reproducible, are not departures.
+  - The colour equalizer's short blur is such an fp32 redesign: up to σ 1.75 its Gaussians run as darktable's recursion's own impulse response, cut at 1e-7, a filter of a few taps, which gives darktable's blur within f32's rounding (`docs/ports/colorequal.md`, The Gaussians). Above σ 1.75 they run the recursion.
 - The rule belongs to the migration: after it a processing change is a baseline change ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)).
 
 **The agreed differences,** each listed in its spec or tool page:
