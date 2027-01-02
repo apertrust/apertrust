@@ -152,10 +152,11 @@ Apertrust has no focused tool: this replaces darktable's module focus (`commit_p
   - Esc with no drag under way (during one it gives the drag up and the mode stays on);
   - another cursor or photo mode;
   - another tool's control, preset, reset or rocker;
+  - Crop's own reset, its ↺;
   - the whole edit's reset;
   - a style applied or cleared, or a copied edit applied;
   - Crop's own: Enter with nothing focused but the photo or the frame, or a double-click inside the frame.
-- **Leaving commits nothing:** each drag was a step at its release. The mode stays on across photos, zooms, Crop's own controls, Undo and Redo, and is never saved.
+- **Leaving commits nothing:** each drag was a step at its release. The mode stays on across photos, zooms, Crop's own controls, a control's reset among them, Undo and Redo, and is never saved.
 - **The view:** crop's manifest lists `uncropped` in `photo_mode_views`; under it the live frame plans the photo whole, crop no pass, as darktable's focused pipe renders the whole image. An export, a thumbnail and the golden harness never get it.
 - **A drag of the frame runs no processing.** Under that view the margins feed no pass, so each step plans the live frame as shown. At Fit and zoomed past it the session renders and publishes nothing, telling the step's values and marks at once ([engine.md](../engine.md#drags)). Leaving the photo mode changes the view, so the next frame is the cropped one.
 - **The frame:** one `Outline` mark of the window's corners, `Style::Frame`, grabbing. Outside it the photo is darkened. Its handles are at the corners and edges, the grabbed one held while dragged.
@@ -198,7 +199,8 @@ Apertrust has no focused tool: this replaces darktable's module focus (`commit_p
     - the pointer;
     - where the guides go (`App::guides_in_frame`, not their drawing);
     - the live region;
-    - another tool's change ending it and Crop's own keeping it.
+    - another tool's change ending it and Crop's own keeping it;
+    - Crop's ↺ ending it, as another tool's does, and a control's reset keeping it (`reset_cursors.rs`).
   - The frame's snapshots at rest and dragged in both themes and zoomed, `crop-frame-*` (`photo_modes/tests.rs`).
 
 ### Sliders against darktable
