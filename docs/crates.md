@@ -1078,6 +1078,15 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
 - The save state shows in the Toolbar only when a save goes wrong: Saving… after about two seconds, Not saved with its warning after a failed write ([gui.md](gui.md#the-edit-saved)).
 - A photo whose edit a newer Apertrust wrote is drawn with its controls and resets disabled, the caption's view-only mark saying so, its tooltip which version wrote the edit (decision 43). One on a camera card likewise, the tooltip naming the card (`photo-view-only-card`), and a card folder's cells carry the view-only lock (`FolderState::card`, decision 85).
 
+#### Notices
+
+`src/notices.rs` (decision 118; [gui.md](gui.md#notices-and-states)), pure logic that nothing posts to or draws yet:
+
+- **The queue,** `Notices`, on the shell: `post` (a `Post`, which shows or withdraws), `withdraw`, `close`, `attend` (the plates under the pointer and the keyboard focus), `tick` with the time and whether the lane can be seen, and `plates`, the bottom lane's, the upper first, with the count waiting.
+- **A notice's message** is the session's `jobs::Message`, worded by whoever draws it.
+- **Echoes** are not held until the top lane is built.
+- `check` refuses an action the registry lacks, an echo with an action and a problem with no key; a debug build panics on posting one.
+
 #### Menus
 
 In `src/menus/`, by what each menu belongs to: `bar.rs` the menu bar's model and the menu button's menu, `context.rs` the context menus, `panel.rs` the Tools panel's menus and `toolbar.rs` the Toolbar's; `menus.rs` re-exports what the app calls. Each file's tests are beside it (decision 119), `bar/tests.rs` and the rest, and `menus/tests.rs` holds the choice's by id alone; `testing::menus` holds what several share, the platforms, the actions the menu bar holds, the state in which everything built can run, and a drawn menu's lines.
@@ -1308,7 +1317,7 @@ The session's events enter the app in one place (decision 59, `src/mirror.rs`): 
 - **Colour pickers** (decision 79; [pickers.md](pickers.md)): each other tool's pickers drawn as its pick lands; and the Colour picker, a utility tool, hidden by default, its place to be decided, with its cursor group in the well, `ColourPickerCursors` through `CursorOwner` (decision 104's 104.8).
 - **One tool model** (decision 93; [docs/gui.md](gui.md#one-tool-model)): Import's presets (decision 106); `overlay` and `pointer`, provided as no-ops, when a utility draws over the photo.
 - **The Export tool** (decision 90; [docs/gui.md](gui.md#the-export-tool)): the preview's in-view rule; Collections' Import….
-- **Notices** (decision 118; [docs/gui.md](gui.md#notices-and-states)): `src/notices.rs` with `Notice`, `Post` and the queue `Notices` on the shell, posted through `Intent::Notice` and the mirror's `Reaction::Notice`, and drawn by `apertrust-ui`'s `NoticeLanes`. They replace the mirror's `notice`, the shell's `status` and `batch_notice`, `viewer_words` keeping only the Viewer's own words where no photo is drawn. Then come the fade while dragging or comparing and `notices.stay`, echoes from the dispatcher, Rendering… in the caption and the zoom value's warning, and `Event::Notice`.
+- **Notices** (decision 118; [docs/gui.md](gui.md#notices-and-states)): the built queue ([Notices](#notices)) posted to through `Intent::Notice` and the mirror's `Reaction::Notice`, and drawn by `apertrust-ui`'s `NoticeLanes`. They replace the mirror's `notice`, the shell's `status` and `batch_notice`, `viewer_words` keeping only the Viewer's own words where no photo is drawn. Then come the fade while dragging or comparing and `notices.stay`, echoes from the dispatcher, Rendering… in the caption and the zoom value's warning, and `Event::Notice`.
 
 ### apertrust-ui
 

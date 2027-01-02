@@ -96,6 +96,7 @@ mod metadata;
 mod mirror;
 mod more;
 mod moved;
+mod notices;
 mod opening;
 mod overlays;
 mod package;
@@ -746,6 +747,9 @@ struct Shell {
     /// Where a temperature sits along its slider's track, `edit.temperature_scale`: the
     /// place of a value only, never the edit.
     temperature_scale: apertrust_tools::TemperatureScale,
+    /// The notices' queue: what the bottom lane shows and for how long (decision 118).
+    #[expect(dead_code, reason = "posted to from #2509")]
+    notices: notices::Notices,
     /// What the Scopes section shows, as the user left it.
     scopes: ScopeView,
     /// How the Browser shows the folder: its sort and its thumbnails' size.
@@ -902,6 +906,7 @@ impl Shell {
             show_as_sliders: settings.edit.show_as_sliders.clone(),
             two_views_open_in: settings.two_views_open_in,
             temperature_scale: settings.edit.temperature_scale,
+            notices: notices::Notices::default(),
             scopes: settings.scopes,
             browser: settings.browser,
             grid: shell::GridView::default(),
