@@ -2,7 +2,7 @@
 
 ## Context
 
-A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the tool is for. Today it holds a description of two or three sentences, then a grid of Kind, Works on and darktable's Input, Process and Output lines. It is hard to read quickly: the grid is facts for people who already know darktable, and nothing shows what the tool does to a photo. The tooltip sits beside the Tools panel, over the photo, and that place stays.
+A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the tool is for. A person reads it at a glance while choosing a tool, so it has to show what the tool does to a photo in a few words, in terms that don't need darktable's vocabulary. It sits beside the Tools panel, over the photo, and that place stays.
 
 ## Decision
 
@@ -14,7 +14,7 @@ A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the 
    - **Captured light → Final tones:** input scene-referred, output display-referred;
    - **Final tones:** input and output display-referred.
 
-   The tag comes from the tool's facts through the mapping that gives Works on today. Curves and Levels take it from their Works on choice. A utility has no tag. Where the name and the tag don't both fit, the tag goes on its own line under the name, still at the right. Each tag's tint is told apart by its lightness as well as its hue.
+   The tag comes from the tool's Works on fact. Curves and Levels take it from their Works on choice. A utility has no tag. Where the name and the tag don't both fit, the tag goes on its own line under the name, still at the right. Each tag's tint is told apart by its lightness as well as its hue.
 3. **What it does,** one line in `text_strong`, at most two in a longer language.
 4. **A photo,** 240 × 160 points, 3:2, with 4-point corners:
    - **split down the middle** for a tool that changes the look: the tool off on the left half, on on the right, with Before and After in its bottom corners;
@@ -29,15 +29,15 @@ A tool's header tooltip ([gui.md](../gui.md#the-headers-tooltip)) says what the 
 
 **Its size and place:**
 - 260 points wide: the photo and 10 points of padding at each side.
-- Beside the Tools panel, over the photo, its top level with the header's, 8 points from the panel's edge, as now.
+- Beside the Tools panel, over the photo, its top level with the header's, 8 points from the panel's edge.
 - Where that side has under 268 points, it hangs 4 points under the header inside the panel, 4 points in from each side. There it takes the panel's width less those 8 points, at most the 260 it has beside the panel, and the photo scales with it, still 3:2: 232 wide and 212 × 141 at the panel's narrowest, 240. The cap keeps a wide panel from making a tooltip so tall that it flips above the header and covers the panel's tab bar.
 
 **The link can be reached:**
-- The tooltip shows after 0.6 s at rest on the header, as now, and moving to the next header within 0.4 s shows the next at once.
+- The tooltip shows after 0.6 s at rest on the header, and moving to the next header within 0.4 s shows the next at once.
 - When the pointer leaves the header, the tooltip stays for 0.4 s, long enough to cross the gap. It stays while the pointer is inside it.
 - It goes 0.4 s after the pointer has left both, or at once on Esc, a click elsewhere, a scroll or a key.
 - The link is the one part that acts on a click. A click anywhere else in the tooltip does nothing and doesn't close it, nor reaches the photo under it. The tooltip never takes the focus.
-- From the keys, Help (`help`) opens the Guide page of the tool whose header has the focus, as it does now, with no default key: F1 to F5 are the colour labels.
+- From the keys, Help (`help`) opens the Guide page of the tool whose header has the focus, with no default key: F1 to F5 are the colour labels.
 
 **Screen readers** hear what it does, when to reach for it, the tag and the link. They hear the name only where the header cuts it, since the header has already said it. The photo is silent, because the first line says what it shows.
 
