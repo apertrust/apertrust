@@ -560,6 +560,7 @@ fn a_tight_window_of_a_large_photo_fits_where_its_developed_image_would_not() {
         buffer: u64::MAX,
         offset_alignment: 256,
         budget: pipeline::BUDGET,
+        tile_viewport: false,
     };
     let plan = |window: Window, pipe| {
         let mut instances = raw.instances();
@@ -1721,6 +1722,7 @@ fn plans_without_geometry() -> Vec<(&'static str, Plan)> {
         buffer: u64::MAX,
         offset_alignment: 256,
         budget: pipeline::BUDGET,
+        tile_viewport: false,
     };
     let plan = |raw: &Raw, pipe: Pipe, limits: &Limits| {
         pipeline::plan(&raw.instances(), &raw.image(), raw.sensor(), pipe, limits).unwrap()
@@ -1946,6 +1948,7 @@ fn a_plan_without_a_resample_is_planned_as_before() {
         buffer: u64::MAX,
         offset_alignment: 256,
         budget: pipeline::BUDGET,
+        tile_viewport: false,
     };
     let viewport = Pipe::Viewport {
         width: 40,

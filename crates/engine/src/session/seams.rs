@@ -165,6 +165,12 @@ pub(super) struct Seams {
     pub(super) fail_histogram: bool,
     /// Whether a stale frame's refresh raises a GPU error.
     pub(super) poison_refresh: bool,
+    /// Whether the next build of the fitted pipeline finds no memory, once, as a GPU
+    /// without room for its plan's buffers.
+    pub(super) fitted_out_of_memory: bool,
+    /// Whether a detail was kept as each build of the fitted pipeline started, beside
+    /// whose source the build made its buffers.
+    pub(super) fitted_beside_detail: Vec<bool>,
     /// The budget and the target a slider drag's scale is chosen with, in milliseconds,
     /// in place of `DRAG_BUDGET` and `DRAG_TARGET`, so a test's small photo lowers
     /// (decision 132). With none, a test's drag is never lowered, whatever the GPU's

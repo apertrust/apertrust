@@ -1362,6 +1362,7 @@ const SMALL: Limits = Limits {
     buffer: u64::MAX,
     offset_alignment: 256,
     budget: u64::MAX,
+    tile_viewport: false,
 };
 
 #[test]
@@ -1657,9 +1658,9 @@ fn the_detail_counts_in_the_viewports_budget() {
     // A fitted viewport and a zoomed detail of 256 × 256 at 100% over its demosaic
     // image (decision 99): where the detail takes them past the budget, the fitted
     // plan, planned again within what `fitted_beside` gives, tiles, and both then fit;
-    // where both fit, where the fitted plan alone passes the budget, where it tiles
-    // already, and where an operation keeps a whole-image result at full resolution,
-    // nothing gives way.
+    // where both fit, where it tiles already, as it does at Fit where it passes the
+    // budget alone (decision 14), and where an operation keeps a whole-image result at
+    // full resolution, nothing gives way.
     let image = ImageContext::full(1000, 700);
     let sensor = ImageDesc::new(1000, 700, Format::Mosaic16);
     let pipe = Pipe::Viewport {
@@ -1692,12 +1693,13 @@ fn the_detail_counts_in_the_viewports_budget() {
         budget,
         ..Limits::NONE
     };
-    // Both fit, or the fitted plan alone passes the budget: nothing gives way.
+    // Both fit: nothing gives way. The fitted plan alone passes the budget: it tiles at
+    // Fit already, and gives way no further.
     assert_eq!(fitted_beside(&fitted, own, &within(both)), None);
-    assert_eq!(
-        fitted_beside(&fitted, own, &within(fitted.bytes() - 1)),
-        None
-    );
+    let alone = within(fitted.bytes() - 1);
+    let at_fit = super::plan(&instances, &image, sensor, pipe, &alone).unwrap();
+    assert!(at_fit.tiled.is_some());
+    assert_eq!(fitted_beside(&at_fit, own, &alone), None);
     // The detail takes them past it, by a byte or by all but the fitted plan's own.
     for budget in [both - 1, fitted.bytes()] {
         let given = fitted_beside(&fitted, own, &within(budget)).expect("a smaller budget");
@@ -1717,11 +1719,11 @@ fn the_detail_counts_in_the_viewports_budget() {
 #[test]
 fn a_fitted_viewport_beside_a_detail_never_tiles_below_its_floor() {
     // Demosaic's planes at full resolution, 16 bytes a pixel, which the untiled plan
-    // holds and the tiled one only a tile's worth of, and a detail larger than
-    // demosaic's image, as a round's whole-image results are. With no budget left
-    // beside the detail, the tiles still get a sixteenth of demosaic's image: tiles
-    // larger than with nothing, and the floor adding at most that to what the detail
-    // takes past the budget (#839).
+    // holds and the tiled one only a tile's worth of, and a detail that takes the whole
+    // budget, as a round's whole-image results can. With nothing left beside the
+    // detail, the tiles still get a sixteenth of demosaic's image: tiles larger than the
+    // smallest, the floor adding at most that to what the detail takes past the budget
+    // (#839).
     let image = ImageContext::full(1000, 700);
     let sensor = ImageDesc::new(1000, 700, Format::Mosaic16);
     let pipe = Pipe::Viewport {
@@ -1744,28 +1746,66 @@ fn a_fitted_viewport_beside_a_detail_never_tiles_below_its_floor() {
     let full = fitted.operations[fitted.cached[0]]
         .output_desc
         .buffer_size();
-    let own = full + (1 << 20);
     let budget = fitted.bytes();
     let within = Limits {
         budget,
         ..Limits::NONE
     };
-    let given = fitted_beside(&fitted, own, &within).expect("the detail passes the budget");
-    assert_eq!(given.budget, full / 16, "the tiles' floor alone");
+    let given = fitted_beside(&fitted, budget, &within).expect("the detail passes the budget");
+    assert_eq!(given.budget, 0, "nothing left beside the detail");
     let floored = plan(given.budget);
-    let nothing = plan(0);
-    assert!(floored.tiled.is_some() && nothing.tiled.is_some());
-    let passes = |plan: &Plan| plan.passes().count();
+    let tiled = floored.tiled.clone().expect("a tiled viewport");
+    let smallest = viewport_tiles([1000, 700], [300, 200], SMALLEST_TILE).len();
     assert!(
-        passes(&floored) < passes(&nothing),
-        "larger tiles: {} passes, against {}",
-        passes(&floored),
-        passes(&nothing)
+        tiled.len() / 3 < smallest,
+        "larger tiles: {} tiles, against {smallest} of the smallest",
+        tiled.len() / 3
     );
-    // Past the budget by at most the detail's own overrun, `own + others - budget`, and
-    // the floor: the fitted pipeline beside it holds its other buffers and the tiles.
-    let others = budget - full;
-    assert!(floored.bytes() <= others + full / 16);
+    // Past what is left, nothing, by the plan's buffers outside its tiles and at most the
+    // floor.
+    assert!(floored.tile_bytes() <= full / 16);
+}
+
+#[test]
+fn a_viewport_whose_untiled_plan_passes_the_budget_tiles_within_it() {
+    // Demosaic's scratch at full resolution, as RCD's planes (26 bytes a pixel) and
+    // Markesteijn's (96), past the budget though demosaic's image alone is within it:
+    // the viewport tiles (decision 14), its plan within the budget, its tiles' own
+    // buffers within what its other buffers leave; at the untiled plan's own size it
+    // runs whole.
+    let image = ImageContext::full(1000, 700);
+    let sensor = ImageDesc::new(1000, 700, Format::Mosaic16);
+    let pipe = Pipe::Viewport {
+        width: 300,
+        height: 200,
+    };
+    for per_pixel in [26, 96] {
+        let [prepare_raw, mut demosaic, exposure, tone] = tiled_chain();
+        demosaic.scratch_per_pixel = Some(per_pixel);
+        let chain = [&prepare_raw, &demosaic, &exposure, &tone];
+        let instances: Vec<Instance> = chain.iter().map(|&op| instance(op)).collect();
+        let plan = |budget| {
+            let limits = Limits {
+                budget,
+                ..Limits::NONE
+            };
+            super::plan(&instances, &image, sensor, pipe, &limits).unwrap()
+        };
+        let untiled = plan(Limits::NONE.budget);
+        assert!(untiled.tiled.is_none());
+        let full = untiled.operations[untiled.cached[0]].output_desc;
+        assert_eq!(full.format, Format::Rgba);
+        let (whole, image_alone) = (untiled.bytes(), full.buffer_size());
+        assert!(plan(whole).tiled.is_none(), "{per_pixel} bytes a pixel");
+        // Past it by a byte, by a quarter and by a half, the image alone always within.
+        for budget in [whole - 1, whole - whole / 4, whole - whole / 2] {
+            assert!(image_alone <= budget);
+            let tiled = plan(budget);
+            let at = format!("{per_pixel} bytes a pixel, at {budget}");
+            assert!(tiled.tiled.is_some(), "{at}");
+            assert!(tiled.bytes() <= budget, "{at}: {}", tiled.bytes());
+        }
+    }
 }
 
 #[test]

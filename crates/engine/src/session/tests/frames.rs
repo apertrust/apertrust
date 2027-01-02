@@ -504,6 +504,54 @@ fn a_session_plans_within_the_budget_it_is_given() {
     remove(&path);
 }
 
+/// A budget demosaic's image fits but the untiled fitted plan's buffers, its scratch
+/// among them, pass: the viewport tiles, taking less, to the untiled session's frame bit
+/// for bit (decision 14), over Bayer and X-Trans photos, upright and turned by their
+/// orientation, whose flip puts a geometry in the plan. On a photo this small the raw
+/// stage's buffers and the viewport's alone can pass the budget.
+#[test]
+fn a_fitted_viewport_past_the_budget_tiles_to_the_same_frame() {
+    let plan = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let pipeline = open.viewport.pipeline.as_ref().expect("a pipeline");
+        pipeline.plan().clone()
+    };
+    for name in [
+        "photo.ARW",
+        "xtrans.ARW",
+        "portrait.ARW",
+        "portrait-xtrans.ARW",
+    ] {
+        let path = scratch("fitted-past-the-budget").with_file_name(name);
+        let mut whole = Driven::new(&[&Sample]);
+        let events = whole.open(&path);
+        let open = whole.engine.open.as_ref().expect("a photo open");
+        let cfa = (open.image.camera.as_ref()).and_then(|camera| camera.cfa.as_ref());
+        let x_trans = cfa.is_some_and(|pattern| pattern.width == 6);
+        assert_eq!(x_trans, name.contains("xtrans"), "{name}");
+        let expected = frame(&whole.gpu, &events);
+        let untiled = plan(&whole);
+        assert!(untiled.tiled.is_none(), "{name}");
+        let (bytes, _, reserved) = taken(&whole);
+        let image = (untiled.operations[untiled.cached[0]].output_desc).buffer_size();
+        assert!(image < bytes, "{name}");
+        // Past the budget by a byte, and by half of what demosaic's image leaves of it.
+        for budget in [bytes - 1, image + (bytes - image) / 2] {
+            let mut small = Driven::within(&[&Sample], reserved + budget);
+            let events = small.open(&path);
+            let tiled = plan(&small);
+            assert!(tiled.tiled.is_some(), "{name} at {budget}");
+            assert!(
+                tiled.bytes() < bytes,
+                "{name} at {budget}: {}",
+                tiled.bytes()
+            );
+            assert!(frame(&small.gpu, &events) == expected, "{name} at {budget}");
+        }
+        remove(&path);
+    }
+}
+
 #[test]
 fn an_untouched_tool_renders_what_the_engine_did_before_tools() {
     let path = scratch("untouched");

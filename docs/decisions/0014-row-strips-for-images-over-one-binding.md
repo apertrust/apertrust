@@ -18,7 +18,7 @@ A GPU binds only so much of a buffer at once: lavapipe 128 MiB, WebGPU's default
 
 **Exports:** the raw stage runs in strips where it must, and each tile's `region` copy binds only the rows of its output that the tile needs.
 
-**The viewport:** where its full-resolution part needs a binding or buffer the GPU lacks, or demosaic's full-resolution image would exceed the budget, demosaic and the downscale run tile by tile into the viewport image, in one plan (`Plan::tiled`). Tiles fall on the downscale's integer footprints (output pixel o covers source pixels o × source / output up to (o + 1) × source / output) and halve from 8192 until they fit. The raw stage's output and the viewport image are then the cache points. A tile that does not make exactly its part of the image fails planning (`PlanError::TileRegion`); a viewport image larger than one binding is refused (`PlanError::Viewport`).
+**The viewport:** where its full-resolution part needs a binding or buffer the GPU lacks, or the untiled plan's buffers would pass the budget, demosaic and the downscale run tile by tile into the viewport image, in one plan (`Plan::tiled`). Those buffers are all of them, demosaic's scratch at full resolution as well as its image. Tiles fall on the downscale's integer footprints (output pixel o covers source pixels o × source / output up to (o + 1) × source / output). They halve from 8192 until the GPU binds them and their own buffers fit what the plan's other buffers leave of the budget, but never below a sixteenth of demosaic's image. The raw stage's output and the viewport image are then the cache points. A tile that does not make exactly its part of the image fails planning (`PlanError::TileRegion`); a viewport image larger than one binding is refused (`PlanError::Viewport`).
 
 **Testing on any machine:** `GpuOptions` opens a device that binds less or aligns windows more than the adapter allows, and `apertrust-cli --max-binding MIB` uses it, so any machine renders as lavapipe does.
 
@@ -30,9 +30,11 @@ A GPU binds only so much of a buffer at once: lavapipe 128 MiB, WebGPU's default
 - Window bases in a block only splittable passes carry: two uniform layouts.
 - The viewport's demosaic in strips at full resolution: its planes (26 to 96 bytes a photosite) would stay whole; or per-tile pipelines, as an export's, with a wait per tile.
 - Refusing the image.
+- Tiling the viewport by demosaic's image alone: a 61 MP Bayer raw's untiled plan kept RCD's 1.5 GiB of scratch, 3307 MiB in all at a 2048 MiB budget, and an X-Trans raw's Markesteijn planes 4940 MiB.
 
 ## Consequences
 
 - Opened at 128 MiB on the M4, a 61 MP export runs the raw stage in two strips a pass and the rest in 20 tiles, byte-identical to the default's. The tiled viewport equals the untiled one bit for bit.
+- At a 2048 MiB budget on the M4, with no edit, the fitted viewport tiles and stays within it: the 7R V's 61 MP in 6 tiles, 1322 MiB where the untiled plan took 3307; the X-T5's 40 MP X-Trans 1778 MiB, against 4940; the GFX 50S's 51 MP 1883 MiB, against 2808. The first render is no slower, 270 to 296 ms against 309 to 340 on the 7R V and 516 to 536 against 626 to 630 on the X-T5, and a change after demosaic takes about 7 ms as before. Zoomed to 100%, the detail demosaics its own region, which takes its first frame from about 24 to about 47 ms on the 7R V. An operation whose whole-image estimate the untiled viewport computes at full resolution, haze removal's, has its plan tile like any other once it passes the budget. It then estimates at the viewport's scale, up to ΔE 3.9 against the export on the corpus, which misses decision 15's viewport target of 0.15 mean ΔE at a half and 0.4 at a quarter or an eighth ([0015](0015-whole-image-passes.md)).
 - The integer footprints make the viewport identical on every GPU, where float footprints depended on each GPU's division.
 - What still does not fit is a software-GPU limit ([0007](0007-a-software-gpu-instead-of-a-cpu-path.md)).

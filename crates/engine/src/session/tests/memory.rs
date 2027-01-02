@@ -581,3 +581,69 @@ fn a_budget_read_again_within_the_dead_band_is_kept() {
         assert_eq!(in_use(&driven), (budget, Some(budget + 1000 * MIB)));
     }
 }
+
+/// Where the GPU has no memory for the untiled fitted plan's buffers, demosaic's
+/// full-resolution image goes first: the photo's plans are made from then on tiled, within
+/// a byte less than them, and the frame renders, the untiled one's bit for bit, with no
+/// failure; an edit keeps to that, and so does a smaller viewport, whose untiled plan
+/// would be smaller (decision 14; `docs/engine.md`, Budget).
+#[test]
+fn a_fitted_build_out_of_memory_tiles_the_viewport() {
+    for name in ["photo.ARW", "xtrans.ARW"] {
+        let path = scratch("fitted-out-of-memory").with_file_name(name);
+        let mut whole = Driven::new(&[&Sample]);
+        let events = whole.open(&path);
+        let expected = frame(&whole.gpu, &events);
+        let (bytes, _, _) = taken(&whole);
+        let mut driven = Driven::new(&[&Sample]);
+        driven.engine.seams.fitted_out_of_memory = true;
+        let events = driven.open(&path);
+        assert!(failures(&events).is_empty(), "{name}: {events:?}");
+        assert!(!driven.engine.seams.fitted_out_of_memory, "{name}");
+        assert_eq!(viewport(&driven).short_of_memory, Some(bytes - 1), "{name}");
+        let tiled = |driven: &Driven| {
+            let pipeline = viewport(driven).pipeline.as_ref().expect("a pipeline");
+            pipeline.plan().tiled.is_some()
+        };
+        assert!(tiled(&driven), "{name}");
+        assert!(frame(&driven.gpu, &events) == expected, "{name}");
+        let change = || set("brightness", ControlValue::Number(0.5), false);
+        let (edited, again) = (whole.run([change()]), driven.run([change()]));
+        assert!(failures(&again).is_empty(), "{name}: {again:?}");
+        assert!(tiled(&driven), "{name}");
+        assert!(
+            frame(&driven.gpu, &again) == frame(&whole.gpu, &edited),
+            "{name}"
+        );
+        let smaller = Command::Resize {
+            width: 20,
+            height: 20,
+        };
+        let again = driven.run([smaller]);
+        assert!(failures(&again).is_empty(), "{name}: {again:?}");
+        assert!(tiled(&driven), "{name}");
+        remove(&path);
+    }
+}
+
+/// Zoomed, the detail kept goes with the untiled fitted pipeline that found no memory,
+/// since it reads demosaic's full-resolution image as its source: the tiled build after
+/// it makes its buffers beside no detail, and the frame's detail is built again after it.
+#[test]
+fn a_fitted_build_out_of_memory_zoomed_drops_the_detail_first() {
+    let path = scratch("fitted-out-of-memory-zoomed");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&path);
+    turn(&mut driven, [zoom(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    turn(&mut driven, []);
+    assert!(viewport(&driven).detail.is_some());
+    driven.engine.seams.fitted_beside_detail.clear();
+    driven.engine.seams.fitted_out_of_memory = true;
+    let events = driven.run([set("brightness", ControlValue::Number(0.5), false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let tiled = viewport(&driven).pipeline.as_ref().expect("a pipeline");
+    assert!(tiled.plan().tiled.is_some());
+    assert_eq!(driven.engine.seams.fitted_beside_detail, [true, false]);
+    assert!(viewport(&driven).detail.is_some());
+    remove(&path);
+}

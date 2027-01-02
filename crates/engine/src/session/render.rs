@@ -179,6 +179,11 @@ pub(super) struct Viewport {
     /// The edit's own frame while a view is on, which the scopes and the Colour picker
     /// read in place of the view's (decision 107).
     pub(super) edit_frame: Option<tool_view::EditFrame>,
+    /// A byte less than the buffers of the untiled fitted plan the GPU last had no memory
+    /// for, which the photo's plans are made within from then on, every one of them tiled,
+    /// so demosaic's full-resolution image goes first and its tiles fit what the GPU had
+    /// (decision 14); `None` while every such build succeeded.
+    pub(super) short_of_memory: Option<u64>,
 }
 
 impl Viewport {
@@ -541,21 +546,7 @@ impl Engine {
             return rendered;
         };
         let (counted, probed) = (std::mem::take(&mut self.readouts.recording), reduced);
-        // What the failed submission left is not to be trusted: the frame from scratch, as
-        // after any GPU error.
-        let start_over = |engine: &mut Self| {
-            if let Some(open) = &mut engine.open {
-                open.viewport.pipeline = None;
-                open.viewport.detail = None;
-            }
-            engine.display = None;
-            if let Some(meter) = &mut engine.scopes.meter {
-                meter.discard();
-            }
-            engine.pickers.discard();
-            engine.readouts.forget();
-        };
-        start_over(self);
+        self.start_over();
         // With no reduction and no count in the submission, the error is the frame's.
         if !probed && !counted {
             return Err(SessionError::Gpu(error));
@@ -568,7 +559,7 @@ impl Engine {
             })
         });
         if let Some(retry_error) = retry_error {
-            start_over(self);
+            self.start_over();
             return Err(SessionError::Gpu(retry_error));
         }
         let frame = again?;
@@ -579,6 +570,22 @@ impl Engine {
             self.pickers_fail(error, events);
         }
         Ok(frame)
+    }
+
+    /// Drops what a failed submission or build left, which is not to be trusted, so the
+    /// next frame starts from scratch, as after any GPU error: the open photo's pipelines,
+    /// the display buffers, the scopes' meter, the pickers' and the readouts' work.
+    pub(super) fn start_over(&mut self) {
+        if let Some(open) = &mut self.open {
+            open.viewport.pipeline = None;
+            open.viewport.detail = None;
+        }
+        self.display = None;
+        if let Some(meter) = &mut self.scopes.meter {
+            meter.discard();
+        }
+        self.pickers.discard();
+        self.readouts.forget();
     }
 
     /// Counts the raw's histogram of the live photo where its edit reads it, as the frame
@@ -816,6 +823,14 @@ impl Engine {
         }
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
+        // Tiled, within a byte less than the untiled plan the GPU had no memory for, where
+        // it had none, so no plan of the photo, a smaller one included, runs demosaic's
+        // full-resolution image again (decision 14).
+        let limits = pipeline::Limits {
+            budget: (open.viewport.short_of_memory).map_or(limits.budget, |b| b.min(limits.budget)),
+            tile_viewport: open.viewport.short_of_memory.is_some(),
+            ..limits
+        };
         // The limits the fitted plan is made within: these, or zoomed the smaller ones
         // that tile it beside the detail.
         let mut fitted_limits = limits;
@@ -849,6 +864,14 @@ impl Engine {
         // kept for a detail beside it to fall back to, a kept step's made where it does.
         let unheld = fitted.as_ref().filter(|_| dragging).cloned();
         let previous = open.viewport.pipeline.as_ref();
+        // Whether the fitted plan tiles, or for a kept step, which plans none, the step
+        // before it did: a lowered or frozen step then tiles too, though its smaller
+        // buffers would fit, so it never runs demosaic's scratch at full resolution
+        // (decision 14).
+        let fitted_tiles = match &fitted {
+            Some(fitted) => fitted.tiled.is_some(),
+            None => previous.is_some_and(|previous| previous.plan().tiled.is_some()),
+        };
         // A geometry drag never freezes (decision 176), its hold under way or not.
         let tool =
             (open.gesture.as_ref()).and_then(|gesture| edit::tool(&self.tools, &gesture.tool).ok());
@@ -888,6 +911,10 @@ impl Engine {
                     });
                     let (width, height) = bounds;
                     let pipe = Pipe::Viewport { width, height };
+                    let limits = pipeline::Limits {
+                        tile_viewport: limits.tile_viewport || fitted_tiles,
+                        ..limits
+                    };
                     pipeline::plan(&bound.instances, image, sensor, pipe, &limits)
                 };
                 // A test's drag lowers or freezes only with the budget it sets, whatever
@@ -991,9 +1018,8 @@ impl Engine {
         };
         // One budget for both pipelines (decision 99): where the detail takes them past it,
         // the fitted pipeline gives up demosaic's full-resolution image first, its plan
-        // tiled within the budget less the detail and its other buffers, and the detail
-        // starts from the raw stage's output it keeps; what passes the budget still is
-        // logged.
+        // tiled within the budget less the detail, and the detail starts from the raw
+        // stage's output it keeps; what passes the budget still is logged.
         if let Ok(Some((_, _, planned))) = &detail {
             // With the results its detail keeps parked, the tools turned off, at least as it
             // was counted with them on.
@@ -1162,35 +1188,79 @@ impl Engine {
         open.viewport.fitted_limits = Some(fitted_limits);
         let taking = Instant::now();
         open.viewport.cpu.planning = Some(taking - started);
-        let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
+        // Its buffers made under scopes of their own: where the GPU has no memory for an
+        // untiled plan, demosaic's full-resolution image goes first, the detail kept with it.
+        // The photo's plans are made from then on tiled, within a byte less than that plan's
+        // buffers (decision 14), and the frame is rendered again: the same frame, but with
+        // haze removal on, whose estimate moves to the viewport's scale until the next photo
+        // (decision 15).
+        let (untiled, bytes) = (plan.tiled.is_none(), plan.bytes());
+        let memory = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let validation = (self.gpu.device).push_error_scope(wgpu::ErrorFilter::Validation);
+        #[cfg(test)]
+        (self.seams.fitted_beside_detail).push(open.viewport.detail.is_some());
+        let built = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             // A slider drag's step keeps the larger buffers its release wants again.
             (Some(pipeline), _) if slider_step => {
-                pollster::block_on(pipeline.update_for_drag(&self.gpu, plan))?
+                pollster::block_on(pipeline.update_for_drag(&self.gpu, plan))
             }
-            (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan))?,
+            (Some(pipeline), _) => pollster::block_on(pipeline.update(&self.gpu, plan)),
             (None, trimmed) => {
-                let pipeline = match trimmed {
+                let built = match trimmed {
                     // After memory was freed, from what it kept: its kernels and the raw
                     // stage's output (decision 122).
                     Some(trimmed) => {
                         let built = Pipeline::from_trimmed(&self.gpu, plan, input, trimmed);
-                        pollster::block_on(built)?
+                        pollster::block_on(built)
                     }
                     // The photo's first, taking the kernels earlier photos compiled; the
                     // session keeps its own, so a build that fails loses none of them.
                     None => {
                         let kernels = self.kernels.clone();
                         let built = Pipeline::with_kernels(&self.gpu, plan, input, kernels);
-                        pollster::block_on(built)?
+                        pollster::block_on(built)
                     }
                 };
                 #[cfg(test)]
-                {
+                if let Ok(pipeline) = &built {
                     self.seams.compiled += pipeline.compiled();
                 }
-                pipeline
+                built
             }
         };
+        let validation = pollster::block_on(validation.pop()).map(|error| error.to_string());
+        let out_of_memory = pollster::block_on(memory.pop()).map(|error| error.to_string());
+        #[cfg(test)]
+        let out_of_memory = out_of_memory.or_else(|| {
+            std::mem::take(&mut self.seams.fitted_out_of_memory)
+                .then(|| "a test's allocation failed".to_owned())
+        });
+        if let Some(error) = &out_of_memory
+            && untiled
+            && bytes <= limits.budget
+        {
+            tracing::warn!(
+                target: "memory",
+                "the fitted pipeline: out of memory for its {:.0} MiB: planned again in tiles, demosaic's full-resolution image going first: {error}",
+                pipeline::mebibytes(bytes)
+            );
+            // The detail with it, which reads that image as its source; the render that
+            // follows builds it again.
+            drop(built);
+            open.viewport.detail = None;
+            open.viewport.short_of_memory = Some(bytes - 1);
+            // Taken above for this render, which starts again.
+            self.view.overview_behind = behind;
+            self.view.round_behind = round_behind;
+            return self.render_frame(since, dragging, events, probe, reduced, waiting);
+        }
+        // The scopes' errors first, which a build that failed may have caused.
+        if let Some(error) = out_of_memory.or(validation) {
+            drop(built);
+            self.start_over();
+            return Err(SessionError::Gpu(error));
+        }
+        let pipeline = built?;
         open.viewport.cpu.taking = Some(taking.elapsed());
         let pipeline = open.viewport.pipeline.insert(pipeline);
         // The readouts asked, counted after their operation's last pass (decision 19), the
@@ -1259,8 +1329,8 @@ impl Engine {
             // bind, as an export's, leaves the frame at Fit. Its rounds' tiles are sized within
             // what the fitted pipeline and the detail's own buffers, made before them, leave of
             // the budget first, the source they read counted as theirs, as an export's tiles
-            // count their input; where the fitted pipeline passes the budget alone, within the
-            // budget, as at Fit, and never past the ceiling below.
+            // count their input; where the fitted pipeline passes the budget alone, tiled
+            // still, within the budget, and never past the ceiling below.
             let instances = &after;
             // As made: a plan taken in place may use less of its buffers than they hold.
             let fitted_bytes = pipeline.bytes();

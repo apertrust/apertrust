@@ -23,10 +23,10 @@ use apertrust_plugin::{Kind, ParamValues, Schema, Value};
 use super::*;
 
 /// Logs, under `-d memory`, a viewport whose buffers come to more than the budget with
-/// the whole-image scratch its operations keep at full resolution (decision 15): the
-/// viewport's tiling is decided by demosaic's full-resolution image alone, so that
-/// scratch, 40 bytes a pixel of the full resolution for haze removal, is held beside it,
-/// counted in the plan's bytes, as an export holds its rounds' (decision 15).
+/// the whole-image scratch its operations keep at full resolution (decision 15): one that
+/// does not tile, as a viewport over the budget does (decision 14), so that scratch, 40
+/// bytes a pixel of the full resolution for haze removal, is held beside demosaic's
+/// full-resolution image, counted in the plan's bytes, as an export holds its rounds'.
 pub(super) fn log_full_resolution(plan: &Plan, limits: &Limits) {
     let full: Vec<&PlannedOperation> = plan
         .operations

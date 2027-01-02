@@ -795,3 +795,45 @@ fn another_photo_mid_drag_renders_after_the_lowered_frame_and_fitted() {
     let open = Command::Open(PathBuf::new());
     interrupted("drag-scale-open", open, BOUNDS);
 }
+
+/// A slow drag's lowered step tiles where the fitted plan does, though its smaller
+/// buffers alone would fit the budget, so it never runs demosaic's scratch at full
+/// resolution the fitted plan gave up (decision 14): at a budget between a lowered step's
+/// buffers and the fitted plan's, its first step and the kept steps after it.
+#[test]
+fn a_lowered_step_tiles_where_the_fitted_plan_does() {
+    let path = scratch("drag-scale-tiled");
+    let plan = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let pipeline = open.viewport.pipeline.as_ref().expect("its pipeline");
+        pipeline.plan().clone()
+    };
+    // The plans with room for both: the fitted one and a lowered step's.
+    let mut roomy = slow(&[&Sample]);
+    roomy.open(&path);
+    roomy.run([brightness(0.5, true)]);
+    if !timestamps(&roomy) {
+        remove(&path);
+        return;
+    }
+    let fitted = plan(&roomy);
+    let (_, _, reserved) = taken(&roomy);
+    roomy.run([brightness(0.6, false)]);
+    assert_eq!(lowering(&roomy), Lowering::Lowered(QUARTER));
+    let lowered = plan(&roomy);
+    assert!(fitted.tiled.is_none() && lowered.tiled.is_none());
+    assert!(lowered.bytes() < fitted.bytes());
+    let budget = (lowered.bytes() + fitted.bytes()) / 2;
+    let mut driven = Driven::within(&[&Sample], reserved + budget);
+    driven.engine.seams.drag_budget = Some(SLOW);
+    driven.open(&path);
+    driven.run([brightness(0.5, true)]);
+    assert!(plan(&driven).tiled.is_some());
+    for value in [0.6, 0.7, 0.8] {
+        let events = driven.run([brightness(value, false)]);
+        assert!(failures(&events).is_empty(), "{value}: {events:?}");
+        assert_eq!(lowering(&driven), Lowering::Lowered(QUARTER), "{value}");
+        assert!(plan(&driven).tiled.is_some(), "{value}");
+    }
+    remove(&path);
+}

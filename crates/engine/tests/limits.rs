@@ -39,6 +39,7 @@ const LAVAPIPE: Limits = Limits {
     buffer: (1 << 31) - 1,
     offset_alignment: 256,
     budget: BUDGET,
+    tile_viewport: false,
 };
 
 /// WARP's: 2047 MiB in one binding and one buffer.
@@ -47,6 +48,7 @@ const WARP: Limits = Limits {
     buffer: (1 << 31) - 1,
     offset_alignment: 16,
     budget: BUDGET,
+    tile_viewport: false,
 };
 
 /// The M4's: everything in one binding.
@@ -55,6 +57,7 @@ const M4: Limits = Limits {
     buffer: 4095 << 20,
     offset_alignment: 32,
     budget: BUDGET,
+    tile_viewport: false,
 };
 
 /// The viewport `apertrust-cli preview` renders by default.
@@ -246,7 +249,9 @@ fn a_40_mp_x_trans_export_fits_lavapipe() {
 
 /// The viewport on lavapipe: the raw stage in row strips, then demosaic and the
 /// downscale in tiles of 2048 at most, then the rest at the viewport's size. WARP and
-/// the M4 bind demosaic's whole image, within the budget, so their viewport stays whole.
+/// the M4 bind demosaic's whole image, so their viewport tiles only where its buffers,
+/// demosaic's scratch among them, pass the budget, as at the default 2 GiB, and tiled it
+/// fits it (decision 14); with room for them it stays whole.
 fn viewport_fits_lavapipe(geometry: Geometry, tiles: usize) {
     let image = geometry.image();
     let plan = |limits: &Limits| {
@@ -292,10 +297,15 @@ fn viewport_fits_lavapipe(geometry: Geometry, tiles: usize) {
         ["exposure", "colorin", "channelmixerrgb", "agx", "colorout"]
     );
     for limits in [WARP, M4] {
-        let whole = plan(&limits);
-        // All its buffers together take more than the budget, as today; only demosaic's
-        // image, the cache point, counts against it here.
-        assert!(whole.tiled.is_none() && whole.binds_within(&limits));
+        let over = plan(&limits);
+        assert!(over.tiled.is_some() && over.fits(&limits));
+        let room = Limits {
+            budget: u64::MAX,
+            ..limits
+        };
+        let whole = plan(&room);
+        assert!(whole.tiled.is_none() && whole.binds_within(&room));
+        assert!(!whole.fits(&limits));
         assert!(strips(&whole).iter().all(|&(_, _, n)| n == 1));
     }
 }
