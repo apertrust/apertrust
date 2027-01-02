@@ -16,7 +16,8 @@
 
 //! The zoomed view (decision 99; `docs/engine.md`, The zoomed view): the zoom and centre a
 //! client asks the session to show ([`View`]), where they place the photo in the bounds of
-//! the last `Resize` ([`place`]), and where a frame lies in the photo ([`FramePlace`]).
+//! the last `Resize` ([`place`]), where a frame lies in the photo ([`FramePlace`]), and
+//! where a geometry drag's step places the last frame ([`Moved`], decision 181).
 //!
 //! [`place`] is pure and the one placement the session and every client use, so they never
 //! disagree on a scale, a rounding or a clamp. A client works out a resize at Fill, or the
@@ -25,7 +26,7 @@
 //! Built: the view, its placement and the frame's place; past Fit, the region the detail
 //! pipeline renders at the scale rendered ([`rendered`]), the visible rectangle with its
 //! margin, and whether a pan stays inside it ([`covers`]); a centre mapped through a turn
-//! or a flip of the photo ([`reoriented`]).
+//! or a flip of the photo ([`reoriented`]); a geometry drag's placement of the last frame.
 
 use serde::{Deserialize, Serialize};
 
@@ -221,6 +222,34 @@ impl FramePlace {
             extent,
         }
     }
+}
+
+/// Where a geometry drag's step places the last frame the session published (decision
+/// 181): `Event::Moved`, and `Frame::moved` on a frame that lands while a newer step of
+/// the drag waits. A client draws that frame moved, as a projective quad, until the exact
+/// frame of a later step lands; it is never a frame of its own, and never the view's last
+/// word.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Moved {
+    /// How many commands the step it answers includes, as `Frame::through` counts them.
+    pub through: u64,
+    /// The `through` of the published frame it moves: a client ignores a placement of a
+    /// frame it does not show.
+    pub frame: u64,
+    /// The step's output image at full resolution, as `Values::extent` is for it, which a
+    /// client fits as it fits any extent.
+    pub extent: [u32; 2],
+    /// The frame's corners, top left, top right, bottom right and bottom left, as points of
+    /// the step's output image at full resolution: not clamped to it, so a rotated frame's
+    /// lie outside.
+    pub corners: [[f64; 2]; 4],
+    /// Zoomed past Fit, the whole photo's corners the same way, where the overview beside
+    /// the detail is drawn; `None` at Fit.
+    pub overview: Option<[[f64; 2]; 4]>,
+    /// While an Adjust photo mode is on, its marks as the step gives them, mapped as
+    /// `Event::PhotoMode`'s are, 0 to 1 across the step's output image, so the marks move
+    /// with the photo; empty otherwise.
+    pub marks: Vec<apertrust_tools::photo_modes::Mark>,
 }
 
 /// The placement of `view` of the photo whose output image is `extent` at full resolution

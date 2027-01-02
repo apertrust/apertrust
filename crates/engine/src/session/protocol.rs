@@ -55,7 +55,7 @@ use crate::picker::{PhotoModeCommand, PhotoModeOn, PhotoModeRef, PickerReading};
 use crate::pipeline::PlanError;
 use crate::scopes::{Graphs, Reading};
 use crate::sidecar::{self, ViewOnly};
-use crate::view::{FramePlace, Placement, View};
+use crate::view::{FramePlace, Moved, Placement, View};
 // Named by the docs alone.
 #[cfg(doc)]
 use {
@@ -486,6 +486,12 @@ pub enum Command {
     /// it has. Renders nothing, and is never a command on the edit: the edit does not store
     /// it.
     LowerSlowDrags(bool),
+    /// Whether a geometry drag's steps place the last frame the session published, as
+    /// `engine.move_geometry_drags` now gives it (decision 181), for a setting that
+    /// applies at once: from the next step on, a drag under way's among them, off placing
+    /// none and lowering such a drag as any slow drag (decision 132). Renders nothing, and
+    /// is never a command on the edit: the edit does not store it.
+    MoveGeometryDrags(bool),
     /// The method Dynamic range starts on in a photo with no edit, as `engine.tone_mapper`,
     /// the Default tone mapper, now gives it (decision 142), for the next such photo: its
     /// default steps record it, so an edit made keeps its method whatever this says later.
@@ -754,6 +760,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::Hide { .. }
         | Command::ShowView(_)
@@ -929,8 +936,8 @@ impl Command {
             },
             // The person's setting `processing.warp_interpolator`, which every export renders by.
             Command::WarpInterpolator(_) => Access::Organise,
-            // The person's setting `engine.lower_slow_drags`.
-            Command::LowerSlowDrags(_) => Access::Organise,
+            // The person's settings `engine.lower_slow_drags` and `engine.move_geometry_drags`.
+            Command::LowerSlowDrags(_) | Command::MoveGeometryDrags(_) => Access::Organise,
             // The person's setting `engine.tone_mapper`, which every new photo's edit takes.
             Command::ToneMapper(_) => Access::Organise,
             // The tests' own start jobs; the top scope, so never the loosest case.
@@ -966,6 +973,12 @@ pub enum Event {
     /// as a binary message (decision 59; `docs/session-protocol.md`, Where it lives).
     #[serde(skip)]
     Frame(Frame),
+    /// Where a geometry drag's step places the last frame published (decision 181): sent
+    /// as the step reaches the engine thread, between a frame's chunks, or at the start of
+    /// the turn that applies it, after the frame it names. A fact: only the newest counts.
+    /// A client draws the frame it names there until a later frame lands, and ignores one
+    /// naming a frame it does not show.
+    Moved(Moved),
     /// What a frame holds, counted for the scopes, about a frame after it; `through`
     /// names the frame by the commands it includes.
     Scopes(Reading),
@@ -1170,6 +1183,8 @@ pub enum Fact {
     Values,
     /// The frame to show: [`Event::Frame`].
     Frame,
+    /// Where a geometry drag's step places the last frame: [`Event::Moved`].
+    Moved,
     /// What the frame shown holds: [`Event::Scopes`].
     Scopes,
     /// The active colour picker's reading: [`Event::Picker`].
@@ -1211,6 +1226,7 @@ impl Event {
             Event::OpenPreview(_) => Fact::OpenPreview,
             Event::Values(_) => Fact::Values,
             Event::Frame(_) => Fact::Frame,
+            Event::Moved(_) => Fact::Moved,
             Event::Scopes(_) => Fact::Scopes,
             Event::Picker { .. } => Fact::Picker,
             Event::PhotoMode { .. } => Fact::PhotoMode,
@@ -1716,6 +1732,11 @@ pub struct Frame {
     /// last word: the app draws it and then the exact frame, each in one cut, and the CLI
     /// and MCP wait past it. `false` otherwise.
     pub setup_pending: bool,
+    /// During a geometry drag, where this frame lies in the newest step the engine had read
+    /// as it was published, a step after the frame's own (decision 181): `moved.frame` is
+    /// this frame's `through`, so a client draws it there at once, never a moment at its
+    /// own, older geometry. `None` where no newer step waited, or its placement is none.
+    pub moved: Option<Moved>,
 }
 
 /// The fitted viewport's frame beside a zoomed one ([`Frame::overview`]): RGBA `f32`, its

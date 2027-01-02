@@ -818,7 +818,18 @@ impl GpuContext {
     /// Blocks until `done` tells, never keeping another thread from presenting for more
     /// than a moment: polls without waiting every [`POLL_INTERVAL`].
     pub(crate) fn wait_for(&self, done: &Done) -> Result<(), ComputeError> {
+        self.wait_doing(done, &mut || {})
+    }
+
+    /// [`Self::wait_for`], calling `between` before each poll: a geometry drag's reading
+    /// of its waiting steps between a frame's chunks (decision 181).
+    pub(crate) fn wait_doing(
+        &self,
+        done: &Done,
+        between: &mut dyn FnMut(),
+    ) -> Result<(), ComputeError> {
         loop {
+            between();
             self.poll(wgpu::PollType::Poll)?;
             if done.0.try_recv().is_ok() {
                 return Ok(());

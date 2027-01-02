@@ -573,9 +573,22 @@ impl Chunked {
 /// (decision 112): shared by every render of one frame, as the zoomed view's fitted and
 /// detail pipelines' (decision 99), so the second's first chunk waits as any other.
 #[derive(Default)]
-pub(crate) struct InFlight(VecDeque<Done>);
+pub(crate) struct InFlight {
+    chunks: VecDeque<Done>,
+    /// What the engine thread does at each chunk and while it waits for one: a geometry
+    /// drag's reading of its waiting steps (decision 181), which writes nothing on the GPU.
+    between: Option<Box<dyn FnMut()>>,
+}
 
 impl InFlight {
+    /// Chunks in flight calling `between` at each chunk and while they are waited for.
+    pub(crate) fn between(between: Box<dyn FnMut()>) -> Self {
+        Self {
+            chunks: VecDeque::new(),
+            between: Some(between),
+        }
+    }
+
     /// Submits `commands` through [`GpuContext::submit`] once fewer than two chunks are
     /// in flight, waiting for the older of two first: chunk i + 2 waits for chunk i. What
     /// tells that they are done goes with them, inside the submit gate.
@@ -584,11 +597,13 @@ impl InFlight {
         gpu: &GpuContext,
         commands: wgpu::CommandBuffer,
     ) -> Result<(), ComputeError> {
-        if self.0.len() >= 2 {
-            let done = self.0.pop_front().expect("two in flight");
-            gpu.wait_for(&done)?;
+        if self.chunks.len() >= 2 {
+            let done = self.chunks.pop_front().expect("two in flight");
+            self.wait(gpu, &done)?;
+        } else if let Some(between) = &mut self.between {
+            between();
         }
-        self.0.push_back(Done::after(&commands));
+        self.chunks.push_back(Done::after(&commands));
         gpu.submit([commands]);
         Ok(())
     }
@@ -598,17 +613,24 @@ impl InFlight {
     /// so no more than two are ever queued.
     pub(crate) fn drain(&mut self, gpu: &GpuContext) -> Result<(), ComputeError> {
         // The queue runs in order, so the newest done means every one is.
-        if let Some(done) = self.0.pop_back() {
-            gpu.wait_for(&done)?;
+        if let Some(done) = self.chunks.pop_back() {
+            self.wait(gpu, &done)?;
         }
-        self.0.clear();
+        self.chunks.clear();
         Ok(())
+    }
+
+    fn wait(&mut self, gpu: &GpuContext, done: &Done) -> Result<(), ComputeError> {
+        match &mut self.between {
+            Some(between) => gpu.wait_doing(done, between),
+            None => gpu.wait_for(done),
+        }
     }
 
     /// For a test: the chunks it holds, done or not.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
-        self.0.len()
+        self.chunks.len()
     }
 }
 

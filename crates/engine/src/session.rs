@@ -124,6 +124,7 @@ mod handle;
 mod history;
 mod import;
 mod memory;
+mod moved;
 mod notes;
 pub(crate) mod open;
 mod outbox;
@@ -278,6 +279,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -341,6 +343,12 @@ struct Engine {
     /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
     /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
     lower_slow_drags: bool,
+    /// Whether a geometry drag's steps place the last frame, `engine.move_geometry_drags`
+    /// (decision 181), as the client last gave it ([`Command::MoveGeometryDrags`]).
+    move_geometry_drags: bool,
+    /// The frames the client was sent, which a geometry drag's steps place, and the reading
+    /// of the drag's waiting steps while a frame renders (decision 181).
+    moving: moved::Moving,
     /// Whether a slow slider drag may freeze a heavy operation's whole-image results,
     /// `engine.freeze_slow_drags` (decision 176), as the session started with it: it has
     /// no page in Settings, so no command changes it.
@@ -974,6 +982,8 @@ impl Engine {
             setup: setup::Setup::default(),
             warp_interpolator: view.warp_interpolator,
             lower_slow_drags: view.lower_slow_drags,
+            move_geometry_drags: view.move_geometry_drags,
+            moving: moved::Moving::default(),
             freeze_slow_drags: view.freeze_slow_drags,
             tone_mapper: view.tone_mapper,
             opening: None,
@@ -1407,6 +1417,11 @@ impl Engine {
         let began = Instant::now();
         let mut events = Vec::new();
         let mut turn = Turn::new(self.open_rating(), self.open_beside());
+        // The frame the turn before made is with the client now (decision 181).
+        self.moving.turn_begins();
+        // Whether the batch is a geometry drag's step, which the turn places the last frame
+        // for before it renders (decision 181).
+        let mut step = moved::BatchStep::default();
         for (at, command) in batch {
             self.applied += 1;
             // A compute is the `SetControls` of what it works out from here on, so the
@@ -1428,6 +1443,13 @@ impl Engine {
             let testing = matches!(command, Command::Test(_));
             turn.gesture_only &=
                 freeing || repeated || testing || history::gesture_of(&command).is_some();
+            // The gesture under way before it, and the Adjust photo mode on, by their tools.
+            let under_way = (self.open.as_ref())
+                .and_then(|open| open.gesture.as_ref())
+                .map(|gesture| gesture.tool.as_str());
+            let mode = self.adjust_now().map(|on| on.id);
+            let still = freeing || repeated || testing;
+            step.take(&command, under_way, mode, still, at);
             turn.free_only &= freeing;
             turn.values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
@@ -1506,6 +1528,10 @@ impl Engine {
                 // A setting: the next drag takes it, nothing renders.
                 Command::LowerSlowDrags(on) => {
                     self.set_lower_slow_drags(on);
+                    Ok(())
+                }
+                Command::MoveGeometryDrags(on) => {
+                    self.set_move_geometry_drags(on);
                     Ok(())
                 }
                 // A setting: the next photo with no edit takes it, nothing renders.
@@ -1842,6 +1868,9 @@ impl Engine {
         {
             self.view.asked = None;
         }
+        // A geometry drag's step places the last frame sent before it renders, and reads the
+        // drag's steps that arrive meanwhile between its chunks (decision 181).
+        self.moving.reading = self.place_step(step);
         if turn.render {
             // Its CPU time before the render, for its frame's line under `-d perf`.
             if let Some(open) = &mut self.open {
@@ -1862,6 +1891,7 @@ impl Engine {
                 Err(error) => events.push(Event::Failed(error)),
             }
         }
+        self.moving.reading = None;
         // Where the fitted frame follows the detail, its own frame counts it.
         if turn.recount
             && !turn.published
@@ -1908,6 +1938,8 @@ impl Engine {
         self.forget_places();
         self.pickers.forget_photo();
         self.readouts.forget();
+        // Its frames are no geometry drag's to place (decision 181).
+        self.moving.forget();
         events.extend(self.rated_closing(&turn.rating));
         turn.photo_changed();
     }
@@ -2089,6 +2121,7 @@ impl Engine {
                 | Command::Readouts(_)
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
+                | Command::MoveGeometryDrags(_)
                 | Command::ToneMapper(_)
                 | Command::PhotoMode(_)
                 | Command::AutoAdjust { .. }
@@ -2162,20 +2195,8 @@ impl Engine {
                 let mut fell = FellBack::new();
                 let changed =
                     self.change_holding(|edit, held, tools, operations, photo, base| {
-                        let tool = edit::tool(tools, &tool)?;
-                        let image = &values::for_tool(tool, edit, tools, operations, photo, base);
-                        let before = edit.clone();
-                        if tool.definition().coordinate(&control).is_some() {
-                            edit.set_coordinate(held, tool, &control, value, image, base)?;
-                        } else {
-                            edit.set_control(tool, &control, value, image, base)?;
-                            // A name chosen writes what its operation gives for it (decision 171).
-                            let chosen = (tool, control.as_str());
-                            let photo = (photo, &**image, base);
-                            text_choices::chosen(edit, chosen, tools, operations, photo)?;
-                        }
-                        let written = edit::written(tool, &control);
-                        fell = edit.follow(&before, tool, written, image, base)?;
+                        let setting = (tool.as_str(), control.as_str(), value);
+                        fell = set_control(edit, held, (tools, operations, photo, base), setting)?;
                         Ok(())
                     })?;
                 self.remember_moved(&tool, &control, changed);
@@ -2374,6 +2395,7 @@ impl Engine {
             | Command::Readouts(_)
             | Command::WarpInterpolator(_)
             | Command::LowerSlowDrags(_)
+            | Command::MoveGeometryDrags(_)
             | Command::ToneMapper(_)
             | Command::Hide { .. }
             | Command::ShowView(_)
@@ -2572,6 +2594,7 @@ impl Engine {
                 | Command::Readouts(_)
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
+                | Command::MoveGeometryDrags(_)
                 | Command::ToneMapper(_)
                 | Command::Hide { .. }
                 | Command::ShowView(_)
@@ -2665,14 +2688,7 @@ impl Open {
     /// it were reset, off where switched and at its defaults where every photo runs it, its
     /// operation still planned (decision 78); the edit itself where none is hidden.
     fn shown(&self) -> Cow<'_, Edit> {
-        if self.hidden.is_empty() {
-            return Cow::Borrowed(&self.edit);
-        }
-        let mut edit = self.edit.clone();
-        for tool in &self.hidden {
-            edit.tools.remove(*tool);
-        }
-        Cow::Owned(edit)
+        shown(&self.edit, &self.hidden)
     }
 
     /// The sidecar as `build` writes it: the log and its end, with the copy's clock vector,
@@ -2728,6 +2744,54 @@ impl Open {
         self.memories = gesture.memories;
         Some(changed)
     }
+}
+
+/// What the open photo's edits are worked out with: the session's tools and operations,
+/// the photo's image context and its operations' defaults.
+type Working<'a> = (
+    &'a [&'a dyn ProcessingTool],
+    &'a [&'a dyn Operation],
+    &'a ImageContext,
+    &'a Base,
+);
+
+/// [`Command::SetControl`]'s change of `edit` with `held`, the coordinates held through
+/// gestures on lossless views, `(tool, control, value)` as the command gives them: the
+/// control, or the coordinate, set; a name chosen's writes (decision 171); then the follow
+/// writes, whose fallbacks it returns. The session's change and a geometry drag's waiting
+/// step, applied to a copy (decision 181), alike.
+fn set_control(
+    edit: &mut Edit,
+    held: &mut Held,
+    (tools, operations, photo, base): Working<'_>,
+    (tool, control, value): (&str, &str, ControlValue),
+) -> Result<FellBack, EditError> {
+    let tool = edit::tool(tools, tool)?;
+    let image = &values::for_tool(tool, edit, tools, operations, photo, base);
+    let before = edit.clone();
+    if tool.definition().coordinate(control).is_some() {
+        edit.set_coordinate(held, tool, control, value, image, base)?;
+    } else {
+        edit.set_control(tool, control, value, image, base)?;
+        // A name chosen writes what its operation gives for it (decision 171).
+        let photo = (photo, &**image, base);
+        text_choices::chosen(edit, (tool, control), tools, operations, photo)?;
+    }
+    let written = edit::written(tool, control);
+    edit.follow(&before, tool, written, image, base)
+}
+
+/// `edit` as the live frame shows it, with `hidden` the tools `Hide` hides: each as if it
+/// were reset ([`Open::shown`]); `edit` itself where none is hidden.
+fn shown<'a>(edit: &'a Edit, hidden: &BTreeSet<&'static str>) -> Cow<'a, Edit> {
+    if hidden.is_empty() {
+        return Cow::Borrowed(edit);
+    }
+    let mut edit = edit.clone();
+    for tool in hidden {
+        edit.tools.remove(*tool);
+    }
+    Cow::Owned(edit)
 }
 
 /// A session whose raws are synthetic, for the tests of its clients (the `testing`

@@ -30,7 +30,7 @@ use super::Poison;
 use super::view::{bound_detail, detail_anticipate, detail_region, viewport_limits};
 use super::{
     Detail, DetailPending, Display, Engine, Event, Frame, Overview, SessionError, drag_freeze,
-    photo_mode, pickers, readouts, tool_view,
+    moved, photo_mode, pickers, readouts, tool_view,
 };
 #[cfg(test)]
 use crate::compute::ComputeError;
@@ -464,7 +464,13 @@ impl Engine {
     ) -> Result<Option<Frame>, SessionError> {
         let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
             .then(|| (Instant::now(), Submissions::so_far()));
-        let rendered = self.render_retrying(since, dragging, events, waiting);
+        let mut rendered = self.render_retrying(since, dragging, events, waiting);
+        // Kept for a geometry drag's placements, and placed at the newest step its reading
+        // took meanwhile (decision 181).
+        let reading = self.moving.reading.take();
+        if let Ok(Some(frame)) = &mut rendered {
+            self.frame_made(frame, reading);
+        }
         // The jobs of the setup work its plans left out, and since when the frame shown
         // waits for them (decision 179).
         let planned = std::mem::take(&mut self.setup.planned);
@@ -894,7 +900,13 @@ impl Engine {
                 let choice = pipeline::DragChoice {
                     zoomed: fitted_extent.and_then(zoomed_at).is_some(),
                     freezes: self.freeze_slow_drags && !moves,
-                    lowers: self.lower_slow_drags,
+                    // A geometry drag whose frames move is never lowered (decision 181).
+                    lowers: self.lower_slow_drags
+                        && !moved::moves_frames(
+                            self.move_geometry_drags,
+                            &self.moving,
+                            &gesture.tool,
+                        ),
                     budget,
                     memory: limits.budget,
                 };
@@ -1453,7 +1465,7 @@ impl Engine {
             // chunks where due, its copy in the last, then an interim's passes, then the
             // detail's, its copy in its last, at most two chunks in flight across them all.
             let start = Instant::now();
-            let mut flight = pipeline::InFlight::default();
+            let mut flight = moved::in_flight(self.moving.reading.as_ref());
             let fitted = if fitted_due {
                 let probe = Self::probe(
                     self.pickers.probe_mut(),
@@ -1692,6 +1704,7 @@ impl Engine {
                 overview,
                 detail_pending: pending.is_some(),
                 setup_pending: !self.setup.planned.is_empty(),
+                moved: None,
             }));
         }
         // At Fit the detail pipeline is kept, not rendered; past it, a gesture's change
@@ -1733,8 +1746,10 @@ impl Engine {
             pipeline.hold_chunks(move || hold.wait());
         }
         // In chunks of bounded GPU time, each a turn at the submit gate, the copy into the
-        // display buffer in the last (decision 112); no command is taken between them.
-        let rendered = pipeline.render_probing(&self.gpu, probe, |encoder| {
+        // display buffer in the last (decision 112); no command is taken between them, but a
+        // geometry drag's waiting steps are read for their placements (decision 181).
+        let flight = moved::in_flight(self.moving.reading.as_ref());
+        let rendered = pipeline.render_probing(&self.gpu, probe, flight, |encoder| {
             encoder.copy_buffer_to_buffer(output.buffer(), 0, &display.buffers[next], 0, bytes);
         });
         *reduced = recorded.is_some();
@@ -1780,6 +1795,7 @@ impl Engine {
             overview: None,
             detail_pending,
             setup_pending: fitted_deferred,
+            moved: None,
         }))
     }
 }

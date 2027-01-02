@@ -941,6 +941,7 @@ impl Bench {
             }),
             detail_pending: detail == Some(true),
             setup_pending: setup,
+            moved: None,
         }));
         buffer
     }

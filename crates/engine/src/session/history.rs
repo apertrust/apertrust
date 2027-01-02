@@ -1569,6 +1569,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1649,6 +1650,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1732,6 +1734,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1794,6 +1797,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1858,6 +1862,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1922,6 +1927,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -1998,6 +2004,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -2092,6 +2099,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }
@@ -2648,6 +2656,7 @@ pub(super) fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }

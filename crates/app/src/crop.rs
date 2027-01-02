@@ -352,6 +352,7 @@ fn writes(command: &Command) -> bool {
         | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
+        | Command::MoveGeometryDrags(_)
         | Command::ToneMapper(_)
         | Command::PhotoMode(_)
         | Command::AutoAdjust { .. }

@@ -218,6 +218,7 @@ fn framed(buffer: wgpu::Buffer, size: [u32; 2], through: u64) -> Frame {
         overview: None,
         detail_pending: false,
         setup_pending: false,
+        moved: None,
     }
 }
 
@@ -432,6 +433,7 @@ fn a_frame_pending_on_an_operation_s_setup_and_the_step_after_it_are_cuts() {
     let mut blend = blend_after(&steps(4));
     let pending = |through| Frame {
         setup_pending: true,
+        moved: None,
         ..frame(FITTED, through)
     };
     show(&mut blend, &pending(1), 0.1);

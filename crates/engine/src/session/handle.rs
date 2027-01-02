@@ -31,6 +31,7 @@ use apertrust_tools::ProcessingTool;
 use apertrust_tools::processing::dynamic_range::Method;
 
 use super::cache::{self, CacheOptions, Upkeep};
+use super::moved::{Inlet, locked};
 use super::open::{self, Load, Stage};
 use super::outbox::{self, Drain};
 use super::{Command, Engine, Event, Jobs, Writer, batch, library, selection};
@@ -110,8 +111,9 @@ pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
 /// How the session renders its photo, from the engine's settings
 /// ([`crate::settings::Options::view`]), kept while it runs, so a change applies at the
 /// next start, as whether slow drags freeze does; but for the warp interpolator, whether
-/// slow drags are lowered and the method a photo with no edit starts on, which
-/// [`Command::WarpInterpolator`], [`Command::LowerSlowDrags`] and [`Command::ToneMapper`]
+/// slow drags are lowered, whether geometry drags move the last frame and the method a
+/// photo with no edit starts on, which [`Command::WarpInterpolator`],
+/// [`Command::LowerSlowDrags`], [`Command::MoveGeometryDrags`] and [`Command::ToneMapper`]
 /// change at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewOptions {
@@ -139,6 +141,11 @@ pub struct ViewOptions {
     /// Whether a slow slider drag may freeze a heavy operation's whole-image results
     /// (decision 176): `engine.freeze_slow_drags`, kept while the session runs.
     pub freeze_slow_drags: bool,
+    /// Whether a geometry drag's steps place the last frame in their geometry, which a
+    /// client draws moved while the step's exact frame renders (decision 181):
+    /// `engine.move_geometry_drags`, [`Command::MoveGeometryDrags`] changing it at once.
+    /// Off by default until the Viewer draws placements.
+    pub move_geometry_drags: bool,
     /// The method Dynamic range starts on in a photo with no edit, its default steps
     /// recording it (decision 142): `engine.tone_mapper`, [`Command::ToneMapper`] changing
     /// it for the next such photo.
@@ -147,7 +154,8 @@ pub struct ViewOptions {
 
 impl Default for ViewOptions {
     /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`],
-    /// bicubic, slow drags lowered and frozen, and `engine.tone_mapper`'s, Sigmoid.
+    /// bicubic, slow drags lowered and frozen, geometry drags not moving the last frame
+    /// until the Viewer draws it (decision 181), and `engine.tone_mapper`'s, Sigmoid.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
@@ -157,6 +165,7 @@ impl Default for ViewOptions {
             warp_interpolator: WarpInterpolator::default(),
             lower_slow_drags: true,
             freeze_slow_drags: true,
+            move_geometry_drags: false,
             tone_mapper: crate::settings::registry::ENGINE_TONE_MAPPER.default(),
         }
     }
@@ -311,8 +320,11 @@ impl Session {
                 );
                 // Dropped before the engine, after a panic too: the tasks on their way
                 // go with it, so their bodies hear the engine stopped, and the control's
-                // drop, which waits for its workers, never waits for them.
-                let received = received;
+                // drop, which waits for its workers, never waits for them. Shared with
+                // the engine, whose geometry drag reads its waiting steps between a frame's
+                // chunks (decision 181).
+                let received = Arc::new(Mutex::new(Inlet::new(received)));
+                engine.moving.inlet = Arc::downgrade(&received);
                 engine.load = load;
                 engine.lost_saved = saving;
                 engine.writer.on_saved(saved);
@@ -326,10 +338,10 @@ impl Session {
                 // Once the handle has dropped, an Open still queued, and what follows it,
                 // was for a photo that never opens.
                 let mut past_open = false;
-                // What reached the thread and waits for the next turn, in the order it came:
-                // a listing's chunk sent after a command of the batch, taken first, and what
-                // arrived while a zoomed round ran (`arrived`).
-                let mut carried = VecDeque::new();
+                // What reached the thread and waits for the next turn, in the order it came,
+                // is the inbox's `carried`: a listing's chunk sent after a command of the
+                // batch, taken first, what arrived while a zoomed round ran (`arrived`), and
+                // what a geometry drag read between a frame's chunks (decision 181).
                 loop {
                     // Blocks for the next command, unless something carried waits from the
                     // turn before, then takes every other that has arrived; while a scopes or
@@ -368,16 +380,18 @@ impl Session {
                     } else {
                         wait
                     };
-                    let mut first = if !carried.is_empty() {
+                    let mut first = if !locked(&received).carried.is_empty() {
                         None
                     } else if let Some(wait) = wait.filter(|_| !stopping.load(Ordering::Relaxed)) {
-                        match received.recv_timeout(wait) {
+                        let first = locked(&received).received.recv_timeout(wait);
+                        match first {
                             Ok(first) => Some(first),
                             Err(mpsc::RecvTimeoutError::Timeout) => None,
                             Err(mpsc::RecvTimeoutError::Disconnected) => break,
                         }
                     } else {
-                        match received.recv() {
+                        let first = locked(&received).received.recv();
+                        match first {
                             Ok(first) => Some(first),
                             Err(mpsc::RecvError) => break,
                         }
@@ -387,7 +401,7 @@ impl Session {
                     // What an open's job read, taken after the commands sent before it and
                     // before those after, which wait for the next turn.
                     let mut staged = None;
-                    while let Some(item) = take_next(&mut first, &mut carried, &received) {
+                    while let Some(item) = taken_next(&mut first, &received) {
                         match item {
                             Inbox::Command(at, command) => batch.push((at, *command)),
                             Inbox::Task(waiting) => engine.jobs.background.add(waiting),
@@ -415,7 +429,7 @@ impl Session {
                             // the next turn's first: the selection follows the listing and
                             // the commands in the order they were sent.
                             listing @ (Inbox::Listing(_) | Inbox::Classified { .. }) => {
-                                carried.push_front(listing);
+                                locked(&received).carried.push_front(listing);
                                 break;
                             }
                             Inbox::Saved | Inbox::Newer => {}
@@ -452,7 +466,7 @@ impl Session {
                     let lost = engine.gpu.lost().map(str::to_owned);
                     // An interim's exact frame gives way to a command, an open's stage or the
                     // stop, taken next turn with what came before it (decision 99).
-                    let mut waiting = || arrived(&received, &mut carried);
+                    let mut waiting = || waits(&received);
                     let work = || match &lost {
                         // Nothing more runs on the device, wgpu panicking at its every call.
                         Some(reason) => engine.device_lost(reason, batch.len(), taken),
@@ -467,8 +481,9 @@ impl Session {
                     // Then, the frame sent, one area of the rest of a zoomed round, where
                     // nothing waits that a turn answers first, which gives way as the exact
                     // frame does (decision 99).
-                    if !carried.iter().any(answered_first) && engine.gpu.lost().is_none() {
-                        let mut waiting = || arrived(&received, &mut carried);
+                    let carried = locked(&received).carried.iter().any(answered_first);
+                    if !carried && engine.gpu.lost().is_none() {
+                        let mut waiting = || waits(&received);
                         let work = || engine.background_round(&mut waiting);
                         if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
                             outbox.send_all(engine.recover(panic.as_ref(), taken));
@@ -477,7 +492,12 @@ impl Session {
                     // Then one step of one waiting GPU task, once the last is done.
                     engine.jobs.step(&engine.gpu);
                 }
-                engine.finish(received);
+                // The engine holds the inbox weakly alone.
+                let received = Arc::into_inner(received).expect("the inbox is the thread's");
+                let received = received
+                    .into_inner()
+                    .unwrap_or_else(PoisonError::into_inner);
+                engine.finish(received.received);
             })
             .expect("the engine thread starts");
         Session {
@@ -622,6 +642,20 @@ fn answered_first(item: &Inbox) -> bool {
         | Inbox::Fields { .. }
         | Inbox::Cards { .. } => false,
     }
+}
+
+/// [`arrived`] in the engine thread's inbox.
+fn waits(inlet: &Mutex<Inlet>) -> bool {
+    let mut inlet = locked(inlet);
+    let inlet = &mut *inlet;
+    arrived(&inlet.received, &mut inlet.carried)
+}
+
+/// [`take_next`] from the engine thread's inbox, its lock held for the take alone.
+fn taken_next(first: &mut Option<Inbox>, inlet: &Mutex<Inlet>) -> Option<Inbox> {
+    let mut inlet = locked(inlet);
+    let inlet = &mut *inlet;
+    take_next(first, &mut inlet.carried, &inlet.received)
 }
 
 /// The next item a turn takes: `first`, the one the thread waited for, then those

@@ -70,7 +70,7 @@ use kernels::{Resources, bind_group, uniform_block, workgroups};
 use plan::resolve;
 pub(crate) use plan::{
     AsRegion, applied_white_balance_in, cat_source_in, from_source, geometries, geometries_from,
-    input_profile, plan_as,
+    input_profile, instance_geometries, plan_as,
 };
 pub use plan::{
     BUDGET, Buffer, Deferred, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map,
@@ -1345,7 +1345,7 @@ impl Pipeline {
         gpu: &GpuContext,
         then: impl FnOnce(&mut wgpu::CommandEncoder),
     ) -> Result<Timings, ComputeError> {
-        self.render_probing(gpu, None, then)
+        self.render_probing(gpu, None, InFlight::default(), then)
             .map(|(timings, _)| timings)
     }
 
@@ -1356,14 +1356,15 @@ impl Pipeline {
     ///
     /// Chunked (decision 112), each chunk is a submission of its own
     /// ([`Self::submit_chunks`]); the render is done once the last chunk is, and a GPU error
-    /// in any fails it.
+    /// in any fails it. `flight` starts with none in flight, and may read a geometry drag's
+    /// waiting steps between them ([`InFlight::between`]).
     pub(crate) fn render_probing(
         &mut self,
         gpu: &GpuContext,
         probe: Option<Probe>,
+        mut flight: InFlight,
         then: impl FnOnce(&mut wgpu::CommandEncoder),
     ) -> Result<(Timings, bool), ComputeError> {
-        let mut flight = InFlight::default();
         let (recording, probed) = self.submit_chunks(gpu, &mut flight, probe, then)?;
         flight.drain(gpu)?;
         Ok((self.timings(gpu, recording)?, probed))

@@ -322,6 +322,16 @@ pub trait Geometry: Send + Sync {
         false
     }
 
+    /// Whether it is a projective map, a homography of the plane, so that the images of
+    /// four points define it: a rotation, a keystone, a turn, a mirror or a crop's
+    /// translation. Then a frame's four corners, taken back through it and forward through
+    /// the same geometry with other parameters, place that frame in the new output, as a
+    /// geometry drag's placement does (decision 181). `false`, the default, for a map that
+    /// bends lines, as a lens's distortion.
+    fn projective(&self) -> bool {
+        false
+    }
+
     /// Whether it makes any region of its output, the whole output among them, from its
     /// bounds alone, for an input of `input` at full resolution: a warp that clamps its
     /// positions to its bounds and mirrors its taps at them, as rotate and perspective's,

@@ -242,6 +242,12 @@ impl Geometry for AshiftGeometry {
         ))
     }
 
+    /// Yes: darktable's homography, its clip a translation, with every parameter, and
+    /// the identity with darktable's insane data (decision 181).
+    fn projective(&self) -> bool {
+        true
+    }
+
     /// Yes, as a warp clamping its positions to its bounds and mirroring its taps at
     /// them, but with darktable's insane data, where it runs no pass and its output is
     /// its input (decision 153).

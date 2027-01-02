@@ -44,6 +44,8 @@ mod memory;
 mod metadata;
 mod mode_reading;
 mod mode_scroll;
+/// A geometry drag's placement of the last frame through the session (decision 181).
+mod moved;
 /// An operation's notes through the session (decision 171).
 mod notes;
 mod numbering;

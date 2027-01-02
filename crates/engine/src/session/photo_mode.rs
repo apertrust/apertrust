@@ -36,17 +36,17 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use apertrust_plugin::{Geometry, ImageContext, PhotoModeView, PlaceStats};
+use apertrust_plugin::{Geometry, ImageContext, Operation, PhotoModeView, PlaceStats};
 use apertrust_tools::photo_modes::{
     At, Keys, Mark, OperationGesture, PlaceRead, Placed, Shape, Stage,
 };
-use apertrust_tools::{AdjustDef, Controls};
+use apertrust_tools::{AdjustDef, Base, Controls, ProcessingTool};
 
 use super::history::Target;
 use super::pickers::PickerEffect;
 use super::tool_view::ViewOn;
 use super::{Command, Effect, Engine, Event, Open, ReadoutState, SessionError, StepSource, values};
-use crate::edit;
+use crate::edit::{self, Edit};
 use crate::picker::{
     ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, Place,
     PlaceReading,
@@ -446,37 +446,8 @@ impl Engine {
     fn around(&self, operation: &str) -> Result<Around, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let live = open.live_image();
-        let bound = edit::instances_over(
-            &open.shown(),
-            self.operations,
-            &self.tools,
-            &live,
-            &open.base,
-        );
-        let instances = &bound.instances;
-        let order = |id: &str| (self.operations.iter()).position(|op| op.manifest().id == id);
-        let place = order(operation);
-        // The instances before the operation's place, its own, and those after it.
-        let split = (instances.iter())
-            .position(|instance| order(instance.operation.manifest().id) >= place)
-            .unwrap_or(instances.len());
-        let own = (instances.get(split))
-            .is_some_and(|instance| instance.operation.manifest().id == operation);
-        let after = if own { split + 1 } else { split };
-        let before =
-            pipeline::geometries_from(&instances[..split], &live, [live.width, live.height])?;
-        let input =
-            (before.last()).map_or([live.width, live.height], |(input, g)| g.extent(*input));
-        let own = pipeline::geometries_from(&instances[split..after], &live, input)?.pop();
-        let output = (own.as_ref()).map_or(input, |(input, g)| g.extent(*input));
-        let after = pipeline::geometries_from(&instances[after..], &live, output)?;
-        let extent = (after.last()).map_or(output, |(input, g)| g.extent(*input));
-        Ok(Around {
-            stage: Stage { input, output },
-            own: own.map(|(_, geometry)| geometry),
-            after,
-            extent,
-        })
+        let photo = Photo::of(&self.tools, self.operations, open, &live);
+        around(&open.shown(), &photo, operation)
     }
 
     /// The Adjust photo mode on's marks, its tool's controls on the photo
@@ -485,56 +456,38 @@ impl Engine {
     /// that is not a number leaving its mark out; none while no photo is live.
     fn adjust_marks(
         &self,
-        id: &str,
-        adjust: &AdjustDef,
+        id: &'static str,
+        adjust: &'static AdjustDef,
         reading: Option<&ModeReading>,
     ) -> Vec<Mark> {
         let (Some(open), true) = (&self.open, self.live()) else {
             return Vec::new();
         };
-        let (Ok(tool), Ok(around)) = (edit::tool(&self.tools, id), self.around(adjust.operation))
-        else {
-            return Vec::new();
-        };
-        let values =
-            (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image, &open.base));
+        let live = open.live_image();
+        let photo = Photo::of(&self.tools, self.operations, open, &live);
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
-        let image = values::for_tool(
-            tool,
-            &open.edit,
-            &self.tools,
-            self.operations,
-            &open.image,
-            &open.base,
-        );
-        let read = reading.map_or_else(Vec::new, |reading| around.read(reading));
-        let marks = tool.marks(
-            adjust.id,
-            values.as_ref(),
-            under_way.as_ref(),
-            &read,
-            &image,
-        );
-        let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
-        (marks.into_iter())
-            .map(|mark| Mark {
-                shape: match mark.shape {
-                    Shape::Line(ends) => Shape::Line(ends.map(|end| around.forward(end))),
-                    Shape::Outline(corners) => {
-                        Shape::Outline(corners.into_iter().map(|c| around.forward(c)).collect())
-                    }
-                    Shape::Pointer => Shape::Pointer,
-                    Shape::Point(point) => Shape::Point(around.forward(point)),
-                },
-                ..mark
-            })
-            .filter(|mark| match &mark.shape {
-                Shape::Line(ends) => ends.iter().all(finite),
-                Shape::Outline(corners) => corners.iter().all(finite),
-                Shape::Pointer => true,
-                Shape::Point(point) => finite(point),
-            })
-            .collect()
+        let on = AdjustOn {
+            id,
+            adjust,
+            under_way,
+            reading: reading.cloned(),
+        };
+        marks(&open.edit, &open.shown(), &photo, &on)
+    }
+
+    /// The Adjust photo mode on, with its drag under way and a reading mode's reading as
+    /// last told, for the marks of an edit other than the open photo's, a geometry drag's
+    /// waiting step's (decision 181); none while none is on.
+    pub(super) fn adjust_now(&self) -> Option<AdjustOn> {
+        let (id, adjust) = self.photo_modes.adjust?;
+        let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
+        let told = self.photo_modes.told.as_ref();
+        Some(AdjustOn {
+            id,
+            adjust,
+            under_way,
+            reading: told.and_then(|told| told.reading.clone()),
+        })
     }
 
     /// `tool`'s Adjust photo mode `mode`, with its tool's id as the session holds it; none
@@ -804,6 +757,125 @@ impl Open {
     pub(super) fn live_image(&self) -> ImageContext {
         live(&self.image, self.photo_mode.as_ref(), self.view.as_ref())
     }
+}
+
+/// What a photo mode's geometries and marks are worked out from, besides the edit: the
+/// session's tools and operations, and the open photo's image context, the live frame's
+/// ([`live`]) and its operations' defaults.
+pub(super) struct Photo<'a> {
+    pub(super) tools: &'a [&'static dyn ProcessingTool],
+    pub(super) operations: &'static [&'static dyn Operation],
+    pub(super) image: &'a ImageContext,
+    pub(super) live: &'a ImageContext,
+    pub(super) base: &'a Base,
+}
+
+impl<'a> Photo<'a> {
+    /// The open photo `open`'s, with the session's `tools` and `operations`, its live frame's
+    /// image context `live`.
+    pub(super) fn of(
+        tools: &'a [&'static dyn ProcessingTool],
+        operations: &'static [&'static dyn Operation],
+        open: &'a Open,
+        live: &'a ImageContext,
+    ) -> Self {
+        Self {
+            tools,
+            operations,
+            image: &open.image,
+            live,
+            base: &open.base,
+        }
+    }
+}
+
+/// The Adjust photo mode on, by its tool's id and its declaration, with its drag under way
+/// and a reading mode's reading, which its marks are given.
+#[derive(Clone)]
+pub(super) struct AdjustOn {
+    pub(super) id: &'static str,
+    pub(super) adjust: &'static AdjustDef,
+    pub(super) under_way: Option<OperationGesture>,
+    pub(super) reading: Option<ModeReading>,
+}
+
+/// The live frame's geometries around `operation`, a photo mode's, as `shown`, the edit as
+/// the live frame shows it, plans them on `photo`'s live image context.
+fn around(shown: &Edit, photo: &Photo, operation: &str) -> Result<Around, SessionError> {
+    let live = photo.live;
+    let bound = edit::instances_over(shown, photo.operations, photo.tools, live, photo.base);
+    let instances = &bound.instances;
+    let order = |id: &str| (photo.operations.iter()).position(|op| op.manifest().id == id);
+    let place = order(operation);
+    // The instances before the operation's place, its own, and those after it.
+    let split = (instances.iter())
+        .position(|instance| order(instance.operation.manifest().id) >= place)
+        .unwrap_or(instances.len());
+    let own = (instances.get(split))
+        .is_some_and(|instance| instance.operation.manifest().id == operation);
+    let after = if own { split + 1 } else { split };
+    let before = pipeline::geometries_from(&instances[..split], live, [live.width, live.height])?;
+    let input = (before.last()).map_or([live.width, live.height], |(input, g)| g.extent(*input));
+    let own = pipeline::geometries_from(&instances[split..after], live, input)?.pop();
+    let output = (own.as_ref()).map_or(input, |(input, g)| g.extent(*input));
+    let after = pipeline::geometries_from(&instances[after..], live, output)?;
+    let extent = (after.last()).map_or(output, |(input, g)| g.extent(*input));
+    Ok(Around {
+        stage: Stage { input, output },
+        own: own.map(|(_, geometry)| geometry),
+        after,
+        extent,
+    })
+}
+
+/// The Adjust photo mode `on`'s marks, its tool's controls on the photo
+/// (`ProcessingTool::marks`) of `edit`, whose live frame shows `shown`, given a reading
+/// mode's places as its reading has them ([`Around::read`]), mapped forward to the photo as
+/// the viewport shows it, a point that is not a number leaving its mark out.
+pub(super) fn marks(edit: &Edit, shown: &Edit, photo: &Photo, on: &AdjustOn) -> Vec<Mark> {
+    let (Ok(tool), Ok(around)) = (
+        edit::tool(photo.tools, on.id),
+        around(shown, photo, on.adjust.operation),
+    ) else {
+        return Vec::new();
+    };
+    let values = (edit.is_on(tool)).then(|| edit.every(tool, photo.image, photo.base));
+    let image = values::for_tool(
+        tool,
+        edit,
+        photo.tools,
+        photo.operations,
+        photo.image,
+        photo.base,
+    );
+    let read = (on.reading.as_ref()).map_or_else(Vec::new, |reading| around.read(reading));
+    let marks = tool.marks(
+        on.adjust.id,
+        values.as_ref(),
+        on.under_way.as_ref(),
+        &read,
+        &image,
+    );
+    let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
+    (marks.into_iter())
+        .map(|mark| Mark {
+            shape: match mark.shape {
+                Shape::Line(ends) => Shape::Line(ends.map(|end| around.forward(end))),
+                Shape::Outline(corners) => {
+                    Shape::Outline(corners.into_iter().map(|c| around.forward(c)).collect())
+                }
+                Shape::Pointer => Shape::Pointer,
+                Shape::Point(point) => Shape::Point(around.forward(point)),
+            },
+            ..mark
+        })
+        .filter(|mark| match &mark.shape {
+            Shape::Line(ends) => ends.iter().all(finite),
+            Shape::Outline(corners) => corners.iter().all(finite),
+            Shape::Pointer => true,
+            Shape::Point(point) => finite(point),
+        })
+        .collect()
 }
 
 /// The image context the live frame is planned with: the photo's `image`, with the Adjust

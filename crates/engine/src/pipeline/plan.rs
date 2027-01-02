@@ -1541,10 +1541,22 @@ pub(crate) fn geometries(
 pub(crate) fn geometries_from(
     instances: &[Instance],
     image: &ImageContext,
-    mut extent: [u32; 2],
+    extent: [u32; 2],
 ) -> Result<Vec<Map>, PlanError> {
+    let maps = instance_geometries(instances, image, extent)?;
+    Ok(maps.into_iter().map(|(_, map)| map).collect())
+}
+
+/// [`geometries_from`]'s maps, each with the place among `instances` of the instance that
+/// makes it: what a geometry drag's placement compares two edits' geometries by (decision
+/// 181).
+pub(crate) fn instance_geometries(
+    instances: &[Instance],
+    image: &ImageContext,
+    mut extent: [u32; 2],
+) -> Result<Vec<(usize, Map)>, PlanError> {
     let mut maps = Vec::new();
-    for instance in instances {
+    for (at, instance) in instances.iter().enumerate() {
         if instance.operation.manifest().slot.stage == Stage::Raw {
             continue;
         }
@@ -1552,7 +1564,7 @@ pub(crate) fn geometries_from(
         if let Some(geometry) = instance.operation.geometry(&params, image) {
             let input = extent;
             extent = geometry.extent(input);
-            maps.push((input, geometry));
+            maps.push((at, (input, geometry)));
         }
     }
     Ok(maps)
