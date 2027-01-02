@@ -1235,21 +1235,73 @@ fn what_the_tool_shows_decides_what_is_drawn_over_its_photo() {
     assert!(check(&mut harness, "Crop", "crop", &[]).is_none());
 }
 
-/// The photo is silent: a tooltip with it is described to a screen reader as one without.
+/// What a tree says of each of its nodes that the tooltip adds: role, label and description,
+/// the same as what a screen reader is given, in the order of the tree.
+fn said_by_tree<State>(
+    harness: &Harness<'_, State>,
+) -> Vec<(Role, Option<String>, Option<String>)> {
+    (harness.root().children_recursive())
+        .map(|node| node.accesskit_node())
+        .map(|node| {
+            (
+                node.role(),
+                node.label().map(|label| label.to_string()),
+                node.description().map(|text| text.to_string()),
+            )
+        })
+        .collect()
+}
+
+/// The photo is silent: a tooltip with it is described to a screen reader as one without, and
+/// its tree holds no node of the photo nor of the labels drawn on it.
 #[test]
 fn a_screen_reader_does_not_hear_the_photo() {
     let ids = ["exposure", "orientation"];
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
     let said = |photos: bool| {
         let mut harness = scene(Builtin::Dark, vec2(900.0, 300.0), 320.0, false, &ids);
         harness.state_mut().photos = photos;
         harness.run();
-        harness
+        // Open past its delay, so that the tooltip, photo and all, is in the tree.
+        rest_on(&mut harness, "Exposure", 1.0);
+        let frame = frame_of(&harness, &description);
+        let photo = photo_in(&harness, frame);
+        assert_eq!(
+            photo.is_some(),
+            photos,
+            "the photo's drawing, photos {photos}"
+        );
+        // Before and After are drawn over the photo, for the eye alone.
+        for label in [
+            tr.text("section-about-before"),
+            tr.text("section-about-after"),
+        ] {
+            assert_eq!(
+                drawn(&harness, &label).is_some(),
+                photos,
+                "{label}, photos {photos}"
+            );
+            assert!(
+                harness.query_by_label(&label).is_none(),
+                "{label} in the tree"
+            );
+        }
+        assert!(
+            harness.query_by_role(Role::Image).is_none(),
+            "an image node"
+        );
+        let header = harness
             .get_by_role_and_label(Role::Button, "Exposure")
             .accesskit_node()
             .description()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (header, said_by_tree(&harness))
     };
-    assert_eq!(said(true), said(false));
+    let (with, tree_with) = said(true);
+    let (without, tree_without) = said(false);
+    assert_eq!(with, without);
+    assert_eq!(tree_with, tree_without, "the photo added a node");
 }
 
 #[test]
