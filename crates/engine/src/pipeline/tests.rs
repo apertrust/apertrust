@@ -2266,18 +2266,31 @@ const CAMERA_REFERENCE: Value = Value::Choice(apertrust_operations::temperature:
 fn synthetic_plan_with(
     gpu: &GpuContext,
     input: &ImageDesc,
+    set: (&str, &str, Value),
+    pipe: Pipe,
+) -> Plan {
+    synthetic_plan_of(gpu, input, &SYNTHETIC, set, pipe)
+}
+
+/// The operations of [`synthetic_plan`], in order.
+const SYNTHETIC: [&str; 7] = [
+    "rawprepare",
+    "temperature",
+    "highlights",
+    "demosaic",
+    "exposure",
+    "colorin",
+    "colorout",
+];
+
+/// [`synthetic_plan_with`] of the operations `ids`, in order.
+fn synthetic_plan_of(
+    gpu: &GpuContext,
+    input: &ImageDesc,
+    ids: &[&str],
     (set, param, value): (&str, &str, Value),
     pipe: Pipe,
 ) -> Plan {
-    let ids = [
-        "rawprepare",
-        "temperature",
-        "highlights",
-        "demosaic",
-        "exposure",
-        "colorin",
-        "colorout",
-    ];
     let instances: Vec<Instance> = (ids.iter())
         .map(|id| {
             let operation = apertrust_operations::operation(id).expect("an operation");
@@ -2380,6 +2393,193 @@ fn a_plan_at_another_size_keeps_its_passes_times_scaled() {
     assert!(resized > 0, "a pass at the new size keeps a time: {last:?}");
 }
 
+/// [`rendered_viewport`] with every pass's last time set to `ms`, as a line pass's, far
+/// above what the synthetic photo's sizes give them, or to none, and the plan of its
+/// operations with Sigmoid before output colour, whose passes it has never run, which
+/// rebuilds it.
+fn timed_viewport_and_a_new_operation(gpu: &GpuContext, ms: Option<f64>) -> (Pipeline, Plan) {
+    let mut pipeline = rendered_viewport(gpu);
+    pipeline.times.iter_mut().for_each(|time| *time = ms);
+    let mut ids = SYNTHETIC.to_vec();
+    ids.insert(ids.len() - 1, "sigmoid");
+    let exposure = ("exposure", "exposure", Value::Float(0.0));
+    let plan = synthetic_plan_of(gpu, &pipeline.plan().input, &ids, exposure, viewport(40));
+    assert!(!pipeline.accepts(&plan), "a rebuild");
+    (pipeline, plan)
+}
+
+/// Whether compiled pass `pass` of `pipeline` is Sigmoid's.
+fn sigmoid_s(pipeline: &Pipeline, pass: usize) -> bool {
+    pipeline.plan.operations[pipeline.passes[pass].op].id == "sigmoid"
+}
+
+/// A rebuilt live pipeline takes its passes' times from the one it replaces (decision
+/// 112), so its first render is cut within the bound by them: passes whose sizes say a
+/// small part of their times, as the Colour Equalizer's line passes, are not grouped by
+/// their sizes into one chunk past it.
+#[test]
+fn a_rebuilt_pipeline_s_first_render_is_chunked_by_the_times_it_replaces() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, Some(5.0));
+    let mut rebuilt = pollster::block_on(pipeline.update(&gpu, plan)).expect("it rebuilds");
+    let run: Vec<usize> = (0..rebuilt.passes.len()).collect();
+    let (units, times) = rebuilt.units(&gpu, &run);
+    let cut = rebuilt.chunks_of(&times);
+    // What each pass takes: the replaced pipeline's passes 5 ms, Sigmoid's what its size
+    // gives it.
+    let taken: Vec<Option<f64>> = (units.iter().zip(&times))
+        .map(|(unit, &time)| match sigmoid_s(&rebuilt, unit.at) {
+            true => time,
+            false => Some(5.0),
+        })
+        .collect();
+    assert!(cut.len() > 1, "{cut:?}");
+    for (chunk, sum) in cut.iter().zip(sums(&taken, &cut)) {
+        assert!(
+            chunk.len() == 1 || sum <= CHUNK_BOUND,
+            "{chunk:?}: {sum} ms"
+        );
+    }
+}
+
+/// A rebuilt pipeline's pass that the one it replaces never ran, as an operation just
+/// added, has no time, and is taken to cost what its size gives it; the rest take theirs
+/// (decision 112).
+#[test]
+fn a_rebuilt_pipeline_s_unmatched_pass_takes_its_size_s_estimate() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, Some(5.0));
+    let mut rebuilt = pollster::block_on(pipeline.update(&gpu, plan)).expect("it rebuilds");
+    let run: Vec<usize> = (0..rebuilt.passes.len()).collect();
+    let (units, times) = rebuilt.units(&gpu, &run);
+    let mut unmatched = 0;
+    for (unit, &time) in units.iter().zip(&times) {
+        let pass = unit.at;
+        let compiled = &rebuilt.passes[pass];
+        if sigmoid_s(&rebuilt, pass) {
+            assert_eq!(rebuilt.times[pass], None, "{}", compiled.label);
+            assert_eq!(time, Some(compiled.untimed_ms()), "{}", compiled.label);
+            unmatched += 1;
+        } else {
+            assert_eq!(rebuilt.times[pass], Some(5.0), "{}", compiled.label);
+        }
+    }
+    assert!(unmatched > 0, "Sigmoid's passes");
+}
+
+/// A pipeline whose passes have no times, as every pipeline on a device without timestamp
+/// queries, carries none into the one rebuilt from it, whose passes take their sizes'
+/// estimates (decision 112).
+#[test]
+fn a_pipeline_with_no_times_carries_none_through_a_rebuild() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, None);
+    let rebuilt = pollster::block_on(pipeline.update(&gpu, plan)).expect("it rebuilds");
+    assert!(
+        rebuilt.times.iter().all(Option::is_none),
+        "{:?}",
+        rebuilt.times
+    );
+}
+
+/// The plan of [`synthetic_plan`]'s operations but Exposure, at 0 EV, at the viewport's
+/// 40 × 40: a pipeline for it runs no pass of Exposure's.
+fn without_exposure(gpu: &GpuContext, input: &ImageDesc) -> Plan {
+    let ids: Vec<&str> = SYNTHETIC
+        .into_iter()
+        .filter(|&id| id != "exposure")
+        .collect();
+    let exposure = ("exposure", "exposure", Value::Float(0.0));
+    let plan = synthetic_plan_of(gpu, input, &ids, exposure, viewport(40));
+    assert!(plan.operations.iter().all(|op| op.id != "exposure"));
+    plan
+}
+
+/// Compiled pass `pass` of `pipeline`'s operation's id.
+fn id_of(pipeline: &Pipeline, pass: usize) -> &'static str {
+    pipeline.plan.operations[pipeline.passes[pass].op].id
+}
+
+/// A time carried into a rebuilt pipeline that does not run its pass, as the fitted
+/// frame's blurs through a lowered drag that runs other ones, reaches the pipeline rebuilt
+/// after it that runs the pass again, as the release does (decision 112).
+#[test]
+fn a_carried_time_passes_through_a_rebuild_that_does_not_run_its_pass() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, Some(5.0));
+    let input = pipeline.plan().input;
+    let lowered = without_exposure(&gpu, &input);
+    let pipeline = pollster::block_on(pipeline.update(&gpu, lowered)).expect("it rebuilds");
+    let release = pollster::block_on(pipeline.update(&gpu, plan)).expect("it rebuilds");
+    let mut exposure = 0;
+    for pass in (0..release.passes.len()).filter(|&pass| id_of(&release, pass) == "exposure") {
+        assert_eq!(
+            release.times[pass],
+            Some(5.0),
+            "{}",
+            release.passes[pass].label
+        );
+        exposure += 1;
+    }
+    assert!(exposure > 0, "Exposure's passes");
+}
+
+/// A time a render measures replaces the one a pipeline carried for the pass, so the
+/// pipeline rebuilt after it takes the measured one (decision 112).
+#[test]
+fn a_measured_time_replaces_a_carried_one() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, Some(5.0));
+    // A device without timestamp queries measures nothing to replace the carried time.
+    if pipeline.timer.is_none() {
+        return;
+    }
+    let input = pipeline.plan().input;
+    let mut rebuilt = pollster::block_on(pipeline.update(&gpu, plan.clone())).expect("it rebuilds");
+    rebuilt.render(&gpu).expect("it renders");
+    let measured: Vec<Option<f64>> = (0..rebuilt.passes.len())
+        .filter(|&pass| id_of(&rebuilt, pass) == "exposure")
+        .map(|pass| rebuilt.times[pass])
+        .collect();
+    // Exposure's pass over 40 × 40 pixels takes far less than the 5 ms carried, on any GPU.
+    assert!(!measured.is_empty() && measured.iter().all(|time| time.is_some_and(|ms| ms < 5.0)));
+    let lowered = without_exposure(&gpu, &input);
+    let pipeline = pollster::block_on(rebuilt.update(&gpu, lowered)).expect("it rebuilds");
+    let release = pollster::block_on(pipeline.update(&gpu, plan)).expect("it rebuilds");
+    let carried: Vec<Option<f64>> = (0..release.passes.len())
+        .filter(|&pass| id_of(&release, pass) == "exposure")
+        .map(|pass| release.times[pass])
+        .collect();
+    assert_eq!(carried, measured);
+}
+
+/// A slow drag's cost on a rebuilt pipeline counts the times its passes took from the one
+/// it replaces, and is none where a counted pass, one the replaced pipeline never ran,
+/// has none (decisions 112 and 132).
+#[test]
+fn a_rebuilt_pipeline_s_drag_cost_counts_the_times_it_carried() {
+    let gpu = gpu();
+    let (pipeline, plan) = timed_viewport_and_a_new_operation(&gpu, Some(5.0));
+    let rebuilt = pollster::block_on(pipeline.update(&gpu, plan.clone())).expect("it rebuilds");
+    let at = |id: &str| (plan.operations.iter()).position(|op| op.id == id);
+    let colorout = at("colorout").expect("in the plan");
+    let passes = plan.operations[colorout].passes.len() as f64;
+    assert_eq!(
+        rebuilt.drag_cost(&plan, colorout, &[]),
+        Some(DragCost {
+            full_ms: 0.0,
+            scaled_ms: 5.0 * passes
+        }),
+        "output colour's"
+    );
+    let exposure = at("exposure").expect("in the plan");
+    assert_eq!(
+        rebuilt.drag_cost(&plan, exposure, &[]),
+        None,
+        "over Sigmoid's, untimed"
+    );
+}
+
 /// A detail's plan of another region, as a pan past the margin makes it, still renders;
 /// of the same region it needs none.
 #[test]
@@ -2435,7 +2635,7 @@ fn a_detail_taking_a_smaller_region_in_place_counts_as_made() {
 /// the end that the step reruns, split at the viewport's downscale (decision 132): none
 /// before a render, the render's own times after it, the whole-image passes whose results
 /// the step keeps left out, and none for a plan whose passes would have none, at another
-/// size or of another shape, nor on the pipeline rebuilt for it.
+/// size or of another shape, but on the pipeline rebuilt for it the times it carried.
 #[test]
 fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
     let gpu = gpu();
@@ -2520,7 +2720,8 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
         None,
         "at another size"
     );
-    // A plan of another shape rebuilds the pipeline, whose passes have no times yet.
+    // A plan of another shape rebuilds the pipeline, which takes its passes' times from
+    // this one's (decision 112).
     let other = synthetic_plan(&gpu, &desc, 0.5, Pipe::Export);
     assert_eq!(
         pipeline.drag_cost(&other, exposure, &[]),
@@ -2528,7 +2729,7 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
         "of another shape"
     );
     let rebuilt = pollster::block_on(pipeline.update(&gpu, other.clone())).expect("it builds");
-    assert_eq!(rebuilt.drag_cost(&other, 0, &[]), None, "rebuilt");
+    assert!(rebuilt.drag_cost(&other, 0, &[]).is_some(), "rebuilt");
 }
 
 /// What a pass with no time is taken to cost follows its size: a 66-pixel tile's pass is

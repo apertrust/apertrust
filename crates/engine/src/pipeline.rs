@@ -396,6 +396,12 @@ pub struct Pipeline {
     /// one submission, where under a bound it keeps its time scaled
     /// ([`Chunking::resized_time`]).
     times: Vec<Option<f64>>,
+    /// The times the pipelines before it measured, by pass, carried through each rebuild
+    /// and taken where its passes match (decision 112): those of passes it does not run
+    /// too, so a later rebuild that runs them again takes them, as a release after a
+    /// lowered drag takes the fitted pipeline's. A pass's time a render measures replaces
+    /// its entry at the next rebuild.
+    carried: PassTimes,
     /// How [`Self::render`] submits.
     chunking: Chunking,
     /// The submissions [`Self::render`] took last.
@@ -888,6 +894,7 @@ impl Pipeline {
             held,
             results,
             times: vec![None; passes.len()],
+            carried: PassTimes::default(),
             chunking: Chunking::of(&plan.pipe),
             chunks: 0,
             cut: Vec::new(),
@@ -948,8 +955,9 @@ impl Pipeline {
             rendered: _,
             // A kept buffer counts as used, so it is never touched.
             unused: _,
-            // A new plan's passes have no times yet; the caller keeps the chunking.
+            // The caller carries the times over by pass (`PassTimes`) and keeps the chunking.
             times: _,
+            carried: _,
             chunking: _,
             chunks: _,
             cut: _,
@@ -1194,11 +1202,17 @@ impl Pipeline {
         });
         if !self.accepts(&plan) || !holds {
             let chunking = self.chunking;
+            // Its passes' times over those it carried, which the rebuilt pipeline's passes
+            // take where they match, and carries on (decision 112).
+            let mut times = std::mem::take(&mut self.carried);
+            self.keep_pass_times(&mut times);
             let binding = gpu.device.limits().max_storage_buffer_binding_size;
             let mut kept = self.keep(&plan, held, reuse, binding);
             kept.hold(&plan, held);
             let mut rebuilt = Self::build(gpu, plan, kept).await?;
             rebuilt.chunking = chunking;
+            rebuilt.take_pass_times(&times);
+            rebuilt.carried = times;
             return Ok(rebuilt);
         }
         let Self {
@@ -1585,7 +1599,9 @@ impl Pipeline {
     /// where the pipeline would not take `plan` in place, which a rebuild takes. Asked
     /// before the pipeline takes `plan`, as the session and the CLI ask it, that time is a
     /// measured one; once a plan at another size is taken in place, it is the estimate the
-    /// pass's last time gives, scaled by its workgroups (`Chunking::resized_time`).
+    /// pass's last time gives, scaled by its workgroups (`Chunking::resized_time`). On a
+    /// rebuilt pipeline, until a render measures them, its passes' times are those it took
+    /// from the pipelines before it (decision 112).
     pub fn drag_cost(&self, plan: &Plan, operation: usize, frozen: &[usize]) -> Option<DragCost> {
         if !self.accepts(plan) {
             return None;
