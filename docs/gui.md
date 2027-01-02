@@ -6067,7 +6067,7 @@ Built (decision 106, its phase 1; issues #371 and #625): a utility of the Photos
 - **On every selected photo** (built, #373; decision 109), a click on a style, Return in Find style and the menu's Apply act on all the selected photos together. They apply the style in the chosen mode, as one batch with one Undo.
   - The rows' tooltips say so ("Apply to 12 photos").
   - The active photo changes at once and the others as a job.
-  - Then the notice "Warm film applied to 12 photos · Undo" shows near the photo's foot for a few seconds.
+  - Then the notice "Warm film applied to 12 photos · Undo" shows near the photo's foot, above the caption, for a few seconds.
   - The notice names the first photo skipped, with why ("Warm film applied to 11 of 12 photos; IMG_2045.ARW is view-only"). After a cancel it ends "cancelled" ("Warm film applied to 30 of 200 photos; cancelled").
   - Its Undo sends `UndoBatch`, offered only where the batch changed a photo ([Selection and the active photo](#selection-and-the-active-photo)).
   - The tree stays enabled while the active photo is open for viewing only, the batch skipping it, though not while it opens.

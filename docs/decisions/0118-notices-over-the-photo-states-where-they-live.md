@@ -6,7 +6,7 @@ The app tells the person what happened in several ad-hoc ways, each written for 
 
 - **Words in the photo's middle** (`viewer_words`): one plate joining a failed save of the photo left, the mirror's `notice` (another program's change that kept no move of the history, `SessionError::MoveNotKept`), a failed command or render, and the shell's `status`. Two of them last until another photo is asked for, covering the photo while the person edits, with no way to close them.
 - **The shell's `status`:** a style created, an edit copied, and a style not deleted, renamed or copied, each gone after 5 s, so a failure vanishes unread.
-- **A batch's notice** with its Undo at the photo's foot, for 5 s of wall time, so it can run out under a task or while the window is minimised.
+- **A batch's notice** with its Undo at the photo's foot, above the caption, for 5 s of wall time, so it can run out under a task or while the window is minimised.
 - **Rendering…** in the viewer bar.
 
 Still to come, each needing a place: the echo of a change a shortcut makes, darktable's toast ([0098](0098-actions-and-shortcuts-after-darktable.md)), the library's notices (`Event::Notice`, [0059](0059-one-event-system.md)), and the zoomed view shown enlarged (decision 116).
