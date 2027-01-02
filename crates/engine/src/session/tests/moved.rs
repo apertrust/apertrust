@@ -16,7 +16,8 @@
 
 //! A geometry drag's placement of the last frame through the session (decision 181;
 //! `docs/engine.md`, Drags): a rotation's, a lens shift's and a crop margin's step places
-//! the frame sent last where the step's geometries put each of its points; a step that
+//! the frame sent last where the step's geometries put each of its points, a drag's first
+//! step from the default value and a step back to it among them; a step that
 //! changes anything but a projective geometry places nothing, nor does any step with the
 //! setting off; a step read between a frame's chunks is placed before that frame goes out,
 //! a slider's and Freehand rotation's alike, and the frame carries its placement at the
@@ -286,6 +287,89 @@ fn a_placement_s_outline_is_where_the_step_s_geometries_put_the_photo_s_corners(
     }
 }
 
+/// Asserts that `stepped`, the case `name`, placed the frame where the step's geometries
+/// put each of its points and corners.
+fn assert_placed_where_geometries_put_it(name: &str, stepped: Stepped) {
+    let Stepped {
+        frame,
+        own,
+        before,
+        after,
+        moved,
+        ..
+    } = stepped;
+    assert_eq!(moved.frame, frame.through, "{name}");
+    assert_eq!(moved.through, frame.through + 1, "{name}");
+    assert_eq!(moved.overview, None, "{name}: at Fit");
+    // The frame's photo at full resolution, where its four corners are.
+    let old = frame.place.extent.map(f64::from);
+    let into = homography(rectangle([0.0, 0.0], old), moved.corners).expect("a map");
+    // The step's output is the step's own frame's.
+    assert_eq!(moved.extent, own.place.extent, "{name}: the step's output");
+    let new = own.place.extent.map(f64::from);
+    assert_ne!(
+        moved.corners,
+        rectangle([0.0, 0.0], old),
+        "{name}: the frame moves"
+    );
+    // Each point of the frame where the step's maps put the same point of the original
+    // image: inside it, so neither edit's maps clamp it.
+    let mut pairs = Vec::new();
+    for i in 1..8 {
+        for j in 1..8 {
+            let at = [f64::from(i) / 8.0, f64::from(j) / 8.0];
+            let source = before.back(at.map(|v| v as f32));
+            let expected = after.forward(source);
+            if expected.iter().any(|v| !(0.05..0.95).contains(v)) {
+                continue;
+            }
+            // A geometry that gives the point no place, as crop's `forward` outside its
+            // window, leaves it where it is: no place to check it against.
+            let round_trip = after.back(expected);
+            if (0..2).any(|a| (round_trip[a] - source[a]).abs() > 1e-4) {
+                continue;
+            }
+            let point = [at[0] * old[0], at[1] * old[1]];
+            let wanted = [0, 1].map(|a| f64::from(expected[a]) * new[a]);
+            let placed = project(&into, point).expect("placed");
+            for a in 0..2 {
+                assert!(
+                    (placed[a] - wanted[a]).abs() < 0.05,
+                    "{name}: {at:?} at {placed:?}, not {wanted:?} on axis {a}"
+                );
+            }
+            pairs.push((point, wanted));
+        }
+    }
+    assert!(pairs.len() > 20, "{name}: {} points checked", pairs.len());
+    // Each corner where the step's maps put it, though crop's `forward` gives no place
+    // outside its window: the map the step's maps give the four points checked furthest
+    // out, taken to the frame's corners, judged by no solve of the placement's own.
+    let furthest = |score: &dyn Fn([f64; 2]) -> f64| {
+        (pairs.iter().copied())
+            .max_by(|a, b| score(a.0).total_cmp(&score(b.0)))
+            .expect("points checked")
+    };
+    let quad = [
+        furthest(&|[x, y]| -x - y),
+        furthest(&|[x, y]| x - y),
+        furthest(&|[x, y]| x + y),
+        furthest(&|[x, y]| y - x),
+    ];
+    let steps = homography(quad.map(|(from, _)| from), quad.map(|(_, to)| to)).expect("a map");
+    for (corner, [x, y]) in moved.corners.iter().zip(rectangle([0.0, 0.0], old)) {
+        let [u, v, w] = steps.map(|row| row[0] * x + row[1] * y + row[2]);
+        let wanted = [u / w, v / w];
+        for a in 0..2 {
+            assert!(
+                (corner[a] - wanted[a]).abs() < 0.05,
+                "{name}: the corner {:?} at {corner:?}, not {wanted:?} on axis {a}",
+                [x, y]
+            );
+        }
+    }
+}
+
 #[test]
 fn a_rotation_a_lens_shift_and_a_crop_margin_step_place_the_frame_where_their_geometries_put_it() {
     let steps = [
@@ -302,78 +386,48 @@ fn a_rotation_a_lens_shift_and_a_crop_margin_step_place_the_frame_where_their_ge
         ),
     ];
     for (name, from, step) in steps {
-        let Stepped {
-            frame,
-            own,
-            before,
-            after,
-            moved,
-            ..
-        } = stepped(&format!("moved-{name}"), [from], step);
-        assert_eq!(moved.frame, frame.through, "{name}");
-        assert_eq!(moved.through, frame.through + 1, "{name}");
-        assert_eq!(moved.overview, None, "{name}: at Fit");
-        // The frame's photo at full resolution, where its four corners are.
-        let old = frame.place.extent.map(f64::from);
-        let into = homography(rectangle([0.0, 0.0], old), moved.corners).expect("a map");
-        // The step's output is the step's own frame's.
-        assert_eq!(moved.extent, own.place.extent, "{name}: the step's output");
-        let new = own.place.extent.map(f64::from);
-        assert_ne!(
-            moved.corners,
-            rectangle([0.0, 0.0], old),
-            "{name}: the frame moves"
-        );
-        // Each point of the frame where the step's maps put the same point of the original
-        // image: inside it, so neither edit's maps clamp it.
-        let mut pairs = Vec::new();
-        for i in 1..8 {
-            for j in 1..8 {
-                let at = [f64::from(i) / 8.0, f64::from(j) / 8.0];
-                let source = before.back(at.map(|v| v as f32));
-                let expected = after.forward(source);
-                if expected.iter().any(|v| !(0.05..0.95).contains(v)) {
-                    continue;
-                }
-                let point = [at[0] * old[0], at[1] * old[1]];
-                let wanted = [0, 1].map(|a| f64::from(expected[a]) * new[a]);
-                let placed = project(&into, point).expect("placed");
-                for a in 0..2 {
-                    assert!(
-                        (placed[a] - wanted[a]).abs() < 0.05,
-                        "{name}: {at:?} at {placed:?}, not {wanted:?} on axis {a}"
-                    );
-                }
-                pairs.push((point, wanted));
-            }
-        }
-        assert!(pairs.len() > 20, "{name}: {} points checked", pairs.len());
-        // Each corner where the step's maps put it, though crop's `forward` gives no place
-        // outside its window: the map the step's maps give the four points checked furthest
-        // out, taken to the frame's corners, judged by no solve of the placement's own.
-        let furthest = |score: &dyn Fn([f64; 2]) -> f64| {
-            (pairs.iter().copied())
-                .max_by(|a, b| score(a.0).total_cmp(&score(b.0)))
-                .expect("points checked")
-        };
-        let quad = [
-            furthest(&|[x, y]| -x - y),
-            furthest(&|[x, y]| x - y),
-            furthest(&|[x, y]| x + y),
-            furthest(&|[x, y]| y - x),
-        ];
-        let steps = homography(quad.map(|(from, _)| from), quad.map(|(_, to)| to)).expect("a map");
-        for (corner, [x, y]) in moved.corners.iter().zip(rectangle([0.0, 0.0], old)) {
-            let [u, v, w] = steps.map(|row| row[0] * x + row[1] * y + row[2]);
-            let wanted = [u / w, v / w];
-            for a in 0..2 {
-                assert!(
-                    (corner[a] - wanted[a]).abs() < 0.05,
-                    "{name}: the corner {:?} at {corner:?}, not {wanted:?} on axis {a}",
-                    [x, y]
-                );
-            }
-        }
+        let stepped = stepped(&format!("moved-{name}"), [from], step);
+        assert_placed_where_geometries_put_it(name, stepped);
+    }
+}
+
+#[test]
+fn a_drag_from_the_default_value_places_its_first_step_and_a_step_back_to_it() {
+    // Rotate and Perspective and Crop are off on a photo not yet edited, so their operation
+    // is not planned: a drag's first step turns the tool on and adds it. A step back to 0
+    // keeps the tool on and its operation planned, so the two "back to 0" cases plan the
+    // same instances at both edits and only guard against a regression; no drag's step
+    // leaves out an instance its frame planned, and the unit tests in `session::moved`
+    // cover that match (`placed(&tilted, &none)`).
+    let exposure = || change("exposure", "exposure", 0.5, true);
+    let steps = [
+        ("rotation from 0", exposure(), rotate(3.0, false)),
+        (
+            "lens shift from 0",
+            exposure(),
+            change(ROTATE_AND_PERSPECTIVE, "lens_shift_vertical", 0.15, false),
+        ),
+        (
+            "crop margin from 0",
+            exposure(),
+            change(CROP, "left", 5.0, false),
+        ),
+        // Wide enough that some of the points checked fall outside the crop.
+        (
+            "wide crop margin from 0",
+            exposure(),
+            change(CROP, "left", 15.0, false),
+        ),
+        ("rotation back to 0", rotate(3.0, true), rotate(0.0, false)),
+        (
+            "crop margin back to 0",
+            change(CROP, "left", 15.0, true),
+            change(CROP, "left", 0.0, false),
+        ),
+    ];
+    for (name, from, step) in steps {
+        let stepped = stepped(&format!("moved-default-{name}"), [from], step);
+        assert_placed_where_geometries_put_it(name, stepped);
     }
 }
 

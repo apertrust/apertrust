@@ -23,7 +23,9 @@
 //!   through the step's, unclamped ([`placement`]). Only where every geometry from there on
 //!   is projective ([`apertrust_plugin::Geometry::projective`]), and no parameter but a
 //!   geometry's differs, so the four corners define the map; and only where they make a
-//!   convex quad.
+//!   convex quad. The two edits' instances are matched by identity ([`matched`]): one that
+//!   only one of them plans is the identity map at the other, as where a drag's first step
+//!   turns on its tool, which was off, and so adds the tool's operation.
 //! - **When:** at the start of the turn that applies a step, before its render, and between
 //!   that render's chunks, where the engine thread reads the drag's waiting steps from its
 //!   inbox ([`Inlet`]) and applies each to a copy of the edit ([`Reading`]). Nothing is
@@ -175,7 +177,8 @@ fn placement(
 }
 
 /// A step's change of the geometries, where it is projective: both edits' maps, each with
-/// the place of its instance, and the first instance whose parameters differ.
+/// the place of its instance among the two edits' matched instances ([`matched`]), and the
+/// first of those that differs.
 struct Projective {
     before: Vec<(usize, Map)>,
     after: Vec<(usize, Map)>,
@@ -185,33 +188,36 @@ struct Projective {
 }
 
 /// The change from `from_bound`, an edit as bound, to `to`: `None` where the two plan other
-/// instances or image contexts, a parameter but a geometry's differs, or a geometry from the
-/// first whose parameters differ on is not projective.
+/// instances than [`matched`] allows or other image contexts, a parameter but a geometry's
+/// differs, or a geometry from the first instance that differs on is not projective. An
+/// instance only one of the two plans differs, and is the identity map at the other.
 fn projective(from_bound: &Bound, to: &Bound) -> Option<Projective> {
     let (old, new) = (&from_bound.instances, &to.instances);
-    let same = |a: &Instance, b: &Instance| {
-        a.operation.manifest().id == b.operation.manifest().id
-            && a.number == b.number
-            && a.second_slot == b.second_slot
-    };
-    if old.len() != new.len() || !old.iter().zip(new).all(|(a, b)| same(a, b)) {
-        return None;
-    }
+    let matched = matched(old, new)?;
     let developed = [from_bound.image.width, from_bound.image.height];
     if from_bound.image != to.image {
         return None;
     }
     let before = pipeline::instance_geometries(old, &from_bound.image, developed).ok()?;
     let after = pipeline::instance_geometries(new, &to.image, developed).ok()?;
+    let (before, after) = (
+        at_matched(&matched, 0, before),
+        at_matched(&matched, 1, after),
+    );
     let geometric: BTreeSet<usize> = (before.iter().chain(&after)).map(|(at, _)| *at).collect();
-    let differ: Vec<usize> = (0..old.len())
-        .filter(|&at| old[at].params != new[at].params)
+    let differ: Vec<usize> = (matched.iter().enumerate())
+        .filter(|(_, pair)| match **pair {
+            [Some(a), Some(b)] => old[a].params != new[b].params,
+            _ => true,
+        })
+        .map(|(at, _)| at)
         .collect();
-    // A parameter of an operation that moves no pixel at either edit.
+    // A parameter of an operation that moves no pixel at either edit, or such an operation
+    // planned at one edit alone.
     if differ.iter().any(|at| !geometric.contains(at)) {
         return None;
     }
-    let first = differ.first().copied().unwrap_or(old.len());
+    let first = differ.first().copied().unwrap_or(matched.len());
     let mut changed = chain(&before, first)
         .into_iter()
         .chain(chain(&after, first));
@@ -292,6 +298,65 @@ fn onto(maps: &[&Map], extent: [u32; 2]) -> Option<Matrix> {
     let output = rectangle([0.0, 0.0], extent.map(f64::from));
     let taken_back = output.map(|corner| backward(maps, corner));
     homography(fitted(taken_back)?, output)
+}
+
+/// The two edits' instances side by side, matched by operation, instance number and slot:
+/// each pair their places among `old`'s and `new`'s. Either the same instances in the same
+/// order, or the same but for one instance that only one of the two plans. An operation is
+/// left out while its tool is off, as on a photo not yet edited, so a geometry drag's first
+/// step, which turns its tool on, adds it; an instance the step's edit leaves out, which
+/// the same match handles, counts the same way. `None` for any other difference: a
+/// reorder, or more than one instance planned at one edit alone.
+fn matched(old: &[Instance], new: &[Instance]) -> Option<Vec<[Option<usize>; 2]>> {
+    let same = |a: &Instance, b: &Instance| {
+        a.operation.manifest().id == b.operation.manifest().id
+            && a.number == b.number
+            && a.second_slot == b.second_slot
+    };
+    let adds = old.len() <= new.len();
+    let (short, long) = if adds { (old, new) } else { (new, old) };
+    if long.len() - short.len() > 1 {
+        return None;
+    }
+    // The place among `long`'s of the instance `short` leaves out, if any: the first that
+    // differs, the rest then matched one place on.
+    let left_out = (long.len() > short.len()).then(|| {
+        (short.iter().zip(long))
+            .position(|(a, b)| !same(a, b))
+            .unwrap_or(short.len())
+    });
+    let mut pairs = Vec::with_capacity(long.len());
+    for (at, instance) in long.iter().enumerate() {
+        let in_short = match left_out {
+            Some(out) if at == out => None,
+            Some(out) if at > out => Some(at - 1),
+            _ => Some(at),
+        };
+        if in_short.is_some_and(|place| !same(&short[place], instance)) {
+            return None;
+        }
+        pairs.push(if adds {
+            [in_short, Some(at)]
+        } else {
+            [Some(at), in_short]
+        });
+    }
+    Some(pairs)
+}
+
+/// `maps`, of one edit's instances, `side` 0 the old edit's and 1 the new's, each with its
+/// instance's place among `matched`'s pairs in place of its place among the edit's.
+fn at_matched(
+    matched: &[[Option<usize>; 2]],
+    side: usize,
+    maps: Vec<(usize, Map)>,
+) -> Vec<(usize, Map)> {
+    (maps.into_iter())
+        .filter_map(|(at, map)| {
+            let pair = matched.iter().position(|pair| pair[side] == Some(at))?;
+            Some((pair, map))
+        })
+        .collect()
 }
 
 /// The maps of `maps`' instances from the `first`th on.
