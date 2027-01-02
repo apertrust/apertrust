@@ -392,7 +392,9 @@ pub struct Pipeline {
     /// render in parts touches first, each in a step of its own.
     unused: Unused,
     /// Per compiled pass, its GPU time in milliseconds in the last render that ran it, by
-    /// its timestamps; `None` until one has, and again once its dispatches change size.
+    /// its timestamps; `None` until one has, and again once its dispatches change size in
+    /// one submission, where under a bound it keeps its time scaled
+    /// ([`Chunking::resized_time`]).
     times: Vec<Option<f64>>,
     /// How [`Self::render`] submits.
     chunking: Chunking,
@@ -468,8 +470,8 @@ impl CompiledPass {
     }
 
     /// Whether its last time still holds for `pass` of `op` dispatched as `dispatches`:
-    /// a pass whose dispatches change size, as at a new viewport size, has no time until
-    /// it runs again, or under [`Chunking::Measured`] its time scaled by its workgroups
+    /// a pass whose dispatches change size, as at a new viewport size, keeps only its time
+    /// scaled by its workgroups under a bound, and none in one submission
     /// ([`Chunking::resized_time`]; decision 112).
     fn keeps_time(&self, op: &PlannedOperation, pass: &Pass, dispatches: &[Dispatch]) -> bool {
         self.dispatches.len() == dispatches.len()
@@ -1577,9 +1579,12 @@ impl Pipeline {
     /// `plan` are not counted, since the step skips them, nor the passes marked
     /// [`Pass::frozen_in_drag`] of the operations `frozen`, as indices into `plan`'s, those
     /// a frozen step would freeze (decision 176). `None` where any counted pass has no
-    /// time, or would have none once the pipeline takes `plan`: before a render runs it,
-    /// on a device without timestamp queries, where its dispatches change size, and where
-    /// the pipeline would not take `plan` in place, which a rebuild takes.
+    /// time at the size `plan` dispatches it: before a render runs it, on a device without
+    /// timestamp queries, where its dispatches change size from those it was timed at, and
+    /// where the pipeline would not take `plan` in place, which a rebuild takes. Asked
+    /// before the pipeline takes `plan`, as the session and the CLI ask it, that time is a
+    /// measured one; once a plan at another size is taken in place, it is the estimate the
+    /// pass's last time gives, scaled by its workgroups (`Chunking::resized_time`).
     pub fn drag_cost(&self, plan: &Plan, operation: usize, frozen: &[usize]) -> Option<DragCost> {
         if !self.accepts(plan) {
             return None;

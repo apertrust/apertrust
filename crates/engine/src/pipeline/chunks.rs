@@ -98,15 +98,18 @@ impl Chunking {
 
     /// The time a pass keeps from its last, `time`, where its dispatches change from
     /// `before` workgroups to `after`, as from one export tile to the next of another size
-    /// at the photo's edge (decision 112): under [`Self::Measured`], `time` scaled by their
-    /// ratio, so that tile is chunked by estimate rather than a chunk a pass, but no less
-    /// than the time its new size gives it ([`untimed_ms`]) or than `time` where that is
-    /// less: a pass's fixed cost does not shrink with its tile, so its time scaled down
-    /// alone would let a smaller tile's chunk run past the bound. Otherwise none until the
-    /// pass runs again, the live frame then taking the time its size gives it.
+    /// at the photo's edge, or from one step of a geometry drag to the next, whose held
+    /// frame grows with the rotation (decision 112): under a bound, `time` scaled by their
+    /// ratio, so that render is chunked by estimate, but no less than the time its new
+    /// size gives it ([`untimed_ms`]) or than `time` where that is less: a pass's fixed
+    /// cost does not shrink with its tile, so its time scaled down alone would let a
+    /// smaller tile's chunk run past the bound. A line pass's size, one invocation a line,
+    /// says a fiftieth to a hundredth of its time, as the guided filter's at Fit on the
+    /// Radeon 780M, so by its size the live frame would group a dozen of them into one
+    /// chunk. None in one submission.
     pub(super) fn resized_time(self, time: Option<f64>, before: u64, after: u64) -> Option<f64> {
         match self {
-            Chunking::Measured(_) if before > 0 => time.map(|time| {
+            Chunking::Bounded(_) | Chunking::Measured(_) if before > 0 => time.map(|time| {
                 let floor = untimed_ms(after).min(time);
                 (time * after as f64 / before as f64).max(floor)
             }),
@@ -365,8 +368,8 @@ impl Pipeline {
 
     /// Gives each of its passes with no time of its own the one an earlier round of the
     /// export measured for it in `times` ([`PassTimes`]), scaled by their workgroups as
-    /// [`Chunking::resized_time`] scales a tile's of another size: under
-    /// [`Chunking::Measured`] alone, an export's.
+    /// [`Chunking::resized_time`] scales a tile's of another size: for an export's
+    /// pipelines, under [`Chunking::Measured`].
     pub(crate) fn take_pass_times(&mut self, times: &PassTimes) {
         let keys = self.pass_keys();
         let chunking = self.chunking;
