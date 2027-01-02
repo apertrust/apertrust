@@ -930,6 +930,49 @@ fn the_tag_goes_under_the_name_where_both_do_not_fit() {
     harness.snapshot("section-about-tag-under-name");
 }
 
+/// A tag wider than the tooltip's content is elided, so its pill stays inside the tooltip: the
+/// longest tag, German's, at the narrowest panel, 240 points, where the tooltip hangs inside
+/// the panel and its content is 212 points wide.
+#[test]
+fn a_tag_too_wide_for_the_tooltip_is_elided_inside_it() {
+    let german = Translator::new(apertrust_ui::Locale::De);
+    let text = german.text("tool-tag-scene-to-display");
+    let tag = text.clone();
+    let mut harness = harness()
+        .with_size(vec2(300.0, 300.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui(move |ui| {
+            let rect = Rect::from_min_size(pos2(60.0, 0.0), vec2(240.0, 300.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            let about = About {
+                what: "Fits the scene’s light into what a screen can show.".to_owned(),
+                when: "Usually left on.".to_owned(),
+                tag: Some(AboutTag {
+                    text: tag.clone(),
+                    tint: Tint::SceneToDisplay,
+                }),
+                guide: true,
+                photo: None,
+            };
+            Section::new("Dynamic Range", false)
+                .about(about)
+                .edits()
+                .show(&mut child, |_| {});
+        });
+    harness.run();
+    rest_on(&mut harness, "Dynamic Range", 1.0);
+    let what = "Fits the scene’s light into what a screen can show.";
+    let frame = frame_of(&harness, what);
+    let words = drawn(&harness, &text).expect("the tag");
+    assert!(words.galley.elided, "the tag was not cut");
+    // The pill: the words and 7 points at each side, inside the content, 10 points in.
+    let (left, right) = (words.pos.x - 7.0, words.pos.x + words.galley.size().x + 7.0);
+    assert!(left >= frame.left() + 10.0 - 0.5, "{left} {frame:?}");
+    assert!(right <= frame.right() - 10.0 + 0.5, "{right} {frame:?}");
+    // And it is still the whole line's worth: it fills the content, as wide as it can be.
+    assert!(right > frame.right() - 10.0 - 8.0, "{right} {frame:?}");
+}
+
 /// The link opens the tool's page in the Guide: a click on it is reported as
 /// `SectionAction::Guide`, reached across the gap from the header, and nothing else in the
 /// tooltip takes a click.
@@ -1192,21 +1235,73 @@ fn what_the_tool_shows_decides_what_is_drawn_over_its_photo() {
     assert!(check(&mut harness, "Crop", "crop", &[]).is_none());
 }
 
-/// The photo is silent: a tooltip with it is described to a screen reader as one without.
+/// What a tree says of each of its nodes that the tooltip adds: role, label and description,
+/// the same as what a screen reader is given, in the order of the tree.
+fn said_by_tree<State>(
+    harness: &Harness<'_, State>,
+) -> Vec<(Role, Option<String>, Option<String>)> {
+    (harness.root().children_recursive())
+        .map(|node| node.accesskit_node())
+        .map(|node| {
+            (
+                node.role(),
+                node.label().map(|label| label.to_string()),
+                node.description().map(|text| text.to_string()),
+            )
+        })
+        .collect()
+}
+
+/// The photo is silent: a tooltip with it is described to a screen reader as one without, and
+/// its tree holds no node of the photo nor of the labels drawn on it.
 #[test]
 fn a_screen_reader_does_not_hear_the_photo() {
     let ids = ["exposure", "orientation"];
+    let tr = english();
+    let description = tr.text("tool-exposure-description");
     let said = |photos: bool| {
         let mut harness = scene(Builtin::Dark, vec2(900.0, 300.0), 320.0, false, &ids);
         harness.state_mut().photos = photos;
         harness.run();
-        harness
+        // Open past its delay, so that the tooltip, photo and all, is in the tree.
+        rest_on(&mut harness, "Exposure", 1.0);
+        let frame = frame_of(&harness, &description);
+        let photo = photo_in(&harness, frame);
+        assert_eq!(
+            photo.is_some(),
+            photos,
+            "the photo's drawing, photos {photos}"
+        );
+        // Before and After are drawn over the photo, for the eye alone.
+        for label in [
+            tr.text("section-about-before"),
+            tr.text("section-about-after"),
+        ] {
+            assert_eq!(
+                drawn(&harness, &label).is_some(),
+                photos,
+                "{label}, photos {photos}"
+            );
+            assert!(
+                harness.query_by_label(&label).is_none(),
+                "{label} in the tree"
+            );
+        }
+        assert!(
+            harness.query_by_role(Role::Image).is_none(),
+            "an image node"
+        );
+        let header = harness
             .get_by_role_and_label(Role::Button, "Exposure")
             .accesskit_node()
             .description()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (header, said_by_tree(&harness))
     };
-    assert_eq!(said(true), said(false));
+    let (with, tree_with) = said(true);
+    let (without, tree_without) = said(false);
+    assert_eq!(with, without);
+    assert_eq!(tree_with, tree_without, "the photo added a node");
 }
 
 #[test]

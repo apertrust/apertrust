@@ -100,6 +100,7 @@ tool-white_balance-control-prepare_for_colour_calibration-promise = Lets Color C
 ## Lens correction
 
 tool-lens_correction-description = Corrects the lens’s distortion, color fringes and dark corners.
+tool-lens_correction-when = When straight lines bow, edges show color fringes or corners look dark.
 tool-lens_correction-control-corrections-promise = Which flaws to correct: distortion (bent lines), color fringes and dark corners, alone or together.
 tool-lens_correction-control-distortion-promise = Fine-tunes the straightening of bent lines and the removal of color fringes. 1 applies the correction as stored, 0 none, above 1 more.
 tool-lens_correction-control-fine_tune_tca_red-promise = Fine-tunes the correction of the red color fringe towards the edges. 1 applies it as stored, 0 none.

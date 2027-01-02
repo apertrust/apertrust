@@ -469,14 +469,23 @@ fn lay_out(ctx: &egui::Context, t: &Theme, about: &About, title: &str, inner: f3
             Tint::SceneToDisplay => t.colors.about_tag_scene_to_display_text,
             Tint::Display => t.colors.about_tag_display_text,
         };
-        let words = wrapped(
-            &tag.text,
+        // One line, elided with … where the tag is wider than the tooltip's content, so the
+        // pill never passes its edge.
+        let mut job = LayoutJob::simple(
+            tag.text.clone(),
             FontId::new(t.text.caption, medium),
             text,
-            a.tag_height,
             f32::INFINITY,
         );
-        let width = (words.size().x + 2.0 * a.tag_padding_x).ceil();
+        job.wrap.max_width = (inner - 2.0 * a.tag_padding_x).max(1.0);
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        job.wrap.overflow_character = Some('…');
+        if let Some(section) = job.sections.first_mut() {
+            section.format.line_height = Some(a.tag_height);
+        }
+        let words = ctx.fonts_mut(|f| f.layout_job(job));
+        let width = (words.size().x + 2.0 * a.tag_padding_x).ceil().min(inner);
         (tag.tint, words, width)
     });
     // On the name's line where both fit, else the name wraps and the tag has a line of its
@@ -533,8 +542,8 @@ fn lay_out(ctx: &egui::Context, t: &Theme, about: &About, title: &str, inner: f3
     });
 
     let mut height = a.padding_top + name.size().y;
-    if !together {
-        height += t.spacing.xs + a.tag_height;
+    if let Some((_, words, _)) = tag.as_ref().filter(|_| !together) {
+        height += t.spacing.xs + words.size().y;
     }
     height += a.what_gap + what.size().y;
     if let Some(photo) = &photo {
@@ -582,10 +591,10 @@ fn draw(ui: &mut Ui, t: &Theme, id: Id, laid: Laid, rect: Rect) -> bool {
         } else {
             y += t.spacing.xs;
             let top = y;
-            y += a.tag_height;
+            y += words.size().y;
             top
         };
-        let pill = Rect::from_min_size(pos2(right - width, top), vec2(width, a.tag_height));
+        let pill = Rect::from_min_size(pos2(right - width, top), vec2(width, words.size().y));
         paint_tag(&painter, t, pill, tint, words);
     }
     y += a.what_gap;

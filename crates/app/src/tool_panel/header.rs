@@ -108,7 +108,8 @@ pub enum Pressed {
     Reset,
     /// A processing tool's wand: its auto adjust (decision 143).
     AutoAdjust,
-    /// A registry action: ↺'s where it runs one, as History's Reset Edit, or an item of ⋯.
+    /// A registry action: ↺'s where it runs one, as History's Reset Edit, or an item of ⋯; the
+    /// Help of a tool drawn with no registry, from its tooltip's link ([`pressed`]).
     Run(ActionId),
     /// An item of ⋯ the tool has not declared yet, by its id: Collections'.
     Own(String),
@@ -234,14 +235,18 @@ pub fn pressed(
             SectionAction::Reset => reset.clone(),
             SectionAction::AutoAdjust => Some(Pressed::AutoAdjust),
             // The tooltip's link opens the tool's page in the Guide as ⋯'s Help does, run on
-            // this tool by the shell, where the tool has a header in the layout.
+            // this tool by the shell, where the tool has a header in the layout. A tool drawn
+            // with no registry has none to run it: its window takes the press as ⋯'s Help
+            // and opens the page itself.
             SectionAction::Guide => {
                 if registry.is_some() {
                     ask_layout(ui.ctx(), |asked| {
                         asked.run.push((tool.id, ActionId::SECTION_HELP));
                     });
+                    None
+                } else {
+                    Some(Pressed::Run(ActionId::SECTION_HELP))
                 }
-                None
             }
             // A declared button runs its action as ⋯'s item does.
             SectionAction::Button(at) => declared(tool)

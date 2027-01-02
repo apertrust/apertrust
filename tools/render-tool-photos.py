@@ -47,6 +47,9 @@ CLI = os.environ.get("APERTRUST_CLI", str(ROOT / "target" / "release" / "apertru
 # A client name of no one's, as the forum asks of scripts.
 AGENT = "Mozilla/5.0 (compatible; apertrust-tool-photos)"
 QUALITY = dict(quality=82, optimize=True, progressive=True)
+# Every render's tone mapper, so that a maintainer whose default is AgX still gets a before and
+# an after that differ by the tool alone.
+TONE_MAPPER = "dynamic_range.method=sigmoid"
 
 
 def raw(tool, entry):
@@ -64,10 +67,11 @@ def raw(tool, entry):
 
 
 def render(tool, entry, sets, skips, out):
-    """One render of the raw at the entry's width, the controls set and operations left out."""
+    """One render of the raw at the entry's width, the controls set and operations left out,
+    on Sigmoid whatever tone mapper the machine's settings default to."""
     out.unlink(missing_ok=True)  # apertrust-cli never overwrites
     cmd = [CLI, "export", "--width", str(entry["width"]), "-o", str(out)]
-    for value in sets:
+    for value in [TONE_MAPPER, *sets]:
         cmd += ["--set", value]
     for operation in skips:
         cmd += ["--skip", operation]
