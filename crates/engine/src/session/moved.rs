@@ -28,7 +28,8 @@
 //!   that render's chunks, where the engine thread reads the drag's waiting steps from its
 //!   inbox ([`Inlet`]) and applies each to a copy of the edit ([`Reading`]). Nothing is
 //!   written on the GPU, and the steps are applied at the next turn, coalesced, as any
-//!   command is (decision 112). Any other command stops the reading until the next turn.
+//!   command is (decision 112). A `View` of the view the session holds is passed over;
+//!   any other command stops the reading until the next turn.
 //! - **The frame published meanwhile** carries the newest step's placement of itself
 //!   (`Frame::moved`).
 //!
@@ -47,12 +48,12 @@ use apertrust_tools::{Base, ControlValue, ProcessingTool};
 use super::photo_mode::{self, AdjustOn, Drag, Photo};
 use super::{
     Command, Engine, Event, Frame, Inbox, Outbox, Working, history, set_control, set_together,
-    shown,
+    shown, view,
 };
 use crate::edit::{self, Edit, EditError, FellBack, Held};
 use crate::picker::{PhotoGesture, PhotoModeCommand};
 use crate::pipeline::{self, InFlight, Instance, Map};
-use crate::view::{FramePlace, Moved};
+use crate::view::{FramePlace, Moved, View};
 
 /// The engine thread's inbox: the channel, and what reached the thread and waits for the
 /// next turn, in the order it came, which the turn takes first: a listing's chunk sent
@@ -614,24 +615,30 @@ pub(super) struct Reading {
     /// The frame the placements move.
     from: Arc<Shown>,
     step: Stepper,
+    /// The view the session holds, a `View` of which the reading passes over: it moves
+    /// nothing, as a turn's batch takes it ([`view::repeats`]).
+    view: View,
     /// How many commands the session will have applied once it takes those read.
     through: u64,
     /// How many of the inbox's carried items it has looked at, which the thread takes only
     /// after the render.
     looked: usize,
-    /// Whether something that is no step of the drag stopped it.
+    /// Whether something that is no step of the drag, nor a `View` of the view held,
+    /// stopped it.
     stopped: bool,
     newest: Option<Newest>,
 }
 
 impl Reading {
-    /// A reading of the inbox `inlet` for the drag `step` under way, the session having
-    /// applied `through` commands, its placements of `from` sent through `outbox`.
+    /// A reading of the inbox `inlet` for the drag `step` under way, the session holding
+    /// `view` and having applied `through` commands, its placements of `from` sent through
+    /// `outbox`.
     fn new(
         inlet: Weak<Mutex<Inlet>>,
         outbox: Outbox,
         from: Arc<Shown>,
         step: Stepper,
+        view: View,
         through: u64,
     ) -> Self {
         Self {
@@ -639,6 +646,7 @@ impl Reading {
             outbox,
             from,
             step,
+            view,
             through,
             looked: 0,
             stopped: false,
@@ -647,7 +655,8 @@ impl Reading {
     }
 
     /// Reads what has arrived: each step of the drag applied and placed, its placement sent,
-    /// until anything else, which stops the reading, is kept for the next turn.
+    /// a `View` of the view held passed over, until anything else, which stops the reading,
+    /// is kept for the next turn. Each is counted as the session will count it.
     fn read(&mut self) {
         if self.stopped {
             return;
@@ -675,6 +684,11 @@ impl Reading {
             };
             let started = Instant::now();
             self.through += 1;
+            // A client sends the view again where the photo's extent changed, once per exact
+            // frame of a drag that changes it: it moves nothing, and the next turn applies it.
+            if view::repeats(self.view, command) {
+                continue;
+            }
             if !matches!(self.step.take(command), Some(Ok(()))) {
                 self.stopped = true;
                 return;
@@ -863,6 +877,7 @@ impl Engine {
             self.jobs.outbox.clone(),
             Arc::clone(&sent),
             step,
+            self.view.zoom,
             self.applied,
         );
         Some(Arc::new(Mutex::new(reading)))

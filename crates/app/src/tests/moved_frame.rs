@@ -25,7 +25,7 @@ use super::*;
 use crate::crop::FRAME;
 use crate::testing::tool_panel::{crop, crop_photo};
 use apertrust_engine::session::photo_modes::Mark;
-use apertrust_engine::view::Moved;
+use apertrust_engine::view::{Moved, View};
 use apertrust_tools::processing::crop::{CROP, on_photo};
 
 const EXTENT: [u32; 2] = [3000, 2000];
@@ -116,6 +116,74 @@ fn a_placement_draws_the_last_frame_moved_and_the_surround_shows_where_it_does_n
         .through;
     assert_eq!(frame, through);
     assert!(harness.query_by_label("Rendering…").is_none());
+}
+
+#[test]
+fn a_placement_that_changes_the_extent_sends_no_view() {
+    let (mut harness, through) = drawn();
+    harness.state_mut().take_commands();
+    // A step of a crop narrowing the photo: the placement gives the step's own extent.
+    for (step, width) in [2400u32, 1800, 1200].into_iter().enumerate() {
+        let mut moved = shifted(through, 0.0);
+        moved.through = through + 1 + step as u64;
+        moved.extent = [width, EXTENT[1]];
+        harness.state().queue(Event::Moved(moved));
+        harness.run();
+        let placed = harness.state().mirror.placed().map(|moved| moved.extent);
+        assert_eq!(placed, Some([width, EXTENT[1]]), "step {step}");
+        let sent = harness.state_mut().take_commands();
+        assert!(
+            !sent.iter().any(|c| matches!(c, Command::View(_))),
+            "step {step}: {sent:?}"
+        );
+    }
+}
+
+#[test]
+fn the_values_of_a_step_s_exact_frame_send_the_view_held_again_once() {
+    let (mut harness, through) = drawn();
+    harness.state_mut().take_commands();
+    let views = |sent: Vec<Command>| -> Vec<View> {
+        (sent.into_iter())
+            .filter_map(|command| {
+                let Command::View(view) = command else {
+                    return None;
+                };
+                Some(view)
+            })
+            .collect()
+    };
+    for (step, width) in [2400u32, 1800].into_iter().enumerate() {
+        let mut moved = shifted(through, 0.0);
+        moved.through = through + 1 + step as u64;
+        moved.extent = [width, EXTENT[1]];
+        harness.state().queue(Event::Moved(moved));
+        harness.run();
+        assert_eq!(
+            views(harness.state_mut().take_commands()),
+            [],
+            "step {step}"
+        );
+        // The values of the step's exact frame confirm its extent: the view goes again,
+        // once, the view the app holds, here Fit as the session holds it. The session passes
+        // over a view equal to the one held as it reads
+        // the drag's next steps between a frame's chunks (decision 181), so a repeat per
+        // exact frame leaves the drag's placements flowing.
+        let values = Values {
+            extent: [width, EXTENT[1]],
+            ..photo_values(0.0, harness.state().record.count())
+        };
+        harness.state().queue(Event::Values(values));
+        harness.run();
+        let sent = views(harness.state_mut().take_commands());
+        assert_eq!(sent, [View::default()], "step {step}");
+        harness.run();
+        assert_eq!(
+            views(harness.state_mut().take_commands()),
+            [],
+            "step {step}"
+        );
+    }
 }
 
 #[test]
