@@ -3268,7 +3268,6 @@ info-format-x3f = Sigma X3F
 ## The Metadata tool (decision 110): its header, its rows' values and tooltips, the EXIF
 ## codes in words (CIPA DC-008, EXIF 3.0), its presets.
 
-tool-metadata-kind = Writes the photos’ metadata, never their edit
 metadata-copy-information = Copy Information
 metadata-copy-coordinates = Copy Coordinates
 metadata-select-a-photo = Select a photo

@@ -59,7 +59,7 @@ Their maths is the same in either place: a per-channel table on linear working R
 ## Consequences
 
 - `apertrust-plugin`: the manifest's second slot; `apertrust-operations`: `rgbcurve`'s and `rgblevels`' second slots in `order.md` and the order test.
-- `apertrust-tools`: Curves' and Levels' `works_on`, in each tool's Options group, the binding telling the plan each instance's slot, and the tooltip's Works on row from the choice.
+- `apertrust-tools`: Curves' and Levels' `works_on`, in each tool's Options group, the binding telling the plan each instance's slot, and the tooltip's tag from the choice.
 - `apertrust-engine`: `edit::instances` placing instances at the chosen slot; the histogram and the pickers read where the instances run.
 - `apertrust-golden`: darktable's `iop_order_list` written into the case's history for the two cases.
 - It changes [0022](0022-pipeline-order-and-the-default-pipeline.md) for these two operations and [0140](0140-one-tool-over-several-instances-of-one-operation.md)'s place of a tool's instances.

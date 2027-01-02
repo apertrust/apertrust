@@ -6135,7 +6135,7 @@ Decision 110's slice 1, the active photo's facts read-only, slice 2's several ph
 
 - **The header** holds ＋ (Rows Shown, `tool-metadata-rows-shown`), ↺ (`metadata-reset`, "Reset metadata settings"), the presets button and ⋯.
   - ↺ is the tool's own (`Reset::Own`). It puts the default view back, as a preset of no settings gave it, and keeps the settings `--conf` holds. It rests while the view is the default one, and never touches a field.
-  - Its tooltip says what it holds, and its Kind line reads "Writes the photos' metadata, never their edit" (`tool-metadata-kind`).
+  - Its tooltip says what it holds and when to reach for it, as every utility's does.
 - **⋯** holds, in order:
   - Copy Information and Copy Coordinates, the tool's own items until decision 98's generated actions. They are enabled with a photo open and, for the coordinates, a location.
   - A line.
@@ -8064,9 +8064,9 @@ A tooltip appears over a section's header: its title, its empty space and a slot
   The rest are the spacing scale's: 8 from the panel (`spacing.m`), and 4 between a tag under the name and the name (`spacing.xs`).
 - **Screen readers.** The header is a button named by the tool's full name, cut or not. Its description is the tooltip's words a line each: what it does, when to reach for it, the tag where there is one, and the link. The name comes first only where the header cuts it, which has said it otherwise. The line "Not applied" comes first only for an always-on tool the photo does not run, else "Always applied" comes first for an always-on tool. Every other tool's state is on its rocker (decision 115). The link is a link node, found only while the tooltip shows.
 - **Built** for every tool in `TOOLS` and every utility, in the dark, light and high-contrast themes, with interaction tests and snapshots in `crates/ui/tests/about.rs` and, in the app, the link opening the page (`tests/help_places.rs`) and every tool's photo held to the manifest (`tool_panel/header/tests.rs`). A section with no `About` keeps the plain tooltip, `section-toggle`.
-- **Its photo** (decision 180) is under what the tool does, 240 × 160 points, 3:2, with 4-point corners, 8 under the words and 7 above when to reach for it. It shows what the tool does to a real photo; a processing tool has one, a utility none, and Input and Output Colour Profile none, which change nothing a person can see. Each tool's photo is its own, never one of the sample photos, rendered from a raw shared on discuss.pixls.us's Play Raw under CC BY-SA 4.0 and shipped at 480 × 320 (`data/tool-photos`, [data/README.md](../data/README.md)). `photos.toml` in that folder says, for each, what the tooltip draws over it:
+- **Its photo** (decision 180) is under what the tool does, 240 × 160 points, 3:2, with 4-point corners, 8 under the words and 7 above when to reach for it. It shows what the tool does to a real photo; a processing tool has one, a utility none, and Input and Output Colour Profile none, as `photos.toml`'s `without` says. Each tool's photo is its own, never one of the sample photos, rendered from a raw shared on discuss.pixls.us's Play Raw under CC BY-SA 4.0 and shipped at 480 × 320 (`data/tool-photos`, [data/README.md](../data/README.md)). `photos.toml` in that folder says, for each, what the tooltip draws over it:
   - `split`, for a tool that changes the look: the tool off on the left and on on the right, with Before and After in the bottom corners;
-  - `mosaic`, for Demosaic: the sensor's mosaic on the left and the photo on the right, with Mosaic and After;
+  - `mosaic`, for Demosaic: a mosaic made from the photo, as a sensor's looks, on the left and the photo on the right, with Mosaic and After;
   - `turn`, for Orientation: the photo turned, with a round badge holding the quarter-turn icon at its top right;
   - `photo`, for a tool that changes the frame (Crop, Rotate and Perspective): the photo alone, with its frame or its lines drawn on it.
 

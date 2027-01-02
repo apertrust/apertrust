@@ -2183,11 +2183,12 @@ tool-tones-control-blacks-label = Blacks
 tool-tones-control-blacks-full = Blacks
 tool-tones-control-blacks-promise = Opens the photo's deepest tones (+) or deepens them (−).
 
-## What each utility is for, and the words of a header's tooltip (docs/gui.md, The
-## header's tooltip): a utility's sentence, tool-<utility>-description; what a tool is
-## for and what it works on, from darktable's purpose, input and output, tool-kind-<kind>
-## and tool-works-<place>; and darktable's input, process and output lines word for
-## word, tool-fact-<darktable's words>, each one of darktable's own strings.
+## What each utility is for, its sentence in a header's tooltip (docs/gui.md, The header's
+## tooltip), tool-<utility>-description. Then the words the Guide's page for a tool shows,
+## which no tooltip shows: what the tool is for and what it works on, from darktable's
+## purpose, input and output, tool-kind-<kind> and tool-works-<place>; and darktable's
+## input, process and output lines word for word, tool-fact-<darktable's words>, each one
+## of darktable's own strings.
 
 tool-scopes-description = Shows how the photo’s tones and colours are spread.
 tool-scopes-when = To judge exposure and colour as you edit.

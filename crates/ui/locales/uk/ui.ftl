@@ -2543,7 +2543,6 @@ info-format-x3f = Sigma X3F
 
 ## Інструмент «Метадані» (рішення 110).
 
-tool-metadata-kind = Записує метадані знімків, ніколи не їх редагування
 metadata-copy-information = Копіювати відомості
 metadata-copy-coordinates = Копіювати координати
 metadata-select-a-photo = Виберіть знімок

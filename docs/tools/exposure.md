@@ -4,7 +4,7 @@
 
 ### What the tool is
 
-Exposure is the tool `exposure`, version 3 (decisions 88 and 143). It brightens or darkens the photo as if it had been exposed differently in the camera, and keeps the colours. Its header's tooltip says so (`tool-exposure-description`, [gui.md](../gui.md#the-headers-tooltip)).
+Exposure is the tool `exposure`, version 3 (decisions 88 and 143). It brightens or darkens the photo as if it had been exposed differently in the camera, and keeps the colours.
 
 - **The operation** is `exposure`, which an unedited photo runs. Exposure owns every parameter of it: darktable's `mode`, `black`, `exposure`, `deflicker_percentile`, `deflicker_target_level`, `compensate_exposure_bias` and `compensate_hilite_pres` (decisions 28 and 32). The port is [../ports/exposure.md](../ports/exposure.md).
 - **It is darktable's exposure module** in the first pass (decision 2). It has every control of darktable's `gui_init`, on one untitled tab, with a page of Apertrust's own (decisions 29 and 88). The page is the wireframe's board, which wins where the two differ.

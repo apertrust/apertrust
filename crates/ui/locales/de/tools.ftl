@@ -2016,7 +2016,7 @@ tool-tones-control-whites-promise = Schiebt die hellsten Töne des Fotos zur Bes
 tool-tones-control-blacks-label = Schwarztöne
 tool-tones-control-blacks-full = Schwarztöne
 tool-tones-control-blacks-promise = Öffnet die tiefsten Töne des Fotos (+) oder vertieft sie (−).
-## Wofür jedes Hilfswerkzeug da ist, und die Worte der Kurzinfo einer Kopfzeile (docs/gui.md, The header's tooltip): der Satz eines Hilfswerkzeugs, tool-<utility>-description; wofür ein Werkzeug da ist und worauf es arbeitet, nach darktables Zweck, Eingabe und Ausgabe, tool-kind-<kind> und tool-works-<place>; und darktables Eingabe-, Verarbeitungs- und Ausgabezeilen Wort für Wort, tool-fact-<darktables Worte>, jede einer von darktables eigenen Texten.
+## Wofür jedes Hilfswerkzeug da ist, sein Satz in der Kurzinfo einer Kopfzeile (docs/gui.md, The header's tooltip), tool-<utility>-description. Dann die Worte, die die Seite des Leitfadens für ein Werkzeug zeigt und keine Kurzinfo: wofür das Werkzeug da ist und worauf es arbeitet, nach darktables Zweck, Eingabe und Ausgabe, tool-kind-<kind> und tool-works-<place>; und darktables Eingabe-, Verarbeitungs- und Ausgabezeilen Wort für Wort, tool-fact-<darktables Worte>, jede einer von darktables eigenen Texten.
 tool-scopes-description = Zeigt, wie sich Töne und Farben des Fotos verteilen.
 tool-scopes-when = Um Belichtung und Farbe beim Bearbeiten zu beurteilen.
 tool-history-description = Listet jede Änderung der Bearbeitung auf, die neueste zuerst.
