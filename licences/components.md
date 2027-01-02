@@ -3852,7 +3852,7 @@ IN THE SOFTWARE.
 
 ````
 
-- flate2 1.1.11
+- flate2 1.2.0
 
 ````text
 Copyright (c) 2014-2026 Alex Crichton
@@ -6979,7 +6979,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ````
 
-- ureq-proto 0.7.2
+- ureq-proto 0.7.3
 
 ````text
 Copyright 2022 Martin Algesten
@@ -7278,7 +7278,7 @@ SOFTWARE.
 
 ````
 
-- crc32fast 1.5.3
+- crc32fast 1.5.6
 
 ````text
 MIT License
@@ -7403,7 +7403,7 @@ SOFTWARE.
 
 ````
 
-- ureq 3.6.0
+- ureq 3.6.1
 
 ````text
 MIT License
