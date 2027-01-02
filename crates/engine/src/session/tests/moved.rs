@@ -19,13 +19,14 @@
 //! the frame sent last where the step's geometries put each of its points; a step that
 //! changes anything but a projective geometry places nothing, nor does any step with the
 //! setting off; a step read between a frame's chunks is placed before that frame goes out,
-//! and the frame carries its placement at the newest step; a drag whose frames move is
-//! never lowered; and the release's frame is a fresh render's, bit for bit.
+//! a slider's and Freehand rotation's alike, and the frame carries its placement at the
+//! newest step; a drag whose frames move is never lowered; and the release's frame is a
+//! fresh render's, bit for bit.
 
 use apertrust_tools::processing::crop::{CROP, Crop};
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::rotate_and_perspective::{
-    ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
+    FREEHAND_ROTATION, ROTATE_AND_PERSPECTIVE, RotateAndPerspective,
 };
 
 use super::*;
@@ -56,6 +57,43 @@ fn change(tool: &str, control: &str, value: f32, done: bool) -> Command {
 
 fn rotate(degrees: f32, done: bool) -> Command {
     change(ROTATE_AND_PERSPECTIVE, "rotation", degrees, done)
+}
+
+fn freehand_rotation_on() -> Command {
+    Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
+            tool: ROTATE_AND_PERSPECTIVE,
+            mode: FREEHAND_ROTATION,
+        },
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: None,
+    })
+}
+
+/// A step of a Freehand rotation drag pressed right of the photo's centre, to `to`: it
+/// turns the photo about its centre.
+fn sweep(to: [f32; 2], done: bool) -> Command {
+    Command::PhotoMode(PhotoModeCommand::Gesture {
+        gesture: PhotoGesture::Drag {
+            from: [0.9, 0.5],
+            to,
+            secondary: false,
+            keys: photo_modes::Keys::default(),
+            border: [0.0; 2],
+        },
+        done,
+    })
+}
+
+/// The steps of a Freehand rotation drag: its first, a later one, and its release.
+fn sweeps() -> [Command; 3] {
+    [
+        sweep([0.9, 0.55], false),
+        sweep([0.88, 0.6], false),
+        sweep([0.86, 0.66], true),
+    ]
 }
 
 /// The placements among `events`.
@@ -279,9 +317,24 @@ fn a_step_that_changes_more_than_a_projective_geometry_places_nothing_nor_any_wi
 /// chunk while its second step arrives: the events up to the second step's frame, the
 /// number of the frame before the drag, and the steps' numbers.
 fn held_drag(name: &str) -> (Vec<Event>, u64, u64, u64) {
-    let gpu = gpu();
+    let (start, first, waiting) = ([rotate(1.0, true)], rotate(2.0, false), rotate(3.0, false));
+    let (events, before, first, waiting) = held(&gpu(), name, &start, first, vec![waiting]);
+    (events, before, first, waiting[0])
+}
+
+/// A drag through a session on `gpu` with `start` applied and settled, the frame of its
+/// `first` step held at its first chunk while its `waiting` steps arrive: the events up to
+/// the last waiting step's frame, the number of the frame before the drag, and the steps'
+/// numbers.
+fn held(
+    gpu: &GpuContext,
+    name: &str,
+    start: &[Command],
+    first: Command,
+    waiting: Vec<Command>,
+) -> (Vec<Event>, u64, u64, Vec<u64>) {
     let path = scratch(name);
-    let (session, wakes) = start_with(&gpu, MOVING, synthetic);
+    let (session, wakes) = start_with(gpu, MOVING, synthetic);
     session.send(Command::Resize {
         width: 40,
         height: 40,
@@ -291,22 +344,39 @@ fn held_drag(name: &str) -> (Vec<Event>, u64, u64, u64) {
     if !opened.iter().any(|e| matches!(e, Event::Frame(_))) {
         until(&session, &wakes, |e| matches!(e, Event::Frame(_)));
     }
-    let clicked = session.send(rotate(1.0, true));
-    let settled = |e: &Event| matches!(e, Event::Frame(frame) if frame.through == clicked);
+    let mut started = 0;
+    for command in start {
+        started = session.send(command.clone());
+    }
+    let settled = |e: &Event| matches!(e, Event::Frame(frame) if frame.through == started);
     let before = last_frame(&until(&session, &wakes, settled)).through;
     let (hold, begun, permit) = crate::testing::Hold::new();
     session.send(Command::Test(TestCommand::HoldChunks(hold)));
-    let first = session.send(rotate(2.0, false));
+    let first = session.send(first);
     begun
         .recv_timeout(TEST_WAIT)
         .expect("the frame's first chunk submitted");
-    let second = session.send(rotate(3.0, false));
+    let waiting: Vec<u64> = (waiting.into_iter())
+        .map(|command| session.send(command))
+        .collect();
     permit.send(()).expect("the engine waits");
-    let last = |e: &Event| matches!(e, Event::Frame(frame) if frame.through == second);
+    let newest = *waiting.last().expect("a waiting step");
+    let last = |e: &Event| matches!(e, Event::Frame(frame) if frame.through == newest);
     let events = until(&session, &wakes, last);
     drop(session);
     remove(&path);
-    (events, before, first, second)
+    (events, before, first, waiting)
+}
+
+/// The placements and frames among `events`, in order, by their numbers.
+fn order(events: &[Event]) -> Vec<(&'static str, u64)> {
+    (events.iter())
+        .filter_map(|event| match event {
+            Event::Moved(moved) => Some(("moved", moved.through)),
+            Event::Frame(frame) => Some(("frame", frame.through)),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
@@ -315,13 +385,7 @@ fn a_step_read_between_a_frame_s_chunks_is_placed_before_that_frame_goes_out() {
     // The first step placed as its turn starts, the second as it is read between the
     // chunks of the first's frame, both of the frame before the drag, and before the
     // first step's frame.
-    let order: Vec<(&str, u64)> = (events.iter())
-        .filter_map(|event| match event {
-            Event::Moved(moved) => Some(("moved", moved.through)),
-            Event::Frame(frame) => Some(("frame", frame.through)),
-            _ => None,
-        })
-        .collect();
+    let order = order(&events);
     let at = |wanted: (&str, u64)| order.iter().position(|seen| *seen == wanted);
     let (placed, read, framed) = (
         at(("moved", first)),
@@ -424,17 +488,7 @@ fn a_step_with_freehand_rotation_on_carries_the_marks_the_photo_mode_tells_of_it
     let mut driven = moving();
     driven.open(&path);
     driven.run([rotate(1.0, true)]);
-    let freehand = Command::PhotoMode(PhotoModeCommand::On {
-        mode: PhotoModeRef::Tool {
-            tool: ROTATE_AND_PERSPECTIVE,
-            mode: "freehand_rotation",
-        },
-        area: false,
-        keys: PickKeys::default(),
-        settings: Vec::new(),
-        channel: None,
-    });
-    let events = driven.run([freehand]);
+    let events = driven.run([freehand_rotation_on()]);
     assert!(failures(&events).is_empty(), "{events:?}");
     driven.saved.events();
     let events = driven.run([rotate(3.0, false)]);
@@ -449,4 +503,123 @@ fn a_step_with_freehand_rotation_on_carries_the_marks_the_photo_mode_tells_of_it
     assert!(!told.is_empty());
     assert_eq!(moved.marks, told);
     remove(&path);
+}
+
+/// The Freehand rotation drag's steps through a session on `gpu`, held as [`held`] holds
+/// them: its first step's frame held while its later step and its release arrive, Freehand
+/// rotation on and a rotation settled first.
+fn held_sweeps(gpu: &GpuContext, name: &str) -> (Vec<Event>, u64, u64, Vec<u64>) {
+    let [first, later, release] = sweeps();
+    let start = [freehand_rotation_on(), rotate(1.0, true)];
+    held(gpu, name, &start, first, vec![later, release])
+}
+
+/// What a placement says of where the frame lies, whatever the frames' numbers.
+fn place_of(moved: &Moved) -> impl PartialEq + std::fmt::Debug + use<> {
+    (
+        moved.extent,
+        moved.corners,
+        moved.overview,
+        moved.marks.clone(),
+    )
+}
+
+#[test]
+fn a_freehand_rotation_drag_s_step_read_between_a_frame_s_chunks_is_placed_as_its_turn_would_place_it()
+ {
+    let (events, before, first, waiting) = held_sweeps(&gpu(), "moved-freehand-between");
+    let later = waiting[0];
+    // The first step placed as its turn starts, the later one as it is read between the
+    // chunks of the first's frame, before that frame, both of the frame before the drag.
+    let order = order(&events);
+    let at = |wanted: (&str, u64)| order.iter().position(|seen| *seen == wanted);
+    let (placed, read, framed) = (
+        at(("moved", first)),
+        at(("moved", later)),
+        at(("frame", first)),
+    );
+    assert!(
+        placed.is_some() && read.is_some() && framed.is_some(),
+        "{order:?}"
+    );
+    assert!(placed < read && read < framed, "{order:?}");
+    let read = (placements(&events).into_iter())
+        .find(|moved| moved.through == later)
+        .expect("the later step's placement");
+    assert_eq!(read.frame, before, "of the frame the drag began from");
+    assert!(!read.marks.is_empty(), "with Freehand rotation's marks");
+
+    // The same two steps in one turn, placed as it starts, from the same frame.
+    let path = scratch("moved-freehand-between-turn");
+    let mut driven = moving();
+    driven.open(&path);
+    driven.run([freehand_rotation_on(), rotate(1.0, true)]);
+    driven.saved.events();
+    let [first, later, _] = sweeps();
+    let events = driven.run([first, later]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let turned = only_placement("freehand in a turn", &driven.saved.events());
+    remove(&path);
+    let unmoved = rectangle([0.0, 0.0], turned.extent.map(f64::from));
+    assert_ne!(turned.corners, unmoved, "the frame moves");
+    assert_eq!(place_of(read), place_of(&turned));
+}
+
+#[test]
+fn a_freehand_rotation_drag_read_between_chunks_releases_on_a_fresh_render_s_frame() {
+    let gpu = gpu();
+    let (events, _, first, waiting) = held_sweeps(&gpu, "moved-freehand-release");
+    // The later step read between the chunks of the first's frame, and placed before it.
+    let order = order(&events);
+    let at = |wanted: (&str, u64)| order.iter().position(|seen| *seen == wanted);
+    let (read, framed) = (at(("moved", waiting[0])), at(("frame", first)));
+    assert!(
+        read.is_some() && read < framed,
+        "read between chunks: {order:?}"
+    );
+    let released = last_frame(&events);
+    assert_eq!(released.through, waiting[1]);
+    assert_eq!(released.moved, None);
+    let pixels_released = pixels(&gpu, released);
+    let controls = |events: &[Event]| -> Vec<ControlValue> {
+        let values = values(events);
+        [
+            "rotation",
+            "left_edge",
+            "right_edge",
+            "top_edge",
+            "bottom_edge",
+        ]
+        .map(|id| control(values, ROTATE_AND_PERSPECTIVE, id).value.clone())
+        .to_vec()
+    };
+    let edited = controls(&events);
+
+    // The steps read between the chunks are applied at the next turn, as each in a turn
+    // of its own is.
+    let path = scratch("moved-freehand-release-turns");
+    let mut driven = moving();
+    driven.open(&path);
+    driven.run([freehand_rotation_on(), rotate(1.0, true)]);
+    let mut events = Vec::new();
+    for step in sweeps() {
+        events = driven.run([step]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    remove(&path);
+    assert_eq!(edited, controls(&events), "the drag's edit");
+
+    // A fresh render of the same edit.
+    let ControlValue::Number(rotation) = edited[0] else {
+        panic!("{edited:?}");
+    };
+    let path = scratch("moved-freehand-release-fresh");
+    let mut fresh = Driven::new(MOVING);
+    fresh.open(&path);
+    let events = fresh.run([freehand_rotation_on(), rotate(rotation, true)]);
+    remove(&path);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(edited, controls(&events), "the fresh render's edit");
+    let rendered = pixels(&fresh.gpu, last_frame(&events));
+    assert!(pixels_released == rendered, "the release's frame differs");
 }

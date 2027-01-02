@@ -2211,13 +2211,8 @@ impl Engine {
                 // Every control written first, then the follow writes once over them all.
                 let mut fell = FellBack::new();
                 let changed = self.change(|edit, tools, operations, image, base| {
-                    let tool = edit::tool(tools, &tool)?;
-                    let image = &values::for_tool(tool, edit, tools, operations, image, base);
-                    let before = edit.clone();
-                    edit.set_controls(tool, &values, image, base)?;
-                    let set: Vec<&str> =
-                        values.iter().map(|(control, _)| control.as_str()).collect();
-                    fell = edit.follow_together(&before, tool, &set, image, base)?;
+                    let working = (tools, operations, image, base);
+                    fell = set_together(edit, working, (&tool, &values))?;
                     Ok(())
                 })?;
                 for (control, _) in &values {
@@ -2779,6 +2774,23 @@ fn set_control(
     }
     let written = edit::written(tool, control);
     edit.follow(&before, tool, written, image, base)
+}
+
+/// [`Command::SetControls`]'s change of `edit`, `(tool, values)` as the command gives them:
+/// every control set together, then the follow writes once over them all, whose fallbacks it
+/// returns. The session's change and an Adjust photo mode's gesture's writes in a geometry
+/// drag's waiting step, applied to a copy (decision 181), alike.
+fn set_together(
+    edit: &mut Edit,
+    (tools, operations, photo, base): Working<'_>,
+    (tool, values): (&str, &[(String, ControlValue)]),
+) -> Result<FellBack, EditError> {
+    let tool = edit::tool(tools, tool)?;
+    let image = &values::for_tool(tool, edit, tools, operations, photo, base);
+    let before = edit.clone();
+    edit.set_controls(tool, values, image, base)?;
+    let set: Vec<&str> = values.iter().map(|(control, _)| control.as_str()).collect();
+    edit.follow_together(&before, tool, &set, image, base)
 }
 
 /// `edit` as the live frame shows it, with `hidden` the tools `Hide` hides: each as if it

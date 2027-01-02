@@ -25,7 +25,7 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 ## Decision
 
-**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** The engine's part is built; the Viewer's drawing and the setting's row are planned.
+**During a geometry drag the engine sends, for each step, where the last frame it published lies in the step's geometry. The Viewer draws that frame there at once, moved as a projective quad, and the engine's exact frame of a later step replaces it as it lands. The release's frame is exact.** The engine's part and the Viewer's drawing are built; the setting's row is planned.
 
 ### What moves and what stays
 
@@ -209,13 +209,13 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 
 ## Consequences
 
-- **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, on by default; and a geometry drag's steps left out of decision 132's lowering while the setting is on. Freehand rotation's drag, a photo mode's gesture, is placed at each turn's start but not yet read between chunks ([engine.md](../engine.md#geometry)).
+- **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, on by default; and a geometry drag's steps left out of decision 132's lowering while the setting is on. A slider's drag and Freehand rotation's drag are both read between chunks ([engine.md](../engine.md#geometry)).
 - **The app** (built): the placement in the Viewer's state (`Frame::moved` in the mirror, `mirror.replaced` for the frame before), the projective matrix in `viewport.rs` and `viewport.wgsl`, the outgoing copy and the incoming frame each drawn through the matrix of its own placement, and the blend of decision 177 for a geometry drag's frames.
 - **The settings** (planned): `engine.move_geometry_drags` in the registry and its row in Settings › Processing.
 - **Tests** (the engine's built, in `session/moved/tests.rs` and `session/tests/moved.rs`; the app's in `viewport/tests.rs`, `viewport/homography/tests.rs`, `blend/tests.rs` and `tests/moved_frame.rs`):
   - the placement of a rotation, a lens shift and a crop margin step puts each corner where the step's geometries put the same source point, against `Geometries` at both edits;
   - no placement for a step that changes a non-projective geometry or any other parameter, nor with the setting off;
-  - a placement published between chunks, with a test operation that renders slowly (`Command::Test`);
+  - a placement published between chunks, with a test operation that renders slowly (`Command::Test`), for a slider's drag and for Freehand rotation's;
   - a frame published with a newer step waiting carries that step's placement;
   - the release's frame bit-identical to a fresh render, as decision 16's tests hold;
   - the four-point solve and the matrix's mapping in the app, and a frame test through the benches (`App::with`): a placement draws the last frame moved, the exact frame replaces it, blended.
