@@ -68,6 +68,7 @@ fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
             gestures: &[Gesture::Click],
             secondary: &[],
             guides: None,
+            level_grid: false,
             reads: Some("mask_at"),
             scroll: true,
         }]

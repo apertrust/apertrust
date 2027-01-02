@@ -197,8 +197,9 @@ fn its_page_is_in_the_tool_s_own_order() {
     assert!(DEFINITION.photo_mode("straighten").is_none());
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     // Freehand rotation's button names its Adjust photo mode, the operation's margins full in the
-    // viewport while it is on, taking a drag and a secondary drag (decision 124); the
-    // Structure line's have none yet (#526).
+    // viewport while it is on, taking a drag and a secondary drag (decision 124), the level
+    // grid over the photo for as long as it is on (decision 182); the Structure line's have
+    // none yet (#526).
     assert_eq!(
         DEFINITION.adjust,
         [AdjustDef {
@@ -208,6 +209,7 @@ fn its_page_is_in_the_tool_s_own_order() {
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Shape],
             guides: None,
+            level_grid: true,
             reads: None,
             scroll: false,
         }]

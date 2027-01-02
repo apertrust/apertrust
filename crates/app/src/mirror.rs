@@ -197,6 +197,15 @@ impl Shown {
     }
 }
 
+/// A gesture of `done: false` changes under way ([`Mirror::gesture_continues`]).
+struct Gesture {
+    tool: &'static str,
+    /// The control of `tool` its latest change was of.
+    control: &'static str,
+    /// The tool as it was shown before the gesture's first change.
+    before: Box<ToolState>,
+}
+
 /// The session as the app last heard of it.
 pub struct Mirror {
     /// The tools the session was started with, whose views show the pending values.
@@ -211,7 +220,7 @@ pub struct Mirror {
     shown: Shown,
     /// The tool a gesture of `done: false` changes is under way on, as it was shown before
     /// the first of them, which a slider popup's cancel puts back (decision 42).
-    gesture: Option<(&'static str, Box<ToolState>)>,
+    gesture: Option<Gesture>,
     /// The photo left, while [`Shown::Held`] shows its values, until the next photo's
     /// metadata ([`Mirror::held`]).
     held: Option<Box<Photo>>,
@@ -568,6 +577,7 @@ impl Mirror {
             _ => return self.no_photo(),
         }
         self.pending.clear();
+        self.gesture = None;
         self.photo_modes.left_photo();
         self.pickers.forget();
         self.picked.forget();
@@ -737,14 +747,27 @@ impl Mirror {
         self.readouts.forget();
     }
 
-    /// A change of `done: false` on `tool` is about to be sent: the tool as shown is what a
-    /// cancel of the gesture puts back, kept from its first change.
-    pub fn gesture_continues(&mut self, tool: &'static str) {
-        if self.gesture.as_ref().is_some_and(|(held, _)| *held == tool) {
+    /// A change of `done: false` on `tool`'s `control` is about to be sent: the tool as shown
+    /// is what a cancel of the gesture puts back, kept from its first change.
+    pub fn gesture_continues(&mut self, tool: &'static str, control: &'static str) {
+        if let Some(held) = self.gesture.as_mut().filter(|held| held.tool == tool) {
+            held.control = control;
             return;
         }
         let state = self.values.tools.iter().find(|state| state.tool == tool);
-        self.gesture = state.map(|state| (tool, Box::new(state.clone())));
+        self.gesture = state.map(|state| Gesture {
+            tool,
+            control,
+            before: Box::new(state.clone()),
+        });
+    }
+
+    /// The tool and control a gesture of `done: false` changes is under way on, from its
+    /// first change to the one that ends it: what a slider's drag, by the pointer, by touch
+    /// or in its popup, is changing.
+    pub fn gesture_on(&self) -> Option<(&'static str, &'static str)> {
+        let held = self.gesture.as_ref()?;
+        Some((held.tool, held.control))
     }
 
     /// Any other change of the edit: no gesture is under way.
@@ -755,8 +778,8 @@ impl Mirror {
     /// The gesture under way on `tool` is cancelled: the tool as it was shown before it, if
     /// one is under way.
     pub fn gesture_cancelled(&mut self, tool: &'static str) -> Option<Box<ToolState>> {
-        let (held, before) = self.gesture.take()?;
-        (held == tool).then_some(before)
+        let held = self.gesture.take()?;
+        (held.tool == tool).then_some(held.before)
     }
 
     /// Shows `pending`, sent as command `number`, until a report includes it. Only this

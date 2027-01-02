@@ -504,7 +504,7 @@ Every colour, size and duration a component uses is a token: a named value in th
 | Sizes | Row 26, a drawn menu's or list's line 26 (`menu_line`), control 22, a tool row's field 18, the least side of a target 0 (`target`, [Touch mode's sizes](#touch-modes-sizes)), icons 14 and 16, section header 34, its buttons 14 wide (`section_button`), its slot 24 wide (`section_slot`) and a rocker 18 × 12 in it (`rocker_width`, `rocker_height`), panel line 26, Toolbar 44 and 62 with labels (`toolbar_labelled`), a labelled item 56 high (`toolbar_item`), its parts' buttons 30 (`toolbar_button`), customise mode's Done 22 high (`toolbar_done`), the viewer and browser bars 36 (`bar`) with buttons 28 (`bar_button`), Linux's caption buttons 24 (`caption_button`), the cursors' well 30 (`cursor_well`), its faces 22 wide, 24 alone and 26 high (`cursor_face`, `cursor_face_alone`, `cursor_face_height`) with chevrons 11 (`cursor_chevron`), the Tools panel 320 wide at first (`tools_panel`) and 240 at least (`tools_panel_least`), slider row 39, its track strip 16, marker 16, value 54; the Settings dialog's row 32 (`setting_row`), its controls 24 (`setting_control`) in a 260 column (`setting_column`), its switch 32 × 18 with a 12 knob (`setting_switch_width`, `_height`, `_knob`), Touch mode's in [Touch mode's sizes](#touch-modes-sizes); a bottom sheet's grip 36 × 4 (`grip_width`, `grip_height`); planned, a notice's plate at most 480 wide (`notice_width`) and its lane 12 in from the photo area's edge (`notice_inset`) (decision 118) | [How the rows are laid out](#how-the-rows-are-laid-out); `control` stays for the bars, the headers, segmented controls and egui's own widgets, `field` is the rows' |
 | Shape | Radii 3, 4 and 5; menus and the popup service's lists, a choice's included, 8 (`menu_radius`), tooltips and About 6 (`popup_radius`); hairlines 1, a popup's faint edge a half point (`popup_hairline`), a full point in the high-contrast theme; panel separators 2 (`separator_width`); slider track 4; the ground between a checkbox, a text button or an icon button and its focus ring, 1 (`focus_gap`), and the ring, 1.5 (`focus_width`, read by the components' shared ring and the on-photo overlay's) | |
 | Header tooltip | Its width, the room it needs beside the panel, its padding, the gaps between its parts, its tag, photo and link (`about`); the tags' tints (`about_tag_*`), its hairline and the labels on its photo | [The header's tooltip](#the-headers-tooltip) |
-| On-photo overlay | The line 1, the black under it 3, a dash and its gap 4, a square handle 10, the least half-pixel 4, a frame's handles 2 over 6, held 3 over 8, reaching 12 (`overlay`) | [On-photo overlays](#on-photo-overlays) |
+| On-photo overlay | The line 1, the black under it 3, a dash and its gap 4, a square handle 10, the least half-pixel 4, a frame's handles 2 over 6, held 3 over 8, reaching 12, the level grid's cell 38 and its line 0.6 over 1.8 (`overlay`) | [On-photo overlays](#on-photo-overlays) |
 | Elevation | A soft shadow and faint edge for menus, drawn popups, tooltips and About; `menu_shadow` and `menu_edge`, offset, blur and spread in `elevation` | A dialog's window on Wayland has the host's drawn border and shadow (decision 41), and the main window the same shadow from `apertrust-display` with its hairline drawn inside its edge (decision 39); elsewhere the system's shadow; the high-contrast theme's popup edge is full-strength and a full point |
 | Motion | Durations for hover, opening and closing, and the Toolbar's wiggle as its customise mode starts, `wiggle_ms` (360 ms); planned, a notice's fade in and out, `notice_in_ms` (120 ms) and `notice_out_ms` (200 ms) (decision 118) | Zero when the user or the system asks for reduced motion; a notice's reading times are the setting Messages stay's, never a theme's |
 
@@ -873,6 +873,7 @@ One language for every mark drawn on the photo: pickers and their samples, masks
     - the level line and the crosshair 1.5 points;
     - the label on a plate at 75 % 24 points right of the centre;
   - the pin.
+- **The level grid** (decision 182), `apertrust_ui::level_grid`: `lines` places square cells `overlay.level_grid_pitch` points across, whatever the zoom or the photo's size, with a line through the photo area's centre each way, level with the screen; `draw` strokes them cut to the area, every black `overlay.level_grid_halo` wide, then every white `overlay.level_grid_line` wide, at `overlay.guide_opacity`. [The level grid](#the-level-grid) says when it shows.
 - **Tokens:**
   - the colours: `overlay_line` (#FFFFFFCC), `overlay_halo` (#00000066), `overlay_dim` (#333333CC) and `overlay_held` (#FFFFFFFF);
   - a mark's words' plate, `overlay_plate`: #1E1E1EE6, so every line on it reaches 4.5:1 even over a white photo, and the high-contrast theme's #000000F2, so they reach 7:1;
@@ -881,7 +882,8 @@ One language for every mark drawn on the photo: pickers and their samples, masks
     - `overlay.line` 1, `overlay.halo` 3, `overlay.dash` 4, `overlay.handle` 10 and `overlay.half_pixel` 4, from `darkroom.c:344-345`, `:365`, `:392` and `:437-447`;
     - a frame's handles' `overlay.grip` 2, `overlay.grip_halo` 6, `overlay.grip_held` 3, `overlay.grip_held_halo` 8 and `overlay.grip_arm` 12, the wireframe's;
     - a view's checkerboard's square, `overlay.checkerboard` 8, darktable's;
-    - the composition guides' `overlay.guide_opacity` 0.6, Apertrust's own.
+    - the composition guides' `overlay.guide_opacity` 0.6, Apertrust's own;
+    - the level grid's `overlay.level_grid_pitch` 38, `overlay.level_grid_line` 0.6 and `overlay.level_grid_halo` 1.8, Apertrust's own.
 - **In the gallery,** six rows over a light, a dark and a busy photo made in code:
   - the three weights;
   - the handles;
@@ -6515,6 +6517,7 @@ Built (decision 92). darktable's guide lines over the photo, from the reference 
   - Each line is a secondary mark: its white dashed over its solid black, as darktable strokes a guide's dark line under its dashed light one.
   - The whole is at 60 % (`overlay.guide_opacity`), quieter than the marks a person acts on, so the photo shows through.
   - The grid's subdivisions are at darktable's 30 % of that, and its cells' lines at 50 % (`guides::draw`).
+  - They are not drawn while the level grid shows ([The level grid](#the-level-grid)).
   - An Adjust photo mode can name a setting for them (`AdjustDef::guides`, decision 124). While such a mode is on, the guides are drawn inside its `Frame` mark instead, the frame's box being their photo, as darktable's crop draws them in its area (`crop.c:1634-1639`). They are drawn there where that setting or Guides is on, and nowhere with both off (`App::guides_in_frame`).
 - **View › Guides ▸** holds Guides, checked while on, with G; a line; the ten types, the one in use checked; a line; Flip ▸, the one in use checked. Each is a registry action: `guides`, `guides-grid` to `guides-golden-mean` and `guides-flip-none` to `guides-flip-both`, none but Guides with a key. They run while a photo is live, as the zoom does (decision 77).
 - **Departures from darktable:**
@@ -6533,6 +6536,21 @@ Built (decision 92). darktable's guide lines over the photo, from the reference 
   - a type turning the guides on and being kept with its flip;
   - the types' and the flips' items disabled, saying why, where `--conf` sets `guides.type` or `guides.flip` (the Toolbar's list and View › Guides ▸);
   - a snapshot of the ten (`crates/ui/tests/snapshots/guides.png`).
+
+##### The level grid
+
+Built (decision 182). While a photo is rotated, a grid level with the screen helps put a horizon or an edge level or upright. It is the overlay's own, not one of the ten Guides types, which are laid out on the photo and turn with nothing.
+
+- **When it shows:**
+  - while Rotate and Perspective's Rotation slider is dragged, by the pointer, by touch or in its popup, from the first change to the release or the popup's cancel;
+  - for as long as Freehand rotation is on, which declares it with `AdjustDef::level_grid`.
+
+  A key step, a typed value and any other slider's drag, Rotate and Perspective's other sliders included, show nothing. The drag is the gesture of `done: false` changes the app already holds for a slider popup's cancel, with the control it changes (`Mirror::gesture_on`; `App::level_grid`).
+- **What it is:** square cells `overlay.level_grid_pitch` points across, 38, the same at every zoom and photo size. One line runs through the photo area's centre each way, and the others at that pitch from it. The grid is level and upright with the screen, never turned with the photo, and cut to the photo area the Viewer shows.
+- **The line** is the overlay's, its white over its black, thinner than a mark's: 0.6 points over 1.8 (`overlay.level_grid_line`, `overlay.level_grid_halo`), at the Guides' opacity (`overlay.guide_opacity`). The white keeps it in view on a dark photo, where a dark line would vanish, and the black on a bright one.
+- **With the Guides:** the grid is drawn alone. The Toolbar's Guides, and Crop's guides inside its frame, are not drawn while it shows, and come back when it goes (`App::guides_drawn`).
+- **Drawn** by the Viewer over the photo, under an Adjust photo mode's marks (`apertrust_ui::level_grid::draw`).
+- **Tests:** the frame tests in `crates/app/src/tests/level_grid.rs` (it shows for a drag and while the mode is on, and not for a release, a key step, a typed value or another slider; 38 points at Fit, 100 % and Small; the Guides not drawn beside it), the lines and their painting in the design system's own, and a snapshot over a bright and a dark photo (`crates/ui/tests/snapshots/level_grid.png`).
 
 #### The viewer bar
 

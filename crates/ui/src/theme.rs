@@ -750,6 +750,13 @@ pub struct OverlaySizes {
     /// How opaque the composition guides are drawn, 0.6: their lines the overlay's
     /// secondary mark, quieter than the marks a person acts on so the photo shows through.
     pub guide_opacity: f32,
+    /// The level grid's cell, a square 38 points a side, the same at every zoom and photo
+    /// size ([`crate::level_grid`]).
+    pub level_grid_pitch: f32,
+    /// The level grid's white line, 0.6 points, thinner than a mark's, over its black
+    /// `level_grid_halo`, 1.8 points, so it reads on a dark photo too.
+    pub level_grid_line: f32,
+    pub level_grid_halo: f32,
 }
 
 /// A section header's tooltip's own sizes, in points (`docs/gui.md`, The header's

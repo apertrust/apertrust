@@ -44,6 +44,7 @@ The page holds these controls in this order. The full table, with soft ranges, s
 - **The lens shifts' labels swap** by darktable's `isflipped` test, reproduced, while the photo is turned a quarter after the tool (J10). Their ids stay `lens_shift_vertical` and `lens_shift_horizontal`.
 - **Focal length, Crop factor and Aspect adjust** show only for the Specific model (J9).
 - **While Freehand rotation is on, the Viewer shows the photo uncropped,** the operation's margins full in the viewport alone. An export, a thumbnail and a still always crop, and the edit's margins are untouched (J8, [The uncropped view](#the-uncropped-view)).
+- **A level grid shows over the photo** while Rotation is dragged and for as long as Freehand rotation is on ([gui.md](../gui.md#the-level-grid)).
 - **The marks** on the photo share one language, and no hue tells line kinds apart ([On the photo](#on-the-photo)).
 - **Control ids** are the labels' English words in snake_case (decision 136), bound to darktable's parameter names ([Design choices](#design-choices)).
 
@@ -182,7 +183,7 @@ The follow writes' margins are a function of the controls and the photo's size a
 
 The tool's controls are on the photo while one of its Adjust photo modes is on (decision 124), in place of darktable's focus: Freehand rotation in 0.1, Vertical, Horizontal and Rectangle with the 0.2 follow-up. While Freehand rotation is on, the Viewer shows the photo uncropped, the operation's margins full in the viewport alone. [The crop area](#on-the-photo) is drawn over it while the tool is on. Off, it has none until the first gesture turns it on. An export, a thumbnail and a still always crop, and the edit's margins are untouched. darktable shows the same while its module has focus (`commit_params`, `ashift.c:5609-5620`).
 
-Freehand rotation is declared `{ id: "freehand_rotation", operation: "ashift", view: Some("uncropped") }` in `ProcessingDefinition::adjust`. The session gives the view to the viewport's plans while it is on. The app sends `PhotoModeCommand::On` naming it from its button and its cursor, and `Off` as it ends ([session-protocol.md](../session-protocol.md#photo-modes)). Built.
+Freehand rotation is declared `{ id: "freehand_rotation", operation: "ashift", view: Some("uncropped"), level_grid: true }` in `ProcessingDefinition::adjust`. The session gives the view to the viewport's plans while it is on. The app sends `PhotoModeCommand::On` naming it from its button and its cursor, and `Off` as it ends ([session-protocol.md](../session-protocol.md#photo-modes)). Built.
 
 There is no toggle of its own. Esc with no drag under way, a second press of Freehand rotation's button or another cursor chosen, a picker's among them, crops the photo again.
 
@@ -295,6 +296,14 @@ No hue tells line kinds apart, where darktable's green, blue and red do. Each cu
 - Live, each move is a change. Released, it is one history step, which, of four margins, never merges with the one before it.
 
 In Largest area and Off it cannot move.
+
+**The level grid** (decision 182) helps put a horizon or an edge level or upright:
+
+- It shows while Rotation is dragged, by the pointer, by touch or in its popup, from the first change to the release or the popup's cancel, and for as long as Freehand rotation is on, not only during its drags. A key step, a typed value and the other sliders' drags, Manual perspective's included, show nothing.
+- Its cells are squares of 38 points at every zoom and photo size, level and upright with the screen, never turned with the photo, cut to the photo area the Viewer shows.
+- Its line is the overlay's white over its black, thinner than a mark's (0.6 points over 1.8), at the Guides' opacity, so it reads on a dark photo as on a bright one.
+- While it shows, the Toolbar's Guides are not drawn, and they come back when it goes.
+- The tool declares it for Freehand rotation (`AdjustDef::level_grid`); the Rotation slider's drag is named in the app ([gui.md](../gui.md#the-level-grid)).
 
 #### Freehand rotation
 

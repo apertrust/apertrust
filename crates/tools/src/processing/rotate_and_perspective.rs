@@ -75,6 +75,10 @@ const LARGEST_AREA: u32 = 1;
 /// Freehand rotation, its Adjust photo mode.
 pub const FREEHAND_ROTATION: &str = "freehand_rotation";
 
+/// The Rotation slider's control, which the level grid shows for while it is dragged
+/// (decision 182).
+pub const ROTATION: &str = "rotation";
+
 /// Straighten, the automatic straightening, which comes later: its cursor's id, naming no
 /// photo mode yet.
 const STRAIGHTEN: &str = "straighten";
@@ -118,7 +122,7 @@ fn log2_get(place: f32) -> f32 {
 /// shows. The focal length's and crop factor's defaults are the photo's
 /// ([`RotateAndPerspective::defaults`]).
 static CONTROLS: [Control; 13] = [
-    Control::number("rotation", (-180.0, 180.0), 0.1, 0.0, Some(Unit::Degrees)),
+    Control::number(ROTATION, (-180.0, 180.0), 0.1, 0.0, Some(Unit::Degrees)),
     Control {
         id: "automatic_cropping",
         kind: ControlKind::Choice {
@@ -212,7 +216,7 @@ static ROWS: [Row; 4] = [
     // Freehand rotation's button, darktable's horizon quad, turning its photo mode on and off: a
     // freehand rotation, so drawn with that icon.
     Row::Slider(
-        Slider::new("rotation")
+        Slider::new(ROTATION)
             .soft(-10.0, 10.0)
             .end(End::Mode(ModeEnd {
                 id: FREEHAND_ROTATION,
@@ -326,6 +330,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Shape],
         guides: None,
+        level_grid: true,
         reads: None,
         scroll: false,
     }],

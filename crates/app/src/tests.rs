@@ -140,6 +140,7 @@ mod lens_bench;
 mod lens_fields;
 mod lens_list_rows;
 mod lens_warning_lines;
+mod level_grid;
 mod levels_histogram;
 mod levels_page;
 mod levels_pickers;
