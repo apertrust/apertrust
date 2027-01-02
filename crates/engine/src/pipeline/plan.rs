@@ -64,7 +64,8 @@ pub struct Limits {
     pub budget: u64,
     /// Whether a viewport tiles whatever its plan's size (decision 14): a slow drag's
     /// lowered or frozen step where the fitted plan tiles, so the step never runs
-    /// demosaic's scratch at full resolution the fitted plan gave up (decision 132).
+    /// demosaic's scratch at full resolution the fitted plan gave up (decision 132), and
+    /// every plan of a photo whose untiled plan found no GPU memory.
     pub tile_viewport: bool,
 }
 

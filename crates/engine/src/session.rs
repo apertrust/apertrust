@@ -1176,16 +1176,7 @@ impl Engine {
             // A frame rendered under the error is not shown, nor counted; the next render
             // starts over.
             events.retain(|event| !matches!(event, Event::Frame(_)));
-            if let Some(open) = &mut self.open {
-                open.viewport.pipeline = None;
-                open.viewport.detail = None;
-            }
-            self.display = None;
-            if let Some(meter) = &mut self.scopes.meter {
-                meter.discard();
-            }
-            self.pickers.discard();
-            self.readouts.forget();
+            self.start_over();
             events.push(Event::Failed(SessionError::Gpu(error)));
         }
         // The photo is shown from its first frame published.
