@@ -276,6 +276,41 @@ fn the_settings_controls_in_every_theme() {
     results.unwrap();
 }
 
+/// The notices over the photo (`docs/gui.md`, Notices and states) in every built-in theme
+/// and in the pseudo-locale: results, one with Undo, then problems with their warning
+/// sign, one cut at its end and one with Try Again.
+#[test]
+fn the_notices_in_every_theme_and_the_pseudo_locale() {
+    let mut results = SnapshotResults::new();
+    for (which, locale, name) in [
+        (Builtin::Dark, Locale::EnGb, "notices-dark"),
+        (Builtin::Grey, Locale::EnGb, "notices-grey"),
+        (Builtin::Light, Locale::EnGb, "notices-light"),
+        (Builtin::HighContrast, Locale::EnGb, "notices-high-contrast"),
+        (Builtin::Dark, Locale::Pseudo, "notices-pseudo"),
+    ] {
+        let mut gallery = Gallery::new(which);
+        let mut harness = harness()
+            .with_size(egui::vec2(600.0, 290.0))
+            .with_context_setup(move |ctx| {
+                apertrust_ui::install(ctx, Theme::builtin(which));
+                apertrust_ui::set_locale(ctx, locale);
+            })
+            .build_ui(move |ui| {
+                let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+                ui.painter()
+                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                egui::Frame::new()
+                    .inner_margin(20.0)
+                    .show(ui, |ui| gallery.show_notices(ui));
+            });
+        harness.run();
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}
+
 /// Every focus stop of the settings controls has a name for screen readers, a label's its
 /// words: each control,
 /// its buttons and its value, none a part the keys have nothing to do with.

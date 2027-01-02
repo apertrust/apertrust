@@ -192,6 +192,8 @@ section_list = 240.0
 learn_panel = 600.0
 grip_width = 36.0
 grip_height = 4.0
+notice_width = 480.0
+notice_inset = 12.0
 
 [shape]
 radius_small = 3.0
@@ -262,3 +264,6 @@ hover_ms = 80.0
 open_ms = 120.0
 # The Toolbar's items shimmying once as its customise mode starts (decision 92).
 wiggle_ms = 360.0
+# A notice's plate fading in and out (decision 118).
+notice_in_ms = 120.0
+notice_out_ms = 200.0

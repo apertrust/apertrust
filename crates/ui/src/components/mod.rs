@@ -67,6 +67,7 @@ mod levels_graph;
 mod line_row;
 mod marker;
 mod more_line;
+mod notices;
 mod photo_frame;
 mod picker;
 mod plate;
@@ -157,6 +158,7 @@ pub use levels_graph::{LevelsAction, LevelsGraph};
 pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
 pub use more_line::MoreLine;
+pub use notices::{NoticeKind, NoticeLanes, NoticeOutput, NoticePlate};
 pub use photo_frame::{
     CAPTION_GAP, CAPTION_HEIGHT, CaptionCentre, CaptionFit, CaptionMark, CaptionName,
     CaptionOutput, CaptionTips, Margin, PhotoCaption, PhotoFrame, Placed, middle_cut,
@@ -348,15 +350,18 @@ pub fn context_click(ctx: &egui::Context, response: &Response) -> bool {
 /// readers say it as it comes and as it changes, never moving the focus. Empty while there
 /// is nothing to say.
 pub fn announce(ui: &egui::Ui, id: egui::Id, at: Pos2, text: &str) {
+    live_status(ui, id, at, text, egui::accesskit::Live::Polite);
+}
+
+/// [`announce`] with how it is said: `live`, as a problem's words are assertively.
+fn live_status(ui: &egui::Ui, id: egui::Id, at: Pos2, text: &str, live: egui::accesskit::Live) {
     let status = ui.interact(
         Rect::from_min_size(at, egui::Vec2::ZERO),
         id,
         egui::Sense::hover(),
     );
     status.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Status, true, text));
-    (ui.ctx()).accesskit_node_builder(status.id, |node| {
-        node.set_live(egui::accesskit::Live::Polite);
-    });
+    (ui.ctx()).accesskit_node_builder(status.id, |node| node.set_live(live));
 }
 
 /// Whether `response`'s element asked for its menu this frame other than by the pointer

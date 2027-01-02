@@ -361,6 +361,13 @@ batch-skipped =
         [0] { "" }
        *[other] , і ще { $more }
     }
+notice-more =
+    { $count ->
+        [one] +{ $count } інше
+        [few] +{ $count } інші
+        [many] +{ $count } інших
+       *[other] +{ $count } іншого
+    }
 styles-rename = Перейменувати стиль…
 styles-delete = Видалити стиль…
 styles-mode = Режим

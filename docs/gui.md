@@ -501,12 +501,12 @@ Every colour, size and duration a component uses is a token: a named value in th
 | Surround text | Text on the photo surround: the caption under the photo, its file name, exposure and the marks of its rating and labels | Checked at 4.5:1 against the surround, which the light theme's mid grey fails with the panels' secondary text |
 | Typography | Body 13, small 12, caption 11, title 14, section title 15 (a tool's header), heading; Regular, Medium and SemiBold (decision 36), headings and group titles Medium, SemiBold only where it marks a choice ([below](#quieter-icons-lighter-headings-2-point-borders)) | Points, before scaling |
 | Spacing | A scale: 2, 4, 6, 8, 12, 16, 24; between a section header's buttons 4 (`section_button_gap`) | Density picks the scale |
-| Sizes | Row 26, a drawn menu's or list's line 26 (`menu_line`), control 22, a tool row's field 18, the least side of a target 0 (`target`, [Touch mode's sizes](#touch-modes-sizes)), icons 14 and 16, section header 34, its buttons 14 wide (`section_button`), its slot 24 wide (`section_slot`) and a rocker 18 × 12 in it (`rocker_width`, `rocker_height`), panel line 26, Toolbar 44 and 62 with labels (`toolbar_labelled`), a labelled item 56 high (`toolbar_item`), its parts' buttons 30 (`toolbar_button`), customise mode's Done 22 high (`toolbar_done`), the viewer and browser bars 36 (`bar`) with buttons 28 (`bar_button`), Linux's caption buttons 24 (`caption_button`), the cursors' well 30 (`cursor_well`), its faces 22 wide, 24 alone and 26 high (`cursor_face`, `cursor_face_alone`, `cursor_face_height`) with chevrons 11 (`cursor_chevron`), the Tools panel 320 wide at first (`tools_panel`) and 240 at least (`tools_panel_least`), slider row 39, its track strip 16, marker 16, value 54; the Settings dialog's row 32 (`setting_row`), its controls 24 (`setting_control`) in a 260 column (`setting_column`), its switch 32 × 18 with a 12 knob (`setting_switch_width`, `_height`, `_knob`), Touch mode's in [Touch mode's sizes](#touch-modes-sizes); a bottom sheet's grip 36 × 4 (`grip_width`, `grip_height`); planned, a notice's plate at most 480 wide (`notice_width`) and its lane 12 in from the photo area's edge (`notice_inset`) (decision 118) | [How the rows are laid out](#how-the-rows-are-laid-out); `control` stays for the bars, the headers, segmented controls and egui's own widgets, `field` is the rows' |
+| Sizes | Row 26, a drawn menu's or list's line 26 (`menu_line`), control 22, a tool row's field 18, the least side of a target 0 (`target`, [Touch mode's sizes](#touch-modes-sizes)), icons 14 and 16, section header 34, its buttons 14 wide (`section_button`), its slot 24 wide (`section_slot`) and a rocker 18 × 12 in it (`rocker_width`, `rocker_height`), panel line 26, Toolbar 44 and 62 with labels (`toolbar_labelled`), a labelled item 56 high (`toolbar_item`), its parts' buttons 30 (`toolbar_button`), customise mode's Done 22 high (`toolbar_done`), the viewer and browser bars 36 (`bar`) with buttons 28 (`bar_button`), Linux's caption buttons 24 (`caption_button`), the cursors' well 30 (`cursor_well`), its faces 22 wide, 24 alone and 26 high (`cursor_face`, `cursor_face_alone`, `cursor_face_height`) with chevrons 11 (`cursor_chevron`), the Tools panel 320 wide at first (`tools_panel`) and 240 at least (`tools_panel_least`), slider row 39, its track strip 16, marker 16, value 54; the Settings dialog's row 32 (`setting_row`), its controls 24 (`setting_control`) in a 260 column (`setting_column`), its switch 32 × 18 with a 12 knob (`setting_switch_width`, `_height`, `_knob`), Touch mode's in [Touch mode's sizes](#touch-modes-sizes); a bottom sheet's grip 36 × 4 (`grip_width`, `grip_height`); a notice's plate at most 480 wide (`notice_width`) and its lane 12 in from the photo area's edge (`notice_inset`) (decision 118) | [How the rows are laid out](#how-the-rows-are-laid-out); `control` stays for the bars, the headers, segmented controls and egui's own widgets, `field` is the rows' |
 | Shape | Radii 3, 4 and 5; menus and the popup service's lists, a choice's included, 8 (`menu_radius`), tooltips and About 6 (`popup_radius`); hairlines 1, a popup's faint edge a half point (`popup_hairline`), a full point in the high-contrast theme; panel separators 2 (`separator_width`); slider track 4; the ground between a checkbox, a text button or an icon button and its focus ring, 1 (`focus_gap`), and the ring, 1.5 (`focus_width`, read by the components' shared ring and the on-photo overlay's) | |
 | Header tooltip | Its width, the room it needs beside the panel, its padding, the gaps between its parts, its tag, photo and link (`about`); the tags' tints (`about_tag_*`), its hairline and the labels on its photo | [The header's tooltip](#the-headers-tooltip) |
 | On-photo overlay | The line 1, the black under it 3, a dash and its gap 4, a square handle 10, the least half-pixel 4, a frame's handles 2 over 6, held 3 over 8, reaching 12 (`overlay`) | [On-photo overlays](#on-photo-overlays) |
 | Elevation | A soft shadow and faint edge for menus, drawn popups, tooltips and About; `menu_shadow` and `menu_edge`, offset, blur and spread in `elevation` | A dialog's window on Wayland has the host's drawn border and shadow (decision 41), and the main window the same shadow from `apertrust-display` with its hairline drawn inside its edge (decision 39); elsewhere the system's shadow; the high-contrast theme's popup edge is full-strength and a full point |
-| Motion | Durations for hover, opening and closing, and the Toolbar's wiggle as its customise mode starts, `wiggle_ms` (360 ms); planned, a notice's fade in and out, `notice_in_ms` (120 ms) and `notice_out_ms` (200 ms) (decision 118) | Zero when the user or the system asks for reduced motion; a notice's reading times are the setting Messages stay's, never a theme's |
+| Motion | Durations for hover, opening and closing, and the Toolbar's wiggle as its customise mode starts, `wiggle_ms` (360 ms); a notice's fade in and out, `notice_in_ms` (120 ms) and `notice_out_ms` (200 ms) (decision 118) | Zero when the user or the system asks for reduced motion; a notice's reading times are the setting Messages stay's, never a theme's |
 
 Colours that are data are not tokens: a hue track shows real hues, and a scope shows the photo's channels.
 
@@ -6937,7 +6937,9 @@ A photo open for viewing only shows the centre empty.
 
 #### Notices and states
 
-Planned (decision 118): how the app tells the person what happened. **Events show over the photo; states are drawn where they live; problems stay.** Three kinds are notices, posted into one queue and drawn by one renderer; the fourth, a state, is drawn by its owner and never posted. Built: the queue alone (`crates/app/src/notices.rs`), which nothing posts to and nothing draws yet.
+How the app tells the person what happened (decision 118). **Events show over the photo; states are drawn where they live; problems stay.** Three kinds are notices, posted into one queue and drawn by one renderer; the fourth, a state, is drawn by its owner and never posted.
+
+Built so far: the queue (`crates/app/src/notices.rs`) and the renderer's [plates](#plates) and bottom lane in the design system. Nothing posts to the queue or draws the lane yet. The rest is planned.
 
 ```mermaid
 flowchart LR
@@ -7026,14 +7028,17 @@ There is no Activity window, no log button and no unread dot: a closed notice is
 
 ##### Plates
 
-- **Solid,** never translucent: `raised` with `menu_edge`, `menu_shadow` and `popup_radius`, padded by `spacing.m`, the words in `text` at body size; a problem's warning sign in `warning` before its words.
-- **One line,** at most `notice_width` (480 points) and never wider than the photo area less 16 points each side. Words that do not fit are cut at their end, the action and ✕ kept whole; the full words are the plate's tooltip and its name for screen readers.
+- **`NoticeLanes`,** in `apertrust-ui`'s `components::notices`, is given the photo area and the worded plates, the last nearest the photo's edge, and reports Close, Action and Hovered, each with the plate's id. Hovered is said while the pointer is over a plate or the keyboard focus is on its action or ✕. It is shown every frame, with no plates too, for its live regions.
+- **Solid,** never translucent: `raised` with `menu_edge`, `menu_shadow` and `popup_radius`, the words in `text` at body size; a problem's warning sign in `warning` before its words. The words have `spacing.m` above and below them and `spacing.l` before them; a button or ✕ at the end has `spacing.xs` after it. Plates stand `spacing.s` apart.
+- **One line,** at most `notice_width` (480 points) and never wider than the photo area less 16 points each side. Words that do not fit are cut at their end, the action and ✕ kept whole; the full words are the plate's tooltip, over its words and its action, and its name for screen readers.
+- **"+N more".** Given the count of notices waiting, the upper plate draws it whole after its words, before the action and ✕, never cut, and adds it to its name. No live region says it, so a count that changes says no notice again.
 - **✕** is an `IconButton` with the Close icon; the action a text button.
-- **Motion:** a fade in over `notice_in_ms` (120 ms) and out over `notice_out_ms` (200 ms), never a slide; a cut with reduced motion on or the motion tokens at zero.
+- **Motion:** a fade in over `notice_in_ms` (120 ms) and out over `notice_out_ms` (200 ms), never a slide; a cut with reduced motion on, which the app tells the lanes, or the motion tokens at zero. A plate fading out stays where it stood, under those that stay, and is no longer a widget nor in the accessibility tree.
+- **A press or a drag** on a plate never reaches the photo under it.
 
 ##### Keyboard and screen readers
 
-- **One live node per lane,** `Role::Status`, always in the tree and empty while its lane is, polite or assertive by the kind it says.
+- **Live nodes,** `Role::Status`, always in the tree and empty while there is nothing to say: one per lane, and two for the bottom lane, a polite one for results and an assertive one for problems.
 - **The focus never moves** as a notice is posted.
 - **The bottom lane is a stop of F6's cycle** while it shows a result or a problem, after the Viewer's; Tab reaches each plate's action and ✕.
 
@@ -9724,7 +9729,7 @@ show_selected = false       # from Phase 3
   - warnings and overlays that use patterns as well as colour (the principles' quality bar);
   - overlay colours the person can choose.
 - **Notices** (decision 118, planned; [Notices and states](#notices-and-states)):
-  - one live node per lane, always in the tree;
+  - one live node per lane, always in the tree, and two in the bottom lane, polite for results and assertive for problems;
   - echoes and results polite, a problem assertive, once;
   - the focus never moved by a notice;
   - the bottom lane a stop of F6's cycle while it shows a result or a problem;
