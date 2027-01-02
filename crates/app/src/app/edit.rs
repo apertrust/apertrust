@@ -82,8 +82,11 @@ impl App {
         // The tool as shown before a gesture's first change is what its cancel puts back.
         match &change {
             Change::Set {
-                tool, done: false, ..
-            } => self.mirror.gesture_continues(tool),
+                tool,
+                control,
+                done: false,
+                ..
+            } => self.mirror.gesture_continues(tool, control),
             _ => self.mirror.gesture_ends(),
         }
         let Some((command, shown)) = sent(change) else {

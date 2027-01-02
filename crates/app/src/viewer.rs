@@ -36,6 +36,7 @@ use apertrust_ui::{Mode, Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::actions::{ActionId, Bound, State};
+use crate::app::cursors::GuidesAt;
 use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::{adjust, reading};
@@ -740,7 +741,7 @@ impl App {
         let gestures = adjust::gestures(ui, response, &on);
         let held = adjust::held(ui.ctx());
         let words = translator(ui.ctx());
-        if self.guides_in_frame() == Some(true)
+        if self.guides_drawn() == Some(GuidesAt::Frame)
             && let Some(frame) = adjust::frame(marks)
         {
             // Inside the frame, as darktable's crop draws them (crop.c 1634-1639).
@@ -914,7 +915,10 @@ impl App {
         // The frame before it fading out over it while a slow drag blends (decision 177).
         let now = ui.input(|input| input.time);
         self.blend.paint(&painter, area, placement, clipping, now);
-        if self.shell.guides && self.guides_in_frame().is_none() {
+        if self.level_grid() {
+            // The level grid alone, level with the screen over the photo area (decision 182).
+            apertrust_ui::level_grid::draw(&painter, area);
+        } else if self.guides_drawn() == Some(GuidesAt::Photo) {
             // darktable's guides over the whole photo, in the overlay's line, but where an
             // Adjust photo mode draws them inside its frame.
             let guide = self.shell.guide;

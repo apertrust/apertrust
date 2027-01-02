@@ -26,7 +26,9 @@ use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
 };
-use apertrust_tools::processing::rotate_and_perspective::FREEHAND_ROTATION;
+use apertrust_tools::processing::rotate_and_perspective::{
+    FREEHAND_ROTATION, ROTATE_AND_PERSPECTIVE, ROTATION,
+};
 use apertrust_tools::{AdjustDef, messages};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::pointer::{self, Pointer};
@@ -36,6 +38,15 @@ use eframe::egui;
 use crate::photo_modes::{self, adjust, reading};
 use crate::tool_panel::Change;
 use crate::{App, controls_opening, crop, cursors, pickers, view_only_words};
+
+/// Where the Guides are drawn ([`App::guides_drawn`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GuidesAt {
+    /// Over the whole photo.
+    Photo,
+    /// Inside the frame of the Adjust photo mode on, as Crop's.
+    Frame,
+}
 
 impl App {
     /// Sends a colour picker's command (decision 79) and shows what it asks at once: a
@@ -134,6 +145,30 @@ impl App {
         };
         let setting = self.shell.tool_settings.get(tool, name);
         Some(self.shell.guides || matches!(setting, Some(ControlValue::Bool(true))))
+    }
+
+    /// Whether the level grid shows over the photo (decision 182): while the Adjust photo
+    /// mode on declares it (`AdjustDef::level_grid`), Freehand rotation's, for as long as it
+    /// is on, and while Rotate and Perspective's Rotation slider is dragged, by the pointer,
+    /// by touch or in its popup, until the drag's release or cancel. A key step or a typed
+    /// value is no drag, and no other slider's drag shows it.
+    pub(crate) fn level_grid(&self) -> bool {
+        self.adjusting().is_some_and(|adjust| adjust.level_grid)
+            || self.mirror.gesture_on() == Some((ROTATE_AND_PERSPECTIVE, ROTATION))
+    }
+
+    /// Where the Toolbar's Guides are drawn now: over the whole photo, inside the frame of
+    /// the Adjust photo mode on ([`Self::guides_in_frame`]), or nowhere, with Guides off or
+    /// while the level grid shows, which is drawn alone (decision 182).
+    pub(crate) fn guides_drawn(&self) -> Option<GuidesAt> {
+        if self.level_grid() {
+            return None;
+        }
+        match self.guides_in_frame() {
+            None => self.shell.guides.then_some(GuidesAt::Photo),
+            Some(true) => Some(GuidesAt::Frame),
+            Some(false) => None,
+        }
     }
 
     /// The kind of the photo mode on that takes a press on the photo, which the cursor

@@ -1136,7 +1136,7 @@ fn with_no_photo_every_tool_is_untouched_and_takes_no_edit() {
 /// A switch to another photo: from the moment it is asked for until its values arrive,
 /// the photo left's values, history and facts stay, never the defaults, taking no edit,
 /// drawn as they were for `HELD_PLAIN` and read-only after, with nothing of the photo
-/// left waiting to reach the next one; what the photo left still sends changes
+/// left, a change or a slider's gesture under way, waiting to reach the next one; what the photo left still sends changes
 /// nothing; the next photo's replace them as its metadata comes, with its values in the
 /// same batch.
 #[test]
@@ -1156,6 +1156,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
     // and its photo held; no change waits to be shown over the next photo's values,
     // and no scopes reading.
     m.pend(2, set_exposure(2.0));
+    m.gesture_continues("exposure", "exposure");
     let left = Instant::now();
     m.opening(rooted("/photos/b.ARW"), 3, left);
     let held = |m: &Mirror| {
@@ -1166,6 +1167,7 @@ fn a_switch_holds_the_photo_left_until_the_next_one_s_values_arrive() {
             && m.history.as_ref().is_some_and(|h| h.through == 1)
             && m.held().is_some_and(|photo| photo.open == 1)
             && m.pending.is_empty()
+            && m.gesture_on().is_none()
             && m.scopes.measured().is_none()
     };
     assert!(held(&m));
