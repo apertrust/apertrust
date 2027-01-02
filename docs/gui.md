@@ -6937,7 +6937,7 @@ A photo open for viewing only shows the centre empty.
 
 #### Notices and states
 
-Planned (decision 118): how the app tells the person what happened. **Events show over the photo; states are drawn where they live; problems stay.** Three kinds are notices, posted into one queue and drawn by one renderer; the fourth, a state, is drawn by its owner and never posted.
+Planned (decision 118): how the app tells the person what happened. **Events show over the photo; states are drawn where they live; problems stay.** Three kinds are notices, posted into one queue and drawn by one renderer; the fourth, a state, is drawn by its owner and never posted. Built: the queue alone (`crates/app/src/notices.rs`), which nothing posts to and nothing draws yet.
 
 ```mermaid
 flowchart LR
@@ -6970,8 +6970,8 @@ flowchart LR
 ##### Results
 
 - **The bottom lane shows at most two plates,** the newest nearest the photo's edge, so it never grows past two plates' height.
-  - **Problems come first,** oldest first. Problems beyond the room wait in order, never dropped. The upper plate then ends in "+N more", the count of notices waiting, in its words and its name for screen readers. The next problem is shown as one is closed or withdrawn. Every problem is so reached in turn, by the pointer's ✕ and by F6, Tab and Esc. A keyed problem replaces its own, so a repeat never adds one.
-  - **Results take the room problems leave.** The queue holds at most two results: a third pushes the oldest out early. A result with no room waits, its clock stopped, since it cannot be seen.
+  - **Problems come first,** oldest first. Problems beyond the room wait in order, never dropped. The upper plate then ends in "+N more", the count of notices waiting, results among them, in its words and its name for screen readers. The next problem is shown as one is closed or withdrawn. Every problem is so reached in turn, by the pointer's ✕ and by F6, Tab and Esc. A keyed problem replaces its own, so a repeat never adds one.
+  - **Results take the room problems leave.** The queue holds at most two results: a third pushes the oldest out early. A result with no room waits, its clock stopped, since it cannot be seen. Where one plate is left for two, the newer is shown. A result said again, replacing its own, is the newest.
   - **Tested** with six problems posted:
     - two plates, the upper ending in "+4 more";
     - the lane two plates high;
@@ -7062,7 +7062,7 @@ pub enum Post {
   - A processing tool runs no interface code, so it reaches the person through the session or the dispatcher.
 - **The queue,** `Notices` in `crates/app/src/notices.rs`, is held by the shell.
   - It shows and withdraws by key, and keeps each lane's order and limit.
-  - It words each notice as it is drawn, so a change of language rewords it.
+  - It words nothing: each notice is worded as it is drawn, so a change of language rewords it. It is given the words as a notice is posted, to time a result.
   - It ticks the clocks with whether the lanes can be seen.
   - It refuses, in debug builds and tests, an action whose second way is missing or not in the registry, an echo with an action, and a problem with no key.
 - **The renderer,** `NoticeLanes` in `apertrust-ui`, is given the photo area and the worded plates, draws both lanes and their live nodes, and reports Close, Action or Hovered for a plate's id; it holds no engine or tool type.
