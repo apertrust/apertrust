@@ -55,18 +55,56 @@ pub(super) const STALE_FRAME_RETRY: Duration = Duration::from_millis(100);
 /// picker and the overview follow a drag at 100% about ten times a second.
 pub(super) const OVERVIEW_LAG: Duration = Duration::from_millis(100);
 
+/// A live frame's CPU work before its submissions, for its line under `-d perf` (#1868):
+/// its batch's commands applied; the events it gives before its frame, its values, history
+/// and view among them, and any save it asks; its plans made, up to the fitted pipeline
+/// taking its plan; and that taking. Each is `None` where the frame's turn did not
+/// do it: a render that no batch asked, or one that made no fitted plan.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct StepCpu {
+    pub(super) applying: Option<Duration>,
+    pub(super) events: Option<Duration>,
+    pub(super) planning: Option<Duration>,
+    pub(super) taking: Option<Duration>,
+}
+
+impl StepCpu {
+    /// `, CPU: applying 0.6 ms, …`, the parts it has, or nothing where it has none.
+    fn line(self) -> String {
+        let parts: Vec<String> = [
+            ("applying", self.applying),
+            ("events", self.events),
+            ("planning", self.planning),
+            ("taking the plan", self.taking),
+        ]
+        .into_iter()
+        .filter_map(|(name, time)| {
+            time.map(|time| format!("{name} {:.2} ms", time.as_secs_f64() * 1e3))
+        })
+        .collect();
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!(", CPU: {}", parts.join(", "))
+        }
+    }
+}
+
 /// The perf domain's line for a live frame that took `wall` from the render's start to its
 /// publication and `latency_ms` from the first command it answers (decision 112's
 /// measurement): its scale, of its place, and the share of the fitted scale it was
 /// `lowered` to, where a slider drag lowered it (decision 132); the operations it
 /// `froze`, a frozen step's (decision 176); its passes' GPU time from `timings`, left out
-/// where NaN, without timestamp queries; and its `submissions`.
+/// where NaN, without timestamp queries; its `cpu` before its submissions; and its
+/// `submissions`.
+#[expect(clippy::too_many_arguments, reason = "each part of one perf line")]
 pub(super) fn frame_line(
     wall: Duration,
     latency_ms: f64,
     scale: f64,
     lowered: Option<f64>,
     froze: &[&str],
+    cpu: StepCpu,
     timings: &Timings,
     submissions: Submissions,
 ) -> String {
@@ -89,8 +127,9 @@ pub(super) fn frame_line(
     };
     let Submissions { count, waited } = submissions;
     format!(
-        "live frame in {:.1} ms, latency {latency_ms:.1} ms, scale {scale:.4}{lowered}{froze}{gpu}, {count} {}, gate wait: {:.1} ms",
+        "live frame in {:.1} ms, latency {latency_ms:.1} ms, scale {scale:.4}{lowered}{froze}{}{gpu}, {count} {}, gate wait: {:.1} ms",
         wall.as_secs_f64() * 1e3,
+        cpu.line(),
         if count == 1 {
             "submission"
         } else {
@@ -128,6 +167,8 @@ pub(super) struct Viewport {
     /// The scale a slider drag at Fit renders at and whether it freezes, chosen once for
     /// its gesture, a lower scale kept only where its trial pays (decisions 132 and 176).
     pub(super) lowering: pipeline::Lowering,
+    /// The CPU work of the render under way, for its frame's line under `-d perf`.
+    pub(super) cpu: StepCpu,
     /// What the trials of the photo's drags found, for each tool's next drags while the
     /// edit's operations and the viewport's bounds hold (decision 132).
     pub(super) drag_memory: pipeline::DragMemory,
@@ -442,6 +483,10 @@ impl Engine {
             open.viewport.freed_detail = None;
             open.viewport.freed_pending = false;
         }
+        // Taken, so the next render starts with none.
+        let cpu = (self.open.as_mut()).map_or_else(StepCpu::default, |open| {
+            std::mem::take(&mut open.viewport.cpu)
+        });
         if let (Some((start, before)), Ok(Some(frame))) = (timed, &rendered) {
             let submissions = Submissions::so_far().since(before);
             let viewport = (self.open.as_ref()).map(|open| &open.viewport);
@@ -456,6 +501,7 @@ impl Engine {
                 frame.place.scale,
                 lowered,
                 &froze,
+                cpu,
                 &frame.timings,
                 submissions,
             );
@@ -718,6 +764,7 @@ impl Engine {
         reduced: &mut bool,
         waiting: Option<&mut dyn FnMut() -> bool>,
     ) -> Result<Option<Frame>, SessionError> {
+        let started = Instant::now();
         self.view.zoom_refused = None;
         // What the frame published last shows: the detail's region and scale, or the
         // fitted frame, and whether a gesture left the detail pending behind it.
@@ -1101,6 +1148,8 @@ impl Engine {
         // The readouts of `reading`, hosted where their operation would run.
         readouts::host(&mut plan, &reading, self.operations, &bound.order);
         open.viewport.fitted_limits = Some(fitted_limits);
+        let taking = Instant::now();
+        open.viewport.cpu.planning = Some(taking - started);
         let pipeline = match (open.viewport.pipeline.take(), open.viewport.trimmed.take()) {
             // A slider drag's step keeps the larger buffers its release wants again.
             (Some(pipeline), _) if slider_step => {
@@ -1130,6 +1179,7 @@ impl Engine {
                 pipeline
             }
         };
+        open.viewport.cpu.taking = Some(taking.elapsed());
         let pipeline = open.viewport.pipeline.insert(pipeline);
         // The readouts asked, counted after their operation's last pass (decision 19), the
         // reading photo mode's at its places as this plan holds them (decision 139), the

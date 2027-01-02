@@ -18,7 +18,7 @@
 //! submit gate.
 
 use super::*;
-use crate::session::render::{STALE_FRAME_RETRY, STALE_FRAME_TRIES, frame_line};
+use crate::session::render::{STALE_FRAME_RETRY, STALE_FRAME_TRIES, StepCpu, frame_line};
 
 #[test]
 fn a_live_frame_s_line_gives_its_times_its_scale_what_it_freezes_and_its_submissions() {
@@ -31,13 +31,23 @@ fn a_live_frame_s_line_gives_its_times_its_scale_what_it_freezes_and_its_submiss
         waited: Duration::from_micros(4100),
     };
     let wall = Duration::from_micros(85_040);
+    let none = StepCpu::default();
     assert_eq!(
-        frame_line(wall, 92.34, 0.0417, None, &[], &timings, submissions),
+        frame_line(wall, 92.34, 0.0417, None, &[], none, &timings, submissions),
         "live frame in 85.0 ms, latency 92.3 ms, scale 0.0417, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
     );
     // A slider drag's lowered frame says so (decision 132).
     assert_eq!(
-        frame_line(wall, 92.34, 0.0104, Some(0.25), &[], &timings, submissions),
+        frame_line(
+            wall,
+            92.34,
+            0.0104,
+            Some(0.25),
+            &[],
+            none,
+            &timings,
+            submissions
+        ),
         "live frame in 85.0 ms, latency 92.3 ms, scale 0.0104, lowered to 1/4 of the fitted, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
     );
     // A frozen step names the operations it freezes, at the fitted scale or lowered
@@ -49,6 +59,7 @@ fn a_live_frame_s_line_gives_its_times_its_scale_what_it_freezes_and_its_submiss
             0.0417,
             None,
             &["colorequal"],
+            none,
             &timings,
             submissions
         ),
@@ -61,10 +72,41 @@ fn a_live_frame_s_line_gives_its_times_its_scale_what_it_freezes_and_its_submiss
             0.0208,
             Some(0.5),
             &["toneequal", "colorequal"],
+            none,
             &timings,
             submissions
         ),
         "live frame in 85.0 ms, latency 92.3 ms, scale 0.0208, lowered to 1/2 of the fitted, frozen: toneequal, colorequal, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
+    );
+    // A batch's frame gives its CPU work before its submissions (#1868), each part it did.
+    let ms = |us| Some(Duration::from_micros(us));
+    let cpu = StepCpu {
+        applying: ms(610),
+        events: ms(1190),
+        planning: ms(1130),
+        taking: ms(70),
+    };
+    assert_eq!(
+        frame_line(wall, 92.34, 0.0417, None, &[], cpu, &timings, submissions),
+        "live frame in 85.0 ms, latency 92.3 ms, scale 0.0417, CPU: applying 0.61 ms, events 1.19 ms, planning 1.13 ms, taking the plan 0.07 ms, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
+    );
+    let planned = StepCpu {
+        planning: ms(1130),
+        taking: ms(70),
+        ..none
+    };
+    assert_eq!(
+        frame_line(
+            wall,
+            92.34,
+            0.0417,
+            None,
+            &[],
+            planned,
+            &timings,
+            submissions
+        ),
+        "live frame in 85.0 ms, latency 92.3 ms, scale 0.0417, CPU: planning 1.13 ms, taking the plan 0.07 ms, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
     );
     // Without timestamp queries the GPU time is left out.
     let untimed = Timings {
@@ -76,7 +118,7 @@ fn a_live_frame_s_line_gives_its_times_its_scale_what_it_freezes_and_its_submiss
         waited: Duration::ZERO,
     };
     assert_eq!(
-        frame_line(wall, 85.0, 0.0417, None, &[], &untimed, one),
+        frame_line(wall, 85.0, 0.0417, None, &[], none, &untimed, one),
         "live frame in 85.0 ms, latency 85.0 ms, scale 0.0417, 1 submission, gate wait: 0.0 ms"
     );
 }
