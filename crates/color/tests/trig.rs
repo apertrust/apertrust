@@ -35,14 +35,13 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 
-const WGSL: &str = include_str!("generated/trig_test.wgsl");
+use common::Random;
 
-/// The invocations of one dispatch, a row of 1024 each, 16 MiB of arguments.
-const WIDTH: usize = 1024;
-const CHUNK: usize = WIDTH * 1024;
+mod common;
+
+const WGSL: &str = include_str!("generated/trig_test.wgsl");
 
 /// The domain of sin, cos and tan, `|x| ≤ DOMAIN` (`trig.slang`).
 const DOMAIN: f32 = 4096.0;
@@ -82,23 +81,6 @@ fn backward(got: f32, x: f64) -> f64 {
     let principal = f64::from(got).atan();
     let nearest = principal + PI * ((x - principal) / PI).round();
     (nearest - x).abs() / (x.abs() * (-24f64).exp2())
-}
-
-/// A seeded xorshift, so every run sweeps the same arguments.
-struct Random(u64);
-
-impl Random {
-    /// A number in [0, 1).
-    fn next(&mut self) -> f64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 11) as f64 / (1u64 << 53) as f64
-    }
-
-    fn within(&mut self, low: f64, high: f64) -> f64 {
-        low + (high - low) * self.next()
-    }
 }
 
 /// The f32s from `n` units below `x` to `n` above, `x`'s sign kept.
@@ -200,25 +182,8 @@ fn atan2_arguments() -> Vec<[f32; 2]> {
 
 /// The test kernel's entry point at each argument pair, on the GPU.
 fn run(gpu: &GpuContext, entry_point: &str, arguments: &[[f32; 2]]) -> Vec<[f32; 4]> {
-    let kernel = pollster::block_on(ImageKernel::with_entry_point(
-        gpu,
-        "trig_test",
-        WGSL,
-        entry_point,
-    ))
-    .unwrap();
-    let mut results = Vec::with_capacity(arguments.len());
-    for chunk in arguments.chunks(CHUNK) {
-        let height = chunk.len().div_ceil(WIDTH);
-        let mut pixels: Vec<[f32; 4]> = chunk.iter().map(|&[x, y]| [x, y, 0.0, 0.0]).collect();
-        pixels.resize(WIDTH * height, [0.0; 4]);
-        let input = GpuImage::upload(gpu, WIDTH as u32, height as u32, &pixels).unwrap();
-        let output = GpuImage::new(gpu, WIDTH as u32, height as u32);
-        kernel.dispatch(gpu, &input, &output, &[], &[]);
-        let output = output.download(gpu).unwrap();
-        results.extend_from_slice(&output[..chunk.len()]);
-    }
-    results
+    let pixels: Vec<[f32; 4]> = arguments.iter().map(|&[x, y]| [x, y, 0.0, 0.0]).collect();
+    common::run(gpu, "trig_test", WGSL, entry_point, &pixels, &[])
 }
 
 /// The largest error of one function over its arguments, in its measure's units, with

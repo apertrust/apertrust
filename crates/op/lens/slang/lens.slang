@@ -46,6 +46,7 @@
 
 import pass;
 import interpolation;
+import exact_product;
 import common.lensfun;
 
 // darktable's MAXKNOTS: each row of the table holds this many entries.
@@ -94,8 +95,9 @@ struct LensParams
     uint interpolator;
     // The manual vignette's factor, darktable's 2 · v_strength, or 0 where it is off.
     float strength;
-    uint reserved0;
-    uint reserved1;
+    // 0, read as the masked split's run-time zero (exact_product.slang), and padding.
+    uint zero;
+    uint reserved;
     // Each slot's derivative of the table's rows but the vignetting's knots, in the
     // slots' order: the distortion's knots, red's, green's and blue's values and the
     // vignetting's values, 16 floats a row, four to an element.
@@ -131,11 +133,20 @@ DifferentialPair<float> fused_forward(
 
 // darktable's hypotf_refined (src/common/math.h:195), which returns hypotf, as its
 // OpenCL twin computes it (data/kernels/common.h, hypot_refined), which darktable found
-// bit-identical to hypotf: the squares with their rounding errors from fma, a square
-// root and one Newton step. That holds where the GPU compiler keeps the order; Metal's
-// fast math may fold the compensation away, so the golden cases measure it. Radii here are of pixel positions, finite and far inside
-// 2⁻⁶⁰ to 2⁶⁰, where darktable's OpenCL falls back to hypot.
-float hypot_refined(float x, float y)
+// bit-identical to hypotf: a square root and one Newton step, h + (a² + b² − h²) / 2h.
+// darktable takes the residual from the squares' errors by fma and the sum's by
+// Fast2Sum, exact only where a driver rounds each operation as written, which RADV and
+// NVIDIA do not (decision 175). Here it comes from the masked split, square_residual,
+// which relies on no sum being exact: this function's arithmetic, the step's fma and
+// 0.5 / h included, gives the hypot within a unit in the last place and correctly
+// rounded for all but about 1 in 13,000 of the pairs
+// the_square_residual_gives_the_hypot_within_a_unit (crates/color/tests/exact_product.rs)
+// measures on each driver, the misses where a and b lie just below a power of 2 and close
+// to each other. The split needs a above about 2⁻⁵¹, so that its products stay above
+// 2⁻¹⁰³; radii here are of pixel positions, finite and far inside 2⁻⁵¹ to 2⁶⁰, where
+// darktable's OpenCL also falls back to hypot below 2⁻⁶⁰. `zero` is the masked split's
+// run-time 0, the uniforms' `zero`.
+float hypot_refined(float x, float y, uint zero)
 {
     float ax = abs(x);
     float ay = abs(y);
@@ -143,13 +154,8 @@ float hypot_refined(float x, float y)
     float b = min(ax, ay);
     if (a == 0.0)
         return 0.0;
-    float aa = a * a;
-    float bb = b * b;
-    float s = aa + bb;
-    float e = ((aa - s) + bb) + (fma(a, a, -aa) + fma(b, b, -bb));
-    float h = sqrt(s);
-    float residual = fma(-h, h, s) + e;
-    return fma(residual, 0.5 / h, h);
+    float h = sqrt(a * a + b * b);
+    return fma(square_residual(a, b, h, zero), 0.5 / h, h);
 }
 
 // Each slot's derivative of entry `at` of the table, row · 16 + index: the
@@ -245,7 +251,7 @@ float brightness(no_diff int x, no_diff int y, float4 slots, no_diff LensParams 
 {
     float cx = float(x) - p.w2;
     float cy = float(y) - p.h2;
-    float radius = p.r * no_diff hypot_refined(cx, cy);
+    float radius = p.r * no_diff hypot_refined(cx, cy, p.zero);
     return max(VIG_FLOOR, spline(KNOTS_VIG, VIG, p.nc, radius, slots));
 }
 
@@ -270,7 +276,7 @@ float manual_gain(int x, int y, LensParams p)
 {
     float dx = float(x) - p.w2;
     float dy = float(y) - p.h2;
-    float radius = hypot_refined(dx, dy) * p.r;
+    float radius = hypot_refined(dx, dy, p.zero) * p.r;
     return max(0.0, p.strength * vignette_spline(radius));
 }
 
@@ -368,7 +374,7 @@ float4 lens(no_diff uint2 id, float4 slots, no_diff LensParams p, no_diff bool t
     float2 centred = float2(
         (float(at.x) - p.w2) * p.inv_scale_md,
         (float(at.y) - p.h2) * p.inv_scale_md);
-    float radius = p.r * hypot_refined(centred.x, centred.y);
+    float radius = p.r * hypot_refined(centred.x, centred.y, p.zero);
     float red = sample(position(centred, radius, 0, slots, p), slots, p, tangents).r;
     float4 green = sample(position(centred, radius, 1, slots, p), slots, p, tangents);
     float blue = sample(position(centred, radius, 2, slots, p), slots, p, tangents).b;
