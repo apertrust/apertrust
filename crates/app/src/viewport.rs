@@ -33,6 +33,12 @@
 //! overlay on ([`Clipping`]; `docs/gui.md`, The scopes): each frame pixel before any
 //! mixing, so the marks scale as the photo does.
 //!
+//! A frame a geometry drag moves (decision 181) is drawn through a projective map of its
+//! own ([`moved_shown`]): the shader divides by the third component of a 3 × 3 matrix from
+//! the area's physical pixels to frame pixels, and the axis-aligned draw above is its special
+//! case. Moved, a frame is sampled smoothly, and where the quad does not reach nothing is
+//! drawn, so what is under it shows.
+//!
 //! A frame fading out over the next while a slow drag blends (decision 177) is drawn from
 //! a copy of the Viewer's own ([`Held`]), at its alpha over what is under it: the session
 //! writes its next frame into the buffer the frame fading out was in.
@@ -47,6 +53,12 @@ use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, RenderState, Scr
 use eframe::wgpu;
 
 use crate::display_colour::{self, Conversion};
+
+pub mod homography;
+
+#[cfg(test)]
+pub use homography::apply;
+pub use homography::{Matrix, homography, inverse, multiply};
 
 const SHADER: &str = concat!(
     include_str!("viewport.wgsl"),
@@ -112,12 +124,16 @@ impl Filter {
 }
 
 /// How a frame is drawn into the photo area: `source`, the frame pixel under the area's
-/// top-left corner, and `scale`, the physical pixels a frame pixel spans, across and down.
+/// top-left corner, and `scale`, the physical pixels a frame pixel spans, across and down;
+/// or, `moved`, the map from the centre of each physical pixel of the area to the frame
+/// pixel it falls on, a frame a geometry drag moves (decision 181), which `source` and
+/// `scale` then leave unused.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shown {
     pub source: [f32; 2],
     pub scale: [f32; 2],
     pub filter: Filter,
+    pub moved: Option<Matrix>,
 }
 
 /// The clipping overlays drawn on a frame, each in its colour while it is on: a frame
@@ -156,29 +172,57 @@ fn overlay(colour: Option<Color32>) -> (u32, [f32; 4]) {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct View {
+    /// The map from the centre of each physical pixel of the area to the frame pixel it
+    /// falls on, as the three columns of a `mat3x3`, each padded to a `vec4`.
+    matrix: [[f32; 4]; 3],
     origin: [i32; 2],
     shown: [u32; 2],
     size: [u32; 2],
+    /// The frame pixel under the area's top-left corner, which the paths that read whole
+    /// frame pixels start from.
     source: [f32; 2],
-    scale: [f32; 2],
     sampling: u32,
     decode: u32,
     convert: u32,
     highlights: u32,
     shadows: u32,
     gamut: u32,
+    /// How much of the frame covers what is under it: 1, but for a frame fading out.
+    alpha: f32,
+    /// The colours that follow start on a `vec4`'s alignment.
+    _padding: u32,
     highlight_colour: [f32; 4],
     shadow_colour: [f32; 4],
     gamut_colour: [f32; 4],
-    /// How much of the frame covers what is under it: 1, but for a frame fading out.
-    alpha: f32,
-    /// The shader's struct is a whole number of `vec4`s.
-    _padding: [u32; 3],
+}
+
+/// `m` as a `mat3x3`'s columns, scaled so its last entry is 1 where it can be.
+fn columns(m: &Matrix) -> [[f32; 4]; 3] {
+    let last = m[2][2];
+    let unit = if last.abs() > f64::MIN_POSITIVE {
+        last
+    } else {
+        1.0
+    };
+    std::array::from_fn(|column| {
+        let at = |row: usize| (m[row][column] / unit) as f32;
+        [at(0), at(1), at(2), 0.0]
+    })
+}
+
+/// The axis-aligned draw as a matrix: the frame pixel under a physical pixel's centre is
+/// `source` plus the centre over `scale`.
+fn axis_aligned(source: [f32; 2], scale: [f32; 2]) -> [[f32; 4]; 3] {
+    [
+        [1.0 / scale[0], 0.0, 0.0, 0.0],
+        [0.0, 1.0 / scale[1], 0.0, 0.0],
+        [source[0], source[1], 1.0, 0.0],
+    ]
 }
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
 /// rounded and at least a pixel, as the engine rounds it (`FramePlace::scale`).
-fn at_scale(extent: [u32; 2], scale: f64) -> [f64; 2] {
+pub(crate) fn at_scale(extent: [u32; 2], scale: f64) -> [f64; 2] {
     extent.map(|side| (f64::from(side) * scale).round().max(1.0))
 }
 
@@ -239,7 +283,33 @@ pub fn frame_shown(place: &FramePlace, placement: &Placement) -> Shown {
         source,
         scale,
         filter,
+        moved: None,
     }
+}
+
+/// How a frame is drawn moved (decision 181), its pixels reaching the output image at full
+/// resolution, `extent` pixels, through `map` (a frame pixel to a point of that image), in
+/// the view `placement` shows: smoothly, through the matrix from each physical pixel of the
+/// area to the frame pixel it falls on, so the frame stands as the moved quad and what is
+/// under it shows elsewhere. The photo's offset is the whole physical pixels of
+/// [`corner`], as any frame's. `None` where the map has no inverse.
+pub fn moved_shown(map: &Matrix, extent: [u32; 2], placement: &Placement) -> Option<Shown> {
+    // Physical pixels per physical pixel of the image at the scale rendered.
+    let enlarged = placement.shown / placement.render;
+    // From the output image at full resolution to the area's physical pixels, on each axis.
+    let along = |axis: usize| {
+        let ratio = f64::from(placement.size[axis].max(1)) / f64::from(extent[axis].max(1));
+        (ratio * enlarged, -corner(placement, axis) * enlarged)
+    };
+    let ((across, left), (down, top)) = (along(0), along(1));
+    let screen = [[across, 0.0, left], [0.0, down, top], [0.0, 0.0, 1.0]];
+    let to_frame = inverse(&multiply(&screen, map))?;
+    Some(Shown {
+        source: [0.0, 0.0],
+        scale: [1.0, 1.0],
+        filter: Filter::Smooth,
+        moved: Some(to_frame),
+    })
 }
 
 /// Whether a frame at `place` was rendered for the view `placement` shows: at its scale,
@@ -257,6 +327,7 @@ pub fn overview_shown(size: [u32; 2], placement: &Placement) -> Shown {
         source,
         scale,
         filter: Filter::Smooth,
+        moved: None,
     }
 }
 
@@ -405,22 +476,25 @@ impl Resources {
         let (shadows, shadow_colour) = overlay(clipping.shadows);
         let (gamut, gamut_colour) = overlay(clipping.gamut);
         View {
+            matrix: view
+                .moved
+                .as_ref()
+                .map_or_else(|| axis_aligned(view.source, view.scale), columns),
             origin: *origin,
             shown: *shown,
             size: *size,
             source: view.source,
-            scale: view.scale,
             sampling: view.filter.code(),
             decode: u32::from(self.decode),
             convert: u32::from(conversion.is_some()),
             highlights,
             shadows,
             gamut,
+            alpha: *alpha,
+            _padding: 0,
             highlight_colour,
             shadow_colour,
             gamut_colour,
-            alpha: *alpha,
-            _padding: [0; 3],
         }
     }
 

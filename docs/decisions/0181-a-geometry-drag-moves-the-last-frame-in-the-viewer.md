@@ -69,13 +69,16 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 ### Drawing
 
-**The Viewer draws a moved frame through a projective map in its own shader.** The Viewer's paint callback draws one triangle over the photo area, and `viewport.wgsl` maps each physical pixel to a frame pixel (`at = source + (p + 0.5) / scale`). No egui mesh draws the photo. So a moved frame needs no quad of two affine triangles, which would bend a strong keystone along its diagonal.
+**The Viewer draws a moved frame through a projective map in its own shader.** The Viewer's paint callback draws one triangle over the photo area, and `viewport.wgsl` maps each physical pixel's centre to a frame pixel through `View`'s matrix, below. No egui mesh draws the photo. So a moved frame needs no quad of two affine triangles, which would bend a strong keystone along its diagonal.
 
 - `View` (the shader's uniform) gains a 3 × 3 matrix from the view's physical pixels to frame pixels. The fragment divides by its third component. The matrix is exact for any homography, and the axis-aligned draw is its special case.
 - `viewport.rs` solves the matrix from the four corners and the current placement: a pure function, `homography(from, to)`, unit-tested. The app holds no geometry, only this generic four-point solve.
 - **Outside the moved quad** nothing is drawn, so the surround shows, as where a frame does not reach today.
 - **Zoomed**, the overview is drawn moved by its own corners under the moved detail, as it fills what the detail does not reach today (decision [0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)).
 - **Each frame through its own matrix.** The blend's outgoing copy (decision [0177](0177-a-slow-drags-frames-blend-in-the-viewer.md), `Held`) is a copy of the older exact frame, in that frame's geometry, and the incoming exact frame is in a newer one. So each is drawn through the matrix of its own placement to the newest step: the outgoing copy through the newest `Moved` that names its frame, the incoming frame through its `Frame::moved`, or the identity where it is already of the newest step, as the release's frame is. The two then line up on screen and the blend never steps back from the pointer.
+- **The outgoing copy's matrix is composed in the app.** The engine names only the last frame it sent, so once a newer frame B lands over the shown frame A it sends A no more placements. B lands with its own step, `Frame::moved`'s or its own `through` where it has none. The app keeps A's matrix to that step where it holds A's placement for it, the last `Moved` that named A. Each later `Moved` naming B moves A's copy by the homography that takes B's place at the step it landed for to its place at the new one. Both frames are images of one plane through projective geometries, so the composition is exact, not an approximation. Where the app holds no placement of A for B's step, the blend cuts, as decision 177 cuts where a frame's place moves.
+- **The photo's extent follows the placement.** While the frame shown has a placement, the Viewer fits the photo's extent, and so its area and the view's placement, from `Moved::extent` in place of the values' extent, which is of an older step. The moved frame and the exact frames of the drag then share one place, and the exact frame of a step blends in without the area stepping.
+- **The marks follow the placement.** While an Adjust photo mode is on and the frame shown has a placement of a newer step than the photo mode's last `PhotoMode` fact, the Viewer draws its marks, and reads presses against them, from `Moved::marks`. So Crop's frame moves with the photo. The fact of the step, once it comes, gives the marks again.
 
 ### The revealed edges
 
@@ -184,6 +187,11 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 - **An egui textured quad:** two affine triangles, which bend a keystone's straight lines at the diagonal, and a copy into an egui texture the Viewer avoids.
 - **A mesh of many triangles:** needed only for a non-projective map, lens correction's later step.
 
+**The outgoing copy's placement:**
+
+- **The app composes homographies** (chosen): no engine change and no state in the engine for the frame before. The Viewer keeps the outgoing frame's matrix and moves it with each placement of the frame that replaced it.
+- **The engine sends a placement for both frames** (rejected): a second event at each step, and state in the engine for the frame before the last, for a blend that runs only in a slow drag.
+
 **Softness:**
 
 - **Bilinear, the `Smooth` filter** (chosen): what held and lowered frames already use.
@@ -201,10 +209,10 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
 
 ## Consequences
 
-- **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, off by default until the Viewer draws placements; and a geometry drag's steps left out of decision 132's lowering while the setting is on. Freehand rotation's drag, a photo mode's gesture, is placed at each turn's start but not yet read between chunks ([engine.md](../engine.md#geometry)).
-- **The app** (planned): the placement in the Viewer's state, the projective matrix in `viewport.rs` and `viewport.wgsl`, the outgoing copy and the incoming frame each drawn through the matrix of its own placement, and the blend of decision 177 for a geometry drag's frames.
+- **The engine** (built): `view::Moved`; `Event::Moved` and `Frame::moved` in `session/protocol.rs`, the event's sample in the JSON round trip; the reading between chunks and the placement in `session/moved.rs`; `Geometry::projective` in `apertrust-plugin`, true in `apertrust-op-ashift`, `apertrust-op-flip` and `apertrust-op-crop`; `Command::MoveGeometryDrags` in the commands that change no edit; `ViewOptions`'s field, on by default; and a geometry drag's steps left out of decision 132's lowering while the setting is on. Freehand rotation's drag, a photo mode's gesture, is placed at each turn's start but not yet read between chunks ([engine.md](../engine.md#geometry)).
+- **The app** (built): the placement in the Viewer's state (`Frame::moved` in the mirror, `mirror.replaced` for the frame before), the projective matrix in `viewport.rs` and `viewport.wgsl`, the outgoing copy and the incoming frame each drawn through the matrix of its own placement, and the blend of decision 177 for a geometry drag's frames.
 - **The settings** (planned): `engine.move_geometry_drags` in the registry and its row in Settings › Processing.
-- **Tests** (the engine's built, in `session/moved/tests.rs` and `session/tests/moved.rs`; the app's planned):
+- **Tests** (the engine's built, in `session/moved/tests.rs` and `session/tests/moved.rs`; the app's in `viewport/tests.rs`, `viewport/homography/tests.rs`, `blend/tests.rs` and `tests/moved_frame.rs`):
   - the placement of a rotation, a lens shift and a crop margin step puts each corner where the step's geometries put the same source point, against `Geometries` at both edits;
   - no placement for a step that changes a non-projective geometry or any other parameter, nor with the setting off;
   - a placement published between chunks, with a test operation that renders slowly (`Command::Test`);
@@ -212,5 +220,5 @@ Untouched. A placement is view state in the session: no plan, pass, kernel or re
   - the release's frame bit-identical to a fresh render, as decision 16's tests hold;
   - the four-point solve and the matrix's mapping in the app, and a frame test through the benches (`App::with`): a placement draws the last frame moved, the exact frame replaces it, blended.
 - **Exports, golden cases and their tolerances:** unchanged.
-- **The docs:** `docs/engine.md`'s Drags and `docs/gui.md`'s Viewer states and While the view renders say what is planned; `docs/settings.md` lists the setting; `docs/events.md` gains the event once it is built. Decisions 16, 112, 132 and 177 say how each meets this one.
+- **The docs:** `docs/engine.md`'s Drags and `docs/gui.md`'s Viewer states and While the view renders say what is built; `docs/settings.md` lists the setting; `docs/events.md` gains the event once it is built. Decisions 16, 112, 132 and 177 say how each meets this one.
 - **Open:** the margin, bicubic drawing and lens correction's grid placement, each after the build's measurements ([engine.md](../engine.md#open-questions)).

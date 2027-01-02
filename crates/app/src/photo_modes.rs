@@ -25,6 +25,7 @@ use apertrust_engine::session::photo_modes::Mark;
 use apertrust_engine::session::{
     ModeReading, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, ReadoutState,
 };
+use apertrust_engine::view::Moved;
 use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 
 /// A photo mode on as the app shows it: which, and of what kind.
@@ -71,6 +72,20 @@ impl Mirror {
         match self.asked {
             Some((_, asked)) if asked != self.told => &[],
             _ => &self.marks,
+        }
+    }
+
+    /// [`Mirror::marks`] over the frame shown, which `moved` places where a geometry drag's
+    /// step moves it (decision 181): an Adjust photo mode's as the placement gives them,
+    /// where its step is newer than the latest fact, whose marks are of an older step. So
+    /// they move with the photo until the fact of the step comes.
+    pub fn marks_placed<'m>(&'m self, moved: Option<&'m Moved>) -> &'m [Mark] {
+        let adjusts = self.told.is_some_and(|on| on.kind == PhotoModeKind::Adjust);
+        let newer = |moved: &&Moved| self.through.is_none_or(|through| moved.through > through);
+        let asked_other = self.asked.is_some_and(|(_, asked)| asked != self.told);
+        match moved.filter(newer) {
+            Some(moved) if adjusts && !asked_other => &moved.marks,
+            Some(_) | None => self.marks(),
         }
     }
 

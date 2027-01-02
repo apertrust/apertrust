@@ -15,10 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // Draws a frame of the engine's inside egui's render pass (viewport.rs): each physical
-// pixel of the area reads the frame where the view puts it, `source` the frame pixel under
-// the area's corner and `scale` the physical pixels a frame pixel spans. At one to one it
-// reads its own frame pixel, nothing resampled; at half, at Small, the mean of a 2×2
-// block; from 200% the frame pixel it falls in, a sharp square; otherwise between the four
+// pixel of the area reads the frame where the view puts it, through `View`'s 3×3 matrix
+// from the pixel's centre to a frame pixel, divided by its third component (a frame moved
+// by a geometry drag is a projective map; otherwise the matrix is a scale and a shift).
+// At one to one it reads its own frame pixel, nothing resampled, and at half, at Small,
+// the mean of a 2×2 block, both from `source`, the frame pixel under the area's corner;
+// from 200% the frame pixel the map puts it in, a sharp square; otherwise between the four
 // round where it falls, as for a frame rendered for another size or scale. Where the frame
 // does not reach, nothing is drawn, so what is under it shows. Where a clipping overlay is
 // on, a frame pixel that clips, or that colorout marked outside the output profile's gamut,
@@ -28,15 +30,17 @@
 // kernel: it has no derivatives and stays WGSL.
 
 struct View {
+    // From a physical pixel's centre, in the area (its pixel plus a half), to the frame
+    // pixel it falls on, before the division by the third component.
+    matrix: mat3x3<f32>,
     // The area, in the window's physical pixels: its top-left corner and its size.
     origin: vec2<i32>,
     shown: vec2<u32>,
     // The frame's size in its pixels.
     size: vec2<u32>,
-    // The frame pixel under the area's top-left corner, and the physical pixels each frame
-    // pixel spans, across and down.
+    // The frame pixel under the area's top-left corner, where the frame is axis-aligned:
+    // the paths that read whole frame pixels start from it.
     source: vec2<f32>,
-    scale: vec2<f32>,
     // How frame pixels become the window's: 0 one for one, 1 between the four round where
     // a pixel falls, 2 the mean of each 2×2 block, 3 the one it falls in (viewport.rs,
     // `Filter`).
@@ -50,14 +54,14 @@ struct View {
     highlights: u32,
     shadows: u32,
     gamut: u32,
-    // The overlays' colours, sRGB-encoded as the frame is, their alpha unused.
-    highlight_colour: vec4<f32>,
-    shadow_colour: vec4<f32>,
-    gamut_colour: vec4<f32>,
     // How much of the frame covers what is under it: 1, but for a frame fading out over the
     // next while a slow drag blends, which a pipeline of its own blends (viewport.rs,
     // `Held`).
     alpha: f32,
+    // The overlays' colours, sRGB-encoded as the frame is, their alpha unused.
+    highlight_colour: vec4<f32>,
+    shadow_colour: vec4<f32>,
+    gamut_colour: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -130,8 +134,14 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     if p.x < 0 || p.y < 0 || p.x >= i32(view.shown.x) || p.y >= i32(view.shown.y) {
         discard;
     }
-    // Where the physical pixel's centre falls in the frame.
-    let at = view.source + (vec2<f32>(p) + 0.5) / view.scale;
+    // Where the physical pixel's centre falls in the frame: the matrix's image, divided by
+    // its third component, which is 1 unless the frame is moved. At the horizon of a moved
+    // frame, which its quad never reaches, nothing is drawn.
+    let h = view.matrix * vec3<f32>(vec2<f32>(p) + 0.5, 1.0);
+    if h.z == 0.0 {
+        discard;
+    }
+    let at = h.xy / h.z;
     let corner = vec2<i32>(floor(view.source));
     var rgb: vec3<f32>;
     if view.sampling == 0u {

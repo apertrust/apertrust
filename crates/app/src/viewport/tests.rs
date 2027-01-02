@@ -48,17 +48,18 @@ fn the_view_matches_the_shader_s_layout() {
     assert_eq!(
         offsets,
         [
+            ("matrix", std::mem::offset_of!(View, matrix) as u32),
             ("origin", std::mem::offset_of!(View, origin) as u32),
             ("shown", std::mem::offset_of!(View, shown) as u32),
             ("size", std::mem::offset_of!(View, size) as u32),
             ("source", std::mem::offset_of!(View, source) as u32),
-            ("scale", std::mem::offset_of!(View, scale) as u32),
             ("sampling", std::mem::offset_of!(View, sampling) as u32),
             ("decode", std::mem::offset_of!(View, decode) as u32),
             ("convert", std::mem::offset_of!(View, convert) as u32),
             ("highlights", std::mem::offset_of!(View, highlights) as u32),
             ("shadows", std::mem::offset_of!(View, shadows) as u32),
             ("gamut", std::mem::offset_of!(View, gamut) as u32),
+            ("alpha", std::mem::offset_of!(View, alpha) as u32),
             (
                 "highlight_colour",
                 std::mem::offset_of!(View, highlight_colour) as u32
@@ -71,7 +72,6 @@ fn the_view_matches_the_shader_s_layout() {
                 "gamut_colour",
                 std::mem::offset_of!(View, gamut_colour) as u32
             ),
-            ("alpha", std::mem::offset_of!(View, alpha) as u32),
         ]
     );
     assert_eq!(*span as usize, size_of::<View>());
@@ -294,6 +294,7 @@ fn stretched(size: [u32; 2], shown: [u32; 2]) -> Shown {
         source: [0.0, 0.0],
         scale: [0, 1].map(|axis| shown[axis] as f32 / size[axis] as f32),
         filter: Filter::Smooth,
+        moved: None,
     }
 }
 
@@ -303,6 +304,7 @@ fn exact(source: [f32; 2]) -> Shown {
         source,
         scale: [1.0, 1.0],
         filter: Filter::Exact,
+        moved: None,
     }
 }
 
@@ -396,6 +398,7 @@ fn from_200_percent_each_frame_pixel_is_a_square() {
         source: [1.0, 1.0],
         scale: [3.0, 3.0],
         filter: Filter::Nearest,
+        moved: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [4, 4], [9, 6], view, value);
     assert_target(&target, (3..12, 2..8), |x, y| {
@@ -413,6 +416,7 @@ fn between_100_and_200_percent_it_is_smooth() {
         source: [0.0, 0.0],
         scale: [1.5, 1.5],
         filter: Filter::Smooth,
+        moved: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [6, 4], [9, 6], view, ramp);
     for y in 2..8 {
@@ -432,6 +436,7 @@ fn box2_averages_each_two_by_two_block() {
         source: [0.0, 0.0],
         scale: [0.5, 0.5],
         filter: Filter::Box2,
+        moved: None,
     };
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [4, 4], [2, 2], view, pixel);
     assert_target(&target, (3..5, 2..4), |x, y| {
@@ -638,6 +643,7 @@ fn the_scaled_paths_mark_each_frame_pixel_before_mixing() {
         source: [0.0, 0.0],
         scale: [0.5, 0.5],
         filter: Filter::Box2,
+        moved: None,
     };
     for (format, step) in FORMATS {
         let target = render_shown(format, [4, 2], [2, 1], view, both, pixel);
@@ -1446,4 +1452,252 @@ fn the_shader_s_cost_at_4k() {
         medians[0],
         medians[1],
     );
+}
+
+/// `corners` turned by `degrees` about the photo's centre.
+fn turned(corners: [[f64; 2]; 4], degrees: f64) -> [[f64; 2]; 4] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let [cx, cy] = EXTENT.map(|side| f64::from(side) / 2.0);
+    corners.map(|[x, y]| {
+        [
+            cx + (x - cx) * cos - (y - cy) * sin,
+            cy + (x - cx) * sin + (y - cy) * cos,
+        ]
+    })
+}
+
+/// The photo's corners at full resolution, top left first and clockwise.
+fn whole() -> [[f64; 2]; 4] {
+    let [w, h] = EXTENT.map(f64::from);
+    [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]]
+}
+
+/// A frame's corners as pixels of the frame, top left first and clockwise.
+fn frame_corners(size: [u32; 2]) -> [[f64; 2]; 4] {
+    let [w, h] = size.map(f64::from);
+    [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]]
+}
+
+/// Where the photo's point `at`, at full resolution, falls in the area of the view
+/// `placement` shows, in physical pixels from its corner.
+fn on_screen(at: [f64; 2], placement: &Placement) -> [f64; 2] {
+    let enlarged = placement.shown / placement.render;
+    [0, 1].map(|axis| {
+        let image = at[axis] / f64::from(EXTENT[axis]) * f64::from(placement.size[axis]);
+        (image - corner(placement, axis)) * enlarged
+    })
+}
+
+/// The frame pixel under the area's point `at`, as the shader's matrix takes it.
+fn read(shown: &Shown, at: [f64; 2]) -> [f64; 2] {
+    apply(&shown.moved.expect("a moved draw"), at).expect("a place in the frame")
+}
+
+#[test]
+fn a_frame_moved_by_its_own_corners_is_drawn_where_it_is_drawn_unmoved() {
+    let fitted = FramePlace {
+        scale: 0.4,
+        origin: [0, 0],
+        extent: EXTENT,
+    };
+    let detail = |origin: [u32; 2]| FramePlace {
+        scale: 1.0,
+        origin,
+        extent: EXTENT,
+    };
+    // A table of views and the frame each draws: the whole photo at Fit and Small, and a
+    // detail at 100% and at 200%, zoomed about the centre.
+    let cases = [
+        ("Fit", ViewScale::Fit, fitted, [2400, 1600]),
+        ("Small", ViewScale::Small, fitted, [2400, 1600]),
+        (
+            "100%",
+            ViewScale::Factor(1.0),
+            detail([1800, 1200]),
+            [2400, 1600],
+        ),
+        (
+            "200%",
+            ViewScale::Factor(2.0),
+            detail([2400, 1600]),
+            [1200, 800],
+        ),
+    ];
+    for (name, scale, place, size) in cases {
+        let placement = placed(scale, [0.5, 0.5]);
+        let plain = frame_shown(&place, &placement);
+        let [x, y] = place.origin.map(|at| f64::from(at) / place.scale);
+        let [w, h] = size.map(|side| f64::from(side) / place.scale);
+        let corners = if place.scale == 0.4 {
+            whole()
+        } else {
+            [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+        };
+        let map = homography(frame_corners(size), corners).expect(name);
+        let moved = moved_shown(&map, EXTENT, &placement).expect(name);
+        assert_eq!(moved.filter, Filter::Smooth, "{name}: drawn smoothly");
+        for at in [[0, 0], [3, 7], [100, 20], [959, 639]] {
+            let centre = at.map(|v| f64::from(v) + 0.5);
+            let expected = [0, 1].map(|axis| {
+                f64::from(plain.source[axis]) + centre[axis] / f64::from(plain.scale[axis])
+            });
+            let got = read(&moved, centre);
+            assert!(
+                (got[0] - expected[0]).abs() < 0.02 && (got[1] - expected[1]).abs() < 0.02,
+                "{name} at {at:?}: {got:?} against {expected:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_moved_frame_s_corners_land_where_the_placement_puts_them() {
+    let size = [2400, 1600];
+    let quads = [
+        ("a rotation", turned(whole(), 7.5)),
+        ("a larger turn", turned(whole(), -31.0)),
+        (
+            "a crop margin, the old frame reaching past the new output",
+            [
+                [-300.0, -200.0],
+                [6200.0, -200.0],
+                [6200.0, 4100.0],
+                [-300.0, 4100.0],
+            ],
+        ),
+        (
+            "a keystone",
+            [[700.0, 0.0], [5300.0, 0.0], [6000.0, 4000.0], [0.0, 4000.0]],
+        ),
+        (
+            "a strong perspective",
+            [
+                [900.0, 300.0],
+                [5600.0, -100.0],
+                [6500.0, 3900.0],
+                [-200.0, 3500.0],
+            ],
+        ),
+    ];
+    let views = [
+        ("Fit", placed(ViewScale::Fit, [0.5, 0.5])),
+        ("Small", placed(ViewScale::Small, [0.5, 0.5])),
+        ("200%", placed(ViewScale::Factor(2.0), [0.5, 0.5])),
+        (
+            "200% off centre",
+            placed(ViewScale::Factor(2.0), [0.3, 0.7]),
+        ),
+    ];
+    for (quad, corners) in quads {
+        let map = homography(frame_corners(size), corners).expect(quad);
+        for (view, placement) in &views {
+            let moved = moved_shown(&map, EXTENT, placement).expect(quad);
+            for (corner, frame) in corners.into_iter().zip(frame_corners(size)) {
+                let got = read(&moved, on_screen(corner, placement));
+                assert!(
+                    (got[0] - frame[0]).abs() < 0.05 && (got[1] - frame[1]).abs() < 0.05,
+                    "{quad} at {view}: {got:?} against {frame:?}"
+                );
+            }
+            // The frame's centre lies where the quad's diagonals cross, not at their mean.
+            let [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = corners;
+            let (r, s) = ([cx - ax, cy - ay], [dx - bx, dy - by]);
+            let t = ((bx - ax) * s[1] - (by - ay) * s[0]) / (r[0] * s[1] - r[1] * s[0]);
+            let crossing = [ax + t * r[0], ay + t * r[1]];
+            let got = read(&moved, on_screen(crossing, placement));
+            assert!(
+                (got[0] - 1200.0).abs() < 0.05 && (got[1] - 800.0).abs() < 0.05,
+                "{quad} at {view}: the diagonals cross at {got:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_map_without_an_inverse_draws_no_moved_frame() {
+    let collapsed = [[0.0; 3]; 3];
+    assert!(moved_shown(&collapsed, EXTENT, &placed(ViewScale::Fit, [0.5, 0.5])).is_none());
+}
+
+/// A 4 × 4 frame, its left half red and its right half blue.
+fn halves(x: u32, _: u32) -> [f32; 4] {
+    if x < 2 {
+        [0.8, 0.2, 0.2, 1.0]
+    } else {
+        [0.2, 0.2, 0.8, 1.0]
+    }
+}
+
+/// The frame drawn in the 6 × 6 area at (3, 2) of the 12 × 10 target with its corners at
+/// `quad`, in the area's physical pixels.
+fn render_moved(quad: [[f64; 2]; 4]) -> Vec<[u8; 4]> {
+    let matrix = homography(quad, frame_corners([4, 4])).expect("a quad");
+    let view = Shown {
+        source: [0.0, 0.0],
+        scale: [1.0, 1.0],
+        filter: Filter::Smooth,
+        moved: Some(matrix),
+    };
+    render_frame(
+        wgpu::TextureFormat::Rgba8Unorm,
+        [4, 4],
+        [6, 6],
+        view,
+        halves,
+    )
+}
+
+#[test]
+fn the_shader_draws_a_moved_frame_as_its_quad_and_leaves_the_surround() {
+    let red = [unorm(0.8), unorm(0.2), unorm(0.2), 255];
+    let black = [0, 0, 0, 255];
+    // Turned a quarter: the left half, red, lies along the top.
+    let target = render_moved([[6.0, 0.0], [6.0, 6.0], [0.0, 6.0], [0.0, 0.0]]);
+    let at = |x: usize, y: usize| target[(y + 2) * 12 + x + 3];
+    for x in 0..6 {
+        assert_eq!(at(x, 0), red, "top row, column {x}");
+        assert_eq!(at(x, 1), red, "second row, column {x}");
+        assert_eq!(
+            at(x, 5)[2],
+            unorm(0.8),
+            "the right half, blue, along the bottom"
+        );
+    }
+    // A diamond: its centre and a point inside each vertex are the frame, its corners of
+    // the area and everything round the area are the surround.
+    let target = render_moved([[3.0, 0.0], [6.0, 3.0], [3.0, 6.0], [0.0, 3.0]]);
+    let at = |x: usize, y: usize| target[(y + 2) * 12 + x + 3];
+    for (x, y) in [(2, 2), (3, 3), (3, 1), (4, 3), (1, 3), (3, 4)] {
+        assert_ne!(at(x, y), black, "inside the diamond at ({x}, {y})");
+    }
+    for (x, y) in [(0, 0), (5, 0), (0, 5), (5, 5), (1, 0), (4, 5)] {
+        assert_eq!(at(x, y), black, "outside the diamond at ({x}, {y})");
+    }
+    for (x, pixel) in target[..12].iter().enumerate() {
+        assert_eq!(*pixel, black, "above the area, column {x}");
+    }
+}
+
+#[test]
+fn a_perspective_quad_draws_only_where_it_reaches_on_either_side_of_the_horizon() {
+    // The frame seen steeply: its far edge ten wide above the area, its near edge one wide
+    // at row 2, the sides meeting where the horizon crosses the area, at y = 2.9.
+    // Rows 0 and 1 are the frame, row 2 lies beyond the near edge, and the rows below the
+    // horizon are the surround: there the third component is negative, and a shader that
+    // took its absolute value would draw the frame again, mirrored, at the bottom right.
+    let target = render_moved([[-2.0, -6.0], [8.0, -6.0], [3.5, 2.0], [2.5, 2.0]]);
+    let at = |x: usize, y: usize| target[(y + 2) * 12 + x + 3];
+    let black = [0, 0, 0, 255];
+    for (x, y) in [(2, 0), (3, 0), (2, 1), (3, 1)] {
+        assert_ne!(at(x, y), black, "the frame at ({x}, {y})");
+    }
+    for (x, y) in [(0, 0), (5, 0), (0, 1), (5, 1)] {
+        assert_eq!(at(x, y), black, "beside the frame at ({x}, {y})");
+    }
+    for x in 0..6 {
+        assert_eq!(at(x, 2), black, "beyond the near edge, column {x}");
+        for y in 3..6 {
+            assert_eq!(at(x, y), black, "past the horizon at ({x}, {y})");
+        }
+    }
 }

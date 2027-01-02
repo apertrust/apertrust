@@ -95,6 +95,7 @@ mod menus;
 mod metadata;
 mod mirror;
 mod more;
+mod moved;
 mod opening;
 mod overlays;
 mod package;

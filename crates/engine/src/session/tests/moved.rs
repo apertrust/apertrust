@@ -36,8 +36,7 @@ use crate::view::Moved;
 
 static MOVING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Crop, &Exposure];
 
-/// An engine of the moving tools with the setting on, off by default until the Viewer draws
-/// placements.
+/// An engine of the moving tools with the setting on.
 fn moving() -> Driven {
     let view = ViewOptions {
         move_geometry_drags: true,
@@ -220,13 +219,13 @@ fn a_rotation_a_lens_shift_and_a_crop_margin_step_place_the_frame_where_their_ge
 #[test]
 fn a_step_that_changes_more_than_a_projective_geometry_places_nothing_nor_any_with_the_setting_off()
 {
-    // Each with the setting as given, none left off by default.
+    // Each with the setting as given.
     let cases = [
         (
             "exposure",
             change("exposure", "exposure", 0.5, true),
             vec![change("exposure", "exposure", 1.0, false)],
-            Some(true),
+            true,
         ),
         (
             "two tools",
@@ -235,26 +234,20 @@ fn a_step_that_changes_more_than_a_projective_geometry_places_nothing_nor_any_wi
                 rotate(2.0, false),
                 change("exposure", "exposure", 1.0, true),
             ],
-            Some(true),
+            true,
         ),
         (
             "setting off",
             rotate(1.0, true),
             vec![rotate(2.0, false)],
-            Some(false),
-        ),
-        (
-            "off by default",
-            rotate(1.0, true),
-            vec![rotate(2.0, false)],
-            None,
+            false,
         ),
     ];
     for (name, from, batch, on) in cases {
         let path = scratch(&format!("moved-none-{name}"));
         let mut driven = Driven::new(MOVING);
         driven.open(&path);
-        driven.run(on.map(Command::MoveGeometryDrags).into_iter().chain([from]));
+        driven.run([Command::MoveGeometryDrags(on), from]);
         driven.saved.events();
         let events = driven.run(batch);
         assert!(failures(&events).is_empty(), "{events:?}");
@@ -263,15 +256,15 @@ fn a_step_that_changes_more_than_a_projective_geometry_places_nothing_nor_any_wi
         assert!(placements(&sent).is_empty(), "{name}: {sent:?}");
         remove(&path);
     }
-    // A drag placed with the setting on; then, the setting turned off after that drag, with
-    // its frames kept, the next drag's step places nothing.
+    // A drag placed with the setting on by default; then, the setting turned off after that
+    // drag, with its frames kept, the next drag's step places nothing.
     let path = scratch("moved-none-on");
     let mut driven = Driven::new(MOVING);
     driven.open(&path);
-    driven.run([Command::MoveGeometryDrags(true), rotate(1.0, true)]);
+    driven.run([rotate(1.0, true)]);
     driven.saved.events();
     driven.run([rotate(2.0, false)]);
-    only_placement("on", &driven.saved.events());
+    only_placement("on by default", &driven.saved.events());
     driven.run([rotate(2.5, true)]);
     driven.run([Command::MoveGeometryDrags(false)]);
     driven.saved.events();

@@ -187,9 +187,9 @@ impl Options {
             warp_interpolator: self.warp_interpolator,
             lower_slow_drags: self.lower_slow_drags,
             freeze_slow_drags: self.freeze_slow_drags,
-            // Off until the Viewer draws placements and `engine.move_geometry_drags` is read
-            // (decision 181).
-            move_geometry_drags: false,
+            // On, the setting's default, until `engine.move_geometry_drags` is read (decision
+            // 181).
+            move_geometry_drags: true,
             tone_mapper: self.tone_mapper,
         }
     }

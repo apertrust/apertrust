@@ -41,8 +41,8 @@ use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::{adjust, reading};
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, blend, collections, crop, cursors, exposure, fade,
-    file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection, tool_views,
-    view_only_notice, viewport, zoom,
+    file_name, menus, moved, overlays, photo_stop, pickers, rating, same_place, selection,
+    tool_views, view_only_notice, viewport, zoom,
 };
 
 impl App {
@@ -115,6 +115,12 @@ impl App {
         }
         let mut run = Vec::new();
         let viewer_bar = self.viewer_bar(ui, top, open, now, state, &mut run);
+        // The photo as the frame shown draws it: a geometry drag's placement of the frame
+        // gives the step's own extent (decision 181).
+        let room = room.map(|room| zoom::Room {
+            extent: self.mirror.drawn_extent(),
+            ..room
+        });
         let at = PhotoSlot {
             slot,
             block,
@@ -438,6 +444,7 @@ impl App {
             let place = blend::Place::of(open, placed.photo, *placement, frame);
             let failed = self.mirror.failure.is_some();
             let platform = &self.platform;
+            self.blend.replaced = self.mirror.replaced.clone();
             (self.blend).follow(ui, frame, place, failed, || platform.reduce_motion());
             self.photo_at(ui, slot, placed.photo, whole, frame, placement);
             // The first picture fading out over the first live frame, until it ends, where
@@ -888,7 +895,9 @@ impl App {
         let edit = self.mirror.live() && tool_views::on(&self.mirror.values).is_none();
         let clipping = viewport::Clipping::of(self.shell.scopes, colors, edit);
         let overview = (frame.overview.as_ref()).map(|o| [o.width, o.height]);
-        let (under, shown) = photo_layers(&frame.place, overview, placement);
+        // Where a geometry drag's placement moves the frame, it is drawn there (decision 181).
+        let (under, shown) = moved::layers(frame, placement)
+            .unwrap_or_else(|| photo_layers(&frame.place, overview, placement));
         if let (Some(overview), Some(under)) = (&frame.overview, under) {
             let size = [overview.width, overview.height];
             viewport::paint(&painter, area, &overview.buffer, size, under, clipping);

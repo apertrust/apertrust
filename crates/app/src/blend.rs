@@ -37,15 +37,25 @@
 //! frame, at the last step's value: that step's copy stays until the next frame, and the
 //! next drag's first step then blends over it, the frame already on screen. The app
 //! repaints only while a blend runs.
+//!
+//! During a geometry drag the frames are moved by the session's placements (decision 181):
+//! each is drawn through the matrix of its own placement to the newest step, so an exact
+//! frame lands lined up with the moved one it blends over, whatever extent its step has.
+//! The outgoing copy's matrix ([`Lie`]) is the older frame's placement for the step the new
+//! frame is for, which the session no longer sends once the new frame is out, and each later
+//! placement of the new frame moves the copy by the homography between the new frame's two
+//! places, the two frames being images of one plane. Where the Viewer holds no placement of
+//! the older frame for that step, the blend is a cut.
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use apertrust_engine::session::{Command, Frame};
-use apertrust_engine::view::{FramePlace, Placement};
+use apertrust_engine::view::{FramePlace, Moved, Placement};
 use eframe::egui;
 use eframe::wgpu;
 
+use crate::moved::Lie;
 use crate::viewport::{self, Held};
 
 /// The longest a frame takes to blend in, however long the frame before it stayed.
@@ -276,6 +286,18 @@ impl Place {
     fn blends_over(&self, before: &Place) -> bool {
         self == before && !self.overview
     }
+
+    /// Whether a frame here may blend in over one at `before`, both drawn through the
+    /// placements of a geometry drag (decision 181): the photo area, the view and the extent
+    /// follow the step, which the frames' matrices take into account, so only what they do
+    /// not say has to agree.
+    fn moves_with(&self, before: &Place) -> bool {
+        self.open == before.open
+            && !self.overview
+            && !before.overview
+            && self.origin == before.origin
+            && self.setup_pending == before.setup_pending
+    }
 }
 
 /// The frame the Viewer drew last, as it arrived: what the next frame replaces, and its
@@ -287,6 +309,10 @@ struct Shown {
     frame: FramePlace,
     through: u64,
     place: Place,
+    /// Where its pixels lie at the newest step it is placed for, else at its own.
+    lie: Option<Lie>,
+    /// Whether the session placed it for a step, so it is drawn through `lie`.
+    placed: bool,
     /// When it was first drawn, in egui's time, seconds.
     arrived: f64,
 }
@@ -296,6 +322,10 @@ struct Fading {
     held: Held,
     size: [u32; 2],
     frame: FramePlace,
+    /// Where its pixels lie at the newest step the frame over it is placed for, which it is
+    /// drawn through; none where no geometry drag moves the frames, and it is drawn at its
+    /// own place.
+    lie: Option<Lie>,
     /// When the blend began, in egui's time, and how long it lasts, seconds.
     from: f64,
     length: f64,
@@ -307,6 +337,7 @@ pub struct Outgoing<'a> {
     pub held: &'a Held,
     pub size: [u32; 2],
     pub frame: &'a FramePlace,
+    pub lie: Option<&'a Lie>,
     pub alpha: f32,
 }
 
@@ -315,6 +346,10 @@ pub struct Outgoing<'a> {
 #[derive(Default)]
 pub struct Blend {
     pub sent: Sent,
+    /// Where the newest step of a geometry drag placed the frame before the one shown, as the
+    /// session last gave it (`Mirror::replaced`), which the Viewer sets before each
+    /// [`Blend::show`]: the window may not have drawn the frame before at that placement.
+    pub replaced: Option<Moved>,
     shown: Option<Shown>,
     fading: Option<Fading>,
 }
@@ -340,9 +375,31 @@ impl Blend {
             && shown.buffer == frame.buffer
             && shown.through == frame.through
         {
+            // A placement of the frame for a later step carries the outgoing copy along, or
+            // cuts where it cannot.
+            if let Some(moved) = &frame.moved
+                && shown.lie.is_none_or(|lie| lie.step != moved.through)
+            {
+                let to = Lie::of(frame);
+                let carried = match (&self.fading, &shown.lie, &to) {
+                    (Some(fading), Some(from), Some(to)) => {
+                        (fading.lie.as_ref()).and_then(|out| out.carried(from, to))
+                    }
+                    _ => None,
+                };
+                match (&mut self.fading, carried) {
+                    (Some(fading), Some(lie)) => fading.lie = Some(lie),
+                    _ => self.fading = None,
+                }
+                shown.lie = to;
+                shown.placed = true;
+            }
             if shown.place != place {
+                let moves = shown.placed && place.moves_with(&shown.place);
                 shown.place = place;
-                self.fading = None;
+                if !moves {
+                    self.fading = None;
+                }
             }
             return;
         }
@@ -352,10 +409,26 @@ impl Blend {
             Kind::Other => false,
         };
         let mut spare = self.fading.take().map(|fading| fading.held);
+        let incoming = Lie::of(frame);
+        let placed = frame.moved.is_some();
         if let Some(before) = self.shown.take() {
             // The session wrote this frame where the one before it was: nothing to fade.
             let apart = before.buffer != frame.buffer;
-            let same = apart && place.blends_over(&before.place);
+            // The frame before at the newest placement the session gave it, which the
+            // mirror kept, else the one a window frame drew it at.
+            let told = (self.replaced.as_ref())
+                .filter(|moved| moved.frame == before.through)
+                .and_then(|moved| Lie::placed(moved, before.size));
+            let lie = told.or(before.lie.filter(|_| before.placed));
+            // During a geometry drag the frames are moved, and blend only through matrices
+            // for the same step; else as where no placement is in play.
+            let (same, lie) = if placed || lie.is_some() {
+                let lie = (lie.zip(incoming.as_ref())).filter(|(out, new)| out.step == new.step);
+                let same = apart && lie.is_some() && place.moves_with(&before.place);
+                (same, lie.map(|(out, _)| out))
+            } else {
+                (apart && place.blends_over(&before.place), None)
+            };
             let length = length(kind, now - before.arrived, display, same).filter(|_| motion);
             // Only a copy made: one still to make, its encoder dropped unsubmitted, would
             // be made from a buffer the session may have written since. That is a cut.
@@ -365,6 +438,7 @@ impl Blend {
                         held,
                         size: before.size,
                         frame: before.frame,
+                        lie,
                         from: now,
                         length,
                     });
@@ -385,6 +459,8 @@ impl Blend {
             frame: frame.place,
             through: frame.through,
             place,
+            lie: incoming,
+            placed,
             arrived: now,
         });
     }
@@ -429,6 +505,7 @@ impl Blend {
             held: &fading.held,
             size: fading.size,
             frame: &fading.frame,
+            lie: fading.lie.as_ref(),
             alpha: alpha(now - fading.from, fading.length)?,
         })
     }
@@ -457,7 +534,14 @@ impl Blend {
         let Some(out) = self.outgoing(now) else {
             return;
         };
-        let shown = viewport::frame_shown(out.frame, placement);
+        // Through its matrix where a geometry drag moves the frames, else at its own place.
+        let shown = match out.lie {
+            Some(lie) => lie.shown(placement),
+            None => Some(viewport::frame_shown(out.frame, placement)),
+        };
+        let Some(shown) = shown else {
+            return;
+        };
         viewport::paint_held(
             painter, area, out.held, out.size, shown, clipping, out.alpha,
         );

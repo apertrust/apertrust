@@ -494,3 +494,153 @@ fn a_failed_render_or_no_frame_forgets_the_frame_shown() {
     show(&mut blend, &frame(FITTED, 2), 0.1);
     assert!(!blend.runs(0.1));
 }
+
+/// The placement of the frame `frame` at the step `through`: the whole photo, 6000 × 4000,
+/// moved right by `across` pixels of it.
+fn shifted(frame: u64, through: u64, across: f64) -> Moved {
+    Moved {
+        through,
+        frame,
+        extent: [6000, 4000],
+        corners: [
+            [across, 0.0],
+            [6000.0 + across, 0.0],
+            [6000.0 + across, 4000.0],
+            [across, 4000.0],
+        ],
+        overview: None,
+        marks: Vec::new(),
+    }
+}
+
+/// Where the outgoing frame's middle pixel lies in the step's output image at `now`.
+fn outgoing_middle(blend: &Blend, now: f64) -> Option<(u64, [f64; 2])> {
+    let out = blend.outgoing(now)?;
+    let lie = out.lie?;
+    let [w, h] = out.size.map(|side| f64::from(side) / 2.0);
+    Some((lie.step, crate::viewport::apply(&lie.map, [w, h])?))
+}
+
+/// The outgoing frame's middle pixel at `now` lies at `wanted` in the output image of
+/// `step`.
+#[track_caller]
+fn assert_middle(blend: &Blend, now: f64, step: u64, wanted: [f64; 2]) {
+    let (at, [x, y]) = outgoing_middle(blend, now).expect("a copy through a matrix");
+    assert_eq!(at, step);
+    assert!(
+        (x - wanted[0]).abs() < 1e-6 && (y - wanted[1]).abs() < 1e-6,
+        "{:?} against {wanted:?}",
+        [x, y]
+    );
+}
+
+/// The blend after the first step's frame, number 1, is shown and drawn at 1.0, with a
+/// placement of it for the step `through` moved right by `across`.
+fn placed_after_the_first_step(through: u64, across: f64) -> Blend {
+    let mut blend = blend_after(&steps(8));
+    show(&mut blend, &frame(FITTED, 1), 1.0);
+    blend.replaced = Some(shifted(1, through, across));
+    blend
+}
+
+#[test]
+fn an_exact_frame_blends_over_the_moved_one_through_the_older_frame_s_placement() {
+    // Frame 3, the step's own, lands over frame 1, which the session placed for step 3.
+    let mut blend = placed_after_the_first_step(3, 300.0);
+    show(&mut blend, &frame(FITTED, 3), 1.2);
+    assert!(
+        blend.runs(1.2),
+        "a blend, though the two frames' steps differ"
+    );
+    // The copy lies where step 3's geometry puts frame 1's middle: the output's middle, 300 on.
+    assert_middle(&blend, 1.2, 3, [3300.0, 2000.0]);
+}
+
+#[test]
+fn a_later_placement_of_the_new_frame_moves_the_copy_by_the_same_homography() {
+    let mut blend = placed_after_the_first_step(3, 300.0);
+    let step = frame(FITTED, 3);
+    show(&mut blend, &step, 1.2);
+    // Frame 3 is then placed for step 5, 100 on from where it lay: so is the copy, 400 on.
+    let moved = Frame {
+        moved: Some(shifted(3, 5, 100.0)),
+        ..step.clone()
+    };
+    show(&mut blend, &moved, 1.22);
+    assert!(blend.runs(1.22));
+    assert_middle(&blend, 1.22, 5, [3400.0, 2000.0]);
+    // And once more, for step 7, 250 on from its own place.
+    let again = Frame {
+        moved: Some(shifted(3, 7, 250.0)),
+        ..step
+    };
+    show(&mut blend, &again, 1.24);
+    assert_middle(&blend, 1.24, 7, [3550.0, 2000.0]);
+}
+
+#[test]
+fn the_copy_follows_a_new_frame_placed_as_it_lands() {
+    // Frame 3 lands carrying its placement for step 5, and the copy's is for step 5 too.
+    let mut blend = placed_after_the_first_step(5, 300.0);
+    let step = Frame {
+        moved: Some(shifted(3, 5, 100.0)),
+        ..frame(FITTED, 3)
+    };
+    show(&mut blend, &step, 1.2);
+    assert!(blend.runs(1.2));
+    assert_middle(&blend, 1.2, 5, [3300.0, 2000.0]);
+}
+
+#[test]
+fn the_blend_cuts_where_the_older_frame_has_no_placement_for_the_new_frame_s_step() {
+    // Placed for step 4 where the new frame is of step 3, or for step 3 where it is placed
+    // for step 5, or not placed at all where the new frame is.
+    let cases = [
+        ("another step", Some(shifted(1, 4, 300.0)), None),
+        (
+            "a newer step",
+            Some(shifted(1, 3, 300.0)),
+            Some(shifted(3, 5, 0.0)),
+        ),
+        ("no placement", None, Some(shifted(3, 5, 0.0))),
+    ];
+    for (name, told, placed) in cases {
+        let mut blend = blend_after(&steps(8));
+        show(&mut blend, &frame(FITTED, 1), 1.0);
+        blend.replaced = told;
+        let next = Frame {
+            moved: placed,
+            ..frame(FITTED, 3)
+        };
+        show(&mut blend, &next, 1.2);
+        assert!(!blend.runs(1.2), "{name}");
+    }
+}
+
+#[test]
+fn a_blend_through_placements_survives_the_photo_area_following_the_step() {
+    let mut blend = placed_after_the_first_step(3, 300.0);
+    let step = frame(FITTED, 3);
+    show(&mut blend, &step, 1.2);
+    // The step's extent changes the area and the view, as a crop fit does.
+    let mut cropped = Place::of(1, area(), placement(), &step);
+    cropped.area = area().translate(egui::vec2(12.0, 5.0));
+    cropped.placement.shown = 0.09;
+    let moved = Frame {
+        moved: Some(shifted(3, 5, 100.0)),
+        ..step
+    };
+    blend.show(&moved, cropped, 1.22, DISPLAY, 0.1, || false);
+    assert!(blend.runs(1.22), "the matrices follow the view");
+    assert_middle(&blend, 1.22, 5, [3400.0, 2000.0]);
+}
+
+#[test]
+fn frames_no_geometry_drag_moves_blend_as_they_did() {
+    // No placement in play: drawn at its own place, no matrix for the copy.
+    let mut blend = blend_after(&steps(5));
+    show(&mut blend, &frame(FITTED, 1), 1.0);
+    show(&mut blend, &frame(FITTED, 2), 1.2);
+    assert!(blend.runs(1.2));
+    assert!(blend.outgoing(1.2).is_some_and(|out| out.lie.is_none()));
+}
