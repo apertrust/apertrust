@@ -930,6 +930,49 @@ fn the_tag_goes_under_the_name_where_both_do_not_fit() {
     harness.snapshot("section-about-tag-under-name");
 }
 
+/// A tag wider than the tooltip's content is elided, so its pill stays inside the tooltip: the
+/// longest tag, German's, at the narrowest panel, 240 points, where the tooltip hangs inside
+/// the panel and its content is 212 points wide.
+#[test]
+fn a_tag_too_wide_for_the_tooltip_is_elided_inside_it() {
+    let german = Translator::new(apertrust_ui::Locale::De);
+    let text = german.text("tool-tag-scene-to-display");
+    let tag = text.clone();
+    let mut harness = harness()
+        .with_size(vec2(300.0, 300.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui(move |ui| {
+            let rect = Rect::from_min_size(pos2(60.0, 0.0), vec2(240.0, 300.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            let about = About {
+                what: "Fits the scene’s light into what a screen can show.".to_owned(),
+                when: "Usually left on.".to_owned(),
+                tag: Some(AboutTag {
+                    text: tag.clone(),
+                    tint: Tint::SceneToDisplay,
+                }),
+                guide: true,
+                photo: None,
+            };
+            Section::new("Dynamic Range", false)
+                .about(about)
+                .edits()
+                .show(&mut child, |_| {});
+        });
+    harness.run();
+    rest_on(&mut harness, "Dynamic Range", 1.0);
+    let what = "Fits the scene’s light into what a screen can show.";
+    let frame = frame_of(&harness, what);
+    let words = drawn(&harness, &text).expect("the tag");
+    assert!(words.galley.elided, "the tag was not cut");
+    // The pill: the words and 7 points at each side, inside the content, 10 points in.
+    let (left, right) = (words.pos.x - 7.0, words.pos.x + words.galley.size().x + 7.0);
+    assert!(left >= frame.left() + 10.0 - 0.5, "{left} {frame:?}");
+    assert!(right <= frame.right() - 10.0 + 0.5, "{right} {frame:?}");
+    // And it is still the whole line's worth: it fills the content, as wide as it can be.
+    assert!(right > frame.right() - 10.0 - 8.0, "{right} {frame:?}");
+}
+
 /// The link opens the tool's page in the Guide: a click on it is reported as
 /// `SectionAction::Guide`, reached across the gap from the header, and nothing else in the
 /// tooltip takes a click.
