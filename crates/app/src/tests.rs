@@ -161,6 +161,7 @@ mod preset_rows;
 mod quitting;
 mod reading;
 mod release_files;
+mod reset_cursors;
 mod reveals;
 mod rocker_accent;
 mod sample_photos;

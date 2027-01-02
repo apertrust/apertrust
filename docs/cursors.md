@@ -216,11 +216,12 @@ Each is declared as data by its owner, and the session holds the one on. Its cur
   - another cursor chosen, Select among them (A held only panning);
   - another photo mode turned on.
 - **A picker** also ends for darktable's reasons ([A cursor](#a-cursor)): another photo, a change to its tool, another tool's control changing or its own section collapsed.
-- **An Adjust photo mode** ends, besides the first list, as the app sends a write of another tool, as darktable's module losing focus: the person started on something else (`cursors::left_by`, in `App::send_edit`).
+- **An Adjust photo mode** ends, besides the first list, as the app sends a write of another tool, as darktable's module losing focus: the person started on something else (`cursors::left_by`, in `App::send_edit`). Select is then chosen.
   - The writes:
     - a control's value, several, a reset, a preset or its rocker, from the Tools panel, a key or a menu, Orientation's buttons among them;
     - the whole edit, its reset, a style applied or cleared or a copied edit applied.
-  - It stays on across photos, zooms and tabs, through its own tool's controls, Undo and Redo, and its section collapsing, as darktable gives focus back to its module on the next image.
+  - Its own tool's reset, its ↺, ends it too: a reset starts the tool over, and leaves nothing of it to adjust.
+  - It stays on across photos, zooms and tabs, through its own tool's controls, a control's reset among them, Undo and Redo, and its section collapsing, as darktable gives focus back to its module on the next image.
   - It is never saved: Select at every start. Built, in the session and in the app.
 - **What the Viewer shows** while an Adjust photo mode is on is declared with it, its `view`: Freehand rotation's `uncropped`, Rotate and Perspective's photo shown uncropped with its crop area while an export always crops; the structure cursors' `uncorrected` (#526); Crop's `uncropped`, the photo whole with the frame over it while an export crops.
 - **Its controls on the photo** are its marks. The tool gives them as a pure function of its values, and the session sends them with the photo mode, mapped onto the photo as the Viewer shows it. The app draws them with the on-photo overlay ([gui.md](gui.md#on-photo-overlays)), the move pointer over a mark a press grabs. It sends each press as a `Gesture` the session applies through the tool. A drag's steps are one change and its release one history step, merging with the change before it as any control's change does.

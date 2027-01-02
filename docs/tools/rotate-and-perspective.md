@@ -300,8 +300,8 @@ In Largest area and Off it cannot move.
 
 A `Mode` at the end of the Rotation row and a cursor of the Geometry group, two doors to its Adjust photo mode (decisions 104, 107 and 124). Each sends `On`, and `Off` when pressed again. The button is lit and the cursor chosen exactly while the session says it is on, whoever turned it on.
 
-- **It ends** with Esc (but for a drag, which the first Esc gives up), another cursor, a picker or another tool's control.
-- **It stays on** through another photo, its section collapsing, and the tool turned off or reset.
+- **It ends** with Esc (but for a drag, which the first Esc gives up), another cursor, a picker, another tool's control or the tool's own reset, its ↺.
+- **It stays on** through another photo, its section collapsing, the tool turned off and a control's reset.
 - **Built,** with its three gestures and its marks in the tool, through the session's `Gesture`, each reading its points in the operation's output, and in the app its drags, right press and marks (#524).
 
 While it is on, the photo is uncropped with its crop area ([The uncropped view](#the-uncropped-view)).

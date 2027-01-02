@@ -442,9 +442,10 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
 /// first (`docs/cursors.md`, Adjust photo modes): a write of another tool, a control's
 /// value, several at once, a reset, a preset or its rocker, from the Tools panel, a key or
 /// a menu, or of the whole edit, its reset, a style applied or cleared or a copied edit applied, as
-/// darktable's module losing focus says the person started on something else. Its own
-/// tool's controls keep it on, and so do the history's moves; the engine's follow writes
-/// are never sent.
+/// darktable's module losing focus says the person started on something else, or its own
+/// tool's reset, which starts it over. Its own tool's controls, a control's reset among
+/// them, keep it on, and so do the history's moves; the engine's follow writes are never
+/// sent.
 #[deny(
     clippy::wildcard_enum_match_arm,
     reason = "each command classified by name (decision 119)"
@@ -455,11 +456,12 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::SetControls { tool, .. }
         | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
-        | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
         | Command::Enable { tool, .. }
         | Command::Keep { tool, .. }
         | Command::ApplyPreset { tool, .. } => (tool != own).then(|| Ended::Tool(tool.clone())),
+        // A tool's reset starts it over, its own included: nothing is left to adjust.
+        Command::ResetTool { tool } => Some(Ended::Tool(tool.clone())),
         Command::Step { commands, .. } => commands.iter().find_map(|c| left_by(c, own)),
         Command::Reset => Some(Ended::Reset),
         Command::ApplyStyle { name, .. } => Some(Ended::Applied(Some(name.clone()))),

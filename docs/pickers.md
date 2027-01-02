@@ -547,7 +547,7 @@ Built (79.3, and Undo, Redo, `GoTo` and the history's rewrites with decision 104
 
 That is one rule for every picker, with Restrict scope the Colour picker's opt-out from other tools' changes. Planned, the Colour picker's with its section (79.16). A script that never focuses keeps the picker through focus changes. The session's own turn-offs above still end it.
 
-An Adjust photo mode turned on, by its cursor or its button, as Rotate and Perspective's Freehand rotation, ends the picker in the session as any `On` does. A picker turning on ends an Adjust photo mode, and an advanced picker leaves the well on Select where the Adjust photo mode's cursor was chosen. One photo mode is on at a time (decision 124; [cursors.md](cursors.md#photo-modes)). Only a picker ends as another tool's control changes or its section collapses: an Adjust photo mode stays on through both.
+An Adjust photo mode turned on, by its cursor or its button, as Rotate and Perspective's Freehand rotation, ends the picker in the session as any `On` does. A picker turning on ends an Adjust photo mode, and an advanced picker leaves the well on Select where the Adjust photo mode's cursor was chosen. One photo mode is on at a time (decision 124; [cursors.md](cursors.md#photo-modes)). Only a picker ends as its section collapses: an Adjust photo mode stays on through it. An Adjust photo mode ends on another tool's write and on its own tool's reset, as [cursors.md](cursors.md#photo-modes) says.
 
 #### What a pick writes
 
