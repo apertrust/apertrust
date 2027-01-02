@@ -2546,7 +2546,6 @@ info-format-x3f = Sigma X3F
 
 ## Narzędzie Metadane (decyzja 110).
 
-tool-metadata-kind = Zapisuje metadane zdjęć, nigdy ich edycję
 metadata-copy-information = Kopiuj informacje
 metadata-copy-coordinates = Kopiuj współrzędne
 metadata-select-a-photo = Wybierz zdjęcie

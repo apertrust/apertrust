@@ -548,6 +548,43 @@ fn a_key_as_the_pointer_leaves_hides_the_focused_header_s() {
     );
 }
 
+/// The focused header's tooltip shows once another header's stay ends, with nothing more
+/// from the person, each frame until then asking for the next: where the header that stays is drawn after the focused one, and where
+/// it is drawn no more, as a tab switch takes it away.
+#[test]
+fn a_focused_header_s_shows_once_another_s_stay_ends() {
+    let tr = english();
+    let exposure = tr.text("tool-exposure-description");
+    let orientation = tr.text("tool-orientation-description");
+    for gone in [false, true] {
+        let mut harness = three();
+        tab_to(&mut harness, "Exposure", egui::Modifiers::NONE);
+        rest_on(&mut harness, "Orientation", 1.0);
+        assert!(drawn(&harness, &orientation).is_some(), "gone {gone}");
+        harness.hover_at(pos2(100.0, 250.0));
+        if gone {
+            harness.state_mut().ids.retain(|id| *id != "orientation");
+        }
+        // Frame by frame, a quarter-second each: until it shows, a later frame is asked for.
+        let mut shown = false;
+        for step in 0..12 {
+            harness.step();
+            if drawn(&harness, &exposure).is_some() {
+                shown = true;
+                break;
+            }
+            let delay = harness.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+            assert!(
+                delay < std::time::Duration::MAX,
+                "gone {gone}, step {step}: no frame asked for"
+            );
+        }
+        assert!(focused(&harness, "Exposure"), "gone {gone}");
+        assert!(drawn(&harness, &orientation).is_none(), "gone {gone}");
+        assert!(shown, "gone {gone}: the focused header's never shows");
+    }
+}
+
 /// Esc hides it under the pointer too, where the focus has nothing to do with it, until
 /// the pointer leaves.
 #[test]

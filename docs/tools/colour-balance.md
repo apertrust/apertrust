@@ -196,8 +196,6 @@ British English the source, American English, Ukrainian and Polish (`tool-colour
 | Fit white point | What it sets, White point, from the photo's brightest area |
 | Show shadows, Show mid-tones, Show highlights | What each shows on the photo |
 
-The header's tooltip says each tonal range is picked out by its zone, with no "mask".
-
 **Presets,** built in, first in the header's presets: Standard colour, Natural colour, Vibrant colour and Legacy colour, darktable's basic colorfulness standard, natural skin, vibrant colors and legacy.
 
 #### Steps
