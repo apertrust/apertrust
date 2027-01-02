@@ -223,6 +223,13 @@ pub(super) fn shows(ui: &Ui, id: Id, asked: Asked, dismiss: Dismissed) -> bool {
             s.shown = returned;
             s.dismissed = next.is_some_and(|(_, _, dismissed)| dismissed);
         }
+        // A stay ends [`LINGER`] after the pointer left it, whichever header is drawn
+        // first, and whether its own header is drawn still or a tab switch took it away.
+        if s.linger
+            .is_some_and(|(_, since)| now - since >= LINGER && !pointer_in(ctx, &s))
+        {
+            s.linger = None;
+        }
         s.pass = pass;
     }
     let how = match asked {
@@ -267,8 +274,13 @@ pub(super) fn shows(ui: &Ui, id: Id, asked: Asked, dismiss: Dismissed) -> bool {
             now - s.since
         };
         let ready = s.shown || swept || rest >= DELAY;
-        // Another header's stays until the pointer has gone from it.
-        let blocked = s.linger.is_some_and(|(held, _)| held != id);
+        // Another header's stays until the pointer has gone from it; the frame it ends in is
+        // asked for, as the header that stays may be drawn no more.
+        let blocked = s.linger.filter(|(held, _)| *held != id);
+        if let Some((_, since)) = blocked {
+            ctx.request_repaint_after_secs((LINGER - (now - since)).max(0.0) as f32);
+        }
+        let blocked = blocked.is_some();
         if !s.dismissed && !blocked {
             if ready {
                 s.shown = true;
