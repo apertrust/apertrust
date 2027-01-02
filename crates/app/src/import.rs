@@ -64,9 +64,10 @@ use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
 use eframe::egui;
 
+use crate::actions::ActionId;
 use crate::format::{file_name, home_relative, io_kind, naive, size};
 use crate::task::{self, Place, Shown};
-use crate::tool_panel::header::Head;
+use crate::tool_panel::header::{Head, Pressed};
 use crate::tool_panel::utility;
 use crate::{SendCommand, help};
 
@@ -1321,11 +1322,15 @@ impl task::Content for ImportSheet {
                 enabled: true,
                 ..Head::default()
             };
-            let asked = utility::section(ui, &mut drawn, &mut cx, head, resettable).actions;
-            returned.0 |= asked.contains(&tool::Asked::Returned);
-            (asked, commands)
+            let drawn = utility::section(ui, &mut drawn, &mut cx, head, resettable);
+            returned.0 |= drawn.actions.contains(&tool::Asked::Returned);
+            // The header tooltip's link, which the tool's window opens as its footer's Help.
+            let guide = drawn
+                .pressed
+                .contains(&Pressed::Run(ActionId::SECTION_HELP));
+            (drawn.actions, commands, guide)
         });
-        let (asked, commands) = out.inner;
+        let (asked, commands, guide) = out.inner;
         for command in commands {
             send(command);
         }
@@ -1382,7 +1387,7 @@ impl task::Content for ImportSheet {
                 add_place.then(|| self.tool.place_start()).flatten()
             },
             add_place,
-            help: out.help.then(|| help::Place::Import.topic()),
+            help: (out.help || (guide && help_why.is_none())).then(|| help::Place::Import.topic()),
         }
     }
 

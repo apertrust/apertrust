@@ -335,6 +335,8 @@ struct Bench {
     /// Whether it asked for the folder chooser for a place of the person's own.
     add_place: bool,
     folder_start: Option<PathBuf>,
+    /// The Guide pages the sheet asked to open, in order.
+    helped: Vec<apertrust_tools::help::Topic>,
     /// The column's width.
     column: f32,
 }
@@ -370,6 +372,7 @@ fn bench_of(
         choose_folder: false,
         add_place: false,
         folder_start: None,
+        helped: Vec::new(),
         column: apertrust_ui::components::COLUMN_WIDTH,
     };
     let mut harness = harness()
@@ -398,6 +401,7 @@ fn bench_of(
                 bench.choose_folder |= shown.choose_folder;
                 bench.add_place |= shown.add_place;
                 bench.folder_start = shown.folder_start.or(bench.folder_start.take());
+                bench.helped.extend(shown.help);
                 let groups = bench
                     .settings
                     .edit
@@ -1512,6 +1516,36 @@ fn the_folder_button_asks_for_a_folder_which_becomes_folder() {
         last,
         Some(("import.base_folder", "/Volumes/Photos NAS/2026".to_owned()))
     );
+}
+
+/// The link of the sheet's header tooltip, "Import in the Guide", opens the sheet's page of the
+/// Guide as its footer's Help does: the sheet draws its tool with no registry, so the press
+/// comes back to it (decision 180).
+#[test]
+fn the_header_tooltip_s_link_opens_the_sheet_s_page_of_the_guide() {
+    let mut harness = bench(Some(card()));
+    let header = harness.get_by_role_and_label(Role::Button, "Import").rect();
+    harness.hover_at(egui::pos2(header.left() + 40.0, header.center().y));
+    harness.run();
+    // Past the tooltip's delay, at a sixtieth of a second a frame.
+    harness.run_steps(60);
+    let link = harness
+        .get_by_role_and_label(Role::Link, "Import in the Guide")
+        .rect();
+    assert!(harness.state().helped.is_empty());
+    harness.hover_at(link.center());
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: link.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
+        harness.step();
+    }
+    let topics: Vec<&str> = harness.state().helped.iter().map(|t| t.as_str()).collect();
+    assert_eq!(topics, [crate::help::Place::Import.topic().as_str()]);
 }
 
 /// Folder's ⌄ opened on the bench.
