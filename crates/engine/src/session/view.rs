@@ -97,7 +97,7 @@ impl State {
     /// gesture's batch it comes in is still a drag's step, holding its scale (decision 16)
     /// and leaving a pending detail pending (decision 99).
     pub(super) fn repeats(&self, command: &Command) -> bool {
-        matches!(command, Command::View(view) if view.normalized() == self.zoom)
+        repeats(self.zoom, command)
     }
 
     /// After a render, `rendered`, the `View` still to be answered ([`Self::asked`]):
@@ -124,6 +124,11 @@ impl State {
             events.insert(facts.min(events.len()), refused);
         }
     }
+}
+
+/// Whether `command` is a `View` of `held`, the view the session holds ([`State::repeats`]).
+pub(super) fn repeats(held: View, command: &Command) -> bool {
+    matches!(command, Command::View(view) if view.normalized() == held)
 }
 
 /// Where the view is placed on the open photo (decision 99): the output image it is

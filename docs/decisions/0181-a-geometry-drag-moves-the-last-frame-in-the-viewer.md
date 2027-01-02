@@ -64,7 +64,7 @@ The rules it keeps: the engine does not depend on the UI, and widgets emit comma
 
 - The engine thread already waits between chunks, polling every 0.25 ms (`POLL_INTERVAL`). The placement's CPU work is expected well under a millisecond; it is measured in the build.
 - So a placement reaches the client within about one chunk of its step, 12 ms (`CHUNK_BOUND`), where a step's frame takes 47 to 160 ms on the Radeon 780M.
-- Only a run of the open gesture's steps is read so, its release included. Any other command stops the reading until the next turn.
+- Only a run of the open gesture's steps is read so, its release included. A `View` equal to the one the session holds moves nothing and is passed over, as a client sends the view again when an exact frame changes the photo's extent. Any other command, another view included, stops the reading until the next turn.
 - At the start of a turn that renders a step, the placement of that step goes out before the render starts.
 
 ### Drawing

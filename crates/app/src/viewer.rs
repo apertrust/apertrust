@@ -116,8 +116,10 @@ impl App {
         let mut run = Vec::new();
         let viewer_bar = self.viewer_bar(ui, top, open, now, state, &mut run);
         // The view is kept in step with the photo's confirmed extent, never a placement's:
-        // a view sent for a drag step's extent would stop the session reading the drag's
-        // steps ahead (decision 181).
+        // it goes again at most once per exact frame of a drag that changes the extent, the
+        // view the app holds, which the session clamps. The session reads the drag's steps
+        // ahead past it where it equals the view held, at Fit or a centre inside the clamp
+        // (decision 181).
         let extent = room.map(|room| room.extent);
         // The photo as the frame shown draws it: a geometry drag's placement of the frame
         // gives the step's own extent (decision 181).

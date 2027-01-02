@@ -33,7 +33,7 @@ use super::*;
 use crate::picker::Geometries;
 use crate::pipeline::Lowering;
 use crate::session::moved::{homography, project, rectangle};
-use crate::view::Moved;
+use crate::view::{Moved, View, ViewScale};
 
 static MOVING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Crop, &Exposure];
 
@@ -379,6 +379,16 @@ fn order(events: &[Event]) -> Vec<(&'static str, u64)> {
         .collect()
 }
 
+/// The frame among `events` numbered `through`.
+fn frame_of(events: &[Event], through: u64) -> &Frame {
+    (events.iter())
+        .find_map(|event| match event {
+            Event::Frame(frame) if frame.through == through => Some(frame),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("frame {through}"))
+}
+
 #[test]
 fn a_step_read_between_a_frame_s_chunks_is_placed_before_that_frame_goes_out() {
     let (events, before, first, second) = held_drag("moved-between");
@@ -414,16 +424,62 @@ fn a_step_read_between_a_frame_s_chunks_is_placed_before_that_frame_goes_out() {
 #[test]
 fn a_frame_published_with_a_newer_step_read_carries_that_step_s_placement() {
     let (events, _, first, second) = held_drag("moved-carried");
-    let frame = (events.iter())
-        .find_map(|event| match event {
-            Event::Frame(frame) if frame.through == first => Some(frame),
-            _ => None,
-        })
-        .expect("the first step's frame");
+    let frame = frame_of(&events, first);
     let moved = frame.moved.as_ref().expect("placed at the newer step");
     assert_eq!((moved.frame, moved.through), (first, second));
     // The second step's frame is of the newest step: no placement of its own.
     assert_eq!(last_frame(&events).moved, None);
+}
+
+/// A rotation drag held as [`held_drag`] holds it, `view` sent after its first step and
+/// before its second: the events up to the second step's frame, and the steps' numbers.
+fn held_past(name: &str, view: View) -> (Vec<Event>, u64, u64) {
+    let (start, first) = ([rotate(1.0, true)], rotate(2.0, false));
+    let waiting = vec![Command::View(view), rotate(3.0, false)];
+    let (events, _, first, waiting) = held(&gpu(), name, &start, first, waiting);
+    (events, first, waiting[1])
+}
+
+#[test]
+fn a_view_of_the_view_held_between_a_drag_s_steps_is_passed_over_as_they_are_read() {
+    // As a client sends the view again once an exact frame changed the photo's extent.
+    let (events, first, second) = held_past("moved-past-view", View::default());
+    let order = order(&events);
+    let at = |wanted: (&str, u64)| order.iter().position(|seen| *seen == wanted);
+    let (read, framed) = (at(("moved", second)), at(("frame", first)));
+    assert!(read.is_some() && read < framed, "{order:?}");
+    // The first step's frame carries the second's placement, numbered as the session
+    // numbers the second step: the view counted once, between them.
+    let frame = frame_of(&events, first);
+    let moved = frame.moved.as_ref().expect("placed at the second step");
+    assert_eq!((moved.frame, moved.through), (first, second));
+    // The next turn applies the view and the second step once each: its frame is the
+    // last, numbered as the second step, and nothing failed.
+    assert_eq!(last_frame(&events).through, second);
+    assert!(
+        !events.iter().any(|event| matches!(event, Event::Failed(_))),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn a_view_that_differs_from_the_one_held_stops_the_reading_of_a_drag_s_steps() {
+    let small = View {
+        scale: ViewScale::Small,
+        ..View::default()
+    };
+    let (events, first, second) = held_past("moved-stopped-view", small);
+    let order = order(&events);
+    let at = |wanted: (&str, u64)| order.iter().position(|seen| *seen == wanted);
+    let framed = at(("frame", first)).expect("the first step's frame");
+    // Nothing read past the view: the second step is placed, if at all, after that frame,
+    // which carries no placement of its own.
+    assert!(
+        at(("moved", second)).is_none_or(|read| read > framed),
+        "{order:?}"
+    );
+    let frame = frame_of(&events, first);
+    assert_eq!(frame.moved, None);
 }
 
 #[test]
