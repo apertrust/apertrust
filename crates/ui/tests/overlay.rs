@@ -86,3 +86,30 @@ fn the_guides_are_photographed() {
     harness.run();
     harness.snapshot("guides");
 }
+
+/// The level grid (decision 182) over a bright photo and a dark one, each 280 by 180
+/// points, photographed at twice the size: the overlay's white over its black, thin, so it
+/// reads on both and the photo shows through.
+#[test]
+fn the_level_grid_is_photographed_over_a_bright_and_a_dark_photo() {
+    use apertrust_ui::level_grid;
+    use apertrust_ui::testing::harness;
+    let photo = egui::vec2(280.0, 180.0);
+    let size = egui::vec2(2.0 * photo.x + 36.0, photo.y + 24.0);
+    let mut harness = harness()
+        .with_size(size)
+        .with_pixels_per_point(2.0)
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, apertrust_ui::Theme::default()))
+        .build_ui(move |ui| {
+            let painter = ui.painter();
+            painter.rect_filled(ui.ctx().content_rect(), 0.0, egui::Color32::from_gray(40));
+            for (i, grey) in [225, 30].into_iter().enumerate() {
+                let at = egui::pos2(12.0 + i as f32 * (photo.x + 12.0), 12.0);
+                let rect = egui::Rect::from_min_size(at, photo);
+                painter.rect_filled(rect, 0.0, egui::Color32::from_gray(grey));
+                level_grid::draw(&painter.with_clip_rect(rect), rect);
+            }
+        });
+    harness.run();
+    harness.snapshot("level_grid");
+}

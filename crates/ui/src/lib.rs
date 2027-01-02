@@ -34,6 +34,7 @@ pub mod gallery;
 pub mod guides;
 pub mod i18n;
 pub mod icons;
+pub mod level_grid;
 mod mode;
 pub mod overlay;
 pub mod pointer;
